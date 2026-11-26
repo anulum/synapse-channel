@@ -122,6 +122,34 @@ def test_cli_reliability_textfile_output(
     assert 'synapse_reliability_findings{kind="stale_claim"}' in text
 
 
+def test_reliability_textfile_does_not_rewrite_the_collector_in_place(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The collector file is replaced whole; a reader never sees a truncated body."""
+    db = tmp_path / "events.db"
+    _seed_store(db)
+    destination = tmp_path / "reliability.prom"
+    destination.write_text("# previous complete body\n", encoding="utf-8")
+    written: list[Path] = []
+    original = Path.write_text
+
+    def spy(
+        self: Path,
+        data: str,
+        encoding: str | None = None,
+        errors: str | None = None,
+        newline: str | None = None,
+    ) -> int:
+        written.append(Path(self))
+        return original(self, data, encoding=encoding, errors=errors, newline=newline)
+
+    monkeypatch.setattr(Path, "write_text", spy)
+    assert cli.main(["reliability", str(db), "--textfile", str(destination)]) == 0
+    assert destination not in written
+    assert "# TYPE synapse_reliability_findings gauge" in destination.read_text(encoding="utf-8")
+
+
 def test_cli_reliability_textfile_reports_an_unwritable_target(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],

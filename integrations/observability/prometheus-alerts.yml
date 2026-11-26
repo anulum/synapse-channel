@@ -28,17 +28,57 @@ groups:
             and `synapse doctor`.
 
       - alert: SynapseDeadLettersGrowing
-        expr: increase(synapse_dead_letters[15m]) > 0
+        expr: delta(synapse_dead_letters[15m]) > 0
         for: 0m
         labels:
           severity: warning
         annotations:
           summary: "Directed messages reaching nobody"
           description: >-
-            The dead-letter ledger grew in the last 15 minutes: someone is
-            writing to a name with no live connection. `synapse doctor`
-            names the unread addressees; `syn inbox --as <name>` drains
-            them. The ledger clears itself when the addressee connects.
+            The dead-letter gauge is higher than it was 15 minutes ago:
+            someone is writing to a name with no live connection. A ledger
+            that drains and refills has no net growth and does not page.
+            `synapse doctor` names the unread addressees; `syn inbox --as
+            <name>` drains them. The gauge falls when the addressee connects.
+
+      - alert: SynapseJournalCorrupt
+        expr: synapse_journal_corrupt_rows > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Durable journal rows failed replay"
+          description: >-
+            Replay quarantined at least one malformed durable row. Queries
+            stay live and mutations fail closed until the operator follows
+            the compact recovery for corrupt rows.
+
+      - alert: SynapseForwardBacklog
+        expr: synapse_message_forward_oldest_pending_seconds > 3600
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "The oldest forwarded chat has waited an hour"
+          description: >-
+            The oldest unanswered forward has stayed older than one hour
+            for five minutes. Retries wait at most five minutes between
+            attempts, so a peer that keeps answering never reaches this
+            age, even while one to three forwards are in flight. The
+            pending count does not page. One sample over the hour does
+            not either. `/health` names the peer under `message_forward`.
+
+      - alert: SynapseOperationOutbox
+        expr: synapse_operation_outbox_pending > 0
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Operation evidence is waiting to be projected"
+          description: >-
+            Committed operation evidence has sat in the outbox for 15
+            minutes. Projection should drain it; a value that stays above
+            zero means the projection is not keeping up.
 
       - alert: SynapsePersistentDeadLetters
         expr: synapse_dead_letter_targets > 0

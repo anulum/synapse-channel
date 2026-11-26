@@ -12,14 +12,16 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from pathlib import Path
 
 from synapse_channel.core.reliability import (
     reliability_to_json,
     render_human,
     run_reliability_report,
 )
-from synapse_channel.observability_textfile import render_reliability_textfile
+from synapse_channel.observability_textfile import (
+    render_reliability_textfile,
+    write_collector_textfile,
+)
 
 
 def _cmd_reliability(args: argparse.Namespace) -> int:
@@ -35,9 +37,7 @@ def _cmd_reliability(args: argparse.Namespace) -> int:
         return 2
     if args.textfile is not None:
         try:
-            Path(args.textfile).expanduser().write_text(
-                render_reliability_textfile(report), encoding="utf-8"
-            )
+            write_collector_textfile(args.textfile, render_reliability_textfile(report))
         except OSError as exc:
             print(f"cannot write the textfile metrics: {exc}", file=sys.stderr)
             return 2

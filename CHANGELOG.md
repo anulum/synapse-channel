@@ -58,6 +58,19 @@ execution evidence when carrying a release claim forward.
   connections and sends watchdog heartbeats from the serving event loop.
   Both service templates cap memory, CPU use and restart frequency.
 
+- **A dead-letter gauge no longer pages when it drains and refills, and collector
+  files are replaced whole (`integrations/observability/prometheus-alerts.yml`,
+  `observability_textfile.py`).** `increase()` treated every drop of the gauge as
+  a counter reset, so a ledger that emptied and filled again looked like growth.
+  The alert now uses the gauge's net change over 15 minutes. Journal rows that
+  fail replay, a forward whose oldest unanswered chat stays older than an
+  hour, and operation evidence that stays unprojected each have their own
+  alert. The forward alert reads that age, not the pending count, so a busy
+  link whose forwards stay younger than an hour does not page. The age must
+  hold for five minutes, so one scrape cannot page. The textfile
+  collector documents are written aside and renamed into place, so a reader
+  never sees a half-written body.
+
 ### Fixed
 
 - **A SQLCipher rekey rotates the replay store beside the event store (`core/persistence_sqlcipher.py`,

@@ -25,7 +25,9 @@ report deterministically, so the same log renders the same file.
 
 from __future__ import annotations
 
+import os
 from collections.abc import Iterable
+from pathlib import Path
 
 from synapse_channel.core.causality_health import CausalHealthReport
 from synapse_channel.core.reliability import ReliabilityReport
@@ -61,6 +63,23 @@ def _format_value(value: float) -> str:
 def _family(name: str, help_text: str, metric_type: str, samples: Iterable[str]) -> list[str]:
     """Render one metric family: a HELP line, a TYPE line, then its samples."""
     return [f"# HELP {name} {help_text}", f"# TYPE {name} {metric_type}", *samples]
+
+
+def write_collector_textfile(path: str | Path, text: str) -> None:
+    """Replace a collector document without showing a reader a partial body.
+
+    The textfile collector reads whatever file is in its directory. Writing
+    the destination in place can expose a truncated document, so the body is
+    written to a sibling and renamed over the destination.
+    """
+    destination = Path(path).expanduser()
+    temporary = destination.with_name(f".{destination.name}.tmp")
+    try:
+        temporary.write_text(text, encoding="utf-8")
+        os.replace(temporary, destination)
+    except OSError:
+        temporary.unlink(missing_ok=True)
+        raise
 
 
 def render_reliability_textfile(report: ReliabilityReport) -> str:

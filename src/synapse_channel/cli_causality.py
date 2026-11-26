@@ -97,7 +97,10 @@ from synapse_channel.core.yield_advice import (
     render_advice_markdown,
     run_yield_advice,
 )
-from synapse_channel.observability_textfile import render_health_textfile
+from synapse_channel.observability_textfile import (
+    render_health_textfile,
+    write_collector_textfile,
+)
 
 CONTENTION_MODE = "contention"
 """Query mode that weighs overlapping live claims instead of one sequence."""
@@ -464,9 +467,7 @@ def _cmd_health(args: argparse.Namespace) -> int:
         return 2
     if args.textfile is not None:
         try:
-            Path(args.textfile).expanduser().write_text(
-                render_health_textfile(report), encoding="utf-8"
-            )
+            write_collector_textfile(args.textfile, render_health_textfile(report))
         except OSError as exc:
             print(f"cannot write the textfile metrics: {exc}", file=sys.stderr)
             return 2

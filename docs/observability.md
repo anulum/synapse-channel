@@ -57,10 +57,12 @@ Two planes, deliberately separate:
 
 4. **Alert.** Load
    [`prometheus-alerts.yml`](https://github.com/anulum/synapse-channel/blob/main/integrations/observability/prometheus-alerts.yml)
-   via `rule_files:`. Eight rules ship: hub down, dead letters growing,
-   claims denied faster than granted, auth failures, takeover quarantine,
-   federation denials, and — from the log-derived textfiles below —
-   reliability findings and causal-health anomalies. The thresholds are
+   via `rule_files:`. The rules cover hub down, net growth of the dead-letter
+   gauge, a name left blackholed, claims denied faster than granted, auth
+   failures, takeover quarantine, federation denials, journal rows that failed
+   replay, a forward that stays unanswered for an hour, operation evidence that
+   stays unprojected, and — from the log-derived textfiles below — reliability
+   findings and causal-health anomalies. The thresholds are
    starting points sized for a
    single-workstation fleet — tune them to your chatter before paging
    anyone at 03:00.
@@ -87,13 +89,18 @@ happened. The signals that matter operationally:
   `synapse_message_forward_oldest_pending_seconds` is the age of the oldest
   of them, or 0 when none wait. A pending forward is retried until the peer
   answers or its TTL expires, so a value that keeps rising means a peer is
-  unreachable. The `message_forward` field of `/health` gives the same backlog
+  unreachable. `SynapseForwardBacklog` pages when that age stays above one
+  hour, not when the count stays above zero: a busy link whose forwards stay
+  younger than an hour does not page. The `message_forward` field of `/health` gives the same backlog
   for each peer hub (`pending` and `oldest_pending_seconds`), so the operator
   can see which peer it is. Both read the durable outbox and never a message
   body.
-- `synapse_dead_letters` climbing means someone writes to a name nobody
-  holds — `synapse doctor` names the unread addressee, `syn inbox --as`
-  drains it, and the gauge falls when the addressee connects. Its companion
+- `synapse_dead_letters` is a gauge. `SynapseDeadLettersGrowing` pages only
+  when the gauge is higher at the end of 15 minutes than at the start, so a
+  ledger that drains and refills does not page. A real increase means someone
+  writes to a name nobody holds — `synapse doctor` names the unread addressee,
+  `syn inbox --as` drains it, and the gauge falls when the addressee connects.
+  Its companion
   `synapse_dead_letter_targets` counts the distinct names currently
   blackholed; the ledger ages quiet names out, so a value that stays above
   zero (the `SynapsePersistentDeadLetters` alert watches it over an hour) is

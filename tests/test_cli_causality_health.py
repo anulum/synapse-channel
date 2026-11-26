@@ -285,6 +285,34 @@ def test_cli_health_textfile_output(tmp_path: Path, capsys: pytest.CaptureFixtur
     assert 'synapse_causal_health_anomalies{shape="orphaned"} 1' in text
 
 
+def test_health_textfile_does_not_rewrite_the_collector_in_place(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The health collector file is replaced whole, not truncated in place."""
+    db = tmp_path / "hub.db"
+    _seed(db)
+    destination = tmp_path / "health.prom"
+    destination.write_text("# previous complete body\n", encoding="utf-8")
+    written: list[Path] = []
+    original = Path.write_text
+
+    def spy(
+        self: Path,
+        data: str,
+        encoding: str | None = None,
+        errors: str | None = None,
+        newline: str | None = None,
+    ) -> int:
+        written.append(Path(self))
+        return original(self, data, encoding=encoding, errors=errors, newline=newline)
+
+    monkeypatch.setattr(Path, "write_text", spy)
+    assert cli.main(["causality", "health", str(db), "--textfile", str(destination)]) in {0, 1}
+    assert destination not in written
+    assert "synapse_causal_health_anomalies" in destination.read_text(encoding="utf-8")
+
+
 def test_cli_health_textfile_is_refused_outside_health_mode(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
