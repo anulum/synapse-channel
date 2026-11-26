@@ -142,9 +142,16 @@ A federation bundle records, per remote domain:
 The implemented embedded agent-frame profile composes verified peer certificate
 and signing-key evidence with the peering's expiry, revocation and mapped
 bounded scope. That grant is checked against the shared handler access vocabulary.
-An admitted cross-domain frame is routed without a local ACL identity: a remote
-subject is authorised by the federation grant, while `AclPolicy` governs local
-seats separately. Operators must review the granted remote scope; configuring
+An admitted cross-domain frame skips only the local ACL, since a remote subject has
+no local ACL identity: it is authorised by the federation grant, while `AclPolicy`
+governs local seats separately. Claim ownership and the operator relay still decide
+it, so a cross-domain claim of a namespace another hub owns is forwarded or refused,
+never granted here. A grant covers a target only in the namespace that target lies
+in: an agent, role or namespace target at its name, a task id or channel that carries
+a namespace there, a `project:` scope in that project, and a bare task id, claim path,
+channel, feed or attachment in the namespace the remote subject acts in. A glob, a
+broadcast to every agent, a bare agent name, a seat on another hub, the global history
+and a scope wider than one project lie in none and are refused. Operators must review the granted remote scope; configuring
 a local ACL does not add that policy to this cross-domain route. Any configured
 federation layer's refusal stops the frame.
 

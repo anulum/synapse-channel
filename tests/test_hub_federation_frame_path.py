@@ -43,6 +43,7 @@ from synapse_channel.core.message_auth import (
     MessageReplayCache,
     sign_event_frame,
 )
+from synapse_channel.core.namespace_ownership import NamespaceOwnership
 from synapse_channel.core.protocol import MessageType, build_envelope
 from synapse_channel.core.tls import certificate_sha256_pin_from_der
 
@@ -286,7 +287,12 @@ def _signed_claim(private_key: Ed25519PrivateKey, key_id: str, task_id: str, non
     return json.dumps(frame)
 
 
-def _e2e_hub(private_key: Ed25519PrivateKey, *, scope: tuple[ScopeGrant, ...]) -> SynapseHub:
+def _e2e_hub(
+    private_key: Ed25519PrivateKey,
+    *,
+    scope: tuple[ScopeGrant, ...],
+    ownership: NamespaceOwnership | None = None,
+) -> SynapseHub:
     key = EventSignatureKey.from_private_key(
         key_id=_KEY_ID,
         private_key=private_key,
@@ -303,6 +309,7 @@ def _e2e_hub(private_key: Ed25519PrivateKey, *, scope: tuple[ScopeGrant, ...]) -
         signed_event_trust_bundle=trust,
         federation_bundle=FederationBundle([_peer(scope=scope)]),
         federation_cert_source=lambda _websocket: _DER,
+        namespace_ownership=ownership,
     )
 
 
@@ -368,3 +375,85 @@ def test_warn_unresolved_is_a_no_op_without_a_bundle(
     with caplog.at_level("WARNING"):
         hub._warn_unresolved_federation("SENDER", "chat", "key-1", "sha256:aa")
     assert "resolves to no peered domain" not in caplog.text
+
+
+async def test_e2e_cross_domain_claim_of_a_task_in_another_namespace_is_denied() -> None:
+    """A claim grant in the peer's own namespace does not carry a task named in another."""
+    private_key = Ed25519PrivateKey.generate()
+    hub = _e2e_hub(private_key, scope=(ScopeGrant(CLAIM, _NAMESPACE),))
+    async with running_hub(hub) as (_, uri):
+        async with connect(uri) as websocket:
+            await read_until_type(websocket, "welcome")
+            await websocket.send(_signed_claim(private_key, _KEY_ID, "internal/prod-x", "n1"))
+            denied = await read_until_type(websocket, "error")
+    assert denied["federation_reason"] == "out_of_scope"
+
+
+async def test_e2e_cross_domain_claim_still_meets_namespace_ownership() -> None:
+    """An allowed cross-domain claim of a namespace another hub owns is not granted here."""
+    private_key = Ed25519PrivateKey.generate()
+    ownership = NamespaceOwnership(owners={_NAMESPACE: "syn-b"}, local_hub_id="syn-a")
+    hub = _e2e_hub(private_key, scope=(ScopeGrant(CLAIM, _NAMESPACE),), ownership=ownership)
+    async with running_hub(hub) as (_, uri):
+        async with connect(uri) as websocket:
+            await read_until_type(websocket, "welcome")
+            await websocket.send(_signed_claim(private_key, _KEY_ID, "T1", "n1"))
+            denied = await read_until_type(websocket, MessageType.CLAIM_DENIED)
+    assert (denied["task_id"], denied["namespace"], denied["owner_hub_id"]) == (
+        "T1",
+        _NAMESPACE,
+        "syn-b",
+    )
+    assert "T1" not in hub.state.claims
+
+
+@pytest.mark.parametrize(
+    ("disposition", "expected"),
+    [
+        (FrameDisposition.ALLOW_CROSS_DOMAIN, ["ownership", "relay", "route"]),
+        (FrameDisposition.LOCAL, ["acl", "ownership", "relay", "route"]),
+        (FrameDisposition.DENY, []),
+    ],
+)
+async def test_an_allowed_cross_domain_frame_skips_only_the_local_acl(
+    monkeypatch: pytest.MonkeyPatch, disposition: FrameDisposition, expected: list[str]
+) -> None:
+    """Claim ownership and the operator relay still decide a frame the federation allowed.
+
+    Parameters
+    ----------
+    monkeypatch : pytest.MonkeyPatch
+        Replaces each gate with a recorder.
+    disposition : FrameDisposition
+        What the federation gate decides.
+    expected : list[str]
+        The gates and the route that run after it, in order.
+    """
+    hub = _hub()
+    calls: list[str] = []
+
+    async def passes(*_args: object) -> bool:
+        return True
+
+    async def federation(*_args: object) -> FrameDisposition:
+        return disposition
+
+    def recorder(name: str, verdict: bool) -> Any:
+        async def gate(*_args: object) -> bool:
+            calls.append(name)
+            return verdict
+
+        return gate
+
+    async def route(*_args: object) -> None:
+        calls.append("route")
+
+    monkeypatch.setattr(hub, "_allow_frame_signature", passes)
+    monkeypatch.setattr(hub, "_allow_frame_recovery", passes)
+    monkeypatch.setattr(hub, "_authorise_federation", federation)
+    monkeypatch.setattr(hub, "_authorise_acl", recorder("acl", True))
+    monkeypatch.setattr(hub, "_authorise_claim_ownership", recorder("ownership", True))
+    monkeypatch.setattr(hub, "_route_operator_relay", recorder("relay", True))
+    monkeypatch.setattr(hub, "_route", route)
+    await hub._gate_frame(_REMOTE, MessageType.CLAIM, _claim(), _Recorder())
+    assert calls == expected

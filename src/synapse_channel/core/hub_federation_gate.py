@@ -60,7 +60,8 @@ class FrameDisposition(Enum):
     signing key is enrolled by no peering), so it takes the ordinary local authorisation
     path unchanged. ``ALLOW_CROSS_DOMAIN`` — the
     frame is a peered remote domain's, authorised by the federation policy and its mapped
-    scope, and is routed without the local ACL (a remote subject has no local identity).
+    scope, and skips only the local ACL (a remote subject has no local identity); claim
+    ownership and the operator relay still decide it.
     ``DENY`` — the frame is cross-domain and some layer refused it; it is not routed.
     """
 
@@ -138,8 +139,9 @@ class HubFederationGate:
         frame on a hub without per-message authentication cannot bind authority and is
         refused), and the peering's bounded scope evaluated against the frame's required
         accesses. When every layer allows it the frame is
-        :attr:`FrameDisposition.ALLOW_CROSS_DOMAIN` and is routed without the local ACL — a
-        remote subject has no local ACL identity. Any layer refusing yields
+        :attr:`FrameDisposition.ALLOW_CROSS_DOMAIN` and skips only the local ACL — a
+        remote subject has no local ACL identity; claim ownership and the operator relay
+        still decide it. Any layer refusing yields
         :attr:`FrameDisposition.DENY`, an error naming the reason is returned, and the frame
         is not routed.
         """

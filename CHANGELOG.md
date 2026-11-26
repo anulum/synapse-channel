@@ -32,6 +32,20 @@ execution evidence when carrying a release claim forward.
   - A step down is still set by hand, also from a level journalled above the cap earlier.
   - `synapse operation level` exits 1 on both new answers.
 
+- **A cross-domain grant covers only the namespace each target lies in, and a cross-domain frame skips only
+  the local ACL (`core/federation.py`, `core/hub.py`).** `scope_authorises` checked each access's verb
+  against the namespace the remote subject acts in and ignored the access's target. A peer granted `claim`
+  or `message` in its own namespace could therefore claim a task named in another namespace, or message any
+  local agent or broadcast to all. An allowed cross-domain frame was also routed ahead of claim ownership and
+  the operator relay.
+  - Each target is now placed in one namespace: an agent, role or namespace target at its name, a task id
+    or channel that carries a namespace there, and a `project:` scope in that project. A bare task id,
+    claim path, channel, feed or attachment stays in the actor's namespace.
+  - A glob, a broadcast to every agent, a bare agent name, a seat on another hub, the global history, a
+    wider level scope and an unknown target kind lie in none, and are refused.
+  - An allowed cross-domain frame still passes claim ownership and the operator relay. A claim of a
+    namespace another hub owns is forwarded or refused, never granted here.
+
 ## [0.99.67] - 2026-11-26
 
 Core 0.99.67 closes security defects found in review and audit, and hardens the CI supply chain. A Merkle

@@ -1266,7 +1266,12 @@ class SynapseHub(HubConfigView):
     async def _gate_frame(
         self, sender: str, msg_type: str, data: dict[str, Any], websocket: Any
     ) -> None:
-        """Run the ordered gates with late lookup of their existing hub hooks."""
+        """Run the ordered gates with late lookup of their existing hub hooks.
+
+        A cross-domain frame the federation gate allowed skips only the local ACL, since its
+        remote subject has no local ACL identity; claim ownership and the operator relay still
+        decide it before it is routed.
+        """
         if self._ingress.sidecar_frame_refused(sender, msg_type):
             await self.send_json(
                 websocket,
@@ -1277,12 +1282,15 @@ class SynapseHub(HubConfigView):
                 ),
             )
             return
+        crossing: list[bool] = []
         gates = (
             lambda: self._allow_frame_rate(sender, msg_type, websocket),
             lambda: self._allow_frame_signature(sender, msg_type, data, websocket),
             lambda: self._allow_frame_recovery(sender, msg_type, websocket),
-            lambda: self._allow_frame_federation(sender, msg_type, data, websocket),
-            lambda: self._authorise_acl(sender, msg_type, data, websocket),
+            lambda: self._allow_frame_federation(sender, msg_type, data, websocket, crossing),
+            lambda: self._authorise_acl_unless_cross_domain(
+                crossing, sender, msg_type, data, websocket
+            ),
             lambda: self._authorise_claim_ownership(sender, msg_type, data, websocket),
             lambda: self._route_operator_relay(sender, msg_type, data, websocket),
         )
@@ -1320,18 +1328,35 @@ class SynapseHub(HubConfigView):
         return not await self._journal_recovery_gate.refuse_mutation(sender, msg_type, websocket)
 
     async def _allow_frame_federation(
-        self, sender: str, msg_type: str, data: dict[str, Any], websocket: Any
+        self,
+        sender: str,
+        msg_type: str,
+        data: dict[str, Any],
+        websocket: Any,
+        crossing: list[bool],
     ) -> bool:
-        """End denied or cross-domain-routed frames before every local serving gate."""
+        """End denied frames, and mark an allowed cross-domain frame in ``crossing``."""
         disposition = await self._authorise_federation(sender, msg_type, data, websocket)
         if disposition is FrameDisposition.DENY:
             self.counters.federation_denied += 1
             return False
         if disposition is FrameDisposition.ALLOW_CROSS_DOMAIN:
-            await self._route(sender, msg_type, data, websocket)
-            return False
+            crossing.append(True)
 
         return True
+
+    async def _authorise_acl_unless_cross_domain(
+        self,
+        crossing: list[bool],
+        sender: str,
+        msg_type: str,
+        data: dict[str, Any],
+        websocket: Any,
+    ) -> bool:
+        """Apply the local ACL, except to a cross-domain frame the federation scope allowed."""
+        if crossing:
+            return True
+        return await self._authorise_acl(sender, msg_type, data, websocket)
 
     async def _authorise_federation(
         self, sender: str, msg_type: str, data: dict[str, Any], websocket: Any

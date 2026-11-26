@@ -390,10 +390,12 @@ def scope_authorises(
     (:func:`~synapse_channel.core.acl_enforcement.required_accesses`, one
     ``(permission, target)`` each) are mapped to ``(verb, namespace)`` — the verb is the
     ACL permission constant the peering's :class:`ScopeGrant` reuses, and the namespace is
-    the single remote namespace the frame acts in — and **every** one must match a grant in
-    ``scope``. A remote subject inherits no local default, so an empty ``scope`` authorises
-    nothing, and a frame that maps to no access (a read, or an unmapped mutation) is denied
-    rather than silently allowed — the same fail-closed posture as
+    the one the access's **target** lies in (:func:`_placement`), so a grant in the actor's
+    own namespace never carries a claim, a chat or a scope in another — and **every** one
+    must match a grant in ``scope``. A remote subject inherits no local default, so an
+    empty ``scope`` authorises nothing, and a frame that maps to no access (a read, or an
+    unmapped mutation) is denied rather than silently allowed — the same fail-closed
+    posture as
     :func:`~synapse_channel.core.acl_enforcement.authorise_frame`.
 
     Parameters
@@ -409,12 +411,70 @@ def scope_authorises(
     -------
     bool
         ``True`` only when ``accesses`` is non-empty and every access's permission is
-        granted in ``namespace`` by ``scope``; ``False`` otherwise (deny-closed).
+        granted, by ``scope``, in the namespace its target lies in (:func:`_placement`);
+        ``False`` otherwise (deny-closed).
     """
     if not accesses:
         return False
-    granted = {(grant.verb, grant.namespace) for grant in scope}
-    return all((permission, namespace) in granted for permission, _target in accesses)
+    for permission, target in accesses:
+        placed = _placement(target, namespace)
+        if placed is None:
+            return False
+        where, named = placed
+        if not any(
+            grant.verb == permission
+            and (where == grant.namespace or (named and where.startswith(f"{grant.namespace}/")))
+            for grant in scope
+        ):
+            return False
+    return True
+
+
+_ACTOR_PLACED_KINDS = frozenset({"path", "feed", "frame", "attachment", "pool-alias"})
+"""Access targets that carry no namespace of their own and act where the frame acts."""
+
+
+def _placement(target: Target, actor_namespace: str) -> tuple[str, bool] | None:
+    """Return where one access target lies, or ``None`` when it lies in no single namespace.
+
+    A target that names an identity, a role or a namespace lies at that name, which a grant
+    covers when it is the granted namespace or lies under it. A ``project:<name>`` level or
+    stop scope lies in that project. A claim's task id or a channel that carries a namespace
+    lies there; a bare one lies in the actor's namespace, where claim ownership and channel
+    membership place it. A claim path, a feed, a frame, an attachment and a pool alias lie in
+    the actor's namespace, as does any history but the global one. A glob, a broadcast to every
+    agent, a bare agent name, a seat on another hub, a wider level scope, the global history and
+    any kind not named here lie in none, so a cross-domain frame that needs one is refused.
+
+    Parameters
+    ----------
+    target : Target
+        One access target of the frame.
+    actor_namespace : str
+        The local namespace the remote subject acts in.
+
+    Returns
+    -------
+    tuple[str, bool] or None
+        Where the target lies, and whether a grant on an enclosing namespace covers it;
+        ``None`` when no grant can.
+    """
+    value = target.value.strip()
+    if target.glob:
+        return None
+    if target.kind in ("agent", "role", "namespace"):
+        named = value if "/" in value or target.kind == "namespace" else ""
+        return (named, True) if named else None
+    if target.kind in ("level-scope", "stop-scope"):
+        scope_kind, _, name = value.partition(":")
+        return (name, False) if scope_kind == "project" and name else None
+    if target.kind in ("claim", "channel"):
+        return (value, True) if "/" in value else (actor_namespace, False)
+    if target.kind == "history":
+        return None if value == "global" else (actor_namespace, False)
+    if target.kind in _ACTOR_PLACED_KINDS:
+        return (actor_namespace, False)
+    return None
 
 
 def compose_cross_domain(
