@@ -24,11 +24,23 @@ Documentation=https://github.com/anulum/synapse-channel
 # No After=default.target here: WantedBy=default.target gives the target an
 # implicit After= on this unit, and that boot ordering cycle makes systemd
 # delete the presence/arm start jobs.
+# Ten minutes covers ten failed starts at the existing capped backoff.
 StartLimitIntervalSec=600
+# Allow several transient faults before a repeated failure needs attention.
 StartLimitBurst=10
 
 [Service]
-Type=simple
+# Wait for the hub listener to accept connections before starting dependants.
+Type=notify
+# Only the hub process reports readiness and watchdog health.
+NotifyAccess=main
+# Leave room for short storage stalls with a heartbeat every 15 seconds.
+WatchdogSec=30s
+# The WS hub (0.99.66, 850 MB journal) peaked at 1,949,249,536 bytes during
+# replay. 4 GiB is 2.2x that peak. Size a drop-in for larger journals.
+MemoryMax=4G
+# Allow the serving loop and background work one logical CPU each.
+CPUQuota=200%
 ExecStart=%h/.local/bin/synapse hub --port=8876 --db=%h/synapse/hub.db --relay-log=%h/synapse/feed.ndjson --relay-max-lines=20000
 Restart=always
 RestartSec=2

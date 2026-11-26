@@ -54,6 +54,10 @@ execution evidence when carrying a release claim forward.
   - The access is now checked on every part of `target`, a seat on a peer hub included.
   - A request that carries `channel` is refused `invalid_shape` before either path.
 
+- The hub systemd service reports readiness after its listener accepts
+  connections and sends watchdog heartbeats from the serving event loop.
+  Both service templates cap memory, CPU use and restart frequency.
+
 ### Fixed
 
 - **A SQLCipher rekey rotates the replay store beside the event store (`core/persistence_sqlcipher.py`,

@@ -36,6 +36,10 @@ class RecordingSocket:
         self.connected: str | None = None
         self.sent: bytes | None = None
         self.closed = False
+        self.blocking: bool | None = None
+
+    def setblocking(self, flag: bool) -> None:
+        self.blocking = flag
 
     def connect(self, address: str) -> None:
         self.connected = address
@@ -81,6 +85,7 @@ def test_notify_sends_to_filesystem_and_abstract_sockets(address: str, expected:
     assert client.connected == expected
     assert client.sent == b"WATCHDOG=1"
     assert client.closed is True
+    assert client.blocking is False
 
 
 def test_notify_failure_is_nonfatal_and_closes_socket() -> None:
@@ -94,6 +99,13 @@ def test_notify_failure_is_nonfatal_and_closes_socket() -> None:
         is False
     )
     assert client.closed is True
+
+
+def test_notify_socket_creation_failure_is_nonfatal() -> None:
+    def fail(*_args: object) -> socket.socket:
+        raise OSError("Unix datagrams unavailable")
+
+    assert not systemd_notify("READY=1", environ={"NOTIFY_SOCKET": "/gone"}, socket_factory=fail)
 
 
 def test_inhibited_configuration_refuses_execution(tmp_path: Path, capsys: Any) -> None:

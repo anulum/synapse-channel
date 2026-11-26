@@ -9,14 +9,13 @@
 
 from __future__ import annotations
 
-import os
-import socket
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from pathlib import Path
 from typing import Protocol
 
 from synapse_channel.agent_tmux_types import AgentTmuxConfig
 from synapse_channel.agent_tmux_wait import wait_and_wake
+from synapse_channel.core.systemd_notify import systemd_notify as systemd_notify
 from synapse_channel.waker_config import DESIRED_INHIBITED, load_waker_config
 from synapse_channel.waker_transition import transition_state
 
@@ -46,47 +45,6 @@ class WakeRunner(Protocol):
         heartbeat: Callable[[], None] | None,
     ) -> int:
         """Run the active wake loop for ``config``."""
-
-
-class _NotifySocket(Protocol):
-    """Socket methods required by the systemd notification path."""
-
-    def connect(self, address: str) -> None:
-        """Connect to the systemd notification endpoint."""
-
-    def sendall(self, data: bytes) -> None:
-        """Send one complete notification datagram."""
-
-    def close(self) -> None:
-        """Close the notification socket."""
-
-
-def systemd_notify(
-    message: str,
-    *,
-    environ: Mapping[str, str] | None = None,
-    socket_factory: Callable[..., _NotifySocket] = socket.socket,
-) -> bool:
-    """Send one readiness/watchdog datagram to the current systemd manager.
-
-    Returns ``False`` outside a notify service or when its socket is gone.
-    Abstract-namespace addresses use systemd's leading ``@`` notation and are
-    translated to the kernel's leading NUL form.
-    """
-    env = os.environ if environ is None else environ
-    address = env.get("NOTIFY_SOCKET", "")
-    if not address:
-        return False
-    target = f"\0{address[1:]}" if address.startswith("@") else address
-    client = socket_factory(socket.AF_UNIX, socket.SOCK_DGRAM)
-    try:
-        client.connect(target)
-        client.sendall(message.encode("utf-8"))
-    except OSError:
-        return False
-    finally:
-        client.close()
-    return True
 
 
 def run_waker(

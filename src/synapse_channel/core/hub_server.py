@@ -22,6 +22,7 @@ from websockets.asyncio.server import Server, serve
 from synapse_channel.core.hub_connection import shared_port_sockets
 from synapse_channel.core.hub_defaults import DEFAULT_HOST, DEFAULT_PORT
 from synapse_channel.core.hub_service_lifetime import HubServiceLifetime
+from synapse_channel.core.systemd_notify import wait_as_notify_service
 
 logger = logging.getLogger("synapse.hub")
 
@@ -156,7 +157,7 @@ class HubServer:
                 self._serving.set()
                 self._log_address(host, ssl_context)
                 services.start(stop)
-                await stop.wait()
+                await wait_as_notify_service(stop)
                 services.check_completed()
         except BaseException:
             if listener is not None:
