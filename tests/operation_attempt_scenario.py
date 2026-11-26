@@ -209,3 +209,57 @@ def verification(effect: str, result: str, operation_id: str = OPERATION) -> dic
         "operation_id": operation_id,
         "verification": body,
     }
+
+
+LADDER_CRITERIA = ({"item": "incorrect_acceptances", "max": 0},)
+"""Criteria that a window without an incorrect acceptance meets."""
+
+
+async def judged_raise(
+    person: AgentHandle, judge: AgentHandle, scope: str, key: str, *, target: str = "A2"
+) -> dict[str, Any]:
+    """Raise ``scope`` one level as ``--ladder on`` allows and return the raise's answer.
+
+    ``person`` declares the criteria and asks for the raise, so it holds
+    ``operation-level`` and is a person; ``judge`` finds the criteria met.
+    """
+
+    async def ask(handle: AgentHandle, msg_type: str, step: str, **fields: Any) -> dict[str, Any]:
+        request_key = f"{key}-{step}"
+        return await answer(
+            handle,
+            lambda: handle.agent.send_message(msg_type, idem_key=request_key, **fields),
+            lambda frame: (
+                frame.get("type") == MessageType.OPERATION_LEVEL_RESULT
+                and frame.get("request_key") == request_key
+            ),
+        )
+
+    criteria = await ask(
+        person,
+        MessageType.OPERATION_LEVEL_CRITERIA,
+        "criteria",
+        scope=scope,
+        target=target,
+        items=list(LADDER_CRITERIA),
+    )
+    assert criteria["answer"] == "criteria_recorded", criteria
+    digest = criteria["record"]["digest"]
+    judged = await ask(
+        judge,
+        MessageType.OPERATION_LEVEL_JUDGEMENT,
+        "judgement",
+        scope=scope,
+        digest=digest,
+        verdict="met",
+    )
+    assert judged["answer"] == "judgement_recorded", judged
+    return await ask(
+        person,
+        MessageType.OPERATION_LEVEL_RAISE,
+        "raise",
+        scope=scope,
+        target=target,
+        digest=digest,
+        judgement_seq=judged["seq"],
+    )

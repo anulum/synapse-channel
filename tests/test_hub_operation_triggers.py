@@ -87,10 +87,11 @@ async def _lower(handle: AgentHandle, scope: str, level: str, key: str) -> dict[
     return await _level_request(handle, MessageType.OPERATION_LEVEL_LOWER, scope, level, key)
 
 
-async def _raise_to_a2(operator: AgentHandle, operation_id: str, tag: str) -> None:
-    for number, scope in enumerate((f"operation:{operation_id}", *FOUR)):
-        answer = await _by_hand(operator, scope, "A2", f"{tag}-{number}")
-        assert answer["answer"] in ("level_recorded", "already_at_level"), answer
+async def _raise_to_a2(seats: dict[str, AgentHandle], scopes: tuple[str, ...], tag: str) -> None:
+    """Raise each scope from A1 to A2 as the ladder allows: criteria, a judgement, a raise."""
+    for number, scope in enumerate(scopes):
+        raised = await scene.judged_raise(seats[OPERATOR], seats[LEAD], scope, f"{tag}-{number}")
+        assert raised["answer"] == "raised", raised
 
 
 async def _approve(handle: AgentHandle, digest: str, reason: str) -> dict[str, Any]:
@@ -154,8 +155,8 @@ async def test_an_incorrect_acceptance_steps_every_scope_down_and_a1_needs_a_per
                 epoch = await scene.claim(seats[scene.WORKER])
                 waiting = await _declared(seats, epoch, "op-2")
                 early = await _approve(seats[scene.APPROVER], waiting, "at A1")
-                await _raise_to_a2(seats[OPERATOR], "op-1", "up")
-                await _raise_to_a2(seats[OPERATOR], "op-2", "up2")
+                await _raise_to_a2(seats, ("operation:op-1", *FOUR), "up")
+                await _raise_to_a2(seats, ("operation:op-2",), "up2")
                 await _ran(seats, epoch, "op-1", scene.APPROVER, "k1")
                 await _check(seats, "op-1", "verified")
                 before = store.max_seq()
@@ -244,7 +245,7 @@ async def test_the_watcher_writes_a_deadline_trigger_once_even_across_a_restart(
         async with running_hub(_hub(store, ladder_enabled=True)) as (hub, uri):
             async with _seats(uri) as seats:
                 epoch = await scene.claim(seats[scene.WORKER])
-                await _by_hand(seats[OPERATOR], "project:P", "A2", "l1")
+                await _raise_to_a2(seats, ("project:P",), "l1")
                 await _ran(seats, epoch, "op-1", LEAD, "k1")
                 first = await watch.tick(hub, since)
                 second = await watch.tick(hub, since)
@@ -280,7 +281,7 @@ async def test_the_watcher_writes_a_stop_bound_trigger_for_an_unsettled_stop(
         async with running_hub(_hub(store, **options)) as (hub, uri):
             async with _seats(uri) as seats:
                 epoch = await scene.claim(seats[scene.WORKER])
-                await _by_hand(seats[OPERATOR], "project:P", "A2", "l1")
+                await _raise_to_a2(seats, ("project:P",), "l1")
                 digest = await _declared(seats, epoch, "op-1")
                 await _approve(seats[LEAD], digest, "k1")
                 await scene.attempt(seats[scene.WORKER], epoch, digest, "k1", operation_id="op-1")
@@ -314,7 +315,7 @@ async def test_a_hub_restored_from_a_long_journal_writes_no_burst_of_old_trigger
         async with running_hub(_hub(store, ladder_enabled=True)) as (_h, uri):
             async with _seats(uri) as seats:
                 epoch = await scene.claim(seats[scene.WORKER])
-                await _by_hand(seats[OPERATOR], "project:P", "A2", "l1")
+                await _raise_to_a2(seats, ("project:P",), "l1")
                 for number in range(12):
                     await _ran(seats, epoch, f"op-{number}", LEAD, f"k{number}")
     finally:
@@ -336,12 +337,13 @@ async def test_a_hub_restored_from_a_long_journal_writes_no_burst_of_old_trigger
 async def test_an_actor_may_always_ask_for_its_own_step_down(tmp_path: Path) -> None:
     store = EventStore(tmp_path / "hub.db")
     try:
+        # A level journalled before the ratified cap: no raise reaches A3 any more.
+        store.append(EventKind.OPERATION_LEVEL, {"scope": "project:P", "level": "A3", "epoch": 1})
         async with running_hub(_hub(store)) as (_h, uri):
             async with _seats(uri) as seats:
                 worker = seats[scene.WORKER]
                 epoch = await scene.claim(worker)
                 await _declared(seats, epoch, "op-1")
-                await _by_hand(seats[OPERATOR], "project:P", "A3", "l1")
                 answers = [
                     await _lower(worker, "project:P", "A2", "w1"),
                     await _lower(seats[scene.CHECKER], "project:P", "A1", "c1"),
@@ -414,7 +416,7 @@ async def test_an_approval_admitted_before_a_trigger_but_written_after_it_is_ref
         async with running_hub(_hub(store, ladder_enabled=True)) as (hub, uri):
             async with _seats(uri) as seats:
                 epoch = await scene.claim(seats[scene.WORKER])
-                await _raise_to_a2(seats[OPERATOR], "op-1", "up")
+                await _raise_to_a2(seats, ("operation:op-1", *FOUR), "up")
                 digest = await _declared(seats, epoch, "op-1")
                 await _ran(seats, epoch, "victim", LEAD, "v1")
                 await _check(seats, "victim", "verified")
@@ -489,7 +491,7 @@ async def _race_round(
     store: EventStore, seats: dict[str, AgentHandle], epoch: int, number: int
 ) -> tuple[int, int]:
     """One round: automated approvals stream while an incorrect acceptance triggers."""
-    await _raise_to_a2(seats[OPERATOR], f"op-{number}", f"r{number}")
+    await _raise_to_a2(seats, (f"operation:op-{number}", *FOUR), f"r{number}")
     digest = await _declared(seats, epoch, f"op-{number}")
     await _ran(seats, epoch, f"victim-{number}", LEAD, f"v{number}")
     await _check(seats, f"victim-{number}", "verified")

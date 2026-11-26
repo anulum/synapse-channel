@@ -1824,9 +1824,13 @@ evidence of the isolated profile, which the hub does not keep.
 **Normative.** A scope MUST be at `A1` until an `operation_level` record sets
 it, and each record MUST carry the scope's previous epoch plus one. Only an
 identity holding `operation-level` on the scope MAY set it, which the handler
-MUST enforce also without `--require-acl`. A raise MUST be refused while the
-scope, or a scope containing it, stands stopped. An operation's level MUST be
-the lowest level of the scopes that contain it. The levels MUST be restored
+MUST enforce also without `--require-acl`. A raise above the ratified cap,
+`A2`, MUST be refused `above_ratified_cap`; with `--ladder on` every other
+raise by `operation_level` MUST be refused `raise_needs_judgement`, since a
+raise there goes through judgement (INV-LD-6); and a raise MUST be refused
+while the scope, or a scope containing it, stands stopped. A step down MUST
+NOT be refused for any of these. An operation's level MUST be the lowest
+level of the scopes that contain it. The levels MUST be restored
 from the journal at start.
 
 **Implementation.** `core/handlers/operation_levels.py`,
@@ -1891,8 +1895,10 @@ holds no facts to assess it.
 
 ### INV-LD-6 — a person raises one level on a met judgement and a count taken again
 
-**Normative.** A raise by judgement MUST be one level, MUST be granted by a
-person holding `operation-level`, MUST NOT be kept while the scope or a scope
+**Normative.** A raise by judgement MUST be one level, MUST NOT go above the
+ratified cap `A2` (criteria for a level above it MUST be refused
+`above_ratified_cap` too), MUST be granted by a person holding
+`operation-level`, MUST NOT be kept while the scope or a scope
 containing it is stopped, and MUST rest on a `met` judgement of the same
 criteria made inside the count's window. The count MUST be taken again at the
 raise, not at the judgement, and MUST meet every item. The record MUST name

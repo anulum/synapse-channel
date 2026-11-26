@@ -42,6 +42,16 @@ LEVELS = ("A1", "A2", "A3", "A4", "A5")
 DEFAULT_LEVEL = "A1"
 """The level of a scope that has no level record."""
 
+RATIFIED_CAP = "A2"
+"""The highest level any raise may reach.
+
+The project's autonomy control matrix was ratified on 2026-11-26 with an
+operational cap of ``A2`` until execution-witnessed qualification receipts
+exist. A raise by hand or by judgement above it is refused; a step down never
+is. A level journalled above it earlier stays as recorded until it is stepped
+down, and no raise goes on from it.
+"""
+
 KIND_PERSON = "person"
 KIND_AUTOMATED = "automated"
 APPROVER_KINDS = (KIND_PERSON, KIND_AUTOMATED)
@@ -53,7 +63,16 @@ LEVEL_RECORDED = "level_recorded"
 ALREADY_AT_LEVEL = "already_at_level"
 NOT_PERMITTED = "not_permitted"
 RAISE_STOPPED = "raise_stopped"
-LEVEL_ANSWERS = (LEVEL_RECORDED, ALREADY_AT_LEVEL, NOT_PERMITTED, RAISE_STOPPED)
+ABOVE_RATIFIED_CAP = "above_ratified_cap"
+RAISE_NEEDS_JUDGEMENT = "raise_needs_judgement"
+LEVEL_ANSWERS = (
+    LEVEL_RECORDED,
+    ALREADY_AT_LEVEL,
+    NOT_PERMITTED,
+    ABOVE_RATIFIED_CAP,
+    RAISE_NEEDS_JUDGEMENT,
+    RAISE_STOPPED,
+)
 """Every answer to a request to set a level, each journalled."""
 
 PERSON_ROLE = "person"

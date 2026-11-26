@@ -41,6 +41,7 @@ from synapse_channel.core.operation_records import MAX_RECORDS_PER_OPERATION, Op
 from synapse_channel.core.persistence import EventStore
 from synapse_channel.core.protocol import MessageType
 from synapse_channel.core.result_verification_record import ResultVerification
+from synapse_channel.core.role_grants import RoleGrants
 from synapse_channel.git.attempt_marker_changes import Target, apply_effect
 from synapse_channel.git.attempt_marker_changes import seal as git_seal
 from synapse_channel.git.git_runtime import GitError, git_executable, run_git
@@ -1402,31 +1403,9 @@ async def test_a_confirmed_done_outcome_against_a_sealed_marker_surfaces_a_contr
     policy = AclPolicy([*_policy().rules, level_rule])
     original_record = command._record
     try:
-        hub = SynapseHub(journal=store, acl_policy=policy, ladder_enabled=True)
+        hub = SynapseHub(journal=store, acl_policy=policy, role_grants=GRANTS, ladder_enabled=True)
         async with running_hub(hub) as (_h, uri):
-            operator = await connect_agent("H/operator", uri)
-            try:
-                for idx, scope in enumerate(
-                    ("operation:op-1", "effect:git_publication", SCOPE, "installation")
-                ):
-
-                    async def send_level(sc: str = scope, i: int = idx) -> None:
-                        await operator.agent.send_message(
-                            MessageType.OPERATION_LEVEL,
-                            scope=sc,
-                            level="A2",
-                            reason="up",
-                            idem_key=f"lv-{i}",
-                        )
-
-                    ans = await scene.answer(
-                        operator,
-                        send_level,
-                        lambda frame: frame.get("type") == MessageType.OPERATION_LEVEL_RESULT,
-                    )
-                    assert ans["answer"] == "level_recorded"
-            finally:
-                await close_agents(operator)
+            await _raise_levels_to_a2(uri, "op-1")
             [(_task, operation_id, _digest, attempt)] = await _opened(uri, b, x)
 
             async def contradicting_record(
@@ -1571,30 +1550,24 @@ async def _resume_scope(operator: AgentHandle, scope: str, key: str) -> dict[str
     return resumed
 
 
+RAISER = "H/raiser"
+"""The person who raises levels under the ladder; the operators stay automated."""
+JUDGE = "R/judge"
+"""The judge of each raise's criteria."""
+GRANTS = RoleGrants({"H/person": frozenset({RAISER})})
+
+
 async def _raise_levels_to_a2(uri: str, operation_id: str) -> None:
-    operator = await connect_agent("H/operator", uri)
+    """Raise the operation's four scopes to A2 through criteria, a judgement and a raise."""
+    raiser, judge = await connect_agent(RAISER, uri), await connect_agent(JUDGE, uri)
     try:
         for idx, scope in enumerate(
             (f"operation:{operation_id}", "effect:git_publication", SCOPE, "installation")
         ):
-
-            async def send_level(sc: str = scope, i: int = idx) -> None:
-                await operator.agent.send_message(
-                    MessageType.OPERATION_LEVEL,
-                    scope=sc,
-                    level="A2",
-                    reason="up",
-                    idem_key=f"lv-{operation_id}-{i}",
-                )
-
-            ans = await scene.answer(
-                operator,
-                send_level,
-                lambda frame: frame.get("type") == MessageType.OPERATION_LEVEL_RESULT,
-            )
-            assert ans["answer"] == "level_recorded"
+            raised = await scene.judged_raise(raiser, judge, scope, f"lv-{operation_id}-{idx}")
+            assert raised["answer"] == "raised", raised
     finally:
-        await close_agents(operator)
+        await close_agents(raiser, judge)
 
 
 async def _attempt_raw(
@@ -1877,7 +1850,7 @@ async def test_a_not_started_outcome_against_an_applied_marker_surfaces_a_contra
     level_rule = AclRule(OPERATION_LEVEL, "level-scope", "*", "H", "operators set levels")
     policy = AclPolicy([*_policy().rules, level_rule])
     try:
-        hub = SynapseHub(journal=store, acl_policy=policy, ladder_enabled=True)
+        hub = SynapseHub(journal=store, acl_policy=policy, role_grants=GRANTS, ladder_enabled=True)
         async with running_hub(hub) as (_h, uri):
             await _raise_levels_to_a2(uri, "op-1")
             [(task, op, digest, attempt)] = await _opened(uri, b, x)
@@ -2604,7 +2577,7 @@ async def test_applied_marker_verification_and_sealed_marker_contradict_in_both_
     level_rule = AclRule(OPERATION_LEVEL, "level-scope", "*", "H", "operators set levels")
     policy = AclPolicy([*_policy().rules, level_rule])
     try:
-        hub = SynapseHub(journal=store, acl_policy=policy, ladder_enabled=True)
+        hub = SynapseHub(journal=store, acl_policy=policy, role_grants=GRANTS, ladder_enabled=True)
         async with running_hub(hub) as (_h, uri):
             await _raise_levels_to_a2(uri, "op-1")
             [(task, op, digest, attempt)] = await _opened(uri, b, x)
@@ -2730,7 +2703,9 @@ async def test_applied_marker_verification_and_sealed_marker_contradict_in_both_
             live_contra = hub.operation_records.attempts.contradicted_at(op)
 
         # Restart a second real SynapseHub over the same durable EventStore.
-        restarted = SynapseHub(journal=store, acl_policy=policy, ladder_enabled=True)
+        restarted = SynapseHub(
+            journal=store, acl_policy=policy, role_grants=GRANTS, ladder_enabled=True
+        )
         async with running_hub(restarted) as (_h2, _uri2):
             restarted_contra = restarted.operation_records.attempts.contradicted_at(op)
 
@@ -2778,7 +2753,7 @@ async def test_sealed_marker_verification_and_applied_read_back_contradict_in_bo
     level_rule = AclRule(OPERATION_LEVEL, "level-scope", "*", "H", "operators set levels")
     policy = AclPolicy([*_policy().rules, level_rule])
     try:
-        hub = SynapseHub(journal=store, acl_policy=policy, ladder_enabled=True)
+        hub = SynapseHub(journal=store, acl_policy=policy, role_grants=GRANTS, ladder_enabled=True)
         async with running_hub(hub) as (_h, uri):
             await _raise_levels_to_a2(uri, "op-1")
             [(task, op, digest, attempt)] = await _opened(uri, b, x)
@@ -2829,7 +2804,9 @@ async def test_sealed_marker_verification_and_applied_read_back_contradict_in_bo
 
             live_contra = hub.operation_records.attempts.contradicted_at(op)
 
-        restarted = SynapseHub(journal=store, acl_policy=policy, ladder_enabled=True)
+        restarted = SynapseHub(
+            journal=store, acl_policy=policy, role_grants=GRANTS, ladder_enabled=True
+        )
         async with running_hub(restarted) as (_h2, _uri2):
             restarted_contra = restarted.operation_records.attempts.contradicted_at(op)
 

@@ -181,13 +181,9 @@ async def test_a_judged_count_raises_a_scope_one_level_and_each_guard_answers_wh
                     await _raise(operator, digest, judged, "r6"),
                     await _raise(operator, digest, judged, "r7"),
                     await _criteria(operator, "A3", "c4"),
-                ]
-                higher = answers[-1]["record"]["digest"]
-                answers += [
-                    await _judge(seats[JUDGE], higher, "j5"),
                     await _by_hand(operator, "A1", "l1"),
                 ]
-                answers.append(await _raise(operator, higher, answers[-2]["seq"], "r8", "A3"))
+                answers.append(await _raise(operator, digest, judged, "r8", "A3"))
         rows = store.read_since(0, kinds=LEVEL_ROWS)
     finally:
         store.close()
@@ -208,8 +204,7 @@ async def test_a_judged_count_raises_a_scope_one_level_and_each_guard_answers_wh
         ("raise", "judgement_missing"),
         ("raise", "raised"),
         ("raise", "not_one_level"),
-        ("criteria", "criteria_recorded"),
-        ("judgement", "judgement_recorded"),
+        ("criteria", "above_ratified_cap"),
         (None, "level_recorded"),
         ("raise", "not_one_level"),
     ]
@@ -224,6 +219,7 @@ async def test_a_judged_count_raises_a_scope_one_level_and_each_guard_answers_wh
         f"no met judgement at journal seq {answers[10]['seq']} of this criteria"
     )
     assert answers[-1]["payload"] == "a raise of project:P goes one level above A1"
+    assert answers[14]["payload"] == "A3 is above the ratified cap A2"
     criteria, judgement, raised = answers[0]["record"], answers[5]["record"], answers[12]
     assert criteria == {
         "scope": "project:P",
@@ -263,8 +259,6 @@ async def test_a_judged_count_raises_a_scope_one_level_and_each_guard_answers_wh
         EventKind.LEVEL_JUDGEMENT,
         EventKind.LEVEL_JUDGEMENT,
         EventKind.OPERATION_LEVEL,
-        EventKind.LEVEL_CRITERIA,
-        EventKind.LEVEL_JUDGEMENT,
         EventKind.OPERATION_LEVEL,
     ]
 
@@ -406,3 +400,49 @@ async def test_an_enforcing_hub_gates_each_request_and_a_repeat_replays(tmp_path
         EventKind.OPERATION_LEVEL_ANSWERED,
     ]
     assert (no_journal["answer"], no_journal["scope"]) == ("no_journal", "project:P")
+
+
+async def test_criteria_and_a_judgement_journalled_before_the_cap_raise_no_scope_past_it(
+    tmp_path: Path,
+) -> None:
+    """A met judgement of A3 criteria from an earlier journal is refused at the raise."""
+    store = EventStore(tmp_path / "hub.db")
+    digest = "ab" * 32
+    try:
+        store.append(EventKind.OPERATION_LEVEL, {"scope": "project:P", "level": "A2", "epoch": 1})
+        criteria_seq = store.append(
+            EventKind.LEVEL_CRITERIA,
+            {
+                "scope": "project:P",
+                "target": "A3",
+                "items": [{"item": "incorrect_acceptances", "max": 0}],
+                "digest": digest,
+                "declared_by": BOT,
+            },
+        )
+        judged = store.append(
+            EventKind.LEVEL_JUDGEMENT,
+            {
+                "scope": "project:P",
+                "digest": digest,
+                "criteria_seq": criteria_seq,
+                "verdict": "met",
+                "judge": JUDGE,
+            },
+        )
+        async with running_hub(_hub(store)) as (_h, uri):
+            async with _seats(uri) as seats:
+                refused = await _raise(seats[OPERATOR], digest, judged, "r1", "A3")
+                declared = await _criteria(seats[OPERATOR], "A3", "c1")
+        levels = store.read_since(0, kinds=(EventKind.OPERATION_LEVEL,))
+    finally:
+        store.close()
+    assert (refused["answer"], refused["payload"]) == (
+        "above_ratified_cap",
+        "A3 is above the ratified cap A2",
+    )
+    assert (declared["answer"], declared["payload"]) == (
+        "above_ratified_cap",
+        "A3 is above the ratified cap A2",
+    )
+    assert [row.payload["level"] for row in levels] == ["A2"]

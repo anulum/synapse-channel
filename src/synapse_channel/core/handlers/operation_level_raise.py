@@ -25,6 +25,10 @@ is a journalled row: the record itself, or ``operation_level_answered``.
   count, taken again now, still meets every item. A judgement from before the
   count's window (the criteria's sequence or the scope's latest step down) does
   not stand.
+* Criteria and a raise for a level above
+  :data:`~synapse_channel.core.operation_levels.RATIFIED_CAP` are refused
+  ``above_ratified_cap``, so criteria or a judgement journalled before the cap
+  carry no scope past it.
 
 Criteria and a raise need ``operation-level`` on the scope (target kind
 ``level-scope``), which this handler checks also on an open hub. A judgement
@@ -71,7 +75,13 @@ from synapse_channel.core.operation_level_criteria import (
     unmet,
 )
 from synapse_channel.core.operation_level_ledger import LevelCriteria, LevelJudgement
-from synapse_channel.core.operation_levels import KIND_PERSON, approver_kind, rank
+from synapse_channel.core.operation_levels import (
+    ABOVE_RATIFIED_CAP,
+    KIND_PERSON,
+    RATIFIED_CAP,
+    approver_kind,
+    rank,
+)
 from synapse_channel.core.operation_records import VERIFIER_FOR_EFFECT
 from synapse_channel.core.protocol import MessageType
 from synapse_channel.core.verb_registry import VerbSpec
@@ -152,6 +162,9 @@ def _criteria(
     current, _epoch = ledger.level_of(scope)
     if rank(target) != rank(current) + 1:
         return _refusal(NOT_ONE_LEVEL, f"a raise of {scope} goes one level above {current}", now)
+    if rank(target) > rank(RATIFIED_CAP):
+        detail = f"{target} is above the ratified cap {RATIFIED_CAP}"
+        return _refusal(ABOVE_RATIFIED_CAP, detail, now)
     digest = criteria_digest(scope, target, request.items)
     row = {
         "scope": scope,
@@ -215,6 +228,9 @@ def _raise(
     current, epoch = ledger.level_of(scope)
     if rank(target) != rank(current) + 1:
         return _refusal(NOT_ONE_LEVEL, f"a raise of {scope} goes one level above {current}", now)
+    if rank(target) > rank(RATIFIED_CAP):
+        detail = f"{target} is above the ratified cap {RATIFIED_CAP}"
+        return _refusal(ABOVE_RATIFIED_CAP, detail, now)
     stopped = ledger.stopped_within(scope)
     if stopped is not None:
         detail = f"the scope {stopped[0]} is stopped (journal seq {stopped[1]})"

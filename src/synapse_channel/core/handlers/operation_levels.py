@@ -17,8 +17,14 @@ that stops and requests to open attempts take.
   (``by_hand``), the identity that ``granted_by`` it, and the scope's ``epoch``
   plus one. Its journal sequence becomes the scope's level line, so an
   automated approval from before it is stale; a person's approval is not.
+* A raise above :data:`~synapse_channel.core.operation_levels.RATIFIED_CAP`
+  is refused ``above_ratified_cap``.
+* Under ``--ladder on`` any other raise is refused ``raise_needs_judgement``:
+  a raise there goes through ``operation_level_raise``, one level at a time,
+  granted by a person on a judged count.
 * A raise is refused ``raise_stopped`` while the scope, or a scope containing
-  it, stands stopped. A step down is never refused for a stop.
+  it, stands stopped. A step down is never refused for the cap, the ladder or
+  a stop.
 * Every other answer is journalled as an ``operation_level_answered`` row.
 
 The request needs ``operation-level`` on the scope (target kind
@@ -39,11 +45,14 @@ from synapse_channel.core.journal import EventKind
 from synapse_channel.core.operation_attempt_ledger import AttemptLedger
 from synapse_channel.core.operation_attempts import INVALID_REQUEST
 from synapse_channel.core.operation_levels import (
+    ABOVE_RATIFIED_CAP,
     ALREADY_AT_LEVEL,
     CAUSE_BY_HAND,
     LEVEL_RECORDED,
     NOT_PERMITTED,
+    RAISE_NEEDS_JUDGEMENT,
     RAISE_STOPPED,
+    RATIFIED_CAP,
     LevelRequest,
     OperationLevelError,
     decode_level_request,
@@ -72,6 +81,11 @@ if TYPE_CHECKING:
         @property
         def operation_records(self) -> OperationLedger:
             """Return the declared operations, their attempts, stops and levels."""
+            ...
+
+        @property
+        def ladder_enabled(self) -> bool:
+            """Return whether ``--ladder on`` routes every raise through judgement."""
             ...
 
 
@@ -115,7 +129,14 @@ def _decide(
         return _Outcome(NOT_PERMITTED, detail, now, current, epoch)
     if current == level:
         return _Outcome(ALREADY_AT_LEVEL, f"the scope {scope} is at {level}", now, current, epoch)
-    stopped = ledger.stopped_within(scope) if rank(level) > rank(current) else None
+    raising = rank(level) > rank(current)
+    if raising and rank(level) > rank(RATIFIED_CAP):
+        detail = f"{level} is above the ratified cap {RATIFIED_CAP}; no raise"
+        return _Outcome(ABOVE_RATIFIED_CAP, detail, now, current, epoch)
+    if raising and hub.ladder_enabled:
+        detail = f"under the ladder a raise of {scope} goes through operation_level_raise"
+        return _Outcome(RAISE_NEEDS_JUDGEMENT, detail, now, current, epoch)
+    stopped = ledger.stopped_within(scope) if raising else None
     if stopped is not None:
         detail = f"the scope {stopped[0]} is stopped (journal seq {stopped[1]}); no raise"
         return _Outcome(RAISE_STOPPED, detail, now, current, epoch)

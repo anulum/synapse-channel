@@ -18,6 +18,20 @@ execution evidence when carrying a release claim forward.
 
 ## [Unreleased]
 
+### Security
+
+- **A level is raised only through a judged count under `--ladder on`, and never above the ratified cap
+  (`core/handlers/operation_levels.py`, `core/handlers/operation_level_raise.py`, `core/operation_levels.py`).**
+  `operation_level` recorded any level that a holder of `operation-level` asked for. Under `--ladder on` an
+  automated role holding that grant could take a scope from `A1` to `A5` in one request, past the person,
+  one-level and judged-count rules that `operation_level_raise` enforces.
+  - The ratified control matrix caps operation at `A2` until execution-witnessed qualification receipts
+    exist. A raise by hand, criteria and a raise by judgement above `A2` are now refused `above_ratified_cap`,
+    with or without the ladder.
+  - Under the ladder any other raise by hand is refused `raise_needs_judgement`.
+  - A step down is still set by hand, also from a level journalled above the cap earlier.
+  - `synapse operation level` exits 1 on both new answers.
+
 ## [0.99.67] - 2026-11-26
 
 Core 0.99.67 closes security defects found in review and audit, and hardens the CI supply chain. A Merkle

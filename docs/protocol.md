@@ -434,8 +434,11 @@ does not add agent grades to protocol envelopes.
   enforces also without `--require-acl`. A change is journalled as
   `operation_level` with `level`, `from`, `cause` (`by_hand`), `granted_by` and
   the scope's `epoch` plus one; the same level is `already_at_level`; a raise
-  while the scope or one containing it stands stopped is `raise_stopped`; a
-  step down is never refused for a stop. Refusals are journalled as
+  above the ratified cap, `A2`, is `above_ratified_cap`; under `--ladder on`
+  any other raise is `raise_needs_judgement`, since a raise there goes through
+  `operation_level_raise`; a raise while the scope or one containing it stands
+  stopped is `raise_stopped`; a step down is never refused for the cap, the
+  ladder or a stop. Refusals are journalled as
   `operation_level_answered`; `invalid_request` and `no_journal` are not.
   Every admitted `approved` approval of a SHA-256 subject is journalled with
   an `approval_kind` row beside it: `person` when the hub's role grants allow
@@ -511,7 +514,8 @@ does not add agent grades to protocol envelopes.
   containing it is stopped, the judgement is `met` for this criteria and
   inside the count's window, its judge is not an actor, and the count taken
   again now meets every item. The refusals are `not_permitted`,
-  `not_a_person`, `not_one_level`, `scope_stopped`, `judgement_missing`,
+  `not_a_person`, `not_one_level`, `above_ratified_cap` (criteria or a raise
+  for a level above `A2`), `scope_stopped`, `judgement_missing`,
   `judge_is_actor` and `criteria_unmet`, plus `criteria_unknown` for a
   judgement; all are journalled as `operation_level_answered`.
   The count is computed from the ledger at each request, never stored, and

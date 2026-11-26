@@ -10,9 +10,11 @@
 A scope (``installation``, ``project:<namespace>``, ``effect:<kind>`` or
 ``operation:<id>``) has a level from ``A1`` to ``A5``; without a record it is
 ``A1``. Setting a level needs ``operation-level`` on the scope, also on an open
-hub. A raise is refused while the scope, or one containing it, is stopped. A
-change of level makes every automated approval from before it stale; a
-person's approval stands.
+hub. A raise above the ratified cap ``A2`` is refused, and so is any raise on a
+hub run with ``--ladder on``, where a raise goes through judgement; a raise is
+also refused while the scope, or one containing it, is stopped. A step down is
+never refused for these. A change of level makes every automated approval
+from before it stale; a person's approval stands.
 
 Every call carries a request key. Without ``--idem-key`` the command makes a
 new one and prints it, so that a request whose answer was lost can be asked
