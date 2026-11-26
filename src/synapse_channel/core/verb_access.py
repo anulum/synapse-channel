@@ -88,6 +88,28 @@ def message_access(data: dict[str, Any]) -> list[tuple[str, Target]]:
     ]
 
 
+def delivery_request_access(data: dict[str, Any]) -> list[tuple[str, Target]]:
+    """Authorize every part of a delivery request's target, and never its ``channel``.
+
+    A delivery request is delivered on ``target`` alone, here or to a seat on a peer hub,
+    so its access names that target, part by part, as a chat's does. A channel grant can
+    never carry it; the handler refuses a ``channel`` field outright.
+
+    Parameters
+    ----------
+    data : dict[str, Any]
+        The ``delivery_request`` frame.
+
+    Returns
+    -------
+    list[tuple[str, Target]]
+        One ``message`` access per target part.
+    """
+    return [
+        (MESSAGE, _message_target(part)) for part in target_parts(str(data.get("target") or "all"))
+    ]
+
+
 def _message_target(part: str) -> Target:
     """Return the ACL target of one message target part."""
     if HUB_ADDRESS_SEPARATOR in part:

@@ -1342,3 +1342,90 @@ async def test_foreign_supersession_quarantines_released_work_without_rewriting_
             restored.delivery.open_for_other_incarnations(original.request["target"], "0" * 64)
             == ()
         )
+
+
+def _acl_hub(store: EventStore, rule: AclRule) -> SynapseHub:
+    """Return an authenticated hub that enforces one message grant for project ``P``."""
+    return SynapseHub(
+        journal=store,
+        hub_id="hub-1",
+        authenticator=TokenAuthenticator(["test-token"]),
+        acl_policy=AclPolicy([rule]),
+        require_acl=True,
+    )
+
+
+@pytest.mark.real_hub
+async def test_a_channel_grant_never_carries_a_delivery_to_its_target(tmp_path: Path) -> None:
+    """A request naming a granted channel is denied for the ungranted target it goes to."""
+    store = EventStore(tmp_path / "hub.db")
+    hub = _acl_hub(store, AclRule(MESSAGE, "channel", "partner-room", "P", "a shared room"))
+    async with running_hub(hub) as (_hub, uri):
+        receiver, session = await _register(
+            uri, "P/receiver", capabilities={"follow_up": "native"}, auth_token="test-token"
+        )
+        sender, _ = await _register(uri, "P/author", auth_token="test-token")
+        try:
+            assert session is not None
+            request = dict(_intent(session["incarnation"]), channel="partner-room")
+            await sender.send(json.dumps(request))
+            denied = await read_until_type(sender, MessageType.ERROR)
+        finally:
+            await sender.close()
+            await receiver.close()
+    assert denied["payload"] == "access denied: message on agent:P/receiver"
+    assert [event.kind for event in store.iter_events()] == []
+
+
+@pytest.mark.real_hub
+async def test_a_delivery_request_with_a_channel_field_is_refused_and_one_without_is_admitted(
+    tmp_path: Path,
+) -> None:
+    """With the target granted, a channel field is refused; without it the request is offered."""
+    store = EventStore(tmp_path / "hub.db")
+    hub = _acl_hub(store, AclRule(MESSAGE, "agent", "P/receiver", "P", "the receiver"))
+    async with running_hub(hub) as (_hub, uri):
+        receiver, session = await _register(
+            uri, "P/receiver", capabilities={"follow_up": "native"}, auth_token="test-token"
+        )
+        sender, _ = await _register(uri, "P/author", auth_token="test-token")
+        try:
+            assert session is not None
+            with_channel = dict(_intent(session["incarnation"]), channel="partner-room")
+            await sender.send(json.dumps(with_channel))
+            refusal = await read_until_type(sender, MessageType.DELIVERY_REFUSED)
+            plain = dict(
+                _intent(session["incarnation"]), request_id="req-2", idempotency_key="idem-2"
+            )
+            await sender.send(json.dumps(plain))
+            status = await read_until_type(sender, MessageType.DELIVERY_STATUS)
+            offer = await read_until_type(receiver, MessageType.DELIVERY_OFFER)
+        finally:
+            await sender.close()
+            await receiver.close()
+    assert (refusal["reason_code"], refusal["payload"]) == (
+        "invalid_shape",
+        "a delivery request is addressed by target, not by channel",
+    )
+    assert status["request_id"] == "req-2"
+    assert offer["request_id"] == "req-2"
+
+
+@pytest.mark.real_hub
+async def test_a_channel_field_is_refused_before_a_delivery_is_forwarded(tmp_path: Path) -> None:
+    """A request to a seat on a peer hub is refused for its channel field before forwarding."""
+    store = EventStore(tmp_path / "hub.db")
+    hub = _acl_hub(store, AclRule(MESSAGE, "hub_agent", "P/receiver@hub-b", "P", "a peer seat"))
+    async with running_hub(hub) as (_hub, uri):
+        sender, _ = await _register(uri, "P/author", auth_token="test-token")
+        try:
+            request = dict(_intent("incarnation-b"), target="P/receiver@hub-b", channel="room")
+            await sender.send(json.dumps(request))
+            refusal = await read_until_type(sender, MessageType.DELIVERY_REFUSED)
+        finally:
+            await sender.close()
+    assert (refusal["reason_code"], refusal["payload"]) == (
+        "invalid_shape",
+        "a delivery request is addressed by target, not by channel",
+    )
+    assert [event.kind for event in store.iter_events()] == []

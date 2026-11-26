@@ -46,6 +46,14 @@ execution evidence when carrying a release claim forward.
   - An allowed cross-domain frame still passes claim ownership and the operator relay. A claim of a
     namespace another hub owns is forwarded or refused, never granted here.
 
+- **A delivery request's access names its target, and a `channel` field is refused (`core/verb_access.py`,
+  `core/handlers/delivery_modes.py`).** `delivery_request` was authorised by the chat mapper, which checks only
+  `channel` when one is present, while the handler delivers on `target`, here or forwarded to a peer hub, and
+  never forwards `channel`. Under `--require-acl` a holder of one channel grant could therefore offer a delivery
+  to any agent, locally or across hubs.
+  - The access is now checked on every part of `target`, a seat on a peer hub included.
+  - A request that carries `channel` is refused `invalid_shape` before either path.
+
 ## [0.99.67] - 2026-11-26
 
 Core 0.99.67 closes security defects found in review and audit, and hardens the CI supply chain. A Merkle

@@ -1242,7 +1242,9 @@ lists live `delivery_sessions` with incarnation, capabilities (`native` or
 receives `delivery_session` after registration.
 
 The sender submits `delivery_request` with an exact target and incarnation,
-`request_id`, `idempotency_key`, `mode`, optional ordered `allowed_fallbacks`,
+and never a `channel`: the access is checked on every part of `target` (as for a
+chat), and a request that carries `channel` is refused `invalid_shape`. The request
+carries `request_id`, `idempotency_key`, `mode`, optional ordered `allowed_fallbacks`,
 `task_id`, `body`, and an absolute Unix `deadline`. Modes are `interrupt`,
 `steer`, `follow_up`, and `next_turn`. The body is limited to 8,192 UTF-8 bytes;
 ids to 128 bytes, and fallbacks to three. The hub selects only an advertised

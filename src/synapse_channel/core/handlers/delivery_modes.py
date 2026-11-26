@@ -35,7 +35,7 @@ from synapse_channel.core.message_forward_origin import (
     forward_delivery_request,
 )
 from synapse_channel.core.protocol import MIN_DELIVERY_PROTOCOL_VERSION, MessageType
-from synapse_channel.core.verb_access import message_access
+from synapse_channel.core.verb_access import delivery_request_access
 from synapse_channel.core.verb_registry import VerbSpec
 
 if TYPE_CHECKING:
@@ -258,8 +258,14 @@ async def handle_delivery_request(
 
     A target of the form ``PROJECT/seat@HUB_ID`` is forwarded to that message peer by
     :func:`~synapse_channel.core.message_forward_origin.forward_delivery_request`.
+    A delivery is addressed by ``target`` alone, so a ``channel`` field is refused
+    ``invalid_shape`` before either path, rather than being authorised and dropped.
     """
     try:
+        if str(data.get("channel") or "").strip():
+            raise DeliveryRefusal(
+                "invalid_shape", "a delivery request is addressed by target, not by channel"
+            )
         _require_profile(hub, sender, data)
         if HUB_ADDRESS_SEPARATOR in str(data.get("target") or ""):
             await hub.send_json(websocket, await forward_delivery_request(hub, sender, data))
@@ -818,7 +824,7 @@ VERB_SPECS = (
         mutates=True,
         replay_protected=False,
         mutation_guarded=True,
-        accesses=message_access,
+        accesses=delivery_request_access,
         event_kinds=(
             EventKind.DELIVERY_INTENT_ACCEPTED,
             EventKind.DELIVERY_INTENT_QUEUED,
