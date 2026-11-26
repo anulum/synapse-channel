@@ -71,6 +71,19 @@ execution evidence when carrying a release claim forward.
   collector documents are written aside and renamed into place, so a reader
   never sees a half-written body.
 
+- **Enforce the `--ladder on` A1 floor at `operation_attempt` time (`core/operation_attempts.py`,
+  `core/handlers/operation_attempts.py`, `core/operation_attempt_ledger.py`).** Previously, the
+  autonomy-ladder refusal of automated approvals at `A1` ran only when a `ledger_progress`
+  approval note was admitted against an already-declared operation; at `operation_attempt` time,
+  the operation's level was discarded and checked only for staleness against `level_line`. An
+  automated approval posted before `operation_record(declare)` (including after a step-down
+  trigger), or recorded while `--ladder` was off and replayed after restarting with
+  `--ladder on`, could therefore authorise an attempt at `A1`. `AttemptLedger.floor_scope` now
+  resolves the narrowest containing scope at `A1`, `handlers/operation_attempts.py` passes it as
+  `AttemptFacts.ladder_floor` when `hub.ladder_enabled` is true, and `operation_attempts.decide`
+  refuses non-person approvals as `approver_unauthorised` naming that scope while preserving
+  person approvals, all-`A2` automated approvals, and default (`--ladder off`) hubs.
+
 ### Fixed
 
 - **A SQLCipher rekey rotates the replay store beside the event store (`core/persistence_sqlcipher.py`,

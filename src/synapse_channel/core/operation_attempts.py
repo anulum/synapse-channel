@@ -28,8 +28,9 @@ from a closed set, in a fixed order. The first answer that applies wins:
    the latest stop or resume of a scope that contains it; or the verdict
    gate, evaluated now, would refuse that approval;
 6. ``approval_expired``: the hub's clock is at or past the intent's deadline;
-7. ``approver_unauthorised``: the approver is the intent's actor, or belongs
-   to another project;
+7. ``approver_unauthorised``: the approver is the intent's actor, belongs to
+   another project, or is an automated approver under ``--ladder on`` while a
+   scope that contains the operation stands at ``A1``;
 8. ``operation_closed``: an independent verification has verified the
    operation;
 9. ``attempt_exists``: an attempt of the operation is open, or the current
@@ -54,6 +55,7 @@ from typing import Any
 
 from synapse_channel.core.aef_canonical import canonical_json
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.operation_levels import DEFAULT_LEVEL, KIND_PERSON
 
 STOPPED = "stopped"
 NOT_CLAIM_HOLDER = "not_claim_holder"
@@ -218,6 +220,10 @@ class AttemptFacts:
     level_line : tuple of (str, int) or None, optional
         The scope and journal sequence of the latest level record of any scope
         that contains the operation, or ``None`` when there is none.
+    ladder_floor : str or None, optional
+        Under ``--ladder on``, the narrowest scope containing the operation
+        that stands at ``A1``, or ``None`` when the ladder is off or every
+        containing scope stands at ``A2`` or above.
     """
 
     claim_refusal: str | None
@@ -232,6 +238,7 @@ class AttemptFacts:
     stopped_by: tuple[str, int] | None = None
     stop_line: tuple[str, int] | None = None
     level_line: tuple[str, int] | None = None
+    ladder_floor: str | None = None
 
 
 @dataclass(frozen=True)
@@ -339,7 +346,7 @@ def _the_approval(
             f"(journal seq {seq})",
         )
     levels = facts.level_line
-    if levels is not None and approval.kind != "person" and approval.seq < levels[1]:
+    if levels is not None and approval.kind != KIND_PERSON and approval.seq < levels[1]:
         scope, seq = levels
         return Decision(
             APPROVAL_STALE,
@@ -354,6 +361,12 @@ def _the_approval(
         return Decision(APPROVER_UNAUTHORISED, "the approver is the intent's actor")
     if project_of_identity(approval.approver) != project_of_identity(operation.declarer):
         return Decision(APPROVER_UNAUTHORISED, "the approver is not of the actor's project")
+    if facts.ladder_floor is not None and approval.kind != KIND_PERSON:
+        return Decision(
+            APPROVER_UNAUTHORISED,
+            f"an automated approval needs level A2 or above "
+            f"(scope {facts.ladder_floor} is at {DEFAULT_LEVEL})",
+        )
     return None
 
 

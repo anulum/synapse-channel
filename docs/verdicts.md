@@ -105,8 +105,12 @@ With `synapse hub --ladder on`, an `approved` decision of an automated approver
 on the intent of an operation at autonomy level `A1` is refused as "approval
 gate: an automated approval needs level A2 or above (scope S is at A1)" and
 journalled as `verdict_record_refused`; it is checked again when the note is
-journalled. A person's approval (the role grant `<project>/person`) is not
-refused for its level. The option is off by default.
+journalled. At `operation_attempt` time, an automated approval is also refused
+(`approver_unauthorised`, naming the narrowest scope at `A1`) whenever any
+scope containing the operation stands at `A1`, including approvals recorded
+before the operation was declared or before `--ladder on` was enabled. A
+person's approval (the role grant `<project>/person`) is not refused for its
+level. The option is off by default.
 
 ## Status
 

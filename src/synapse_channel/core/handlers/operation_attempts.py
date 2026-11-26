@@ -86,6 +86,11 @@ if TYPE_CHECKING:
             """Return the declared operations and their attempts."""
             ...
 
+        @property
+        def ladder_enabled(self) -> bool:
+            """Return whether ``--ladder`` refuses an automated approval at A1."""
+            ...
+
 
 NO_JOURNAL = "no_journal"
 """The reply on a hub without a journal, which can neither journal nor open an attempt."""
@@ -115,6 +120,7 @@ def _facts(
     view = attempts.view(request.operation_id, None if approval is None else approval.seq)
     stopped_by, stop_line = attempts.stop_facts(request.operation_id)
     _level, level_line = attempts.level_facts(request.operation_id)
+    ladder_floor = attempts.floor_scope(request.operation_id) if hub.ladder_enabled else None
     facts = AttemptFacts(
         claim_refusal=declaration_refusal(
             hub.state.claims.get(request.task_id), sender, request.epoch, now
@@ -130,6 +136,7 @@ def _facts(
         stopped_by=stopped_by,
         stop_line=stop_line,
         level_line=level_line,
+        ladder_floor=ladder_floor,
     )
     return facts, view.applied
 

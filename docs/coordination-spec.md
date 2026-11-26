@@ -1927,19 +1927,26 @@ hub MUST write none of these. A step down MUST restart the count of a raise.
 
 **Pinned by.** `tests/test_operation_triggers.py`, `tests/test_hub_operation_triggers.py`.
 
-### INV-LD-8 — under the ladder option no automated approval follows a trigger
+### INV-LD-8 — under the ladder option no automated approval follows a trigger or opens an attempt at A1
 
 **Normative.** With `--ladder on`, an `approved` note of an automated approver
 on an intent whose operation is at `A1` MUST be refused, at admission and again
 when the note is journalled, so that every automated approval admitted for an
-operation lies below the level line of any trigger that lowered it. A person's
-approval MUST NOT be refused for its level. Without the option the rule is not
-claimed.
+operation lies below the level line of any trigger that lowered it. At
+`operation_attempt` time, the hub MUST ALSO refuse (`approver_unauthorised`) to
+open an attempt on an automated approval while any scope containing the
+operation stands at `A1`, even when the approval was recorded before the
+operation was declared or before `--ladder on` was enabled. A person's approval
+MUST NOT be refused for its level. Without the option the rule is not claimed.
 
 **Implementation.** `core/handlers/verdict_admission.py:progress_refusal`,
-`core/handlers/verdict_admission.py:ladder_recheck`.
+`core/handlers/verdict_admission.py:ladder_recheck`,
+`core/handlers/operation_attempts.py:_facts`,
+`core/operation_attempts.py:_the_approval`,
+`core/operation_attempt_ledger.py:AttemptLedger.floor_scope`.
 
-**Pinned by.** `tests/test_hub_operation_triggers.py`.
+**Pinned by.** `tests/test_hub_operation_triggers.py`,
+`tests/test_hub_ladder_a1_attempt_floor.py`.
 
 ### INV-LD-9 — an actor may always ask for its own step down
 

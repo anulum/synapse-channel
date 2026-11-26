@@ -748,6 +748,13 @@ class AttemptLedger:
             found.update(attempt.executor for attempt in entry.attempts)
         return frozenset(found)
 
+    def floor_scope(self, operation_id: str) -> str | None:
+        """Return the narrowest scope containing ``operation_id`` at A1, or ``None``."""
+        for scope in self.operation_scopes(operation_id):
+            if self.level_of(scope)[0] == DEFAULT_LEVEL:
+                return scope
+        return None
+
     def automated_floor(self, digest: str) -> str | None:
         """Return the narrowest A1 scope of an operation declared with intent ``digest``.
 
@@ -757,9 +764,9 @@ class AttemptLedger:
         for operation_id in sorted(self._operations):
             if self._operations[operation_id].fact.intent_sha256 != digest:
                 continue
-            for scope in self.operation_scopes(operation_id):
-                if self.level_of(scope)[0] == DEFAULT_LEVEL:
-                    return scope
+            scope = self.floor_scope(operation_id)
+            if scope is not None:
+                return scope
         return None
 
     def stop_identity(self, stop_seq: int) -> tuple[str, int] | None:

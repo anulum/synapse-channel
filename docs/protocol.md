@@ -357,8 +357,9 @@ does not add agent grades to protocol envelopes.
   latest stop or resume of a scope that contains the operation; or it is
   automated and older than the latest level change of such a scope; or the
   verdict gate would refuse that approval now), `approval_expired` (the hub's clock is at or past the
-  intent's `deadline`), `approver_unauthorised` (the approver is the actor or of
-  another project), `operation_closed` (another identity has verified the
+  intent's `deadline`), `approver_unauthorised` (the approver is the actor, of
+  another project, or an automated approver under `--ladder on` while any scope
+  containing the operation stands at `A1`), `operation_closed` (another identity has verified the
   operation), `attempt_exists` (an attempt is open, or this approval has
   already admitted one), `earlier_attempt_unreconciled` (an ended attempt has no
   observation by another identity since, or an earlier attempt's recomputed
@@ -560,10 +561,14 @@ does not add agent grades to protocol envelopes.
   gate: an automated approval needs level A2 or above (scope S is at A1)",
   naming the narrowest scope at `A1`, and the refusal is checked again under the
   state actor's lock when the note is journalled, so a trigger committed in
-  between refuses it too. A person's approval is not affected. Without the
-  option (the default) no approval is refused for its level, the hub records
-  no trigger of its own, and the rule that no automated approval follows a
-  trigger is not enforced; an actor's own step down is available either way.
+  between refuses it too. At `operation_attempt` time, the hub also refuses
+  (`approver_unauthorised`) to open an attempt on an automated approval while
+  any containing scope stands at `A1`, closing approvals recorded before
+  declaration or before `--ladder on` was enabled. A person's approval is not
+  affected. Without the option (the default) no approval is refused for its
+  level, the hub records no trigger of its own, and the rule that no automated
+  approval follows a trigger is not enforced; an actor's own step down is
+  available either way.
 - **Operation state:** `operation_state` names `task_id` and `operation_id` and
   reads that operation's attempts. It is answered only to an identity holding
   `operation-evidence` or `operation-seal` on the task, which the handler
