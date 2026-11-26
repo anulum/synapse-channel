@@ -54,6 +54,17 @@ execution evidence when carrying a release claim forward.
   - The access is now checked on every part of `target`, a seat on a peer hub included.
   - A request that carries `channel` is refused `invalid_shape` before either path.
 
+### Fixed
+
+- **A SQLCipher rekey rotates the replay store beside the event store (`core/persistence_sqlcipher.py`,
+  `cli_sqlcipher.py`, `cli_encrypt_key_profile.py`).** Under `--require-message-auth` the hub keeps
+  `<db>.message-auth.db` under the same `--db-key-file` as `<db>`, but `synapse sqlcipher rekey` (and
+  `synapse encrypt-key rekey-sqlcipher`) rotated only `<db>`. The start command it printed then could not
+  open the replay store.
+  - Both stores now rotate together, after each has been opened with the old key.
+  - When the event store fails, the replay store is rotated back.
+  - A replay store kept elsewhere takes its own rekey.
+
 ## [0.99.67] - 2026-11-26
 
 Core 0.99.67 closes security defects found in review and audit, and hardens the CI supply chain. A Merkle

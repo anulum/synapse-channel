@@ -23,7 +23,10 @@ from synapse_channel.core.event_row_mac import (
 )
 from synapse_channel.core.feed import feed_chat_markers
 from synapse_channel.core.message_auth_durable import SequenceFloorMode
-from synapse_channel.core.persistence_sqlcipher import connect_event_store
+from synapse_channel.core.persistence_sqlcipher import (
+    MESSAGE_AUTH_STORE_SUFFIX,
+    connect_event_store,
+)
 from synapse_channel.core.persistence_store_format import StoreFormatRefused
 from synapse_channel.core.receipt_signing import ReceiptSigningError, load_receipt_signing_key
 
@@ -55,7 +58,7 @@ def configure_replay_contract(ctx: HubStartup) -> None:
         raise HubStartupRefused() from None
     ctx.replay.path = replay_db_arg
     if ctx.replay.path is None and ctx.args.require_message_auth and ctx.args.db:
-        ctx.replay.path = f"{ctx.args.db}.message-auth.db"
+        ctx.replay.path = f"{ctx.args.db}{MESSAGE_AUTH_STORE_SUFFIX}"
     if ctx.replay.mode is not SequenceFloorMode.OFF and ctx.replay.path is None:
         print(
             (

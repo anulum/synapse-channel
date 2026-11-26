@@ -17,15 +17,19 @@ from typing import Any
 
 import pytest
 
+from synapse_channel import cli
 from synapse_channel.core.at_rest_format import KEY_BYTES
 from synapse_channel.core.at_rest_keys import generate_key_file, load_key_file
+from synapse_channel.core.message_auth_durable import DurableMessageAuthReplayStore
 from synapse_channel.core.persistence import EventStore
 from synapse_channel.core.persistence_sqlcipher import (
+    MESSAGE_AUTH_STORE_SUFFIX,
     SqlCipherKeyError,
     connect_sqlcipher,
     import_sqlcipher_module,
     migrate_plaintext_to_sqlcipher,
     pragma_key_literal,
+    rekey_sqlcipher_family,
     rekey_sqlcipher_store,
     sqlcipher_available,
 )
@@ -671,3 +675,170 @@ def test_the_staging_file_is_owner_only_while_the_copy_is_built(
     monkeypatch.setattr(module, "forget_copied_journal_instance", read_the_staging_mode)
     migrate_plaintext_to_sqlcipher(plain, enc, key=os.urandom(KEY_BYTES))
     assert modes == [0o600]
+
+
+def _event_store_with_one_event(db: Path, key_file: Path) -> None:
+    """Write one event into an encrypted event store."""
+    store = EventStore(db, key_file=key_file)
+    store.append("chat", {"text": "before-rekey"})
+    store.close()
+
+
+def _replay_store_with_one_nonce(path: Path, key_file: Path) -> None:
+    """Admit one nonce into a durable message-auth replay store, as a hub does."""
+    store = DurableMessageAuthReplayStore(
+        path, max_entries=8, window_seconds=60.0, key_file=key_file
+    )
+    try:
+        store.admit(
+            key_id="k1", sender="agent/a", nonce="n-1", sequence=1, timestamp=100.0, now=100.0
+        )
+    finally:
+        store.close()
+
+
+def _replay_nonce_count(path: Path, key_file: Path) -> int:
+    """Open a replay store the way a hub start does and count its nonces."""
+    store = DurableMessageAuthReplayStore(
+        path, max_entries=8, window_seconds=60.0, key_file=key_file
+    )
+    try:
+        return store.nonce_count()
+    finally:
+        store.close()
+
+
+def test_rekey_family_rotates_the_replay_store_beside_the_event_store(tmp_path: Path) -> None:
+    """Both stores a hub opens with one ``--db-key-file`` change key together, replay first."""
+    old = generate_key_file(tmp_path / "old.key")
+    new = generate_key_file(tmp_path / "new.key")
+    db = tmp_path / "hub.db"
+    replay = Path(f"{db}{MESSAGE_AUTH_STORE_SUFFIX}")
+    _event_store_with_one_event(db, old)
+    _replay_store_with_one_nonce(replay, old)
+
+    results = rekey_sqlcipher_family(db, old_key_file=old, new_key_file=new)
+
+    assert results == [
+        {"path": str(replay), "status": "rekeyed"},
+        {"path": str(db), "status": "rekeyed"},
+    ]
+    assert replay.name == "hub.db.message-auth.db"
+    assert _replay_nonce_count(replay, new) == 1
+    with pytest.raises(SqlCipherKeyError):
+        _replay_nonce_count(replay, old)
+    reopened = EventStore(db, key_file=new)
+    assert reopened.read_all()[0].payload == {"text": "before-rekey"}
+    reopened.close()
+
+
+def test_rekey_family_without_a_replay_store_rotates_only_the_event_store(tmp_path: Path) -> None:
+    """With no replay store beside it, only the event store turns and none is created."""
+    old = generate_key_file(tmp_path / "old.key")
+    new = generate_key_file(tmp_path / "new.key")
+    db = tmp_path / "hub.db"
+    _event_store_with_one_event(db, old)
+
+    results = rekey_sqlcipher_family(db, old_key_file=old, new_key_file=new)
+
+    assert results == [{"path": str(db), "status": "rekeyed"}]
+    assert not Path(f"{db}{MESSAGE_AUTH_STORE_SUFFIX}").exists()
+    EventStore(db, key_file=new).close()
+
+
+@pytest.mark.parametrize("stray_member", ["event", "replay"])
+def test_rekey_family_changes_nothing_unless_every_store_opens_with_the_old_key(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, stray_member: str
+) -> None:
+    """A store on another key refuses the whole rotation before any store is rekeyed."""
+    import synapse_channel.core.persistence_sqlcipher as module
+
+    old = generate_key_file(tmp_path / "old.key")
+    new = generate_key_file(tmp_path / "new.key")
+    stray = generate_key_file(tmp_path / "stray.key")
+    event_key = stray if stray_member == "event" else old
+    replay_key = stray if stray_member == "replay" else old
+    db = tmp_path / "hub.db"
+    replay = Path(f"{db}{MESSAGE_AUTH_STORE_SUFFIX}")
+    _event_store_with_one_event(db, event_key)
+    _replay_store_with_one_nonce(replay, replay_key)
+    rotations: list[str] = []
+    real_rekey = module.rekey_sqlcipher_store
+
+    def counting_rekey(path: str | Path, **kwargs: Any) -> Any:
+        """Record each rotation, then perform it."""
+        rotations.append(str(path))
+        return real_rekey(path, **kwargs)
+
+    monkeypatch.setattr(module, "rekey_sqlcipher_store", counting_rekey)
+
+    with pytest.raises(SqlCipherKeyError):
+        rekey_sqlcipher_family(db, old_key_file=old, new_key_file=new)
+
+    assert rotations == []
+    assert _replay_nonce_count(replay, replay_key) == 1
+    EventStore(db, key_file=event_key).close()
+
+
+def test_rekey_family_turns_the_replay_store_back_when_the_event_store_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A failed event-store rotation leaves both stores on the old key."""
+    import synapse_channel.core.persistence_sqlcipher as module
+
+    old = generate_key_file(tmp_path / "old.key")
+    new = generate_key_file(tmp_path / "new.key")
+    db = tmp_path / "hub.db"
+    replay = Path(f"{db}{MESSAGE_AUTH_STORE_SUFFIX}")
+    _event_store_with_one_event(db, old)
+    _replay_store_with_one_nonce(replay, old)
+    old_material = load_key_file(old)
+    real_rekey = module.rekey_sqlcipher_store
+
+    def failing_on_the_event_store(path: str | Path, **kwargs: Any) -> Any:
+        """Fail the forward rotation of the event store only."""
+        if Path(path) == db and kwargs["old_key"] == old_material:
+            raise SqlCipherKeyError("simulated event-store rekey failure")
+        return real_rekey(path, **kwargs)
+
+    monkeypatch.setattr(module, "rekey_sqlcipher_store", failing_on_the_event_store)
+
+    with pytest.raises(SqlCipherKeyError, match="simulated event-store rekey failure"):
+        rekey_sqlcipher_family(db, old_key_file=old, new_key_file=new)
+
+    assert _replay_nonce_count(replay, old) == 1
+    with pytest.raises(SqlCipherKeyError):
+        _replay_nonce_count(replay, new)
+    EventStore(db, key_file=old).close()
+
+
+def test_rekey_family_refuses_a_missing_store_and_identical_keys(tmp_path: Path) -> None:
+    """A missing event store and an unchanged key are refused before any store opens."""
+    key = generate_key_file(tmp_path / "k.key")
+    other = generate_key_file(tmp_path / "other.key")
+    with pytest.raises(FileNotFoundError, match="not found"):
+        rekey_sqlcipher_family(tmp_path / "absent.db", old_key_file=key, new_key_file=other)
+    db = tmp_path / "hub.db"
+    EventStore(db, key_file=key).close()
+    with pytest.raises(ValueError, match="must differ"):
+        rekey_sqlcipher_family(db, old_key_file=key, new_key_file=key)
+
+
+@pytest.mark.parametrize("command", [["sqlcipher", "rekey"], ["encrypt-key", "rekey-sqlcipher"]])
+def test_rekey_commands_rotate_the_replay_store_the_next_hub_start_opens(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], command: list[str]
+) -> None:
+    """Both rekey commands leave a replay store that opens with the key they print."""
+    old = generate_key_file(tmp_path / "old.key")
+    new = generate_key_file(tmp_path / "new.key")
+    db = tmp_path / "hub.db"
+    replay = Path(f"{db}{MESSAGE_AUTH_STORE_SUFFIX}")
+    _event_store_with_one_event(db, old)
+    _replay_store_with_one_nonce(replay, old)
+
+    code = cli.main([*command, "--db", str(db), "--old-key", str(old), "--new-key", str(new)])
+
+    out = capsys.readouterr().out
+    assert code == 0
+    assert out.count("sqlcipher rekeyed: ") == 2
+    assert _replay_nonce_count(replay, new) == 1

@@ -167,15 +167,15 @@ def _cmd_migrate_sqlcipher(args: argparse.Namespace) -> int:
 
 
 def _cmd_rekey_sqlcipher(args: argparse.Namespace) -> int:
-    """Rotate the SQLCipher page key for a live event-store file (hub stopped)."""
+    """Rotate the page key of an event store and its replay store (hub stopped)."""
     from synapse_channel.core.persistence_sqlcipher import (
         SqlCipherKeyError,
         SqlCipherUnavailableError,
-        rekey_sqlcipher_store,
+        rekey_sqlcipher_family,
     )
 
     try:
-        result = rekey_sqlcipher_store(
+        results = rekey_sqlcipher_family(
             args.db,
             old_key_file=args.old_key,
             new_key_file=args.new_key,
@@ -188,7 +188,8 @@ def _cmd_rekey_sqlcipher(args: argparse.Namespace) -> int:
     ) as exc:
         print(f"sqlcipher rekey problem: {terminal_text(exc)}")
         return 1
-    print(f"sqlcipher rekeyed: {terminal_text(result['path'])}")
+    for result in results:
+        print(f"sqlcipher rekeyed: {terminal_text(result['path'])}")
     print(
         "start the hub with: synapse hub "
         f"{shell_long_option('--db', args.db)} "
@@ -301,8 +302,8 @@ def add_profile_parsers(nested: argparse._SubParsersAction[argparse.ArgumentPars
     rekey_sqlcipher = nested.add_parser(
         "rekey-sqlcipher",
         help=(
-            "Rotate the SQLCipher page key for an existing encrypted hub --db "
-            "(requires synapse-channel[sqlcipher]; hub must be stopped)."
+            "Rotate the SQLCipher page key of an encrypted hub --db and its <db>.message-auth.db "
+            "replay store (requires synapse-channel[sqlcipher]; hub must be stopped)."
         ),
     )
     rekey_sqlcipher.add_argument(

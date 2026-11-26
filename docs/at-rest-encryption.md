@@ -87,6 +87,13 @@ mv ~/synapse/hub.key.new ~/synapse/hub.key
 synapse hub --db ~/synapse/hub.db --db-key-file ~/synapse/hub.key
 ```
 
+The rekey rotates the replay store beside the event store too: under
+`--require-message-auth` the hub keeps `<db>.message-auth.db` under the same
+`--db-key-file`, so both change key together. Each store must open with the old
+key before anything changes, and when the event store fails after the replay
+store has turned, the replay store is turned back. A replay store kept elsewhere
+with `--message-auth-replay-db` takes its own `synapse sqlcipher rekey --db PATH`.
+
 Read the same store without decrypting offline copies:
 
 ```bash

@@ -30,15 +30,15 @@ from synapse_channel.terminal_text import shell_long_option, terminal_text
 
 
 def _cmd_rekey(args: argparse.Namespace) -> int:
-    """Rotate the SQLCipher page key using ``PRAGMA rekey`` (hub stopped)."""
+    """Rotate the page key of ``--db`` and its replay store using ``PRAGMA rekey`` (hub stopped)."""
     from synapse_channel.core.persistence_sqlcipher import (
         SqlCipherKeyError,
         SqlCipherUnavailableError,
-        rekey_sqlcipher_store,
+        rekey_sqlcipher_family,
     )
 
     try:
-        result = rekey_sqlcipher_store(
+        results = rekey_sqlcipher_family(
             args.db,
             old_key_file=args.old_key,
             new_key_file=args.new_key,
@@ -51,7 +51,8 @@ def _cmd_rekey(args: argparse.Namespace) -> int:
     ) as exc:
         print(f"synapse sqlcipher rekey: {terminal_text(exc)}", file=sys.stderr)
         return 1
-    print(f"sqlcipher rekeyed: {terminal_text(result['path'])}")
+    for result in results:
+        print(f"sqlcipher rekeyed: {terminal_text(result['path'])}")
     print(
         "start the hub with: synapse hub "
         f"{shell_long_option('--db', args.db)} "
@@ -109,7 +110,8 @@ def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser])
     rekey = group.add_parser(
         "rekey",
         help=(
-            "Rotate the SQLCipher page key in place using PRAGMA rekey "
+            "Rotate the SQLCipher page key in place using PRAGMA rekey, "
+            "together with an existing <db>.message-auth.db replay store "
             "(requires synapse-channel[sqlcipher]; hub must be stopped)."
         ),
     )

@@ -388,6 +388,73 @@ def rekey_sqlcipher_store(
     return {"path": str(target), "status": "rekeyed"}
 
 
+MESSAGE_AUTH_STORE_SUFFIX = ".message-auth.db"
+"""The suffix of the replay store a hub keeps beside ``--db`` under ``--require-message-auth``."""
+
+
+def rekey_sqlcipher_family(
+    path: str | Path,
+    *,
+    old_key_file: str | Path,
+    new_key_file: str | Path,
+) -> list[Mapping[str, str]]:
+    """Rotate the key of an event store and of the replay store beside it, together.
+
+    A hub opens ``<db>`` and, under ``--require-message-auth``, ``<db>.message-auth.db`` with
+    the same ``--db-key-file``, so the two change key together or the next start cannot open
+    the second. Every member must open with the old key before anything changes. The replay
+    store is rotated first; when the event store then fails, the replay store is rotated back
+    to the old key before the error propagates. A replay store kept elsewhere
+    (``--message-auth-replay-db``) is rotated by its own call with that path.
+
+    Parameters
+    ----------
+    path : str or pathlib.Path
+        The event-store path given to the hub as ``--db``.
+    old_key_file, new_key_file : str or pathlib.Path
+        Owner-only key files: the current key and the next one.
+
+    Returns
+    -------
+    list[Mapping[str, str]]
+        One ``{"path": ..., "status": "rekeyed"}`` per rotated store, the replay store first.
+
+    Raises
+    ------
+    FileNotFoundError
+        When the event store is missing.
+    ValueError
+        When the keys are identical.
+    SqlCipherUnavailableError
+        When the SQLCipher driver is not installed.
+    SqlCipherKeyError
+        When a member does not open with the old key, or a rotation fails; nothing is left
+        on a mixed pair of keys.
+    """
+    target = Path(path)
+    sibling = Path(f"{target}{MESSAGE_AUTH_STORE_SUFFIX}")
+    if not target.is_file():
+        raise FileNotFoundError(f"encrypted event store not found: {target}")
+    old_material = load_key_file(old_key_file)
+    new_material = load_key_file(new_key_file)
+    if old_material == new_material:
+        raise ValueError("old and new SQLCipher keys must differ")
+    members = [sibling, target] if sibling.is_file() else [target]
+    for member in members:
+        probe = connect_sqlcipher(member, old_material)
+        probe.close()
+    rotated: list[Path] = []
+    try:
+        for member in members:
+            rekey_sqlcipher_store(member, old_key=old_material, new_key=new_material)
+            rotated.append(member)
+    except Exception:
+        for member in reversed(rotated):
+            rekey_sqlcipher_store(member, old_key=new_material, new_key=old_material)
+        raise
+    return [{"path": str(member), "status": "rekeyed"} for member in members]
+
+
 def migrate_plaintext_to_sqlcipher(
     source: str | Path,
     destination: str | Path,
