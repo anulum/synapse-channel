@@ -84,6 +84,23 @@ execution evidence when carrying a release claim forward.
   refuses non-person approvals as `approver_unauthorised` naming that scope while preserving
   person approvals, all-`A2` automated approvals, and default (`--ladder off`) hubs.
 
+- **Share-digest and key-fingerprint integrity for threshold key escrow, plus row-MAC key escrow
+  (`core/at_rest_escrow.py`, `cli_encrypt_key_escrow.py`, `core/error_boundaries.py`).** Shamir
+  threshold recovery over GF(2^8) previously had no integrity check on individual shares or the
+  reconstructed secret, so a single corrupted or swapped share silently wrote a wrong 32-byte key.
+  Version-2 shares (`synapse-at-rest-escrow-share.v2`) now record a domain-separated
+  `key_fingerprint_sha256` and per-share `share_digest_sha256` binding `group_id`, `key_kind`,
+  and canonical `key_meta` (including `kid` and `since_seq` for `row_mac_key`), and `escrow-split`
+  writes a non-secret `escrow-manifest.json` (`synapse-at-rest-escrow-manifest.v2`) to be stored
+  apart from share custody. Recovery verifies per-share digests before interpolation (naming the
+  failing share index), cross-checks `--manifest` when supplied, and checks
+  `key_fingerprint_sha256` (and optional out-of-band `--expected-key-fingerprint`, comparing the
+  printed v2 fingerprint for v2 shares) after reconstruction before writing any output file.
+  Legacy v1 shares are refused by default unless `--allow-unverified-v1-escrow` and out-of-band
+  raw SHA-256 `--expected-key-fingerprint` are supplied. `escrow-split --key-kind row_mac_key`
+  and `escrow-recover` now also escrow and restore `<db>.rowmac.key` files with their sequence
+  metadata cryptographically bound into the fingerprint and share digests.
+
 ### Fixed
 
 - **A SQLCipher rekey rotates the replay store beside the event store (`core/persistence_sqlcipher.py`,

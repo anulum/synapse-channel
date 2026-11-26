@@ -20,6 +20,7 @@ from synapse_channel.a2a_errors import (
     A2AStoreError,
     A2AValidationError,
 )
+from synapse_channel.core.at_rest_escrow import EscrowIntegrityError
 from synapse_channel.core.error_boundaries import (
     CLI_ACCESS_DENIED,
     CLI_OPERATIONAL_FAILURE,
@@ -83,6 +84,10 @@ def test_cli_exit_code_uses_stable_mcp_error_codes(
     expected: int,
 ) -> None:
     assert cli_exit_code_for_error(error) == expected
+
+
+def test_cli_exit_code_maps_escrow_integrity() -> None:
+    assert cli_exit_code_for_error(EscrowIntegrityError("tampered share")) == CLI_USAGE_ERROR
 
 
 def test_boundary_helpers_use_caller_defaults_for_foreign_errors() -> None:

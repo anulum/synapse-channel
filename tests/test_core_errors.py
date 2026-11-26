@@ -776,6 +776,11 @@ FROZEN_ERROR_CODES: dict[str, tuple[str, str, type[BaseException]]] = {
     ),
     "TeamSecureModeError": ("synapse_channel.core.team_secure", "team_secure_mode", ValueError),
     "WorkflowError": ("synapse_channel.core.workflow", "workflow", ValueError),
+    "EscrowIntegrityError": (
+        "synapse_channel.core.at_rest_escrow",
+        "escrow_integrity",
+        ValueError,
+    ),
 }
 
 

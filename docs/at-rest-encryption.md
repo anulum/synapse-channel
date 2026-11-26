@@ -202,24 +202,40 @@ Key profiles have separate activation and qualification boundaries:
 ### Key escrow and recovery
 
 Lost-key recovery is impossible unless the operator planned for it. Threshold (Shamir)
-escrow over GF(2^8) splits a raw 32-byte data key into `n` shares with threshold `k`:
+escrow over GF(2^8) splits a raw 32-byte at-rest key (or `<db>.rowmac.key` with
+`--key-kind row_mac_key`) into `n` version-2 shares with threshold `k`, plus a
+non-secret operator manifest (`escrow-manifest.json`):
 
 ```bash
 synapse encrypt-key escrow-split \
   --key ~/.config/synapse/at-rest.key \
   --threshold 3 --shares 5 \
   --out-dir ~/synapse/escrow-shares/
-# Store share-01.json … share-05.json in separate custody.
+# Store share-01.json … share-05.json in separate custody; keep escrow-manifest.json
+# apart from share custody (and record key_fingerprint_sha256 out-of-band).
 synapse encrypt-key escrow-recover \
   --share ~/custody-a/share-01.json \
   --share ~/custody-b/share-03.json \
   --share ~/custody-c/share-05.json \
+  --manifest ~/operator-anchor/escrow-manifest.json \
   --out ~/.config/synapse/at-rest-recovered.key
 ```
 
-Any `k` distinct shares reconstruct the key; fewer than `k` reveal nothing. Recovery
-writes a **new** raw key file — it never bypasses encryption. The live hub never reads
-share files automatically.
+Every version-2 share (`synapse-at-rest-escrow-share.v2`) binds a domain-separated,
+group-, kind-, and metadata-bound `key_fingerprint_sha256` (covering canonical `key_meta`,
+including `kid` and `since_seq` for `row_mac_key`) and a per-share `share_digest_sha256`.
+Store `escrow-manifest.json` apart from share custody so a party holding shares cannot
+rewrite both the shares and the manifest together. Recovery checks each share's self-digest
+before interpolation (naming any corrupted share index), verifies against `--manifest` when
+provided, checks cross-share agreement, and verifies `key_fingerprint_sha256` over the
+reconstructed key and metadata before writing any output file. When verifying v2 recovery
+out-of-band with `--expected-key-fingerprint`, pass the domain-separated
+`key_fingerprint_sha256` printed by `escrow-split` (not the raw key SHA-256). Legacy
+version-1 shares lack integrity digests and are refused by default unless
+`--allow-unverified-v1-escrow` and out-of-band `--expected-key-fingerprint <64-hex>`
+(the raw SHA-256 of the key, v1 only) are both supplied. Any `k` distinct verified shares
+reconstruct the key; fewer than `k` reveal nothing. Recovery writes a **new** key file —
+it never bypasses encryption. The live hub never reads share files automatically.
 
 <a id="hardware-attestation"></a>
 
