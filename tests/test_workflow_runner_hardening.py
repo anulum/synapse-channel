@@ -22,7 +22,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW_DIR = ROOT / ".github" / "workflows"
-HARDEN_RUNNER = "step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a"
+HARDEN_RUNNER = "step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c"
 LINUX_ONLY = "runner.os == 'Linux'"
 # The only jobs whose runner is not a fixed ubuntu label. A new one must be named here,
 # so the monitor is never skipped by a guard nobody decided on.
