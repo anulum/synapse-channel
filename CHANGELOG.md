@@ -165,6 +165,18 @@ execution evidence when carrying a release claim forward.
   ready-task dispatch, and compute-credit suggestions fail closed on any historical field/prefix
   mismatch.
 
+- **A release receipt's signature covers the whole receipt
+  (`core/receipt_body_signing.py`, `cli_verify_release.py`, `cli_policy_check.py`).**
+  The commitment signature covered only the coordination-log root, so a fabricated
+  receipt carrying a genuine receipt's `merkle` and `merkle_signature` passed
+  `policy-check --enforce --trusted-signing-key`. `verify-release --signing-key`
+  now also writes `verification.body_signature` over every field but the two
+  signatures, and `policy-check` always evaluates a `receipt_signature` rule when
+  a trusted key is given: a spliced or edited receipt fails, and a receipt signed
+  by an earlier release over its commitment only is `legacy`, a failure under
+  `--enforce`. Re-create receipts that must pass enforcement with this release.
+  A receipt file that repeats a key or holds `NaN` or `Infinity` is refused.
+
 ### Documentation
 
 - **An AEF trust key ends at an inclusive `not_after` (`docs/aef-verification.md`).**

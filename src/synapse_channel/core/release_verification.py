@@ -82,6 +82,7 @@ class VerificationDetails(TypedDict, total=False):
     signature: str
     merkle: dict[str, object]
     merkle_signature: dict[str, object]
+    body_signature: dict[str, object]
 
 
 class VerifiedReleaseReceipt(ReleaseReceipt, total=False):

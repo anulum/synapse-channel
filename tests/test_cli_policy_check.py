@@ -386,6 +386,7 @@ def test_json_report_distinguishes_a_verified_legacy_receipt(
             f"hub key {load_receipt_signing_key(key_path).key_id} "
             "attested this coordination-log commitment"
         ],
+        "receipt_signature": "legacy",
     }
 
 

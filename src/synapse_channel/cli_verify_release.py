@@ -18,6 +18,7 @@ import tempfile
 from pathlib import Path
 
 from synapse_channel.core.merkle import MerkleRoot, root_to_json, run_root
+from synapse_channel.core.receipt_body_signing import sign_receipt_body
 from synapse_channel.core.receipt_signing import (
     ReceiptSigningError,
     load_receipt_signing_key,
@@ -66,6 +67,7 @@ def _cmd_verify_release(args: argparse.Namespace) -> int:
             print(f"verify-release: {exc}", file=sys.stderr)
             return 2
     merkle_signature = None
+    signing_key = None
     if args.signing_key and merkle is not None:
         try:
             signing_key = load_receipt_signing_key(args.signing_key)
@@ -86,6 +88,14 @@ def _cmd_verify_release(args: argparse.Namespace) -> int:
         merkle=merkle,
         merkle_signature=merkle_signature,
     )
+    if signing_key is not None:
+        try:
+            body_signature = sign_receipt_body(receipt, key=signing_key)
+        except ReceiptSigningError as exc:
+            print(f"verify-release: {exc}", file=sys.stderr)
+            return 2
+        verification = receipt["verification"]
+        verification["body_signature"] = body_signature
     payload = json.dumps(receipt, sort_keys=True)
     if args.output:
         output = Path(args.output)

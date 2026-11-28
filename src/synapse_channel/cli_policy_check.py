@@ -24,6 +24,10 @@ from typing import Any
 
 from synapse_channel.cli_policy_signing import load_trust_bundle
 from synapse_channel.core.policy_engine import (
+    FAIL,
+    NOT_APPLICABLE,
+    PASS,
+    WARN,
     PolicyConfig,
     PolicyDecision,
     PolicyError,
@@ -38,6 +42,7 @@ from synapse_channel.core.policy_signing import (
     load_policy_document,
     policy_provenance,
 )
+from synapse_channel.core.receipt_body_signing import ReceiptBodyCheck, check_receipt_body_signature
 from synapse_channel.core.receipt_signing import (
     MerkleSignatureCheck,
     ReceiptSigningError,
@@ -56,12 +61,31 @@ def _load_receipt(path: str | Path) -> dict[str, Any]:
     except FileNotFoundError as exc:
         raise PolicyError(f"receipt file does not exist: {path}") from exc
     try:
-        data = json.loads(raw)
+        data = json.loads(raw, object_pairs_hook=_unique_keys, parse_constant=_no_constant)
     except json.JSONDecodeError as exc:
         raise PolicyError(f"invalid receipt JSON: {exc}") from exc
     if not isinstance(data, dict):
         raise PolicyError("receipt JSON must be an object")
     return data
+
+
+def _unique_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """Refuse a JSON object that repeats a key.
+
+    Python keeps the last value and another reader may keep the first, so a
+    receipt with a repeated key could show one body and verify another.
+    """
+    data: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in data:
+            raise PolicyError(f"receipt JSON repeats the key {key!r}")
+        data[key] = value
+    return data
+
+
+def _no_constant(name: str) -> Any:
+    """Refuse NaN and Infinity, which a signed receipt body never holds."""
+    raise PolicyError(f"receipt JSON holds the non-finite constant {name}")
 
 
 def _print_text_report(report: dict[str, Any]) -> None:
@@ -82,6 +106,7 @@ def _print_text_report(report: dict[str, Any]) -> None:
     evidence_verdict = report.get("evidence_verdict")
     if isinstance(evidence_verdict, dict):
         print(f"  evidence_verdict: {evidence_verdict['verdict']}")
+        print(f"  receipt_signature: {evidence_verdict['receipt_signature']}")
     if report["blocked"]:
         print("BLOCKED: enforcement policy has at least one failing rule.")
 
@@ -156,6 +181,36 @@ def _signature_decision(
     )
 
 
+def _body_signature_decision(
+    receipt: dict[str, Any], trusted: dict[str, bytes], subject: str, *, enforce: bool
+) -> tuple[PolicyDecision, ReceiptBodyCheck]:
+    """Verify the receipt's body signature as the ``receipt_signature`` rule.
+
+    It runs whenever trusted signing keys are given, whatever the policy names.
+    A receipt signed over its commitment only is ``legacy``: a failure under
+    ``--enforce`` and a warning otherwise.
+    """
+    check = check_receipt_body_signature(receipt, trusted_keys=trusted)
+    status = {"pass": PASS, "fail": FAIL, "legacy": FAIL if enforce else WARN}.get(
+        check.status, NOT_APPLICABLE
+    )
+    next_action = ""
+    if status in (FAIL, WARN):
+        next_action = (
+            "re-create the receipt with `synapse verify-release --merkle-db --signing-key`, "
+            "which signs its body as well as its commitment"
+        )
+    decision = PolicyDecision(
+        rule="receipt_signature",
+        status=status,
+        subject=subject,
+        reason=check.reason,
+        evidence=(f"key_id: {check.key_id}",) if check.key_id else (),
+        next_action=next_action,
+    )
+    return decision, check
+
+
 def _checked_policy(args: argparse.Namespace) -> tuple[PolicyConfig, PolicyProvenance]:
     """Read the policy once and return its configuration and provenance.
 
@@ -193,6 +248,7 @@ def _cmd_policy_check(args: argparse.Namespace) -> int:
         subject=args.task,
     )
     signature_check: MerkleSignatureCheck | None = None
+    body_check: ReceiptBodyCheck | None = None
     if args.merkle_db:
         try:
             decisions.append(_merkle_decision(receipt, args.merkle_db, args.task))
@@ -205,6 +261,14 @@ def _cmd_policy_check(args: argparse.Namespace) -> int:
                 receipt, args.trusted_signing_keys, args.task
             )
             decisions.append(decision)
+            trusted = {
+                key.key_id: key.public_key
+                for key in map(load_receipt_verification_key, args.trusted_signing_keys)
+            }
+            body_decision, body_check = _body_signature_decision(
+                receipt, trusted, args.task, enforce=bool(args.enforce)
+            )
+            decisions.append(body_decision)
         except ReceiptSigningError as exc:
             print(f"policy-check error: {exc}")
             return 2
@@ -223,6 +287,7 @@ def _cmd_policy_check(args: argparse.Namespace) -> int:
             "receipt_id": str(receipt.get("receipt_id") or ""),
             "key_id": signature_check.key_id,
             "reasons": [signature_check.reason],
+            "receipt_signature": body_check.status if body_check is not None else "not_applicable",
         }
     if args.json:
         print(json.dumps(report, indent=2, sort_keys=True))

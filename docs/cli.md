@@ -1290,7 +1290,23 @@ into `verification.merkle_signature`, and `policy-check --trusted-signing-key`
 verifier holding only the receipt and the `.pub` file — no access to the live
 log — learns which hub attested that exact log state; a tampered root, an
 untrusted or transplanted key, and a signature with no commitment to cover all
-fail, and only a receipt with no signature at all reads `not_applicable`:
+fail, and only a receipt with no signature at all reads `not_applicable`.
+
+The commitment signature covers the log root alone, so `verify-release
+--signing-key` also signs the whole receipt into `verification.body_signature`,
+and `policy-check --trusted-signing-key` always adds a `receipt_signature`
+decision, whatever the policy names. A receipt whose task, owner, commands,
+files, head or commitment changed after signing fails it, and so does a receipt
+carrying another receipt's signatures. A receipt signed by an earlier release
+over its commitment only reads `legacy`: a failure under `--enforce`, a warning
+otherwise. `policy-check` refuses a receipt file that repeats a key or holds
+`NaN` or `Infinity` before evaluating any rule. The signed bytes follow the
+profile `synapse.release-receipt.body.v1`: a domain prefix, then the receipt
+without its two signatures as JSON with sorted keys, compact separators and
+non-ASCII characters kept, encoded as UTF-8. Floats use Python's shortest
+round-trip form, which a verifier in another language must reproduce
+(`tests/fixtures/release_receipt_body_v1.json` pins one receipt, its bytes and
+its signature):
 
 ```bash
 synapse merkle keygen ~/synapse/hub-receipt.key       # once per hub deployment

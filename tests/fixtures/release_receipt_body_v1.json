@@ -1,0 +1,49 @@
+{
+  "key_id": "56475aa75463474c",
+  "profile": "synapse.release-receipt.body.v1",
+  "public_key_hex": "03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
+  "receipt": {
+    "epistemic_status": "observed",
+    "known_failures": [],
+    "owner": "PROJ/release-seat",
+    "task_id": "BUILD",
+    "verification": {
+      "artifacts": [],
+      "changed_files": [
+        "src/café.py"
+      ],
+      "commands": [
+        {
+          "command": [
+            "true"
+          ],
+          "duration_seconds": 0.0125,
+          "exit_code": 0
+        }
+      ],
+      "git_head": "0000000000000000000000000000000000000000",
+      "git_tree": "1111111111111111111111111111111111111111",
+      "merkle": {
+        "last_seq": 4,
+        "root": "abababababababababababababababababababababababababababababababab",
+        "tree_size": 4
+      },
+      "merkle_signature": {
+        "algorithm": "ed25519",
+        "key_id": "56475aa75463474c",
+        "value": "not-part-of-the-body",
+        "version": 1
+      },
+      "signature": "",
+      "timestamp": 1795700000.25
+    }
+  },
+  "seed_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+  "signature": {
+    "algorithm": "ed25519",
+    "key_id": "56475aa75463474c",
+    "value": "ScSBGZ+T0LL4ok/OuL3bWLbWh17zItI8FnmY4Nuw+0EOKuFt6KmYkfwu9kuMGCwTwwb8xvCx8L0y6kVua7H+DA==",
+    "version": 1
+  },
+  "signed_bytes_base64": "c3luYXBzZS1jaGFubmVsOnJlbGVhc2UtcmVjZWlwdC1ib2R5OnYxCnsiZXBpc3RlbWljX3N0YXR1cyI6Im9ic2VydmVkIiwia25vd25fZmFpbHVyZXMiOltdLCJvd25lciI6IlBST0ovcmVsZWFzZS1zZWF0IiwidGFza19pZCI6IkJVSUxEIiwidmVyaWZpY2F0aW9uIjp7ImFydGlmYWN0cyI6W10sImNoYW5nZWRfZmlsZXMiOlsic3JjL2NhZsOpLnB5Il0sImNvbW1hbmRzIjpbeyJjb21tYW5kIjpbInRydWUiXSwiZHVyYXRpb25fc2Vjb25kcyI6MC4wMTI1LCJleGl0X2NvZGUiOjB9XSwiZ2l0X2hlYWQiOiIwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwIiwiZ2l0X3RyZWUiOiIxMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExIiwibWVya2xlIjp7Imxhc3Rfc2VxIjo0LCJyb290IjoiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYiIsInRyZWVfc2l6ZSI6NH0sInNpZ25hdHVyZSI6IiIsInRpbWVzdGFtcCI6MTc5NTcwMDAwMC4yNX19"
+}
