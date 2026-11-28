@@ -19,6 +19,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from synapse_channel.core.acl import RECALL
+from synapse_channel.core.channels import is_channel_chat
 from synapse_channel.core.claim_holder_presence import liveness_subject
 from synapse_channel.core.numeric_coercion import safe_int
 from synapse_channel.core.protocol import MessageType
@@ -281,7 +282,7 @@ async def handle_history_request(
 
         await handle_feed_query(hub, sender, data, websocket)
         return
-    history = list(hub.chat_history)
+    history = [item for item in hub.chat_history if not is_channel_chat(item)]
     for selector, field in (
         ("history_client_msg_id", "client_msg_id"),
         ("history_target", "target"),
@@ -335,7 +336,9 @@ async def handle_resume_request(
     """
     # An absent, non-numeric, or overflowing cursor resumes from the start (0).
     since = safe_int(data.get("since"), default=0)
-    tail = [m for m in hub.chat_history if int(m.get("msg_id", 0)) > since]
+    tail = [
+        m for m in hub.chat_history if int(m.get("msg_id", 0)) > since and not is_channel_chat(m)
+    ]
     await hub.send_json(
         websocket,
         hub.system(

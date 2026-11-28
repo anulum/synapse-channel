@@ -14,6 +14,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
+from synapse_channel.core.channels import is_channel_chat
 from synapse_channel.core.event_row_recovery import CorruptEventRow
 from synapse_channel.core.ledger import Blackboard, LedgerTask, ProgressNote
 from synapse_channel.core.notification_events import event_activity
@@ -141,7 +142,8 @@ def _progress(context: ReplayContext, ports: ReplayPorts, event: StoredEvent) ->
 
 
 def _chat(context: ReplayContext, _ports: ReplayPorts, event: StoredEvent) -> None:
-    context.chat_history.append(event.payload)
+    if not is_channel_chat(event.payload):
+        context.chat_history.append(event.payload)
     context.message_seq = max(context.message_seq, int(event.payload.get("msg_id", 0)))
 
 

@@ -55,6 +55,11 @@ process.
 The live history retention boundary is the hub's `max_history` window per
 channel. Durable event-store channel records are available for forensic
 filtering, but channel membership itself is not durable across hub restarts.
+A restart never moves channel chat into the public history: the replay of the
+event store keeps every `chat` event with a channel id out of it, and `history`
+and `resume` never serve one, so a channel's messages reach no client through
+the public lane after a restart either. The channel's own bounded history starts
+empty after a restart.
 
 ## Namespace model
 

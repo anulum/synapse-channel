@@ -26,6 +26,7 @@ and relay filtering).
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -36,6 +37,16 @@ MAX_CHANNEL_ID_LENGTH = 200
 
 MAX_CHANNELS = 4096
 """Largest number of distinct channels retained, bounding hub memory."""
+
+
+def is_channel_chat(frame: Mapping[str, Any]) -> bool:
+    """Return whether a chat frame belongs to a channel and so never to the public history.
+
+    The live route keeps a channel chat in the channel's own history only. A replayed
+    or served history applies the same rule, so a channel's messages never reach a
+    client through the public history after a restart.
+    """
+    return bool(str(frame.get("channel") or "").strip())
 
 
 @dataclass

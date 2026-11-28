@@ -69,6 +69,15 @@ execution evidence when carrying a release claim forward.
     (`FEDERATION_SIGNED_MESSAGE_TYPES`), so wider client coverage admits no
     further cross-domain verbs under existing grants.
 
+- **A private channel's chat stays out of the public history after a restart
+  (`core/journal_appliers.py`, `core/handlers/snapshots.py`, `core/channels.py`).**
+  The live route kept a channel chat out of the public history, but the event
+  store journals it as a `chat` event, and replay appended every `chat` event to
+  the public history. After any restart, `history` and `resume` served a
+  channel's messages to every client, members or not. Replay now keeps channel
+  chat out of the public history, including rows journalled by earlier releases,
+  and `history` and `resume` never serve a channel chat.
+
 ### Documentation
 
 - **An AEF trust key ends at an inclusive `not_after` (`docs/aef-verification.md`).**
