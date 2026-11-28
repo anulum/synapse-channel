@@ -183,6 +183,8 @@ def test_fresh_hub_reports_zero_decision_counters() -> None:
         "synapse_takeovers_total",
         "synapse_takeover_quarantines_total",
         "synapse_live_waiters",
+        "synapse_dark_seats",
+        "synapse_dark_seat_alerts_total",
         "synapse_dead_letter_targets",
         "synapse_dead_letters",
     ):

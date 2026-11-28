@@ -127,9 +127,13 @@ NON_RECEIPT_EVENT_KINDS = frozenset(
         EventKind.MESSAGE_AUTH_KEY_RETIRING_ADMISSION,
         EventKind.MESSAGE_AUTH_KEY_AUDIT_OVERFLOW,
         EventKind.ROW_MAC_ROTATED,
+        EventKind.DARK_SEAT,
     }
 )
 """Event kinds outside the universal receipt projection.
+
+A ``dark_seat`` row is audit of one missing-waiter episode. Replay does not
+broadcast it again.
 
 Delivery intent lifecycle events have their own correlated status and durable
 notification view; projecting them as legacy transport receipts would conflate

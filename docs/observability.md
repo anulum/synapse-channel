@@ -83,7 +83,14 @@ happened. The signals that matter operationally:
   because their holder stayed offline for the whole lease window
   (`--lease-offline-ttl`). A rising value means seats crash or disconnect while
   holding work; `synapse state` marks such claims `holder-offline=<s>` before
-  the window ends.
+  the window ends. The hub also sweeps those claims on its own, at most 32 per
+  tick and longest offline first. A claim request still releases every abandoned
+  claim in that request, with no cap.
+- `synapse_dark_seats` is the number of identities in an open dark-seat episode:
+  they own live work and have had no live waiter for the grace period. A live
+  parent reaction does not clear it. `synapse_dark_seat_alerts_total` counts
+  episodes alerted since the process started, once each. The same episode is
+  journalled once and is not broadcast again on replay.
 - `synapse_message_forward_pending` counts chats this hub forwarded to peer
   hubs that the peer has not answered yet, across all peers.
   `synapse_message_forward_oldest_pending_seconds` is the age of the oldest

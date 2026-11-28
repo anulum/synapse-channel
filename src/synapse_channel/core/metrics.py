@@ -55,6 +55,31 @@ class Metric:
     value: float
 
 
+def _absence_metrics(hub: SynapseHub) -> tuple[Metric, Metric, Metric]:
+    """Return abandoned-claim and dark-seat series read from the live hub."""
+    seats = hub.dark_seats
+    return (
+        Metric(
+            "synapse_claims_released_abandoned_total",
+            "Claims released because their holder stayed offline past the lease window.",
+            "counter",
+            hub.counters.claims_released_abandoned,
+        ),
+        Metric(
+            "synapse_dark_seats",
+            "Identities in an open dark-seat episode.",
+            "gauge",
+            seats.open_episodes,
+        ),
+        Metric(
+            "synapse_dark_seat_alerts_total",
+            "Dark-seat episodes alerted since start.",
+            "counter",
+            seats.alerts_total,
+        ),
+    )
+
+
 def _format_value(value: float) -> str:
     """Render a metric value, dropping the decimal point for an integral number."""
     number = float(value)
@@ -168,12 +193,7 @@ def collect_hub_metrics(hub: SynapseHub) -> list[Metric]:
             "gauge",
             sum(1 for name in hub.agent_sockets if name.endswith("-rx")),
         ),
-        Metric(
-            "synapse_claims_released_abandoned_total",
-            "Claims released because their holder stayed offline past the lease window.",
-            "counter",
-            hub.counters.claims_released_abandoned,
-        ),
+        *_absence_metrics(hub),
         Metric(
             "synapse_chat_duplicates_suppressed_total",
             "Retried chats answered with their first accepted copy instead of routed again.",

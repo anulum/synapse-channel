@@ -87,6 +87,16 @@ execution evidence when carrying a release claim forward.
   version stays 1. A release sidecar is unchanged. The owner's count is not
   increased by the deleted row.
 
+- **A seat that owns live work without a waiter is journalled once, and abandoned
+  claims are swept without waiting for the next claim.** The roster names the
+  parent reaction separately from the waiter. A missing waiter is still a dark
+  seat when the parent has just reacted. The hub broadcasts that episode once,
+  appends one audit row, and counts it. Restart reads the live roster and does
+  not replay the row into a new broadcast. While the hub is up it also releases
+  claims whose holder has been offline for the whole lease window, at most 32
+  per tick, longest offline first. A claim request still releases every
+  abandoned claim. A claim forwarded by a connected peer is kept.
+
 ### Security
 
 - **AWS KMS wrapped at-rest keys bind `EncryptionContext` AAD by default and support multi-region replica failover (`core/at_rest_cloud_hsm.py`, `cli_encrypt_key_hardware.py`).**

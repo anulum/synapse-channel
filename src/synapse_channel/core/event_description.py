@@ -232,6 +232,13 @@ def _receipt(kind: str) -> Describer:
     return describe
 
 
+def _dark_seat_words(payload: Mapping[str, Any]) -> EventWords:
+    """Describe one dark-seat audit row from the fields its writer stored."""
+    missing = payload.get("missing_for_seconds")
+    missing_text = str(missing) if isinstance(missing, (int, float)) else ""
+    return EventWords(_text(payload, "identity"), f"dark seat for {missing_text}s")
+
+
 def _set_line(noun: str, ids: str) -> Callable[[Mapping[str, Any]], str]:
     def line(p: Mapping[str, Any]) -> str:
         found = p.get(ids)
@@ -349,6 +356,7 @@ EVENT_WORDS: Mapping[str, Describer] = {
     EventKind.MESSAGE_AUTH_KEY_RETIRING_ADMISSION: lambda p: EventWords(
         _text(p, "sender"), f"message signed with retiring key {_text(p, 'key_id')}"
     ),
+    EventKind.DARK_SEAT: _dark_seat_words,
     EventKind.MESSAGE_AUTH_KEY_AUDIT_OVERFLOW: _fixed(
         lambda p: f"message key audit queue overflowed{_count(p, 'dropped', 'rows not kept')}"
     ),

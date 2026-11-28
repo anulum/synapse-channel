@@ -109,6 +109,31 @@ class DarkSeatMonitor:
         self._wall_clock = wall_clock
         self._missing_since: dict[str, float] = {}
         self._alerted: set[str] = set()
+        self._parent_proven_live: WaiterProbe = lambda _name: False
+        self._record: Callable[[Mapping[str, Any]], None] | None = None
+        self._alerts_total = 0
+
+    def bind(
+        self,
+        *,
+        parent_proven_live: WaiterProbe | None = None,
+        record: Callable[[Mapping[str, Any]], None] | None = None,
+    ) -> None:
+        """Attach the parent axis and the audit writer after construction."""
+        if parent_proven_live is not None:
+            self._parent_proven_live = parent_proven_live
+        if record is not None:
+            self._record = record
+
+    @property
+    def open_episodes(self) -> int:
+        """Return how many alerted dark-seat episodes are still open."""
+        return len(self._alerted)
+
+    @property
+    def alerts_total(self) -> int:
+        """Return how many dark-seat episodes this process has alerted."""
+        return self._alerts_total
 
     async def check(self) -> tuple[str, ...]:
         """Evaluate current work and broadcast newly mature dark-seat episodes."""
@@ -134,25 +159,38 @@ class DarkSeatMonitor:
             missing_for = max(0.0, now - since)
             if identity in self._alerted or missing_for < self._grace_seconds:
                 continue
-            await self._broadcast(
-                self._system(
-                    f"Dark seat: {identity} owns live work without a fresh -rx waiter.",
-                    msg_type=MessageType.DARK_SEAT_ALERT,
-                    target="all",
-                    identity=identity,
-                    claims=list(item.claims),
-                    tasks=list(item.tasks),
-                    missing_for_seconds=round(missing_for, 3),
-                    remedy=(
-                        "arm a permanent waiter: synapse arm "
-                        f"{shell_long_option('--name', identity)} "
-                        f"{shell_long_option('--for', identity)} --directed-only"
-                    ),
-                )
-            )
-            self._alerted.add(identity)
+            await self._emit(item, missing_for)
             emitted.append(identity)
         return tuple(emitted)
+
+    async def _emit(self, item: OwnedWork, missing_for: float) -> None:
+        """Broadcast, count and audit one newly mature episode."""
+        payload: dict[str, Any] = {
+            "identity": item.identity,
+            "claims": list(item.claims),
+            "tasks": list(item.tasks),
+            "missing_for_seconds": round(missing_for, 3),
+            "has_live_waiter": False,
+            "parent_proven_live": self._parent_proven_live(item.identity),
+        }
+        await self._broadcast(
+            self._system(
+                f"Dark seat: {item.identity} owns live work without a fresh -rx waiter.",
+                msg_type=MessageType.DARK_SEAT_ALERT,
+                target="all",
+                remedy=(
+                    "arm a permanent waiter: synapse arm "
+                    f"{shell_long_option('--name', item.identity)} "
+                    f"{shell_long_option('--for', item.identity)} --directed-only"
+                ),
+                **payload,
+            )
+        )
+        self._alerted.add(item.identity)
+        self._alerts_total += 1
+        record = self._record
+        if record is not None:
+            record(payload)
 
     async def run(self, stop: asyncio.Event) -> None:
         """Check until ``stop`` is set, sleeping interruptibly between scans."""

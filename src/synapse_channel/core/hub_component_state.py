@@ -40,6 +40,21 @@ class HubStateComponents:
     ledger: HubLedgerGuard
 
 
+def _dark_seat_monitor(
+    callbacks: HubComponentCallbacks, liveness: HubLivenessView
+) -> DarkSeatMonitor:
+    """Build the monitor and name the parent axis separately from the waiter."""
+    monitor = DarkSeatMonitor(
+        claims=callbacks.claims,
+        tasks=callbacks.tasks,
+        has_live_waiter=liveness.has_live_waiter,
+        broadcast=callbacks.broadcast,
+        system=callbacks.system,
+    )
+    monitor.bind(parent_proven_live=liveness.parent_proven_live)
+    return monitor
+
+
 def load_state(config: HubConfig) -> SeededHubState:
     """Apply the unchanged journal replay and retention contract."""
     limits = config.limits
@@ -87,13 +102,7 @@ def build_state(
         reactions=reactions,
         liveness=liveness,
         chat_dedupe=ChatDedupe(),
-        dark_seats=DarkSeatMonitor(
-            claims=callbacks.claims,
-            tasks=callbacks.tasks,
-            has_live_waiter=liveness.has_live_waiter,
-            broadcast=callbacks.broadcast,
-            system=callbacks.system,
-        ),
+        dark_seats=_dark_seat_monitor(callbacks, liveness),
         ledger=HubLedgerGuard(
             max_findings_per_agent=config.limits.max_findings_per_agent,
             journal=config.journal,

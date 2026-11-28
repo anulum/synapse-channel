@@ -156,6 +156,7 @@ def abandoned_claims(
     *,
     online: Collection[str],
     now: float,
+    subject: Callable[[TaskClaim], str] = liveness_subject,
 ) -> list[AbandonedRelease]:
     """Return the claims in ``state`` whose holders have been offline for the whole window.
 
@@ -179,8 +180,8 @@ def abandoned_claims(
     """
     found: list[AbandonedRelease] = []
     for task_id, claim in sorted(state.claims.items()):
-        subject = liveness_subject(claim)
-        away = presence.offline_seconds(subject, online=subject in online, now=now)
+        holder = subject(claim)
+        away = presence.offline_seconds(holder, online=holder in online, now=now)
         if away is not None and away >= presence.window:
             found.append(
                 AbandonedRelease(
@@ -193,17 +194,44 @@ def abandoned_claims(
     return found
 
 
-async def release_abandoned_claims(hub: ClaimHolderContext) -> list[AbandonedRelease]:
-    """Release, journal and announce every claim of a holder offline past the window.
+def bounded_abandoned(
+    found: list[AbandonedRelease],
+    max_releases: int | None,
+) -> list[AbandonedRelease]:
+    """Return every abandoned claim, or the longest-offline prefix when capped.
+
+    ``None`` keeps the interactive claim path uncapped and in task-id order. A
+    cap sorts by longest offline, then task id, and keeps that many.
+    """
+    if max_releases is None:
+        return found
+    limit = max(0, max_releases)
+    ranked = sorted(found, key=lambda item: (-item.offline_seconds, item.task_id))
+    return ranked[:limit]
+
+
+async def release_abandoned_claims(
+    hub: ClaimHolderContext,
+    *,
+    max_releases: int | None = None,
+    subject: Callable[[TaskClaim], str] = liveness_subject,
+) -> list[AbandonedRelease]:
+    """Release, journal and announce claims of a holder offline past the window.
 
     Runs through the hub's serialized state actor, like any release, and selects the
     claims inside it, so it never races a concurrent claim or release. Called before a
-    claim is decided; it returns at once when nothing is abandoned.
+    claim is decided; it returns at once when nothing is abandoned. Interactive callers
+    leave ``max_releases`` unset and release every abandoned claim. The periodic sweep
+    passes a cap and takes the longest-offline claims first.
 
     Parameters
     ----------
     hub : ClaimHolderContext
         The hub whose claims are checked.
+    max_releases : int or None, optional
+        How many abandoned claims this call may release. ``None`` releases all.
+    subject : callable, optional
+        Name whose connection keeps a claim. Defaults to :func:`liveness_subject`.
 
     Returns
     -------
@@ -213,12 +241,17 @@ async def release_abandoned_claims(hub: ClaimHolderContext) -> list[AbandonedRel
     presence = hub.claim_holders
     online = set(hub.clients.agent_sockets)
     now = presence.clock()
-    if not abandoned_claims(hub.state, presence, online=online, now=now):
+
+    def selected(state: SynapseState) -> list[AbandonedRelease]:
+        found = abandoned_claims(state, presence, online=online, now=now, subject=subject)
+        return bounded_abandoned(found, max_releases)
+
+    if not selected(hub.state):
         return []
     journal = hub.journal
 
     def mutate(state: SynapseState) -> list[AbandonedRelease]:
-        released = abandoned_claims(state, presence, online=online, now=now)
+        released = selected(state)
         for item in released:
             state.force_release(item.task_id, by=HOLDER_OFFLINE_ACTOR)
         return released

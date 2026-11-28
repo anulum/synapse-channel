@@ -107,6 +107,7 @@ _OPERATION_KINDS = frozenset(
         "message_auth_key_set_applied",
         "message_auth_key_expired",
         "row_mac_rotated",
+        "dark_seat",
     }
 )
 

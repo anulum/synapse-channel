@@ -152,15 +152,24 @@ class HubLivenessView:
         stale_for = max(0.0, now - last - self._reactions.window_seconds)
         return stale_for >= max(float(ttl_seconds), 0.0)
 
+    def parent_proven_live(self, name: str) -> bool:
+        """Return whether ``name`` itself reacted inside the reaction window.
+
+        This is only the parent axis. A live waiter does not make it true, and a
+        true result does not mean the identity has a waiter.
+        """
+        return not self._reactions.is_stale(name, self._clock())
+
     def roster_liveness(self) -> dict[str, dict[str, Any]]:
         """Return a per-agent liveness annotation for the ``/who`` roster.
 
         For each online *agent* (a ``-rx`` waiter sidecar is presence plumbing, not an
         agent, and is skipped) this reports whether it is *proven live* — a live
         ``-rx`` waiter is armed for it, or it reacted within the reaction window —
-        whether it has that live waiter, and how long ago it last reacted (``None`` if
-        never). A present agent that is not proven live is the "online but deaf" case
-        a roster should surface distinctly. Empty when the warning is disabled.
+        whether that parent reaction is inside the window, whether it has that live
+        waiter, and how long ago it last reacted (``None`` if never). A present agent
+        that is not proven live is the "online but deaf" case a roster should surface
+        distinctly. Empty when the warning is disabled.
         """
         if not self._enabled:
             return {}
@@ -170,9 +179,11 @@ class HubLivenessView:
             if name.endswith(WAITER_SUFFIX):
                 continue
             live_waiter = self.has_live_waiter(name)
+            parent_live = not self._reactions.is_stale(name, now)
             last = self._reactions.last_reaction_at(name)
             annotation[name] = {
-                "proven_live": live_waiter or not self._reactions.is_stale(name, now),
+                "proven_live": live_waiter or parent_live,
+                "parent_proven_live": parent_live,
                 "has_live_waiter": live_waiter,
                 "last_reaction_age": None if last is None else max(0.0, now - last),
             }

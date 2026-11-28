@@ -26,6 +26,7 @@ import asyncio
 import logging
 import ssl
 from collections.abc import Callable, Coroutine, Iterable, Mapping
+from contextlib import AbstractAsyncContextManager
 from pathlib import Path
 from typing import Any, Unpack
 
@@ -94,12 +95,12 @@ from synapse_channel.core.hub_ledger_guard import FindingQuota, HubLedgerGuard
 from synapse_channel.core.hub_service_lifetime import (
     HubServiceHooks,
     HubServiceLifetime,
+    audit_dark_seat,
+    liveness_services,
     trigger_watcher_for,
 )
 from synapse_channel.core.idempotency import IdempotencyCache
-from synapse_channel.core.identity_enrollments import (
-    merge_enrolled_keys,
-)
+from synapse_channel.core.identity_enrollments import merge_enrolled_keys
 from synapse_channel.core.message_auth import (
     EventSignatureKey,
 )
@@ -594,7 +595,24 @@ class SynapseHub(HubConfigView):
         self.chat_dedupe = state.chat_dedupe
         self.blackboard = seeded.blackboard
         self._dark_seats = state.dark_seats
+        self._dark_seats.bind(record=self._record_dark_seat)
         self._operations = HubAtomicOperations(self, state.ledger)
+
+    @property
+    def dark_seats(self) -> Any:
+        """Return the dark-seat monitor installed for this hub."""
+        return self._dark_seats
+
+    def _record_dark_seat(self, payload: Mapping[str, Any]) -> None:
+        """Append one dark-seat audit row when this hub keeps a journal."""
+        journal = self.journal
+        if journal is None:
+            return
+        audit_dark_seat(journal, payload)
+
+    def _liveness_services(self) -> AbstractAsyncContextManager[None]:
+        """Run the dark-seat monitor and the abandoned-claim sweep together."""
+        return liveness_services(self)
 
     @classmethod
     def from_config(cls, config: HubConfig | None = None) -> SynapseHub:
@@ -1692,7 +1710,7 @@ class SynapseHub(HubConfigView):
         return HubServiceLifetime(
             self,
             HubServiceHooks(
-                monitoring=self._dark_seats.running,
+                monitoring=self._liveness_services,
                 token_watcher=self._ingress.token_set_watcher,
                 trigger_watcher=self._trigger_watcher,
                 key_rechecker=self._frame_gate.recheck_loop,

@@ -210,6 +210,7 @@ class TestRosterLiveness:
 
         assert view.roster_liveness()["BETA"] == {
             "proven_live": True,
+            "parent_proven_live": True,
             "has_live_waiter": False,
             "last_reaction_age": 5.0,
         }
@@ -225,6 +226,7 @@ class TestRosterLiveness:
 
         info = view.roster_liveness()["BETA"]
         assert info["proven_live"] is True
+        assert info["parent_proven_live"] is False
         assert info["has_live_waiter"] is True
 
     def test_a_deaf_agent_is_not_proven_live_and_reports_its_silence(self) -> None:
@@ -236,6 +238,7 @@ class TestRosterLiveness:
 
         assert view.roster_liveness()["BETA"] == {
             "proven_live": False,
+            "parent_proven_live": False,
             "has_live_waiter": False,
             "last_reaction_age": 50.0,
         }
@@ -248,6 +251,7 @@ class TestRosterLiveness:
 
         assert view.roster_liveness()["BETA"] == {
             "proven_live": False,
+            "parent_proven_live": False,
             "has_live_waiter": False,
             "last_reaction_age": None,
         }

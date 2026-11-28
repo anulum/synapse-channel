@@ -10,11 +10,12 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
 from synapse_channel.core.dark_seat import DarkSeatMonitor, OwnedWork, owned_live_work
+from synapse_channel.core.event_description import describe_event
 from synapse_channel.core.ledger import LedgerTask
 from synapse_channel.core.protocol import MessageType, system_message
 from synapse_channel.core.state_models import TaskClaim
@@ -119,6 +120,10 @@ async def test_monitor_waits_for_grace_deduplicates_and_rearms_after_recovery() 
     assert first["claims"] == ["WORK"]
     assert first["tasks"] == []
     assert first["missing_for_seconds"] == 10.0
+    assert first["has_live_waiter"] is False
+    assert first["parent_proven_live"] is False
+    assert monitor.alerts_total == 1
+    assert monitor.open_episodes == 1
     assert "--name=ALPHA --for=ALPHA" in first["remedy"]
 
     waiters.add("ALPHA")
@@ -203,6 +208,67 @@ async def test_running_context_checks_periodically_and_stops_cleanly() -> None:
     claims["U"] = _claim("U", "BRAVO", expires_at=1000.0)
     await asyncio.sleep(0.03)
     assert len(broadcasts) == 1
+
+
+async def test_a_live_waiter_with_a_stale_parent_is_not_a_dark_seat() -> None:
+    """The waiter axis keeps the seat out of the dark set; the parent axis stays false."""
+    broadcasts: list[dict[str, Any]] = []
+    monitor = DarkSeatMonitor(
+        claims=lambda: {"WORK": _claim("WORK", "PROJ/worker-1", expires_at=1000.0)},
+        tasks=lambda: {},
+        has_live_waiter=lambda _identity: True,
+        broadcast=_append_async(broadcasts),
+        system=_system,
+        grace_seconds=0.0,
+        wall_clock=lambda: 100.0,
+    )
+    monitor.bind(parent_proven_live=lambda _identity: False)
+
+    assert await monitor.check() == ()
+    assert broadcasts == []
+    assert monitor.alerts_total == 0
+
+
+async def test_a_fresh_parent_without_a_waiter_is_journalled_once() -> None:
+    """A live parent does not hide a missing waiter, and a second poll writes nothing."""
+    broadcasts: list[dict[str, Any]] = []
+    journaled: list[dict[str, Any]] = []
+
+    def _record(payload: Mapping[str, Any]) -> None:
+        journaled.append(dict(payload))
+
+    monitor = DarkSeatMonitor(
+        claims=lambda: {"WORK": _claim("WORK", "PROJ/worker-1", expires_at=1000.0)},
+        tasks=lambda: {},
+        has_live_waiter=lambda _identity: False,
+        broadcast=_append_async(broadcasts),
+        system=_system,
+        grace_seconds=0.0,
+        wall_clock=lambda: 100.0,
+    )
+    monitor.bind(parent_proven_live=lambda _identity: True, record=_record)
+
+    assert await monitor.check() == ("PROJ/worker-1",)
+    assert broadcasts[0]["has_live_waiter"] is False
+    assert broadcasts[0]["parent_proven_live"] is True
+    assert journaled == [
+        {
+            "identity": "PROJ/worker-1",
+            "claims": ["WORK"],
+            "tasks": [],
+            "missing_for_seconds": 0.0,
+            "has_live_waiter": False,
+            "parent_proven_live": True,
+        }
+    ]
+    assert monitor.alerts_total == 1
+    assert monitor.open_episodes == 1
+    assert await monitor.check() == ()
+    assert len(journaled) == 1
+    words = describe_event("dark_seat", journaled[0])
+    assert words is not None
+    assert words.actor == "PROJ/worker-1"
+    assert words.summary == "dark seat for 0.0s"
 
 
 def _append_async(

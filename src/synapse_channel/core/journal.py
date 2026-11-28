@@ -156,6 +156,7 @@ class EventKind:
     MESSAGE_AUTH_KEY_RETIRING_ADMISSION = MESSAGE_KEY_RETIRING_ADMISSION_KIND
     MESSAGE_AUTH_KEY_AUDIT_OVERFLOW = MESSAGE_KEY_AUDIT_OVERFLOW_KIND
     ROW_MAC_ROTATED = ROW_MAC_ROTATED_KIND
+    DARK_SEAT = "dark_seat"
     CORRUPT = CORRUPT_EVENT_KIND
 
 
@@ -257,6 +258,15 @@ def record_release(
         payload["owner"] = owner
         payload["via"] = via
     store.append(EventKind.RELEASE, payload, durable=True)
+
+
+def record_dark_seat(store: EventStore, payload: Mapping[str, Any]) -> None:
+    """Append one audit row for a dark-seat episode.
+
+    Replay does not turn the row into a broadcast. A later poll of the same
+    episode must not call this again; a restart evaluates the live roster.
+    """
+    store.append(EventKind.DARK_SEAT, dict(payload), durable=True)
 
 
 def record_task_update(store: EventStore, claim: TaskClaim) -> None:
