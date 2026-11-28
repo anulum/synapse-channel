@@ -8,7 +8,7 @@
 
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1455" viewBox="0 0 1600 1455" role="img" aria-labelledby="title desc">
 <title id="title">Agentic Coordination, Assurance and Continuity Systems — group and repository map</title>
-<desc id="desc">Ten independent repositories: nine projects in three areas and one supporting tool. SYNAPSE-CHANNEL is the coordination layer. Coordination: SYNAPSE-CHANNEL-FLEET, SYNAPSE-POLICY-CHECK-ACTION. Assurance: DIRECTOR-AI, DIRECTOR-CLASS-AI, DIRECTOR-AI-CLOUD, RIGOR-FOUNDRY. Continuity: REMANENTIA, REMANENTIA-PORTAL. Supporting tools: HushLine, the first; emerging tools are not designed yet. Solid arrows are declared package dependencies. Dashed arrows are optional interfaces that are off by default: SYNAPSE-CHANNEL with REMANENTIA, and DIRECTOR-AI with REMANENTIA. Coloured areas are navigation grouping, not dependencies.</desc>
+<desc id="desc">Ten independent repositories: nine projects in three areas and one supporting tool. SYNAPSE-CHANNEL is the coordination layer. Coordination: SYNAPSE-CHANNEL-FLEET, SYNAPSE-POLICY-CHECK-ACTION. Assurance: DIRECTOR-AI, DIRECTOR-CLASS-AI, DIRECTOR-AI-CLOUD, RIGOR-FOUNDRY. Continuity: REMANENTIA, REMANENTIA-PORTAL. Supporting tools: HushLine, the first; emerging tools are not designed yet. Solid arrows are declared package dependencies. Dashed arrows are optional interfaces that are off by default: SYNAPSE-CHANNEL with REMANENTIA, DIRECTOR-AI with REMANENTIA, and DIRECTOR-CLASS-AI governing REMANENTIA's MCP memory tools. Coloured areas are navigation grouping, not dependencies.</desc>
 <defs>
 <marker id="arrow" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto-start-reverse"><path d="M0,0 L0,6 L8,3 z" fill="#3b5b7c"/></marker>
 <marker id="arrowo" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto-start-reverse"><path d="M0,0 L0,6 L8,3 z" fill="#9a6a1c"/></marker>
@@ -120,6 +120,8 @@
 <text x="1512" y="324" class="edge" text-anchor="end">optional: participant memory recall · recall telemetry</text>
 <path class="opt" d="M1029 458 H1109" marker-start="url(#arrowo)" marker-end="url(#arrowo)"/>
 <text x="1069.0" y="449" class="edge" text-anchor="middle">optional</text>
+<path class="opt" d="M1029 700 H1069 V590 H1109" marker-end="url(#arrowo)"/>
+<text class="edge" transform="translate(1062 790) rotate(-90)">memory tools</text>
 <text x="48" y="1257" class="heading">How to read the lines</text>
 <path class="dep" d="M48 1286 H118" marker-end="url(#arrow)"/>
 <text x="136" y="1291" class="role">Solid arrow: declared package dependency, read from the dependent project's packaging.</text>

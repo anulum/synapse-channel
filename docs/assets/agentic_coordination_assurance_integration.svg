@@ -1,0 +1,69 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Commercial license available -->
+<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
+<!-- ORCID: 0009-0009-3560-0851 -->
+<!-- Contact: www.anulum.li | protoscience@anulum.li -->
+<!-- SYNAPSE CHANNEL — joining coordination with assurance -->
+
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="720" viewBox="0 0 1600 720" role="img" aria-labelledby="title desc">
+<title id="title">Agentic Coordination, Assurance and Continuity Systems — joining coordination with assurance</title>
+<desc id="desc">Six ordered steps of the first integrated slice, each with the gate that admits it: one operation identity; approval bound to the whole intent and used once at the executor; an executor that holds the access; admission of the result; grounding and custody; wider effect classes. Each port is off until an operator turns it on. Not built across projects today.</desc>
+<defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto-start-reverse"><path d="M0,0 L0,6 L8,3 z" fill="#3b5b7c"/></marker></defs>
+<style>text{font-family:DejaVu Sans,Arial,sans-serif;fill:#18283b}.title{font-size:34px;font-weight:700}.sub{font-size:18px;fill:#42566e}.name{font-size:19px;font-weight:700}.role{font-size:15px;fill:#26384d}.status{font-size:14px;fill:#55687f}.badge{font-size:12px;font-weight:700;letter-spacing:.8px;fill:#345372}.dep{stroke:#3b5b7c;stroke-width:2;fill:none}.stop{font-size:15px;font-weight:700;fill:#8a2f2f}</style>
+<rect width="1600" height="720" fill="#f5f8fc"/>
+<text x="48" y="62" class="title">Joining coordination with assurance</text>
+<text x="48" y="96" class="sub">The first integrated slice, in order. Each step is admitted only when its gate passes, never on a date.</text>
+<text x="1552" y="96" class="badge" text-anchor="end">PLANNED · NOT BUILT ACROSS PROJECTS</text>
+<rect x="60" y="150" width="460" height="200" rx="10" fill="#ffffff" stroke="#9aaec4" stroke-width="1.5"/>
+<rect x="60" y="150" width="460" height="8" rx="4" fill="#7f9cc0"/>
+<text x="76" y="184" class="badge">STEP 1</text>
+<text x="76" y="212" class="name">One operation identity</text>
+<text x="76" y="242" class="role">Gate: Shared identifier test vectors give byte-</text>
+<text x="76" y="263" class="role">identical results in every project.</text>
+<text x="76" y="332" class="status">SYNAPSE CHANNEL with three assurance projects</text>
+<path class="dep" d="M523 250.0 H567" marker-end="url(#arrow)"/>
+<rect x="572" y="150" width="460" height="200" rx="10" fill="#ffffff" stroke="#9aaec4" stroke-width="1.5"/>
+<rect x="572" y="150" width="460" height="8" rx="4" fill="#7f9cc0"/>
+<text x="588" y="184" class="badge">STEP 2</text>
+<text x="588" y="212" class="name">Approval bound to the whole intent</text>
+<text x="588" y="242" class="role">Gate: Conformance cases pass against real</text>
+<text x="588" y="263" class="role">processes, with an independent review in each</text>
+<text x="588" y="284" class="role">repository.</text>
+<text x="588" y="332" class="status">DIRECTOR-CLASS-AI → SYNAPSE CHANNEL executor</text>
+<path class="dep" d="M1035 250.0 H1079" marker-end="url(#arrow)"/>
+<rect x="1084" y="150" width="460" height="200" rx="10" fill="#ffffff" stroke="#9aaec4" stroke-width="1.5"/>
+<rect x="1084" y="150" width="460" height="8" rx="4" fill="#7f9cc0"/>
+<text x="1100" y="184" class="badge">STEP 3</text>
+<text x="1100" y="212" class="name">An executor that holds the access</text>
+<text x="1100" y="242" class="role">Gate: An isolation qualification on a named</text>
+<text x="1100" y="263" class="role">platform shows no direct access around the</text>
+<text x="1100" y="284" class="role">executor.</text>
+<text x="1100" y="332" class="status">SYNAPSE CHANNEL</text>
+<rect x="60" y="410" width="460" height="200" rx="10" fill="#ffffff" stroke="#9aaec4" stroke-width="1.5"/>
+<rect x="60" y="410" width="460" height="8" rx="4" fill="#8fb79c"/>
+<text x="76" y="444" class="badge">STEP 4</text>
+<text x="76" y="472" class="name">Admission of the result</text>
+<text x="76" y="502" class="role">Gate: The verdict is bound to the exact candidate</text>
+<text x="76" y="523" class="role">and verifies offline; a refusal stops the change.</text>
+<text x="76" y="592" class="status">RIGOR-FOUNDRY</text>
+<path class="dep" d="M523 510.0 H567" marker-end="url(#arrow)"/>
+<rect x="572" y="410" width="460" height="200" rx="10" fill="#ffffff" stroke="#9aaec4" stroke-width="1.5"/>
+<rect x="572" y="410" width="460" height="8" rx="4" fill="#8fb79c"/>
+<text x="588" y="444" class="badge">STEP 5</text>
+<text x="588" y="472" class="name">Grounding and custody</text>
+<text x="588" y="502" class="role">Gate: The grounding verdict and the memory</text>
+<text x="588" y="523" class="role">custody record both name the same operation.</text>
+<text x="588" y="592" class="status">DIRECTOR-AI · REMANENTIA</text>
+<path class="dep" d="M1035 510.0 H1079" marker-end="url(#arrow)"/>
+<rect x="1084" y="410" width="460" height="200" rx="10" fill="#ffffff" stroke="#9aaec4" stroke-width="1.5"/>
+<rect x="1084" y="410" width="460" height="8" rx="4" fill="#8fb79c"/>
+<text x="1100" y="444" class="badge">STEP 6</text>
+<text x="1100" y="472" class="name">Wider effect classes</text>
+<text x="1100" y="502" class="role">Gate: Each class passes the public effect-safety</text>
+<text x="1100" y="523" class="role">test set before it is admitted.</text>
+<text x="1100" y="592" class="status">all, with RIGOR-FOUNDRY</text>
+<path class="dep" d="M1314.0 353 V380.0 H290.0 V405" marker-end="url(#arrow)"/>
+<text x="48" y="670" class="role">Each port is off until an operator turns it on, and each project passes its own gate before any live wiring.</text>
+<text x="48" y="698" class="status">Today SYNAPSE CHANNEL's intent-bound approval and the optional DIRECTOR-AI and REMANENTIA interfaces exist; the cross-project bindings do not.</text>
+</svg>

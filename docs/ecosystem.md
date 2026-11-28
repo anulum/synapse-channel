@@ -32,9 +32,11 @@ The group answers three questions:
 SYNAPSE CHANNEL is the coordination layer: the bus the agents meet on. This
 page is the canonical map of the group.
 
-_Last reviewed: 2026-11-06. Status describes each project's documented
+_Last reviewed: 2026-11-28. Status describes each project's documented
 delivery boundary. It is not a qualification of every feature, platform or
-deployment._
+deployment. What each project has delivered since the previous review
+(2026-11-06), and what its roadmap plans, is in
+[capabilities by project](#capabilities-by-project)._
 
 ## Where to start
 
@@ -71,6 +73,32 @@ project requires the whole group. Where two projects meet, they meet through a
 declared package dependency or through an optional interface that stays off
 until an operator configures it.
 
+## Status at a glance
+
+Versions and maturity are each project's own, read from its packaging and
+changelog on 2026-11-28. "Maturity" is the development status its package
+declares.
+
+| Project | Visibility | Latest release | Maturity | How far it is proven |
+| --- | --- | --- | --- | --- |
+| SYNAPSE-CHANNEL | Public | 0.99.67 (0.99.68 prepared, not tagged) | Beta, before 1.0 | Per capability in the [guarantee register](guarantee-register.md): ten capabilities are wired or implemented; none is yet qualified, because no qualification receipt has been committed. CI runs on Linux, macOS and Windows. |
+| SYNAPSE-CHANNEL-FLEET | Private delivery | 0.12.0 | Alpha | Tested against one exact SYNAPSE CHANNEL version per release; no external qualification. |
+| SYNAPSE-POLICY-CHECK-ACTION | Public | none; used by commit pin | — | It installs one exact, hash-verified SYNAPSE CHANNEL release; its CI audits every lock. |
+| DIRECTOR-AI | Public | 3.21.0 | Beta | Its validation guide states the benchmark scope; external security testing and live deployments are gated. |
+| DIRECTOR-CLASS-AI | Private delivery | 0.1.0 (0.2.0 in development) | Alpha | Local functional evidence; no deployment is claimed. |
+| DIRECTOR-AI-CLOUD | Private | none (0.1.0 in source) | — | No production service, billing or rate enforcement is claimed. |
+| RIGOR-FOUNDRY | Public | 1.0.0 | Pre-alpha declared; 1.0 is the compatibility contract | The CLI, stable imports and schemas have a compatibility contract; detection rules stay in probation. |
+| REMANENTIA | Public | 0.5.0 | Alpha | Benchmarks on the realistic full setting, reported in its validation guide. |
+| REMANENTIA-PORTAL | Private | none (0.6.0 in source) | — | Provider activation and billing are not claimed. |
+| HushLine | Public | 0.1.7 | — | Four cores held to identical output by shared tests. |
+
+The guarantee register's stages apply group-wide: **described** (documented),
+**implemented** (source exists), **wired** (reachable from a command),
+**qualified** (a passing receipt for one platform and one artefact) and
+**released** (a passing receipt for the released package). A stage counts only
+when every earlier stage is reached, and a receipt for one platform does not
+qualify another.
+
 ## Where your team fits
 
 Choose the work your team does, then start with the projects and interfaces in
@@ -91,7 +119,8 @@ responsibility owner.
 | Between | Interface | State |
 | --- | --- | --- |
 | Coordination and continuity | SYNAPSE CHANNEL can recall participant memory from REMANENTIA; REMANENTIA can mirror its recall telemetry to a hub and take findings authored on a hub into memory. | Exists in source, off until an operator configures it. |
-| Assurance and continuity | DIRECTOR-AI can use REMANENTIA as a retrieval backend and send it correctness feedback; REMANENTIA can score recalled answers with DIRECTOR-AI. | Exists in source, off until an operator configures it. |
+| Assurance and continuity | DIRECTOR-AI can use REMANENTIA as a retrieval backend and send it correctness feedback; its advanced tier binds that feedback to the exact recall event and original source REMANENTIA served. REMANENTIA can score recalled answers with DIRECTOR-AI. | Exists in source, off until an operator configures it. |
+| Action control and continuity | DIRECTOR-CLASS-AI's MCP gateway governs REMANENTIA's MCP memory tools: a memory write needs a signed memory contract, a high-impact memory change goes to human approval, and recalled memory is reviewed for secret-shaped content before it reaches later agent context. | Exists in source. It applies only when an operator routes REMANENTIA's MCP server through the gateway; neither project depends on the other's package. |
 | Coordination and assurance | — | Not built. |
 
 Today there is no interface between SYNAPSE CHANNEL and the assurance projects.
@@ -156,6 +185,359 @@ HushLine is the group's first supporting tool. Further tools and components
 are formed and tested in the group's internal workbench and appear here once
 they join the group. This page names none in advance.
 
+## Capabilities by project
+
+This section lists, per project, the capabilities added since the previous
+review of this page (2026-11-06) and the capabilities its roadmap plans. It
+names capabilities, not every change. Each project's own changelog and roadmap
+remain authoritative, and a private project's capabilities reach a customer
+only through its delivery agreement.
+
+| Label | Meaning in this section |
+| --- | --- |
+| **Released** | Carried by a published release or delivery, named in brackets. |
+| **Unreleased** | In the project's source and recorded under "Unreleased" in its changelog. No release carries it yet; it reaches users with the project's next release. |
+| **In review** | Built and under independent review, not yet in the project's source. |
+| **Planned** | Named in the project's roadmap or in an agreed design. No date is given, and nothing planned is delivered until its evidence exists. |
+
+### SYNAPSE-CHANNEL
+
+**Released** (0.99.46 to 0.99.67):
+
+- **Governed operations.** A claim holder declares an operation and its
+  effect before acting. One approval by another identity admits one attempt,
+  a silent attempt can be sealed, a stop or resume acts on a scope, and
+  outcome and verification records tell whether an effect was verified, found
+  absent or is still unknown. `synapse ops run --hub` takes a catalogue
+  operation through this path, and an effect-safety suite runs its variants
+  against the package's own stack.
+- **Autonomy levels per scope.** A level is set by hand or raised one step on
+  a judged and recounted record, and is lowered by a missed deadline, an
+  overlong stop or an incorrect acceptance.
+- **The cockpit as the dashboard's front door.** It shows each operation's
+  chain, checks the recorded intent digest in its approval view, names refused
+  operations and silent attempts, takes declared groups and observed peer hubs
+  as scopes, and applies a setup plan once, after explicit confirmation, with a
+  receipt for every outcome.
+- **Identity and transport.** Rotating connect tokens with expiry policies and
+  audit rows; Ed25519 frame signatures bound to each connection's session,
+  signed by the Python and JavaScript clients; required identity proof;
+  per-message HMAC key sets, metrics token sets and peer tokens that rotate
+  without a restart.
+- **Evidence.** AEF signed tree heads and chain-continuity checks, a
+  post-quantum countersignature for tree heads (Ed25519 with ML-DSA-65),
+  signed and versioned policies for `policy-check`, and `synapse export`, which
+  takes the journal out as JSON Lines or plain SQLite.
+- **Seats that survive a crash or a reboot.** A seat holder, a per-host
+  session ledger and `synapse ledger restore`.
+- **Safe reading beside a running hub.** The event log records its store
+  format, a release refuses a newer one, and offline readers open it read-only.
+  An experimental forward event feed serves findings to memory consumers.
+- **Mailboxes.** Role mailboxes, and finding, handing over or closing mail
+  nobody will collect.
+- **Federation.** One import surface for federation consumers, a follower that
+  quarantines a peer whose journal instance changes, public claim views between
+  hubs, and grants scoped to a request's namespace.
+- **Integrations.** Remote MCP clients through a stable-bearer gate, local-only
+  model routing, more agent command-line tools as providers, an interop lane
+  run by the official MCP and A2A SDKs, and a correlation contract that places
+  model calls, policy decisions and operations into one task trace.
+- **Supply chain.** A release payload signed only when a second runner
+  rebuilds the same bytes, and CI jobs under an outbound-connection monitor.
+
+**Prepared for 0.99.68** (committed under its version heading; the release is
+not yet tagged or published, so 0.99.67 is the latest release):
+
+- Under the autonomy ladder a level never rises above the ratified cap, and an
+  automated approval cannot act at the lowest level.
+- A cross-domain grant covers only the namespace each target lies in, and a
+  delivery request is authorised on its target.
+- A SQLCipher rekey rotates the replay store with the event store, and threshold
+  key escrow binds each share by digest and the key's fingerprint to its
+  metadata, and can escrow the row-MAC key.
+- The systemd service reports readiness and feeds a watchdog, and the
+  forward-backlog alert pages by the age of the oldest forward.
+
+**Unreleased** (committed after the 0.99.68 preparation, for the release after it):
+
+- Replay protection: a replay timestamp is stored only when it is finite and
+  fresh, an evicted nonce stays inadmissible across wall-clock steps, every
+  mutating frame must be signed when message authentication is required, and
+  first-use registration floods cannot crowd out a pinned identity.
+- A slow reader's mailbox replay is bounded and no longer stalls or drops
+  broadcasts to other readers.
+- Receipts: an AEF receipt verifies only under its own log's key, and a release
+  receipt's signature covers its whole body, not only its log commitment.
+- Storage: a hub-lifetime writer lock keeps backups and rekeys away from a
+  serving hub, backups include the whole store family, and the write-ahead log
+  is flushed before a checkpoint is anchored.
+- Identifiers follow a strict ASCII grammar at registration and for channels
+  and roles, a task's project scope is set once and stays inside its namespace,
+  and a private channel's chat stays out of the public history after a restart.
+
+**In review:** a release receipt bound into the coordination log it cites, with
+an inclusion proof; and an A2A bridge that forwards only to an allow-listed
+target.
+
+**Planned** (roadmap, before 1.0):
+
+- A smaller golden path from install to a verified receipt, a frozen 1.0 wire
+  and API contract with version-negotiation fixtures, exercised backup,
+  restore, migration and soak evidence, and published external validation.
+
+**Planned** (agreed design): a durable replay floor shared by every process
+that uses one ledger.
+
+**Planned** (roadmap research candidates, each with its own threat model):
+
+- An agent change transaction: a declared intent, scoped authority, an approval
+  bound to that exact intent, one application of it, and verifiable receipts.
+- Consistency proofs between signed tree heads, an executor profile with a
+  per-run isolation record, and semantic claims beyond paths and Python
+  symbols.
+- Per-operation, non-transferable capability tokens, and managed workload
+  identity after demonstrated demand.
+
+### SYNAPSE-CHANNEL-FLEET
+
+**Released** (private deliveries 0.9.0 to 0.12.0):
+
+- An incident timeline that reads a hub's operation records and gives one
+  verdict per task: safe to retry, already happened, unknown, or stale node.
+- OpenTelemetry export of model usage, claim denials and operation records into
+  task traces under the core's correlation contract.
+- `synapse-fleet ops`, which reports each check on its own: daemon alive, peer
+  authenticated, replication fresh, participant reachable, message
+  acknowledged and task outcome.
+- The live headroom of shared spend pools, read from their owner hubs.
+- Attachment transfer from a peer hub's grant, with resumable owner-only
+  staging and an optional import into the local hub's store.
+
+**In review:** systemd readiness and a watchdog for the follower daemon,
+offline signed provenance for its artefacts, and checks of journal replay,
+checkpoint causality and claim-forward caching.
+
+### SYNAPSE-POLICY-CHECK-ACTION
+
+**Unreleased** (used by commit pin):
+
+- The Action lives in its own repository and installs one exact,
+  hash-verified SYNAPSE CHANNEL release.
+- Inputs can no longer reach command-line flags, a malformed `enforce` value or
+  an empty required input fails closed, and the report output uses a random
+  delimiter per run.
+- A blocking advisory audit of every committed lock in CI.
+
+### DIRECTOR-AI
+
+**Unreleased:**
+
+- A production support contract: a typed catalogue that classifies every
+  public export and command once, and one generated support block in the
+  README and the deployment guides.
+- A model lifecycle contract, row-level training provenance with source-cluster
+  splits, a post-training anti-regression check against a general benchmark,
+  and INT8 range options for ONNX export.
+- Conformal calibration that records source clusters and its target coverage.
+- Streaming: the delivered text and the halt verdict are returned together, and
+  every halt latches both the Rust and the Python kernels.
+- The Go gateway serves metrics of its scoring outcomes by reason.
+- Privacy-budget accounting, passport validity, tenant-scoped contradiction
+  checks and key handling fail closed on malformed or out-of-range input.
+
+**Planned** (roadmap):
+
+- Qualification of a complete autonomous workflow: authorised execution,
+  approval consumption, independent verification and durable retention of the
+  complete result. A feedback receipt alone does not establish these.
+- Repairs and retries as new attempts under the original, cumulative time,
+  token, cost and effect budgets.
+- External security testing, benchmark claims and live deployments, each behind
+  its evidence gate.
+
+**Planned** (design under review): per-worker credentials from a secrets
+backend. Two independent reviews of the design must pass before any
+implementation starts.
+
+### DIRECTOR-CLASS-AI
+
+**Unreleased** (private delivery):
+
+- A transparent MCP wire governance proxy for stdio servers, which reviews
+  discovery and every tool call.
+- A compile-time static policy prover (`director-class-policy prove`).
+- Linux Landlock and seccomp confinement in the command guard (`--confine`),
+  with write and execute kept apart.
+- Approvals: a keyed request digest over every structured field, single-use
+  tickets kept intact across dry runs and previews, bounded pending tickets,
+  operator identity only from verified per-operator keys, and an approval
+  webhook transport with replay-resistant signatures, no redirects and a guard
+  against internal and metadata addresses.
+- Audit chains: hash-chained segment rotation with verification, and
+  cross-process serialisation of every append.
+- MCP tool names folded through the pinned Unicode confusables table, with
+  Python and Rust parity, and a trust registry authenticated by default.
+- Governance of REMANENTIA's MCP memory tools (see
+  [programme connections](#programme-connections)).
+- Hardened loopback services: security headers, CSRF checks, policy reload on
+  `SIGHUP` and readiness draining before a stop.
+
+**Planned** (roadmap):
+
+- An approval bound to the complete declared operation (target, tool and
+  version, provenance, policy, budget and attempt), refused when any of these
+  changed, and usable once, with the single use recorded at the executor,
+  across processes.
+- A stop reported as three separately evidenced facts: requested, no new effect
+  possible, and stopped.
+- Qualification of each application's real dispatch, approval, persistence and
+  recovery boundaries, and external benchmark evidence under matched
+  configurations.
+
+### DIRECTOR-AI-CLOUD
+
+**Unreleased** (in source; no release):
+
+- Accounts and plan status; API keys with hash authentication, expiry, scopes
+  and atomic rotation.
+- Atomic monthly and trailing-60-second admission shared by every worker and
+  every key of an account, accepted-attempt metering and operator exports.
+- Single-use, short-lived WebSocket tickets with per-frame metering and live
+  re-verification of the account, key and plan.
+- Online backup with an integrity check, readiness that fails closed when the
+  control-plane database is unavailable, and tenant headers validated before
+  metering.
+
+**Planned** (roadmap): qualification under real deployment failures, and the
+final plan limits, pricing, billing integration, recovery and operational
+commitments of a production contract. Success-only billing and invoices are not
+provided.
+
+### RIGOR-FOUNDRY
+
+**Unreleased** (on `main`, after 1.0.0):
+
+- Lockfile integrity rules for npm, Yarn 1, Yarn 2 and later, pnpm, Cargo, Go,
+  Poetry and Pipenv, each classifying how every entry is pinned, and a
+  manifest-drift rule for Poetry and Pipenv.
+- SARIF: complete rule descriptions and help, a pinned CWE taxonomy, a GitHub
+  code-scanning profile, and import of CodeQL, Semgrep or Trivy results into a
+  separate import report.
+- A provisional scan of the tracked bytes of an exact local commit, and
+  recorded PyPI publish, SLSA and Scorecard provenance.
+- Candidates for GitHub Actions workflows: mutable action references, untrusted
+  run interpolation and target-event pull-request checkouts.
+- Provisional signed rule-pack and policy sources, and signed campaign admission
+  permits.
+
+**In review:** Go workspace sums, sourceless Cargo entries matched to their
+manifests, PEP 751 `pylock.toml`, bounded SARIF base-URI resolution, related
+anchors in audit report 1.4.
+
+**Planned** (approved design): an integrity check of local npm tarballs against
+the lockfile's recorded digest, built after the report semantics it depends on.
+
+**Planned** (roadmap):
+
+- An independence level recorded with each review and approval (distinct
+  principal, model family and host), so that a policy can require a minimum.
+- Verified provenance for declared attestation producers and dependency
+  evidence, and incremental scanning with cached-versus-fresh equivalence
+  evidence.
+- Read-only operator views and separately authorised editor, Marketplace,
+  GitLab and code-scanning distribution.
+- Later: read-only MCP access, signed external rule packs, organisation policy
+  inheritance, digest-bound report redaction and CSAF/VEX exchange.
+
+### REMANENTIA
+
+**Unreleased:**
+
+- Whole-result custody, with withdrawals recorded as digest-only tombstones.
+- Installed interfaces for the exact served event, current access to its
+  original source, registered review admission and event-bound feedback and
+  corrections: REMANENTIA's side of DIRECTOR-AI's event feedback.
+- Evaluation: comparable multi-benchmark manifests, multi-axis category
+  scorecards, separately scoped provenance for the belief graph and the chunk
+  store, an efficiency frontier and paired uncertainty for write-discipline
+  effects.
+- An HTTP server refuses an unauthenticated bind beyond loopback, and storage,
+  ingestion, the HTTP API and the native extensions are hardened throughout.
+
+**Planned** (roadmap):
+
+- Stronger answer synthesis on the realistic full benchmark setting, for
+  cloud and for fully local readers, with the honest cost of staying local
+  published.
+- New evaluation axes: the effect of write discipline on accuracy, calibrated
+  abstention, multi-producer recall and the lineage of every answer.
+- For 1.0: a multi-tenant deployment guide, a web view of the knowledge graph,
+  an npm client package and a paper.
+- Research: principled forgetting and admission control, and background
+  consolidation.
+
+### REMANENTIA-PORTAL
+
+**Unreleased:**
+
+- A TOTP key ring with authenticated per-field storage and operator rewrap and
+  restore commands.
+- An entitlement is revoked when its commercial order is cancelled or
+  superseded.
+- Navigation on narrow screens, keyboard skip navigation, visible focus and
+  high-contrast rendering.
+
+**Planned:** the Portal's roadmap commits no future feature. Billing ingestion
+and mail delivery need explicit operator activation, and self-service
+entitlement issuance, refunds and live billing are not claimed.
+
+### HushLine
+
+**Unreleased:**
+
+- All four cores strip complete terminal escape sequences before redaction and
+  again after silence rules, truncate on UTF-8 boundaries identically, and do
+  not let a repository-local profile weaken the trust settings.
+- Native Go fuzz targets with matching property tests in Rust, Python and Node,
+  and command-line parsing that agrees across the four cores.
+- A blocking audit of every committed dependency lock in CI, and the package
+  name `hushline` on crates.io and npm.
+
+HushLine publishes no roadmap.
+
+## What makes the group different
+
+The group's projects together cover coordination, assurance and continuity
+around the same operations. That combination is what a single guardrail,
+memory or coordination product cannot provide alone. The group's audits since
+2026-11-06 named the advantages below; each is marked by what exists today.
+
+| Label | Meaning in this table |
+| --- | --- |
+| **Built** | The capability exists in source. |
+| **Partly built** | Named parts exist in source; the whole capability does not. |
+| **Specified** | A reviewed design exists; it is not built. |
+| **Proposed** | Named in the group's audits; no design or commitment yet. |
+
+| Advantage | What it means | Status |
+| --- | --- | --- |
+| Evidence that trusts no vendor | Receipts, signed tree heads, chain checks and exports that a third party verifies offline, with a post-quantum countersignature for long-lived logs. One custody graph across every project is proposed. | **Partly built** (SYNAPSE CHANNEL, DIRECTOR-AI, RIGOR-FOUNDRY) |
+| Dual implementations held to one answer | Security-critical matching and filtering written twice, in Python and in Rust or in four languages, with shared tests that require identical results. | **Built** (DIRECTOR-CLASS-AI, HushLine) |
+| Policy that reaches the operating system | Action policy enforced by kernel confinement (Landlock and seccomp) with an enforcement record per execution. Compiling the confinement from the agent's live work claims is proposed. | **Partly built** (DIRECTOR-CLASS-AI) |
+| A memory firewall | Memory writes need a signed contract, high-impact changes need approval, and recalled memory is reviewed before an agent sees it. Carrying provenance across sessions is proposed. | **Partly built** (DIRECTOR-CLASS-AI with REMANENTIA) |
+| Policy changes proven before they apply | Policies statically proven, governed as code and kept in probation until evidence admits them. Replaying a new policy over past operations is proposed. | **Partly built** (DIRECTOR-CLASS-AI, RIGOR-FOUNDRY) |
+| Autonomy that has to be earned | Autonomy per scope rises one step only on a judged, recounted record, never above a ratified cap, and falls automatically on a trigger. Statistical promotion certificates are proposed. | **Partly built** (SYNAPSE CHANNEL) |
+| A stop that reaches every executor | Operations can be stopped and their attempts sealed. A stop contract that reports requested, no new effect possible and stopped as three facts across projects is specified. | **Partly built; the cross-project contract is specified** |
+| Spend that cannot run away | Shared spend pools with reservations and live headroom across hubs. Escrow between organisations is proposed. | **Partly built** (SYNAPSE CHANNEL, Fleet) |
+| Claims on meaning, not only on files | Work claims on paths and on Python symbols. Claims on APIs, schemas, migrations and infrastructure resources, checked with repository audits before a merge, are proposed. | **Partly built** (SYNAPSE CHANNEL) |
+| A signed supply chain for agent tools | Tools pinned by descriptor, signed MCP configuration and signed, versioned policies. Signed rule packs are provisional, and a registry for tools, skills and policy packs is proposed. | **Partly built** (SYNAPSE CHANNEL, RIGOR-FOUNDRY) |
+| Oversight people can sustain | An opt-in limit on how fast approval requests reach an approver, with rubber-stamping flagged for audit. Risk-weighted review budgets are proposed. | **Partly built** (SYNAPSE CHANNEL) |
+| Identity that travels | Connections bound to proven keys, signed frames and rotating tokens. Managed workload identity across organisations is planned after demonstrated demand. | **Partly built** (SYNAPSE CHANNEL) |
+| Compliance evidence produced by the work | Evidence records for the EU AI Act and prepare-only Cyber Resilience Act records, produced offline. One control-as-code engine across frameworks is proposed. | **Partly built** (DIRECTOR-CLASS-AI, DIRECTOR-AI, RIGOR-FOUNDRY) |
+| Independence as a measured control | Each review and approval records how independent it was (principal, model family, host), so a policy can require a minimum. | **Planned** (RIGOR-FOUNDRY roadmap) |
+| A public effect-safety test set | A denied operation leaves no effect, a changed one is refused, a repeat has one effect, and an unknown outcome stays unknown. It runs today against SYNAPSE CHANNEL's own stack; a public release with RIGOR-FOUNDRY is planned. | **Partly built** |
+| Learning from mistakes | Recorded mistakes and accepted results become reviewed cases that later work reads. | **Planned** (programme stage 6) |
+
 ## How the projects are meant to work together
 
 _Architecture documented · not built._ This section describes the intended
@@ -180,9 +562,69 @@ actually happened, what is still unknown, and how to continue safely.
 Every step can stop. A stop or a withdrawn permission must reach the executor.
 A receipt at any step is evidence, never permission.
 
+![The intended change-integrity plane: eight steps for one named operation, from the rules that apply to a durable, offline-checkable record. Every step can stop. Architecture documented, not built.](assets/agentic_change_integrity_plane.svg)
+
+[Open the full-size SVG](assets/agentic_change_integrity_plane.svg),
+[download PNG](assets/agentic_change_integrity_plane.png), or
+[download JPG](assets/agentic_change_integrity_plane.jpg).
+
+### Coordination with assurance: the order and the gate for each step
+
+Today the coordination layer has no interface to the assurance projects (see
+[programme connections](#programme-connections)). The first integrated slice
+joins them for one ordinary operation, in this order. Each port is off until an
+operator turns it on, and each project passes its own gate before any live
+wiring.
+
+| Order | What joins | Gate that admits the step | Today |
+| --- | --- | --- | --- |
+| 1 | One operation identity across SYNAPSE CHANNEL, DIRECTOR-CLASS-AI, RIGOR-FOUNDRY and DIRECTOR-AI | Shared identifier test vectors give byte-identical results in every project | Not built |
+| 2 | DIRECTOR-CLASS-AI's approval bound to SYNAPSE CHANNEL's complete operation intent, and used once at the executor | Conformance cases pass against real processes in both repositories, with an independent review in each | SYNAPSE CHANNEL's intent-bound approval is built; the cross-project binding is not |
+| 3 | An executor that holds the access while the agent submits only an intent | An isolation qualification on a named platform shows no direct access around the executor | Not built |
+| 4 | RIGOR-FOUNDRY admits or refuses the result against explicit gates | Its verdict is bound to the exact candidate and verifies offline; a refusal is proven to stop the change | RIGOR-FOUNDRY's review and promotion records exist; the binding to an operation does not |
+| 5 | DIRECTOR-AI checks the agent's claims against their sources, and REMANENTIA keeps the accepted result | The grounding verdict and the memory custody record both name the same operation | Optional DIRECTOR-AI and REMANENTIA interfaces exist; the operation binding does not |
+| 6 | Wider effect classes, and the public effect-safety test set | Each class passes the effect-safety set before it is admitted | The set runs against SYNAPSE CHANNEL's own stack |
+
+A step is admitted only when its gate passes; no step is admitted on a date.
+The gates are the planned acceptance criteria; the exact test suites are
+defined with each step and reviewed before it is built.
+
+![Joining coordination with assurance: six ordered steps of the first integrated slice, each with the gate that admits it. Each port is off until an operator turns it on. Not built across projects today.](assets/agentic_coordination_assurance_integration.svg)
+
+[Open the full-size SVG](assets/agentic_coordination_assurance_integration.svg),
+[download PNG](assets/agentic_coordination_assurance_integration.png), or
+[download JPG](assets/agentic_coordination_assurance_integration.jpg).
+
 ## Development roadmap
 
 No dates are announced. Each milestone is claimed only when its evidence exists.
+
+### The programme towards 1.0
+
+The group works through one programme, agreed among its projects, that ends
+with SYNAPSE CHANNEL 1.0. Its stages follow in order, and each project keeps
+its own releases and its own roadmap inside them.
+
+| Stage | Intended result |
+| --- | --- |
+| 1. Security foundations | The defects found by the group's deep audits are closed in every project, each with a witness test that failed before its fix. |
+| 2. A contract core | One identifier spine across the projects: each fact has one authoritative owner, and the other projects refer to it by identifier and keep at most verified, read-only projections of it. Operation intents, approvals, attempts, stops, spend reservations and memory custody each get one owner. |
+| 3. Planning and execution above the bus | A planning and orchestration layer that turns intake into declared operations, with an executor that holds the access and a separate secret broker, so that an agent never holds the credentials its effect needs. |
+| 4. An active multi-host fleet | Coordination across machines that can be stopped as a whole, scheduled across hosts, and followed in one live trace and in the cockpit. |
+| 5. Hardening | Signed tool and MCP surfaces, continuous fault and restore testing, and client libraries for the 1.0 wire contract. |
+| 6. A learning loop | Accepted results and recorded mistakes become reviewed cases that later work reads, without any automated step granting itself authority. |
+
+A stage is complete only when its evidence exists in the projects concerned.
+Nothing in this table is a released capability; the
+[capabilities by project](#capabilities-by-project) say what is delivered.
+
+![The programme towards 1.0: six ordered stages, from security foundations to a learning loop, ending with SYNAPSE CHANNEL 1.0. Nothing shown is a released capability.](assets/agentic_programme_to_1_0.svg)
+
+[Open the full-size SVG](assets/agentic_programme_to_1_0.svg),
+[download PNG](assets/agentic_programme_to_1_0.png), or
+[download JPG](assets/agentic_programme_to_1_0.jpg).
+
+### Milestones
 
 | Milestone | Intended result | Evidence required before claiming it |
 | --- | --- | --- |
@@ -195,6 +637,44 @@ No dates are announced. Each milestone is claimed only when its evidence exists.
 Ecosystems follow in order: files, Git and software development first; then
 APIs, databases and cloud; then browser and desktop. Physical systems come last
 and never under the same safety promise.
+
+### Direction
+
+The group's long-term direction is a system that coordinates, secures,
+documents and executes changes in complex autonomous operations, up to
+critical infrastructure, and that learns from mistakes, its own and others',
+becoming more efficient and more reliable with use. Even at full autonomy,
+people hold three things: the mission, the right to see the evidence, and a
+stop. The system governs changes and operations; it is not a protection
+function.
+
+## What the system must be able to prove
+
+These are the group's target capabilities, stated as claims that a test can
+settle. Each row names the evidence that would settle it and how much of that
+evidence exists today.
+
+| Status | Meaning |
+| --- | --- |
+| **None** | No evidence of the kind named exists yet. |
+| **Partial** | Tests or records exist, but not the settling evidence (for example, no qualification receipt, no independent party, or not across projects). |
+| **Qualified** | The settling evidence exists for a named platform and artefact. |
+
+| Claim | Evidence that settles it | Today |
+| --- | --- | --- |
+| Two agents never hold overlapping write claims on one path through one hub. | Concurrency and crash tests on each platform, committed as qualification receipts for a released package. | **Partial**: tests run in CI on Linux, macOS and Windows, including a whole-hub crash test; no qualification receipt yet. |
+| An approval admits exactly one attempt of exactly the approved intent. | Conformance cases in which a changed intent and a second use are refused, also across processes at the executor. | **Partial**: built and tested inside SYNAPSE CHANNEL; executor-side single use across processes is planned. |
+| A denied operation leaves no effect, a repeat has one effect, and an unknown outcome stays unknown. | The effect-safety test set, run by an independent party against an executor. | **Partial**: the set runs against SYNAPSE CHANNEL's own stack. |
+| A stop reaches the executor, and no new effect starts after it. | Stop tests that record requested, no new effect possible and stopped as separate facts. | **Partial**: stops and seals are built in SYNAPSE CHANNEL; the cross-project contract is specified. |
+| Credentials never reach the agent. | An isolation qualification on a named platform. | **None** |
+| A third party can verify the record without the producing software. | An independent verifier checks an evidence bundle. | **Partial**: offline verification exists with the group's own tools. |
+| A forked, truncated or rewritten log is detected. | Signed tree heads and consistency proofs checked offline. | **Partial**: truncation and rewriting are detected against signed heads; consistency proofs are a research candidate. |
+| An answer is checked against its sources before it reaches a user. | Grounding benchmarks with named datasets, stated limits and false-halt rates. | **Partial**: DIRECTOR-AI's validation guide states its benchmark scope. |
+| An action outside policy is blocked before it runs, including through MCP. | Benchmarks under matched configurations, including tracks that do not reveal where an action came from. | **Partial**: local functional evidence; external benchmarks under matched configurations are planned. |
+| A repository audit binds each finding to exact bytes and is reproducible. | Two runs on one commit give the same report, and calibration on held-out data. | **Partial**: calibration evidence is published with a frozen policy; rules stay in probation. |
+| Memory recalls only what it may, with its source. | Lineage completeness and calibrated abstention on a realistic benchmark. | **Partial**: REMANENTIA reports both in its evaluation harness. |
+| Autonomy rises only on judged evidence and falls on a trigger. | Ladder tests in which a raise without a judged record, or above the cap, is refused. | **Partial**: built and tested in SYNAPSE CHANNEL and released since 0.99.55; the cap is prepared for 0.99.68. No qualification receipt yet. |
+| The system helps, measured against a simple baseline. | A pre-registered pilot with real tasks, a baseline and stop rules, reported whatever the result. | **None** |
 
 ## Connections outside the group
 
@@ -227,7 +707,7 @@ relation.
 | Mark | Meaning | Where |
 | --- | --- | --- |
 | Solid arrow | A package dependency declared in the dependent project's packaging. | SYNAPSE-CHANNEL-FLEET and SYNAPSE-POLICY-CHECK-ACTION depend on one exact SYNAPSE CHANNEL version. DIRECTOR-CLASS-AI and DIRECTOR-AI-CLOUD can use DIRECTOR-AI through an optional extra. |
-| Dashed arrow | An optional, documented interface that is off until an operator configures it. | SYNAPSE CHANNEL can query REMANENTIA for participant memory recall. REMANENTIA can send recall-query and outcome telemetry, which carries the query text, to a SYNAPSE CHANNEL hub, and can take findings authored on a hub into memory. DIRECTOR-AI can use REMANENTIA as a retrieval backend for grounding and can send it correctness feedback on recalled groundings; REMANENTIA can score recalled answers with DIRECTOR-AI. |
+| Dashed arrow | An optional, documented interface that is off until an operator configures it. | SYNAPSE CHANNEL can query REMANENTIA for participant memory recall. REMANENTIA can send recall-query and outcome telemetry, which carries the query text, to a SYNAPSE CHANNEL hub, and can take findings authored on a hub into memory. DIRECTOR-AI can use REMANENTIA as a retrieval backend for grounding and can send it correctness feedback on recalled groundings; REMANENTIA can score recalled answers with DIRECTOR-AI. DIRECTOR-CLASS-AI's MCP gateway can govern REMANENTIA's MCP memory tools. |
 | Portal catalogue marker | The product has an entry in the Portal's product catalogue. This is a commercial relation, not a runtime call. | SYNAPSE-CHANNEL, SYNAPSE-CHANNEL-FLEET, DIRECTOR-AI, DIRECTOR-CLASS-AI and REMANENTIA. |
 
 A dashed arrow marks an optional adapter that exists in source. It does not
@@ -244,7 +724,7 @@ The coloured areas group projects for navigation; they are not dependencies.
 | Engineer running agents | [Quickstart](quickstart.md) → [coordination model](coordination-model.md) → [MCP](mcp.md) → [operations](operations.md) |
 | Security reviewer | [Identity and ACL](identity-and-acl.md) → [compliance](compliance.md) → [guarantee register](guarantee-register.md) → [offline AEF verification](aef-verification.md) |
 | Auditor or evaluator | [Guarantee register](guarantee-register.md) → [execution outcomes](execution-outcomes.md) → [RIGOR-FOUNDRY](https://github.com/anulum/rigor-foundry) |
-| Partner or investor | [What exists today](#what-exists-today) → [where your team fits](#where-your-team-fits) → [commercial](commercial.md) |
+| Partner or investor | [What exists today](#what-exists-today) → [capabilities by project](#capabilities-by-project) → [where your team fits](#where-your-team-fits) → [commercial](commercial.md) |
 
 ## Abbreviations
 

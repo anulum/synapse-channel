@@ -1,0 +1,96 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Commercial license available -->
+<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
+<!-- ORCID: 0009-0009-3560-0851 -->
+<!-- Contact: www.anulum.li | protoscience@anulum.li -->
+<!-- SYNAPSE CHANNEL — the group's programme towards 1.0 -->
+
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="600" viewBox="0 0 1600 600" role="img" aria-labelledby="title desc">
+<title id="title">Agentic Coordination, Assurance and Continuity Systems — the programme towards 1.0</title>
+<desc id="desc">Six ordered stages: security foundations; a contract core; planning and execution above the bus; an active multi-host fleet; hardening; a learning loop. They end with SYNAPSE CHANNEL 1.0. Each stage is complete only when its evidence exists; nothing shown is a released capability.</desc>
+<defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto-start-reverse"><path d="M0,0 L0,6 L8,3 z" fill="#3b5b7c"/></marker></defs>
+<style>text{font-family:DejaVu Sans,Arial,sans-serif;fill:#18283b}.title{font-size:34px;font-weight:700}.sub{font-size:18px;fill:#42566e}.name{font-size:19px;font-weight:700}.role{font-size:15px;fill:#26384d}.status{font-size:14px;fill:#55687f}.badge{font-size:12px;font-weight:700;letter-spacing:.8px;fill:#345372}.dep{stroke:#3b5b7c;stroke-width:2;fill:none}.stop{font-size:15px;font-weight:700;fill:#8a2f2f}</style>
+<rect width="1600" height="600" fill="#f5f8fc"/>
+<text x="48" y="62" class="title">The programme towards 1.0</text>
+<text x="48" y="96" class="sub">Six ordered stages, agreed among the projects. Each project keeps its own releases and roadmap inside them.</text>
+<rect x="54" y="150" width="222" height="290" rx="10" fill="#ffffff" stroke="#9aaec4" stroke-width="1.5"/>
+<rect x="54" y="150" width="222" height="8" rx="4" fill="#7f9cc0"/>
+<text x="70" y="184" class="badge">STAGE 1</text>
+<text x="70" y="212" class="name">Security</text>
+<text x="70" y="236" class="name">foundations</text>
+<text x="70" y="266" class="role">The defects found by</text>
+<text x="70" y="287" class="role">the group&#x27;s deep</text>
+<text x="70" y="308" class="role">audits are closed in</text>
+<text x="70" y="329" class="role">every project, each</text>
+<text x="70" y="350" class="role">with a witness test</text>
+<text x="70" y="371" class="role">that failed before its</text>
+<text x="70" y="392" class="role">fix.</text>
+<path class="dep" d="M279 295.0 H303" marker-end="url(#arrow)"/>
+<rect x="308" y="150" width="222" height="290" rx="10" fill="#ffffff" stroke="#9aaec4" stroke-width="1.5"/>
+<rect x="308" y="150" width="222" height="8" rx="4" fill="#7f9cc0"/>
+<text x="324" y="184" class="badge">STAGE 2</text>
+<text x="324" y="212" class="name">A contract core</text>
+<text x="324" y="242" class="role">One identifier spine</text>
+<text x="324" y="263" class="role">across the projects:</text>
+<text x="324" y="284" class="role">each fact has one</text>
+<text x="324" y="305" class="role">authoritative owner;</text>
+<text x="324" y="326" class="role">the others refer to it</text>
+<text x="324" y="347" class="role">by identifier and keep</text>
+<text x="324" y="368" class="role">only verified, read-</text>
+<text x="324" y="389" class="role">only projections.</text>
+<path class="dep" d="M533 295.0 H557" marker-end="url(#arrow)"/>
+<rect x="562" y="150" width="222" height="290" rx="10" fill="#ffffff" stroke="#9aaec4" stroke-width="1.5"/>
+<rect x="562" y="150" width="222" height="8" rx="4" fill="#8fb79c"/>
+<text x="578" y="184" class="badge">STAGE 3</text>
+<text x="578" y="212" class="name">Planning and</text>
+<text x="578" y="236" class="name">execution above</text>
+<text x="578" y="260" class="name">the bus</text>
+<text x="578" y="290" class="role">Intake becomes</text>
+<text x="578" y="311" class="role">declared operations.</text>
+<text x="578" y="332" class="role">The executor holds the</text>
+<text x="578" y="353" class="role">access, and a separate</text>
+<text x="578" y="374" class="role">secret broker keeps</text>
+<text x="578" y="395" class="role">credentials away from</text>
+<text x="578" y="416" class="role">agents.</text>
+<path class="dep" d="M787 295.0 H811" marker-end="url(#arrow)"/>
+<rect x="816" y="150" width="222" height="290" rx="10" fill="#ffffff" stroke="#9aaec4" stroke-width="1.5"/>
+<rect x="816" y="150" width="222" height="8" rx="4" fill="#8fb79c"/>
+<text x="832" y="184" class="badge">STAGE 4</text>
+<text x="832" y="212" class="name">An active multi-</text>
+<text x="832" y="236" class="name">host fleet</text>
+<text x="832" y="266" class="role">Coordination across</text>
+<text x="832" y="287" class="role">machines that can be</text>
+<text x="832" y="308" class="role">stopped as a whole,</text>
+<text x="832" y="329" class="role">scheduled across</text>
+<text x="832" y="350" class="role">hosts, and followed in</text>
+<text x="832" y="371" class="role">one live trace and in</text>
+<text x="832" y="392" class="role">the cockpit.</text>
+<path class="dep" d="M1041 295.0 H1065" marker-end="url(#arrow)"/>
+<rect x="1070" y="150" width="222" height="290" rx="10" fill="#ffffff" stroke="#9aaec4" stroke-width="1.5"/>
+<rect x="1070" y="150" width="222" height="8" rx="4" fill="#d4a95c"/>
+<text x="1086" y="184" class="badge">STAGE 5</text>
+<text x="1086" y="212" class="name">Hardening</text>
+<text x="1086" y="242" class="role">Signed tool and MCP</text>
+<text x="1086" y="263" class="role">surfaces, continuous</text>
+<text x="1086" y="284" class="role">fault and restore</text>
+<text x="1086" y="305" class="role">testing, and client</text>
+<text x="1086" y="326" class="role">libraries for the 1.0</text>
+<text x="1086" y="347" class="role">wire contract.</text>
+<path class="dep" d="M1295 295.0 H1319" marker-end="url(#arrow)"/>
+<rect x="1324" y="150" width="222" height="290" rx="10" fill="#ffffff" stroke="#9aaec4" stroke-width="1.5"/>
+<rect x="1324" y="150" width="222" height="8" rx="4" fill="#d4a95c"/>
+<text x="1340" y="184" class="badge">STAGE 6</text>
+<text x="1340" y="212" class="name">A learning loop</text>
+<text x="1340" y="242" class="role">Accepted results and</text>
+<text x="1340" y="263" class="role">recorded mistakes</text>
+<text x="1340" y="284" class="role">become reviewed cases</text>
+<text x="1340" y="305" class="role">that later work reads.</text>
+<text x="1340" y="326" class="role">No automated step</text>
+<text x="1340" y="347" class="role">grants itself</text>
+<text x="1340" y="368" class="role">authority.</text>
+<rect x="54" y="476" width="1492" height="54" rx="10" fill="#dcebff" stroke="#7f9cc0" stroke-width="1.5"/>
+<text x="74" y="510" class="name">→ SYNAPSE CHANNEL 1.0</text>
+<text x="374" y="510" class="role">The programme ends with Core 1.0. Every other project keeps its own versions and releases.</text>
+<text x="48" y="574" class="status">A stage is complete only when its evidence exists in the projects concerned. Nothing on this diagram is a released capability.</text>
+</svg>

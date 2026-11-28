@@ -184,6 +184,19 @@ execution evidence when carrying a release claim forward.
   `"revoked": true` refuses every receipt for the key, including earlier ones.
   A new signing key is a new log.
 
+- **The group map lists what each project delivered and plans (`docs/ecosystem.md`).** A new section,
+  "Capabilities by project", gives for each of the ten repositories the capabilities added since the map's
+  previous review, labelled released, unreleased or in review, and the capabilities its roadmap or an agreed
+  design plans. The development roadmap gains the group's programme towards 1.0, in six ordered stages, each
+  complete only with its evidence, and the order of joining coordination with assurance, with the gate that
+  admits each step. New sections give each project's status at a glance (version, maturity and how far it is
+  proven, in the guarantee register's stages), the group's advantages marked built, partly built, specified or
+  proposed, the long-term direction, and the target capabilities as testable claims with the evidence that
+  would settle each and its status today. Three new diagrams, each as SVG, PNG and JPG, draw the programme,
+  the intended change-integrity plane and the order of joining coordination with assurance. The programme connections name a new optional interface: DIRECTOR-CLASS-AI's MCP gateway can
+  govern REMANENTIA's MCP memory tools. The schematic draws it as a dashed arrow, and its PNG and JPG copies
+  are regenerated from the SVG at their previous sizes.
+
 ## [0.99.68] - 2026-11-26
 
 Core 0.99.68 closes the first P0 defects of the deep audits and hardens hub operations. Under `--ladder on` a

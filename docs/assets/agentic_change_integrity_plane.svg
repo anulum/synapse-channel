@@ -1,0 +1,88 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Commercial license available -->
+<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
+<!-- ORCID: 0009-0009-3560-0851 -->
+<!-- Contact: www.anulum.li | protoscience@anulum.li -->
+<!-- SYNAPSE CHANNEL — the group's intended change-integrity plane -->
+
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="title desc">
+<title id="title">Agentic Coordination, Assurance and Continuity Systems — the intended change-integrity plane</title>
+<desc id="desc">Eight steps for one named operation, in order: rules, permission, declared change, exact approval, one fenced attempt, independent observation, independent acceptance, a durable and offline-checkable record. Every step can stop, a stop must reach the executor, and a receipt is evidence, never permission. Architecture documented; not built.</desc>
+<defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto-start-reverse"><path d="M0,0 L0,6 L8,3 z" fill="#3b5b7c"/></marker></defs>
+<style>text{font-family:DejaVu Sans,Arial,sans-serif;fill:#18283b}.title{font-size:34px;font-weight:700}.sub{font-size:18px;fill:#42566e}.name{font-size:19px;font-weight:700}.role{font-size:15px;fill:#26384d}.status{font-size:14px;fill:#55687f}.badge{font-size:12px;font-weight:700;letter-spacing:.8px;fill:#345372}.dep{stroke:#3b5b7c;stroke-width:2;fill:none}.stop{font-size:15px;font-weight:700;fill:#8a2f2f}</style>
+<rect width="1600" height="900" fill="#f5f8fc"/>
+<text x="48" y="62" class="title">The intended change-integrity plane</text>
+<text x="48" y="96" class="sub">For one named operation: who may act, what actually happened, what is still unknown, and how to continue safely.</text>
+<text x="1552" y="96" class="badge" text-anchor="end">ARCHITECTURE DOCUMENTED · NOT BUILT</text>
+<rect x="60" y="150" width="340" height="230" rx="10" fill="#ffffff" stroke="#9aaec4" stroke-width="1.5"/>
+<rect x="60" y="150" width="340" height="8" rx="4" fill="#7f9cc0"/>
+<text x="76" y="184" class="badge">STEP 1</text>
+<text x="76" y="212" class="name">Which rules apply to this</text>
+<text x="76" y="236" class="name">work?</text>
+<text x="76" y="266" class="role">Rules are compiled and selected</text>
+<text x="76" y="287" class="role">before the work starts; a missing</text>
+<text x="76" y="308" class="role">fact refuses.</text>
+<path class="dep" d="M403 265.0 H435" marker-end="url(#arrow)"/>
+<rect x="440" y="150" width="340" height="230" rx="10" fill="#ffffff" stroke="#9aaec4" stroke-width="1.5"/>
+<rect x="440" y="150" width="340" height="8" rx="4" fill="#7f9cc0"/>
+<text x="456" y="184" class="badge">STEP 2</text>
+<text x="456" y="212" class="name">Who may do this, until</text>
+<text x="456" y="236" class="name">when?</text>
+<text x="456" y="266" class="role">Typed, expiring permissions for one</text>
+<text x="456" y="287" class="role">actor, action and target.</text>
+<path class="dep" d="M783 265.0 H815" marker-end="url(#arrow)"/>
+<rect x="820" y="150" width="340" height="230" rx="10" fill="#ffffff" stroke="#9aaec4" stroke-width="1.5"/>
+<rect x="820" y="150" width="340" height="8" rx="4" fill="#7f9cc0"/>
+<text x="836" y="184" class="badge">STEP 3</text>
+<text x="836" y="212" class="name">What will change?</text>
+<text x="836" y="242" class="role">The agent declares the change</text>
+<text x="836" y="263" class="role">before it runs; a change beyond the</text>
+<text x="836" y="284" class="role">declaration is refused.</text>
+<path class="dep" d="M1163 265.0 H1195" marker-end="url(#arrow)"/>
+<rect x="1200" y="150" width="340" height="230" rx="10" fill="#ffffff" stroke="#9aaec4" stroke-width="1.5"/>
+<rect x="1200" y="150" width="340" height="8" rx="4" fill="#7f9cc0"/>
+<text x="1216" y="184" class="badge">STEP 4</text>
+<text x="1216" y="212" class="name">Is this exact action</text>
+<text x="1216" y="236" class="name">approved?</text>
+<text x="1216" y="266" class="role">Approval is bound to the exact</text>
+<text x="1216" y="287" class="role">action, not to a summary of it.</text>
+<rect x="60" y="470" width="340" height="230" rx="10" fill="#ffffff" stroke="#9aaec4" stroke-width="1.5"/>
+<rect x="60" y="470" width="340" height="8" rx="4" fill="#8fb79c"/>
+<text x="76" y="504" class="badge">STEP 5</text>
+<text x="76" y="532" class="name">Did it run once, in a</text>
+<text x="76" y="556" class="name">controlled place?</text>
+<text x="76" y="586" class="role">One fenced attempt; the executor,</text>
+<text x="76" y="607" class="role">not the agent, holds the access.</text>
+<path class="dep" d="M403 585.0 H435" marker-end="url(#arrow)"/>
+<rect x="440" y="470" width="340" height="230" rx="10" fill="#ffffff" stroke="#9aaec4" stroke-width="1.5"/>
+<rect x="440" y="470" width="340" height="8" rx="4" fill="#8fb79c"/>
+<text x="456" y="504" class="badge">STEP 6</text>
+<text x="456" y="532" class="name">What actually happened?</text>
+<text x="456" y="562" class="role">The effect is observed</text>
+<text x="456" y="583" class="role">independently of the agent that</text>
+<text x="456" y="604" class="role">caused it; without an observation</text>
+<text x="456" y="625" class="role">the result is unknown, not success.</text>
+<path class="dep" d="M783 585.0 H815" marker-end="url(#arrow)"/>
+<rect x="820" y="470" width="340" height="230" rx="10" fill="#ffffff" stroke="#9aaec4" stroke-width="1.5"/>
+<rect x="820" y="470" width="340" height="8" rx="4" fill="#8fb79c"/>
+<text x="836" y="504" class="badge">STEP 7</text>
+<text x="836" y="532" class="name">Is the result accepted?</text>
+<text x="836" y="562" class="role">An independent review accepts or</text>
+<text x="836" y="583" class="role">refuses it.</text>
+<path class="dep" d="M1163 585.0 H1195" marker-end="url(#arrow)"/>
+<rect x="1200" y="470" width="340" height="230" rx="10" fill="#ffffff" stroke="#9aaec4" stroke-width="1.5"/>
+<rect x="1200" y="470" width="340" height="8" rx="4" fill="#8fb79c"/>
+<text x="1216" y="504" class="badge">STEP 8</text>
+<text x="1216" y="532" class="name">Is the record durable and</text>
+<text x="1216" y="556" class="name">checkable?</text>
+<text x="1216" y="586" class="role">The complete result is retained,</text>
+<text x="1216" y="607" class="role">and the evidence can be verified</text>
+<text x="1216" y="628" class="role">offline without trusting any</text>
+<text x="1216" y="649" class="role">vendor, this group included.</text>
+<path class="dep" d="M1370.0 383 V425.0 H230.0 V465" marker-end="url(#arrow)"/>
+<rect x="60" y="740" width="1480" height="96" rx="10" fill="#fbecec" stroke="#d9a3a3" stroke-width="1.5"/>
+<text x="80" y="776" class="stop">Every step can stop. A stop or a withdrawn permission must reach the executor.</text>
+<text x="80" y="808" class="role">A receipt at any step is evidence, never permission.</text>
+<text x="48" y="878" class="status">This states the group's intended direction. No step here is an integrated product, and no interface exists unless the group map says so.</text>
+</svg>
