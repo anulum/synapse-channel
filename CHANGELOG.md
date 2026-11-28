@@ -272,6 +272,14 @@ execution evidence when carrying a release claim forward.
   - `STORED_ATTENTION_KINDS` (9 canonical hub kinds) is now enforced in `_validate_evidence_item` and mirrored in `clients/cockpit/src/lib/attentionFeed.ts` and `attention.ts` (with a cross-contract unit test verifying parity), while `dashboard_attention.serve_attention` and approval-load evidence bound projected `subject`/`action` strings to 256 characters.
   - The cockpit attention panel now expands progressively past 50 items ("Show more"), surfaces server-side truncation when `remaining > 0`, displays an explicit count badge on the `attention` inspector tab, and updates the vendored cockpit bundle.
 
+### Added
+
+- **Context-bound AEAD envelopes, overlap key rings, durable seal counters, and normative hub-cell service carrier (`core/aead_envelope.py`, `core/aead_envelope_counter.py`, `cli_encrypt_key_envelope.py`).**
+  Implements the `anulum.aead-envelope.v2` wire and storage contract (`v2:<kid>:<b64>`, AES-256-GCM) with canonical 6-field length-prefixed binary AAD (`service`, `purpose`, `tenant_id`, `entity_id`, `kid`, version byte `0x02`), refusing empty, blank, or NUL-bearing context fields and unprefixed plaintext pass-through fail-closed.
+  - Owner-only `0600` overlap key rings (`synapse-aead-keyring.v2`) enforce one `current` key, unseal-only `previous` keys returning `needs_rewrap=True`, and scrubbed `retired` keys refused by `kid`, with RFC 5869 HKDF-SHA256 purpose-key derivation (`derive_purpose_key`).
+  - Normative hub-cell carrier `hub_cell_service(cell_id)` (`synapse-hub:<cell_id>`) and constant-time `verify_hub_cell_service(service, expected_cell_id=...)` derive `service` forward from authoritative store metadata and never parse `cell_id` back out of `service`, backed by frozen cross-language golden vectors (`tests/fixtures/aead_envelope_v2_vectors.json`).
+  - Public `seal()` exposes no nonce parameter (CSPRNG 96-bit nonces only); `SqliteAeadUsageCounter` enforces a soft alert at `2**28` seals and fail-closed hard cap (`AeadKeyExhaustedError`) at `2**30` seals across restarts and concurrent workers, wired under `synapse encrypt-key envelope-{init,rotate,retire,seal,unseal}`.
+
 ### Documentation
 
 - **An AEF trust key ends at an inclusive `not_after` (`docs/aef-verification.md`).**

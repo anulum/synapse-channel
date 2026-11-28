@@ -4130,6 +4130,11 @@ synapse encrypt-key rewrap ./synapse.wrapped.key               # rotate that pas
 synapse encrypt-key generate-wrapped-pkcs11 --token-label synapse ./synapse.hsm.key  # requires an AES-key-wrap PKCS#11 token
 synapse encrypt-key generate-wrapped-tpm2 ./synapse.tpm.key    # wrap the key with a TPM 2.0 device (RSA-OAEP)
 synapse encrypt-key check ./synapse.key                        # verify its ownership, mode, and length
+synapse encrypt-key envelope-init --ring ./aead.ring.json --service synapse-channel --purpose secret_broker_value --kid k1
+synapse encrypt-key envelope-seal --ring ./aead.ring.json --counter-db ./aead-usage.db --tenant-id tenant-1 --entity-id secret:api:v1 --plaintext "secret"
+synapse encrypt-key envelope-unseal --ring ./aead.ring.json --tenant-id tenant-1 --entity-id secret:api:v1 --envelope "v2:k1:..." --json
+synapse encrypt-key envelope-rotate --ring ./aead.ring.json --kid k2
+synapse encrypt-key envelope-retire --ring ./aead.ring.json --kid k1
 ```
 
 `--from-passphrase` derives the 32-byte key from a passphrase (prompted twice)

@@ -31,6 +31,7 @@ import getpass
 from collections.abc import Callable
 
 from synapse_channel.cli_encrypt_key_attest import add_attestation_parsers
+from synapse_channel.cli_encrypt_key_envelope import add_envelope_parsers
 from synapse_channel.cli_encrypt_key_escrow import add_escrow_parsers
 from synapse_channel.cli_encrypt_key_hardware import add_hardware_parsers
 from synapse_channel.cli_encrypt_key_profile import add_profile_parsers
@@ -222,3 +223,4 @@ def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser])
     check.set_defaults(func=_cmd_check)
 
     add_profile_parsers(nested)
+    add_envelope_parsers(nested)

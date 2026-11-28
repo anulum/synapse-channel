@@ -20,6 +20,14 @@ from synapse_channel.a2a_errors import (
     A2AStoreError,
     A2AValidationError,
 )
+from synapse_channel.core.aead_envelope import (
+    AeadAuthenticationError,
+    AeadEnvelopeError,
+    AeadEnvelopeFormatError,
+    AeadKeyExhaustedError,
+    AeadKeyRetiredError,
+    AeadKeyRingError,
+)
 from synapse_channel.core.at_rest_escrow import EscrowIntegrityError
 from synapse_channel.core.error_boundaries import (
     CLI_ACCESS_DENIED,
@@ -89,6 +97,24 @@ def test_cli_exit_code_uses_stable_mcp_error_codes(
 
 def test_cli_exit_code_maps_escrow_integrity() -> None:
     assert cli_exit_code_for_error(EscrowIntegrityError("tampered share")) == CLI_USAGE_ERROR
+
+
+@pytest.mark.parametrize(
+    ("error", "expected"),
+    [
+        (AeadEnvelopeError("base"), CLI_OPERATIONAL_FAILURE),
+        (AeadEnvelopeFormatError("fmt"), CLI_USAGE_ERROR),
+        (AeadAuthenticationError("auth"), CLI_OPERATIONAL_FAILURE),
+        (AeadKeyRingError("ring"), CLI_USAGE_ERROR),
+        (AeadKeyRetiredError("retired"), CLI_ACCESS_DENIED),
+        (AeadKeyExhaustedError("exhausted"), CLI_OPERATIONAL_FAILURE),
+    ],
+)
+def test_cli_exit_code_uses_stable_aead_error_codes(
+    error: BaseException,
+    expected: int,
+) -> None:
+    assert cli_exit_code_for_error(error) == expected
 
 
 def test_boundary_helpers_use_caller_defaults_for_foreign_errors() -> None:

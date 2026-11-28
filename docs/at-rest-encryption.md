@@ -425,6 +425,36 @@ synapse encrypt-key restore \
   --relay-log ~/synapse/feed.ndjson
 ```
 
+## Context-bound AEAD envelopes (`anulum.aead-envelope.v2`)
+
+For field-level and secret-record encryption across services, `synapse_channel.core.aead_envelope`
+implements the `anulum.aead-envelope.v2` contract (`v2:<kid>:<b64>`):
+
+- **Wire and storage format:** strict ASCII `v2:<kid>:<b64>` using unpadded RFC 4648 §5 URL-safe
+  Base64 over `nonce (12 B) || ciphertext || tag (16 B)` (AES-256-GCM; minimum 28 bytes decoded).
+  Binary-column stores may store the canonical ASCII bytes directly.
+- **Canonical 6-field binary AAD:** length-prefixed (`u32be`) `service`, `purpose`, `tenant_id`,
+  `entity_id`, `kid`, and version byte `0x02` under domain `ANULUM:AEAD-ENVELOPE:v2\x00`. Empty,
+  blank, or NUL-bearing fields (including `tenant_id`) are refused fail-closed.
+- **Hub cell `service` carrier (normative):** when an envelope is bound to a hub cell, its
+  `service` field **MUST** be derived forward via `hub_cell_service(cell_id)` as
+  `synapse-hub:<cell_id>`, where `cell_id` matches `^[A-Za-z0-9._-]{1,64}$` and is read solely from
+  authoritative local store metadata (`store_format`). Callers **MUST NEVER** parse `cell_id` back
+  out of `service`; instead compute `synapse-hub:<cell_id>` from `store_format` and compare in
+  constant time with `verify_hub_cell_service(service, expected_cell_id=cell_id)` (covered by the
+  frozen `hub-cell-service-carrier` golden vector in `tests/fixtures/aead_envelope_v2_vectors.json`).
+- **Key ring and purpose separation:** an owner-only `0600` ring file (`synapse-aead-keyring.v2`)
+  holds exactly one `current` key, zero or more unseal-only `previous` keys (returning
+  `needs_rewrap=True`), and zero or more `retired` keys (scrubbed of key bytes and refused naming
+  `kid`). Purpose keys derived from a shared root use RFC 5869 HKDF-SHA256
+  (`derive_purpose_key`).
+- **Nonce safety and durable per-`kid` counter:** `seal()` accepts no `nonce=` parameter and draws
+  fresh 96-bit nonces from `os.urandom`. `SqliteAeadUsageCounter` enforces a soft rotation alert
+  at `2**28` seals and a fail-closed hard cap (`AeadKeyExhaustedError`) at `2**30` seals across
+  restarts and concurrent workers.
+- **CLI workflow:** `synapse encrypt-key envelope-init`, `envelope-rotate`, `envelope-retire`,
+  `envelope-seal`, and `envelope-unseal` manage ring files and envelopes directly.
+
 ## Local-first tradeoff
 
 At-rest encryption adds operational weight: key prompts, service unlock order,

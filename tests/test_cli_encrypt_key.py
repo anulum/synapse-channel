@@ -16,6 +16,7 @@ from synapse_channel import (
     cli,
     cli_encrypt_key,
     cli_encrypt_key_attest,
+    cli_encrypt_key_envelope,
     cli_encrypt_key_escrow,
     cli_encrypt_key_hardware,
     cli_encrypt_key_profile,
@@ -117,6 +118,61 @@ def test_parser_registers_encrypt_key_subcommands() -> None:
         ]
     )
     assert attest_verify.func is cli_encrypt_key_attest._cmd_attest_verify
+    env_init = parser.parse_args(
+        [
+            "encrypt-key",
+            "envelope-init",
+            "--ring",
+            "/tmp/ring.json",
+            "--service",
+            "synapse-channel",
+            "--purpose",
+            "secret_broker_value",
+            "--kid",
+            "k1",
+        ]
+    )
+    assert env_init.func is cli_encrypt_key_envelope._cmd_envelope_init
+    env_rotate = parser.parse_args(
+        ["encrypt-key", "envelope-rotate", "--ring", "/tmp/ring.json", "--kid", "k2"]
+    )
+    assert env_rotate.func is cli_encrypt_key_envelope._cmd_envelope_rotate
+    env_retire = parser.parse_args(
+        ["encrypt-key", "envelope-retire", "--ring", "/tmp/ring.json", "--kid", "k1"]
+    )
+    assert env_retire.func is cli_encrypt_key_envelope._cmd_envelope_retire
+    env_seal = parser.parse_args(
+        [
+            "encrypt-key",
+            "envelope-seal",
+            "--ring",
+            "/tmp/ring.json",
+            "--counter-db",
+            "/tmp/counter.db",
+            "--tenant-id",
+            "t1",
+            "--entity-id",
+            "e1",
+            "--plaintext",
+            "hello",
+        ]
+    )
+    assert env_seal.func is cli_encrypt_key_envelope._cmd_envelope_seal
+    env_unseal = parser.parse_args(
+        [
+            "encrypt-key",
+            "envelope-unseal",
+            "--ring",
+            "/tmp/ring.json",
+            "--tenant-id",
+            "t1",
+            "--entity-id",
+            "e1",
+            "--envelope",
+            "v2:k1:abc",
+        ]
+    )
+    assert env_unseal.func is cli_encrypt_key_envelope._cmd_envelope_unseal
 
 
 def test_generate_then_check_round_trip(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

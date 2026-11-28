@@ -34,6 +34,12 @@ _HTTP_STATUS_BY_CODE: Final[dict[str, HTTPStatus]] = {
 }
 
 _CLI_EXIT_BY_CODE: Final[dict[str, int]] = {
+    "aead_authentication_failed": CLI_OPERATIONAL_FAILURE,
+    "aead_envelope": CLI_OPERATIONAL_FAILURE,
+    "aead_envelope_format": CLI_USAGE_ERROR,
+    "aead_key_exhausted": CLI_OPERATIONAL_FAILURE,
+    "aead_key_retired": CLI_ACCESS_DENIED,
+    "aead_key_ring": CLI_USAGE_ERROR,
     "escrow_integrity": CLI_USAGE_ERROR,
     "hub_writer_lock": CLI_OPERATIONAL_FAILURE,
     "mcp_access": CLI_ACCESS_DENIED,

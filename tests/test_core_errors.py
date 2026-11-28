@@ -796,6 +796,36 @@ FROZEN_ERROR_CODES: dict[str, tuple[str, str, type[BaseException]]] = {
         "receipt_log_binding",
         ValueError,
     ),
+    "AeadEnvelopeError": (
+        "synapse_channel.core.aead_envelope",
+        "aead_envelope",
+        ValueError,
+    ),
+    "AeadEnvelopeFormatError": (
+        "synapse_channel.core.aead_envelope",
+        "aead_envelope_format",
+        ValueError,
+    ),
+    "AeadAuthenticationError": (
+        "synapse_channel.core.aead_envelope",
+        "aead_authentication_failed",
+        ValueError,
+    ),
+    "AeadKeyRingError": (
+        "synapse_channel.core.aead_envelope",
+        "aead_key_ring",
+        ValueError,
+    ),
+    "AeadKeyRetiredError": (
+        "synapse_channel.core.aead_envelope",
+        "aead_key_retired",
+        ValueError,
+    ),
+    "AeadKeyExhaustedError": (
+        "synapse_channel.core.aead_envelope_counter",
+        "aead_key_exhausted",
+        RuntimeError,
+    ),
 }
 
 

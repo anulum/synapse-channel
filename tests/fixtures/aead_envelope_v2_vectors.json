@@ -1,0 +1,254 @@
+{
+  "schema": "anulum.aead-envelope.v2.vectors",
+  "description": "Frozen cross-language golden vectors for anulum.aead-envelope.v2 (AES-256-GCM, 6-field length-prefixed AAD, RFC 5869 HKDF-SHA256).",
+  "hkdf_purpose_derivation": {
+    "ikm_hex": "a1b2c3d4e5f60718293a4b5c6d7e8f909182736455463728190a0b1c2d3e4f50",
+    "service": "synapse-channel",
+    "purpose": "secret_broker_value",
+    "kid": "sb-2026-11",
+    "derived_hex": "f0e1b86ec3e8ba6b264ebc13a223346aff70026aa519612fd0fa02b672840e1d"
+  },
+  "positive": [
+    {
+      "id": "basic-ascii-secret",
+      "material_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "kid": "k-2026-01",
+      "context": {
+        "service": "synapse-channel",
+        "purpose": "secret_broker_value",
+        "tenant_id": "tenant-alpha",
+        "entity_id": "secret:api-token:v1"
+      },
+      "aad_hex": "414e554c554d3a414541442d454e56454c4f50453a7632000000000f73796e617073652d6368616e6e656c000000137365637265745f62726f6b65725f76616c75650000000c74656e616e742d616c706861000000137365637265743a6170692d746f6b656e3a7631000000096b2d323032362d303102",
+      "envelope": "v2:k-2026-01:AAECAwQFBgcICQoLJmyjd7CI72joIuXuxcQIDPq66FWUVilOQ8UHR2q3FEVUqYmJfjKEjA",
+      "expected_plaintext_hex": "616e756c756d2d7365637265742d7061796c6f61642d7632"
+    },
+    {
+      "id": "empty-plaintext",
+      "material_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "kid": "k-2026-01",
+      "context": {
+        "service": "remanentia-portal",
+        "purpose": "mfa_totp_secret",
+        "tenant_id": "single-tenant:remanentia-portal",
+        "entity_id": "user:u-42:mfa_totp_secret"
+      },
+      "aad_hex": "414e554c554d3a414541442d454e56454c4f50453a7632000000001172656d616e656e7469612d706f7274616c0000000f6d66615f746f74705f7365637265740000001f73696e676c652d74656e616e743a72656d616e656e7469612d706f7274616c00000019757365723a752d34323a6d66615f746f74705f736563726574000000096b2d323032362d303102",
+      "envelope": "v2:k-2026-01:ERITFBUWFxgZGhsckYM5i_gv3RIsN0LRmUxhOQ",
+      "expected_plaintext_hex": ""
+    },
+    {
+      "id": "binary-utf8-and-nul",
+      "material_hex": "f0e1d2c3b4a5968778695a4b3c2d1e0f00112233445566778899aabbccddeeff",
+      "kid": "rot.02_eu",
+      "context": {
+        "service": "scpn-studio",
+        "purpose": "mfa_secret",
+        "tenant_id": "org-eu-01",
+        "entity_id": "account:acc-99:mfa_secret"
+      },
+      "aad_hex": "414e554c554d3a414541442d454e56454c4f50453a7632000000000b7363706e2d73747564696f0000000a6d66615f736563726574000000096f72672d65752d3031000000196163636f756e743a6163632d39393a6d66615f73656372657400000009726f742e30325f657502",
+      "envelope": "v2:rot.02_eu:yv66vvrO263eyviISFIZU9ua4uCjuepFpIWhEgKsbA-eGgvX8HRaFoQQ6u9XlIXewrpDU5s",
+      "expected_plaintext_hex": "0001ff4d69726f736c617620c5a06f74656b0062696e617279"
+    },
+    {
+      "id": "hkdf-derived-purpose-key",
+      "material_hex": "f0e1b86ec3e8ba6b264ebc13a223346aff70026aa519612fd0fa02b672840e1d",
+      "kid": "sb-2026-11",
+      "context": {
+        "service": "synapse-channel",
+        "purpose": "secret_broker_value",
+        "tenant_id": "cell-ch-01",
+        "entity_id": "secret:db-pass:v3"
+      },
+      "aad_hex": "414e554c554d3a414541442d454e56454c4f50453a7632000000000f73796e617073652d6368616e6e656c000000137365637265745f62726f6b65725f76616c75650000000a63656c6c2d63682d3031000000117365637265743a64622d706173733a76330000000a73622d323032362d313102",
+      "envelope": "v2:sb-2026-11:oKGio6Slpqeoqaqrq8l9J8u4RrZ5NPglWL_Em38Me2Yqs3JrMB0KGcOadmbp1pe44OEc9nVt8w",
+      "expected_plaintext_hex": "686b64662d7365706172617465642d7365637265742d6279746573"
+    },
+    {
+      "id": "hub-cell-service-carrier",
+      "material_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "kid": "cell-2026-11",
+      "context": {
+        "service": "synapse-hub:cell-ch-01",
+        "purpose": "journal_subject_payload",
+        "tenant_id": "cell-ch-01",
+        "entity_id": "event:seq-42"
+      },
+      "aad_hex": "414e554c554d3a414541442d454e56454c4f50453a7632000000001673796e617073652d6875623a63656c6c2d63682d3031000000176a6f75726e616c5f7375626a6563745f7061796c6f61640000000a63656c6c2d63682d30310000000c6576656e743a7365712d34320000000c63656c6c2d323032362d313102",
+      "envelope": "v2:cell-2026-11:ASNFZ4mrze8BI0Vna7D1LoENvWsx0wyq8H4ZVndtPvG2UXTODOIqrEWVT3xpPhUiiAsUsiwaYsJ5XpM",
+      "expected_plaintext_hex": "63656c6c2d626f756e642d6875622d656e76656c6f70652d7061796c6f6164"
+    }
+  ],
+  "negative": [
+    {
+      "id": "tamper-service",
+      "reason": "auth",
+      "material_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "kid": "k-2026-01",
+      "context": {
+        "service": "other-service",
+        "purpose": "secret_broker_value",
+        "tenant_id": "tenant-alpha",
+        "entity_id": "secret:api-token:v1"
+      },
+      "envelope": "v2:k-2026-01:AAECAwQFBgcICQoLJmyjd7CI72joIuXuxcQIDPq66FWUVilOQ8UHR2q3FEVUqYmJfjKEjA"
+    },
+    {
+      "id": "tamper-purpose",
+      "reason": "auth",
+      "material_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "kid": "k-2026-01",
+      "context": {
+        "service": "synapse-channel",
+        "purpose": "other-purpose",
+        "tenant_id": "tenant-alpha",
+        "entity_id": "secret:api-token:v1"
+      },
+      "envelope": "v2:k-2026-01:AAECAwQFBgcICQoLJmyjd7CI72joIuXuxcQIDPq66FWUVilOQ8UHR2q3FEVUqYmJfjKEjA"
+    },
+    {
+      "id": "tamper-tenant-id",
+      "reason": "auth",
+      "material_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "kid": "k-2026-01",
+      "context": {
+        "service": "synapse-channel",
+        "purpose": "secret_broker_value",
+        "tenant_id": "tenant-beta",
+        "entity_id": "secret:api-token:v1"
+      },
+      "envelope": "v2:k-2026-01:AAECAwQFBgcICQoLJmyjd7CI72joIuXuxcQIDPq66FWUVilOQ8UHR2q3FEVUqYmJfjKEjA"
+    },
+    {
+      "id": "tamper-entity-id",
+      "reason": "auth",
+      "material_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "kid": "k-2026-01",
+      "context": {
+        "service": "synapse-channel",
+        "purpose": "secret_broker_value",
+        "tenant_id": "tenant-alpha",
+        "entity_id": "secret:api-token:v2"
+      },
+      "envelope": "v2:k-2026-01:AAECAwQFBgcICQoLJmyjd7CI72joIuXuxcQIDPq66FWUVilOQ8UHR2q3FEVUqYmJfjKEjA"
+    },
+    {
+      "id": "tamper-header-kid",
+      "reason": "auth",
+      "material_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "kid": "k-other",
+      "context": {
+        "service": "synapse-channel",
+        "purpose": "secret_broker_value",
+        "tenant_id": "tenant-alpha",
+        "entity_id": "secret:api-token:v1"
+      },
+      "envelope": "v2:k-other:AAECAwQFBgcICQoLJmyjd7CI72joIuXuxcQIDPq66FWUVilOQ8UHR2q3FEVUqYmJfjKEjA"
+    },
+    {
+      "id": "tamper-aad-version-byte",
+      "reason": "auth",
+      "material_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "kid": "k-2026-01",
+      "context": {
+        "service": "synapse-channel",
+        "purpose": "secret_broker_value",
+        "tenant_id": "tenant-alpha",
+        "entity_id": "secret:api-token:v1"
+      },
+      "envelope": "v2:k-2026-01:AAECAwQFBgcICQoLJmyjd7CI72joIuXuxcQIDPq66FWUVilOk26-bC-LQqo9eRVUzwySGw"
+    },
+    {
+      "id": "tamper-nonce-byte",
+      "reason": "auth",
+      "material_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "kid": "k-2026-01",
+      "context": {
+        "service": "synapse-channel",
+        "purpose": "secret_broker_value",
+        "tenant_id": "tenant-alpha",
+        "entity_id": "secret:api-token:v1"
+      },
+      "envelope": "v2:k-2026-01:AQECAwQFBgcICQoLJmyjd7CI72joIuXuxcQIDPq66FWUVilOQ8UHR2q3FEVUqYmJfjKEjA"
+    },
+    {
+      "id": "tamper-ciphertext-byte",
+      "reason": "auth",
+      "material_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "kid": "k-2026-01",
+      "context": {
+        "service": "synapse-channel",
+        "purpose": "secret_broker_value",
+        "tenant_id": "tenant-alpha",
+        "entity_id": "secret:api-token:v1"
+      },
+      "envelope": "v2:k-2026-01:AAECAwQFBgcICQoLpmyjd7CI72joIuXuxcQIDPq66FWUVilOQ8UHR2q3FEVUqYmJfjKEjA"
+    },
+    {
+      "id": "tamper-tag-byte",
+      "reason": "auth",
+      "material_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "kid": "k-2026-01",
+      "context": {
+        "service": "synapse-channel",
+        "purpose": "secret_broker_value",
+        "tenant_id": "tenant-alpha",
+        "entity_id": "secret:api-token:v1"
+      },
+      "envelope": "v2:k-2026-01:AAECAwQFBgcICQoLJmyjd7CI72joIuXuxcQIDPq66FWUVilOQ8UHR2q3FEVUqYmJfjKEjQ"
+    },
+    {
+      "id": "format-truncated-below-28-bytes",
+      "reason": "format",
+      "material_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "kid": "k-2026-01",
+      "context": {
+        "service": "synapse-channel",
+        "purpose": "secret_broker_value",
+        "tenant_id": "tenant-alpha",
+        "entity_id": "secret:api-token:v1"
+      },
+      "envelope": "v2:k-2026-01:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    {
+      "id": "format-padded-base64",
+      "reason": "format",
+      "material_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "kid": "k-2026-01",
+      "context": {
+        "service": "synapse-channel",
+        "purpose": "secret_broker_value",
+        "tenant_id": "tenant-alpha",
+        "entity_id": "secret:api-token:v1"
+      },
+      "envelope": "v2:k-2026-01:AAECAwQFBgcICQoLJmyjd7CI72joIuXuxcQIDPq66FWUVilOQ8UHR2q3FEVUqYmJfjKEjA="
+    },
+    {
+      "id": "format-legacy-prefix-v1",
+      "reason": "format",
+      "material_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "kid": "k-2026-01",
+      "context": {
+        "service": "synapse-channel",
+        "purpose": "secret_broker_value",
+        "tenant_id": "tenant-alpha",
+        "entity_id": "secret:api-token:v1"
+      },
+      "envelope": "v1:k-2026-01:AAECAwQFBgcICQoLJmyjd7CI72joIuXuxcQIDPq66FWUVilOQ8UHR2q3FEVUqYmJfjKEjA"
+    },
+    {
+      "id": "format-unprefixed-plaintext",
+      "reason": "format",
+      "material_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "kid": "k-2026-01",
+      "context": {
+        "service": "synapse-channel",
+        "purpose": "secret_broker_value",
+        "tenant_id": "tenant-alpha",
+        "entity_id": "secret:api-token:v1"
+      },
+      "envelope": "plaintext-must-never-pass-through"
+    }
+  ]
+}
