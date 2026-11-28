@@ -39,6 +39,7 @@ from synapse_channel.core.delivery_persistence import (
     DELIVERY_CANCEL_REQUESTED as DELIVERY_CANCEL_REQUESTED_KIND,
 )
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.event_row_mac import ROW_MAC_ROTATED_KIND
 from synapse_channel.core.event_row_recovery import CORRUPT_EVENT_KIND
 from synapse_channel.core.ledger import LedgerTask, ProgressNote
 from synapse_channel.core.message_auth_key_watch import (
@@ -154,6 +155,7 @@ class EventKind:
     MESSAGE_AUTH_KEY_EXPIRED = MESSAGE_KEY_EXPIRED_KIND
     MESSAGE_AUTH_KEY_RETIRING_ADMISSION = MESSAGE_KEY_RETIRING_ADMISSION_KIND
     MESSAGE_AUTH_KEY_AUDIT_OVERFLOW = MESSAGE_KEY_AUDIT_OVERFLOW_KIND
+    ROW_MAC_ROTATED = ROW_MAC_ROTATED_KIND
     CORRUPT = CORRUPT_EVENT_KIND
 
 

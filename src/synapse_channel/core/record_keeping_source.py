@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Protocol, cast
 
 from synapse_channel.core.at_rest_keys import load_key_file
-from synapse_channel.core.event_row_mac import RowMacKey, row_mac_key_path
+from synapse_channel.core.event_row_mac import RowMacAuthenticator, row_mac_key_path
 from synapse_channel.core.persistence import StoredEvent
 from synapse_channel.core.persistence_sqlcipher import (
     apply_sqlcipher_key,
@@ -142,7 +142,7 @@ def _event_metadata(row: tuple[object, ...]) -> tuple[int, float, str, str]:
     return seq, float(timestamp), kind, encoded
 
 
-def _decode(row: tuple[object, ...], key: RowMacKey | None) -> RecordSourceEvent:
+def _decode(row: tuple[object, ...], key: RowMacAuthenticator | None) -> RecordSourceEvent:
     seq, timestamp, kind, encoded = _event_metadata(row)
     mac = row[4]
     payload = json.loads(
@@ -169,7 +169,7 @@ def _selected_rows(
     connection: _Connection,
     path: Path,
     through_seq: int | None,
-    row_mac: RowMacKey | None,
+    row_mac: RowMacAuthenticator | None,
     max_payload_bytes: int,
 ) -> _Cursor:
     connection.execute("PRAGMA query_only=ON")
@@ -196,7 +196,7 @@ def iter_record_source(
     *,
     through_seq: int | None = None,
     key_file: str | Path | None = None,
-    row_mac: RowMacKey | None = None,
+    row_mac: RowMacAuthenticator | None = None,
     max_events: int = DEFAULT_MAX_EVENTS,
     max_payload_bytes: int = DEFAULT_MAX_PAYLOAD_BYTES,
 ) -> Generator[RecordSourceEvent, None, None]:

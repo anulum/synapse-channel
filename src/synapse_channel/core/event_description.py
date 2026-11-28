@@ -352,6 +352,9 @@ EVENT_WORDS: Mapping[str, Describer] = {
     EventKind.MESSAGE_AUTH_KEY_AUDIT_OVERFLOW: _fixed(
         lambda p: f"message key audit queue overflowed{_count(p, 'dropped', 'rows not kept')}"
     ),
+    EventKind.ROW_MAC_ROTATED: _fixed(
+        lambda p: f"row MAC key rotated ({_text(p, 'old_kid')} -> {_text(p, 'new_kid')})"
+    ),
     EventKind.CONNECT_TOKEN_AUDIT_OVERFLOW: _fixed(
         lambda p: f"connect token audit queue overflowed{_count(p, 'dropped', 'rows not kept')}"
     ),

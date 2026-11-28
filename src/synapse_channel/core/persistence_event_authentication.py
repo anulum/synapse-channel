@@ -9,15 +9,27 @@
 
 from __future__ import annotations
 
+import json
 import logging
+import time
 from functools import cache
 from importlib import import_module
+from pathlib import Path
 from types import ModuleType
 from typing import TYPE_CHECKING
 
-from synapse_channel.core.event_row_mac import RowMacKey
+from synapse_channel.core.event_row_mac import (
+    ROW_MAC_ROTATED_KIND,
+    RowMacAuthenticator,
+    RowMacError,
+    RowMacRing,
+    RowMacRotationResult,
+    rotate_row_mac_material,
+    save_row_mac_ring,
+)
 from synapse_channel.core.event_row_recovery import (
     CORRUPT_EVENT_KIND,
+    ROW_MAC_FAILURE_DETAILS,
     CorruptEventRow,
     decode_event_row,
     unauthenticated_row,
@@ -41,6 +53,38 @@ def _record_module() -> ModuleType:
     facade to be imported first, without accessing a partially defined class.
     """
     return import_module("synapse_channel.core.persistence")
+
+
+def _rotation_audit_payload(
+    *,
+    old_kid: str,
+    new_kid: str,
+    cutoff_seq: int,
+    recovered_after_crash: bool,
+) -> str:
+    """Encode the canonical JSON body of a ``row_mac_rotated`` audit event."""
+    return json.dumps(
+        {
+            "old_kid": old_kid,
+            "new_kid": new_kid,
+            "cutoff_seq": cutoff_seq,
+            "recovered_after_crash": recovered_after_crash,
+        },
+        sort_keys=True,
+    )
+
+
+def _matches_rotation_audit(payload: object, *, new_kid: str, cutoff_seq: int) -> bool:
+    """Return whether ``payload`` records a rotation to ``new_kid`` at ``cutoff_seq``."""
+    if not isinstance(payload, str):
+        return False
+    try:
+        parsed = json.loads(payload)
+    except ValueError:
+        return False
+    if not isinstance(parsed, dict):
+        return False
+    return parsed.get("new_kid") == new_kid and parsed.get("cutoff_seq") == cutoff_seq
 
 
 class EventAuthentication:
@@ -107,18 +151,76 @@ class EventAuthentication:
                 "journal_recovery_required", "delivery recovery refuses unauthenticated event rows"
             )
 
-    def enable_row_mac(self, key: RowMacKey) -> tuple[CorruptEventRow, ...]:
+    def _verify_one_row(
+        self,
+        key: RowMacAuthenticator,
+        seq: int,
+        ts: object,
+        kind: object,
+        payload: object,
+        mac: object,
+    ) -> CorruptEventRow | None:
+        """Verify one stored event row and return its quarantine marker on failure."""
+        if isinstance(key, RowMacRing):
+            diagnosis = key.diagnose(seq, ts, kind, payload, mac)
+            if diagnosis is None:
+                return None
+            detail = diagnosis if diagnosis in ROW_MAC_FAILURE_DETAILS else None
+            return unauthenticated_row(
+                seq, kind, payload, mac_present=mac is not None, detail=detail
+            )
+        if key.verify(seq, ts, kind, payload, mac):
+            return None
+        return unauthenticated_row(seq, kind, payload, mac_present=mac is not None)
+
+    def _reconcile_rotation_audit(self, ring: RowMacRing) -> None:
+        """Append a missing ``row_mac_rotated`` audit row after a crash."""
+        previous = ring.previous_entry
+        if previous is None:
+            return
+        active = ring.active_entry
+        rows = self.storage.connection.execute(
+            "SELECT payload FROM events WHERE seq > ? AND kind = ? ORDER BY seq",
+            (active.since_seq, ROW_MAC_ROTATED_KIND),
+        ).fetchall()
+        if any(
+            _matches_rotation_audit(row[0], new_kid=active.kid, cutoff_seq=active.since_seq)
+            for row in rows
+        ):
+            return
+        payload = _rotation_audit_payload(
+            old_kid=previous.kid,
+            new_kid=active.kid,
+            cutoff_seq=active.since_seq,
+            recovered_after_crash=True,
+        )
+        in_tx = bool(self.storage.connection.in_transaction)
+        if not in_tx:
+            self.storage.connection.execute("BEGIN IMMEDIATE")
+        try:
+            self.insert_event(time.time(), ROW_MAC_ROTATED_KIND, payload)
+            if not in_tx:
+                self.storage.connection.execute("COMMIT")
+        except BaseException:
+            if not in_tx:
+                self.storage.connection.execute("ROLLBACK")
+            raise
+
+    def enable_row_mac(self, key: RowMacAuthenticator) -> tuple[CorruptEventRow, ...]:
         """Authenticate rows written from now on and quarantine unauthenticated ones.
 
-        Every row after ``key.since_seq`` must carry ``key``'s MAC. A row that does
-        not is recorded as quarantined: reads return it as a ``corrupt_event``
-        marker, so replay skips it and the hub's journal-recovery gate refuses
-        mutations until an operator resolves it.
+        Every row after ``key.since_seq`` must carry a valid MAC under ``key``.
+        A row that does not is recorded as quarantined: reads return it as a
+        ``corrupt_event`` marker, so replay skips it and the hub's
+        journal-recovery gate refuses mutations until an operator resolves it.
+        When enabling a rotated :class:`RowMacRing` on a clean journal whose
+        latest ``row_mac_rotated`` audit row was lost to a crash after persisting
+        the ring file, the missing audit row is reconciled before returning.
 
         Parameters
         ----------
-        key : RowMacKey
-            The hub's row key.
+        key : RowMacKey or RowMacRing
+            The hub's row key or key ring.
 
         Returns
         -------
@@ -132,13 +234,79 @@ class EventAuthentication:
                 (key.since_seq,),
             )
             for seq, ts, kind, payload, mac in rows:
-                if not key.verify(int(seq), ts, kind, payload, mac):
-                    quarantine[int(seq)] = unauthenticated_row(
-                        int(seq), kind, payload, mac_present=mac is not None
-                    )
+                marker = self._verify_one_row(key, int(seq), ts, kind, payload, mac)
+                if marker is not None:
+                    quarantine[int(seq)] = marker
             self.storage.row_mac = key
             self.storage.row_quarantine = quarantine
+            if isinstance(key, RowMacRing) and not quarantine:
+                self._reconcile_rotation_audit(key)
         return tuple(quarantine.values())
+
+    def rotate_row_mac(
+        self, key_path: str | Path, *, new_kid: str | None = None
+    ) -> RowMacRotationResult:
+        """Atomically rotate the store's row-MAC key under the writer lock.
+
+        Holds ``self.storage.lock`` and a SQLite ``BEGIN IMMEDIATE`` write
+        transaction, seals the active key at ``COALESCE(MAX(seq), 0)``,
+        atomically persists the updated ``synapse-row-mac-ring.v1`` file to
+        ``key_path`` before swapping memory, appends a ``row_mac_rotated`` audit
+        row signed under the new key, and commits.
+
+        Parameters
+        ----------
+        key_path : str or pathlib.Path
+            Owner-only ``<db>.rowmac.key`` path to replace atomically.
+        new_kid : str or None, optional
+            Explicit key identifier for the new generation; random if omitted.
+
+        Returns
+        -------
+        RowMacRotationResult
+            The persisted ring, key ids, cutoff sequence, and audit row sequence.
+
+        Raises
+        ------
+        RowMacError
+            When row authentication is not enabled, quarantined rows exist,
+            ``new_kid`` is invalid/duplicate, or persisting the ring file fails.
+        """
+        with self.storage.lock:
+            current = self.storage.row_mac
+            if current is None:
+                raise RowMacError("row-authentication key must be enabled before rotation")
+            if self.storage.row_quarantine:
+                raise RowMacError("cannot rotate row-authentication key with quarantined rows")
+            self.storage.connection.execute("BEGIN IMMEDIATE")
+            try:
+                tip_row = self.storage.connection.execute(
+                    "SELECT COALESCE(MAX(seq), 0) FROM events"
+                ).fetchone()
+                cutoff_seq = int(tip_row[0]) if tip_row is not None else 0
+                next_ring, old_kid, active_kid = rotate_row_mac_material(
+                    current, cutoff_seq=cutoff_seq, new_kid=new_kid
+                )
+                save_row_mac_ring(key_path, next_ring)
+                self.storage.row_mac = next_ring
+                audit_payload = _rotation_audit_payload(
+                    old_kid=old_kid,
+                    new_kid=active_kid,
+                    cutoff_seq=cutoff_seq,
+                    recovered_after_crash=False,
+                )
+                audit_seq = self.insert_event(time.time(), ROW_MAC_ROTATED_KIND, audit_payload)
+                self.storage.connection.execute("COMMIT")
+            except BaseException:
+                self.storage.connection.execute("ROLLBACK")
+                raise
+            return RowMacRotationResult(
+                ring=next_ring,
+                old_kid=old_kid,
+                new_kid=active_kid,
+                cutoff_seq=cutoff_seq,
+                audit_seq=audit_seq,
+            )
 
     @property
     def row_quarantine(self) -> frozenset[int]:

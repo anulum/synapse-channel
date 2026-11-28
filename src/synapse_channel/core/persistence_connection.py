@@ -17,7 +17,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
-from synapse_channel.core.event_row_mac import RowMacKey
+from synapse_channel.core.event_row_mac import RowMacAuthenticator
 from synapse_channel.core.event_row_recovery import CorruptEventRow
 
 if TYPE_CHECKING:
@@ -48,7 +48,7 @@ class StoreConnection:
     ]
     aef_kinds: frozenset[str] = frozenset()
     has_aef_outbox: bool = False
-    row_mac: RowMacKey | None = None
+    row_mac: RowMacAuthenticator | None = None
     row_quarantine: dict[int, CorruptEventRow] = field(default_factory=dict)
 
     def restore_normal(self, committed: bool) -> None:

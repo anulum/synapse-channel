@@ -190,6 +190,7 @@ _REGISTRATION_UNITS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("synapse_channel.cli_agent_tmux:add_parsers", ("agent-tmux",)),
     ("synapse_channel.cli_channels:add_parsers", ("channel",)),
     ("synapse_channel.cli_encrypt_key:add_parsers", ("encrypt-key",)),
+    ("synapse_channel.cli_row_mac:add_parsers", ("row-mac",)),
     ("synapse_channel.cli_token_set:add_parsers", ("token-set",)),
     ("synapse_channel.cli_sqlcipher:add_parsers", ("sqlcipher",)),
     ("synapse_channel.cli_codex_tmux:add_parsers", ("codex-tmux",)),

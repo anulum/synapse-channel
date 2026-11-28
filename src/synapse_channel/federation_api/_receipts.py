@@ -16,7 +16,10 @@ from __future__ import annotations
 
 from synapse_channel.core.event_row_mac import (
     RowMacKey,
+    RowMacRing,
+    RowMacRingEntry,
     load_or_create_row_mac_key,
+    load_row_mac_ring,
     row_mac_key_path,
 )
 from synapse_channel.core.merkle import (
@@ -42,6 +45,8 @@ from synapse_channel.core.receipt_signing import (
 __all__ = [
     "MerkleRoot",
     "RowMacKey",
+    "RowMacRing",
+    "RowMacRingEntry",
     "build_root",
     "check_receipt_body_signature",
     "check_receipt_log_binding",
@@ -49,6 +54,7 @@ __all__ = [
     "load_or_create_row_mac_key",
     "load_receipt_signing_key",
     "load_receipt_verification_key",
+    "load_row_mac_ring",
     "receipt_content_digest",
     "render_root_markdown",
     "root_to_json",

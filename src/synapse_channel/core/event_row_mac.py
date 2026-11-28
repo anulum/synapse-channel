@@ -21,6 +21,12 @@ existing journal-recovery path, so replay skips it and the hub refuses mutations
 until an operator resolves it. Rows written before the key existed are the legacy
 prefix and replay unchanged.
 
+New and unrotated stores use the v1 key file format (``synapse-row-mac-v1``) so
+N-1 readers remain compatible. Rotating the key upgrades the file in place to
+``synapse-row-mac-ring.v1`` (:class:`RowMacRing`), preserving pre-rotation keys
+with strict ``until_seq`` anti-downgrade bounds while authenticating new rows as
+``v2:<kid>:<64-hex>``.
+
 The trust boundary is the key file: someone who can read it can forge rows, which
 is the same boundary as the checkpoint store. Independent custody is separate work.
 """
@@ -29,19 +35,30 @@ from __future__ import annotations
 
 import base64
 import binascii
-import hashlib
 import hmac
 import os
 import secrets
-import struct
 from dataclasses import dataclass
 from pathlib import Path
 
-from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.event_row_mac_ring import (
+    KEY_BYTES,
+    LEGACY_V1_KID,
+    ROW_MAC_DOMAIN,
+    ROW_MAC_DOMAIN_V2,
+    ROW_MAC_RING_SCHEMA,
+    ROW_MAC_ROTATED_KIND,
+    RowMacError,
+    RowMacRing,
+    RowMacRingEntry,
+    RowMacRotationResult,
+    choose_new_kid,
+    is_nonneg_int,
+    parse_row_mac_ring,
+    save_row_mac_ring,
+    v1_row_mac_digest,
+)
 from synapse_channel.core.secret_files import SecretFileError, read_secret_file
-
-ROW_MAC_DOMAIN = b"SYNAPSE-CHANNEL:EVENT-ROW-MAC:v1\x00"
-"""Domain separator prepended to every row MAC input."""
 
 ROW_MAC_KEY_SUFFIX = ".rowmac.key"
 """Suffix of the key file placed beside the event store (``<db>.rowmac.key``)."""
@@ -52,13 +69,28 @@ _LOST_KEY_REMEDY = (
     "reviewed, clear the row MACs (UPDATE events SET mac = NULL) so a new key "
     "starts at the current tip"
 )
-_KEY_BYTES = 32
+_KEY_BYTES = KEY_BYTES
 
-
-class RowMacError(SynapseError, ValueError):
-    """The row-authentication key is missing, malformed, or cannot be created."""
-
-    code = "row_mac"
+__all__ = [
+    "LEGACY_V1_KID",
+    "ROW_MAC_DOMAIN",
+    "ROW_MAC_DOMAIN_V2",
+    "ROW_MAC_KEY_SUFFIX",
+    "ROW_MAC_RING_SCHEMA",
+    "ROW_MAC_ROTATED_KIND",
+    "RowMacAuthenticator",
+    "RowMacError",
+    "RowMacKey",
+    "RowMacRing",
+    "RowMacRingEntry",
+    "RowMacRotationResult",
+    "load_or_create_row_mac_key",
+    "load_row_mac_key",
+    "load_row_mac_ring",
+    "rotate_row_mac_material",
+    "row_mac_key_path",
+    "save_row_mac_ring",
+]
 
 
 @dataclass(frozen=True)
@@ -78,20 +110,7 @@ class RowMacKey:
 
     def mac(self, seq: int, ts: float, kind: str, payload: str) -> str:
         """Return the hex MAC of one row as stored."""
-        kind_bytes = kind.encode("utf-8", errors="surrogatepass")
-        payload_bytes = payload.encode("utf-8", errors="surrogatepass")
-        material = b"".join(
-            (
-                ROW_MAC_DOMAIN,
-                struct.pack(">q", seq),
-                float(ts).hex().encode("ascii"),
-                b"\x00",
-                struct.pack(">I", len(kind_bytes)),
-                kind_bytes,
-                payload_bytes,
-            )
-        )
-        return hmac.new(self.key, material, hashlib.sha256).hexdigest()
+        return v1_row_mac_digest(self.key, seq, ts, kind, payload)
 
     def verify(self, seq: int, ts: object, kind: object, payload: object, mac: object) -> bool:
         """Return whether stored fields carry this key's ASCII MAC.
@@ -121,12 +140,16 @@ class RowMacKey:
         return hmac.compare_digest(mac, self.mac(seq, float(ts), kind, payload))
 
 
+RowMacAuthenticator = RowMacKey | RowMacRing
+"""Either an unrotated v1 :class:`RowMacKey` or a rotated :class:`RowMacRing`."""
+
+
 def row_mac_key_path(db_path: str | Path) -> Path:
     """Return the default key file for an event store: ``<db>.rowmac.key``."""
     return Path(str(db_path) + ROW_MAC_KEY_SUFFIX)
 
 
-def _parse(text: str, path: Path) -> RowMacKey:
+def _parse_v1(text: str, path: Path) -> RowMacKey:
     parts = text.split()
     if len(parts) != 3 or parts[0] != _KEY_HEADER:
         raise RowMacError(f"row-authentication key {path} is not a {_KEY_HEADER} key")
@@ -140,8 +163,14 @@ def _parse(text: str, path: Path) -> RowMacKey:
     return RowMacKey(key=key, since_seq=since_seq)
 
 
-def load_row_mac_key(path: str | Path) -> RowMacKey:
-    """Read an existing row key without ever creating one.
+def _parse(text: str, path: Path) -> RowMacAuthenticator:
+    if text.lstrip().startswith("{"):
+        return parse_row_mac_ring(text, path)
+    return _parse_v1(text, path)
+
+
+def load_row_mac_key(path: str | Path) -> RowMacAuthenticator:
+    """Read an existing v1 row key or v1 ring file without ever creating one.
 
     Raises
     ------
@@ -155,10 +184,68 @@ def load_row_mac_key(path: str | Path) -> RowMacKey:
         raise RowMacError(f"cannot read row-authentication key {target}: {exc}") from exc
 
 
+def load_row_mac_ring(path: str | Path) -> RowMacRing:
+    """Read an existing ``synapse-row-mac-ring.v1`` file strictly as a :class:`RowMacRing`.
+
+    Raises
+    ------
+    RowMacError
+        When the file is missing, unreadable, not owner-only, still in single-key
+        v1 format, or malformed.
+    """
+    target = Path(path)
+    loaded = load_row_mac_key(target)
+    if not isinstance(loaded, RowMacRing):
+        raise RowMacError(
+            f"row-authentication key {target} is a single v1 key, not a {ROW_MAC_RING_SCHEMA} ring"
+        )
+    return loaded
+
+
+def rotate_row_mac_material(
+    current: RowMacAuthenticator,
+    *,
+    cutoff_seq: int,
+    new_kid: str | None = None,
+    new_key: bytes | None = None,
+) -> tuple[RowMacRing, str, str]:
+    """Produce the next :class:`RowMacRing` from either a legacy v1 key or a ring.
+
+    Returns ``(next_ring, old_kid, new_kid)``.
+    """
+    if isinstance(current, RowMacRing):
+        old_kid = current.current_kid
+        rotated = current.rotate(cutoff_seq=cutoff_seq, new_kid=new_kid, new_key=new_key)
+        return rotated, old_kid, rotated.current_kid
+    if not is_nonneg_int(cutoff_seq) or cutoff_seq < current.since_seq:
+        raise RowMacError(
+            f"rotation cutoff_seq ({cutoff_seq}) must be >= active since_seq ({current.since_seq})"
+        )
+    chosen_kid = choose_new_kid(new_kid, {LEGACY_V1_KID})
+    secret = secrets.token_bytes(KEY_BYTES) if new_key is None else new_key
+    legacy = RowMacRingEntry(
+        kid=LEGACY_V1_KID,
+        format="v1",
+        since_seq=current.since_seq,
+        until_seq=cutoff_seq,
+        state="verify_only",
+        key=current.key,
+    )
+    fresh = RowMacRingEntry(
+        kid=chosen_kid,
+        format="v2",
+        since_seq=cutoff_seq,
+        until_seq=None,
+        state="active",
+        key=secret,
+    )
+    return RowMacRing(current_kid=chosen_kid, keys=(legacy, fresh)), LEGACY_V1_KID, chosen_kid
+
+
 def load_or_create_row_mac_key(
     path: str | Path, *, current_max_seq: int, log_has_macs: bool
-) -> RowMacKey:
-    """Load the hub's row key, or create it at the log's current tip.
+) -> RowMacAuthenticator:
+    """Load the hub's row key or ring, or create a v1 key at the log's current tip.
 
     Parameters
     ----------
@@ -172,8 +259,8 @@ def load_or_create_row_mac_key(
 
     Returns
     -------
-    RowMacKey
-        The loaded or newly created key.
+    RowMacAuthenticator
+        The loaded key/ring or newly created v1 key.
 
     Raises
     ------

@@ -47,6 +47,7 @@ everything, since they need the whole command table.
 | `synapse a2a-interop-trace` | Run the repository's separate stdlib HTTP(S) client against a live `a2a-serve` bridge and emit a scoped discovery/task receipt; this is not third-party conformance. |
 | `synapse channel` | Manage private-channel membership and member-visible history; pair with `synapse send --channel`. |
 | `synapse encrypt-key` | Generate and check at-rest encryption key files (needs the `encryption` extra to encrypt). |
+| `synapse row-mac` | Rotate (`rotate`) or inspect (`status`) hub event-row MAC key rings offline safely under `<db>.writer.lock`. |
 | `synapse token-set` | Manage a hub's connect-token set for `synapse hub --token-set` (the same file format serves `synapse hub --metrics-token-set`, in a separate file): `new` generates a 256-bit secret, stores only its digest and writes the secret to a new owner-only `--secret-out` file, or prints it once with `--print-secret`; `retire` removes a token; `list` shows identifiers, agents and validity, never a secret or a digest; `status` shows whether each running hub has the set on disk in force, and `status --prune` first removes the leftover files of hubs that are gone. A change whose result would not validate writes nothing. See *Rotating connect tokens* in `SECURITY.md`. |
 | `synapse sqlcipher` | SQLCipher page-encryption ops for the hub event store: `rekey` via PRAGMA rekey, `migrate` plaintext → encrypted. |
 | `synapse agent-tmux` | Wake an existing terminal-agent tmux session (Codex, Kimi, …) with a fixed safe prompt. `agent-tmux wait --first-no-takeover` joins an existing session only and never starts one; it registers the pane waiter's name without a takeover until one wait has held it, so a live waiter of the same seat is never displaced: it exits 6 when a live connection holds the name, and 2 when its `synapse` cannot wait without a takeover. A wait counts as having held the name only when it wrote the exact line `synapse-wait: registered <name>` on standard error; an exit code alone never does, since a timeout's 2 is also a usage error. Once a wait has held the name, later waits re-arm with a takeover as before. `worker-session --restore` starts its waiter this way. |
@@ -2078,6 +2079,21 @@ restored from a trusted copy. Rows from before the key are the legacy prefix and
 are not checked. A log that carries MACs refuses to start when its key file is
 missing. Whoever can read the key file can forge rows, which is the same boundary
 as the checkpoint store.
+
+New and unrotated stores keep the single-key v1 file format so N-1 readers keep
+working unchanged. To rotate a hub's row-authentication key without rewriting the
+log, run `synapse row-mac rotate --db DB [--row-mac-key-file PATH] [--kid ID]`
+while the hub is stopped (or call `EventStore.rotate_row_mac` on the live hub
+writer path). The first rotation atomically upgrades `DB.rowmac.key` to the
+`synapse-row-mac-ring.v1` JSON ring format, seals the outgoing key as
+`verify_only` with `until_seq` equal to the committed journal tip, writes a
+`row_mac_rotated` audit row signed under the new `v2:<kid>:<64-hex>` active key,
+and refuses offline rotation with `store_in_use_use_live_rotate` if a serving
+hub holds `DB.writer.lock`. Use `synapse row-mac status --db DB [--json]` to
+inspect non-secret key-ring metadata. Rotating prevents a compromised historical
+`verify_only` key from forging new rows after `until_seq`; historical
+immutability inside a compromised key's past window rests on independent Merkle
+commitments and signed AEF anchors.
 
 While it serves, the hub anchors again every `--checkpoint-interval` seconds
 (default `60`), flushing committed WAL frames into the main event store under

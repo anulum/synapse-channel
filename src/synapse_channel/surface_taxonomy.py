@@ -148,6 +148,7 @@ CLI_TAXONOMY: dict[str, str] = {
     "compact": GOVERNANCE,
     "capability-card": GOVERNANCE,
     "encrypt-key": GOVERNANCE,
+    "row-mac": GOVERNANCE,
     "token-set": GOVERNANCE,
     "sqlcipher": GOVERNANCE,
     "entitlements": GOVERNANCE,

@@ -106,6 +106,7 @@ _OPERATION_KINDS = frozenset(
         "metrics_token_expired",
         "message_auth_key_set_applied",
         "message_auth_key_expired",
+        "row_mac_rotated",
     }
 )
 

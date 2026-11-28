@@ -55,7 +55,7 @@ from typing import Any, Final, Literal
 from synapse_channel.core.at_rest_format import KEY_BYTES
 from synapse_channel.core.at_rest_keys import _write_new_key_file, check_key_file, load_key_file
 from synapse_channel.core.errors import SynapseError
-from synapse_channel.core.event_row_mac import load_row_mac_key
+from synapse_channel.core.event_row_mac import RowMacRing, load_row_mac_key
 
 logger = logging.getLogger("synapse.at_rest_escrow")
 
@@ -712,6 +712,11 @@ def split_key_file(
         key_meta: dict[str, Any] = {}
     else:
         row_key = load_row_mac_key(key_path)
+        if isinstance(row_key, RowMacRing):
+            raise EscrowIntegrityError(
+                "row-MAC key ring files hold multiple generations and cannot be split as a "
+                "single v1 row-MAC key"
+            )
         data_key = row_key.key
         key_meta = {"kid": "legacy-v1", "since_seq": row_key.since_seq}
     shares = split_data_key(

@@ -169,7 +169,10 @@ _FLEET_IMPORTS: dict[str, dict[str, str]] = {
     },
     "synapse_channel.core.event_row_mac": {
         "RowMacKey": "class",
+        "RowMacRing": "class",
+        "RowMacRingEntry": "class",
         "load_or_create_row_mac_key": "callable",
+        "load_row_mac_ring": "callable",
         "row_mac_key_path": "callable",
     },
     "synapse_channel.core.event_row_recovery": {
@@ -357,7 +360,7 @@ _FLEET_IMPORTS: dict[str, dict[str, str]] = {
     },
 }
 
-_FLEET_SYMBOLS = 147
+_FLEET_SYMBOLS = 150
 _FLEET_MODULES = 47
 
 

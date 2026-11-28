@@ -86,6 +86,23 @@ execution evidence when carrying a release claim forward.
   address, empty, or any name that is not `PROJECT/seat` must set `--target` to one seat or the bridge
   will not start.
 
+- **Hub event-row MAC keys can now rotate atomically into a `kid`-indexed,
+  window-bounded key ring (`core/event_row_mac_ring.py`, `core/event_row_mac.py`,
+  `core/persistence_event_authentication.py`, `cli_row_mac.py`).** New and
+  unrotated stores remain on the v1 single-key format for N-1 reader
+  compatibility. Live rotation (`EventStore.rotate_row_mac`) and offline CLI
+  rotation (`synapse row-mac rotate --db <path>`) atomically upgrade
+  `<db>.rowmac.key` to `synapse-row-mac-ring.v1`, seal the outgoing key as
+  `verify_only` with an exact `until_seq` anti-downgrade bound, emit
+  `v2:<kid>:<64-hex>` tags binding `kid` into the HMAC input, and record a
+  `row_mac_rotated` audit row (with crash-recovery reconciliation on restart).
+  Offline rotation acquires `<db>.writer.lock` first and refuses loudly with
+  `store_in_use_use_live_rotate` whenever a hub holds the store. Verification
+  dispatches strictly by `kid`, attaches non-secret quarantine diagnostics
+  (`row_mac_unknown_kid`, `row_mac_out_of_window`, `row_mac_retired_kid`), and
+  re-exports `RowMacRing`, `RowMacRingEntry`, and `load_row_mac_ring` on
+  `synapse_channel.federation_api`.
+
 - **A replay timestamp must be finite and inside the window before it is stored
   (`core/message_auth.py`).** `float("NaN")` passed both freshness comparisons, and
   eviction keeps a NaN because it is not less than the cutoff, so those entries filled

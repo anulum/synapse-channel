@@ -48,6 +48,7 @@ from synapse_channel.core.at_rest_keys import generate_key_file, load_key_file
 from synapse_channel.core.error_boundaries import CLI_USAGE_ERROR, cli_exit_code_for_error
 from synapse_channel.core.errors import SynapseError, error_code
 from synapse_channel.core.event_row_mac import (
+    RowMacKey,
     load_or_create_row_mac_key,
     load_row_mac_key,
 )
@@ -580,6 +581,7 @@ def test_printed_v2_fingerprint_recovers_and_binds_row_mac_since_seq_and_subset_
     ]
     assert len(printed_lines) == 1
     printed_fp = printed_lines[0]
+    assert isinstance(original, RowMacKey)
     raw_sha256 = hashlib.sha256(original.key).hexdigest()
     assert printed_fp != raw_sha256
 

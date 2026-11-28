@@ -41,7 +41,7 @@ from typing import Any
 
 from synapse_channel import __version__
 from synapse_channel.core.errors import SynapseError
-from synapse_channel.core.event_row_mac import RowMacKey
+from synapse_channel.core.event_row_mac import RowMacAuthenticator
 from synapse_channel.core.event_row_recovery import decode_event_row
 from synapse_channel.core.owner_only_output import write_new_owner_only_text
 from synapse_channel.core.persistence_sqlcipher import connect_event_store
@@ -98,7 +98,7 @@ def _text_field(name: str, value: object, record: dict[str, Any]) -> tuple[bytes
     return value, text
 
 
-def _event_record(row: tuple[object, ...], row_key: RowMacKey | None) -> dict[str, Any]:
+def _event_record(row: tuple[object, ...], row_key: RowMacAuthenticator | None) -> dict[str, Any]:
     """Return one ``events.jsonl`` record for a stored row."""
     seq, ts, kind, payload, mac = row
     assert isinstance(seq, int)  # events.seq is the INTEGER PRIMARY KEY
@@ -179,7 +179,7 @@ def export_store(
     out_dir: str | Path,
     *,
     key_file: str | Path | None = None,
-    row_key: RowMacKey | None = None,
+    row_key: RowMacAuthenticator | None = None,
     between_reads: Callable[[], None] | None = None,
 ) -> dict[str, Any]:
     """Write a new export directory for ``db`` and return its manifest.

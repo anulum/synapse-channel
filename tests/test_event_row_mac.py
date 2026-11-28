@@ -25,6 +25,7 @@ from cli_processes_hub_helpers import _close_runner
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from synapse_channel import cli, cli_processes
 from synapse_channel.core.event_row_mac import (
+    RowMacAuthenticator,
     RowMacError,
     RowMacKey,
     load_or_create_row_mac_key,
@@ -76,7 +77,7 @@ def _append_raw(db: Path, kind: str, payload: str) -> int:
     return seq
 
 
-def _open(db: Path) -> tuple[EventStore, RowMacKey]:
+def _open(db: Path) -> tuple[EventStore, RowMacAuthenticator]:
     store = EventStore(db)
     key = load_or_create_row_mac_key(
         row_mac_key_path(db),

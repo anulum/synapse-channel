@@ -44,7 +44,10 @@ from typing import Any, Literal, NamedTuple
 from synapse_channel import __version__
 from synapse_channel.core.atomic_operations import OperationRecord
 from synapse_channel.core.delivery_persistence import DeliveryPersistence
-from synapse_channel.core.event_row_mac import RowMacKey
+from synapse_channel.core.event_row_mac import (
+    RowMacAuthenticator,
+    RowMacRotationResult,
+)
 from synapse_channel.core.event_row_recovery import (
     CorruptEventRow,
 )
@@ -484,9 +487,16 @@ class EventStore:
         return self._families.authentication.verify_recovery_authentication()
 
     @inherit_documentation(EventAuthentication.enable_row_mac)
-    def enable_row_mac(self, key: RowMacKey) -> tuple[CorruptEventRow, ...]:
+    def enable_row_mac(self, key: RowMacAuthenticator) -> tuple[CorruptEventRow, ...]:
         """Authenticate rows written from now on and quarantine unauthenticated ones."""
         return self._families.authentication.enable_row_mac(key)
+
+    @inherit_documentation(EventAuthentication.rotate_row_mac)
+    def rotate_row_mac(
+        self, key_path: str | Path, *, new_kid: str | None = None
+    ) -> RowMacRotationResult:
+        """Atomically rotate the store's row-MAC key under the writer lock."""
+        return self._families.authentication.rotate_row_mac(key_path, new_kid=new_kid)
 
     @property
     def row_quarantine(self) -> frozenset[int]:

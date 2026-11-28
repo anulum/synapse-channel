@@ -34,6 +34,15 @@ CORRUPT_EVENT_KIND = "corrupt_event"
 CORRUPT_EVENT_SCHEMA_VERSION = 1
 """Schema version of the public, non-secret corrupt-row marker payload."""
 
+ROW_MAC_FAILURE_DETAILS = frozenset(
+    {
+        "row_mac_unknown_kid",
+        "row_mac_out_of_window",
+        "row_mac_retired_kid",
+    }
+)
+"""Allowlisted non-secret diagnostic details attached to ``row_mac_invalid`` markers."""
+
 
 class CorruptEventReason(MemberText, StrEnum):
     """Stable machine-readable reasons a stored event row was quarantined."""
@@ -47,6 +56,24 @@ class CorruptEventReason(MemberText, StrEnum):
     RESERVED_KIND = "reserved_kind"
     ROW_MAC_MISSING = "row_mac_missing"
     ROW_MAC_INVALID = "row_mac_invalid"
+
+
+def _validated_payload_digest(digest: object) -> str:
+    if (
+        not isinstance(digest, str)
+        or len(digest) != 64
+        or any(character not in "0123456789abcdef" for character in digest)
+    ):
+        raise ValueError("invalid corrupt-event payload digest")
+    return digest
+
+
+def _validated_optional_detail(detail: object) -> str | None:
+    if detail is None:
+        return None
+    if not isinstance(detail, str) or detail not in ROW_MAC_FAILURE_DETAILS:
+        raise ValueError("invalid corrupt-event detail")
+    return detail
 
 
 @dataclass(frozen=True, slots=True)
@@ -69,16 +96,20 @@ class CorruptEventRow:
     original_kind: str | None
     reasons: tuple[CorruptEventReason, ...]
     payload_sha256: str
+    detail: str | None = None
 
     def as_payload(self) -> dict[str, Any]:
         """Return the non-secret marker body exposed to readers and operators."""
-        return {
+        body: dict[str, Any] = {
             "schema_version": CORRUPT_EVENT_SCHEMA_VERSION,
             "seq": self.seq,
             "original_kind": self.original_kind,
             "reasons": [reason.value for reason in self.reasons],
             "payload_sha256": self.payload_sha256,
         }
+        if self.detail is not None:
+            body["detail"] = self.detail
+        return body
 
     @classmethod
     def from_payload(cls, seq: int, payload: dict[str, Any]) -> CorruptEventRow:
@@ -106,6 +137,7 @@ class CorruptEventRow:
         digest = payload.get("payload_sha256")
         original_kind = payload.get("original_kind")
         schema_version = payload.get("schema_version")
+        detail = payload.get("detail")
         if type(schema_version) is not int or schema_version != CORRUPT_EVENT_SCHEMA_VERSION:
             raise ValueError("unsupported corrupt-event marker schema")
         if isinstance(marker_seq, bool) or not isinstance(marker_seq, int) or marker_seq != seq:
@@ -118,17 +150,14 @@ class CorruptEventRow:
             reasons = tuple(CorruptEventReason(reason) for reason in reasons_raw)
         except (TypeError, ValueError) as exc:
             raise ValueError("invalid corrupt-event reason") from exc
-        if (
-            not isinstance(digest, str)
-            or len(digest) != 64
-            or any(character not in "0123456789abcdef" for character in digest)
-        ):
-            raise ValueError("invalid corrupt-event payload digest")
+        validated_digest = _validated_payload_digest(digest)
+        validated_detail = _validated_optional_detail(detail)
         return cls(
             seq=seq,
             original_kind=original_kind,
             reasons=reasons,
-            payload_sha256=digest,
+            payload_sha256=validated_digest,
+            detail=validated_detail,
         )
 
 
@@ -152,7 +181,12 @@ class DecodedEventRow:
 
 
 def unauthenticated_row(
-    seq: int, kind: object, payload: object, *, mac_present: bool
+    seq: int,
+    kind: object,
+    payload: object,
+    *,
+    mac_present: bool,
+    detail: str | None = None,
 ) -> CorruptEventRow:
     """Return the quarantine marker for a row the hub's row MAC does not vouch for.
 
@@ -165,15 +199,21 @@ def unauthenticated_row(
     mac_present : bool
         Whether the row carried a MAC at all (``row_mac_invalid``) or none
         (``row_mac_missing``).
+    detail : str or None, optional
+        Allowlisted non-secret diagnostic detail (such as ``row_mac_unknown_kid``
+        or ``row_mac_out_of_window``) attached while keeping ``row_mac_invalid``
+        as the quarantine reason.
     """
     reason = (
         CorruptEventReason.ROW_MAC_INVALID if mac_present else CorruptEventReason.ROW_MAC_MISSING
     )
+    safe_detail = detail if detail in ROW_MAC_FAILURE_DETAILS else None
     return CorruptEventRow(
         seq=seq,
         original_kind=_safe_original_kind(kind),
         reasons=(reason,),
         payload_sha256=_payload_digest(payload),
+        detail=safe_detail,
     )
 
 

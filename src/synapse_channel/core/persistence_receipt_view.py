@@ -28,7 +28,7 @@ from typing import Any
 
 from synapse_channel.core.at_rest_keys import load_key_file
 from synapse_channel.core.errors import SynapseError
-from synapse_channel.core.event_row_mac import RowMacKey, row_mac_key_path
+from synapse_channel.core.event_row_mac import RowMacAuthenticator, row_mac_key_path
 from synapse_channel.core.persistence_sqlcipher import (
     SqlCipherKeyError,
     SqlCipherUnavailableError,
@@ -117,7 +117,7 @@ def _valid_binding(
 
 
 def _decode_projection(
-    row: tuple[Any, ...], message_seq: int, row_mac: RowMacKey | None
+    row: tuple[Any, ...], message_seq: int, row_mac: RowMacAuthenticator | None
 ) -> DeliveryReceiptView | None:
     """Validate the exact joined event and its binding before returning a view."""
     state, sender, target, message_id, event_seq, ts, kind, encoded, mac, has_macs = row
@@ -190,7 +190,7 @@ _RECEIPT_WITHOUT_MAC = (
 
 
 def _project(
-    connection: Any, path: Path, message_seq: int, row_mac: RowMacKey | None
+    connection: Any, path: Path, message_seq: int, row_mac: RowMacAuthenticator | None
 ) -> DeliveryReceiptView | None:
     """Read the supported additive schema inside one consistent read transaction."""
     connection.execute("PRAGMA query_only=ON")
@@ -211,7 +211,7 @@ def read_delivery_receipt(
     *,
     key_file: str | Path | None = None,
     key: bytes | None = None,
-    row_mac: RowMacKey | None = None,
+    row_mac: RowMacAuthenticator | None = None,
 ) -> DeliveryReceiptView | None:
     """Read the exact current receipt from an existing, read-only event store.
 

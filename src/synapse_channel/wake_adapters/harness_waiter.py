@@ -73,7 +73,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
-from synapse_channel.core.event_row_mac import RowMacKey
+from synapse_channel.core.event_row_mac import RowMacAuthenticator
 from synapse_channel.core.persistence_receipt_view import (
     ReceiptProjectionError,
     read_delivery_receipt,
@@ -128,7 +128,7 @@ def journal_receipts(
     db_path: str | Path,
     *,
     key_file: str | Path | None = None,
-    row_mac: RowMacKey | None = None,
+    row_mac: RowMacAuthenticator | None = None,
 ) -> ReceiptOf:
     """Return a reader of receipt states from a hub's event store.
 
