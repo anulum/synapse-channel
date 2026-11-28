@@ -253,18 +253,16 @@ def test_a_changed_label_is_not_treated_as_hand_set() -> None:
     old = "ACAACS · AGENTIC-COORDINATION-ASSURANCE-AND-CONTINUITY-SYSTEMS · claude"
     shown, options = title_writes(
         keep=True,
-        owner="AGENTIC/claude-f636",
+        owner="PROJECT/worker-a",
         current=old,
         written=old,
         label="ACAACS · claude",
-        seat="AGENTIC/claude-f636",
+        seat="PROJECT/worker-a",
     )
     assert shown == "ACAACS · claude"
     assert (TITLE_OWNER_OPTION, "operator") not in options
     assert (TITLE_WRITTEN_OPTION, "ACAACS · claude") in options
-    assert (
-        hand_owns_title(keep=True, owner="AGENTIC/claude-f636", current=old, written=None) is False
-    )
+    assert hand_owns_title(keep=True, owner="PROJECT/worker-a", current=old, written=None) is False
 
 
 @pytest.mark.parametrize(

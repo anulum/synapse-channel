@@ -20,6 +20,13 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- **Public integration records name the integration-review role
+  (`integrations/vendor-discovery/sources.json`,
+  `integrations/vendor-watch/compatibility.json`).** Migration notes keep
+  their release facts and digests. An exact host version stays the only
+  accepted version; a newer patch is qualified through the vendor watch and
+  a fresh host contract.
+
 - **An open replay ledger follows a peer's committed high-water mark
   (`core/message_auth_durable.py`).** Each process used to keep the mark it
   read at open, so a second process could admit a timestamp below a floor

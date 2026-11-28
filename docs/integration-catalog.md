@@ -14,7 +14,10 @@ Synapse can perform. It does not install hosts or promote a newly discovered
 version. `observed_version` is the selected executable on this machine;
 `version_accepted` is true only for the exact version exercised by the
 corresponding host contract. The vendor watch records newer releases
-separately from this acceptance catalog.
+separately from this acceptance catalog. A newer patch stays unaccepted
+until a host contract exercises that exact version. Inspect it with the
+vendor watch, then qualify it by updating this catalog only after the
+isolated host journey passes. Nothing marks an unexercised patch accepted.
 
 | Host | Reviewed version | Lifecycle | Rollback evidence |
 |---|---:|---|---|

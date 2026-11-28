@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "review_owner": "SYNAPSE-CHANNEL/claude-vendor-review-01a1824d",
+  "review_owner": "SYNAPSE-CHANNEL/integration-review",
   "reviewed_at": "2026-11-14",
   "review_interval_days": 7,
   "max_source_age_days": 8,
