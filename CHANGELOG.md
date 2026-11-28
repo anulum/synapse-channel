@@ -69,6 +69,13 @@ execution evidence when carrying a release claim forward.
     (`FEDERATION_SIGNED_MESSAGE_TYPES`), so wider client coverage admits no
     further cross-domain verbs under existing grants.
 
+### Documentation
+
+- **An AEF trust key ends at an inclusive `not_after` (`docs/aef-verification.md`).**
+  A receipt issued at that millisecond still verifies, and a later one is refused.
+  `"revoked": true` refuses every receipt for the key, including earlier ones.
+  A new signing key is a new log.
+
 ## [0.99.68] - 2026-11-26
 
 Core 0.99.68 closes the first P0 defects of the deep audits and hardens hub operations. Under `--ladder on` a

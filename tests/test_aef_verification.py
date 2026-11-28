@@ -260,6 +260,30 @@ def test_key_time_and_sender_policy_are_checked_before_crypto() -> None:
     assert wrong_sender.verdict is AefVerdictCode.SENDER_SCOPE_MISMATCH
 
 
+def test_not_after_keeps_a_receipt_the_revoked_flag_refuses() -> None:
+    """``not_after`` is an inclusive end; boolean revocation refuses that receipt."""
+    receipt = _receipt("v01-valid-lease-grant")
+    issued_at = receipt["issued_at"]
+    assert isinstance(issued_at, int)
+    now = issued_at + 1_000
+
+    at_watermark = verify_aef_receipt(
+        receipt, trust_store=_trust_store(not_after=issued_at), now_ms=now
+    )
+    after_watermark = verify_aef_receipt(
+        receipt, trust_store=_trust_store(not_after=issued_at - 1), now_ms=now
+    )
+    revoked = verify_aef_receipt(
+        receipt,
+        trust_store=_trust_store(revoked=True, not_after=issued_at),
+        now_ms=now,
+    )
+
+    assert at_watermark.verdict is AefVerdictCode.VALID
+    assert after_watermark.verdict is AefVerdictCode.KEY_WINDOW_INVALID
+    assert revoked.verdict is AefVerdictCode.REVOKED_KEY
+
+
 def test_key_not_after_and_invalid_verifier_time_fail_closed() -> None:
     receipt = _receipt("v01-valid-lease-grant")
 

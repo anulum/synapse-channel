@@ -50,8 +50,14 @@ already trust. Anyone who can change it can make forged receipts verify.
 `revoked`, `not_before`, `not_after` (epoch milliseconds) and `senders` (the
 allowed `actor.agent_id` values) are optional. Every `key_id` must match its
 public key, and every log must name a listed key. Unknown or repeated fields
-and wrongly typed values are refused. To revoke a key, set `"revoked": true`.
-Its receipts then verify as `REVOKED_KEY`.
+and wrongly typed values are refused. `not_after` is inclusive: a receipt
+issued at that millisecond still verifies, and one issued later is
+`KEY_WINDOW_INVALID`. That watermark ends a key without refusing the receipts
+it signed earlier. `"revoked": true` is not that watermark. It refuses every
+receipt for the key, including one issued at or before `not_after`, and the
+verdict is `REVOKED_KEY`. A replacement signing key is a different log. The
+log id is derived from the hub id and the signing public key, so the earlier
+receipts stay on the old log under the old key's `not_after`.
 
 Each log has one signer: the key its entry in `logs` names, which signs both its
 receipts and its tree heads. A receipt that names a trusted log but is signed by
