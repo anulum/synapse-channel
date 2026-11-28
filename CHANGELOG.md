@@ -66,6 +66,19 @@ execution evidence when carrying a release claim forward.
   upgraded the Playwright axe gate to explicit `wcag22aa` tags, and rebuilt the
   vendored cockpit assets.
 
+### Added
+
+- **Stateless principal composition envelope (`core/principal.py`, `synapse.principal.v1`).**
+  Added canonical JSON parsing, verification, delegation-link signing, and frozen
+  golden vectors (`tests/fixtures/principal_v1_vectors.json`) for stateless principal
+  reference envelopes over Core's existing `EventSignatureTrustBundle` with zero new
+  database tables or runtime dependencies. Enforces proof of possession (refusing
+  unattached bearer claims and attempt mismatches), full trust-bundle key, digest,
+  sender, project, revocation, and expiry verification, attested human-operator
+  separation, single- versus multi-tenant isolation, non-immortal production expiry
+  bounds, typed `cnf` (`x5t#S256` and `tls-exporter`) sender constraints, fail-closed
+  critical-field parsing, and cryptographic delegation-chain continuity and attenuation.
+
 ### Security
 
 - **AWS KMS wrapped at-rest keys bind `EncryptionContext` AAD by default and support multi-region replica failover (`core/at_rest_cloud_hsm.py`, `cli_encrypt_key_hardware.py`).**

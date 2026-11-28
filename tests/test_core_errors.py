@@ -826,6 +826,11 @@ FROZEN_ERROR_CODES: dict[str, tuple[str, str, type[BaseException]]] = {
         "aead_key_exhausted",
         RuntimeError,
     ),
+    "PrincipalError": (
+        "synapse_channel.core.principal",
+        "principal",
+        ValueError,
+    ),
 }
 
 

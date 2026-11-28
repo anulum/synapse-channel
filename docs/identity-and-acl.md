@@ -231,6 +231,20 @@ The ACL model and its evaluation are implemented in
   rules are scoped to a project namespace, so a successor in the same project
   holds what that project is granted, by the rule and not by the handover.
   `tests/test_hub_succession.py` shows the role and the claim on a real hub.
+- **Stateless principal composition envelope (`synapse.principal.v1`, `core/principal.py`)**:
+  a canonical JSON (`core/aef_canonical.py`) reference object that composes Core's
+  identity trust bundle (`core/identity_binding.py`), typed sender-constraint pins
+  (`cnf`: `x5t#S256` or `tls-exporter`), tenant namespace (`""` is strictly the
+  isolated single-tenant default, never a cross-tenant wildcard), and signed
+  `delegation_chain` hops (`core/signature_suite.py`, domain
+  `synapse.principal.delegation.v1`) without introducing any new database table or
+  second identity store. An envelope is strictly a **claim**, never a bearer
+  credential: `verify_principal_claim` requires proof of possession via an enclosing
+  container signer or Core-bound transport subject, refuses immortal `expires_at_ms=0`
+  envelopes in production mode, enforces monotonic hop/expiry/intent attenuation across
+  delegation hops, and never trusts self-asserted `actor_kind: "human_operator"` for
+  human-gated checks without membership in a separate operator-attested human trust
+  bundle. Frozen canonical golden vectors live in `tests/fixtures/principal_v1_vectors.json`.
 
 The identity namespace is taken from the resolved sender (`project/agent`). The
 first credential format is now the zero-config machine key above (operator

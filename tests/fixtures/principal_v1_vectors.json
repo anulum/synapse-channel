@@ -1,0 +1,219 @@
+{
+  "contract": "synapse.principal.v1",
+  "invalid_parse": [
+    {
+      "expected_reason": "unknown_critical_field",
+      "name": "unknown_critical_field",
+      "raw": {
+        "actor_kind": "agent_seat",
+        "adapter_ref": null,
+        "capability_refs": [],
+        "cnf": null,
+        "contract": "synapse.principal.v1",
+        "critical": [
+          "future_policy_extension"
+        ],
+        "delegation_chain": [],
+        "expires_at_ms": 1760003600000,
+        "intent_sha256": null,
+        "issued_at_ms": 1760000000000,
+        "key_id": "seat-key-1",
+        "policy_generation": null,
+        "public_key_sha256": "5f23ba66a62a6aeffca866a461c0686ae7f869c685e1ea1f69b2b84e84de5bb0",
+        "subject": "PROJECT/seat-1",
+        "suite": "ed25519",
+        "tenant_id": ""
+      }
+    },
+    {
+      "expected_reason": "unsupported_cnf_kind",
+      "name": "unsupported_cnf_kind",
+      "raw": {
+        "actor_kind": "agent_seat",
+        "adapter_ref": null,
+        "capability_refs": [],
+        "cnf": {
+          "kind": "dpop-jkt",
+          "value": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        "contract": "synapse.principal.v1",
+        "delegation_chain": [],
+        "expires_at_ms": 1760003600000,
+        "intent_sha256": null,
+        "issued_at_ms": 1760000000000,
+        "key_id": "seat-key-1",
+        "policy_generation": null,
+        "public_key_sha256": "5f23ba66a62a6aeffca866a461c0686ae7f869c685e1ea1f69b2b84e84de5bb0",
+        "subject": "PROJECT/seat-1",
+        "suite": "ed25519",
+        "tenant_id": ""
+      }
+    },
+    {
+      "expected_reason": "invalid_principal_envelope",
+      "name": "wrong_contract_version",
+      "raw": {
+        "actor_kind": "agent_seat",
+        "adapter_ref": null,
+        "capability_refs": [],
+        "cnf": null,
+        "contract": "synapse.principal.v2",
+        "delegation_chain": [],
+        "expires_at_ms": 1760003600000,
+        "intent_sha256": null,
+        "issued_at_ms": 1760000000000,
+        "key_id": "seat-key-1",
+        "policy_generation": null,
+        "public_key_sha256": "5f23ba66a62a6aeffca866a461c0686ae7f869c685e1ea1f69b2b84e84de5bb0",
+        "subject": "PROJECT/seat-1",
+        "suite": "ed25519",
+        "tenant_id": ""
+      }
+    },
+    {
+      "expected_reason": "invalid_principal_envelope",
+      "name": "float_timestamp_refused",
+      "raw_text": "{\"contract\": \"synapse.principal.v1\", \"actor_kind\": \"agent_seat\", \"subject\": \"PROJECT/seat-1\", \"tenant_id\": \"\", \"suite\": \"ed25519\", \"key_id\": \"seat-key-1\", \"public_key_sha256\": \"5f23ba66a62a6aeffca866a461c0686ae7f869c685e1ea1f69b2b84e84de5bb0\", \"cnf\": null, \"capability_refs\": [], \"policy_generation\": null, \"intent_sha256\": null, \"issued_at_ms\": 1760000000000.5, \"expires_at_ms\": 1760003600000, \"delegation_chain\": [], \"adapter_ref\": null}"
+    }
+  ],
+  "keys": [
+    {
+      "key_id": "operator-key-1",
+      "public_key_b64": "IIKL9cW9ystoSGMzbCAvtVmdpIvlWWYVdCFwcFvsqfc=",
+      "public_key_sha256": "7300c0ae1429cd153252736a781b78f404f4738f17db195dbef533b74a45ec86",
+      "subject": "PROJECT/operator-1"
+    },
+    {
+      "key_id": "seat-key-1",
+      "public_key_b64": "WJNmBKvaESvJSTNWnIL40MwN35Kj+DKfL0SPf0hKWUw=",
+      "public_key_sha256": "5f23ba66a62a6aeffca866a461c0686ae7f869c685e1ea1f69b2b84e84de5bb0",
+      "subject": "PROJECT/seat-1"
+    },
+    {
+      "key_id": "delegate-key-1",
+      "public_key_b64": "6yzxO/euOl9hQWih+wknLTl3HsS4UjcngV5GbK+O4WM=",
+      "public_key_sha256": "0cc42263abfb754678ab60fc3511210608a4b3a64b996170d96b4c21eb3cecbc",
+      "subject": "PROJECT/delegate-1"
+    }
+  ],
+  "now_ms": 1760000100000,
+  "valid": [
+    {
+      "canonical_json": "{\"actor_kind\":\"agent_seat\",\"adapter_ref\":null,\"capability_refs\":[],\"cnf\":null,\"contract\":\"synapse.principal.v1\",\"delegation_chain\":[],\"expires_at_ms\":1760003600000,\"intent_sha256\":null,\"issued_at_ms\":1760000000000,\"key_id\":\"seat-key-1\",\"policy_generation\":null,\"public_key_sha256\":\"5f23ba66a62a6aeffca866a461c0686ae7f869c685e1ea1f69b2b84e84de5bb0\",\"subject\":\"PROJECT/seat-1\",\"suite\":\"ed25519\",\"tenant_id\":\"\"}",
+      "canonical_sha256": "f959335c577aa31d2d82d2e34e60ea3c1e7ba94599e347ab843b8c9888e43634",
+      "envelope": {
+        "actor_kind": "agent_seat",
+        "adapter_ref": null,
+        "capability_refs": [],
+        "cnf": null,
+        "contract": "synapse.principal.v1",
+        "delegation_chain": [],
+        "expires_at_ms": 1760003600000,
+        "intent_sha256": null,
+        "issued_at_ms": 1760000000000,
+        "key_id": "seat-key-1",
+        "policy_generation": null,
+        "public_key_sha256": "5f23ba66a62a6aeffca866a461c0686ae7f869c685e1ea1f69b2b84e84de5bb0",
+        "subject": "PROJECT/seat-1",
+        "suite": "ed25519",
+        "tenant_id": ""
+      },
+      "name": "identity_only_single_tenant"
+    },
+    {
+      "canonical_json": "{\"actor_kind\":\"human_operator\",\"adapter_ref\":\"oidc-session-adapter\",\"capability_refs\":[],\"cnf\":{\"kind\":\"x5t#S256\",\"value\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"contract\":\"synapse.principal.v1\",\"critical\":[\"cnf\",\"tenant_id\"],\"delegation_chain\":[],\"expires_at_ms\":1760001800000,\"intent_sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"issued_at_ms\":1760000000000,\"key_id\":\"operator-key-1\",\"policy_generation\":3,\"public_key_sha256\":\"7300c0ae1429cd153252736a781b78f404f4738f17db195dbef533b74a45ec86\",\"subject\":\"PROJECT/operator-1\",\"suite\":\"ed25519\",\"tenant_id\":\"tenant-alpha\"}",
+      "canonical_sha256": "3eda6b7f68584931f1ddcf1f7002b6eeda99e9f703e2ae4b6ebe71746a1515aa",
+      "envelope": {
+        "actor_kind": "human_operator",
+        "adapter_ref": "oidc-session-adapter",
+        "capability_refs": [],
+        "cnf": {
+          "kind": "x5t#S256",
+          "value": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        },
+        "contract": "synapse.principal.v1",
+        "critical": [
+          "cnf",
+          "tenant_id"
+        ],
+        "delegation_chain": [],
+        "expires_at_ms": 1760001800000,
+        "intent_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "issued_at_ms": 1760000000000,
+        "key_id": "operator-key-1",
+        "policy_generation": 3,
+        "public_key_sha256": "7300c0ae1429cd153252736a781b78f404f4738f17db195dbef533b74a45ec86",
+        "subject": "PROJECT/operator-1",
+        "suite": "ed25519",
+        "tenant_id": "tenant-alpha"
+      },
+      "name": "human_operator_cnf_multi_tenant"
+    },
+    {
+      "canonical_json": "{\"actor_kind\":\"agent_seat\",\"adapter_ref\":null,\"capability_refs\":[{\"grant_id\":\"grant-001\",\"record_sha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\"}],\"cnf\":null,\"contract\":\"synapse.principal.v1\",\"delegation_chain\":[{\"capability_refs\":[{\"grant_id\":\"grant-001\",\"record_sha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\"}],\"delegate_key_id\":\"seat-key-1\",\"delegate_subject\":\"PROJECT/seat-1\",\"delegator_key_id\":\"operator-key-1\",\"delegator_public_key_sha256\":\"7300c0ae1429cd153252736a781b78f404f4738f17db195dbef533b74a45ec86\",\"delegator_subject\":\"PROJECT/operator-1\",\"delegator_suite\":\"ed25519\",\"expires_at_ms\":1760001800000,\"intent_sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"issued_at_ms\":1760000000000,\"max_remaining_hops\":2,\"signature\":\"jXfJGWO7jC_LjNWiAcwpG1sYg4oxfwd3D1PGn7PjWBPxjB4DwszurrlGKL0BoyfwJixncsISYLOjos1bBvJwAQ==\"},{\"capability_refs\":[{\"grant_id\":\"grant-001\",\"record_sha256\":\"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\"}],\"delegate_key_id\":\"delegate-key-1\",\"delegate_subject\":\"PROJECT/delegate-1\",\"delegator_key_id\":\"seat-key-1\",\"delegator_public_key_sha256\":\"5f23ba66a62a6aeffca866a461c0686ae7f869c685e1ea1f69b2b84e84de5bb0\",\"delegator_subject\":\"PROJECT/seat-1\",\"delegator_suite\":\"ed25519\",\"expires_at_ms\":1760001200000,\"intent_sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"issued_at_ms\":1760000010000,\"max_remaining_hops\":1,\"signature\":\"vDGP4DoZxaNwfIV5VelOp4oWkKp2HCQaotbnz8-3YDr1g6HHZg8-1MwRMfcBDUqOK1xmADFwPDZsxKzUo2odBw==\"}],\"expires_at_ms\":1760001200000,\"intent_sha256\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"issued_at_ms\":1760000020000,\"key_id\":\"delegate-key-1\",\"policy_generation\":3,\"public_key_sha256\":\"0cc42263abfb754678ab60fc3511210608a4b3a64b996170d96b4c21eb3cecbc\",\"subject\":\"PROJECT/delegate-1\",\"suite\":\"ed25519\",\"tenant_id\":\"tenant-alpha\"}",
+      "canonical_sha256": "f142579b293c31e2611e12eb67cda5ce8c05c8bcafe98fc17b958480275bf5d7",
+      "envelope": {
+        "actor_kind": "agent_seat",
+        "adapter_ref": null,
+        "capability_refs": [
+          {
+            "grant_id": "grant-001",
+            "record_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+          }
+        ],
+        "cnf": null,
+        "contract": "synapse.principal.v1",
+        "delegation_chain": [
+          {
+            "capability_refs": [
+              {
+                "grant_id": "grant-001",
+                "record_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+              }
+            ],
+            "delegate_key_id": "seat-key-1",
+            "delegate_subject": "PROJECT/seat-1",
+            "delegator_key_id": "operator-key-1",
+            "delegator_public_key_sha256": "7300c0ae1429cd153252736a781b78f404f4738f17db195dbef533b74a45ec86",
+            "delegator_subject": "PROJECT/operator-1",
+            "delegator_suite": "ed25519",
+            "expires_at_ms": 1760001800000,
+            "intent_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "issued_at_ms": 1760000000000,
+            "max_remaining_hops": 2,
+            "signature": "jXfJGWO7jC_LjNWiAcwpG1sYg4oxfwd3D1PGn7PjWBPxjB4DwszurrlGKL0BoyfwJixncsISYLOjos1bBvJwAQ=="
+          },
+          {
+            "capability_refs": [
+              {
+                "grant_id": "grant-001",
+                "record_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+              }
+            ],
+            "delegate_key_id": "delegate-key-1",
+            "delegate_subject": "PROJECT/delegate-1",
+            "delegator_key_id": "seat-key-1",
+            "delegator_public_key_sha256": "5f23ba66a62a6aeffca866a461c0686ae7f869c685e1ea1f69b2b84e84de5bb0",
+            "delegator_subject": "PROJECT/seat-1",
+            "delegator_suite": "ed25519",
+            "expires_at_ms": 1760001200000,
+            "intent_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "issued_at_ms": 1760000010000,
+            "max_remaining_hops": 1,
+            "signature": "vDGP4DoZxaNwfIV5VelOp4oWkKp2HCQaotbnz8-3YDr1g6HHZg8-1MwRMfcBDUqOK1xmADFwPDZsxKzUo2odBw=="
+          }
+        ],
+        "expires_at_ms": 1760001200000,
+        "intent_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "issued_at_ms": 1760000020000,
+        "key_id": "delegate-key-1",
+        "policy_generation": 3,
+        "public_key_sha256": "0cc42263abfb754678ab60fc3511210608a4b3a64b996170d96b4c21eb3cecbc",
+        "subject": "PROJECT/delegate-1",
+        "suite": "ed25519",
+        "tenant_id": "tenant-alpha"
+      },
+      "name": "delegated_two_hop_ed25519"
+    }
+  ]
+}
