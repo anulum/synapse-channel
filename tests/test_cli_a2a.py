@@ -385,6 +385,8 @@ def test_cmd_a2a_serve_warns_when_off_loopback_override_is_explicit(
     ns = cli.build_parser().parse_args(
         [
             "a2a-serve",
+            "--target",
+            "PROJ/bridge",
             "--endpoint-url",
             "https://example.test/a2a/v1",
             "--host",
@@ -411,6 +413,8 @@ def test_cmd_a2a_serve_warns_when_plaintext_bearer_override_is_explicit(
     ns = cli.build_parser().parse_args(
         [
             "a2a-serve",
+            "--target",
+            "PROJ/bridge",
             "--endpoint-url",
             "https://example.test/a2a/v1",
             "--host",
@@ -462,6 +466,8 @@ def test_cmd_a2a_serve_starts_bridge_and_stops_runtime(
     ns = cli.build_parser().parse_args(
         [
             "a2a-serve",
+            "--target",
+            "PROJ/bridge",
             "--endpoint-url",
             "https://example.test/a2a/v1",
             "--bearer-auth",
@@ -541,6 +547,8 @@ def test_cmd_a2a_serve_composes_grpc_policy_and_closes_listener(
     ns = cli.build_parser().parse_args(
         [
             "a2a-serve",
+            "--target",
+            "PROJ/bridge",
             "--endpoint-url",
             "http://127.0.0.1:8877",
             "--bearer-auth",
@@ -592,6 +600,8 @@ def test_cmd_a2a_serve_grpc_start_failure_closes_runtime(
     ns = cli.build_parser().parse_args(
         [
             "a2a-serve",
+            "--target",
+            "PROJ/bridge",
             "--endpoint-url",
             "http://127.0.0.1:8877",
             "--grpc-port",
@@ -648,7 +658,7 @@ def test_cmd_a2a_serve_tolerates_non_mapping_capabilities() -> None:
         raise KeyboardInterrupt
 
     ns = cli.build_parser().parse_args(
-        ["a2a-serve", "--endpoint-url", "https://example.test/a2a/v1"]
+        ["a2a-serve", "--target", "PROJ/bridge", "--endpoint-url", "https://example.test/a2a/v1"]
     )
 
     assert (
@@ -682,7 +692,7 @@ def test_cmd_a2a_serve_reports_runtime_start_failure(
             events.append("stop")
 
     ns = cli.build_parser().parse_args(
-        ["a2a-serve", "--endpoint-url", "https://example.test/a2a/v1"]
+        ["a2a-serve", "--target", "PROJ/bridge", "--endpoint-url", "https://example.test/a2a/v1"]
     )
 
     assert cli_a2a._cmd_a2a_serve(ns, manifest_fetcher=manifest, runtime_factory=Runtime) == 1
@@ -746,6 +756,8 @@ def test_cmd_a2a_serve_bounds_the_real_runtime_and_stops_it_when_the_hub_is_abse
     ns = cli.build_parser().parse_args(
         [
             "a2a-serve",
+            "--target",
+            "PROJ/bridge",
             "--endpoint-url",
             "http://127.0.0.1:8877",
             "--uri",
@@ -792,7 +804,15 @@ def test_cmd_a2a_serve_keeps_a_non_list_interface_field_untouched_for_grpc(
         raise KeyboardInterrupt
 
     ns = cli.build_parser().parse_args(
-        ["a2a-serve", "--endpoint-url", "http://127.0.0.1:8877", "--grpc-port", "50052"]
+        [
+            "a2a-serve",
+            "--target",
+            "PROJ/bridge",
+            "--endpoint-url",
+            "http://127.0.0.1:8877",
+            "--grpc-port",
+            "50052",
+        ]
     )
 
     assert (

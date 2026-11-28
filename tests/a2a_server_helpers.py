@@ -84,7 +84,7 @@ def free_port() -> int:
     return port
 
 
-def _default_bridge() -> A2ABridge:
+def _default_bridge(*, target_allow: tuple[str, ...] = ()) -> A2ABridge:
     return A2ABridge(
         agent=RecordingAgent(),
         agent_card={
@@ -108,6 +108,7 @@ def _default_bridge() -> A2ABridge:
             "skills": [],
         },
         target="WORKER",
+        target_allow=target_allow,
         store=A2ATaskStore(),
     )
 

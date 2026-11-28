@@ -87,18 +87,52 @@ class TestRenderMessageText:
 class TestResolveTarget:
     """Cover metadata resolution and fallback in :func:`resolve_target`."""
 
-    def test_explicit_target_wins(self) -> None:
-        message = {"metadata": {"target": "AGENT-A"}}
-        assert a2a_task_flow.resolve_target(message, default="D") == "AGENT-A"
+    def test_without_an_allow_list_metadata_never_selects(self) -> None:
+        for raw in ("AGENT-A", "PROJ/seat", "SC-NEUROCORE", "all", "PROJ/*", "seat@other"):
+            by_target = {"metadata": {"target": raw}}
+            by_alias = {"metadata": {"synapseTarget": raw}}
+            for allow in (None, ()):
+                assert (
+                    a2a_task_flow.resolve_target(by_target, default="PROJ/bridge", allow=allow)
+                    == "PROJ/bridge"
+                )
+                assert (
+                    a2a_task_flow.resolve_target(by_alias, default="PROJ/bridge", allow=allow)
+                    == "PROJ/bridge"
+                )
 
-    def test_synapse_target_alias_is_used(self) -> None:
-        message = {"metadata": {"synapseTarget": "AGENT-B"}}
-        assert a2a_task_flow.resolve_target(message, default="D") == "AGENT-B"
+    def test_an_allow_listed_seat_is_forwarded(self) -> None:
+        message = {"metadata": {"target": "PROJ/specialist"}}
+        resolved = a2a_task_flow.resolve_target(
+            message, default="PROJ/bridge", allow=("PROJ/specialist",)
+        )
+        assert resolved == "PROJ/specialist"
 
-    def test_empty_target_falls_through_to_alias(self) -> None:
-        # ``target`` present but falsy → the ``or`` picks up ``synapseTarget``.
-        message = {"metadata": {"target": "", "synapseTarget": "AGENT-C"}}
-        assert a2a_task_flow.resolve_target(message, default="D") == "AGENT-C"
+    def test_empty_target_uses_an_allow_listed_alias(self) -> None:
+        message = {"metadata": {"target": "", "synapseTarget": "PROJ/specialist"}}
+        resolved = a2a_task_flow.resolve_target(
+            message, default="PROJ/bridge", allow=("PROJ/specialist",)
+        )
+        assert resolved == "PROJ/specialist"
+
+    def test_a_seat_outside_the_allow_list_keeps_the_default(self) -> None:
+        message = {"metadata": {"target": "PROJ/other"}}
+        resolved = a2a_task_flow.resolve_target(
+            message, default="PROJ/bridge", allow=("PROJ/specialist",)
+        )
+        assert resolved == "PROJ/bridge"
+
+    def test_a_string_is_not_an_allow_list(self) -> None:
+        message = {"metadata": {"target": "PROJ/seat"}}
+        resolved = a2a_task_flow.resolve_target(message, default="PROJ/bridge", allow="PROJ/seat")
+        assert resolved == "PROJ/bridge"
+
+    def test_a_glob_all_or_peer_entry_is_never_a_member(self) -> None:
+        allow = ("PROJ/*", "all", "seat@other", "*")
+        for raw in ("PROJ/*", "all", "seat@other", "*"):
+            message = {"metadata": {"target": raw}}
+            resolved = a2a_task_flow.resolve_target(message, default="PROJ/bridge", allow=allow)
+            assert resolved == "PROJ/bridge"
 
     def test_no_target_keys_returns_default(self) -> None:
         message = {"metadata": {"unrelated": "x"}}
@@ -106,6 +140,22 @@ class TestResolveTarget:
 
     def test_non_dict_metadata_returns_default(self) -> None:
         assert a2a_task_flow.resolve_target({"metadata": "nope"}, default="D") == "D"
+
+    def test_non_dict_metadata_keeps_the_default_when_an_allow_list_is_set(self) -> None:
+        resolved = a2a_task_flow.resolve_target(
+            {"metadata": "nope"},
+            default="PROJ/bridge",
+            allow=("PROJ/specialist",),
+        )
+        assert resolved == "PROJ/bridge"
+
+    def test_a_non_string_metadata_target_keeps_the_default(self) -> None:
+        resolved = a2a_task_flow.resolve_target(
+            {"metadata": {"target": 12}},
+            default="PROJ/bridge",
+            allow=("PROJ/specialist",),
+        )
+        assert resolved == "PROJ/bridge"
 
     def test_missing_metadata_returns_default(self) -> None:
         assert a2a_task_flow.resolve_target({}, default="D") == "D"

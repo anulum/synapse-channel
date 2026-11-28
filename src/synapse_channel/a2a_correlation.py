@@ -156,12 +156,16 @@ class A2AFrameCorrelator:
         return None
 
     def sender_matches(self, task: JsonMap, sender: str) -> bool:
-        """Return whether ``sender`` is allowed to complete ``task``."""
+        """Return whether ``sender`` is the exact seat stored on ``task``.
+
+        An empty stored target and the broadcast target ``all`` match nobody,
+        so a task handed to everyone can never be completed by a stranger.
+        """
         metadata = task.get("metadata")
         target = ""
         if isinstance(metadata, dict):
             target = str(metadata.get("synapseTarget") or "")
-        return target in {"", "all", sender}
+        return bool(target) and target != "all" and target == sender
 
     def handle_frame(self, data: JsonMap) -> None:
         """Correlate an inbound SYNAPSE chat frame to an open A2A task."""

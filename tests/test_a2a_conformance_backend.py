@@ -196,7 +196,13 @@ def test_a2a_serve_flag_reaches_the_real_bridge(
         )
         raise KeyboardInterrupt
 
-    argv = ["a2a-serve", "--endpoint-url", "http://127.0.0.1:8877/a2a/v1"]
+    argv = [
+        "a2a-serve",
+        "--target",
+        "PROJ/bridge",
+        "--endpoint-url",
+        "http://127.0.0.1:8877/a2a/v1",
+    ]
     if enabled:
         argv.append("--conformance-backend")
     ns = cli.build_parser().parse_args(argv)

@@ -20,6 +20,7 @@ import threading
 import time
 import uuid
 from collections.abc import Callable, Coroutine, Sequence
+from concurrent.futures import CancelledError as FutureCancelledError
 from concurrent.futures import TimeoutError as FutureTimeoutError
 from dataclasses import replace
 from typing import Any, ClassVar
@@ -45,6 +46,7 @@ from synapse_channel.a2a_runtime import build_a2a_runtime
 from synapse_channel.a2a_store import A2ATaskStore
 from synapse_channel.a2a_task_flow import (
     build_working_task,
+    exact_project_seat,
     resolve_target,
 )
 from synapse_channel.a2a_task_flow import (
@@ -153,11 +155,21 @@ class SynapseAgentRuntime:
         drained = asyncio.run_coroutine_threadsafe(self._cancel_pending_tasks(), self.loop)
         try:
             drained.result(timeout=2.0)
-        except TimeoutError:
+        except FutureTimeoutError:
+            # Cancelling the waiter is not enough: the loop must finish that
+            # coroutine before close(), or a later test collects it as unraisable.
             drained.cancel()
-        self.loop.call_soon_threadsafe(self.loop.stop)
-        self._thread.join()
-        self.loop.close()
+            try:
+                drained.result(timeout=2.0)
+            except (FutureTimeoutError, FutureCancelledError):
+                pass
+        if self.loop.is_running():
+            self.loop.call_soon_threadsafe(self.loop.stop)
+        self._thread.join(timeout=5.0)
+        if self._thread.is_alive() or self.loop.is_running():
+            return
+        if not self.loop.is_closed():
+            self.loop.close()
 
     @staticmethod
     async def _cancel_pending_tasks() -> None:
@@ -202,9 +214,15 @@ class A2ABridge:
         allowed_authorities: Sequence[str] | None = None,
         task_timeout_seconds: float = 300.0,
         subscribe_wait_seconds: float = 0.0,
+        target_allow: Sequence[str] = (),
     ) -> None:
         self.agent_card = agent_card
         self.target = target
+        if isinstance(target_allow, (str, bytes)) or any(
+            not isinstance(item, str) or not exact_project_seat(item) for item in target_allow
+        ):
+            raise ValueError("target_allow must list exact PROJECT/seat values")
+        self.target_allow = tuple(target_allow)
         self.store = store or A2ATaskStore()
         self._submit = submit
         self._notifier = A2APushNotifier(
@@ -316,7 +334,11 @@ class A2ABridge:
             context_id = str(raw_context_id or uuid.uuid4())
             if raw_task_id is not None and self.store.get(task_id) is not None:
                 raise a2a_errors.A2AConflictError("message.taskId already exists")
-            resolved_target = resolve_target(message, default=target or self.target)
+            resolved_target = resolve_target(
+                message,
+                default=target or self.target,
+                allow=self.target_allow,
+            )
             task = build_working_task(
                 message,
                 task_id=task_id,

@@ -307,11 +307,11 @@ def test_message_without_rendered_text_still_creates_working_task_without_chat()
     assert agent.messages == []
 
 
-def test_synapse_target_metadata_and_fallback_target_are_used() -> None:
+def test_an_allow_listed_caller_seat_replaces_the_bridge_target() -> None:
     agent = RecordingAgent()
-    bridge = _bridge(agent=agent)
+    bridge = _bridge(agent=agent, target_allow=("PROJ/specialist",))
     message = _message()
-    message["metadata"] = {"synapseTarget": "SPECIALIST"}
+    message["metadata"] = {"synapseTarget": "PROJ/specialist"}
     empty_target = _message("task-c")
     empty_target["metadata"] = {"target": ""}
 
@@ -320,7 +320,7 @@ def test_synapse_target_metadata_and_fallback_target_are_used() -> None:
     bridge.create_working_task(empty_target)
 
     assert [target for target, _payload in agent.messages] == [
-        "SPECIALIST",
+        "PROJ/specialist",
         "FALLBACK",
         "WORKER",
     ]
@@ -434,7 +434,7 @@ def test_pending_and_sender_matching_edge_paths() -> None:
     bridge.create_working_task(_message())
     store.hide = True
     assert correlator.pending_for_sender("WORKER") is None
-    assert correlator.sender_matches({"metadata": "bad"}, "ANY") is True
+    assert correlator.sender_matches({"metadata": "bad"}, "ANY") is False
 
 
 def test_synapse_frame_ignores_unmatched_or_invalid_frames() -> None:

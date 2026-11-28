@@ -102,6 +102,8 @@ def test_cmd_a2a_serve_allows_off_loopback_bearer_when_tls_configured(
     ns = cli.build_parser().parse_args(
         [
             "a2a-serve",
+            "--target",
+            "PROJ/bridge",
             "--endpoint-url",
             "https://example.test/a2a/v1",
             "--host",
@@ -134,6 +136,8 @@ def test_cmd_a2a_serve_warns_when_endpoint_scheme_mismatches_tls(
     ns = cli.build_parser().parse_args(
         [
             "a2a-serve",
+            "--target",
+            "PROJ/bridge",
             "--endpoint-url",
             "http://example.test/a2a/v1",
             "--tls-certfile",
@@ -179,6 +183,8 @@ def test_cmd_a2a_serve_passes_ssl_context_and_prints_https(
     ns = cli.build_parser().parse_args(
         [
             "a2a-serve",
+            "--target",
+            "PROJ/bridge",
             "--endpoint-url",
             "https://example.test/a2a/v1",
             "--bearer-auth",

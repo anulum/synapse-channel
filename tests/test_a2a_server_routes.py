@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from a2a_server_helpers import HandlerHarness, RecordingAgent
+from a2a_server_helpers import HandlerHarness, RecordingAgent, _default_bridge
 from synapse_channel.a2a_errors import A2AStoreError
 from synapse_channel.a2a_push_delivery import PushDeliveryAttempt, PushDeliveryState
 from synapse_channel.a2a_server import A2ABridge
@@ -102,12 +102,13 @@ def test_message_send_creates_completed_task_and_forwards_text_to_synapse() -> N
     harness = HandlerHarness(
         "POST",
         "/message:send",
+        bridge=_default_bridge(target_allow=("PROJ/neurocore",)),
         body={
             "message": {
                 "messageId": "m1",
                 "role": "ROLE_USER",
                 "parts": [{"text": "status please"}],
-                "metadata": {"target": "SC-NEUROCORE"},
+                "metadata": {"target": "PROJ/neurocore"},
             }
         },
     )
@@ -118,7 +119,7 @@ def test_message_send_creates_completed_task_and_forwards_text_to_synapse() -> N
     assert body["task"]["status"]["state"] == "TASK_STATE_WORKING"
     assert body["task"]["history"][0]["messageId"] == "m1"
     sent = harness.handler.bridge.agent.messages[0]
-    assert sent[0] == "SC-NEUROCORE"
+    assert sent[0] == "PROJ/neurocore"
     assert sent[1] == "status please"
     assert "[A2A-TASK:" not in sent[1]
     assert harness.handler.bridge.agent.message_metadata[0] == {

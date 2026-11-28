@@ -346,6 +346,8 @@ def isolated_a2a_serve(
             str(port),
             "--endpoint-url",
             base,
+            "--target",
+            "PROJ/bridge",
             *origin_args,
         ],
         stdout=subprocess.PIPE,

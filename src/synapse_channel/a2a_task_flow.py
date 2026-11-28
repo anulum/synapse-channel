@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import json
 import uuid
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from typing import Any
 
 from synapse_channel.a2a import JsonMap
@@ -46,13 +46,54 @@ def render_message_text(message: Mapping[str, Any]) -> str:
     return "\n".join(text for text in rendered if text).strip()
 
 
-def resolve_target(message: Mapping[str, Any], *, default: str) -> str:
-    """Resolve a message-level SYNAPSE target or return ``default``."""
+def exact_project_seat(value: str) -> bool:
+    """Return whether ``value`` is one ``PROJECT/seat`` and not a broadcast or glob.
+
+    ``all``, an empty string, a glob (``*`` or ``?``), a peer form (``name@hub``)
+    and any name that is not a single project plus a single seat are rejected.
+    """
+    if not value or value == "all":
+        return False
+    if any(mark in value for mark in "*?@"):
+        return False
+    if any(character.isspace() for character in value):
+        return False
+    project, separator, seat = value.partition("/")
+    return bool(separator and project and seat and "/" not in seat)
+
+
+def _caller_target(message: Mapping[str, Any]) -> str | None:
+    """Return a caller seat, or ``None`` when it is absent or not a single seat.
+
+    A broadcast, a glob and a peer address are never taken from the message.
+    """
     metadata = message.get("metadata")
-    if isinstance(metadata, dict):
-        target = metadata.get("target") or metadata.get("synapseTarget")
-        if target:
-            return str(target)
+    if not isinstance(metadata, dict):
+        return None
+    supplied = metadata.get("target") or metadata.get("synapseTarget")
+    if not isinstance(supplied, str) or not supplied or supplied != supplied.strip():
+        return None
+    if supplied == "all" or any(mark in supplied for mark in "*?@"):
+        return None
+    return supplied
+
+
+def resolve_target(
+    message: Mapping[str, Any],
+    *,
+    default: str,
+    allow: Collection[str] | None = None,
+) -> str:
+    """Return an allow-listed caller seat, or ``default``.
+
+    ``None``, an empty collection and a string are closed. Only an exact
+    ``PROJECT/seat`` that the operator named is taken from the message.
+    """
+    if allow is None or isinstance(allow, (str, bytes)) or not allow:
+        return default
+    supplied = _caller_target(message)
+    if supplied is not None and exact_project_seat(supplied) and supplied in allow:
+        return supplied
     return default
 
 

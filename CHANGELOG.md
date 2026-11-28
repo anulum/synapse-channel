@@ -20,6 +20,21 @@ execution evidence when carrying a release claim forward.
 
 ### Security
 
+- **An A2A bridge hands work only to its configured seat, and a turn responder answers only its own
+  identity (`a2a_task_flow.py`, `a2a_correlation.py`, `a2a_server.py`, `cli_a2a_serve.py`,
+  `participants/turn_responder.py`).** Caller metadata selects another seat only when that exact
+  `PROJECT/seat` is in the bridge allow-list. The default list is empty, including for a bridge
+  constructed in process. A broadcast, a glob, a peer address and any other shape fall back to the
+  configured seat. `synapse a2a-serve` passes `--target-allow` into that list. A stored target of
+  `all` or an empty target matches no sender. A turn request is answered only when
+  the frame names the responder. Eight accepted
+  turns in a rolling minute is the default; a further turn in that window is not answered, and one
+  warning in the window names the responder and the count. An optional sender list, unset by default,
+  requires an exact sender when it is set. `synapse a2a-serve` refuses to start unless `--target` is
+  one exact `PROJECT/seat`. An operator whose target is `all` (the previous default), a glob, a peer
+  address, empty, or any name that is not `PROJECT/seat` must set `--target` to one seat or the bridge
+  will not start.
+
 - **A replay timestamp must be finite and inside the window before it is stored
   (`core/message_auth.py`).** `float("NaN")` passed both freshness comparisons, and
   eviction keeps a NaN because it is not less than the cutoff, so those entries filled
@@ -193,6 +208,12 @@ execution evidence when carrying a release claim forward.
   by an earlier release over its commitment only is `legacy`, a failure under
   `--enforce`. Re-create receipts that must pass enforcement with this release.
   A receipt file that repeats a key or holds `NaN` or `Infinity` is refused.
+
+### Fixed
+
+- **An A2A runtime finishes cancelling its private loop before closing it (`a2a_server.py`).**
+  A timed-out drain used to close the loop while the cancel coroutine was still pending, so a
+  later test collected that coroutine as an unraisable exception.
 
 ### Documentation
 

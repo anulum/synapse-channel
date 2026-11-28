@@ -25,6 +25,7 @@ from synapse_channel.a2a_http import serve_a2a_http
 from synapse_channel.a2a_http_protocol import endpoint_authorities, normalise_origin
 from synapse_channel.a2a_server import A2ABridge, SynapseAgentRuntime
 from synapse_channel.a2a_store import A2ATaskStore
+from synapse_channel.a2a_task_flow import exact_project_seat
 from synapse_channel.cli_a2a_types import (
     AsyncRunner,
     BridgeFactory,
@@ -114,6 +115,55 @@ def _profile_bridge_factory(
     return ConformanceA2ABridge
 
 
+def _report_bind_problems(
+    name: str,
+    problems: list[str],
+    *,
+    insecure_off_loopback: bool,
+) -> int:
+    """Print bind problems and return 2 when they still refuse startup."""
+    if not problems:
+        return 0
+    if not insecure_off_loopback:
+        joined = "; ".join(problems)
+        print(f"[{name}] Refusing to bind A2A bridge: {joined}.", file=sys.stderr)
+        return 2
+    for problem in problems:
+        print(f"[{name}] WARNING: {problem}.", file=sys.stderr)
+    return 0
+
+
+def _handoff_target_error(name: str, target: str, allow: list[str] | None) -> str | None:
+    """Return a startup refusal when the hand-off seat or allow-list is unusable."""
+    if not exact_project_seat(target):
+        return (
+            f"[{name}] Refusing to start: --target must be one exact PROJECT/seat. "
+            "all, a glob, a peer address, an empty name, and any other shape do not "
+            "start. Set --target to one seat, for example PROJECT/seat."
+        )
+    for entry in allow or ():
+        if exact_project_seat(entry):
+            continue
+        return (
+            f"[{name}] Refusing to start: --target-allow {entry!r} is not one exact "
+            "PROJECT/seat. all, a glob, a peer address and an empty name are never members."
+        )
+    return None
+
+
+def _refuse_unusable_handoff(args: argparse.Namespace) -> bool:
+    """Print a startup refusal when the configured seat cannot be stored."""
+    message = _handoff_target_error(
+        str(args.name),
+        str(args.target),
+        getattr(args, "target_allow", None),
+    )
+    if message is None:
+        return False
+    print(message, file=sys.stderr)
+    return True
+
+
 def _cmd_a2a_serve(
     args: argparse.Namespace,
     *,
@@ -177,16 +227,12 @@ def _cmd_a2a_serve(
         bearer_auth=bool(args.bearer_auth),
         tls_active=tls_active,
     )
-    if bind_problems:
-        if not args.insecure_off_loopback:
-            joined = "; ".join(bind_problems)
-            print(
-                f"[{args.name}] Refusing to bind A2A bridge: {joined}.",
-                file=sys.stderr,
-            )
-            return 2
-        for problem in bind_problems:
-            print(f"[{args.name}] WARNING: {problem}.", file=sys.stderr)
+    if _report_bind_problems(
+        args.name,
+        bind_problems,
+        insecure_off_loopback=bool(args.insecure_off_loopback),
+    ):
+        return 2
     for warning in a2a_endpoint_scheme_warnings(
         args.endpoint_url,
         tls_active=tls_active,
@@ -205,6 +251,8 @@ def _cmd_a2a_serve(
             f"[{args.name}] --request-read-timeout must be finite and > 0.",
             file=sys.stderr,
         )
+        return 2
+    if _refuse_unusable_handoff(args):
         return 2
     manifest = async_runner(
         manifest_fetcher(uri=args.uri, name=f"{args.name}-manifest", token=args.token)
@@ -250,6 +298,7 @@ def _cmd_a2a_serve(
         allowed_authorities=allowed_authorities,
         task_timeout_seconds=args.task_timeout,
         subscribe_wait_seconds=args.subscribe_timeout,
+        target_allow=tuple(getattr(args, "target_allow", None) or ()),
     )
     bridge_ref["bridge"] = bridge
     scheme = "https" if tls_active else "http"

@@ -305,3 +305,156 @@ def test_runtime_refuses_an_unusable_caller_deadline_and_closes_the_coroutine(
             coroutine.send(None)
     finally:
         runtime.loop.close()
+
+
+class _StopLoop:
+    """Scripted loop for the branches after a drain."""
+
+    def __init__(self, *, running: list[bool], closed: list[bool]) -> None:
+        self._running = running
+        self._closed = closed
+        self.stop_calls = 0
+        self.close_calls = 0
+        self.stopped = False
+
+    def is_running(self) -> bool:
+        return self._running.pop(0)
+
+    def is_closed(self) -> bool:
+        return self._closed.pop(0)
+
+    def stop(self) -> None:
+        self.stopped = True
+
+    def call_soon_threadsafe(self, callback: Any) -> None:
+        self.stop_calls += 1
+        callback()
+
+    def close(self) -> None:
+        self.close_calls += 1
+
+
+class _StopThread:
+    """Thread double whose join does not wait."""
+
+    def __init__(self, *, alive: bool) -> None:
+        self._alive = alive
+        self.join_timeout: float | None = None
+
+    def join(self, timeout: float | None = None) -> None:
+        self.join_timeout = timeout
+
+    def is_alive(self) -> bool:
+        return self._alive
+
+
+class _Drain:
+    """Drain future whose results are scripted, including a timeout."""
+
+    def __init__(self, results: list[BaseException | None]) -> None:
+        self._results = results
+        self.timeouts: list[float] = []
+        self.cancelled = False
+
+    def result(self, *, timeout: float) -> None:
+        self.timeouts.append(timeout)
+        outcome = self._results.pop(0)
+        if isinstance(outcome, BaseException):
+            raise outcome
+
+    def cancel(self) -> None:
+        self.cancelled = True
+
+
+def _runtime_with_stop_doubles(
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    running: list[bool],
+    closed: list[bool],
+    alive: bool,
+) -> tuple[SynapseAgentRuntime, _StopLoop, _StopThread]:
+    runtime = SynapseAgentRuntime(cast("SynapseAgent", RecordingAgent()))
+    original = runtime.loop
+    loop = _StopLoop(running=running, closed=closed)
+    thread = _StopThread(alive=alive)
+    monkeypatch.setattr(runtime, "loop", loop)
+    monkeypatch.setattr(runtime, "_thread", thread)
+    original.close()
+    return runtime, loop, thread
+
+
+def test_stop_returns_when_the_thread_is_still_alive_after_a_timed_out_drain(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A timed-out cancel is awaited, and a live thread is left for the caller."""
+    runtime, loop, thread = _runtime_with_stop_doubles(
+        monkeypatch,
+        running=[True, True],
+        closed=[False],
+        alive=True,
+    )
+    drain = _Drain([TimeoutError(), None])
+
+    def submit(coro: Any, _loop: Any) -> _Drain:
+        coro.close()
+        return drain
+
+    monkeypatch.setattr("synapse_channel.a2a_server.asyncio.run_coroutine_threadsafe", submit)
+
+    runtime.stop()
+
+    assert drain.cancelled is True
+    assert drain.timeouts == [2.0, 2.0]
+    assert loop.stop_calls == 1
+    assert loop.close_calls == 0
+    assert thread.join_timeout == 5.0
+
+
+def test_stop_returns_when_the_loop_is_still_running_after_join(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A loop that does not stop is not closed out from under its thread."""
+    runtime, loop, thread = _runtime_with_stop_doubles(
+        monkeypatch,
+        running=[True, True, True],
+        closed=[False],
+        alive=False,
+    )
+    drain = _Drain([None])
+
+    def submit(coro: Any, _loop: Any) -> _Drain:
+        coro.close()
+        return drain
+
+    monkeypatch.setattr("synapse_channel.a2a_server.asyncio.run_coroutine_threadsafe", submit)
+
+    runtime.stop()
+
+    assert drain.cancelled is False
+    assert loop.stop_calls == 1
+    assert loop.close_calls == 0
+    assert thread.join_timeout == 5.0
+
+
+def test_stop_skips_close_when_the_loop_has_already_stopped_and_closed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A drain that already stopped and closed the loop is not closed again."""
+    runtime, loop, _thread = _runtime_with_stop_doubles(
+        monkeypatch,
+        running=[True, False, False],
+        closed=[False, True],
+        alive=False,
+    )
+    drain = _Drain([None])
+
+    def submit(coro: Any, _loop: Any) -> _Drain:
+        coro.close()
+        return drain
+
+    monkeypatch.setattr("synapse_channel.a2a_server.asyncio.run_coroutine_threadsafe", submit)
+
+    runtime.stop()
+
+    assert loop.stop_calls == 0
+    assert loop.close_calls == 0

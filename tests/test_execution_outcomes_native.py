@@ -270,6 +270,11 @@ async def test_durable_intent_precedes_real_send_and_reply_is_scoped(
         await worker.agent.chat("peer response", target="outcome-sender", metadata=reply_metadata)
         status, _response = await send
         assert status == 200
+        if legacy_metadata in {"scalar", "bad_id_prefix", "bad_id_length"}:
+            code, open_task = await asyncio.to_thread(http_json, port, "GET", "/tasks/replied")
+            assert code == 200
+            assert open_task["status"]["state"] == "TASK_STATE_WORKING"
+            return
 
         async def completed() -> dict[str, Any]:
             """Read the real HTTP task until its correlated response is recorded."""

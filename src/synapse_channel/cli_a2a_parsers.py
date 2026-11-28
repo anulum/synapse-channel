@@ -18,6 +18,30 @@ from synapse_channel.cli_a2a_serve import _cmd_a2a_serve
 from synapse_channel.client.agent import default_hub_uri
 
 
+def _add_handoff_target_arguments(serve: argparse.ArgumentParser) -> None:
+    """Register the seat the bridge hands work to, and the optional allow-list."""
+    serve.add_argument(
+        "--target",
+        default="all",
+        help=(
+            "SYNAPSE seat this bridge hands work to, as one exact PROJECT/seat. "
+            "The historical default all does not start. Caller metadata is ignored "
+            "unless that exact seat is also given with --target-allow."
+        ),
+    )
+    serve.add_argument(
+        "--target-allow",
+        action="append",
+        default=None,
+        metavar="PROJECT/SEAT",
+        help=(
+            "Let caller metadata select this exact PROJECT/seat instead of --target. "
+            "Repeat for several seats. all, a glob, a peer address and an empty name "
+            "are refused at startup."
+        ),
+    )
+
+
 def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     """Register A2A bridge subcommands."""
     add_interop_parsers(subparsers)
@@ -61,11 +85,7 @@ def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser])
         required=True,
         help="Absolute URL of this A2A bridge endpoint as clients will reach it.",
     )
-    serve.add_argument(
-        "--target",
-        default="all",
-        help="Default SYNAPSE target for A2A messages without metadata.target.",
-    )
+    _add_handoff_target_arguments(serve)
     serve.add_argument("--bridge-name", default="SYNAPSE CHANNEL")
     serve.add_argument("--description", default=None)
     serve.add_argument(

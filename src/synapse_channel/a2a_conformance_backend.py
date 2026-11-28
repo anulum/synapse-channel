@@ -69,7 +69,7 @@ class ConformanceA2ABridge(A2ABridge):
             context_id = str(raw_context_id or uuid.uuid4())
             if raw_task_id is not None and self.store.get(task_id) is not None:
                 raise a2a_errors.A2AConflictError("message.taskId already exists")
-            target = resolve_target(message, default=self.target)
+            target = resolve_target(message, default=self.target, allow=self.target_allow)
             task = build_completed_task_with_artifact(
                 message,
                 kind=scenario,

@@ -22,13 +22,19 @@ structured envelope a moderator can read without re-parsing prose.
 and publishes the result back to the requester, **re-stamped** with the responder's own identity
 and channel so the envelope records who answered on the bus rather than the inner driver. Foreign
 payloads — anything that is not a turn request, or that lacks a usable sender — are ignored, so an
-unrelated chat message on the bus never triggers a turn.
+unrelated chat message on the bus never triggers a turn. A frame whose target is not this
+responder, a sender outside an optional list, and a turn past the rolling budget are ignored too.
 """
 
 from __future__ import annotations
 
 import asyncio
 import contextlib
+import logging
+import math
+import time
+from collections import deque
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
@@ -44,6 +50,11 @@ from synapse_channel.participants.participant import ParticipantChannel
 if TYPE_CHECKING:
     from synapse_channel.participants.participant import Participant
 
+logger = logging.getLogger(__name__)
+
+DEFAULT_MAX_TURNS = 8
+DEFAULT_WINDOW_SECONDS = 60.0
+
 
 @dataclass(frozen=True)
 class ResponderSettings:
@@ -57,20 +68,52 @@ class ResponderSettings:
         Shared-secret token for a secured hub; ``None`` for an open hub.
     ready_timeout : float
         Seconds to wait for the hub connection to become ready before giving up.
+    max_turns : int
+        Accepted turns allowed in one rolling window. The default is 8. Zero,
+        a negative value and a boolean are refused.
+    window_seconds : float
+        Length of that rolling window. The default is 60 seconds. A non-positive
+        or non-finite value is refused.
+    allowed_senders : tuple of str or None
+        Exact senders that may take a turn. ``None``, the default, accepts any
+        sender of a frame already addressed to this responder.
+    clock : callable
+        Monotonic clock used for the window. Tests inject one so they need not wait.
     """
 
     uri: str = DEFAULT_HUB_URI
     token: str | None = None
     ready_timeout: float = 10.0
+    max_turns: int = DEFAULT_MAX_TURNS
+    window_seconds: float = DEFAULT_WINDOW_SECONDS
+    allowed_senders: tuple[str, ...] | None = None
+    clock: Callable[[], float] = time.monotonic
+
+    def __post_init__(self) -> None:
+        """Refuse a budget that cannot count turns."""
+        if type(self.max_turns) is not int or self.max_turns <= 0:
+            raise ValueError("max_turns must be a positive integer")
+        window = self.window_seconds
+        if type(window) not in (int, float) or not math.isfinite(window) or window <= 0:
+            raise ValueError("window_seconds must be a positive finite number")
+        allowed = self.allowed_senders
+        if allowed is None:
+            return
+        if isinstance(allowed, (str, bytes)) or any(
+            not isinstance(item, str) or not item for item in allowed
+        ):
+            raise ValueError("allowed_senders must be a sequence of non-empty strings")
 
 
 class TurnResponder:
     """Serve typed turn results for requests that arrive over the bus.
 
-    The responder connects one bus identity and, for each turn request addressed to it, runs an
-    inner participant and publishes the result back to the requester. Turns are handled one at a
-    time: the bus client awaits each message callback before delivering the next, so a peer
-    answers serially without overlapping its single provider session.
+    The responder connects one bus identity and, for each turn request whose frame target is
+    exactly this identity, runs an inner participant and publishes the result back to the
+    requester. ``all``, another name and a missing target do not take a turn. Turns are handled
+    one at a time: the bus client awaits each message callback before delivering the next, so a
+    peer answers serially without overlapping its single provider session. That serial callback
+    is not a budget. The budget is the rolling window on :class:`ResponderSettings`.
 
     Parameters
     ----------
@@ -104,17 +147,49 @@ class TurnResponder:
         self._settings = settings or ResponderSettings()
         self._agent_factory = agent_factory
         self._agent: SynapseAgent | None = None
+        self._accepted: deque[float] = deque()
+        self._budget_warning_at: float | None = None
 
     @property
     def identity(self) -> str:
         """Return the bus identity the responder answers under."""
         return self._identity
 
+    def _frame_may_take_turn(self, msg: dict[str, Any], sender: str) -> bool:
+        """Return whether this frame may consume one turn of the rolling budget."""
+        if msg.get("target") != self._identity:
+            return False
+        allowed = self._settings.allowed_senders
+        if allowed is not None and sender not in allowed:
+            return False
+        return self._take_budget()
+
+    def _take_budget(self) -> bool:
+        """Record one accepted turn, or refuse it once the rolling window is full."""
+        now = self._settings.clock()
+        window = float(self._settings.window_seconds)
+        accepted = self._accepted
+        while accepted and now - accepted[0] >= window:
+            accepted.popleft()
+        if len(accepted) >= self._settings.max_turns:
+            self._warn_budget_once(accepted[0], len(accepted))
+            return False
+        accepted.append(now)
+        return True
+
+    def _warn_budget_once(self, window_start: float, count: int) -> None:
+        """Log one warning for the window that began at ``window_start``."""
+        if self._budget_warning_at == window_start:
+            return
+        self._budget_warning_at = window_start
+        logger.warning("turn budget: %s accepted %s turns", self._identity, count)
+
     async def _on_message(self, msg: dict[str, Any]) -> None:
         """Run the inner participant for a turn request and publish the result back.
 
         Non-request payloads, payloads that are not a string, and messages without a usable
-        sender are ignored, so only a genuine turn request addressed at this peer takes a turn.
+        sender are ignored. A frame not aimed at this identity, a sender outside the optional
+        list, and a turn past the rolling budget return before ``take_turn`` and send no reply.
         """
         payload = msg.get("payload")
         if not isinstance(payload, str):
@@ -124,6 +199,8 @@ class TurnResponder:
             return
         sender = msg.get("sender")
         if not isinstance(sender, str) or not sender:
+            return
+        if not self._frame_may_take_turn(msg, sender):
             return
         result = await self._inner.take_turn(request)
         # Re-stamp so the envelope records the peer that answered on the bus, not the inner

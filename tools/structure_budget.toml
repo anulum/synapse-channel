@@ -27,7 +27,6 @@ names = ["argparse._SubParsersAction"]
 "src/synapse_channel/cli_argparse_introspection.py" = ["action._choices_actions", "parser._actions"]
 
 [ceilings.constructor_parameters]
-"src/synapse_channel/a2a_server.py::A2ABridge" = 14
 "src/synapse_channel/client/agent.py::SynapseAgent" = 30
 "src/synapse_channel/client/dispatcher.py::DispatcherWorker" = 15
 "src/synapse_channel/core/hub_connection.py::HubConnection" = 14
@@ -49,8 +48,8 @@ names = ["argparse._SubParsersAction"]
 "src/synapse_channel/agent_tmux.py::status" = 65
 "src/synapse_channel/benchmark/drift.py::assess_drift" = 76
 "src/synapse_channel/cli_a2a_interop.py::add_parsers" = 72
-"src/synapse_channel/cli_a2a_parsers.py::add_parsers" = 166
-"src/synapse_channel/cli_a2a_serve.py::_cmd_a2a_serve" = 203
+"src/synapse_channel/cli_a2a_parsers.py::add_parsers" = 162
+"src/synapse_channel/cli_a2a_serve.py::_cmd_a2a_serve" = 202
 "src/synapse_channel/cli_arm.py::_cmd_arm" = 74
 "src/synapse_channel/cli_arm.py::add_parser" = 88
 "src/synapse_channel/cli_attention.py::_sync" = 77
@@ -379,6 +378,14 @@ measure = "constructor_parameters"
 allowed = 21
 reason = "The local endpoint list (local_endpoints) gates every ollama and tiered HTTP tier at construction; grouping the worker's provider settings into one settings object is a separate public API change."
 owner = "f636"
+review_by = "2026-12-31"
+
+[[exceptions]]
+unit = "src/synapse_channel/a2a_server.py::A2ABridge"
+measure = "constructor_parameters"
+allowed = 15
+reason = "The operator allow-list (target_allow) enforces fail-closed caller routing at construction; grouping A2ABridge's keyword options into a settings object is a separate public API change."
+owner = "a03aae0a"
 review_by = "2026-12-31"
 
 [[exceptions]]

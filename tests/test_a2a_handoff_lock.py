@@ -67,8 +67,14 @@ def _message(text: str, *, task_id: str | None = None, target: str | None = None
     return message
 
 
-def _bridge(agent: GatedAgent) -> A2ABridge:
-    return A2ABridge(agent=agent, agent_card={}, target="WORKER", store=A2ATaskStore())
+def _bridge(agent: GatedAgent, *, target_allow: tuple[str, ...] = ()) -> A2ABridge:
+    return A2ABridge(
+        agent=agent,
+        agent_card={},
+        target="WORKER",
+        target_allow=target_allow,
+        store=A2ATaskStore(),
+    )
 
 
 def _start_slow_send(bridge: A2ABridge, **fields: Any) -> threading.Thread:
@@ -86,15 +92,15 @@ def _start_slow_send(bridge: A2ABridge, **fields: Any) -> threading.Thread:
 def test_unrelated_task_is_accepted_while_another_hand_off_is_held() -> None:
     """Acceptance latency of a task for another target stays far below the hold."""
     agent = GatedAgent()
-    bridge = _bridge(agent)
+    bridge = _bridge(agent, target_allow=("PROJ/other",))
     worker = _start_slow_send(bridge)
     try:
         started = time.monotonic()
-        result = bridge.send_message({"message": _message("fast", target="OTHER")})
+        result = bridge.send_message({"message": _message("fast", target="PROJ/other")})
         latency = time.monotonic() - started
         assert latency < HELD_SECONDS / 4, f"acceptance waited {latency:.3f}s behind the hand-off"
         assert result["task"]["status"]["state"] == "TASK_STATE_WORKING"
-        assert agent.messages == [("OTHER", "fast")]
+        assert agent.messages == [("PROJ/other", "fast")]
     finally:
         agent.release.set()
         worker.join(HELD_SECONDS + 1)
@@ -119,8 +125,10 @@ def test_reserved_task_id_is_refused_while_its_hand_off_is_held() -> None:
 def test_continuing_a_task_does_not_wait_for_an_unrelated_held_hand_off() -> None:
     """An A2A 1.0 continuation of another task is not serialised behind the hold."""
     agent = GatedAgent()
-    bridge = _bridge(agent)
-    first = bridge.send_message({"message": _message("first", task_id="task-open", target="OTHER")})
+    bridge = _bridge(agent, target_allow=("PROJ/other",))
+    first = bridge.send_message(
+        {"message": _message("first", task_id="task-open", target="PROJ/other")}
+    )
     assert first["task"]["status"]["state"] == "TASK_STATE_WORKING"
     worker = _start_slow_send(bridge)
     try:
