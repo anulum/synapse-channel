@@ -97,10 +97,7 @@ class HubBroadcaster:
             return frozenset()
         raw = json.dumps(data)
         capabilities = self._receipt_capabilities(data, owners.values())
-        results = await asyncio.gather(
-            *(self._sender.send(client, raw) for client in clients),
-            return_exceptions=True,
-        )
+        results = await self._send_fanout(clients, raw)
         successful = frozenset(
             name
             for socket, result in zip(clients, results, strict=True)
@@ -168,9 +165,7 @@ class HubBroadcaster:
         capabilities = self._receipt_capabilities(
             data, (name for names in owners.values() for name in names)
         )
-        results = await asyncio.gather(
-            *(self._sender.send(socket, raw) for socket in audience), return_exceptions=True
-        )
+        results = await self._send_fanout(audience, raw)
         successful = frozenset(
             name
             for socket, result in zip(audience, results, strict=True)
@@ -178,6 +173,20 @@ class HubBroadcaster:
             for name in owners.get(socket, ())
         )
         return self._receipt_writes(successful, capabilities)
+
+    async def _send_fanout(self, sockets: tuple[Any, ...], raw: str) -> list[BaseException | None]:
+        """Send one frame to each socket without waiting out that socket's replay.
+
+        A socket already in replay keeps the frame queued behind the replay and
+        writes it after the backlog, in order. Fan-out waits for it at most one
+        write deadline, and a frame still queued then records no receipt, so
+        the rest of the fan-out is not held for the backlog.
+        """
+        results = await asyncio.gather(
+            *(self._sender.send(socket, raw, fanout=True) for socket in sockets),
+            return_exceptions=True,
+        )
+        return list(results)
 
     def _receipt_capabilities(
         self, data: dict[str, Any], names: Iterable[str | None]

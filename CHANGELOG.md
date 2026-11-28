@@ -29,6 +29,18 @@ execution evidence when carrying a release claim forward.
   Registration proofs keep their shared replay cache, so a captured registration cannot
   be replayed from another socket inside the window.
 
+- **A mailbox replay cannot hold every broadcast (`core/outbound_send.py`,
+  `core/hub_broadcast.py`).** A frame queued behind a replay waited with no
+  second deadline, and fan-out waited with it. One reader that stayed just under
+  the per-frame write deadline could stall every broadcast for the whole replay
+  window. The replay now has its own budget, the queue of frames waiting behind
+  it has a cap, and crossing either closes that reader with 1013. Fan-out waits
+  at most one write deadline for a socket in replay; a frame still queued then
+  stays queued and is written after the replay, in order, with no delivery
+  receipt recorded for it. A second backlog queued behind an active replay
+  waits on each of its frames for the replay's remaining budget, so its frames
+  are written and reported in order.
+
 ## [0.99.68] - 2026-11-26
 
 Core 0.99.68 closes the first P0 defects of the deep audits and hardens hub operations. Under `--ladder on` a

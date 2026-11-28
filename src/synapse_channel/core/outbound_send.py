@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import math
 import weakref
+from collections import deque
 from contextlib import suppress
 from typing import Any
 
@@ -19,6 +20,35 @@ DEFAULT_SEND_TIMEOUT = 5.0
 """Maximum seconds to wait for one outbound write to drain."""
 DEFAULT_CLOSE_TIMEOUT = 1.0
 """Maximum graceful close wait before aborting a stalled transport."""
+DEFAULT_REPLAY_BUDGET_FACTOR = 10
+"""Write deadlines one replay may consume, including frames that arrive during it.
+
+A healthy replay runs longer than a single write and still finishes inside this
+budget. A reader that stays just under the per-frame deadline would otherwise
+hold every broadcast for the whole mailbox window: 1,000 frames at the default
+write deadline is about 83 minutes.
+"""
+DEFAULT_HELD_FRAME_CAP = 1000
+"""Frames that may wait behind the replay already being written.
+
+This matches the mailbox replay scan. One further frame closes the reader.
+"""
+
+
+class OutboundFrameDeferred(Exception):
+    """A fan-out frame stays queued behind this socket's replay.
+
+    Fan-out stops waiting after one write deadline, so one replay cannot hold
+    every other socket. The frame is not dropped: the replay writes it after
+    the backlog, in order, and it still counts against the queue cap. No write
+    has happened when this is raised, so the caller must not record delivery.
+    """
+
+
+def _retrieve_outcome(future: asyncio.Future[None]) -> None:
+    """Consume the outcome of a frame no caller waits for any more."""
+    if not future.cancelled():
+        future.exception()
 
 
 class OutboundSender:
@@ -37,16 +67,28 @@ class OutboundSender:
         *,
         send_timeout: float = DEFAULT_SEND_TIMEOUT,
         close_timeout: float = DEFAULT_CLOSE_TIMEOUT,
+        held_frame_cap: int = DEFAULT_HELD_FRAME_CAP,
+        replay_budget: float | None = None,
     ) -> None:
         """Validate both finite deadlines before any write can start."""
         for value in (send_timeout, close_timeout):
             if isinstance(value, bool) or not math.isfinite(value) or value <= 0:
                 raise ValueError("outbound deadlines must be positive and finite")
+        if isinstance(held_frame_cap, bool) or held_frame_cap < 1:
+            raise ValueError("replay queue cap must be a positive integer")
+        budget = (
+            send_timeout * DEFAULT_REPLAY_BUDGET_FACTOR if replay_budget is None else replay_budget
+        )
+        if isinstance(budget, bool) or not math.isfinite(budget) or budget <= 0:
+            raise ValueError("replay budget must be positive and finite")
         self.send_timeout = send_timeout
         self.close_timeout = close_timeout
+        self.replay_budget = budget
+        self.held_frame_cap = held_frame_cap
         self._replay_holds: weakref.WeakKeyDictionary[
-            Any, list[tuple[str, asyncio.Future[None]]]
+            Any, deque[tuple[str, asyncio.Future[None]]]
         ] = weakref.WeakKeyDictionary()
+        self._replay_deadlines: weakref.WeakKeyDictionary[Any, float] = weakref.WeakKeyDictionary()
 
     @staticmethod
     def _abort(websocket: Any) -> None:
@@ -56,22 +98,31 @@ class OutboundSender:
             with suppress(Exception):
                 transport.abort()
 
-    async def send(self, websocket: Any, raw: str) -> None:
+    async def send(self, websocket: Any, raw: str, *, fanout: bool = False) -> None:
         """Write one frame, or wait until a replay on this socket writes it.
 
         A direct write that does not drain within ``send_timeout`` closes the
         socket with 1013, then aborts the transport and drains the write task.
-        A frame queued behind a replay has no second deadline: the replay's
-        own writes are bounded one at a time, and a missed write fails this
-        frame. Caller cancellation aborts an unfinished direct write. Transport
-        errors propagate to callers, which must not count them as delivery.
+        A frame queued behind a replay waits for that replay, and no longer
+        than the replay budget. Fan-out waits at most one write deadline, so
+        one replay cannot hold every other socket: past it the frame stays
+        queued and :class:`OutboundFrameDeferred` is raised. A queue past the
+        cap closes the reader with 1013. Caller cancellation withdraws a queued
+        frame and aborts an unfinished direct write. Transport errors propagate
+        to callers, which must not count them as delivery.
         """
         hold = self._replay_holds.get(websocket)
         if hold is not None:
+            if len(hold) >= self.held_frame_cap:
+                await self._expire_replay(websocket, hold)
+                raise TimeoutError("outbound replay queue is full")
             future: asyncio.Future[None] = asyncio.get_running_loop().create_future()
             hold.append((raw, future))
+            if fanout:
+                await self._await_fanout(websocket, hold, future)
+                return
             try:
-                await self._await_held(future)
+                await self._await_held(websocket, hold, future)
             finally:
                 if not future.done():
                     future.cancel()
@@ -95,10 +146,10 @@ class OutboundSender:
         Raises
         ------
         TimeoutError
-            If one backlog write does not drain within ``send_timeout``. The
-            head-of-line delay follows replay progress, one bounded write at a
-            time, not one deadline for the whole backlog. Frames still waiting
-            are failed and are not written.
+            If one backlog write does not drain within ``send_timeout``, or the
+            replay's own budget is spent. Each write stays bounded, and the
+            whole replay may not outlast ``replay_budget``. Frames still
+            waiting are failed and are not written.
         """
         if not raws:
             return
@@ -106,45 +157,53 @@ class OutboundSender:
         if active is not None:
             await self._enqueue_backlog(websocket, active, raws)
             return
-        held: list[tuple[str, asyncio.Future[None]]] = []
+        held: deque[tuple[str, asyncio.Future[None]]] = deque()
         self._replay_holds[websocket] = held
+        self._replay_deadlines[websocket] = asyncio.get_running_loop().time() + self.replay_budget
         try:
             for raw in raws:
+                await self._refuse_expired(websocket, held)
                 await self._write(websocket, raw)
             await self._flush_held(websocket, held)
         finally:
             self._replay_holds.pop(websocket, None)
+            self._replay_deadlines.pop(websocket, None)
             self._fail_held(held)
 
     async def _enqueue_backlog(
         self,
         websocket: Any,
-        held: list[tuple[str, asyncio.Future[None]]],
+        held: deque[tuple[str, asyncio.Future[None]]],
         raws: list[str],
     ) -> None:
         """Queue another backlog behind the one already writing to ``websocket``."""
         loop = asyncio.get_running_loop()
         futures: list[asyncio.Future[None]] = []
         for raw in raws:
+            await self._refuse_expired(websocket, held)
+            if len(held) >= self.held_frame_cap:
+                await self._expire_replay(websocket, held)
+                raise TimeoutError("outbound replay queue is full")
             future: asyncio.Future[None] = loop.create_future()
             held.append((raw, future))
             futures.append(future)
         try:
             for future in futures:
-                await self._await_held(future)
+                await self._await_held(websocket, held, future)
         finally:
             for future in futures:
                 if not future.done():
                     future.cancel()
 
     async def _flush_held(
-        self, websocket: Any, held: list[tuple[str, asyncio.Future[None]]]
+        self, websocket: Any, held: deque[tuple[str, asyncio.Future[None]]]
     ) -> None:
         """Write queued frames whose callers are still waiting."""
         while True:
             if not held:
                 return
-            raw, future = held.pop(0)
+            await self._refuse_expired(websocket, held)
+            raw, future = held.popleft()
             if future.cancelled() or future.done():
                 continue
             try:
@@ -155,14 +214,94 @@ class OutboundSender:
             if not future.done():
                 future.set_result(None)
 
-    async def _await_held(self, future: asyncio.Future[None]) -> None:
-        """Wait until replay writes this frame or fails it.
+    async def _await_held(
+        self,
+        websocket: Any,
+        held: deque[tuple[str, asyncio.Future[None]]],
+        future: asyncio.Future[None],
+    ) -> None:
+        """Wait until replay writes this frame, fails it, or spends its budget.
 
-        A healthy backlog may take longer than ``send_timeout`` in total. Each
-        of its writes still has to finish within that deadline. A write with no
-        progress closes the socket with 1013 and fails frames that are waiting.
+        The wait does not depend on whether the frame is still queued: the
+        replay pops a frame before it writes it, and a frame whose replay has
+        ended is already written or failed. A healthy backlog may take longer
+        than one write deadline. It may not take longer than the replay budget.
+        Past that budget the reader is closed with 1013 and every frame still
+        waiting fails.
         """
-        await future
+        if not future.done():
+            await asyncio.wait({future}, timeout=self._remaining(websocket))
+        if future.done():
+            await future
+            return
+        await self._expire_replay(websocket, held)
+        raise TimeoutError("outbound replay budget")
+
+    async def _await_fanout(
+        self,
+        websocket: Any,
+        held: deque[tuple[str, asyncio.Future[None]]],
+        future: asyncio.Future[None],
+    ) -> None:
+        """Wait one write deadline for a fan-out frame queued behind a replay.
+
+        A frame written in time returns. A frame still queued stays queued and
+        raises :class:`OutboundFrameDeferred`, unless the replay budget is
+        spent, which closes the reader with 1013 as for any other waiter.
+        """
+        try:
+            await asyncio.wait({future}, timeout=min(self.send_timeout, self._remaining(websocket)))
+        except BaseException:
+            if not future.done():
+                future.cancel()
+            raise
+        if future.done():
+            await future
+            return
+        if self._over_budget(websocket):
+            await self._expire_replay(websocket, held)
+            raise TimeoutError("outbound replay budget")
+        future.add_done_callback(_retrieve_outcome)
+        raise OutboundFrameDeferred("frame queued behind this socket's replay")
+
+    def _remaining(self, websocket: Any) -> float:
+        """Seconds left in this socket's replay budget, or 0 with no replay."""
+        deadline = self._replay_deadlines.get(websocket)
+        if deadline is None:
+            return 0.0
+        return max(0.0, deadline - asyncio.get_running_loop().time())
+
+    def _over_budget(self, websocket: Any) -> bool:
+        """Report whether this socket's replay budget is already spent."""
+        return self._remaining(websocket) <= 0.0
+
+    async def _refuse_expired(
+        self, websocket: Any, held: deque[tuple[str, asyncio.Future[None]]]
+    ) -> None:
+        """Close a reader whose replay budget is spent or whose hold was dropped."""
+        if websocket in self._replay_holds and not self._over_budget(websocket):
+            return
+        await self._expire_replay(websocket, held)
+        raise TimeoutError("outbound replay budget")
+
+    async def _expire_replay(
+        self, websocket: Any, held: deque[tuple[str, asyncio.Future[None]]]
+    ) -> None:
+        """Fail every frame still waiting and close the slow reader with 1013."""
+        if self._replay_holds.get(websocket) is held:
+            self._replay_holds.pop(websocket, None)
+            self._replay_deadlines.pop(websocket, None)
+        self._fail_held(held)
+        await self._close_for_replay(websocket)
+
+    async def _close_for_replay(self, websocket: Any) -> None:
+        """Close a reader that spent its replay budget or filled its queue."""
+        with suppress(Exception):
+            await asyncio.wait_for(
+                websocket.close(code=1013, reason="outbound replay budget"),
+                timeout=self.close_timeout,
+            )
+        self._abort(websocket)
 
     def _fail_inflight(self, future: asyncio.Future[None], exc: BaseException) -> None:
         """Fail one popped frame when its write does not finish."""
@@ -175,7 +314,7 @@ class OutboundSender:
             ConnectionError("mailbox replay stopped before this frame was written")
         )
 
-    def _fail_held(self, held: list[tuple[str, asyncio.Future[None]]]) -> None:
+    def _fail_held(self, held: deque[tuple[str, asyncio.Future[None]]]) -> None:
         """Fail every live frame still waiting after the backlog stops."""
         reason = ConnectionError("mailbox replay stopped before this frame was written")
         for _, future in held:

@@ -70,7 +70,10 @@ class _Socket:
 def test_invalid_deadlines_are_refused(deadline: float, field: str) -> None:
     """Reject disabled, non-finite and boolean write/close deadlines."""
     with pytest.raises(ValueError, match="positive and finite"):
-        OutboundSender(**{field: deadline})
+        if field == "send_timeout":
+            OutboundSender(send_timeout=deadline)
+        else:
+            OutboundSender(close_timeout=deadline)
 
 
 async def test_completed_write_and_transport_error_propagation() -> None:

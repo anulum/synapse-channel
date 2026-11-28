@@ -348,9 +348,14 @@ async def test_second_backlog_cancel_drops_its_frame() -> None:
 class _WaitFails(OutboundSender):
     """Fail the wait itself so cleanup runs on an ordinary exception."""
 
-    async def _await_held(self, future: asyncio.Future[None]) -> None:
+    async def _await_held(
+        self,
+        websocket: object,
+        held: object,
+        future: asyncio.Future[None],
+    ) -> None:
         """Stop before the replay writes ``future``."""
-        del future
+        del websocket, held, future
         raise RuntimeError("wait failed")
 
 
