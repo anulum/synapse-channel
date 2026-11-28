@@ -61,6 +61,9 @@ from synapse_channel.core.at_rest_keys import (
     load_key_file,
     write_owner_only,
 )
+from synapse_channel.core.event_row_mac import ROW_MAC_KEY_SUFFIX, row_mac_key_path
+from synapse_channel.core.merkle_checkpoint import checkpoint_path_for
+from synapse_channel.core.persistence_sqlcipher import MESSAGE_AUTH_STORE_SUFFIX
 
 logger = logging.getLogger("synapse.at_rest")
 
@@ -321,7 +324,7 @@ def decrypt_file(path: str | Path, cipher: AtRestCipher) -> bytes:
 
 
 def sqlite_sidecar_surfaces(path: str | Path) -> tuple[AtRestSurface, ...]:
-    """Return the SQLite event-store surface plus its WAL and SHM sidecars.
+    """Return the SQLite event-store surface plus its full hub companion family.
 
     Parameters
     ----------
@@ -331,15 +334,28 @@ def sqlite_sidecar_surfaces(path: str | Path) -> tuple[AtRestSurface, ...]:
     Returns
     -------
     tuple[AtRestSurface, ...]
-        Main database, write-ahead-log sidecar, and shared-memory sidecar
-        surfaces in deterministic order. Missing sidecars are still returned so
-        fail-safe startup checks can reject a plaintext sidecar if it appears.
+        Main database, WAL/SHM sidecars, anti-rollback checkpoint store and its
+        WAL/SHM sidecars, durable message-auth replay store and its WAL/SHM
+        sidecars, and the event row-MAC key in deterministic order. Missing
+        companions are still returned so fail-safe checks reject a plaintext
+        companion if it appears and confined restore accepts every member of a
+        backed-up store family even after full disk loss.
     """
     db = Path(path)
+    checkpoint = checkpoint_path_for(db)
+    message_auth = Path(f"{db}{MESSAGE_AUTH_STORE_SUFFIX}")
+    row_mac = row_mac_key_path(db)
     return (
         AtRestSurface("sqlite-event-store", db),
         AtRestSurface("sqlite-wal", Path(f"{db}-wal")),
         AtRestSurface("sqlite-shm", Path(f"{db}-shm")),
+        AtRestSurface("sqlite-checkpoint-store", checkpoint),
+        AtRestSurface("sqlite-checkpoint-wal", Path(f"{checkpoint}-wal")),
+        AtRestSurface("sqlite-checkpoint-shm", Path(f"{checkpoint}-shm")),
+        AtRestSurface("sqlite-message-auth-store", message_auth),
+        AtRestSurface("sqlite-message-auth-wal", Path(f"{message_auth}-wal")),
+        AtRestSurface("sqlite-message-auth-shm", Path(f"{message_auth}-shm")),
+        AtRestSurface("row-mac-key", row_mac),
     )
 
 
@@ -557,8 +573,10 @@ def backup_profile(
 
     The backup copies encrypted bytes exactly as stored and verifies each copied
     file with ``cipher``. The manifest binds every copy by SHA-256 and is sealed
-    with ``cipher`` (see :mod:`synapse_channel.core.at_rest_bundle`). Key
-    material is deliberately not included in the bundle.
+    with ``cipher`` (see :mod:`synapse_channel.core.at_rest_bundle`). Profile
+    encryption key material is deliberately not included in the bundle; any
+    per-store ``<db>.rowmac.key`` is encrypted under ``cipher`` with its store
+    family so restored logs keep row verification intact.
     """
     profile = tuple(surfaces)
     require_encrypted_profile(profile, cipher)
@@ -574,15 +592,27 @@ def backup_profile(
     return write_bundle_manifest(destination, entries, cipher)
 
 
+_SQLITE_COMPANION_SUFFIXES: dict[str, str] = {
+    "sqlite-wal": "-wal",
+    "sqlite-shm": "-shm",
+    "sqlite-checkpoint-store": ".checkpoint.db",
+    "sqlite-checkpoint-wal": ".checkpoint.db-wal",
+    "sqlite-checkpoint-shm": ".checkpoint.db-shm",
+    "sqlite-message-auth-store": MESSAGE_AUTH_STORE_SUFFIX,
+    "sqlite-message-auth-wal": f"{MESSAGE_AUTH_STORE_SUFFIX}-wal",
+    "sqlite-message-auth-shm": f"{MESSAGE_AUTH_STORE_SUFFIX}-shm",
+    "row-mac-key": ROW_MAC_KEY_SUFFIX,
+}
+
+
 def _sqlite_store_owner(role: str, target: Path) -> Path | None:
-    """Resolve an at-rest SQLite entry back to its owning hub event-store path."""
-    raw = str(target)
+    """Resolve any at-rest SQLite family entry back to its owning hub event-store path."""
     if role == "sqlite-event-store":
         return target
-    if role == "sqlite-wal" and raw.endswith("-wal"):
-        return Path(raw[:-4])
-    if role == "sqlite-shm" and raw.endswith("-shm"):
-        return Path(raw[:-4])
+    suffix = _SQLITE_COMPANION_SUFFIXES.get(role)
+    raw = str(target)
+    if suffix is not None and raw.endswith(suffix):
+        return Path(raw[: -len(suffix)])
     return None
 
 

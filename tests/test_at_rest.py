@@ -468,6 +468,13 @@ def test_full_profile_surfaces_include_sqlite_sidecars_and_file_roles(tmp_path: 
         ("sqlite-event-store", db),
         ("sqlite-wal", Path(f"{db}-wal")),
         ("sqlite-shm", Path(f"{db}-shm")),
+        ("sqlite-checkpoint-store", Path(f"{db}.checkpoint.db")),
+        ("sqlite-checkpoint-wal", Path(f"{db}.checkpoint.db-wal")),
+        ("sqlite-checkpoint-shm", Path(f"{db}.checkpoint.db-shm")),
+        ("sqlite-message-auth-store", Path(f"{db}.message-auth.db")),
+        ("sqlite-message-auth-wal", Path(f"{db}.message-auth.db-wal")),
+        ("sqlite-message-auth-shm", Path(f"{db}.message-auth.db-shm")),
+        ("row-mac-key", Path(f"{db}.rowmac.key")),
         ("relay-log", relay),
         ("a2a-state-file", a2a),
         ("cursor-file", cursor),
@@ -512,7 +519,7 @@ def test_migrate_profile_encrypts_all_existing_surfaces_and_backs_up_plaintext(
     result = migrate_profile(surfaces, cipher, backup_dir=backup_dir)
 
     assert result.changed == 7
-    assert result.skipped == 0
+    assert result.skipped == 7
     encrypted_paths = [db, wal, shm, relay, a2a, cursor, archive]
     assert all(is_envelope(path.read_bytes()) for path in encrypted_paths)
     assert decrypt_file(relay, cipher) == b'{"ty":"chat"}\n'

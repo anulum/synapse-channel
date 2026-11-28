@@ -2000,14 +2000,16 @@ resolved database path (`DB.writer.lock`) before opening the journal and holds
 it for its entire serving lifetime until the journal and checkpoint stores are
 closed (or the OS releases it automatically on process death). A second hub
 started against the same `--db` fails closed with exit `2` without disturbing
-the running hub or its files. Offline at-rest lifecycle commands that write or
-rotate a hub event store (`synapse encrypt-key migrate`, `rekey`, `restore`,
+the running hub or its files. Offline at-rest lifecycle commands that read, write or rotate a hub event store
+(`synapse encrypt-key migrate`, `rekey`, `backup`, `restore`,
 `migrate-sqlcipher`, `rekey-sqlcipher`, and `synapse sqlcipher migrate`,
 `rekey`) acquire the same `DB.writer.lock` non-blocking for their whole run
 (including full SQLCipher family rotation and rollback) and refuse with exit `1`
-while a hub holds it. Confined `restore` verifies the manifest seal and profile
-surfaces before acquiring locks on the exact SQLite stores the manifest will
-write. Because `DB.writer.lock` covers the hub's SQLite event store only, stop
+while a hub holds it. Profile commands over `--sqlite-db` cover the full hub
+store family (`DB`, `-wal`/`-shm`, `DB.checkpoint.db` + `-wal`/`-shm`,
+`DB.message-auth.db` + `-wal`/`-shm`, and `DB.rowmac.key`), and confined
+`restore` verifies the manifest seal and profile surfaces before acquiring
+locks on the exact SQLite stores the manifest will write. Because `DB.writer.lock` covers the hub's SQLite event store only, stop
 any separate live relay, A2A bridge, or cursor-writing processes before running
 `encrypt-key migrate`, `rekey`, or `restore` over their files. The lock file is
 created owner-only and validated through its open descriptor (refusing symlinks,

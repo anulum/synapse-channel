@@ -30,16 +30,22 @@ algorithm, parameter, format or refusal, and the format tests pin it:
   plaintext, unreadable, or cannot be authenticated with the key.
 - `synapse encrypt-key migrate --key <path> ...` encrypts existing plaintext
   profile files in place. It covers SQLite event-store files plus `-wal` and
-  `-shm` sidecars, relay logs, A2A state files, cursor files, and archive
+  `-shm` sidecars and hub store companions (`<db>.checkpoint.db` and its
+  `-wal`/`-shm`, `<db>.message-auth.db` and its `-wal`/`-shm`, and
+  `<db>.rowmac.key`), relay logs, A2A state files, cursor files, and archive
   outputs. Optional `--backup-dir` copies owner-only plaintext originals before
   replacement.
 - `synapse encrypt-key rekey --old-key <path> --new-key <path> ...` rotates
   already encrypted profile files and refuses missed plaintext files so rotation
   cannot hide an incomplete migration.
-- `synapse encrypt-key backup --key <path> --backup-dir <dir> ...` writes an
-  owner-only recovery bundle. It holds an exact copy of each encrypted file and a
-  manifest that binds every copy by SHA-256 and is sealed with the key. Key
-  material is deliberately excluded.
+- `synapse encrypt-key backup --key <path> --backup-dir <dir> ...` holds
+  `<db>.writer.lock` for every `--sqlite-db` (refusing a live hub so the bundle
+  cannot capture a torn SQLite/WAL snapshot) and writes an owner-only recovery
+  bundle covering the whole store family (`<db>`, `-wal`/`-shm`, checkpoint
+  store, message-auth replay store, and encrypted `<db>.rowmac.key`) plus any
+  other selected surfaces. It holds an exact copy of each encrypted file and a
+  manifest that binds every copy by SHA-256 and is sealed with the profile key.
+  The profile encryption key material is deliberately excluded.
 - `synapse encrypt-key restore --key <path> --manifest <manifest.json> ...` takes
   the same surface flags as `backup` and restores the bundle onto exactly those
   files. It writes only after the seal, every copy's digest and every envelope

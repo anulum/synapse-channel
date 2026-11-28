@@ -106,6 +106,16 @@ execution evidence when carrying a release claim forward.
   shared `/tmp`) are preserved while the lock file itself is created owner-only and validated
   through its open descriptor (`HubWriterLockError`, code `hub_writer_lock`).
 
+- **At-rest profile backup requires a stopped hub and covers the full hub store family
+  (`core/at_rest.py`, `cli_encrypt_key_profile.py`).** `synapse encrypt-key backup` now holds
+  `<db>.writer.lock` for every `--sqlite-db` so a live hub is refused instead of yielding a torn
+  SQLite/WAL snapshot. `sqlite_sidecar_surfaces` (and thus `full_profile_surfaces`, `profile`,
+  `migrate`, `rekey`, `backup`, and confined `restore`) now covers the full store family beside
+  `<db>`: `<db>` with `-wal`/`-shm`, `<db>.checkpoint.db` with `-wal`/`-shm`,
+  `<db>.message-auth.db` with `-wal`/`-shm`, and `<db>.rowmac.key`. `backup_manifest_sqlite_stores`
+  maps every family companion role back to `<db>` so confined restore locks the owning store even
+  when a manifest contains only companion entries.
+
 ### Documentation
 
 - **An AEF trust key ends at an inclusive `not_after` (`docs/aef-verification.md`).**

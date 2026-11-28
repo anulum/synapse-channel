@@ -118,8 +118,9 @@ def _cmd_backup(args: argparse.Namespace) -> int:
     """Write a recovery bundle manifest for encrypted profile surfaces."""
     try:
         cipher = AtRestCipher.from_key_file(args.key)
-        manifest = backup_profile(_surfaces(args), args.backup_dir, cipher)
-    except ValueError as exc:
+        with hold_hub_writer_locks(args.sqlite_db):
+            manifest = backup_profile(_surfaces(args), args.backup_dir, cipher)
+    except (ValueError, HubWriterLockError) as exc:
         print(f"at-rest backup problem: {exc}")
         return 1
     print(f"backup manifest: {manifest}")
@@ -218,7 +219,10 @@ def _add_surface_args(parser: argparse.ArgumentParser) -> None:
         "--sqlite-db",
         action="append",
         default=[],
-        help="SQLite event-store path; includes -wal and -shm sidecars.",
+        help=(
+            "SQLite event-store path; includes -wal/-shm, checkpoint, message-auth, "
+            "and row-MAC companions."
+        ),
     )
     parser.add_argument("--relay-log", action="append", default=[], help="Relay NDJSON log path.")
     parser.add_argument(
