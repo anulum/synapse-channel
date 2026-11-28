@@ -23,6 +23,10 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
+from synapse_channel.core.secure_path import (
+    assert_owner_only_descriptor,
+    create_owner_only_file,
+)
 from synapse_channel.durable_dir import private_dir
 
 __all__ = ["locked"]
@@ -172,7 +176,13 @@ else:
         open file, so the flag does not change this descriptor.
         """
         del removable
-        flags = os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
+        flags = (
+            os.O_RDWR
+            | os.O_CREAT
+            | getattr(os, "O_NOFOLLOW", 0)
+            | getattr(os, "O_CLOEXEC", 0)
+            | getattr(os, "O_NONBLOCK", 0)
+        )
         return os.open(path, flags, 0o600)
 
     def _delete_pending(exc: OSError, path: Path) -> bool:
@@ -200,7 +210,15 @@ _IDENTITY_ATTEMPTS = 4
 """How many times a removable lock may open again after the name moves."""
 
 
-def _acquire(path: Path, *, blocking: bool, removable: bool, shared: bool = False) -> int | None:
+def _acquire(
+    path: Path,
+    *,
+    blocking: bool,
+    removable: bool,
+    shared: bool = False,
+    verify_owner_only: bool = False,
+    purpose: str = "lock file",
+) -> int | None:
     """Return a descriptor holding the lock, or None when it was not acquired.
 
     Callers that do not remove the file try once and do not compare inodes.
@@ -208,7 +226,9 @@ def _acquire(path: Path, *, blocking: bool, removable: bool, shared: bool = Fals
     again, a few times, then reports the lock as not acquired. On Windows a
     delete-pending name refuses the open with access denied until its last
     handle closes; that refusal is the same moved name, not an unavailable
-    lock.
+    lock. When ``verify_owner_only`` is true, the opened descriptor itself is
+    proven to be a regular file owned by the effective user with no group or
+    other access before any lock is taken.
     """
     attempts = _IDENTITY_ATTEMPTS if removable else 1
     for _attempt in range(attempts):
@@ -220,6 +240,13 @@ def _acquire(path: Path, *, blocking: bool, removable: bool, shared: bool = Fals
             raise
         keep = False
         try:
+            if verify_owner_only:
+                assert_owner_only_descriptor(
+                    descriptor,
+                    path=path,
+                    purpose=purpose,
+                    directory=False,
+                )
             if not _take(descriptor, blocking, shared):
                 return None
             if not removable or _same_inode(descriptor, path):
@@ -242,6 +269,7 @@ def locked(
     purpose: str = "lock directory",
     removable: bool = False,
     shared: bool = False,
+    private_parent: bool = True,
 ) -> Iterator[bool]:
     """Hold an advisory lock on the file ``path``.
 
@@ -252,13 +280,16 @@ def locked(
     Parameters
     ----------
     path : pathlib.Path
-        Lock file; created owner-only when absent, in a directory that is
-        created and checked as owner-only, with the parent of every directory
-        made for it synced.
+        Lock file; created owner-only when absent. When ``private_parent`` is
+        true (the default), its parent directory is also created and checked
+        as owner-only, with the parent of every directory made for it synced.
+        When ``private_parent`` is false, an existing parent directory's
+        ownership and permissions are left untouched and the opened lock
+        descriptor is verified to be an owner-only regular file.
     blocking : bool
         Wait for the lock, or report at once that someone else holds it.
     purpose : str
-        Name of the directory in an error about its ownership or mode.
+        Name of the lock or directory in an error about its ownership or mode.
     removable : bool, optional
         When true, a holder may unlink the file before it releases the lock.
         After the lock is taken, the path must still name that file
@@ -272,6 +303,14 @@ def locked(
         it is retried, then not acquired. The default is false: one open and
         no inode comparison, which is every caller that does not remove the
         lock file.
+    shared : bool, optional
+        Request a shared lock on POSIX (still exclusive on Windows).
+    private_parent : bool, optional
+        When true (the default), require and tighten ``path.parent`` as an
+        owner-only private directory. Set to false only when the lock file
+        must sit beside an operator-chosen file in a shared or group-readable
+        parent directory; the lock file itself is still created owner-only and
+        validated through its open descriptor before taking the lock.
 
     Yields
     ------
@@ -279,8 +318,19 @@ def locked(
         Whether the lock is held. A blocking request holds it unless a
         removable lock exhausts its identity attempts.
     """
-    private_dir(path.parent, purpose=purpose)
-    descriptor = _acquire(path, blocking=blocking, removable=removable, shared=shared)
+    if private_parent:
+        private_dir(path.parent, purpose=purpose)
+    else:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        create_owner_only_file(path)
+    descriptor = _acquire(
+        path,
+        blocking=blocking,
+        removable=removable,
+        shared=shared,
+        verify_owner_only=not private_parent,
+        purpose=purpose,
+    )
     if descriptor is None:
         yield False
         return

@@ -19,10 +19,15 @@ from __future__ import annotations
 
 import argparse
 
+from synapse_channel.cli_sqlcipher import (
+    run_locked_sqlcipher_migrate,
+    run_locked_sqlcipher_rekey,
+)
 from synapse_channel.core.at_rest import (
     AtRestCipher,
     AtRestProfileReport,
     AtRestSurface,
+    backup_manifest_sqlite_stores,
     backup_profile,
     full_profile_surfaces,
     inspect_profile,
@@ -31,6 +36,7 @@ from synapse_channel.core.at_rest import (
     require_encrypted_profile,
     restore_profile_backup,
 )
+from synapse_channel.hub_writer_lock import HubWriterLockError, hold_hub_writer_locks
 from synapse_channel.terminal_text import shell_long_option, terminal_text
 
 
@@ -80,8 +86,9 @@ def _cmd_migrate(args: argparse.Namespace) -> int:
     """Encrypt existing plaintext profile surfaces with the configured key."""
     try:
         cipher = AtRestCipher.from_key_file(args.key)
-        result = migrate_profile(_surfaces(args), cipher, backup_dir=args.backup_dir)
-    except ValueError as exc:
+        with hold_hub_writer_locks(args.sqlite_db):
+            result = migrate_profile(_surfaces(args), cipher, backup_dir=args.backup_dir)
+    except (ValueError, HubWriterLockError) as exc:
         print(f"at-rest migration problem: {exc}")
         return 1
     print(f"encrypted {result.changed} file(s); skipped {result.skipped} file(s)")
@@ -93,13 +100,14 @@ def _cmd_rekey(args: argparse.Namespace) -> int:
     try:
         old_cipher = AtRestCipher.from_key_file(args.old_key)
         new_cipher = AtRestCipher.from_key_file(args.new_key)
-        result = rekey_profile(
-            _surfaces(args),
-            old_cipher,
-            new_cipher,
-            backup_dir=args.backup_dir,
-        )
-    except ValueError as exc:
+        with hold_hub_writer_locks(args.sqlite_db):
+            result = rekey_profile(
+                _surfaces(args),
+                old_cipher,
+                new_cipher,
+                backup_dir=args.backup_dir,
+            )
+    except (ValueError, HubWriterLockError) as exc:
         print(f"at-rest rekey problem: {exc}")
         return 1
     print(f"re-encrypted {result.changed} file(s); skipped {result.skipped} file(s)")
@@ -122,12 +130,15 @@ def _cmd_restore(args: argparse.Namespace) -> int:
     """Restore a recovery bundle onto the profile surfaces named by the flags.
 
     Only the paths those flags select are written; a manifest naming any other
-    path is refused before anything is restored.
+    path is refused before anything is restored or any writer lock is acquired.
     """
     try:
         cipher = AtRestCipher.from_key_file(args.key)
-        result = restore_profile_backup(args.manifest, cipher, surfaces=_surfaces(args))
-    except ValueError as exc:
+        surfaces = _surfaces(args)
+        stores = backup_manifest_sqlite_stores(args.manifest, cipher, surfaces=surfaces)
+        with hold_hub_writer_locks(stores):
+            result = restore_profile_backup(args.manifest, cipher, surfaces=surfaces)
+    except (ValueError, HubWriterLockError) as exc:
         print(f"at-rest restore problem: {exc}")
         return 1
     print(f"restored {result.changed} file(s)")
@@ -140,18 +151,21 @@ def _cmd_migrate_sqlcipher(args: argparse.Namespace) -> int:
     Stop the hub first. Destination must not exist. Resume cursors keep their
     sequence numbers.
     """
-    from synapse_channel.core.persistence_sqlcipher import (
-        SqlCipherUnavailableError,
-        migrate_plaintext_to_sqlcipher,
-    )
+    from synapse_channel.core.persistence_sqlcipher import SqlCipherUnavailableError
 
     try:
-        result = migrate_plaintext_to_sqlcipher(
+        result = run_locked_sqlcipher_migrate(
             args.source,
             args.destination,
             key_file=args.key,
         )
-    except (ValueError, FileNotFoundError, FileExistsError, SqlCipherUnavailableError) as exc:
+    except (
+        ValueError,
+        FileNotFoundError,
+        FileExistsError,
+        SqlCipherUnavailableError,
+        HubWriterLockError,
+    ) as exc:
         print(f"sqlcipher migrate problem: {terminal_text(exc)}")
         return 1
     print(
@@ -171,11 +185,10 @@ def _cmd_rekey_sqlcipher(args: argparse.Namespace) -> int:
     from synapse_channel.core.persistence_sqlcipher import (
         SqlCipherKeyError,
         SqlCipherUnavailableError,
-        rekey_sqlcipher_family,
     )
 
     try:
-        results = rekey_sqlcipher_family(
+        results = run_locked_sqlcipher_rekey(
             args.db,
             old_key_file=args.old_key,
             new_key_file=args.new_key,
@@ -185,6 +198,7 @@ def _cmd_rekey_sqlcipher(args: argparse.Namespace) -> int:
         FileNotFoundError,
         SqlCipherUnavailableError,
         SqlCipherKeyError,
+        HubWriterLockError,
     ) as exc:
         print(f"sqlcipher rekey problem: {terminal_text(exc)}")
         return 1

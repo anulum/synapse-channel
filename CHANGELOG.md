@@ -91,6 +91,21 @@ execution evidence when carrying a release claim forward.
   longer one, or a restart during one, costs a refusal window, never a replay.
   A refusal below the floor after a step back is logged once per episode.
 
+- **Hub-lifetime OS advisory writer lock beside on-disk event stores (`hub_writer_lock.py`,
+  `advisory_lock.py`, `cli_hub_journal.py`, `cli_sqlcipher.py`, `cli_encrypt_key_profile.py`,
+  `core/at_rest.py`, `core/error_boundaries.py`).** With `--db`, a serving hub now acquires a
+  non-blocking exclusive OS advisory lock on `<resolved-db>.writer.lock` before opening the
+  journal and holds it through LIFO shutdown until the checkpoint, replay and event stores close
+  (or the OS releases it on process death). A second hub against the same `--db` fails closed
+  with exit 2 without disturbing the live hub. Offline mutators (`synapse encrypt-key migrate`,
+  `rekey`, `restore`, `migrate-sqlcipher`, `rekey-sqlcipher`, and `synapse sqlcipher migrate`,
+  `rekey`) acquire the same lock for their entire run — including full SQLCipher family rotation
+  and rollback of `<db>` plus `<db>.message-auth.db` — and refuse with exit 1 while a hub serves.
+  Confined `restore` verifies the manifest seal and profile surfaces before locking the exact
+  SQLite stores the manifest will write. Existing database parent directory modes (`0755` or
+  shared `/tmp`) are preserved while the lock file itself is created owner-only and validated
+  through its open descriptor (`HubWriterLockError`, code `hub_writer_lock`).
+
 ### Documentation
 
 - **An AEF trust key ends at an inclusive `not_after` (`docs/aef-verification.md`).**

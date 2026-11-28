@@ -30,6 +30,7 @@ from synapse_channel.core.error_boundaries import (
     http_status_for_error,
 )
 from synapse_channel.core.mcp_outbound import McpAccessError, McpConfigError, McpToolError
+from synapse_channel.hub_writer_lock import HubWriterLockError
 
 
 @pytest.mark.parametrize(
@@ -94,3 +95,7 @@ def test_boundary_helpers_use_caller_defaults_for_foreign_errors() -> None:
     foreign = RuntimeError("foreign")
     assert http_status_for_error(foreign, default=HTTPStatus.BAD_GATEWAY) == HTTPStatus.BAD_GATEWAY
     assert cli_exit_code_for_error(foreign, default=7) == 7
+
+
+def test_cli_exit_code_maps_hub_writer_lock() -> None:
+    assert cli_exit_code_for_error(HubWriterLockError("busy"), default=7) == CLI_OPERATIONAL_FAILURE

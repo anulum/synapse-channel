@@ -10,7 +10,9 @@
 from __future__ import annotations
 
 import errno
+import inspect
 import os
+import stat
 import sys
 from pathlib import Path
 
@@ -18,6 +20,11 @@ import pytest
 
 import synapse_channel.advisory_lock as advisory_lock
 from synapse_channel.advisory_lock import locked
+from synapse_channel.core.secure_path import (
+    SecurePathError,
+    assert_owner_only_dir_path,
+    assert_owner_only_file_path,
+)
 
 
 def test_two_shared_holders_overlap_on_posix_and_exclude_each_other_on_windows(
@@ -200,3 +207,132 @@ def test_windows_access_denied_while_pending_is_not_acquired(
     path = tmp_path / "nest" / "lock"
     with locked(path, blocking=False, purpose="advisory lock test", removable=True) as acquired:
         assert acquired is False
+
+
+def test_default_private_parent_is_true_and_enforces_owner_only_parent(tmp_path: Path) -> None:
+    """Omitting ``private_parent`` keeps the strict owner-only parent directory floor."""
+    parameter = inspect.signature(locked).parameters["private_parent"]
+    assert parameter.default is True
+
+    parent = tmp_path / "loose-parent"
+    parent.mkdir()
+    if os.name == "posix":
+        os.chmod(parent, 0o755)
+        assert stat.S_IMODE(parent.stat().st_mode) == 0o755
+
+    with locked(parent / "lock", blocking=False, purpose="advisory lock test") as held:
+        assert held is True
+
+    if os.name == "posix":
+        assert stat.S_IMODE(parent.stat().st_mode) == 0o700
+    else:
+        assert_owner_only_dir_path(parent, purpose="advisory lock test")
+
+
+def test_private_parent_false_preserves_parent_mode_and_excludes_second_taker(
+    tmp_path: Path,
+) -> None:
+    """``private_parent=False`` keeps a 0755 parent untouched and still locks owner-only."""
+    parent = tmp_path / "shared-parent"
+    parent.mkdir()
+    if os.name == "posix":
+        os.chmod(parent, 0o755)
+    lock_path = parent / "events.db.writer.lock"
+
+    with locked(
+        lock_path,
+        blocking=False,
+        purpose="hub event store writer lock",
+        private_parent=False,
+    ) as first:
+        assert first is True
+        with locked(
+            lock_path,
+            blocking=False,
+            purpose="hub event store writer lock",
+            private_parent=False,
+        ) as second:
+            assert second is False
+        assert_owner_only_file_path(lock_path, purpose="hub event store writer lock")
+        if os.name == "posix":
+            assert stat.S_IMODE(parent.stat().st_mode) == 0o755
+            assert stat.S_IMODE(lock_path.stat().st_mode) == 0o600
+
+    with locked(
+        lock_path,
+        blocking=False,
+        purpose="hub event store writer lock",
+        private_parent=False,
+    ) as reacquired:
+        assert reacquired is True
+
+    nested_lock = tmp_path / "fresh-parent" / "nested" / "events.db.writer.lock"
+    with locked(
+        nested_lock,
+        blocking=False,
+        purpose="hub event store writer lock",
+        private_parent=False,
+    ) as created:
+        assert created is True
+        assert_owner_only_file_path(nested_lock, purpose="hub event store writer lock")
+
+
+def test_private_parent_false_refuses_loose_foreign_symlink_and_fifo_paths(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """``private_parent=False`` refuses pre-created loose, foreign, symlink, or FIFO locks."""
+    if os.name != "posix":
+        return
+
+    loose = tmp_path / "loose.writer.lock"
+    loose.write_bytes(b"")
+    os.chmod(loose, 0o666)
+    with pytest.raises(SecurePathError, match="accessible by other users"):
+        with locked(
+            loose,
+            blocking=False,
+            purpose="hub event store writer lock",
+            private_parent=False,
+        ):
+            pass
+
+    owned = tmp_path / "foreign.writer.lock"
+    owned.write_bytes(b"")
+    os.chmod(owned, 0o600)
+    foreign_uid = owned.stat().st_uid + 1
+    monkeypatch.setattr("synapse_channel.core.secure_path.os.geteuid", lambda: foreign_uid)
+    with pytest.raises(SecurePathError, match="not owned by the effective user"):
+        with locked(
+            owned,
+            blocking=False,
+            purpose="hub event store writer lock",
+            private_parent=False,
+        ):
+            pass
+    monkeypatch.undo()
+
+    sentinel = tmp_path / "sentinel.txt"
+    sentinel.write_text("untouched", encoding="utf-8")
+    os.chmod(sentinel, 0o600)
+    symlink_lock = tmp_path / "link.writer.lock"
+    symlink_lock.symlink_to(sentinel)
+    with pytest.raises(OSError):
+        with locked(
+            symlink_lock,
+            blocking=False,
+            purpose="hub event store writer lock",
+            private_parent=False,
+        ):
+            pass
+    assert sentinel.read_text(encoding="utf-8") == "untouched"
+
+    fifo_lock = tmp_path / "fifo.writer.lock"
+    os.mkfifo(fifo_lock, 0o600)
+    with pytest.raises(SecurePathError, match="not a regular file"):
+        with locked(
+            fifo_lock,
+            blocking=False,
+            purpose="hub event store writer lock",
+            private_parent=False,
+        ):
+            pass

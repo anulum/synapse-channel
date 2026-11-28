@@ -29,6 +29,7 @@ from synapse_channel.core.persistence_sqlcipher import (
 )
 from synapse_channel.core.persistence_store_format import StoreFormatRefused
 from synapse_channel.core.receipt_signing import ReceiptSigningError, load_receipt_signing_key
+from synapse_channel.hub_writer_lock import HubWriterLockError, hold_hub_writer_lock
 
 
 def check_message_auth_coverage(ctx: HubStartup) -> None:
@@ -259,8 +260,21 @@ def open_message_replay_store(ctx: HubStartup) -> None:
         )
 
 
+def acquire_hub_writer_lock(ctx: HubStartup) -> None:
+    """Hold the exclusive hub-lifetime writer lock before opening the journal."""
+    db = ctx.args.db
+    if not db or str(db) == ":memory:":
+        return
+    try:
+        ctx.resources.enter_context(hold_hub_writer_lock(db))
+    except HubWriterLockError as exc:
+        print(f"synapse hub: {exc}", file=sys.stderr)
+        raise HubStartupRefused() from None
+
+
 def prepare_hub_journal(ctx: HubStartup) -> None:
-    """Open and authenticate the journal before startup reconciliation."""
+    """Acquire the writer lock, then open and authenticate the journal."""
+    acquire_hub_writer_lock(ctx)
     open_event_journal(ctx)
     authenticate_event_rows(ctx)
     reconcile_startup_aef(ctx)

@@ -574,6 +574,43 @@ def backup_profile(
     return write_bundle_manifest(destination, entries, cipher)
 
 
+def _sqlite_store_owner(role: str, target: Path) -> Path | None:
+    """Resolve an at-rest SQLite entry back to its owning hub event-store path."""
+    raw = str(target)
+    if role == "sqlite-event-store":
+        return target
+    if role == "sqlite-wal" and raw.endswith("-wal"):
+        return Path(raw[:-4])
+    if role == "sqlite-shm" and raw.endswith("-shm"):
+        return Path(raw[:-4])
+    return None
+
+
+def backup_manifest_sqlite_stores(
+    manifest_path: str | Path,
+    cipher: AtRestCipher,
+    *,
+    surfaces: Iterable[AtRestSurface],
+) -> tuple[Path, ...]:
+    """Return distinct SQLite event-store paths a confined restore will write.
+
+    Verifies the manifest seal with ``cipher`` and confines every entry to
+    ``surfaces`` before returning, so an unauthenticated or out-of-profile
+    manifest is refused before any writer lock is acquired or created.
+    """
+    manifest = Path(manifest_path)
+    entries = read_bundle_manifest(manifest, cipher)
+    targets = restore_targets(entries, surfaces, manifest)
+    stores: list[Path] = []
+    seen: set[Path] = set()
+    for entry, target in zip(entries, targets, strict=True):
+        candidate = _sqlite_store_owner(entry.role, target)
+        if candidate is not None and candidate not in seen:
+            seen.add(candidate)
+            stores.append(candidate)
+    return tuple(stores)
+
+
 def restore_profile_backup(
     manifest_path: str | Path,
     cipher: AtRestCipher,

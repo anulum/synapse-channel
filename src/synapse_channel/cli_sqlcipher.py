@@ -25,8 +25,82 @@ from __future__ import annotations
 
 import argparse
 import sys
+from collections.abc import Mapping
+from pathlib import Path
 
+from synapse_channel.hub_writer_lock import HubWriterLockError, hold_hub_writer_lock
 from synapse_channel.terminal_text import shell_long_option, terminal_text
+
+
+def run_locked_sqlcipher_rekey(
+    db: str | Path,
+    *,
+    old_key_file: str | Path,
+    new_key_file: str | Path,
+) -> list[Mapping[str, str]]:
+    """Rotate a SQLCipher event store and its replay store under ``<db>.writer.lock``.
+
+    Validates the target path, key files and driver availability before taking
+    ``<db>.writer.lock`` so missing inputs or an absent driver leave the target
+    directory unchanged. Holds ``<db>.writer.lock`` across the entire family
+    rotation (including any rollback of the replay store) and refuses with
+    :class:`HubWriterLockError` while a hub holds the lock.
+    """
+    from synapse_channel.core.at_rest_keys import load_key_file
+    from synapse_channel.core.persistence_sqlcipher import (
+        import_sqlcipher_module,
+        rekey_sqlcipher_family,
+    )
+
+    target = Path(db)
+    if not target.is_file():
+        raise FileNotFoundError(f"encrypted event store not found: {target}")
+    old_material = load_key_file(old_key_file)
+    new_material = load_key_file(new_key_file)
+    if old_material == new_material:
+        raise ValueError("old and new SQLCipher keys must differ")
+    import_sqlcipher_module()
+    with hold_hub_writer_lock(target):
+        return rekey_sqlcipher_family(
+            target,
+            old_key_file=old_key_file,
+            new_key_file=new_key_file,
+        )
+
+
+def run_locked_sqlcipher_migrate(
+    source: str | Path,
+    destination: str | Path,
+    *,
+    key_file: str | Path,
+) -> Mapping[str, int]:
+    """Copy a plaintext event store into SQLCipher while holding the source writer lock.
+
+    Validates source presence, destination absence, key material and driver
+    availability before taking ``<source>.writer.lock`` so pre-flight refusals
+    leave the directory untouched. Refuses with :class:`HubWriterLockError`
+    while a hub holds the source store.
+    """
+    from synapse_channel.core.at_rest_keys import load_key_file
+    from synapse_channel.core.persistence_sqlcipher import (
+        import_sqlcipher_module,
+        migrate_plaintext_to_sqlcipher,
+    )
+
+    src = Path(source)
+    dst = Path(destination)
+    if not src.is_file():
+        raise FileNotFoundError(f"plaintext event store not found: {src}")
+    if dst.exists():
+        raise FileExistsError(f"encrypted destination already exists: {dst}")
+    material = load_key_file(key_file)
+    import_sqlcipher_module()
+    with hold_hub_writer_lock(src):
+        return migrate_plaintext_to_sqlcipher(
+            src,
+            dst,
+            key=material,
+        )
 
 
 def _cmd_rekey(args: argparse.Namespace) -> int:
@@ -34,11 +108,10 @@ def _cmd_rekey(args: argparse.Namespace) -> int:
     from synapse_channel.core.persistence_sqlcipher import (
         SqlCipherKeyError,
         SqlCipherUnavailableError,
-        rekey_sqlcipher_family,
     )
 
     try:
-        results = rekey_sqlcipher_family(
+        results = run_locked_sqlcipher_rekey(
             args.db,
             old_key_file=args.old_key,
             new_key_file=args.new_key,
@@ -48,6 +121,7 @@ def _cmd_rekey(args: argparse.Namespace) -> int:
         FileNotFoundError,
         SqlCipherUnavailableError,
         SqlCipherKeyError,
+        HubWriterLockError,
     ) as exc:
         print(f"synapse sqlcipher rekey: {terminal_text(exc)}", file=sys.stderr)
         return 1
@@ -66,11 +140,10 @@ def _cmd_migrate(args: argparse.Namespace) -> int:
     from synapse_channel.core.persistence_sqlcipher import (
         SqlCipherKeyError,
         SqlCipherUnavailableError,
-        migrate_plaintext_to_sqlcipher,
     )
 
     try:
-        result = migrate_plaintext_to_sqlcipher(
+        result = run_locked_sqlcipher_migrate(
             source=args.source,
             destination=args.destination,
             key_file=args.key,
@@ -80,6 +153,7 @@ def _cmd_migrate(args: argparse.Namespace) -> int:
         FileNotFoundError,
         SqlCipherUnavailableError,
         SqlCipherKeyError,
+        HubWriterLockError,
         OSError,
     ) as exc:
         print(f"synapse sqlcipher migrate: {terminal_text(exc)}", file=sys.stderr)

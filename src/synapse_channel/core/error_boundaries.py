@@ -35,6 +35,7 @@ _HTTP_STATUS_BY_CODE: Final[dict[str, HTTPStatus]] = {
 
 _CLI_EXIT_BY_CODE: Final[dict[str, int]] = {
     "escrow_integrity": CLI_USAGE_ERROR,
+    "hub_writer_lock": CLI_OPERATIONAL_FAILURE,
     "mcp_access": CLI_ACCESS_DENIED,
     "mcp_config": CLI_USAGE_ERROR,
     "mcp_tool": CLI_OPERATIONAL_FAILURE,

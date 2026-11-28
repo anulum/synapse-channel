@@ -1995,6 +1995,26 @@ Takeover and identity-conflict paths are logged for auditability without message
 payloads: accepted takeovers, cooldown refusals, name conflicts, and name-switch
 denials include the sender name, remote host, and close reason.
 
+With `--db`, the hub acquires an exclusive OS advisory writer lock beside the
+resolved database path (`DB.writer.lock`) before opening the journal and holds
+it for its entire serving lifetime until the journal and checkpoint stores are
+closed (or the OS releases it automatically on process death). A second hub
+started against the same `--db` fails closed with exit `2` without disturbing
+the running hub or its files. Offline at-rest lifecycle commands that write or
+rotate a hub event store (`synapse encrypt-key migrate`, `rekey`, `restore`,
+`migrate-sqlcipher`, `rekey-sqlcipher`, and `synapse sqlcipher migrate`,
+`rekey`) acquire the same `DB.writer.lock` non-blocking for their whole run
+(including full SQLCipher family rotation and rollback) and refuse with exit `1`
+while a hub holds it. Confined `restore` verifies the manifest seal and profile
+surfaces before acquiring locks on the exact SQLite stores the manifest will
+write. Because `DB.writer.lock` covers the hub's SQLite event store only, stop
+any separate live relay, A2A bridge, or cursor-writing processes before running
+`encrypt-key migrate`, `rekey`, or `restore` over their files. The lock file is
+created owner-only and validated through its open descriptor (refusing symlinks,
+non-regular files, foreign owners, or group/other permissions), while leaving an
+existing database parent directory's permissions unchanged. In-memory
+(`:memory:`) hubs and non-hub `EventStore` utilities do not take this lock.
+
 With `--db`, the hub verifies the durable log against its anti-rollback
 checkpoint store (`DB.checkpoint.db`) before serving, then anchors the current
 state as the newest checkpoint link. A truncated tail or a rewritten event
