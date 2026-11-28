@@ -9,6 +9,8 @@
 import type { JSX } from "react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
+import { useCockpitI18n } from "../context/CockpitI18n";
+import type { MessageKey } from "../lib/i18n";
 import {
   declareOperatorTask,
   parseDependencyIds,
@@ -24,18 +26,28 @@ interface OperatorTaskFormProps {
   readonly onBack: () => void;
 }
 
-function resultLine(result: OperatorTaskResult): string {
+type Translator = (
+  key: MessageKey,
+  values?: Readonly<Record<string, string | number>>,
+) => string;
+
+function resultLine(result: OperatorTaskResult, t: Translator): string {
   if (result.kind === "accepted") {
-    return result.detail === "" ? `accepted — ${result.status}` : `accepted — ${result.detail}`;
+    return t("operatorTask.result.accepted", {
+      detail: result.detail === "" ? result.status : result.detail,
+    });
   }
-  if (result.kind === "denied") return `denied: ${result.detail}`;
-  if (result.kind === "rejected") return `rejected: ${result.detail}`;
-  if (result.kind === "unreachable") return `unreachable: ${result.detail}`;
-  if (result.kind === "not-armed") return "operator write-path not armed (--operator)";
-  if (result.kind === "unauthorised") return "dashboard bearer refused; unlock again";
-  if (result.kind === "rate-limited") return `rate limited: ${result.detail}`;
+  if (result.kind === "denied") return t("operatorTask.result.denied", { detail: result.detail });
+  if (result.kind === "rejected")
+    return t("operatorTask.result.rejected", { detail: result.detail });
+  if (result.kind === "unreachable")
+    return t("operatorTask.result.unreachable", { detail: result.detail });
+  if (result.kind === "not-armed") return t("operatorTask.result.notArmed");
+  if (result.kind === "unauthorised") return t("operatorTask.result.unauthorised");
+  if (result.kind === "rate-limited")
+    return t("operatorTask.result.rateLimited", { detail: result.detail });
   if (result.kind === "invalid") return result.message;
-  return `failed: ${result.message}`;
+  return t("operatorTask.result.failed", { message: result.message });
 }
 
 /** Focused form for one hub-governed task declaration or update. */
@@ -44,6 +56,7 @@ export function OperatorTaskForm({
   taskIds,
   onBack,
 }: OperatorTaskFormProps): JSX.Element {
+  const { t } = useCockpitI18n();
   const [taskId, setTaskId] = useState("");
   const [title, setTitle] = useState("");
   const [dependencies, setDependencies] = useState("");
@@ -72,18 +85,16 @@ export function OperatorTaskForm({
             ...(note.trim() === "" ? {} : { note }),
           });
     void request.then((result) => {
-      setOutcome(resultLine(result));
+      setOutcome(resultLine(result, t));
       setPending(false);
     });
   };
 
-  const heading = mode === "declare" ? "declare task" : "update task";
+  const heading = t(mode === "declare" ? "operatorTask.declare" : "operatorTask.update");
   return (
-    <form className="palette__compose" aria-label={`Operator ${heading}`} onSubmit={submit}>
-      <span className="palette__compose-head">
-        operator {heading} — the hub validates, authorises, and records the action
-      </span>
-      <label htmlFor="operator-task-id">Task id</label>
+    <form className="palette__compose" aria-label={t("operatorTask.aria", { heading })} onSubmit={submit}>
+      <span className="palette__compose-head">{t("operatorTask.head", { heading })}</span>
+      <label htmlFor="operator-task-id">{t("operatorTask.taskId")}</label>
       <input
         ref={idRef}
         id="operator-task-id"
@@ -105,7 +116,7 @@ export function OperatorTaskForm({
       )}
       {mode === "declare" ? (
         <>
-          <label htmlFor="operator-task-title">Task title</label>
+          <label htmlFor="operator-task-title">{t("operatorTask.title")}</label>
           <input
             id="operator-task-title"
             className="palette__input"
@@ -115,7 +126,7 @@ export function OperatorTaskForm({
               setOutcome(null);
             }}
           />
-          <label htmlFor="operator-task-dependencies">Dependencies (comma separated)</label>
+          <label htmlFor="operator-task-dependencies">{t("operatorTask.dependencies")}</label>
           <input
             id="operator-task-dependencies"
             className="palette__input"
@@ -128,7 +139,7 @@ export function OperatorTaskForm({
         </>
       ) : (
         <>
-          <label htmlFor="operator-task-status">Task status (optional)</label>
+          <label htmlFor="operator-task-status">{t("operatorTask.status")}</label>
           <input
             id="operator-task-status"
             className="palette__input"
@@ -144,7 +155,7 @@ export function OperatorTaskForm({
               <option key={value} value={value} />
             ))}
           </datalist>
-          <label htmlFor="operator-task-note">Progress note (optional)</label>
+          <label htmlFor="operator-task-note">{t("operatorTask.note")}</label>
           <input
             id="operator-task-note"
             className="palette__input"
@@ -158,10 +169,10 @@ export function OperatorTaskForm({
       )}
       <div className="palette__compose-row">
         <button type="submit" className="log-controls__toggle" disabled={pending}>
-          {pending ? "submitting…" : heading}
+          {pending ? t("operatorTask.submitting") : heading}
         </button>
         <button type="button" className="panel__clear" onClick={onBack}>
-          back
+          {t("palette.back")}
         </button>
         {outcome !== null && (
           <span className="palette__outcome" role="status">

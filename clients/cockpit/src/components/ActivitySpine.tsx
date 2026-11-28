@@ -8,7 +8,9 @@
 
 import type { JSX } from "react";
 
+import { useCockpitI18n } from "../context/CockpitI18n";
 import { useActivitySpine } from "../hooks/useActivitySpine";
+import { formatCockpitTime, type CockpitLocale } from "../lib/i18n";
 import { LANES } from "../lib/events";
 import type { TimeWindow } from "../lib/brush";
 import type { CockpitSelection } from "../lib/workspace";
@@ -27,17 +29,13 @@ interface SpineProps {
   readonly workspaceSelection?: CockpitSelection | null | undefined;
 }
 
-function timeOf(ts: number): string {
-  return new Date(ts * 1000).toLocaleTimeString([], {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: false,
-  });
+function timeOf(ts: number, locale: CockpitLocale): string {
+  return formatCockpitTime(ts, locale);
 }
 
 /** The DOM peer for the canvas instrument; rendering and input live elsewhere. */
 export function ActivitySpine(props: SpineProps): JSX.Element {
+  const { locale } = useCockpitI18n();
   const { canvasRef, canvas, hover } = useActivitySpine(props);
   return (
     <section className="spine" aria-label="Fleet activity spine">
@@ -69,7 +67,7 @@ export function ActivitySpine(props: SpineProps): JSX.Element {
           role="status"
         >
           <span className="spine__tooltip-meta">
-            {timeOf(hover.event.ts)} · {hover.event.kind}
+            {timeOf(hover.event.ts, locale)} · {hover.event.kind}
             {hover.event.actor !== "" && ` · ${hover.event.actor}`}
           </span>
           <span className="spine__tooltip-label">{hover.event.label}</span>

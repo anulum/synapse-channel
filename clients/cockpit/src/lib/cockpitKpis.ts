@@ -7,6 +7,7 @@
 // SYNAPSE_CHANNEL — headline cockpit metrics and visible freshness stamp
 
 import type { Kpi } from "../components/Hud";
+import { formatCockpitTimeMs, type CockpitLocale } from "./i18n";
 import type { SnapshotState } from "./snapshot";
 import type { CockpitEvent } from "../types";
 
@@ -71,13 +72,8 @@ export function headlineKpis(
   ];
 }
 
-/** Format one browser-local freshness timestamp without implying a time zone. */
-export function cockpitStamp(ms: number | null): string {
+/** Format one browser-local freshness timestamp in the active cockpit locale. */
+export function cockpitStamp(ms: number | null, locale: CockpitLocale = "en"): string {
   if (ms === null) return "—";
-  return new Date(ms).toLocaleTimeString([], {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: false,
-  });
+  return formatCockpitTimeMs(ms, locale);
 }

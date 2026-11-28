@@ -19,16 +19,13 @@ import { identityMatchesSelection, subjectMatchesSelection } from "../lib/select
 import { Ident } from "./Ident";
 import type { CockpitSelection } from "../lib/workspace";
 import type { RiskView } from "../types";
+import { useCockpitI18n } from "../context/CockpitI18n";
+import { formatCockpitTime, type CockpitLocale } from "../lib/i18n";
 import { ScopeTag } from "./ScopeTag";
 
-function deadLetterTime(ts: number | null): string {
+function deadLetterTime(ts: number | null, locale: CockpitLocale): string {
   if (ts === null) return "—";
-  return new Date(ts * 1000).toLocaleTimeString([], {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: false,
-  });
+  return formatCockpitTime(ts, locale);
 }
 
 /** Glyph per level — redundant with colour, never colour alone. */
@@ -70,6 +67,7 @@ function RiskRailView({
   approvals = [],
   selection = null,
 }: RiskRailProps): JSX.Element {
+  const { locale } = useCockpitI18n();
   const signals = risk === null ? [] : orderSignals(risk.signals);
   const safeWork = risk?.safe_next_work ?? [];
   const safeShown = safeWork.slice(0, SAFE_WORK_SHOWN);
@@ -144,7 +142,7 @@ function RiskRailView({
                       <Ident value={letter.target} />
                     </span>
                     <span className="risk-row__detail">
-                      {`last from ${letter.lastSender === "" ? "—" : letter.lastSender} at ${deadLetterTime(letter.lastTs)}`}
+                      {`last from ${letter.lastSender === "" ? "—" : letter.lastSender} at ${deadLetterTime(letter.lastTs, locale)}`}
                     </span>
                   </span>
                 </li>

@@ -10,6 +10,8 @@ import type { JSX } from "react";
 import { memo } from "react";
 
 import { orderOwners, type ReliabilityFinding, type ReliabilityState } from "../lib/reliability";
+import { useCockpitI18n } from "../context/CockpitI18n";
+import { formatCockpitTime, type CockpitLocale } from "../lib/i18n";
 import { ScopeTag } from "./ScopeTag";
 
 /** Glyph per finding kind — redundant with colour, never colour alone. */
@@ -23,14 +25,9 @@ const KIND_GLYPH: Record<string, string> = {
 /** How many findings show before the tail collapses into a count. */
 const FINDINGS_SHOWN = 40;
 
-function timeOf(ts: number | null): string {
+function timeOf(ts: number | null, locale: CockpitLocale): string {
   if (ts === null) return "—";
-  return new Date(ts * 1000).toLocaleTimeString([], {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: false,
-  });
+  return formatCockpitTime(ts, locale);
 }
 
 function findingClass(kind: string): string {
@@ -45,6 +42,7 @@ interface FindingRowProps {
 }
 
 function FindingRow({ finding }: FindingRowProps): JSX.Element {
+  const { locale } = useCockpitI18n();
   return (
     <li className={findingClass(finding.kind)} title={JSON.stringify(finding.evidence)}>
       <span className="evidence-row__glyph" aria-hidden="true">
@@ -53,7 +51,7 @@ function FindingRow({ finding }: FindingRowProps): JSX.Element {
       <span className="evidence-row__body">
         <span className="evidence-row__meta">
           <span className="evidence-row__seq">seq {finding.seq}</span>
-          <span className="evidence-row__time">{timeOf(finding.ts)}</span>
+          <span className="evidence-row__time">{timeOf(finding.ts, locale)}</span>
           <span className="evidence-row__kind">{finding.kind}</span>
         </span>
         <span className="evidence-row__detail">{finding.detail}</span>

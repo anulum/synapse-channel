@@ -11,17 +11,14 @@ import { memo } from "react";
 
 import type { FindingRow, FindingsState } from "../lib/findings";
 import { Ident } from "./Ident";
+import { useCockpitI18n } from "../context/CockpitI18n";
+import { formatCockpitTime, type CockpitLocale } from "../lib/i18n";
 import { ScopeTag } from "./ScopeTag";
 
 /** Wall-clock HH:MM:SS for a finding's recorded time, or a dash without one. */
-function timeOf(row: FindingRow): string {
+function timeOf(row: FindingRow, locale: CockpitLocale): string {
   if (row.ts === null) return "—";
-  return new Date(row.ts * 1000).toLocaleTimeString([], {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: false,
-  });
+  return formatCockpitTime(row.ts, locale);
 }
 
 /** The only freshness that says the producer re-checked the reference at its source. */
@@ -54,6 +51,7 @@ function placeholderOf(state: FindingsState): string | null {
 }
 
 function FindingsStreamView({ state }: FindingsStreamProps): JSX.Element {
+  const { locale } = useCockpitI18n();
   const rows = state.data?.findings ?? [];
   const total = state.data?.total ?? rows.length;
   const placeholder = placeholderOf(state);
@@ -77,7 +75,7 @@ function FindingsStreamView({ state }: FindingsStreamProps): JSX.Element {
             {rows.map((row) => (
               <li key={row.seq} className="finding-row">
                 <span className="finding-row__meta">
-                  <span className="finding-row__time">{timeOf(row)}</span>
+                  <span className="finding-row__time">{timeOf(row, locale)}</span>
                   {row.actor === "" ? (
                     <span className="finding-row__author">—</span>
                   ) : (

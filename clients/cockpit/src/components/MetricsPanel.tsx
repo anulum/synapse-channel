@@ -11,6 +11,8 @@ import { memo } from "react";
 
 import { orderKindCounts, type MetricsState, type MetricsWindow } from "../lib/metrics";
 import type { SessionsState } from "../lib/sessions";
+import { useCockpitI18n } from "../context/CockpitI18n";
+import { formatCockpitShortDateTime, type CockpitLocale } from "../lib/i18n";
 import { ScopeTag } from "./ScopeTag";
 
 /** Kind → semantic colour class, matching the spine's palette discipline. */
@@ -21,15 +23,9 @@ function kindClass(kind: string): string {
   return "metrics-bar__fill--dim";
 }
 
-function stampOf(ts: number | null): string {
+function stampOf(ts: number | null, locale: CockpitLocale): string {
   if (ts === null) return "—";
-  return new Date(ts * 1000).toLocaleString([], {
-    day: "2-digit",
-    month: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  });
+  return formatCockpitShortDateTime(ts, locale);
 }
 
 interface KindBarsProps {
@@ -82,6 +78,7 @@ interface MetricsPanelProps {
 }
 
 function MetricsPanelView({ state, sessions }: MetricsPanelProps): JSX.Element {
+  const { locale } = useCockpitI18n();
   const metrics = state.data;
 
   return (
@@ -111,7 +108,7 @@ function MetricsPanelView({ state, sessions }: MetricsPanelProps): JSX.Element {
                 {`${metrics.log.totalEvents} events · seq ${metrics.log.maxSeq}`}
               </span>
               <span className="metrics-coverage__item">
-                {`${stampOf(metrics.log.firstTs)} → ${stampOf(metrics.log.lastTs)}`}
+                {`${stampOf(metrics.log.firstTs, locale)} → ${stampOf(metrics.log.lastTs, locale)}`}
               </span>
             </div>
             {Object.entries(metrics.windows).map(([name, window]) => (

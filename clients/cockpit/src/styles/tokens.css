@@ -19,7 +19,7 @@
   --line-soft: #202832;
   --ink: #e6e1d6;
   --ink-dim: #9ba3ae;
-  --ink-faint: #5c6672;
+  --ink-faint: #88929f; /* >= 5.02:1 on --panel-2, 5.54:1 on --panel, 6.00:1 on --bg (WCAG AA) */
   --accent: #e0a93b; /* the live master-clock edge; amber = instrument, not SaaS */
   --signal: #4aa8ff;
   --sev-ok: #3fb77e;
@@ -52,12 +52,12 @@
   --font-display: "Space Grotesk", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
-  --fs-micro: 10px;
-  --fs-tiny: 11px;
-  --fs-small: 12px;
-  --fs-body: 13px;
-  --fs-head: 15px;
-  --fs-display: 19px;
+  --fs-micro: 0.625rem;
+  --fs-tiny: 0.6875rem;
+  --fs-small: 0.75rem;
+  --fs-body: 0.8125rem;
+  --fs-head: 0.9375rem;
+  --fs-display: 1.1875rem;
 
   /* Rhythm — a tight instrument grid. */
   --sp-1: 4px;
@@ -91,7 +91,7 @@
   --line-soft: #dbd5c7;
   --ink: #23282f;
   --ink-dim: #565e69;
-  --ink-faint: #83898f;
+  --ink-faint: #596069; /* >= 4.87:1 on --panel-2, 5.74:1 on --panel, 5.30:1 on --bg (WCAG AA) */
   --accent: #8a6410;
   --signal: #135ba3;
   --sev-ok: #1a7a4d;
@@ -114,5 +114,28 @@
     --t-feedback: 0ms;
     --t-value: 0ms;
     --t-pulse: 0ms;
+  }
+}
+
+/* Honour Windows High Contrast / CSS Forced Colors without losing structure or focus cues. */
+@media (forced-colors: active) {
+  :root,
+  :root[data-theme="light"] {
+    --bg: Canvas;
+    --panel: Canvas;
+    --panel-2: Canvas;
+    --line: ButtonBorder;
+    --line-soft: ButtonBorder;
+    --ink: CanvasText;
+    --ink-dim: CanvasText;
+    --ink-faint: GrayText;
+    --accent: Highlight;
+    --signal: LinkText;
+    --sev-ok: ButtonText;
+    --sev-ok-text: ButtonText;
+    --sev-warn: Highlight;
+    --sev-warn-text: CanvasText;
+    --sev-crit: Highlight;
+    --sev-crit-text: CanvasText;
   }
 }

@@ -15,6 +15,8 @@ import {
   type CausalityTrace,
   type TraceResult,
 } from "../lib/causality";
+import { useCockpitI18n } from "../context/CockpitI18n";
+import { formatCockpitTime, type CockpitLocale } from "../lib/i18n";
 import { ScopeTag } from "./ScopeTag";
 
 /** A subject pushed in from another panel; the nonce re-fires equal subjects. */
@@ -23,14 +25,9 @@ export interface CausalityPrefill {
   readonly nonce: number;
 }
 
-function timeOf(ts: number | null): string {
+function timeOf(ts: number | null, locale: CockpitLocale): string {
   if (ts === null) return "—";
-  return new Date(ts * 1000).toLocaleTimeString([], {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: false,
-  });
+  return formatCockpitTime(ts, locale);
 }
 
 interface NodeLineProps {
@@ -38,10 +35,11 @@ interface NodeLineProps {
 }
 
 function NodeLine({ node }: NodeLineProps): JSX.Element {
+  const { locale } = useCockpitI18n();
   return (
     <span className="causality-node">
       <span className="causality-node__seq">seq {node.seq}</span>
-      <span className="causality-node__time">{timeOf(node.ts)}</span>
+      <span className="causality-node__time">{timeOf(node.ts, locale)}</span>
       <span className="causality-node__kind">{node.kind}</span>
       <span className="causality-node__who" title={`${node.owner} ${node.taskId}`}>
         {node.owner === "" ? "—" : node.owner}

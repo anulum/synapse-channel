@@ -11,6 +11,8 @@ import { useMemo } from "react";
 import { diffReplayStates } from "../lib/replayDiff";
 import type { FleetStateAt } from "../lib/stateAt";
 import type { ReplayState } from "../lib/workspace";
+import { useCockpitI18n } from "../context/CockpitI18n";
+import { formatCockpitShortDateTime, type CockpitLocale } from "../lib/i18n";
 import type { CockpitEvent } from "../types";
 import { ScopeTag } from "./ScopeTag";
 import { TimeTravelBar } from "./TimeTravelBar";
@@ -32,23 +34,16 @@ interface ReplayWorkbenchProps {
   readonly onSelectTask: (taskId: string) => void;
 }
 
-function stampOf(state: FleetStateAt): string {
+function stampOf(state: FleetStateAt, locale: CockpitLocale): string {
   if (state.asOfTs === 0) return "timestamp unavailable";
-  return new Date(state.asOfTs * 1000).toLocaleString([], {
-    day: "2-digit",
-    month: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: false,
-  });
+  return formatCockpitShortDateTime(state.asOfTs, locale, true);
 }
 
-function slotLabel(name: "A" | "B", slot: ReplaySlot | null): string {
+function slotLabel(name: "A" | "B", slot: ReplaySlot | null, locale: CockpitLocale): string {
   if (slot === null) return `${name} not selected`;
   if (slot.note !== null) return `${name} unavailable: ${slot.note}`;
   if (slot.state === null) return `${name} seq ${slot.seq} reconstructing`;
-  return `${name} seq ${slot.state.asOfSeq} · ${stampOf(slot.state)}`;
+  return `${name} seq ${slot.state.asOfSeq} · ${stampOf(slot.state, locale)}`;
 }
 
 function maximumSequence(
@@ -81,6 +76,7 @@ export function ReplayWorkbench({
   onSelectEvent,
   onSelectTask,
 }: ReplayWorkbenchProps): JSX.Element {
+  const { locale } = useCockpitI18n();
   const maximum = maximumSequence(replay, slotA, slotB, events);
   const diff = useMemo(
     () =>
@@ -109,8 +105,8 @@ export function ReplayWorkbench({
   const modeLabel = replay.mode === "live"
     ? "LIVE · claims, board and roster use the current snapshot"
     : replay.mode === "history"
-      ? `HISTORY · ${slotLabel("B", slotB)} · claims and board reconstruct B; roster stays live`
-      : `COMPARE · ${slotLabel("A", slotA)} → ${slotLabel("B", slotB)} · boards show B; roster stays live`;
+      ? `HISTORY · ${slotLabel("B", slotB, locale)} · claims and board reconstruct B; roster stays live`
+      : `COMPARE · ${slotLabel("A", slotA, locale)} → ${slotLabel("B", slotB, locale)} · boards show B; roster stays live`;
 
   return (
     <section className={`replay replay--${replay.mode}`} aria-label="Fleet replay workbench">

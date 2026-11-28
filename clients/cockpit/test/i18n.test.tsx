@@ -11,15 +11,26 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { AttentionQueue } from "../src/components/AttentionQueue";
+import { Palette } from "../src/components/Palette";
+import { RoleBadge } from "../src/components/RoleBadge";
+import { SelectionBar } from "../src/components/SelectionBar";
+import { ToastStack } from "../src/components/ToastStack";
 import { CockpitI18nProvider, useCockpitI18n } from "../src/context/CockpitI18n";
+import { UNAVAILABLE_DASHBOARD_ACCESS } from "../src/lib/access";
 import {
   CATALOGUES,
   formatCatalogueMessage,
+  formatCockpitDateTime,
+  formatCockpitTime,
   formatMessage,
+  formatPlural,
   LOCALE_PREFERENCE_KEY,
+  PLURAL_CATALOGUES,
   resolveLocale,
   searchWithLocale,
   type MessageKey,
+  type PluralKey,
 } from "../src/lib/i18n";
 
 afterEach(() => {
@@ -117,5 +128,67 @@ describe("cockpit localisation", () => {
     history.pushState(null, "", "/cockpit/?lang=sk");
     window.dispatchEvent(new PopStateEvent("popstate"));
     expect(await screen.findByText("Živý transport: gap detected")).toBeTruthy();
+  });
+
+  it("selects CLDR Slovak one/few/other plurals and keeps all plural catalogues in parity", () => {
+    const enKeys = Object.keys(PLURAL_CATALOGUES.en).sort() as PluralKey[];
+    for (const locale of ["sk", "de", "es", "fr"] as const) {
+      expect(Object.keys(PLURAL_CATALOGUES[locale]).sort()).toEqual(enKeys);
+    }
+    expect(formatPlural("sk", "fleet.summary.identities", 0)).toBe("0 identít");
+    expect(formatPlural("sk", "fleet.summary.identities", 1)).toBe("1 identita");
+    expect(formatPlural("sk", "fleet.summary.identities", 2)).toBe("2 identity");
+    expect(formatPlural("sk", "fleet.summary.identities", 4)).toBe("4 identity");
+    expect(formatPlural("sk", "fleet.summary.identities", 5)).toBe("5 identít");
+    expect(formatPlural("sk", "fleet.summary.messages", 1)).toBe("1 správa");
+    expect(formatPlural("sk", "fleet.summary.messages", 3)).toBe("3 správy");
+    expect(formatPlural("sk", "fleet.summary.messages", 7)).toBe("7 správ");
+    expect(formatPlural("sk", "fleet.summary.troubledLinks", 1)).toBe("1 problematické spojenie");
+    expect(formatPlural("sk", "fleet.summary.troubledLinks", 2)).toBe("2 problematické spojenia");
+    expect(formatPlural("sk", "fleet.summary.troubledLinks", 5)).toBe("5 problematických spojení");
+    expect(formatPlural("en", "fleet.summary.identities", 1)).toBe("1 identity");
+    expect(formatPlural("en", "fleet.summary.identities", 2)).toBe("2 identities");
+    expect(formatPlural("de", "fleet.summary.messages", 1)).toBe("1 Nachricht");
+    expect(formatPlural("de", "fleet.summary.messages", 2)).toBe("2 Nachrichten");
+    expect(formatMessage("sk", "guide.panel.attention.body")).not.toContain("missing waiters");
+    expect(formatMessage("sk", "guide.panel.attention.body")).not.toContain("health score");
+    expect(formatCockpitTime(1_700_000_000, "sk")).toMatch(/\d{2}:\d{2}:\d{2}/u);
+    expect(formatCockpitDateTime(1_700_000_000, "sk")).toBeTruthy();
+  });
+
+  it("localises primary shell, command, alert, and attention components under ?lang=sk", () => {
+    history.replaceState(null, "", "/cockpit/?lang=sk");
+    render(
+      <CockpitI18nProvider>
+        <RoleBadge access={UNAVAILABLE_DASHBOARD_ACCESS} onChangeAccess={() => {}} />
+        <SelectionBar
+          selection={{ kind: "task", id: "T-1" }}
+          focus="alpha"
+          window={null}
+          onClearSelection={() => {}}
+          onClearFocus={() => {}}
+          onClearWindow={() => {}}
+        />
+        <AttentionQueue items={[]} connected />
+        <Palette open commands={[]} onClose={() => {}} onRun={() => {}} />
+        <ToastStack
+          toasts={[
+            { id: "t1", severity: "ok", text: "1" },
+            { id: "t2", severity: "ok", text: "2" },
+            { id: "t3", severity: "ok", text: "3" },
+            { id: "t4", severity: "ok", text: "4" },
+            { id: "t5", severity: "ok", text: "5" },
+          ]}
+          onDismiss={() => {}}
+        />
+      </CockpitI18nProvider>,
+    );
+    expect(screen.getByText("prístup nedostupný")).toBeTruthy();
+    expect(screen.getByText("aktívny kontext")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "zrušiť všetko" })).toBeTruthy();
+    expect(screen.getByText("Front pozornosti")).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Paleta príkazov" })).toBeTruthy();
+    expect(screen.getByText("žiadny zodpovedajúci príkaz")).toBeTruthy();
+    expect(screen.getByText("+1 ďalších")).toBeTruthy();
   });
 });

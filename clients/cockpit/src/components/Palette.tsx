@@ -6,9 +6,12 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SYNAPSE_CHANNEL — the command palette: the whole cockpit from the keyboard
 
-import type { JSX } from "react";
+import type { JSX, RefObject } from "react";
 import { useEffect, useRef, useState } from "react";
 
+import { useCockpitI18n } from "../context/CockpitI18n";
+import { useDialogFocusTrap } from "../hooks/useDialogFocusTrap";
+import type { MessageKey } from "../lib/i18n";
 import { OperatorTaskForm, type OperatorTaskMode } from "./OperatorTaskForm";
 import {
   matchCommands,
@@ -17,19 +20,23 @@ import {
   type OperatorSendResult,
 } from "../lib/palette";
 
-function sendResultLine(result: OperatorSendResult): string {
+type Translator = (
+  key: MessageKey,
+  values?: Readonly<Record<string, string | number>>,
+) => string;
+
+function sendResultLine(result: OperatorSendResult, t: Translator): string {
   if (result.kind === "sent")
     return result.detail === ""
-      ? "sent — the hub authorised and recorded it"
-      : `sent — ${result.detail}`;
+      ? t("palette.result.sent")
+      : t("palette.result.sentDetail", { detail: result.detail });
   if (result.kind === "undelivered")
     return result.detail === ""
-      ? "relayed, not delivered — no online recipient matched"
-      : `relayed, not delivered — ${result.detail}`;
-  if (result.kind === "not-armed")
-    return "operator write-path not armed on this dashboard (--operator)";
-  if (result.kind === "refused") return `refused: ${result.reason}`;
-  return `failed: ${result.message}`;
+      ? t("palette.result.undelivered")
+      : t("palette.result.undeliveredDetail", { detail: result.detail });
+  if (result.kind === "not-armed") return t("palette.result.notArmed");
+  if (result.kind === "refused") return t("palette.result.refused", { reason: result.reason });
+  return t("palette.result.failed", { message: result.message });
 }
 
 interface PaletteProps {
@@ -40,6 +47,8 @@ interface PaletteProps {
   readonly onRun: (command: Command) => void;
   /** Opens the governed message form with one exact recipient prefilled. */
   readonly compose?: { readonly to: string; readonly nonce: number } | null;
+  /** Fallback element to restore focus to when closing if opener disconnected. */
+  readonly returnFocusRef?: RefObject<HTMLElement | null>;
 }
 
 /**
@@ -53,7 +62,9 @@ export function Palette({
   onClose,
   onRun,
   compose = null,
+  returnFocusRef,
 }: PaletteProps): JSX.Element | null {
+  const { t } = useCockpitI18n();
   const [query, setQuery] = useState("");
   const [cursor, setCursor] = useState(0);
   const [composing, setComposing] = useState<"message" | OperatorTaskMode | null>(null);
@@ -61,6 +72,9 @@ export function Palette({
   const [text, setText] = useState("");
   const [outcome, setOutcome] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+
+  useDialogFocusTrap(open, dialogRef, returnFocusRef);
 
   useEffect(() => {
     if (open) {
@@ -113,16 +127,19 @@ export function Palette({
     .map((command) => command.subject);
 
   const submitSend = (): void => {
-    setOutcome("relaying…");
-    void sendOperatorMessage(to, text).then((result) => setOutcome(sendResultLine(result)));
+    setOutcome(t("palette.relaying"));
+    void sendOperatorMessage(to, text).then((result) => setOutcome(sendResultLine(result, t)));
   };
 
   return (
     <div className="drawer-veil" onClick={onClose}>
       <div
+        ref={dialogRef}
         className="palette"
         role="dialog"
-        aria-label="Command palette"
+        aria-modal="true"
+        aria-label={t("palette.aria")}
+        tabIndex={-1}
         onClick={(click) => click.stopPropagation()}
       >
         {composing === null ? (
@@ -131,8 +148,8 @@ export function Palette({
               ref={inputRef}
               className="palette__input"
               value={query}
-              placeholder="type a command, an agent, or a task…"
-              aria-label="Search commands"
+              placeholder={t("palette.searchPlaceholder")}
+              aria-label={t("palette.searchLabel")}
               onChange={(change) => {
                 setQuery(change.target.value);
                 setCursor(0);
@@ -151,7 +168,7 @@ export function Palette({
               }}
             />
             <ul className="palette__list" role="listbox">
-              {matches.length === 0 && <li className="palette__empty">no command matches</li>}
+              {matches.length === 0 && <li className="palette__empty">{t("palette.empty")}</li>}
               {matches.map((command, index) => (
                 <li key={command.id}>
                   <button
@@ -172,21 +189,19 @@ export function Palette({
           </>
         ) : composing === "message" ? (
           <div className="palette__compose">
-            <span className="palette__compose-head">
-              operator message — relayed by the dashboard, authorised and audited by the hub
-            </span>
+            <span className="palette__compose-head">{t("palette.composeHead")}</span>
             <input
               className="palette__input"
               value={to}
-              placeholder="to (identity, e.g. PROJECT/agent)"
-              aria-label="Message recipient"
+              placeholder={t("palette.recipientPlaceholder")}
+              aria-label={t("palette.recipientLabel")}
               onChange={(change) => setTo(change.target.value)}
             />
             <input
               className="palette__input"
               value={text}
-              placeholder="text"
-              aria-label="Message text"
+              placeholder={t("palette.textPlaceholder")}
+              aria-label={t("palette.textLabel")}
               onChange={(change) => setText(change.target.value)}
               onKeyDown={(key) => {
                 if (key.key === "Enter" && to.trim() !== "" && text.trim() !== "") submitSend();
@@ -200,10 +215,10 @@ export function Palette({
                 disabled={to.trim() === "" || text.trim() === ""}
                 onClick={submitSend}
               >
-                send
+                {t("palette.send")}
               </button>
               <button type="button" className="panel__clear" onClick={() => setComposing(null)}>
-                back
+                {t("palette.back")}
               </button>
               {outcome !== null && <span className="palette__outcome">{outcome}</span>}
             </div>

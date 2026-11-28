@@ -393,14 +393,28 @@ literal evidence. For example, `accepted`, `delivered`, `undelivered`,
 `rejected`, `rate-limited`, `unreachable`, `stream`, `poll fallback`, and `gap
 detected` retain their exact spelling in Slovak, German, Spanish, and French modes.
 
-The same boundary covers the complete fleet communication workbench. Its five
-view controls, filters, graph and table descriptions, selected-entity details,
-evidence-chain explanations, and operator-response controls follow the chosen
-locale. Identity strings, project names, message bodies, sequence numbers,
-delivery and semantic-response statuses, and server-authored outcome detail are
-not translated. A locale change therefore improves navigation and explanation
+The same boundary covers the complete fleet communication workbench and the
+primary shell surfaces (command palette, operator task forms, toast alerts,
+active selection bar, role badge, panel error fallbacks, and attention queue).
+Counted fleet summaries select grammatical forms with native
+`Intl.PluralRules` (including Slovak one/few/other forms), and timestamps format
+under the active cockpit locale rather than the ambient browser locale. Identity
+strings, project names, message bodies, sequence numbers, delivery and
+semantic-response statuses, and server-authored outcome detail are not
+translated. A locale change therefore improves navigation and explanation
 without rewriting the evidence being inspected or the values sent back to the
 hub.
+
+Keyboard and WCAG 2.2 AA accessibility features are built into the shell: a
+focusable skip link jumps directly to `#cockpit-main`; the command palette
+dialog declares `aria-modal="true"`, traps `Tab` / `Shift+Tab` inside the modal,
+and restores focus on close; critical transition toasts sort ahead of warnings
+and info, announce assertively through `role="alert"`, and stay sticky until
+explicitly dismissed (while warning and ok toasts auto-dismiss after 8 s in a
+polite `role="status"` region); all text and severity-text tokens maintain at
+least `4.5:1` contrast across every surface in both dark and light themes; type
+sizes scale in `rem`; and `@media (forced-colors: active)` maps palette tokens
+to CSS system colours.
 
 ## Prepare a local setup without browser-side mutation
 

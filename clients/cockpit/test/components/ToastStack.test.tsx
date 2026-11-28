@@ -38,6 +38,9 @@ describe("ToastStack", () => {
         onDismiss={onDismiss}
       />,
     );
+    const alertRegion = screen.getByRole("alert");
+    expect(alertRegion.getAttribute("aria-live")).toBe("assertive");
+    expect(alertRegion.textContent).toContain("epoch drifted");
     const region = screen.getByRole("status");
     expect(region.getAttribute("aria-live")).toBe("polite");
     expect(screen.getByText("epoch drifted").textContent).toContain("●");
@@ -45,6 +48,25 @@ describe("ToastStack", () => {
     expect(screen.getByText("task t-2 done").textContent).toContain("✓");
     await userEvent.click(screen.getByText("task t-1 blocked"));
     expect(onDismiss).toHaveBeenCalledWith("b");
+  });
+
+  it("prioritises critical alerts ahead of lower-severity toasts across the 4-toast cap", () => {
+    render(
+      <ToastStack
+        toasts={[
+          toast("o1", "ok", "ok one"),
+          toast("o2", "ok", "ok two"),
+          toast("o3", "ok", "ok three"),
+          toast("o4", "ok", "ok four"),
+          toast("c1", "crit", "critical alert"),
+        ]}
+        onDismiss={() => {}}
+      />,
+    );
+    const alertRegion = screen.getByRole("alert");
+    expect(alertRegion.textContent).toContain("critical alert");
+    expect(screen.getAllByRole("button")).toHaveLength(4);
+    expect(screen.getByText("+1 more")).toBeTruthy();
   });
 
   it("caps at four shown and states the queue honestly", () => {

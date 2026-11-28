@@ -8,7 +8,9 @@
 
 import type { JSX } from "react";
 
+import { useCockpitI18n } from "../context/CockpitI18n";
 import type { EventCoverage } from "../lib/eventCoverage";
+import { formatCockpitTime, type CockpitLocale } from "../lib/i18n";
 
 function sourceLabel(source: EventCoverage["source"]): string {
   if (source === "hub") return "hub event log";
@@ -16,19 +18,12 @@ function sourceLabel(source: EventCoverage["source"]): string {
   return "event source connecting";
 }
 
-function timeLabel(minTs: number, maxTs: number): string {
-  const options: Intl.DateTimeFormatOptions = {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: false,
-  };
-  return `${new Date(minTs * 1000).toLocaleTimeString([], options)}–${new Date(
-    maxTs * 1000,
-  ).toLocaleTimeString([], options)}`;
+function timeLabel(minTs: number, maxTs: number, locale: CockpitLocale): string {
+  return `${formatCockpitTime(minTs, locale)}–${formatCockpitTime(maxTs, locale)}`;
 }
 
 export function DataCoverage({ coverage }: { readonly coverage: EventCoverage }): JSX.Element {
+  const { locale } = useCockpitI18n();
   const hasRange =
     coverage.minSeq !== null &&
     coverage.maxSeq !== null &&
@@ -45,7 +40,7 @@ export function DataCoverage({ coverage }: { readonly coverage: EventCoverage })
           <span>
             seq {coverage.minSeq}–{coverage.maxSeq}
           </span>
-          <span>{timeLabel(coverage.minTs, coverage.maxTs)}</span>
+          <span>{timeLabel(coverage.minTs, coverage.maxTs, locale)}</span>
         </>
       )}
       <span

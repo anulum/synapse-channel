@@ -7,6 +7,8 @@
 // SYNAPSE CHANNEL — guided local-first incident workspace
 
 import type { JSX } from "react";
+import { useCockpitI18n } from "../context/CockpitI18n";
+import { formatCockpitDateTimeMs } from "../lib/i18n";
 import { useEffect, useMemo, useState } from "react";
 
 import {
@@ -88,6 +90,7 @@ export function IncidentWorkspace({
   configEpoch,
   onOpenEvidence,
 }: IncidentWorkspaceProps): JSX.Element {
+  const { locale } = useCockpitI18n();
   const [draft, setDraft] = useState<IncidentDraft>(
     () => readIncidentDraft(localStorage, storageKey) ?? newDraft(),
   );
@@ -238,7 +241,7 @@ export function IncidentWorkspace({
                     <div>
                       <span>{item.selection.kind}</span>
                       <strong>{item.label}</strong>
-                      <small>{`${replayLabel(item.replay)} · added ${new Date(item.addedAt).toLocaleString()}`}</small>
+                      <small>{`${replayLabel(item.replay)} · added ${formatCockpitDateTimeMs(item.addedAt, locale)}`}</small>
                     </div>
                     <div className="incident-evidence__actions">
                       <button type="button" onClick={() => onOpenEvidence(item.selection)}>open</button>

@@ -175,11 +175,39 @@ describe("Palette", () => {
   it("closes from the veil click but not from inside the dialog", async () => {
     const onClose = vi.fn();
     render(<Palette open commands={COMMANDS} onClose={onClose} onRun={() => {}} />);
-    await userEvent.click(screen.getByRole("dialog"));
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.getAttribute("aria-modal")).toBe("true");
+    await userEvent.click(dialog);
     expect(onClose).not.toHaveBeenCalled();
     const veil = document.querySelector(".drawer-veil");
     expect(veil).not.toBeNull();
     await userEvent.click(veil as Element);
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it("traps Tab and Shift+Tab inside the modal dialog and restores focus on close", async () => {
+    const view = (open: boolean): React.JSX.Element => (
+      <div>
+        <button type="button">opener</button>
+        <Palette open={open} commands={COMMANDS.slice(0, 2)} onClose={() => {}} onRun={() => {}} />
+      </div>
+    );
+    const { rerender } = render(view(false));
+    const opener = screen.getByRole("button", { name: "opener" });
+    opener.focus();
+    expect(document.activeElement).toBe(opener);
+
+    rerender(view(true));
+    const input = screen.getByLabelText("Search commands");
+    const options = screen.getAllByRole("option");
+    const lastOption = options[options.length - 1]!;
+    input.focus();
+    await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+    expect(document.activeElement).toBe(lastOption);
+    await userEvent.keyboard("{Tab}");
+    expect(document.activeElement).toBe(input);
+
+    rerender(view(false));
+    expect(document.activeElement).toBe(opener);
   });
 });

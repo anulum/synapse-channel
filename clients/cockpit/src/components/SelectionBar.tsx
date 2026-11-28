@@ -8,7 +8,9 @@
 
 import type { JSX } from "react";
 
+import { useCockpitI18n } from "../context/CockpitI18n";
 import { windowEdgeLabel, type TimeWindow } from "../lib/brush";
+import type { CockpitLocale } from "../lib/i18n";
 import { selectionLabel } from "../lib/selection";
 import type { CockpitSelection } from "../lib/workspace";
 
@@ -22,8 +24,8 @@ interface SelectionBarProps {
 }
 
 /** The brushed window as the chip shows it, from its first edge to its last. */
-function windowRange(window: TimeWindow): string {
-  return `${windowEdgeLabel(window.fromTs)}–${windowEdgeLabel(window.toTs)}`;
+function windowRange(window: TimeWindow, locale: CockpitLocale): string {
+  return `${windowEdgeLabel(window.fromTs, locale)}–${windowEdgeLabel(window.toTs, locale)}`;
 }
 
 interface ContextChipProps {
@@ -59,10 +61,10 @@ function ContextChip({ kind, value, action, selected = false, onClear }: Context
 }
 
 /** The one control that clears every active chip at once. */
-function ClearAll({ onClear }: { readonly onClear: () => void }): JSX.Element {
+function ClearAll({ label, onClear }: { readonly label: string; readonly onClear: () => void }): JSX.Element {
   return (
     <button type="button" className="selection-bar__clear" onClick={onClear}>
-      clear all
+      {label}
     </button>
   );
 }
@@ -76,36 +78,43 @@ export function SelectionBar({
   onClearFocus,
   onClearWindow,
 }: SelectionBarProps): JSX.Element | null {
+  const { locale, t } = useCockpitI18n();
   if (selection === null && focus === "" && window === null) return null;
   const count = Number(selection !== null) + Number(focus !== "") + Number(window !== null);
 
   return (
-    <section className="selection-bar" aria-label="Active cockpit selection and filters">
-      <span className="selection-bar__label">active context</span>
+    <section className="selection-bar" aria-label={t("selection.aria")}>
+      <span className="selection-bar__label">{t("selection.label")}</span>
       <div className="selection-bar__chips">
         {selection !== null && (
           <ContextChip
             kind={selection.kind}
             value={selectionLabel(selection)}
-            action="clear the selection"
+            action={t("selection.clearSelection")}
             selected
             onClear={onClearSelection}
           />
         )}
         {focus !== "" && (
-          <ContextChip kind="focus" value={focus} action="clear the focus filter" onClear={onClearFocus} />
+          <ContextChip
+            kind={t("selection.focusKind")}
+            value={focus}
+            action={t("selection.clearFocus")}
+            onClear={onClearFocus}
+          />
         )}
         {window !== null && (
           <ContextChip
-            kind="window"
-            value={windowRange(window)}
-            action="clear the brushed time window"
+            kind={t("selection.windowKind")}
+            value={windowRange(window, locale)}
+            action={t("selection.clearWindow")}
             onClear={onClearWindow}
           />
         )}
       </div>
       {count > 1 && (
         <ClearAll
+          label={t("selection.clearAll")}
           onClear={() => {
             if (selection !== null) onClearSelection();
             if (focus !== "") onClearFocus();

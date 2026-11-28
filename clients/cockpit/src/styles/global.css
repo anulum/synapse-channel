@@ -33,6 +33,26 @@ body {
 }
 
 /* ---------- app shell: HUD strip over an asymmetric deck ---------- */
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 100;
+  padding: var(--sp-2) var(--sp-3);
+  background: var(--panel);
+  color: var(--ink);
+  border: 2px solid var(--accent);
+  border-radius: var(--radius);
+  font-family: var(--font-display);
+  font-size: var(--fs-small);
+  text-decoration: none;
+}
+
+.skip-link:focus {
+  left: var(--sp-2);
+  top: var(--sp-2);
+}
+
 .shell {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -5163,6 +5183,12 @@ body {
   flex-direction: column;
   gap: var(--sp-1);
   max-width: min(440px, 90vw);
+}
+
+.toasts__group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
 }
 
 .toast {

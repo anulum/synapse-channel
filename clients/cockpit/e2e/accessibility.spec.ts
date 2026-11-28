@@ -15,10 +15,33 @@ interface AxeViolation {
   readonly nodes: readonly { readonly html: string }[];
 }
 
+interface AxeRunOptions {
+  readonly runOnly?: {
+    readonly type: "tag";
+    readonly values: readonly string[];
+  };
+}
+
 interface AxeWindow extends Window {
   readonly axe: {
-    run(root: Document): Promise<{ readonly violations: readonly AxeViolation[] }>;
+    run(
+      root: Document,
+      options?: AxeRunOptions,
+    ): Promise<{ readonly violations: readonly AxeViolation[] }>;
   };
+}
+
+const WCAG22_AA_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] as const;
+
+async function runWcag22Audit(page: Page): Promise<readonly AxeViolation[]> {
+  const result = await page.evaluate(
+    async (tags) =>
+      (window as unknown as AxeWindow).axe.run(document, {
+        runOnly: { type: "tag", values: tags },
+      }),
+    [...WCAG22_AA_TAGS],
+  );
+  return result.violations;
 }
 
 function requiredBearer(): string {
@@ -79,10 +102,8 @@ test("the built live deck has zero axe violations in both themes and viewports",
         await page.getByRole("button", { name: /Switch to (?:dark|light) theme/u }).click();
       }
       await waitForThemeTransition(page);
-      const result = await page.evaluate(async () =>
-        (window as unknown as AxeWindow).axe.run(document),
-      );
-      expect(result.violations, `${viewport.name}/${theme}: ${JSON.stringify(result.violations)}`).toEqual([]);
+      const violations = await runWcag22Audit(page);
+      expect(violations, `${viewport.name}/${theme}: ${JSON.stringify(violations)}`).toEqual([]);
     }
   }
 
@@ -99,12 +120,10 @@ test("the built live deck has zero axe violations in both themes and viewports",
         await page.getByRole("button", { name: /Switch to (?:dark|light) theme/u }).click();
       }
       await waitForThemeTransition(page);
-      const result = await page.evaluate(async () =>
-        (window as unknown as AxeWindow).axe.run(document),
-      );
+      const violations = await runWcag22Audit(page);
       expect(
-        result.violations,
-        `focus lens ${viewport.name}/${theme}: ${JSON.stringify(result.violations)}`,
+        violations,
+        `focus lens ${viewport.name}/${theme}: ${JSON.stringify(violations)}`,
       ).toEqual([]);
     }
   }
@@ -124,12 +143,10 @@ test("the built live deck has zero axe violations in both themes and viewports",
         await page.getByRole("button", { name: /Switch to (?:dark|light) theme/u }).click();
       }
       await waitForThemeTransition(page);
-      const result = await page.evaluate(async () =>
-        (window as unknown as AxeWindow).axe.run(document),
-      );
+      const violations = await runWcag22Audit(page);
       expect(
-        result.violations,
-        `incident ${viewport.name}/${theme}: ${JSON.stringify(result.violations)}`,
+        violations,
+        `incident ${viewport.name}/${theme}: ${JSON.stringify(violations)}`,
       ).toEqual([]);
     }
   }
@@ -146,12 +163,10 @@ test("the built live deck has zero axe violations in both themes and viewports",
         await page.getByRole("button", { name: /Switch to (?:dark|light) theme/u }).click();
       }
       await waitForThemeTransition(page);
-      const result = await page.evaluate(async () =>
-        (window as unknown as AxeWindow).axe.run(document),
-      );
+      const violations = await runWcag22Audit(page);
       expect(
-        result.violations,
-        `communications ${viewport.name}/${theme}: ${JSON.stringify(result.violations)}`,
+        violations,
+        `communications ${viewport.name}/${theme}: ${JSON.stringify(violations)}`,
       ).toEqual([]);
     }
   }
@@ -159,11 +174,27 @@ test("the built live deck has zero axe violations in both themes and viewports",
   await page.setViewportSize(viewports[0]);
   await page.keyboard.press("?");
   await expect(page.getByRole("dialog", { name: "Cockpit guide" })).toBeVisible();
-  const guideResult = await page.evaluate(async () =>
-    (window as unknown as AxeWindow).axe.run(document),
-  );
+  const guideViolations = await runWcag22Audit(page);
   expect(
-    guideResult.violations,
-    `guide desktop: ${JSON.stringify(guideResult.violations)}`,
+    guideViolations,
+    `guide desktop: ${JSON.stringify(guideViolations)}`,
   ).toEqual([]);
+  await page.keyboard.press("Escape");
+
+  // Command palette modal dialog (aria-modal + keyboard focus trap).
+  await page.getByRole("button", { name: "Open command palette" }).click();
+  await expect(page.getByRole("dialog", { name: "Command palette" })).toBeVisible();
+  const paletteViolations = await runWcag22Audit(page);
+  expect(
+    paletteViolations,
+    `palette desktop: ${JSON.stringify(paletteViolations)}`,
+  ).toEqual([]);
+  await page.keyboard.press("Escape");
+
+  // Non-English locale (?lang=sk) preserves WCAG 2.2 AA compliance.
+  await page.goto("/cockpit/?lang=sk");
+  await expect(page.locator("html")).toHaveAttribute("lang", "sk");
+  await expect(page.getByRole("banner").getByText("živé", { exact: true })).toBeVisible();
+  const skViolations = await runWcag22Audit(page);
+  expect(skViolations, `sk locale: ${JSON.stringify(skViolations)}`).toEqual([]);
 });

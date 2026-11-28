@@ -6,6 +6,7 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SYNAPSE_CHANNEL — lifecycle owner for the cockpit's authenticated live feeds
 
+import { useCockpitI18n } from "../context/CockpitI18n";
 import { useEffect, useRef, useState } from "react";
 
 import type { Kpi } from "../components/Hud";
@@ -412,9 +413,10 @@ export function useCockpitFeeds(
     setKpis(headlineKpis(prior, next));
   }, [snap, log, nowMs]);
 
+  const { locale } = useCockpitI18n();
   return {
     snap,
-    stamp: cockpitStamp(snap.fetchedAt),
+    stamp: cockpitStamp(snap.fetchedAt, locale),
     kpis,
     log,
     spineSource,

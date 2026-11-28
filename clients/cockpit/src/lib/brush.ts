@@ -13,6 +13,7 @@
 // so every interaction the canvas layer forwards is testable without a DOM.
 
 import type { CockpitEvent } from "../types";
+import { formatCockpitTime, type CockpitLocale } from "./i18n";
 
 /** A selected time window on the spine, in epoch seconds. */
 export interface TimeWindow {
@@ -120,14 +121,9 @@ export function laneAtY(
   return lanes[index] ?? null;
 }
 
-/** Wall-clock HH:MM:SS label for a window edge. */
-export function windowEdgeLabel(ts: number): string {
-  return new Date(ts * 1000).toLocaleTimeString([], {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: false,
-  });
+/** Wall-clock HH:MM:SS label for a window edge in the active cockpit locale. */
+export function windowEdgeLabel(ts: number, locale: CockpitLocale = "en"): string {
+  return formatCockpitTime(ts, locale);
 }
 
 /** The narrowest window the keyboard can shrink to, in seconds. */

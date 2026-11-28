@@ -49,6 +49,23 @@ execution evidence when carrying a release claim forward.
   mark in the same transaction, raises its clock to the greater value, and
   still refuses to lower the stored row.
 
+- **Cockpit WCAG 2.2 AA contrast, focus trap, sticky critical alerts, CLDR plurals,
+  and explicit-locale timestamps (`clients/cockpit/`).** Raised `--ink-faint`
+  contrast above `4.5:1` across all surfaces in both dark (`#88929f`) and light
+  (`#596069`) themes, converted `--fs-*` typography tokens to relative `rem`
+  units, and added `@media (forced-colors: active)` system-colour mappings.
+  Added a skip-to-main link (`#cockpit-main`) and a reusable `useDialogFocusTrap`
+  hook with `aria-modal="true"` and focus restoration on the command palette.
+  Critical transition toasts now sort ahead of lower-severity toasts, announce
+  assertively (`role="alert" aria-live="assertive"`), and remain sticky until
+  dismissed instead of auto-dismissing after 8 s. Added native
+  `Intl.PluralRules` CLDR pluralisation across all five catalogues (fixing
+  Slovak one/few/other forms and mixed-language guide copy), replaced all
+  ambient-locale timestamp calls with the active cockpit locale, localised the
+  primary shell, command, alert, and attention components across `en`/`sk`/`de`/`es`/`fr`,
+  upgraded the Playwright axe gate to explicit `wcag22aa` tags, and rebuilt the
+  vendored cockpit assets.
+
 ### Security
 
 - **AWS KMS wrapped at-rest keys bind `EncryptionContext` AAD by default and support multi-region replica failover (`core/at_rest_cloud_hsm.py`, `cli_encrypt_key_hardware.py`).**

@@ -16,17 +16,14 @@ import type {
 import { auditEvidenceAt } from "../lib/auditEvidence";
 import type { CockpitSelection } from "../lib/workspace";
 import { AuditEvidenceDrawer } from "./AuditEvidenceDrawer";
+import { useCockpitI18n } from "../context/CockpitI18n";
+import { formatCockpitTime, type CockpitLocale } from "../lib/i18n";
 import { ScopeTag } from "./ScopeTag";
 
 const ROWS_SHOWN = 40;
 
-function timeOf(ts: number): string {
-  return new Date(ts * 1000).toLocaleTimeString([], {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: false,
-  });
+function timeOf(ts: number, locale: CockpitLocale): string {
+  return formatCockpitTime(ts, locale);
 }
 
 function stateLabel(state: ReceiptsState | OperatorActionsState): string {
@@ -69,6 +66,7 @@ function actionClass(row: OperatorActionRow): string {
 }
 
 function Receipt({ row, onSelect }: { readonly row: ReceiptRow; readonly onSelect?: (seq: number | null) => void }): JSX.Element {
+  const { locale } = useCockpitI18n();
   return (
     <li className={receiptClass(row)} title={row.sourceEventKind}>
       <button type="button" className="evidence-row__button" onClick={() => onSelect?.(row.seq)}>
@@ -78,7 +76,7 @@ function Receipt({ row, onSelect }: { readonly row: ReceiptRow; readonly onSelec
         <span className="evidence-row__body">
           <span className="evidence-row__meta">
             <span className="evidence-row__seq">seq {row.seq}</span>
-            <span className="evidence-row__time">{timeOf(row.ts)}</span>
+            <span className="evidence-row__time">{timeOf(row.ts, locale)}</span>
             <span className="evidence-row__kind">{row.kind}</span>
             <span className="evidence-row__kind">{row.status}</span>
           </span>
@@ -93,6 +91,7 @@ function Receipt({ row, onSelect }: { readonly row: ReceiptRow; readonly onSelec
 }
 
 function OperatorAction({ row, onSelect }: { readonly row: OperatorActionRow; readonly onSelect?: (seq: number | null) => void }): JSX.Element {
+  const { locale } = useCockpitI18n();
   const subject = row.taskId || row.namespace || "no subject";
   const actor = row.operator || row.requester || row.agent || row.approver || "no actor";
   const detail = row.detail || row.reason || row.direction || "operator relay recorded";
@@ -105,7 +104,7 @@ function OperatorAction({ row, onSelect }: { readonly row: OperatorActionRow; re
         <span className="evidence-row__body">
           <span className="evidence-row__meta">
             <span className="evidence-row__seq">seq {row.seq}</span>
-            <span className="evidence-row__time">{timeOf(row.ts)}</span>
+            <span className="evidence-row__time">{timeOf(row.ts, locale)}</span>
             <span className="evidence-row__kind">{row.action || "action"}</span>
             <span className="evidence-row__kind">{row.status}</span>
           </span>

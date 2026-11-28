@@ -8,6 +8,7 @@
 
 import type { JSX } from "react";
 
+import { useCockpitI18n } from "../context/CockpitI18n";
 import type { DashboardAccessState } from "../lib/access";
 
 interface RoleBadgeProps {
@@ -17,22 +18,23 @@ interface RoleBadgeProps {
 
 /** Display server-authored orientation only; capabilities remain outside this component. */
 export function RoleBadge({ access, onChangeAccess }: RoleBadgeProps): JSX.Element {
+  const { t } = useCockpitI18n();
   const descriptor = access.descriptor;
   const role = descriptor?.role ?? "unavailable";
   const label = descriptor === null
-    ? "access unavailable"
+    ? t("roleBadge.unavailable")
     : `${descriptor.role} · ${descriptor.principal}`;
   return (
     <div className={`role-badge role-badge--${role}`}>
-      <span className="role-badge__label">access</span>
+      <span className="role-badge__label">{t("roleBadge.label")}</span>
       <strong className="role-badge__identity">{label}</strong>
       <button
         type="button"
         className="role-badge__change"
-        aria-label="change access"
+        aria-label={t("roleBadge.changeAria")}
         onClick={onChangeAccess}
       >
-        change
+        {t("roleBadge.change")}
       </button>
     </div>
   );

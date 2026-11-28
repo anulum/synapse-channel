@@ -96,6 +96,9 @@ describe("App", () => {
     render(<App />);
     // The snapshot lands: the beacon flips live and the roster names the agent.
     await waitFor(() => expect(screen.getByText("worker")).toBeTruthy());
+    const skipLink = screen.getByRole("link", { name: "Skip to main cockpit" });
+    expect(skipLink.getAttribute("href")).toBe("#cockpit-main");
+    expect(document.getElementById("cockpit-main")?.getAttribute("role")).toBe("main");
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("SYNAPSE");
     // Hub-recorded facts flow to the rail: dead letters + the pending quorum.
     expect(screen.getByText("dead letters · nobody listening")).toBeTruthy();

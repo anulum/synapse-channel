@@ -13,6 +13,8 @@ import { groupByTask } from "../lib/logGroups";
 import type { LogQuery } from "../lib/logQuery";
 import { fetchAndVerify, type VerifyResult } from "../lib/merkleVerify";
 import { eventMatchesSelection } from "../lib/selection";
+import { useCockpitI18n } from "../context/CockpitI18n";
+import { formatCockpitTime, type CockpitLocale } from "../lib/i18n";
 import { Ident } from "./Ident";
 import type { CockpitSelection } from "../lib/workspace";
 import type { CockpitEvent } from "../types";
@@ -24,13 +26,8 @@ import type { CockpitEvent } from "../types";
 export const RENDERED_ROWS_CAP = 1000;
 
 /** Wall-clock HH:MM:SS for a spine event's timestamp (epoch seconds). */
-function timeOf(event: CockpitEvent): string {
-  return new Date(event.ts * 1000).toLocaleTimeString([], {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: false,
-  });
+function timeOf(event: CockpitEvent, locale: CockpitLocale): string {
+  return formatCockpitTime(event.ts, locale);
 }
 
 function verifyLabel(result: VerifyResult): string {
@@ -65,6 +62,7 @@ export function SignalLogRows({
   onSelectEvent,
   selection = null,
 }: SignalLogRowsProps): JSX.Element {
+  const { locale } = useCockpitI18n();
   const [expandedSeq, setExpandedSeq] = useState<number | null>(null);
   const [verdicts, setVerdicts] = useState<ReadonlyMap<number, string>>(new Map());
 
@@ -134,7 +132,7 @@ export function SignalLogRows({
                     </button>
                   )}
                 </td>
-                <td className="log__time">{timeOf(event)}</td>
+                <td className="log__time">{timeOf(event, locale)}</td>
                 <td className="log__lane">{event.lane}</td>
                 <td className="log__kind"><span className="log__dot" aria-hidden="true" />{event.kind}</td>
                 <td className="log__actor">{event.actor === "" ? "—" : <Ident value={event.actor} />}</td>
@@ -215,6 +213,7 @@ function CompactLogList({
   truncated,
   selection,
 }: CompactLogListProps): JSX.Element {
+  const { locale } = useCockpitI18n();
   const compact = groupByTask(events);
   return (
     <div className="log-compact">
@@ -235,14 +234,14 @@ function CompactLogList({
               </button>
             ) : <Ident className="log-group__task" value={group.taskId} />}
             {group.lastActor !== "" && <Ident className="log-group__actor" value={group.lastActor} />}
-            <span className="log-group__time">{timeOf(group.events.at(-1) as CockpitEvent)}</span>
+            <span className="log-group__time">{timeOf(group.events.at(-1) as CockpitEvent, locale)}</span>
           </div>
           <div className="log-group__chain">
             {group.events.map((event) => (
               <span
                 key={event.seq}
                 className={`log-chip log__row--${event.kind}${eventMatchesSelection(event, selection) ? " context-match" : ""}`}
-                title={`${timeOf(event)} · ${event.label}${provenance === "hub" ? ` · seq ${event.seq}` : ""}`}
+                title={`${timeOf(event, locale)} · ${event.label}${provenance === "hub" ? ` · seq ${event.seq}` : ""}`}
               >
                 <span className="log__dot" aria-hidden="true" />{event.kind}
               </span>
@@ -260,7 +259,7 @@ function CompactLogList({
               <span
                 key={event.seq}
                 className={`log-chip log__row--${event.kind}${eventMatchesSelection(event, selection) ? " context-match" : ""}`}
-                title={`${timeOf(event)} · ${event.actor === "" ? "" : `${event.actor} · `}${event.label}`}
+                title={`${timeOf(event, locale)} · ${event.actor === "" ? "" : `${event.actor} · `}${event.label}`}
               >
                 <span className="log__dot" aria-hidden="true" />{event.kind}
               </span>

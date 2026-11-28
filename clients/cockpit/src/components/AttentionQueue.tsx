@@ -9,8 +9,10 @@
 import type { JSX } from "react";
 import { useMemo, useState } from "react";
 
+import { useCockpitI18n } from "../context/CockpitI18n";
 import { mergeStoredAttention, type AttentionAction, type AttentionItem, type AttentionLevel } from "../lib/attention";
 import type { AttentionFeedState } from "../lib/attentionFeed";
+import { formatCockpitTime, type MessageKey } from "../lib/i18n";
 import { ScopeTag } from "./ScopeTag";
 
 type AttentionFilter = "all" | AttentionLevel;
@@ -28,21 +30,19 @@ interface AttentionQueueProps {
 
 const PAGE_SIZE = 50;
 
-function actionLabel(action: AttentionAction): string {
-  if (action.kind === "agent") return "inspect agent";
-  if (action.kind === "task") return "open task";
-  if (action.kind === "operation") return "open operation";
-  return "inspect route";
-}
+const ACTION_KEYS: Readonly<Record<AttentionAction["kind"], MessageKey>> = {
+  agent: "attention.action.agent",
+  task: "attention.action.task",
+  operation: "attention.action.operation",
+  route: "attention.action.route",
+};
 
-function timeLabel(ts: number): string {
-  return new Date(ts * 1000).toLocaleTimeString([], {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: false,
-  });
-}
+const FILTER_KEYS: Readonly<Record<AttentionFilter, MessageKey>> = {
+  all: "attention.filter.all",
+  critical: "attention.filter.critical",
+  warning: "attention.filter.warning",
+  info: "attention.filter.info",
+};
 
 export function AttentionQueue({
   items,
@@ -53,6 +53,7 @@ export function AttentionQueue({
   onInspectRoute,
   onInspectOperation,
 }: AttentionQueueProps): JSX.Element {
+  const { locale, t } = useCockpitI18n();
   const [filter, setFilter] = useState<AttentionFilter>("all");
   const [visibleLimit, setVisibleLimit] = useState<number>(PAGE_SIZE);
   const storedData =
@@ -81,13 +82,13 @@ export function AttentionQueue({
   };
 
   return (
-    <section className="panel attention" aria-label="Fleet attention queue">
+    <section className="panel attention" aria-label={t("attention.aria")}>
       <div className="panel__head attention__head">
-        <span>Attention queue</span>
-        <span className="panel__sub">explicit evidence · deterministic order</span>
+        <span>{t("attention.title")}</span>
+        <span className="panel__sub">{t("attention.sub")}</span>
         <ScopeTag />
       </div>
-      <div className="attention__toolbar" role="group" aria-label="Filter attention queue">
+      <div className="attention__toolbar" role="group" aria-label={t("attention.filterAria")}>
         {(["all", "critical", "warning", "info"] as const).map((candidate) => {
           const count = candidate === "all" ? combined.length : counts[candidate];
           return (
@@ -101,30 +102,30 @@ export function AttentionQueue({
                 setVisibleLimit(PAGE_SIZE);
               }}
             >
-              {candidate} <span>{count}</span>
+              {t(FILTER_KEYS[candidate])} <span>{count}</span>
             </button>
           );
         })}
       </div>
       <div className="panel__body attention__body">
         {stored?.status === "absent" && (
-          <p className="panel__placeholder">Local attention observer is not configured.</p>
+          <p className="panel__placeholder">{t("attention.observerAbsent")}</p>
         )}
         {stored?.status === "error" && (
-          <p className="panel__placeholder">Local attention observer is unavailable; last known alerts may be stale.</p>
+          <p className="panel__placeholder">{t("attention.observerError")}</p>
         )}
         {stored?.status === "live" && stored.data?.state === "missing_observer" && (
-          <p className="panel__placeholder">Local attention observer is late. No new alerts cannot be treated as silence.</p>
+          <p className="panel__placeholder">{t("attention.observerLate")}</p>
         )}
         {!connected && shown.length === 0 ? (
-          <p className="panel__placeholder">Waiting for the hub.</p>
+          <p className="panel__placeholder">{t("attention.waiting")}</p>
         ) : shown.length === 0 ? (
-          <p className="panel__placeholder">No current signals in this evidence filter.</p>
+          <p className="panel__placeholder">{t("attention.empty")}</p>
         ) : (
           <ol className="attention__list">
             {shown.map((item) => (
               <li key={item.id} className={`attention__row attention__row--${item.level}`}>
-                <span className="attention__level">{item.level}</span>
+                <span className="attention__level">{t(FILTER_KEYS[item.level])}</span>
                 <span className="attention__evidence">
                   <strong>{item.subject}</strong>
                   <span>
@@ -133,7 +134,7 @@ export function AttentionQueue({
                 </span>
                 {item.observedAt !== null && (
                   <time dateTime={new Date(item.observedAt * 1000).toISOString()}>
-                    {timeLabel(item.observedAt)}
+                    {formatCockpitTime(item.observedAt, locale)}
                   </time>
                 )}
                 {item.action !== null && (
@@ -144,7 +145,7 @@ export function AttentionQueue({
                       if (item.action !== null) runAction(item.action);
                     }}
                   >
-                    {actionLabel(item.action)}
+                    {t(ACTION_KEYS[item.action.kind])}
                   </button>
                 )}
               </li>
@@ -153,19 +154,19 @@ export function AttentionQueue({
         )}
         {filtered.length > shown.length && (
           <div className="attention__overflow">
-            <span>+{filtered.length - shown.length} more signals</span>
+            <span>{t("attention.moreSignals", { count: filtered.length - shown.length })}</span>
             <button
               type="button"
               className="attention__more"
               onClick={() => setVisibleLimit((limit) => Math.min(limit + PAGE_SIZE, filtered.length))}
             >
-              Show more
+              {t("attention.showMore")}
             </button>
           </div>
         )}
         {serverRemaining > 0 && (
           <p className="attention__overflow attention__overflow--server">
-            +{serverRemaining} more in owner-local store (showing top 200)
+            {t("attention.serverRemaining", { count: serverRemaining })}
           </p>
         )}
       </div>

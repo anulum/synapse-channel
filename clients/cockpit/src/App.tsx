@@ -183,6 +183,9 @@ export function App(): JSX.Element {
   return (
     <ScopeProvider scope={scope} travelling={replay.travelling}>
       <div className="shell">
+        <a className="skip-link" href="#cockpit-main">
+          {t("app.skipToMain")}
+        </a>
         <span className="visually-hidden" role="status" aria-live="polite">
           {overlays.accessNotice}
         </span>
@@ -277,7 +280,12 @@ export function App(): JSX.Element {
           </>
         )}
         <MobileNav active={mobileSegment} onSelect={setMobileSegment} />
-        <div className={`deck deck--seg-${mobileSegment}`} role="main">
+        <div
+          id="cockpit-main"
+          tabIndex={-1}
+          className={`deck deck--seg-${mobileSegment}`}
+          role="main"
+        >
           <div className="deck__stack deck__stack--roster">
             <div className="seg seg--roster">
               <div className="roster-workspace">
@@ -455,6 +463,7 @@ export function App(): JSX.Element {
           open={overlays.paletteOpen}
           commands={overlays.commands}
           compose={overlays.paletteCompose}
+          returnFocusRef={overlays.commandTrigger}
           onClose={overlays.closePalette}
           onRun={overlays.runCommand}
         />

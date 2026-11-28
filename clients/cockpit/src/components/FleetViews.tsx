@@ -95,7 +95,7 @@ function FleetViewsComponent({
   onFilterChange,
   onOpenEvent,
 }: FleetViewsProps): JSX.Element {
-  const { t } = useCockpitI18n();
+  const { t, plural } = useCockpitI18n();
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const model = useMemo(
     () => deriveCommunicationModel(events, claims, agents, window),
@@ -173,10 +173,10 @@ function FleetViewsComponent({
           ))}
         </div>
         <div className="fleet-views__summary">
-          <span>{t("fleet.summary.identities", { count: visualModel.nodes.length })}</span>
-          <span>{t("fleet.summary.messages", { count: visualModel.messages })}</span>
+          <span>{plural("fleet.summary.identities", visualModel.nodes.length)}</span>
+          <span>{plural("fleet.summary.messages", visualModel.messages)}</span>
           <span className={failed > 0 ? "fleet-views__alert" : ""}>
-            {t("fleet.summary.troubledLinks", { count: failed })}
+            {plural("fleet.summary.troubledLinks", failed)}
           </span>
           <ScopeTag />
         </div>

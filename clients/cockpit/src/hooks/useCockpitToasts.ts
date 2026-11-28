@@ -27,7 +27,20 @@ interface ToastControllerOptions {
   readonly deadLetters: readonly DeadLetterView[];
 }
 
-/** Announce live state transitions once and clear every timer when the shell locks. */
+const TOAST_SEVERITY_RANK: Readonly<Record<Toast["severity"], number>> = {
+  crit: 0,
+  warn: 1,
+  ok: 2,
+};
+
+/** Keep critical alerts ahead of warning/info toasts without reordering ties. */
+function orderToastsBySeverity(items: readonly Toast[]): readonly Toast[] {
+  return [...items].sort(
+    (left, right) => TOAST_SEVERITY_RANK[left.severity] - TOAST_SEVERITY_RANK[right.severity],
+  );
+}
+
+/** Announce live state transitions once; critical alerts stay sticky until dismissed. */
 export function useCockpitToasts({
   blocked,
   snapshot,
@@ -55,7 +68,7 @@ export function useCockpitToasts({
       for (const timer of timers.current) clearTimeout(timer);
       timers.current.clear();
       previousFacts.current = null;
-      setToasts([]);
+      setToasts((current) => (current.length === 0 ? current : []));
       return;
     }
     if (snapshot === null) return;
@@ -66,12 +79,16 @@ export function useCockpitToasts({
     if (fresh.length === 0) return;
     setToasts((current) => {
       const seen = new Set(current.map((toast) => toast.id));
-      return [...current, ...fresh.filter((toast) => !seen.has(toast.id))];
+      const added = fresh.filter((toast) => !seen.has(toast.id));
+      return orderToastsBySeverity([...current, ...added]);
     });
-    const ids = fresh.map((toast) => toast.id);
+    const transientIds = fresh
+      .filter((toast) => toast.severity !== "crit")
+      .map((toast) => toast.id);
+    if (transientIds.length === 0) return;
     const timer = setTimeout(() => {
       timers.current.delete(timer);
-      setToasts((current) => current.filter((toast) => !ids.includes(toast.id)));
+      setToasts((current) => current.filter((toast) => !transientIds.includes(toast.id)));
     }, 8_000);
     timers.current.add(timer);
   }, [blocked, board, conflicts, deadLetters, snapshot]);

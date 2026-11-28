@@ -173,7 +173,7 @@ export function ProjectFlowView({
   onSelectProject: (id: string) => void;
   onSelectEvent: (seq: number) => void;
 }): JSX.Element {
-  const { t } = useCockpitI18n();
+  const { t, plural } = useCockpitI18n();
   const layout = layoutProjectFlow(model);
   const strongest = Math.max(1, ...model.links.map((link) => link.messages));
   return (
@@ -262,7 +262,7 @@ export function ProjectFlowView({
       <div className="fleet-evidence__heading">
         <strong>{t("fleet.flow.exactEvidence")}</strong>
         <span>
-          {t("fleet.flow.flowCount", { count: model.links.length })}
+          {plural("fleet.flow.flowCount", model.links.length)}
           {model.limited ? ` · ${t("fleet.flow.bounded")}` : ""}
         </span>
       </div>

@@ -11,11 +11,13 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 
 import {
   formatMessage,
+  formatPlural,
   LOCALE_PREFERENCE_KEY,
   resolveLocale,
   searchWithLocale,
   type CockpitLocale,
   type MessageKey,
+  type PluralKey,
 } from "../lib/i18n";
 import { readPref, writePref } from "../lib/prefs";
 
@@ -23,12 +25,18 @@ interface I18nContextValue {
   readonly locale: CockpitLocale;
   readonly setLocale: (locale: CockpitLocale) => void;
   readonly t: (key: MessageKey, values?: Readonly<Record<string, string | number>>) => string;
+  readonly plural: (
+    key: PluralKey,
+    count: number,
+    values?: Readonly<Record<string, string | number>>,
+  ) => string;
 }
 
 const DEFAULT_CONTEXT: I18nContextValue = {
   locale: "en",
   setLocale: () => undefined,
   t: (key, values) => formatMessage("en", key, values),
+  plural: (key, count, values) => formatPlural("en", key, count, values),
 };
 
 const I18nContext = createContext<I18nContextValue>(DEFAULT_CONTEXT);
@@ -66,7 +74,15 @@ export function CockpitI18nProvider({ children }: { readonly children: ReactNode
       formatMessage(locale, key, values),
     [locale],
   );
-  const value = useMemo(() => ({ locale, setLocale, t }), [locale, setLocale, t]);
+  const plural = useCallback(
+    (
+      key: PluralKey,
+      count: number,
+      values: Readonly<Record<string, string | number>> = {},
+    ) => formatPlural(locale, key, count, values),
+    [locale],
+  );
+  const value = useMemo(() => ({ locale, setLocale, t, plural }), [locale, setLocale, t, plural]);
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }
 

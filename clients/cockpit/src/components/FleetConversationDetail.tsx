@@ -37,15 +37,6 @@ function timeAgo(ts: number, t: Translator): string {
   return t("fleet.relative.hours", { count: Math.floor(seconds / 3600) });
 }
 
-function countLabel(
-  count: number,
-  singular: MessageKey,
-  plural: MessageKey,
-  t: Translator,
-): string {
-  return `${count} ${t(count === 1 ? singular : plural)}`;
-}
-
 export function FleetNodeDetail({
   node,
   canMessage,
@@ -84,19 +75,19 @@ export function FleetNodeDetail({
 }
 
 export function FleetProjectDetail({ project }: { readonly project: ProjectTraffic }): JSX.Element {
-  const { t } = useCockpitI18n();
+  const { t, plural } = useCockpitI18n();
   return (
     <aside className="fleet-selection" aria-label={t("fleet.detail.projectAria")}>
       <span className="fleet-selection__eyebrow">{t("fleet.detail.project")}</span>
       <strong className="fleet-selection__title">{project.id}</strong>
       <span className="fleet-selection__fact">
-        {countLabel(project.members.length, "fleet.noun.identity", "fleet.noun.identities", t)}
+        {plural("fleet.detail.identities", project.members.length)}
       </span>
       <span className="fleet-selection__fact">
         {t("fleet.detail.traffic", { inbound: project.inbound, outbound: project.outbound })}
       </span>
       <span className="fleet-selection__fact">
-        {countLabel(project.claims, "fleet.noun.claim", "fleet.noun.claims", t)}
+        {plural("fleet.detail.claims", project.claims)}
       </span>
     </aside>
   );

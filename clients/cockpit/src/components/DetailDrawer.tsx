@@ -11,6 +11,8 @@ import { useEffect, useRef } from "react";
 
 import type { AgentDetail, TaskDetail } from "../lib/detail";
 import { COLOUR_OF } from "../lib/events";
+import { useCockpitI18n } from "../context/CockpitI18n";
+import { formatCockpitTime, type CockpitLocale } from "../lib/i18n";
 import { Ident } from "./Ident";
 import type { CockpitEvent, SeatState } from "../types";
 
@@ -20,13 +22,8 @@ function seatFactClass(seat: SeatState | undefined): string {
   return seat === "observed" ? "drawer__fact" : "drawer__fact drawer__fact--warn";
 }
 
-function timeOf(ts: number): string {
-  return new Date(ts * 1000).toLocaleTimeString([], {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: false,
-  });
+function timeOf(ts: number, locale: CockpitLocale): string {
+  return formatCockpitTime(ts, locale);
 }
 
 function EventList({
@@ -36,6 +33,7 @@ function EventList({
   readonly events: readonly CockpitEvent[];
   readonly more: number;
 }): JSX.Element {
+  const { locale } = useCockpitI18n();
   if (events.length === 0) {
     return <p className="panel__placeholder">Nothing from it in the observed window.</p>;
   }
@@ -43,7 +41,7 @@ function EventList({
     <ul className="drawer__events">
       {events.map((event) => (
         <li key={event.seq} className="drawer__event">
-          <span className="drawer__event-time">{timeOf(event.ts)}</span>
+          <span className="drawer__event-time">{timeOf(event.ts, locale)}</span>
           <span
             className="drawer__event-dot"
             style={{ background: COLOUR_OF[event.kind] }}
@@ -77,6 +75,7 @@ interface DetailDrawerProps {
  * the backdrop closes it.
  */
 export function DetailDrawer({ agent, task, onClose, onFilterLog, onTrace }: DetailDrawerProps): JSX.Element | null {
+  const { locale } = useCockpitI18n();
   const drawerRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
   const open = agent !== undefined || task !== undefined;
@@ -149,7 +148,7 @@ export function DetailDrawer({ agent, task, onClose, onFilterLog, onTrace }: Det
                 <span className="drawer__fact drawer__fact--warn">
                   {agent.entry.deaf.lastReactionAt === null
                     ? "deaf · no reaction seen"
-                    : `deaf · last reaction ${timeOf(agent.entry.deaf.lastReactionAt)}`}
+                    : `deaf · last reaction ${timeOf(agent.entry.deaf.lastReactionAt, locale)}`}
                 </span>
               )}
               {agent.entry !== null &&
