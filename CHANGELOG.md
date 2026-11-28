@@ -165,6 +165,23 @@ execution evidence when carrying a release claim forward.
   ready-task dispatch, and compute-credit suggestions fail closed on any historical field/prefix
   mismatch.
 
+- **Release receipts can be bound into the coordination log with an RFC 6962
+  inclusion proof (`core/receipt_log_binding.py`,
+  `core/handlers/release_receipt_binding.py`, `release_receipt_client.py`,
+  `cli_verify_release.py`, `cli_policy_check.py`).** Previously,
+  `verify-release --merkle-db` committed only the log's Merkle root, without
+  anchoring the receipt's own content inside the journal. `verify-release` now
+  supports online hub binding (`--uri`) via the `release_receipt_record` wire
+  verb and explicit local-store binding (`--merkle-db --bind-log`, while
+  `--merkle-db` alone stays read-only). Each binding appends a
+  `release_receipt_binding` event carrying the receipt's domain-separated
+  SHA-256 content digest (`synapse.release-receipt.content.v1`), writes the
+  resulting RFC 6962 inclusion proof into `verification.log_binding`, and
+  covers it under `verification.body_signature`. `policy-check` verifies
+  `receipt_log_binding` offline and against `--merkle-db` (with optional
+  `--db-key-file`); an unbound receipt carrying `verification.merkle` warns in
+  advisory mode and fails under `--enforce`.
+
 - **A release receipt's signature covers the whole receipt
   (`core/receipt_body_signing.py`, `cli_verify_release.py`, `cli_policy_check.py`).**
   The commitment signature covered only the coordination-log root, so a fabricated

@@ -150,6 +150,7 @@ DEFAULT_SIGNED_MESSAGE_TYPES = LEGACY_SIGNED_MESSAGE_TYPES | frozenset(
         MessageType.OPERATION_STOP,
         MessageType.OPERATOR_RELAY_REQUEST,
         MessageType.RECALL_LOG,
+        MessageType.RELEASE_RECEIPT_RECORD,
         MessageType.SPEND_REQUEST,
         MessageType.WAIT_REQUEST,
     }

@@ -49,6 +49,7 @@ UNIVERSAL_RECEIPT_EVENT_KINDS = DELIVERY_RECEIPT_EVENT_KINDS | {
     EventKind.DEAD_LETTER_FORWARDING,
     EventKind.DEAD_LETTER_ESCALATION,
     EventKind.GUARD_DENIAL,
+    EventKind.RELEASE_RECEIPT_BINDING,
     EventKind.IDENTITY_PIN_RECLAIM,
     EventKind.IDENTITY_ENROLLMENT,
     EventKind.ENTITLEMENT_ADVERT,
@@ -214,6 +215,8 @@ def universal_receipt_from_event(event: StoredEvent) -> UniversalReceipt | None:
         return _delivery_receipt(event)
     if event.kind in {EventKind.CLAIM_DENIAL, EventKind.GUARD_DENIAL}:
         return _denial_receipt(event)
+    if event.kind == EventKind.RELEASE_RECEIPT_BINDING:
+        return _release_receipt_binding_receipt(event)
     if event.kind == EventKind.SANDBOX_RUN:
         return _sandbox_receipt(event)
     if event.kind == EventKind.OPERATOR_RELAY:
@@ -258,6 +261,24 @@ def _verdict_receipt(event: StoredEvent) -> UniversalReceipt:
         actor=_text(payload, actor_field),
         status=status,
         summary=f"{kind.replace('-', ' ')} {subject or '<unknown>'}",
+        payload=payload,
+    )
+
+
+def _release_receipt_binding_receipt(event: StoredEvent) -> UniversalReceipt:
+    """Project a journaled release-receipt content digest binding row."""
+    payload = _object_payload(event.payload)
+    task_id = _text(payload, "task_id")
+    owner = _text(payload, "owner")
+    digest = _text(payload, "receipt_digest")
+    short = digest[:12] if digest else "<unknown>"
+    return _receipt(
+        event,
+        kind="release-receipt-binding",
+        subject=task_id,
+        actor=owner,
+        status="recorded",
+        summary=f"release receipt binding for {task_id or '<unknown>'} ({short})",
         payload=payload,
     )
 

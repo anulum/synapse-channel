@@ -26,8 +26,8 @@ from synapse_channel.core.handlers.delivery_modes import VERB_SPECS as DELIVERY_
 from synapse_channel.core.handlers.entitlement_adverts import (
     VERB_SPECS as ENTITLEMENT_ADVERTS_VERBS,
 )
+from synapse_channel.core.handlers.evidence import VERB_SPECS as EVIDENCE_VERBS
 from synapse_channel.core.handlers.federation_offer import VERB_SPECS as FEDERATION_OFFER_VERBS
-from synapse_channel.core.handlers.guard_evidence import VERB_SPECS as GUARD_EVIDENCE_VERBS
 from synapse_channel.core.handlers.identity_enrollments import (
     VERB_SPECS as IDENTITY_ENROLLMENTS_VERBS,
 )
@@ -57,8 +57,8 @@ VERBS = build_registry(
         DEAD_LETTER_FORWARDING_VERBS,
         DELIVERY_MODES_VERBS,
         ENTITLEMENT_ADVERTS_VERBS,
+        EVIDENCE_VERBS,
         FEDERATION_OFFER_VERBS,
-        GUARD_EVIDENCE_VERBS,
         IDENTITY_ENROLLMENTS_VERBS,
         IDENTITY_PINS_VERBS,
         LEASING_VERBS,

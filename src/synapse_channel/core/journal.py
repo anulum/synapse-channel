@@ -78,6 +78,7 @@ class EventKind:
     CLAIM = "claim"
     CLAIM_DENIAL = "claim_denial"
     GUARD_DENIAL = "guard_denial"
+    RELEASE_RECEIPT_BINDING = "release_receipt_binding"
     NATIVE_MESSAGE = "native_message"
     RELEASE = "release"
     TASK_UPDATE = "task_update"
@@ -230,6 +231,11 @@ def record_claim_denial(
 def record_guard_denial(store: EventStore, evidence: Mapping[str, Any]) -> int:
     """Append one validated, digest-only guard refusal as durable evidence."""
     return store.append(EventKind.GUARD_DENIAL, dict(evidence), durable=True)
+
+
+def record_release_receipt_binding(store: EventStore, record: Mapping[str, Any]) -> int:
+    """Append one validated, digest-only release-receipt binding as durable evidence."""
+    return store.append(EventKind.RELEASE_RECEIPT_BINDING, dict(record), durable=True)
 
 
 def record_release(

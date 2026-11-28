@@ -284,6 +284,13 @@ _FLEET_IMPORTS: dict[str, dict[str, str]] = {
         "MessageType": "class",
         "ProtocolNegotiation": "class",
     },
+    "synapse_channel.core.receipt_body_signing": {
+        "check_receipt_body_signature": "callable",
+    },
+    "synapse_channel.core.receipt_log_binding": {
+        "check_receipt_log_binding": "callable",
+        "receipt_content_digest": "callable",
+    },
     "synapse_channel.core.receipt_signing": {
         "check_receipt_merkle_signature": "callable",
         "load_receipt_signing_key": "callable",
@@ -350,8 +357,8 @@ _FLEET_IMPORTS: dict[str, dict[str, str]] = {
     },
 }
 
-_FLEET_SYMBOLS = 144
-_FLEET_MODULES = 45
+_FLEET_SYMBOLS = 147
+_FLEET_MODULES = 47
 
 
 def _kind(obj: object) -> str:

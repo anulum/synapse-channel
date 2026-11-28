@@ -83,6 +83,7 @@ class VerificationDetails(TypedDict, total=False):
     merkle: dict[str, object]
     merkle_signature: dict[str, object]
     body_signature: dict[str, object]
+    log_binding: dict[str, object]
 
 
 class VerifiedReleaseReceipt(ReleaseReceipt, total=False):
@@ -375,6 +376,8 @@ class MerkleCommitmentCheck(NamedTuple):
 def check_receipt_merkle_commitment(
     receipt: Mapping[str, Any],
     db_path: str | Path,
+    *,
+    key_file: str | Path | None = None,
 ) -> MerkleCommitmentCheck:
     """Recompute a receipt's coordination-log commitment against the log today.
 
@@ -417,7 +420,7 @@ def check_receipt_merkle_commitment(
             reason="recorded commitment is malformed: needs root, last_seq, and tree_size",
             recorded_root=recorded_root,
         )
-    recomputed = run_root(db_path, through_seq=last_seq)
+    recomputed = run_root(db_path, through_seq=last_seq, key_file=key_file)
     if recomputed.tree_size != tree_size:
         return MerkleCommitmentCheck(
             status="fail",

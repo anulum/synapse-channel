@@ -363,6 +363,7 @@ EVENT_WORDS: Mapping[str, Describer] = {
         for kind in (
             EventKind.CLAIM_DENIAL,
             EventKind.GUARD_DENIAL,
+            EventKind.RELEASE_RECEIPT_BINDING,
             EventKind.SANDBOX_RUN,
             EventKind.DELIVERY_RECEIPT_REQUESTED,
             EventKind.DELIVERY_RECEIPT_IMMEDIATE,

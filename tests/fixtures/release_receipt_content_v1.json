@@ -1,0 +1,59 @@
+{
+  "canonical_bytes_base64": "c3luYXBzZS1jaGFubmVsOnJlbGVhc2UtcmVjZWlwdC1jb250ZW50OnYxCnsiZXBpc3RlbWljX3N0YXR1cyI6InN1cHBvcnRlZCIsImV2aWRlbmNlIjpbImNvbW1hbmQ6IHRydWUgKGV4aXQ9MCkiXSwia25vd25fZmFpbHVyZXMiOltdLCJvd25lciI6IlBST0ovcmVsZWFzZS1zZWF0IiwidGFza19pZCI6IlBST0ovQlVJTEQiLCJ1bmtub3duX2V4dGVuc2lvbiI6eyJub3RlIjoia2VwdC1pbi1jb250ZW50LWRpZ2VzdCJ9LCJ2ZXJpZmljYXRpb24iOnsiYXJ0aWZhY3RzIjpbXSwiY2hhbmdlZF9maWxlcyI6WyJzcmMvY2Fmw6kucHkiXSwiY29tbWFuZHMiOlt7ImNvbW1hbmQiOlsidHJ1ZSJdLCJkdXJhdGlvbl9zZWNvbmRzIjowLjAxMjUsImV4aXRfY29kZSI6MH1dLCJnaXRfaGVhZCI6IjAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAiLCJnaXRfdHJlZSI6IjExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTExMTEiLCJzaWduYXR1cmUiOiIiLCJ0aW1lc3RhbXAiOjE3OTU3MDAwMDAuMjV9fQ==",
+  "profile": "synapse.release-receipt.content.v1",
+  "receipt": {
+    "epistemic_status": "supported",
+    "evidence": [
+      "command: true (exit=0)"
+    ],
+    "known_failures": [],
+    "owner": "PROJ/release-seat",
+    "task_id": "PROJ/BUILD",
+    "unknown_extension": {
+      "note": "kept-in-content-digest"
+    },
+    "verification": {
+      "artifacts": [],
+      "changed_files": [
+        "src/café.py"
+      ],
+      "commands": [
+        {
+          "command": [
+            "true"
+          ],
+          "duration_seconds": 0.0125,
+          "exit_code": 0
+        }
+      ],
+      "git_head": "0000000000000000000000000000000000000000",
+      "git_tree": "1111111111111111111111111111111111111111",
+      "log_binding": {
+        "version": 1,
+        "seq": 99,
+        "receipt_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "merkle": {
+        "first_seq": 1,
+        "last_seq": 4,
+        "root": "abababababababababababababababababababababababababababababababab",
+        "tree_size": 4
+      },
+      "merkle_signature": {
+        "algorithm": "ed25519",
+        "key_id": "56475aa75463474c",
+        "value": "ignored",
+        "version": 1
+      },
+      "body_signature": {
+        "algorithm": "ed25519",
+        "key_id": "56475aa75463474c",
+        "value": "ignored",
+        "version": 1
+      },
+      "signature": "",
+      "timestamp": 1795700000.25
+    }
+  },
+  "receipt_digest": "3e1d0d10a51389110e9b2c2d9a2463763a212910342c9bd8c0b31bcd787fcdc4"
+}

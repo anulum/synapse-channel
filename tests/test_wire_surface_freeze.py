@@ -91,6 +91,8 @@ _FROZEN_WIRE_VALUES: dict[str, str] = {
     "FINDING_REJECTED": "finding_rejected",
     "GUARD_DENIAL": "guard_denial",
     "GUARD_DENIAL_RECORDED": "guard_denial_recorded",
+    "RELEASE_RECEIPT_RECORD": "release_receipt_record",
+    "RELEASE_RECEIPT_RECORDED": "release_receipt_recorded",
     "HANDOFF": "handoff",
     "HANDOFF_DENIED": "handoff_denied",
     "HANDOFF_GRANTED": "handoff_granted",

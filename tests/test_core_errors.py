@@ -791,6 +791,11 @@ FROZEN_ERROR_CODES: dict[str, tuple[str, str, type[BaseException]]] = {
         "escrow_integrity",
         ValueError,
     ),
+    "ReceiptLogBindingError": (
+        "synapse_channel.core.receipt_log_binding",
+        "receipt_log_binding",
+        ValueError,
+    ),
 }
 
 

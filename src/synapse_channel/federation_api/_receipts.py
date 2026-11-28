@@ -27,6 +27,11 @@ from synapse_channel.core.merkle import (
     run_root,
     verify_root,
 )
+from synapse_channel.core.receipt_body_signing import check_receipt_body_signature
+from synapse_channel.core.receipt_log_binding import (
+    check_receipt_log_binding,
+    receipt_content_digest,
+)
 from synapse_channel.core.receipt_signing import (
     check_receipt_merkle_signature,
     load_receipt_signing_key,
@@ -38,10 +43,13 @@ __all__ = [
     "MerkleRoot",
     "RowMacKey",
     "build_root",
+    "check_receipt_body_signature",
+    "check_receipt_log_binding",
     "check_receipt_merkle_signature",
     "load_or_create_row_mac_key",
     "load_receipt_signing_key",
     "load_receipt_verification_key",
+    "receipt_content_digest",
     "render_root_markdown",
     "root_to_json",
     "row_mac_key_path",

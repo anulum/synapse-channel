@@ -1308,18 +1308,40 @@ round-trip form, which a verifier in another language must reproduce
 (`tests/fixtures/release_receipt_body_v1.json` pins one receipt, its bytes and
 its signature):
 
+To bind the receipt content itself into the hub's append-only coordination log
+(so an auditor can prove when and under which task the receipt was recorded,
+and reject a receipt bound to a different task or altered after recording),
+pass `--uri` (online hub recording via `release_receipt_record`) or
+`--merkle-db` together with `--bind-log` (offline local store recording) to
+`synapse verify-release`. `--uri` and `--merkle-db` are mutually exclusive, and
+`--merkle-db` without `--bind-log` remains strictly read-only. Either binding
+path computes the domain-separated SHA-256 content digest under
+`synapse.release-receipt.content.v1` (excluding `verification.merkle`,
+`verification.merkle_signature`, `verification.body_signature`, and
+`verification.log_binding`, pinned by
+`tests/fixtures/release_receipt_content_v1.json`), records a
+`release_receipt_binding` event atomically into the journal, and writes
+`verification.log_binding` (sequence, content digest, task id, owner,
+idempotency key, and RFC 6962 inclusion proof) alongside `verification.merkle`
+before signing `verification.body_signature`. `synapse policy-check` verifies
+`verification.log_binding` offline when present and cross-checks the bound
+journal event when `--merkle-db` (with optional `--db-key-file` for encrypted
+stores) is given; an unbound receipt carrying `verification.merkle` emits a
+warning in advisory mode and fails under `--enforce`:
+
 ```bash
 synapse merkle keygen ~/synapse/hub-receipt.key       # once per hub deployment
 
 synapse verify-release BUILD --name api-dev \
   --run ".venv/bin/python -m pytest -q" \
-  --merkle-db ~/synapse/hub.db \
+  --uri ws://127.0.0.1:8765 \
   --signing-key ~/synapse/hub-receipt.key \
   --output verified-release.json
 
 synapse policy-check BUILD --policy ./policy.json \
   --receipt-json verified-release.json \
-  --trusted-signing-key ~/synapse/hub-receipt.key.pub  # provenance, offline
+  --merkle-db ~/synapse/hub.db \
+  --trusted-signing-key ~/synapse/hub-receipt.key.pub
 ```
 
 The generated receipt is still advisory coordination evidence. A `supported`

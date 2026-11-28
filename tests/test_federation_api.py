@@ -31,10 +31,11 @@ from synapse_channel import federation_api
 # operation record projector, 130 with the read-only event-log reader exports, 133 with the
 # Fleet mirror contract parser exports, 141 with the owner-only path validation names
 # adopted in the fleet retirement units, 142 with the public event view a follower
-# applies before it fingerprints a peer's events, and 144 with its version and the
-# withheld-stub test); changing the count is a reviewed edit
+# applies before it fingerprints a peer's events, 144 with its version and the
+# withheld-stub test, and 147 with the release-receipt body-signature,
+# content-digest and log-binding verifiers); changing the count is a reviewed edit
 # here, in the inventory guard and on the API stability page.
-_SURFACE_SIZE = 144
+_SURFACE_SIZE = 147
 
 
 def test_the_surface_is_sorted_unique_and_of_the_promised_size() -> None:

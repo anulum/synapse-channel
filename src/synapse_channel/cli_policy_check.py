@@ -43,6 +43,10 @@ from synapse_channel.core.policy_signing import (
     policy_provenance,
 )
 from synapse_channel.core.receipt_body_signing import ReceiptBodyCheck, check_receipt_body_signature
+from synapse_channel.core.receipt_log_binding import (
+    ReceiptLogBindingCheck,
+    check_receipt_log_binding,
+)
 from synapse_channel.core.receipt_signing import (
     MerkleSignatureCheck,
     ReceiptSigningError,
@@ -107,13 +111,67 @@ def _print_text_report(report: dict[str, Any]) -> None:
     if isinstance(evidence_verdict, dict):
         print(f"  evidence_verdict: {evidence_verdict['verdict']}")
         print(f"  receipt_signature: {evidence_verdict['receipt_signature']}")
+        if "receipt_log_binding" in evidence_verdict:
+            print(f"  receipt_log_binding: {evidence_verdict['receipt_log_binding']}")
+    elif "receipt_log_binding" in report:
+        print(f"  receipt_log_binding: {report['receipt_log_binding']}")
     if report["blocked"]:
         print("BLOCKED: enforcement policy has at least one failing rule.")
 
 
-def _merkle_decision(receipt: dict[str, Any], db_path: str, subject: str) -> PolicyDecision:
+def _log_binding_decision(
+    receipt: dict[str, Any],
+    db_path: str | None,
+    subject: str,
+    *,
+    enforce: bool,
+    key_file: str | None = None,
+) -> tuple[PolicyDecision | None, ReceiptLogBindingCheck]:
+    """Verify the receipt's coordination-log binding as ``receipt_log_binding``.
+
+    With ``--merkle-db`` this rule always runs regardless of policy contents:
+    an unbound receipt fails under ``--enforce`` and warns in advisory mode.
+    Offline (without ``--merkle-db``) it runs only when ``verification.log_binding``
+    is present on the receipt.
+    """
+    check = check_receipt_log_binding(receipt, db_path or None, key_file=key_file)
+    if check.status == "not_applicable" and not db_path:
+        return None, check
+    status = {"pass": PASS, "fail": FAIL, "unbound": FAIL if enforce else WARN}.get(
+        check.status, FAIL if enforce else WARN
+    )
+    evidence = tuple(
+        f"{label}: {value}"
+        for label, value in (
+            ("seq", str(check.seq) if check.seq else ""),
+            ("receipt_digest", check.receipt_digest),
+        )
+        if value
+    )
+    next_action = ""
+    if status in (FAIL, WARN):
+        next_action = (
+            "bind receipts into the coordination log with "
+            "`synapse verify-release --uri` or `synapse verify-release --merkle-db --bind-log`"
+        )
+    return (
+        PolicyDecision(
+            rule="receipt_log_binding",
+            status=status,
+            subject=subject,
+            reason=check.reason,
+            evidence=evidence,
+            next_action=next_action,
+        ),
+        check,
+    )
+
+
+def _merkle_decision(
+    receipt: dict[str, Any], db_path: str, subject: str, *, key_file: str | None = None
+) -> PolicyDecision:
     """Re-verify the receipt's coordination-log commitment as a policy decision."""
-    check = check_receipt_merkle_commitment(receipt, db_path)
+    check = check_receipt_merkle_commitment(receipt, db_path, key_file=key_file)
     evidence = tuple(
         f"{label}: {value}"
         for label, value in (
@@ -247,33 +305,84 @@ def _cmd_policy_check(args: argparse.Namespace) -> int:
         config,
         subject=args.task,
     )
+    try:
+        signature_check, body_check, binding_check = _evaluate_evidence_checks(
+            args, receipt, decisions
+        )
+    except (ValueError, ReceiptSigningError) as exc:
+        print(f"policy-check error: {exc}")
+        return 2
+    report, blocked = _build_policy_report(
+        args,
+        receipt,
+        config,
+        provenance,
+        decisions,
+        signature_check=signature_check,
+        body_check=body_check,
+        binding_check=binding_check,
+    )
+    if args.json:
+        print(json.dumps(report, indent=2, sort_keys=True))
+    else:
+        _print_text_report(report)
+    return 1 if blocked else 0
+
+
+def _evaluate_evidence_checks(
+    args: argparse.Namespace,
+    receipt: dict[str, Any],
+    decisions: list[PolicyDecision],
+) -> tuple[MerkleSignatureCheck | None, ReceiptBodyCheck | None, ReceiptLogBindingCheck | None]:
+    """Run Merkle commitment, log-binding, and signature checks and append their decisions."""
     signature_check: MerkleSignatureCheck | None = None
     body_check: ReceiptBodyCheck | None = None
+    binding_check: ReceiptLogBindingCheck | None = None
+    db_key_file = getattr(args, "db_key_file", "") or None
     if args.merkle_db:
-        try:
-            decisions.append(_merkle_decision(receipt, args.merkle_db, args.task))
-        except ValueError as exc:
-            print(f"policy-check error: {exc}")
-            return 2
+        decisions.append(_merkle_decision(receipt, args.merkle_db, args.task, key_file=db_key_file))
+        binding_decision, binding_check = _log_binding_decision(
+            receipt, args.merkle_db, args.task, enforce=bool(args.enforce), key_file=db_key_file
+        )
+        if binding_decision is not None:
+            decisions.append(binding_decision)
+    else:
+        binding_decision, offline_binding = _log_binding_decision(
+            receipt, None, args.task, enforce=bool(args.enforce)
+        )
+        if binding_decision is not None:
+            decisions.append(binding_decision)
+            binding_check = offline_binding
     if args.trusted_signing_keys:
-        try:
-            decision, signature_check = _signature_decision(
-                receipt, args.trusted_signing_keys, args.task
-            )
-            decisions.append(decision)
-            trusted = {
-                key.key_id: key.public_key
-                for key in map(load_receipt_verification_key, args.trusted_signing_keys)
-            }
-            body_decision, body_check = _body_signature_decision(
-                receipt, trusted, args.task, enforce=bool(args.enforce)
-            )
-            decisions.append(body_decision)
-        except ReceiptSigningError as exc:
-            print(f"policy-check error: {exc}")
-            return 2
+        decision, signature_check = _signature_decision(
+            receipt, args.trusted_signing_keys, args.task
+        )
+        decisions.append(decision)
+        trusted = {
+            key.key_id: key.public_key
+            for key in map(load_receipt_verification_key, args.trusted_signing_keys)
+        }
+        body_decision, body_check = _body_signature_decision(
+            receipt, trusted, args.task, enforce=bool(args.enforce)
+        )
+        decisions.append(body_decision)
+    return signature_check, body_check, binding_check
+
+
+def _build_policy_report(
+    args: argparse.Namespace,
+    receipt: dict[str, Any],
+    config: PolicyConfig,
+    provenance: PolicyProvenance,
+    decisions: list[PolicyDecision],
+    *,
+    signature_check: MerkleSignatureCheck | None,
+    body_check: ReceiptBodyCheck | None,
+    binding_check: ReceiptLogBindingCheck | None,
+) -> tuple[dict[str, Any], bool]:
+    """Assemble the policy-check report mapping and compute whether enforcement blocks."""
     blocked = bool(args.enforce) and gate_blocks(decisions, config)
-    report = {
+    report: dict[str, Any] = {
         "subject": args.task or str(receipt.get("task_id", "")) or "<unknown>",
         "mode": config.mode,
         "overall": overall_status(decisions),
@@ -282,18 +391,19 @@ def _cmd_policy_check(args: argparse.Namespace) -> int:
         "policy": provenance.as_dict(),
     }
     if signature_check is not None:
-        report["evidence_verdict"] = {
+        evidence_verdict: dict[str, Any] = {
             "verdict": signature_check.verdict.value,
             "receipt_id": str(receipt.get("receipt_id") or ""),
             "key_id": signature_check.key_id,
             "reasons": [signature_check.reason],
             "receipt_signature": body_check.status if body_check is not None else "not_applicable",
         }
-    if args.json:
-        print(json.dumps(report, indent=2, sort_keys=True))
-    else:
-        _print_text_report(report)
-    return 1 if blocked else 0
+        if binding_check is not None:
+            evidence_verdict["receipt_log_binding"] = binding_check.status
+        report["evidence_verdict"] = evidence_verdict
+    elif binding_check is not None:
+        report["receipt_log_binding"] = binding_check.status
+    return report, blocked
 
 
 def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
@@ -322,6 +432,12 @@ def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser])
         help="Hub event store to recompute the receipt's coordination-log commitment "
         "against (written by `synapse verify-release --merkle-db`); adds a "
         "merkle_commitment decision that fails when the committed log prefix changed.",
+    )
+    parser.add_argument(
+        "--db-key-file",
+        default="",
+        metavar="FILE",
+        help="Master encryption key file when --merkle-db points to an encrypted event store.",
     )
     parser.add_argument(
         "--trusted-signing-key",
