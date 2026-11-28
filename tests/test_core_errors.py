@@ -831,6 +831,11 @@ FROZEN_ERROR_CODES: dict[str, tuple[str, str, type[BaseException]]] = {
         "principal",
         ValueError,
     ),
+    "WaistCompatibilityError": (
+        "synapse_channel.core.waist_compatibility",
+        "waist_compatibility",
+        ValueError,
+    ),
 }
 
 

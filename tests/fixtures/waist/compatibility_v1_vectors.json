@@ -1,0 +1,176 @@
+{
+  "contract": "synapse.waist-compatibility.v1",
+  "spec": {
+    "contract_name": "synapse.spend",
+    "major": 1,
+    "known_fields": ["pool_id", "action", "mode"],
+    "required_fields": ["pool_id", "action"],
+    "enum_policies": {
+      "action": {
+        "allowed": ["reserve", "settle", "query", "status", "verify"],
+        "fallback": null
+      },
+      "mode": {
+        "allowed": ["strict", "advisory"],
+        "fallback": "advisory"
+      }
+    }
+  },
+  "valid_cases": [
+    {
+      "name": "baseline-valid",
+      "reason": "valid v1 document with known fields only",
+      "document": {
+        "contract": "synapse.spend.v1",
+        "pool_id": "pool-a",
+        "action": "reserve",
+        "mode": "strict"
+      },
+      "expected_ignored": [],
+      "expected_enums": {
+        "action": "reserve",
+        "mode": "strict"
+      }
+    },
+    {
+      "name": "n-minus-1-unknown-optional-ignored",
+      "reason": "newer minor version carrying unknown non-critical field ignored by N-1 reader",
+      "document": {
+        "contract": "synapse.spend.v1.2",
+        "pool_id": "pool-a",
+        "action": "verify",
+        "critical": ["pool_id"],
+        "future_trace_hint": "opaque-value"
+      },
+      "expected_ignored": ["future_trace_hint"],
+      "expected_enums": {
+        "action": "verify"
+      }
+    },
+    {
+      "name": "unknown-enum-explicit-fallback",
+      "reason": "unknown enum value mapped to explicitly declared fallback",
+      "document": {
+        "contract": "synapse.spend.v1",
+        "pool_id": "pool-a",
+        "action": "status",
+        "mode": "future-mode"
+      },
+      "expected_ignored": [],
+      "expected_enums": {
+        "action": "status",
+        "mode": "advisory"
+      }
+    }
+  ],
+  "invalid_cases": [
+    {
+      "name": "unknown-critical-field-refused",
+      "reason": "unknown field listed in critical must be refused by name",
+      "document": {
+        "contract": "synapse.spend.v1.1",
+        "pool_id": "pool-a",
+        "action": "reserve",
+        "critical": ["future_lock_token"],
+        "future_lock_token": "tok-1"
+      },
+      "error_contains": "future_lock_token"
+    },
+    {
+      "name": "critical-not-array",
+      "reason": "malformed critical field (string instead of array)",
+      "document": {
+        "contract": "synapse.spend.v1",
+        "pool_id": "pool-a",
+        "action": "reserve",
+        "critical": "pool_id"
+      },
+      "error_contains": "JSON array"
+    },
+    {
+      "name": "critical-non-string-element",
+      "reason": "malformed critical field with non-string element",
+      "document": {
+        "contract": "synapse.spend.v1",
+        "pool_id": "pool-a",
+        "action": "reserve",
+        "critical": [42]
+      },
+      "error_contains": "invalid entry"
+    },
+    {
+      "name": "critical-empty-string",
+      "reason": "malformed critical field with empty string",
+      "document": {
+        "contract": "synapse.spend.v1",
+        "pool_id": "pool-a",
+        "action": "reserve",
+        "critical": [""]
+      },
+      "error_contains": "invalid entry"
+    },
+    {
+      "name": "critical-duplicate-entry",
+      "reason": "malformed critical field with duplicate entries",
+      "document": {
+        "contract": "synapse.spend.v1",
+        "pool_id": "pool-a",
+        "action": "reserve",
+        "critical": ["pool_id", "pool_id"]
+      },
+      "error_contains": "duplicate"
+    },
+    {
+      "name": "unknown-enum-refused",
+      "reason": "unknown enum value refused by name when no fallback is declared",
+      "document": {
+        "contract": "synapse.spend.v1",
+        "pool_id": "pool-a",
+        "action": "refund"
+      },
+      "error_contains": "refund"
+    },
+    {
+      "name": "wrong-major-version",
+      "reason": "major version mismatch refused",
+      "document": {
+        "contract": "synapse.spend.v2",
+        "pool_id": "pool-a",
+        "action": "reserve"
+      },
+      "error_contains": "unexpected contract"
+    }
+  ],
+  "canonical_utf16_vector": {
+    "name": "utf16-code-unit-order-e000-vs-1f600",
+    "reason": "U+1F600 (surrogate pair 0xD83D 0xDE00) sorts before U+E000 (0xE000) in RFC 8785 UTF-16 order",
+    "input_json": "{\"\\ue000\":1,\"\\ud83d\\ude00\":2}",
+    "canonical_hex": "7b22f09f9880223a322c22ee8080223a317d"
+  },
+  "canonical_refusals": [
+    {
+      "name": "negative-zero",
+      "raw_utf8": "{\"n\":-0}"
+    },
+    {
+      "name": "float-literal",
+      "raw_utf8": "{\"n\":1.0}"
+    },
+    {
+      "name": "integer-2-pow-53",
+      "raw_utf8": "{\"n\":9007199254740992}"
+    },
+    {
+      "name": "duplicate-key",
+      "raw_utf8": "{\"a\":1,\"a\":2}"
+    },
+    {
+      "name": "utf8-bom",
+      "raw_hex": "efbbbf7b2261223a317d"
+    },
+    {
+      "name": "unpaired-surrogate",
+      "raw_utf8": "{\"s\":\"\\ud800\"}"
+    }
+  ]
+}

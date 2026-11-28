@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://anulum.li/schemas/synapse/waist/synapse.signature-suite.v1.schema.json",
+  "title": "synapse.signature-suite.v1",
+  "description": "Narrow-waist annex specifying Ed25519 and Ed25519+ML-DSA-65/v1 signatures, preimages, key_id derivation, and canonical base64.",
+  "type": "object",
+  "required": ["contract", "suite", "domain", "key_id", "signature"],
+  "properties": {
+    "contract": {
+      "const": "synapse.signature-suite.v1"
+    },
+    "critical": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
+    },
+    "suite": {
+      "enum": ["ed25519", "ed25519+ml-dsa-65/v1"]
+    },
+    "domain": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255
+    },
+    "key_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{16}$"
+    },
+    "signature": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "additionalProperties": true
+}

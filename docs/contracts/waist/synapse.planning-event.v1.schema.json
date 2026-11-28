@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://anulum.li/schemas/synapse/waist/synapse.planning-event.v1.schema.json",
+  "title": "synapse.planning-event.v1",
+  "description": "Narrow-waist contract envelope for planning events and the shared correlation spine.",
+  "type": "object",
+  "required": ["contract", "event_id"],
+  "properties": {
+    "contract": {
+      "const": "synapse.planning-event.v1"
+    },
+    "critical": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
+    },
+    "event_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "adapter_ref": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "additionalProperties": true
+}

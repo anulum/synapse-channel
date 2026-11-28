@@ -1,0 +1,71 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Commercial license available -->
+<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
+<!-- ORCID: 0009-0009-3560-0851 -->
+<!-- Contact: www.anulum.li | protoscience@anulum.li -->
+<!-- SYNAPSE CHANNEL — narrow-waist contract compatibility and signature-suite annex -->
+
+# Narrow-Waist Contracts and Signature-Suite Annex
+
+Synapse Channel defines six narrow-waist contract families plus one shared
+signature-suite annex so Core, Fleet, policy planes, custody services, and
+polyglot verifiers evolve independently without breaking wire or proof bytes.
+
+## Contract Registry
+
+All seven JSON Schema 2020-12 contract envelopes live under
+`docs/contracts/waist/`:
+
+| Contract | Schema file | Scope |
+| --- | --- | --- |
+| `synapse.wire.v1` | `docs/contracts/waist/synapse.wire.v1.schema.json` | Wire-protocol envelope compatibility rules |
+| `synapse.transaction.v1` | `docs/contracts/waist/synapse.transaction.v1.schema.json` | Four-part transactions and correlation spine |
+| `synapse.spend.v1` | `docs/contracts/waist/synapse.spend.v1.schema.json` | Spend-ledger reservations, settlements, and verifications |
+| `synapse.secret-broker.v1` | `docs/contracts/waist/synapse.secret-broker.v1.schema.json` | Use-without-reveal secret leases and receipts |
+| `synapse.planning-event.v1` | `docs/contracts/waist/synapse.planning-event.v1.schema.json` | Planning events and correlation spine |
+| `synapse.evidence-bundle.v1` | `docs/contracts/waist/synapse.evidence-bundle.v1.schema.json` | Signed evidence and custody bundles |
+| `synapse.signature-suite.v1` | `docs/contracts/waist/synapse.signature-suite.v1.schema.json` | Shared Ed25519 and hybrid Ed25519 + ML-DSA-65 annex |
+
+## Shared Compatibility Policy
+
+Implemented in `synapse_channel.core.waist_compatibility`:
+
+1. **Identity:** `<name>.v<major>[.<minor>]`. Major fixes encoding; minor is
+   informative and accepted by N-1 readers.
+2. **Critical fields:** the reserved top-level `"critical"` key is an optional
+   array of unique, non-empty strings. Malformed `"critical"` values are
+   refused by name, `"critical"` itself is never ignored, and any unknown key
+   listed in `"critical"` causes refusal by name. Unknown keys not listed in
+   `"critical"` are ignored so N-1 readers tolerate additive minor fields.
+3. **Explicit enum handling:** unknown enum values are never silently coerced;
+   each enum field declares either refusal or an explicit named fallback.
+4. **Restricted RFC 8785 canonicalization:** signed or hashed waist documents
+   serialise through `synapse_channel.core.aef_canonical` (UTF-16 code-unit
+   key order, integers only in the exact I-JSON range, refusing `-0`, floats,
+   `2^53`, duplicate keys, BOMs, and unpaired surrogates).
+
+## Adapter Rule
+
+External protocol versions (MCP, A2A, AG-UI, A2UI, SPIFFE, RFC 8693,
+OpenLineage, CloudEvents, FOCUS) stay in top-chamber adapters and are never
+pinned inside a waist schema's `const`, `enum`, `pattern`, or `default`
+keywords. An opaque `adapter_ref` provenance string remains allowed. Run the
+schema check with:
+
+```bash
+python tools/check_waist_adapter_rule.py
+```
+
+## Signature-Suite Annex (`synapse.signature-suite.v1`)
+
+Cross-language golden vectors live in
+`tests/fixtures/waist/signature_suite_v1_vectors.json` and cover both
+`ed25519` and `ed25519+ml-dsa-65/v1` (short domain, 255-byte domain, empty
+message, golden 16-hex `key_id` derivation over full public-key bytes, all
+negative signature/domain/context cases, and all four non-canonical base64
+rejections). Verify them with:
+
+```bash
+PYTHONPATH=src python tools/waist_signature_suite_vectors.py --check
+```

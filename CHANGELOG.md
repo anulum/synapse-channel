@@ -18,6 +18,24 @@ execution evidence when carrying a release claim forward.
 
 ## [Unreleased]
 
+### Added
+
+- **Narrow-waist contract compatibility, adapter-rule checker, and
+  signature-suite v1 golden vectors (`core/waist_compatibility.py`,
+  `docs/contracts/waist/*.schema.json`, `tools/check_waist_adapter_rule.py`,
+  `tools/waist_signature_suite_vectors.py`,
+  `docs/narrow-waist-contracts.md`).** Adds the seven JSON Schema 2020-12
+  narrow-waist contract envelopes (`synapse.wire.v1`,
+  `synapse.transaction.v1`, `synapse.spend.v1`, `synapse.secret-broker.v1`,
+  `synapse.planning-event.v1`, `synapse.evidence-bundle.v1`, and
+  `synapse.signature-suite.v1`), the shared compatibility validator enforcing
+  `<name>.v<major>[.<minor>]` identity, reserved `"critical"` extension
+  enforcement with N-1 unknown-optional tolerance, explicit enum fallback or
+  refusal policies, restricted RFC 8785 canonicalization, the CI adapter-rule
+  scanner refusing external protocol versions in schema `const`/`enum`/
+  `pattern`/`default` keywords, and the cross-language
+  `synapse.signature-suite.v1` golden vectors.
+
 ### Fixed
 
 - **A missing verification steps down only the operation and its declaring
