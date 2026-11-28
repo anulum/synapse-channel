@@ -27,6 +27,7 @@ from typing import Any, cast
 from synapse_channel.core.agent_liveness import waiter_owner
 from synapse_channel.core.hub_address import is_hub_qualified_name
 from synapse_channel.core.journal import EventKind, record_mailbox_watermark, record_role_binding
+from synapse_channel.core.mailbox_addresses import is_waiter_sidecar
 from synapse_channel.core.mailbox_pending_layout import (
     count_after,
     count_between,
@@ -306,7 +307,7 @@ class MailboxPendingTracker:
     def pending_count(self, identity: str) -> int:
         """Return the pending count of one mailbox, projecting it when it is cold."""
         name = identity.strip()
-        if self.store is None or not name:
+        if self.store is None or not name or is_waiter_sidecar(name):
             return 0
         self._remember(name)
         self._refresh_counts((name,))
@@ -515,7 +516,7 @@ class MailboxPendingTracker:
         role that returns does not replay mail a holder already acknowledged.
         """
         name = identity.strip()
-        if not name:
+        if not name or is_waiter_sidecar(name):
             return
         if name in self._known:
             self._known.move_to_end(name)

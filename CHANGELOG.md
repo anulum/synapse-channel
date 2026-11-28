@@ -79,6 +79,14 @@ execution evidence when carrying a release claim forward.
   bounds, typed `cnf` (`x5t#S256` and `tls-exporter`) sender constraints, fail-closed
   critical-field parsing, and cryptographic delegation-chain continuity and attenuation.
 
+- **A receive-only waiter is not a mailbox (`core/mailbox_addresses.py`).**
+  A chat addressed to a bare project incremented `<owner>-rx` and
+  `<owner>-pane-rx` as well as the owner, and the extra count never drained.
+  Those names are no longer mailboxes. An existing waiter counter is deleted
+  once when the store opens, and the next open does not write. The layout
+  version stays 1. A release sidecar is unchanged. The owner's count is not
+  increased by the deleted row.
+
 ### Security
 
 - **AWS KMS wrapped at-rest keys bind `EncryptionContext` AAD by default and support multi-region replica failover (`core/at_rest_cloud_hsm.py`, `cli_encrypt_key_hardware.py`).**

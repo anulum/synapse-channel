@@ -10,6 +10,9 @@
 The rules are the ones the chat scan used. A personal mailbox matches its name
 or its bare project. A role mailbox matches only its role. A glob part matches
 with ``fnmatch``. A star audience is not directed, so it never becomes a hit.
+A receive-only waiter (``-rx`` or ``-pane-rx``) is not a mailbox: its owner's
+project would otherwise count the same chat twice. A release sidecar stays a
+mailbox, because its owner rule leaves the name unchanged.
 """
 
 from __future__ import annotations
@@ -17,9 +20,19 @@ from __future__ import annotations
 from fnmatch import fnmatchcase
 from typing import Any
 
+from synapse_channel.core.agent_liveness import waiter_owner
 from synapse_channel.core.dead_letters import is_directed_target
 from synapse_channel.core.hub_address import is_hub_qualified_name
 from synapse_channel.core.role_mailbox import mailbox_role
+
+
+def is_waiter_sidecar(identity: str) -> bool:
+    """Return whether ``identity`` is a receive-only waiter and not a mailbox.
+
+    ``-rx`` and ``-pane-rx`` belong to their owner. A release sidecar compares
+    equal to itself under the owner rule, so it is not one of these.
+    """
+    return waiter_owner(identity) != identity
 
 
 def counts_at_all(payload: dict[str, Any]) -> bool:
@@ -41,7 +54,9 @@ def identity_addresses(payload: dict[str, Any]) -> tuple[str, ...]:
     return tuple(
         address
         for address in parts(str(payload.get("target") or "all"))
-        if not is_glob(address) and not is_hub_qualified_name(address)
+        if not is_glob(address)
+        and not is_hub_qualified_name(address)
+        and not is_waiter_sidecar(address)
     )
 
 
@@ -63,6 +78,8 @@ def mention_names(target: str) -> tuple[str, ...]:
 
 def exact_addresses(identity: str) -> tuple[str, ...]:
     """Return the exact hit addresses that reach ``identity``."""
+    if is_waiter_sidecar(identity):
+        return ()
     role = mailbox_role(identity)
     if role is not None:
         return (role,)
@@ -84,6 +101,8 @@ def any_reaches(addresses: tuple[str, ...], identity: str) -> bool:
 
 def reaches(address: str, identity: str) -> bool:
     """Return whether one stored target part reaches one mailbox, as the scan did."""
+    if is_waiter_sidecar(identity):
+        return False
     role = mailbox_role(identity)
     if role is not None:
         return fnmatchcase(role, address)

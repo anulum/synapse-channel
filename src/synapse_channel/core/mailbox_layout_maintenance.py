@@ -26,6 +26,7 @@ from synapse_channel.core.mailbox_addresses import (
     any_reaches,
     counts_at_all,
     is_glob,
+    is_waiter_sidecar,
     parts,
     reaches,
 )
@@ -161,7 +162,7 @@ def _record_watermark(connection: Any, seq: int, payload: str) -> None:
     if body is None:
         return
     identity = str(body.get("identity") or "").strip()
-    if not identity:
+    if not identity or is_waiter_sidecar(identity):
         return
     capped = _capped_through(body, seq)
     if capped is None:

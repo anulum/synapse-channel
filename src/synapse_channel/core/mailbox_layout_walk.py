@@ -17,7 +17,12 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from synapse_channel.core.mailbox_addresses import counts_at_all, identity_addresses, parts
+from synapse_channel.core.mailbox_addresses import (
+    counts_at_all,
+    identity_addresses,
+    is_waiter_sidecar,
+    parts,
+)
 from synapse_channel.core.mailbox_layout_counts import count_after
 from synapse_channel.core.mailbox_layout_maintenance import _capped_through
 from synapse_channel.core.mailbox_layout_mentions import record_mentions
@@ -40,11 +45,13 @@ def project_mailbox_layout(store: Any) -> None:
     """Project version 0, and any version-1 store whose recorded extent differs.
 
     A finished store whose highest sequence and chat-row count still match the
-    journal, and whose mentions are current, returns without reading chats. Any
-    other open drops the projection and walks. The walk writes hits and
-    mentions, then one counter per mailbox the journal names, and records the
-    extent only after that finishes, so a crash retries the whole walk. The
-    caller constructs the mailbox tracker before the listening socket is bound.
+    journal, and whose mentions are current, returns without reading chats. It
+    still deletes any receive-only waiter counter, once, when one remains.
+    Any other open drops the projection and walks. The walk writes hits and
+    mentions, then one counter per mailbox the journal names, drops a waiter
+    counter the walk itself named, and records the extent only after that
+    finishes, so a crash retries the whole walk. The caller constructs the
+    mailbox tracker before the listening socket is bound.
 
     Parameters
     ----------
@@ -56,6 +63,8 @@ def project_mailbox_layout(store: Any) -> None:
         version = require_known_layout(connection)
         matches = version == LAYOUT_VERSION and _layout_matches(connection)
         if matches and _mentions_current(connection):
+            if _prune_waiter_counters(connection):
+                connection.commit()
             return
         if matches:
             logger.info("mailbox name mentions are behind the journal")
@@ -73,6 +82,7 @@ def _project_locked(store: Any, connection: Any) -> None:
     connection.execute("DELETE FROM mailbox_pending_layout")
     counters = _project_pages(store, connection)
     _store_counters(connection, counters)
+    _prune_waiter_counters(connection)
     _write_layout_extent(connection)
     connection.commit()
     hit_rows = int(connection.execute("SELECT COUNT(*) FROM mailbox_address_hits").fetchone()[0])
@@ -82,6 +92,25 @@ def _project_locked(store: Any, connection: Any) -> None:
         hit_rows,
         len(counters),
     )
+
+
+def _prune_waiter_counters(connection: Any) -> int:
+    """Delete receive-only waiter counters. Return how many rows went.
+
+    A second call finds nothing and writes nothing. A release sidecar is kept.
+    """
+    stale = [
+        str(identity)
+        for (identity,) in connection.execute("SELECT identity FROM mailbox_pending_counts")
+        if is_waiter_sidecar(str(identity))
+    ]
+    if not stale:
+        return 0
+    connection.executemany(
+        "DELETE FROM mailbox_pending_counts WHERE identity = ?",
+        [(identity,) for identity in stale],
+    )
+    return len(stale)
 
 
 def _store_counters(connection: Any, counters: tuple[tuple[str, int, int], ...]) -> None:

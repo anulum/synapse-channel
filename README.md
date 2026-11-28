@@ -1952,7 +1952,7 @@ an installed protected runtime or revocation fencing.
 | Classes | 1672 |
 | Wire message types | 137 |
 | CLI subcommands | 341 |
-| Test functions | 16243 |
+| Test functions | 16247 |
 | Benchmark harnesses | 17 |
 | Documentation pages | 101 |
 | GitHub Actions workflows | 29 |

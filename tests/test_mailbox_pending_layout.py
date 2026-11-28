@@ -866,3 +866,80 @@ def test_a_copy_without_a_usable_source_extent_is_projected_again(
         assert tracker.pending_count("PROJ/BOB") == 1
     finally:
         opened.close()
+
+
+def _counter_names(store: EventStore) -> set[str]:
+    return {
+        str(row[0])
+        for row in store.storage.connection.execute("SELECT identity FROM mailbox_pending_counts")
+    }
+
+
+def test_a_waiter_counter_is_pruned_once_and_a_restart_does_not_write_it_back(
+    tmp_path: Path,
+) -> None:
+    """A historical mention and a stale row clear once; snapshot does not restore them."""
+    path = tmp_path / "hub.db"
+    owner = "SYNAPSE-CHANNEL/worker-1"
+    sidecar = f"{owner}-rx"
+    pane = f"{owner}-pane-rx"
+    release = f"{owner}-release-rx"
+    store = EventStore(path)
+    try:
+        _chat(store, target=owner)
+        _chat(store, target=sidecar)
+        _chat(store, target="SYNAPSE-CHANNEL")
+        store.append(
+            EventKind.CHAT,
+            {
+                "sender": "PEER",
+                "target": "SYNAPSE-CHANNEL",
+                "type": "chat",
+                "payload": "channel",
+                "channel": "room",
+            },
+        )
+        _chat(store, target="SYNAPSE-CHANNEL/*")
+        MailboxPendingTracker(store)
+    finally:
+        store.close()
+    raw = sqlite3.connect(path)
+    raw.execute(
+        "INSERT INTO mailbox_pending_counts (identity, pending, watermark) VALUES (?, 50, 0)",
+        (sidecar,),
+    )
+    raw.execute(
+        "INSERT INTO mailbox_pending_counts (identity, pending, watermark) VALUES (?, 7, 0)",
+        (pane,),
+    )
+    raw.execute(
+        "INSERT INTO mailbox_pending_counts (identity, pending, watermark) VALUES (?, 3, 0)",
+        (release,),
+    )
+    raw.commit()
+    raw.close()
+    opened = EventStore(path)
+    try:
+        tracker = MailboxPendingTracker(opened)
+        counts = tracker.snapshot((sidecar, pane, owner), lambda _name: ())
+        assert sidecar not in _counter_names(opened)
+        assert pane not in _counter_names(opened)
+        assert release in _counter_names(opened)
+        assert counts is not None
+        assert sidecar not in counts
+        assert counts[owner] == 2
+        assert tracker.pending_count(sidecar) == 0
+        assert sidecar not in _counter_names(opened)
+        assert layout_version(opened.storage.connection) == 1
+    finally:
+        opened.close()
+    again = EventStore(path)
+    try:
+        before = again.storage.connection.total_changes
+        MailboxPendingTracker(again)
+        assert again.storage.connection.total_changes == before
+        assert sidecar not in _counter_names(again)
+        assert pane not in _counter_names(again)
+        assert layout_version(again.storage.connection) == 1
+    finally:
+        again.close()

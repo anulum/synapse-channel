@@ -15,6 +15,7 @@ import pytest
 
 from synapse_channel.core import mailbox_layout_maintenance as maintenance
 from synapse_channel.core.journal import EventKind
+from synapse_channel.core.mailbox_addresses import exact_addresses, identity_addresses, reaches
 from synapse_channel.core.mailbox_layout_counts import count_after, remember_count
 from synapse_channel.core.mailbox_pending import MailboxPendingTracker
 from synapse_channel.core.persistence import EventStore
@@ -132,6 +133,77 @@ def test_a_glob_part_still_reaches_every_counter_it_matches(tmp_path: Path) -> N
         assert bumped == (10,)
     finally:
         store.close()
+
+
+def test_a_waiter_is_not_reached_and_a_release_sidecar_still_is() -> None:
+    owner = "SYNAPSE-CHANNEL/worker-1"
+    assert reaches("SYNAPSE-CHANNEL", f"{owner}-rx") is False
+    assert reaches("SYNAPSE-CHANNEL", f"{owner}-pane-rx") is False
+    assert reaches(owner, f"{owner}-rx") is False
+    assert reaches("SYNAPSE-CHANNEL", owner) is True
+    assert reaches("SYNAPSE-CHANNEL", f"{owner}-release-rx") is True
+    assert exact_addresses(f"{owner}-rx") == ()
+    assert exact_addresses(f"{owner}-release-rx") == (f"{owner}-release-rx", "SYNAPSE-CHANNEL")
+    assert identity_addresses({"sender": "PEER", "target": f"{owner}-rx,{owner}"}) == (owner,)
+
+
+def test_a_waiter_watermark_writes_no_counter_and_a_release_sidecar_does(
+    tmp_path: Path,
+) -> None:
+    store = EventStore(tmp_path / "hub.db")
+    try:
+        store.append(
+            EventKind.MAILBOX_WATERMARK,
+            {"identity": "P/ann-rx", "through_seq": 1, "source": "cursor"},
+        )
+        store.append(
+            EventKind.MAILBOX_WATERMARK,
+            {"identity": "P/ann-release-rx", "through_seq": 2, "source": "cursor"},
+        )
+        names = {
+            str(row[0])
+            for row in store.storage.connection.execute(
+                "SELECT identity FROM mailbox_pending_counts"
+            )
+        }
+    finally:
+        store.close()
+    assert "P/ann-rx" not in names
+    assert "P/ann-release-rx" in names
+
+
+def test_a_bare_project_chat_does_not_raise_a_waiter_counter(tmp_path: Path) -> None:
+    store = EventStore(tmp_path / "hub.db")
+    try:
+        MailboxPendingTracker(store)
+        connection = store.storage.connection
+        for identity in ("P/ann", "P/ann-rx", "P/ann-pane-rx"):
+            remember_count(connection, identity, 0, 0)
+        connection.commit()
+        _chat(store, "P/ann")
+        store.append(
+            EventKind.CHAT,
+            {
+                "sender": "PEER",
+                "target": "P",
+                "type": "chat",
+                "payload": "channel",
+                "channel": "room",
+            },
+        )
+        _chat(store, "P")
+        _chat(store, "P/*")
+        rows = {
+            str(identity): int(pending)
+            for identity, pending in connection.execute(
+                "SELECT identity, pending FROM mailbox_pending_counts"
+            )
+        }
+    finally:
+        store.close()
+    assert rows["P/ann"] == 2
+    assert rows["P/ann-rx"] == 0
+    assert rows["P/ann-pane-rx"] == 0
 
 
 def test_stored_counters_equal_a_recount_after_every_append_and_delete(tmp_path: Path) -> None:
