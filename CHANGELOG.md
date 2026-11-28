@@ -20,6 +20,13 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- **A benchmark drift gate follows one host across package versions
+  (`benchmark/drift.py`).** The default population is the same CPU model
+  and governor. The scale is the median and the scaled median absolute
+  deviation, the sample standard deviation only when that deviation is
+  zero, and a flat baseline when every predecessor is equal.
+  `--same-package-version` keeps a single package version.
+
 - **Public integration records name the integration-review role
   (`integrations/vendor-discovery/sources.json`,
   `integrations/vendor-watch/compatibility.json`).** Migration notes keep

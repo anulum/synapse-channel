@@ -23,7 +23,7 @@ everything, since they need the whole command table.
 | `synapse setup` | Emit the `local-single-user` setup specification; inspect, plan, authorize, and apply allow-listed Linux/systemd-user effects; then authorize and prove directed waiter consumption plus durable hub restart replay. |
 | `synapse completions` | Print a static tab-completion script for bash, zsh, or fish, generated from the installed CLI. |
 | `synapse demo` | Run the real hub/Git/claim/guard/receipt path with scripted in-process identities labelled `CLAUDE` and `CODEX`; no provider CLI or model turn is launched. Writes JSON plus a static dashboard (`--output DIR` selects the destination). |
-| `synapse benchmark` | Benchmark the installed package (event store, relay encoding, live hub round-trips) and print a scorecard with honest host context; `--compare BASELINE.json` gates the run against a saved scorecard, exit `1` on regression; `--trend STORE.db` accumulates runs and renders per-metric sparkline trends (`--ascii` for a printable-ASCII trend block); `--alert` gates the run statistically against its own same-context history, exit `1` on drift. |
+| `synapse benchmark` | Benchmark the installed package (event store, relay encoding, live hub round-trips) and print a scorecard with honest host context; `--compare BASELINE.json` gates the run against a saved scorecard, exit `1` on regression; `--trend STORE.db` accumulates runs and renders per-metric sparkline trends (`--ascii` for a printable-ASCII trend block); `--alert` gates the run statistically against its own same-host history, exit `1` on drift. |
 | `synapse quickstart-coding` | Create a coding-fleet workspace, run the live overlapping-claim refusal demo, and print a success marker. |
 | `synapse fleet-init` | Run doctor checks, optional `--fix`, a persistent workspace scaffold, provider-seat probes, scripted demo smoke, and a printed next-steps plan; no vendor sessions are started. |
 | `synapse new coding-fleet` | Scaffold a runnable two-agent coding demo workspace. |
@@ -3060,16 +3060,18 @@ encode-lite messages_per_second: .@ 31,585.98 -> 60,645.33 (min 31,585.98, max 6
 ```
 
 `--alert` turns that history into a **deterministic statistical gate**: the
-latest value of every probe metric is measured in sigma distances from the
-sample mean of its predecessors, and a value further out than
-`--alert-sigma` (default 3) is a drift finding that exits `1`. Honesty
-bounds the statistics the same way the rendering bounds the sparklines:
-only the **trailing same-context segment** (same package version, CPU
-model, and governor as the latest run — exactly the fields the context
-breaks annotate) forms the population, a series with fewer than
-`--alert-min-samples` same-context samples (default 5, floor 3) is
-reported as *insufficient* and never silently gated, and a perfectly flat
-baseline has no sigma, so any deviation from it is flagged as such.
+latest value of every probe metric is measured from the median of its
+predecessors, in units of the scaled median absolute deviation. When that
+deviation is zero and the sample standard deviation is not, the distance
+uses the standard deviation. A value further out than `--alert-sigma`
+(default 3) is a drift finding that exits `1`. The default population is
+the trailing same-host segment (same CPU model and governor as the latest
+run, across package versions). `--same-package-version` keeps that
+population inside one package version. The sparkline still annotates a
+package change as a break. A series with fewer than `--alert-min-samples`
+same-host samples (default 5, floor 3) is reported as *insufficient* and
+never silently gated, and a perfectly flat baseline has no sigma, so any
+deviation from it is flagged as such.
 Captured from a real run against a store seeded with a flat 100 msg/s
 history:
 

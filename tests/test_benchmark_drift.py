@@ -9,12 +9,15 @@
 from __future__ import annotations
 
 import statistics
+from pathlib import Path
 
 import pytest
 
+from synapse_channel.benchmark import drift as drift_module
 from synapse_channel.benchmark.drift import (
     DEFAULT_ALERT_SIGMA,
     DEFAULT_MIN_SAMPLES,
+    MAD_NORMAL_CONSISTENCY,
     MIN_SAMPLES_FLOOR,
     assess_drift,
     drift_to_json,
@@ -55,13 +58,17 @@ class TestSameContextSegment:
         runs = _history(100.0, 101.0, 102.0)
         assert same_context_segment(runs) == runs
 
-    def test_segment_stops_at_the_nearest_context_change(self) -> None:
+    def test_segment_keeps_a_package_change_on_the_same_host(self) -> None:
         runs = (
             _run(1, 100.0, package="0.91.0"),
             _run(2, 101.0),
             _run(3, 102.0),
         )
-        assert [run.run_id for run in same_context_segment(runs)] == [2, 3]
+        assert [run.run_id for run in same_context_segment(runs)] == [1, 2, 3]
+        assert [run.run_id for run in same_context_segment(runs, same_package_version=True)] == [
+            2,
+            3,
+        ]
 
     def test_cpu_and_governor_changes_also_break_the_segment(self) -> None:
         for first in (
@@ -76,7 +83,7 @@ class TestSameContextSegment:
         # are separated by the B run and stay out
         runs = (
             _run(1, 100.0),
-            _run(2, 500.0, package="0.91.0"),
+            _run(2, 500.0, cpu="Other CPU"),
             _run(3, 101.0),
         )
         assert [run.run_id for run in same_context_segment(runs)] == [3]
@@ -104,10 +111,15 @@ class TestAssessDrift:
         assert finding.metric == "events_per_second"
         assert finding.latest == 250.0
         baseline = values[:-1]
+        median = statistics.median(baseline)
+        deviation = statistics.median([abs(value - median) for value in baseline])
+        assert finding.method == "median_mad"
         assert finding.baseline_mean == pytest.approx(statistics.fmean(baseline))
         assert finding.baseline_std == pytest.approx(statistics.stdev(baseline))
+        assert finding.baseline_median == pytest.approx(median)
+        assert finding.baseline_mad == pytest.approx(deviation)
         assert finding.sigma_distance == pytest.approx(
-            abs(250.0 - statistics.fmean(baseline)) / statistics.stdev(baseline)
+            abs(250.0 - median) / (MAD_NORMAL_CONSISTENCY * deviation)
         )
         assert finding.samples == 5
 
@@ -132,9 +144,7 @@ class TestAssessDrift:
             (3, DEFAULT_MIN_SAMPLES)
         ]
 
-    def test_context_break_resets_the_population(self) -> None:
-        # five comparable-looking values, but the first three belong to an
-        # older package: only two same-context samples remain — insufficient
+    def test_a_package_change_stays_on_the_host_unless_asked(self) -> None:
         runs = (
             _run(1, 100.0, package="0.91.0"),
             _run(2, 100.0, package="0.91.0"),
@@ -142,11 +152,36 @@ class TestAssessDrift:
             _run(4, 100.0),
             _run(5, 250.0),
         )
-        assessment = assess_drift(runs)
+        host = assess_drift(runs)
+        assert host.segment_runs == 5
+        assert host.crossed_version_boundary is True
+        assert host.method == "median_mad"
+        assert host.findings[0].method == "flat"
 
+        strict = assess_drift(runs, same_package_version=True)
+        assert strict.findings == ()
+        assert strict.segment_runs == 2
+        assert strict.crossed_version_boundary is False
+        assert strict.insufficient[0].samples == 2
+
+    def test_a_small_shift_on_a_zero_deviation_is_not_a_finding(self) -> None:
+        assessment = assess_drift(_history(1.0, 1.0, 1.0, 100.0, 26.0))
+
+        assert assessment.assessed == 1
         assert assessment.findings == ()
-        assert assessment.segment_runs == 2
-        assert assessment.insufficient[0].samples == 2
+
+    def test_a_zero_deviation_uses_the_sample_standard_deviation(self) -> None:
+        assessment = assess_drift(_history(1.0, 1.0, 1.0, 100.0, 400.0))
+
+        finding = assessment.findings[0]
+        assert finding.method == "sample_stdev"
+        assert finding.baseline_mad == 0.0
+        assert finding.baseline_std > 0.0
+        assert finding.sigma_distance is not None
+
+    def test_the_module_does_not_name_a_review_vendor(self) -> None:
+        text = Path(drift_module.__file__).read_text(encoding="utf-8")
+        assert "KIM" + "I" not in text
 
     def test_metric_missing_from_some_runs_shortens_its_series_only(self) -> None:
         runs = (

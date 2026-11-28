@@ -21,10 +21,11 @@ or package context changes annotated as explicit breaks rather than
 silently connected. ``--ascii`` renders those trend lines with printable
 ASCII glyphs for consoles and CI log viewers without UTF-8. ``--alert``
 turns the history into a statistical gate: a metric further than
-``--alert-sigma`` sigma from the mean of its same-context predecessors
-exits ``1``, and a series with fewer than ``--alert-min-samples``
-same-context samples is reported as insufficient rather than silently
-gated.
+``--alert-sigma`` from the median of its same-host predecessors, in units
+of the scaled median absolute deviation, exits ``1``. A series with fewer
+than ``--alert-min-samples`` same-host samples is reported as insufficient
+rather than silently gated. ``--same-package-version`` keeps that
+population inside one package version.
 """
 
 from __future__ import annotations
@@ -67,6 +68,42 @@ from synapse_channel.benchmark.trend import (
 )
 
 
+def _trend_usage_error(args: argparse.Namespace) -> str | None:
+    """Return a refusal when a trend flag is used without its store."""
+    if args.ascii and args.trend is None:
+        return "--ascii requires --trend"
+    if args.alert and args.trend is None:
+        return "--alert requires --trend"
+    if args.export_csv is not None and args.trend is None:
+        return "--export-csv requires --trend"
+    return None
+
+
+def _alert_usage_error(args: argparse.Namespace) -> str | None:
+    """Return a refusal when an alert flag is used without the gate."""
+    if (args.alert_sigma is not None or args.alert_min_samples is not None) and not args.alert:
+        return "--alert-sigma/--alert-min-samples require --alert"
+    if args.same_package_version and not args.alert:
+        return "--same-package-version requires --alert"
+    if args.alert_sigma is not None and args.alert_sigma <= 0:
+        return "--alert-sigma must be positive"
+    if args.alert_min_samples is not None and args.alert_min_samples < MIN_SAMPLES_FLOOR:
+        return f"--alert-min-samples must be at least {MIN_SAMPLES_FLOOR}"
+    return None
+
+
+def _benchmark_usage_error(args: argparse.Namespace) -> str | None:
+    """Return the usage refusal for an inconsistent benchmark invocation."""
+    if args.tolerance is not None and args.compare is None:
+        return "--tolerance requires --compare"
+    if args.tolerance is not None and args.tolerance <= 0:
+        return "tolerance must be positive"
+    trend = _trend_usage_error(args)
+    if trend is not None:
+        return trend
+    return _alert_usage_error(args)
+
+
 def _cmd_benchmark(args: argparse.Namespace) -> int:
     """Run the selected probes and print (and optionally write) the scorecard."""
     if args.list:
@@ -75,29 +112,9 @@ def _cmd_benchmark(args: argparse.Namespace) -> int:
             summary = (implementation.__doc__ or "").strip().splitlines()[0]
             print(f"{name} (default {default_iterations} iterations): {summary}")
         return 0
-    if args.tolerance is not None and args.compare is None:
-        print("--tolerance requires --compare", file=sys.stderr)
-        return 2
-    if args.ascii and args.trend is None:
-        print("--ascii requires --trend", file=sys.stderr)
-        return 2
-    if args.alert and args.trend is None:
-        print("--alert requires --trend", file=sys.stderr)
-        return 2
-    if args.export_csv is not None and args.trend is None:
-        print("--export-csv requires --trend", file=sys.stderr)
-        return 2
-    if (args.alert_sigma is not None or args.alert_min_samples is not None) and not args.alert:
-        print("--alert-sigma/--alert-min-samples require --alert", file=sys.stderr)
-        return 2
-    if args.alert_sigma is not None and args.alert_sigma <= 0:
-        print("--alert-sigma must be positive", file=sys.stderr)
-        return 2
-    if args.alert_min_samples is not None and args.alert_min_samples < MIN_SAMPLES_FLOOR:
-        print(f"--alert-min-samples must be at least {MIN_SAMPLES_FLOOR}", file=sys.stderr)
-        return 2
-    if args.tolerance is not None and args.tolerance <= 0:
-        print("tolerance must be positive", file=sys.stderr)
+    usage = _benchmark_usage_error(args)
+    if usage is not None:
+        print(usage, file=sys.stderr)
         return 2
     names = args.probe if args.probe else sorted(PROBES)
     context = capture_host_context()
@@ -134,6 +151,7 @@ def _cmd_benchmark(args: argparse.Namespace) -> int:
                 if args.alert_min_samples is not None
                 else DEFAULT_MIN_SAMPLES
             ),
+            same_package_version=args.same_package_version,
         )
     if args.json:
         document = scorecard_to_json(scorecard)
@@ -169,6 +187,48 @@ def _cmd_benchmark(args: argparse.Namespace) -> int:
     if drift is not None and drift.findings:
         return 1
     return 0
+
+
+def _add_alert_arguments(parser: argparse.ArgumentParser) -> None:
+    """Register the statistical-gate flags on the benchmark parser."""
+    parser.add_argument(
+        "--alert",
+        action="store_true",
+        help=(
+            "Gate the run against its own --trend history: a metric further than "
+            "--alert-sigma from the median of its same-host predecessors exits 1. "
+            "A series with fewer than --alert-min-samples same-host samples is "
+            "reported as insufficient, never silently gated."
+        ),
+    )
+    parser.add_argument(
+        "--same-package-version",
+        action="store_true",
+        help=(
+            "With --alert, keep the drift population inside one package version. "
+            "By default it is the same CPU model and governor across versions."
+        ),
+    )
+    parser.add_argument(
+        "--alert-sigma",
+        type=float,
+        default=None,
+        metavar="SIGMA",
+        help=(
+            "Sigma distance beyond which --alert counts a metric as drift "
+            f"(default {DEFAULT_ALERT_SIGMA:g})."
+        ),
+    )
+    parser.add_argument(
+        "--alert-min-samples",
+        type=int,
+        default=None,
+        metavar="N",
+        help=(
+            "Same-host samples (latest included) a series needs before --alert "
+            f"gates it (default {DEFAULT_MIN_SAMPLES}, floor {MIN_SAMPLES_FLOOR})."
+        ),
+    )
 
 
 def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
@@ -228,36 +288,7 @@ def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser])
             "as breaks, not silently connected."
         ),
     )
-    parser.add_argument(
-        "--alert",
-        action="store_true",
-        help=(
-            "Gate the run against its own --trend history: a metric further than "
-            "--alert-sigma sigma from the mean of its same-context predecessors "
-            "exits 1. A series with fewer than --alert-min-samples same-context "
-            "samples is reported as insufficient, never silently gated."
-        ),
-    )
-    parser.add_argument(
-        "--alert-sigma",
-        type=float,
-        default=None,
-        metavar="SIGMA",
-        help=(
-            "Sigma distance beyond which --alert counts a metric as drift "
-            f"(default {DEFAULT_ALERT_SIGMA:g})."
-        ),
-    )
-    parser.add_argument(
-        "--alert-min-samples",
-        type=int,
-        default=None,
-        metavar="N",
-        help=(
-            "Same-context samples (latest included) a series needs before --alert "
-            f"gates it (default {DEFAULT_MIN_SAMPLES}, floor {MIN_SAMPLES_FLOOR})."
-        ),
-    )
+    _add_alert_arguments(parser)
     parser.add_argument(
         "--export-csv",
         default=None,

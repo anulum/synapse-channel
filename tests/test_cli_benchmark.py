@@ -118,6 +118,7 @@ def test_parser_flags_and_defaults() -> None:
     assert args.alert is False
     assert args.alert_sigma is None
     assert args.alert_min_samples is None
+    assert args.same_package_version is False
 
 
 def test_trend_accumulates_runs_and_renders_the_series(
@@ -191,6 +192,12 @@ def _seed_same_context_history(db: Path, values: list[float]) -> None:
                 results=(result,),
             ),
         )
+
+
+def test_same_package_version_requires_alert(capsys: pytest.CaptureFixture[str]) -> None:
+    code, _, err = _run(["benchmark", "--same-package-version"], capsys)
+    assert code == 2
+    assert "--same-package-version requires --alert" in err
 
 
 def test_alert_without_trend_exits_two(capsys: pytest.CaptureFixture[str]) -> None:
