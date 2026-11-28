@@ -3166,7 +3166,8 @@ reaches a peer.
     --operation-id spend-ledger-upgrade
   ```
 - **Handing a pool to a new owner.** It takes three pieces of evidence:
-  1. `checkpoint --pool ID` gives the ledger sequence and chain digest.
+  1. `checkpoint --pool ID` gives the ledger sequence and chain digest and
+     truncates the WAL so a single-file copy holds every committed event.
   2. `sign-revocation --key PEM --key-id ID --file BODY.json` signs a revocation
      of the current epoch with an operator key listed in the pool's
      `revocation_keys`. The body names the new owner, that sequence and digest,
@@ -3174,6 +3175,9 @@ reaches a peer.
   3. On the new owner, `fail-over --pool ID --file SIGNED.json` takes over, but
      only from a copy of the ledger that reproduces the digest exactly.
 
+  Validated version-2 ledgers run in SQLite `WAL` mode with
+  `PRAGMA synchronous=FULL` and owner-only (`0600`) `-wal` and `-shm` sidecars;
+  refused files are rejected before durability pragmas run and remain unchanged.
   Grants of the old epoch still count until they are settled.
   `record-revocation` makes a recovered old owner refuse its revoked epoch, and
   peers must not start new consumption on a grant of a revoked epoch, or on one

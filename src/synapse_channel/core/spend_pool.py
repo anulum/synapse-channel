@@ -405,6 +405,22 @@ class Reservation:
         with localcontext(EXACT):
             return Decimal(0) if self.closed else max(self.exposure - self.settled, Decimal(0))
 
+    def clone(self) -> Reservation:
+        """Return an isolated copy of this reservation and its usage map."""
+        return Reservation(
+            reservation_id=self.reservation_id,
+            caller=self.caller,
+            seat=self.seat,
+            exposure=self.exposure,
+            expires_at=self.expires_at,
+            epoch=self.epoch,
+            window=self.window,
+            settled=self.settled,
+            closed=self.closed,
+            overrun_open=self.overrun_open,
+            usage=dict(self.usage),
+        )
+
 
 @dataclass
 class PoolState:
@@ -414,6 +430,15 @@ class PoolState:
     revision: int = 0
     reservations: dict[str, Reservation] = field(default_factory=dict)
     revoked_epochs: set[int] = field(default_factory=set)
+
+    def clone(self) -> PoolState:
+        """Return an isolated deep copy of this pool state."""
+        return PoolState(
+            config=self.config,
+            revision=self.revision,
+            reservations={rid: item.clone() for rid, item in self.reservations.items()},
+            revoked_epochs=set(self.revoked_epochs),
+        )
 
     def settled(self, window: str) -> Decimal:
         """Return what reservations of ``window`` charged, exactly."""
@@ -445,44 +470,49 @@ class PoolState:
         )
 
 
+def apply_event(state: PoolState, event: Mapping[str, Any]) -> None:
+    """Apply one recorded ledger event to ``state`` in place."""
+    kind = event["kind"]
+    body = event["body"]
+    if kind == "pool_config":
+        state.config = validate_config(body)
+        state.revision += 1
+    elif kind == "grant":
+        if state.config is None:
+            raise SpendPoolError("a grant precedes its pool's configuration")
+        state.reservations[body["reservation_id"]] = Reservation(
+            reservation_id=body["reservation_id"],
+            caller=body["caller"],
+            seat=body["seat"],
+            exposure=Decimal(body["exposure"]),
+            expires_at=timestamp(body["expires_at"], "expires_at"),
+            epoch=int(body["epoch"]),
+            # Core 0.99.35 grants carry no window: they were decided in the window
+            # of the configuration in effect when they were recorded.
+            window=body.get("window", state.config.window_id),
+        )
+    elif kind == "settlement":
+        reservation = state.reservations[body["reservation_id"]]
+        amount = Decimal(body["amount"])
+        reservation.usage[body["usage_ref"]] = (amount, bool(body["final"]))
+        with localcontext(EXACT):
+            reservation.settled += amount
+        if reservation.settled > reservation.exposure:
+            reservation.overrun_open = True
+        if body["final"]:
+            reservation.closed = True
+    elif kind == "owner_revocation":
+        state.revoked_epochs.add(int(body["revoked_epoch"]))
+    elif kind == "reconciliation":
+        reservation = state.reservations[body["reservation_id"]]
+        reservation.settled = Decimal(body["amount"])
+        reservation.closed = True
+        reservation.overrun_open = False
+
+
 def fold(events: Iterable[Mapping[str, Any]]) -> PoolState:
     """Fold one pool's recorded ledger events, oldest first, into its state."""
     state = PoolState()
     for event in events:
-        kind = event["kind"]
-        body = event["body"]
-        if kind == "pool_config":
-            state.config = validate_config(body)
-            state.revision += 1
-        elif kind == "grant":
-            if state.config is None:
-                raise SpendPoolError("a grant precedes its pool's configuration")
-            state.reservations[body["reservation_id"]] = Reservation(
-                reservation_id=body["reservation_id"],
-                caller=body["caller"],
-                seat=body["seat"],
-                exposure=Decimal(body["exposure"]),
-                expires_at=timestamp(body["expires_at"], "expires_at"),
-                epoch=int(body["epoch"]),
-                # Core 0.99.35 grants carry no window: they were decided in the window
-                # of the configuration in effect when they were recorded.
-                window=body.get("window", state.config.window_id),
-            )
-        elif kind == "settlement":
-            reservation = state.reservations[body["reservation_id"]]
-            amount = Decimal(body["amount"])
-            reservation.usage[body["usage_ref"]] = (amount, bool(body["final"]))
-            with localcontext(EXACT):
-                reservation.settled += amount
-            if reservation.settled > reservation.exposure:
-                reservation.overrun_open = True
-            if body["final"]:
-                reservation.closed = True
-        elif kind == "owner_revocation":
-            state.revoked_epochs.add(int(body["revoked_epoch"]))
-        elif kind == "reconciliation":
-            reservation = state.reservations[body["reservation_id"]]
-            reservation.settled = Decimal(body["amount"])
-            reservation.closed = True
-            reservation.overrun_open = False
+        apply_event(state, event)
     return state

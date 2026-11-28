@@ -40,8 +40,10 @@ import functools
 import hashlib
 import json
 import sqlite3
+import threading
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import closing, contextmanager
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from decimal import DecimalException, localcontext
 from pathlib import Path
@@ -60,6 +62,15 @@ from synapse_channel.core.spend_epoch import (
     pool_ledger_digest,
     verify_owner_revocation,
 )
+from synapse_channel.core.spend_ledger_storage import (
+    CachedPool,
+    StorageStamp,
+    capture_storage_stamp,
+    enable_wal_durability,
+    refuse_symlink_sidecars,
+    restrict_wal_sidecars,
+    stamp_matches_live,
+)
 from synapse_channel.core.spend_pool import (
     EXACT,
     PROVENANCES,
@@ -67,6 +78,7 @@ from synapse_channel.core.spend_pool import (
     PoolState,
     ReservationRequest,
     SpendPoolError,
+    apply_event,
     fold,
     quantity,
     token,
@@ -119,6 +131,26 @@ def _checked_fold(events: list[dict[str, Any]]) -> PoolState:
         raise SpendLedgerError(
             f"the ledger holds a record this version cannot evaluate exactly: {exc!r}"
         ) from exc
+
+
+def _checked_apply(state: PoolState, event: Mapping[str, Any]) -> None:
+    """Apply one committed ledger event to ``state``, failing closed on domain errors."""
+    try:
+        apply_event(state, event)
+    except (DecimalException, KeyError, TypeError, ValueError) as exc:  # SpendPoolError too
+        raise SpendLedgerError(
+            f"the ledger holds a record this version cannot evaluate exactly: {exc!r}"
+        ) from exc
+
+
+@dataclass
+class _TxSession:
+    """Track pool state snapshots and staged appends within one write transaction."""
+
+    connection: sqlite3.Connection
+    pre_stamp: StorageStamp | None
+    loaded: dict[str, tuple[PoolState, int, int]] = field(default_factory=dict)
+    appended: dict[str, list[tuple[int, str, dict[str, Any]]]] = field(default_factory=dict)
 
 
 _P = ParamSpec("_P")
@@ -273,13 +305,16 @@ class SpendLedger:
     def __init__(self, path: str | Path, *, owner_hub_id: str) -> None:
         self.path = Path(path).expanduser()
         self.owner_hub_id = owner_hub_id
+        self._cache_lock = threading.RLock()
+        self._pool_cache: dict[str, CachedPool] = {}
         with closing(self._connect()):
             pass
 
     def _connect(self) -> sqlite3.Connection:
-        """Open the version-checked ledger inside its owner-only directory."""
+        """Open the version-checked WAL ledger inside its owner-only directory."""
         try:
             assert_owner_only_dir_path(self.path.parent, purpose="spend ledger directory")
+            refuse_symlink_sidecars(self.path)
             if not create_owner_only_file(self.path):
                 if self.path.is_symlink():
                     raise SpendLedgerError("the spend ledger must not be a symlink")
@@ -288,8 +323,11 @@ class SpendLedger:
         except SecurePathError as exc:
             raise SpendLedgerError(str(exc)) from exc
         except (sqlite3.Error, OSError) as exc:
+            if "symlink" in str(exc):
+                raise SpendLedgerError(str(exc)) from exc
             raise SpendLedgerError("cannot open the spend ledger") from exc
         try:
+            connection.execute("PRAGMA busy_timeout=10000")
             version = int(connection.execute("PRAGMA user_version").fetchone()[0])
             if version == 0:
                 # An empty file is new; a version 0 file with tables is someone else's.
@@ -302,26 +340,81 @@ class SpendLedger:
                 )
             elif version != SCHEMA_VERSION:
                 raise SpendLedgerError(f"unsupported spend ledger version {version}")
+            enable_wal_durability(connection, self.path)
         except BaseException as exc:
             connection.close()  # on every failure, interrupts included; only these map
             if isinstance(exc, MigrationRefused):
                 raise SpendLedgerError(f"cannot migrate the spend ledger: {exc}") from exc
+            if isinstance(exc, (RuntimeError, OSError)):
+                raise SpendLedgerError(str(exc)) from exc
             if isinstance(exc, sqlite3.Error):
                 raise SpendLedgerError("the spend ledger is not a valid database") from exc
             raise
         return connection
 
     @contextmanager
-    def _transaction(self) -> Iterator[sqlite3.Connection]:
+    def _transaction(self) -> Iterator[_TxSession]:
         """Hold the ledger's write lock for one decision; roll back on any error."""
-        with closing(self._connect()) as connection:
-            connection.execute("BEGIN IMMEDIATE")
-            try:
-                yield connection
-            except BaseException:
-                connection.execute("ROLLBACK")
-                raise
-            connection.execute("COMMIT")
+        with self._cache_lock:
+            with closing(self._connect()) as connection:
+                connection.execute("BEGIN IMMEDIATE")
+                session = _TxSession(
+                    connection=connection,
+                    pre_stamp=capture_storage_stamp(self.path),
+                )
+                try:
+                    yield session
+                    restrict_wal_sidecars(self.path)
+                except BaseException as exc:
+                    connection.execute("ROLLBACK")
+                    self._invalidate_pools(set(session.loaded) | set(session.appended))
+                    if isinstance(exc, OSError):
+                        raise SpendLedgerError(str(exc)) from exc
+                    raise
+                connection.execute("COMMIT")
+                try:
+                    restrict_wal_sidecars(self.path)
+                except OSError as exc:
+                    self._invalidate_pools(set(session.loaded) | set(session.appended))
+                    raise SpendLedgerError(str(exc)) from exc
+            self._commit_cache(session)
+
+    def _invalidate_pools(self, pool_ids: set[str]) -> None:
+        """Drop cached state for every pool named in ``pool_ids``."""
+        for pool_id in pool_ids:
+            self._pool_cache.pop(pool_id, None)
+
+    def _commit_cache(self, session: _TxSession) -> None:
+        """Update the in-memory pool cache strictly after ``COMMIT`` and close."""
+        post_stamp = capture_storage_stamp(self.path)
+        touched = set(session.loaded) | set(session.appended)
+        if post_stamp is None:
+            self._invalidate_pools(touched)
+            return
+        for pool_id, events in session.appended.items():
+            base = session.loaded.get(pool_id)
+            if base is None:
+                self._pool_cache.pop(pool_id, None)
+                continue
+            state, row_count, max_seq = base
+            for seq, kind, body in events:
+                _checked_apply(state, {"seq": seq, "kind": kind, "body": body})
+                row_count += 1
+                max_seq = seq
+            self._pool_cache[pool_id] = CachedPool(post_stamp, row_count, max_seq, state)
+        for pool_id, (state, row_count, max_seq) in session.loaded.items():
+            if pool_id not in session.appended:
+                self._pool_cache[pool_id] = CachedPool(post_stamp, row_count, max_seq, state)
+        if session.appended:
+            for other_id, entry in list(self._pool_cache.items()):
+                if other_id in touched:
+                    continue
+                if stamp_matches_live(entry.stamp, session.pre_stamp):
+                    self._pool_cache[other_id] = CachedPool(
+                        post_stamp, entry.row_count, entry.max_seq, entry.state
+                    )
+                else:
+                    self._pool_cache.pop(other_id, None)
 
     @staticmethod
     def _reserve_scope(state: PoolState, caller: str, request: Mapping[str, Any]) -> str:
@@ -345,6 +438,56 @@ class SpendLedger:
         ).fetchall()
         return [{"seq": seq, "kind": kind, "body": json.loads(body)} for seq, kind, body in rows]
 
+    @staticmethod
+    def _pool_summary(connection: sqlite3.Connection, pool_id: str) -> tuple[int, int]:
+        row = connection.execute(
+            "SELECT COUNT(*), COALESCE(MAX(seq), 0) FROM events WHERE pool_id = ?", (pool_id,)
+        ).fetchone()
+        return int(row[0]), int(row[1])
+
+    def _resolve_pool(
+        self,
+        connection: sqlite3.Connection,
+        pool_id: str,
+        live_stamp: StorageStamp | None,
+    ) -> tuple[PoolState, int, int]:
+        """Return an isolated ``PoolState`` from cache when valid, else fold SQLite."""
+        row_count, max_seq = self._pool_summary(connection, pool_id)
+        cached = self._pool_cache.get(pool_id)
+        if (
+            cached is not None
+            and cached.row_count == row_count
+            and cached.max_seq == max_seq
+            and stamp_matches_live(cached.stamp, live_stamp)
+        ):
+            return cached.state.clone(), row_count, max_seq
+        events = self._events(connection, pool_id)
+        state = _checked_fold(events)
+        actual_max = int(events[-1]["seq"]) if events else 0
+        return state, len(events), actual_max
+
+    def _session_pool(self, session: _TxSession, pool_id: str) -> PoolState:
+        """Load ``pool_id`` inside ``session`` without mutating the shared cache."""
+        existing = session.loaded.get(pool_id)
+        if existing is not None:
+            return existing[0]
+        state, row_count, max_seq = self._resolve_pool(
+            session.connection, pool_id, session.pre_stamp
+        )
+        session.loaded[pool_id] = (state, row_count, max_seq)
+        return state
+
+    def _load_pool(self, pool_id: str) -> PoolState:
+        """Read ``pool_id`` in one connection and refresh its post-close cache entry."""
+        with self._cache_lock:
+            with closing(self._connect()) as connection:
+                live_stamp = capture_storage_stamp(self.path)
+                state, row_count, max_seq = self._resolve_pool(connection, pool_id, live_stamp)
+            post_stamp = capture_storage_stamp(self.path)
+            if post_stamp is not None:
+                self._pool_cache[pool_id] = CachedPool(post_stamp, row_count, max_seq, state)
+            return state.clone()
+
     @classmethod
     def _pool(cls, connection: sqlite3.Connection, pool_id: str) -> PoolState:
         return _checked_fold(cls._events(connection, pool_id))
@@ -362,6 +505,19 @@ class SpendLedger:
             (pool_id, kind, now.isoformat(), _canonical(body)),
         )
         return int(cursor.lastrowid or 0)
+
+    def _stage_append(
+        self,
+        session: _TxSession,
+        pool_id: str,
+        kind: str,
+        body: Mapping[str, Any],
+        now: datetime,
+    ) -> int:
+        """Append one event inside ``session`` and queue it for post-commit cache fold."""
+        sequence = self._append(session.connection, pool_id, kind, body, now)
+        session.appended.setdefault(pool_id, []).append((sequence, kind, dict(body)))
+        return sequence
 
     @staticmethod
     def _stored(
@@ -402,8 +558,8 @@ class SpendLedger:
         except SpendPoolError as exc:
             raise SpendLedgerError(str(exc)) from exc
         body = dict(cast("Mapping[str, Any]", document))  # validate_config proved the shape
-        with self._transaction() as connection:
-            state = self._pool(connection, config.pool_id)
+        with self._transaction() as session:
+            state = self._session_pool(session, config.pool_id)
             if state.config is not None and config.epoch < state.config.epoch:
                 raise SpendLedgerError("the owner epoch cannot go backwards")
             if state.config is not None and state.unresolved():
@@ -414,8 +570,9 @@ class SpendLedger:
                         "the unit, billing surface, account or tax basis cannot change "
                         "while reservations are unresolved; settle or reconcile them first"
                     )
-            self._append(connection, config.pool_id, "pool_config", body, now)
-        return {"pool_id": config.pool_id, "revision": state.revision + 1}
+            revision = state.revision + 1
+            self._stage_append(session, config.pool_id, "pool_config", body, now)
+        return {"pool_id": config.pool_id, "revision": revision}
 
     @_exact
     def reserve(self, caller: str, document: object, *, now: datetime) -> dict[str, object]:
@@ -434,16 +591,16 @@ class SpendLedger:
         except SpendPoolError:
             return _refusal("admitted")
         digest = _digest({"caller": caller, **request.document()})
-        with self._transaction() as connection:
-            state = self._pool(connection, request.pool_id)
+        with self._transaction() as session:
+            state = self._session_pool(session, request.pool_id)
             scope = self._reserve_scope(state, caller, request.document())
-            stored = self._stored(connection, scope, digest, "admitted")
+            stored = self._stored(session.connection, scope, digest, "admitted")
             if stored is not None:
                 return stored
             reason = self._refusal_reason(state, caller, request, now)
             if reason is not None:
-                self._append(
-                    connection,
+                self._stage_append(
+                    session,
                     request.pool_id,
                     "refusal",
                     {"caller": caller, "reason": reason, "request": request.document()},
@@ -451,8 +608,8 @@ class SpendLedger:
                 )
                 response = _refusal("admitted")
             else:
-                response = self._grant(connection, state, caller, request, scope, now)
-            self._store(connection, scope, digest, response)
+                response = self._grant(session, state, caller, request, scope, now)
+            self._store(session.connection, scope, digest, response)
         return response
 
     def _refusal_reason(
@@ -488,7 +645,7 @@ class SpendLedger:
 
     def _grant(
         self,
-        connection: sqlite3.Connection,
+        session: _TxSession,
         state: PoolState,
         caller: str,
         request: ReservationRequest,
@@ -514,7 +671,7 @@ class SpendLedger:
             "expires_at": expires_at.isoformat(),
             "window": config.window_id,
         }
-        sequence = self._append(connection, request.pool_id, "grant", body, now)
+        sequence = self._stage_append(session, request.pool_id, "grant", body, now)
         return {
             "admitted": True,
             "reservation_id": reservation_id,
@@ -549,14 +706,14 @@ class SpendLedger:
             return _refusal("settled")
         scope = _scope("settle", caller, pool_id, reservation_id, usage_ref)
         digest = _digest({"caller": caller, **document})
-        with self._transaction() as connection:
-            stored = self._stored(connection, scope, digest, "settled")
+        with self._transaction() as session:
+            stored = self._stored(session.connection, scope, digest, "settled")
             if stored is not None:
                 return stored
-            reservation = self._pool(connection, pool_id).reservations.get(reservation_id)
+            reservation = self._session_pool(session, pool_id).reservations.get(reservation_id)
             if reservation is None or reservation.caller != caller or reservation.closed:
-                self._append(
-                    connection,
+                self._stage_append(
+                    session,
                     pool_id,
                     "refusal",
                     {
@@ -575,14 +732,14 @@ class SpendLedger:
                     "provenance": document["provenance"],
                     "final": document["final"],
                 }
-                self._append(connection, pool_id, "settlement", body, now)
+                self._stage_append(session, pool_id, "settlement", body, now)
                 response = {
                     "settled": True,
                     "reservation_id": reservation_id,
                     "usage_ref": usage_ref,
                     "overrun": reservation.settled + amount > reservation.exposure,
                 }
-            self._store(connection, scope, digest, response)
+            self._store(session.connection, scope, digest, response)
         return response
 
     @_exact
@@ -608,8 +765,8 @@ class SpendLedger:
         cause = document["cause"]
         if not isinstance(cause, str) or not cause.strip():
             raise SpendLedgerError("a reconciliation needs a cause")
-        with self._transaction() as connection:
-            reservation = self._pool(connection, pool_id).reservations.get(reservation_id)
+        with self._transaction() as session:
+            reservation = self._session_pool(session, pool_id).reservations.get(reservation_id)
             if reservation is None:
                 raise SpendLedgerError("no such reservation")
             if reservation.closed and not reservation.overrun_open:
@@ -620,7 +777,7 @@ class SpendLedger:
                 "evidence_ref": evidence_ref,
                 "cause": cause.strip(),
             }
-            self._append(connection, pool_id, "reconciliation", body, now)
+            self._stage_append(session, pool_id, "reconciliation", body, now)
         return {"reconciled": True, "reservation_id": reservation_id}
 
     @_exact
@@ -633,27 +790,25 @@ class SpendLedger:
         except SpendPoolError:
             return {"found": False}
         values = dict(zip(sorted(_QUERY_FIELDS), parts, strict=True))
-        with closing(self._connect()) as connection:
-            scope = self._reserve_scope(self._pool(connection, values["pool_id"]), caller, values)
-            row = connection.execute(
-                "SELECT response FROM operations WHERE scope = ?", (scope,)
-            ).fetchone()
+        pool_id = values["pool_id"]
+        with self._cache_lock:
+            with closing(self._connect()) as connection:
+                live_stamp = capture_storage_stamp(self.path)
+                state, row_count, max_seq = self._resolve_pool(connection, pool_id, live_stamp)
+                scope = self._reserve_scope(state, caller, values)
+                row = connection.execute(
+                    "SELECT response FROM operations WHERE scope = ?", (scope,)
+                ).fetchone()
+            post_stamp = capture_storage_stamp(self.path)
+            if post_stamp is not None:
+                self._pool_cache[pool_id] = CachedPool(post_stamp, row_count, max_seq, state)
         if row is None:
             return {"found": False}
         return {"found": True, "response": json.loads(row[0])}
 
-    @_exact
-    def status(self, pool_id: str, *, now: datetime) -> dict[str, object]:
-        """Return the operator's view of a pool: bound, charged, held and headroom.
-
-        Raises
-        ------
-        SpendLedgerError
-            When the pool is not configured.
-        """
-        _require_aware(now)
-        with closing(self._connect()) as connection:
-            state = self._pool(connection, pool_id)
+    @staticmethod
+    def _status_from_state(pool_id: str, state: PoolState, now: datetime) -> dict[str, object]:
+        """Build the operator status projection from a folded ``PoolState``."""
         config = state.config
         if config is None:
             raise SpendLedgerError("no such pool")
@@ -674,6 +829,18 @@ class SpendLedger:
             "overruns": list(state.overruns()),
             "active_agents": len(state.active_seats(now)),
         }
+
+    @_exact
+    def status(self, pool_id: str, *, now: datetime) -> dict[str, object]:
+        """Return the operator's view of a pool: bound, charged, held and headroom.
+
+        Raises
+        ------
+        SpendLedgerError
+            When the pool is not configured.
+        """
+        _require_aware(now)
+        return self._status_from_state(pool_id, self._load_pool(pool_id), now)
 
     @_exact
     def peer_status(self, caller: str, document: object, *, now: datetime) -> dict[str, object]:
@@ -705,11 +872,11 @@ class SpendLedger:
             pool_id = token(document["pool_id"], "pool_id")
         except SpendPoolError:
             return {"found": False}
-        with closing(self._connect()) as connection:
-            config = self._pool(connection, pool_id).config
+        state = self._load_pool(pool_id)
+        config = state.config
         if config is None or all(hub != caller for hub, _project in config.grantees):
             return {"found": False}
-        reading = self.status(pool_id, now=now)
+        reading = self._status_from_state(pool_id, state, now)
         shared = (
             "pool_id",
             "owner_hub_id",
@@ -743,23 +910,32 @@ class SpendLedger:
         """Return the pool's last ledger sequence, chain digest and epoch.
 
         The operator puts these into an owner revocation. The new owner's copy of the
-        ledger must reproduce them exactly.
+        ledger must reproduce them exactly. Truncates the WAL after computing the
+        digest so a single-file failover copy contains every committed event.
 
         Raises
         ------
         SpendLedgerError
             When the pool is not configured.
         """
-        with closing(self._connect()) as connection:
-            events = self._events(connection, pool_id)
-        state = _checked_fold(events)
-        if state.config is None:
-            raise SpendLedgerError("no such pool")
+        with self._cache_lock:
+            with closing(self._connect()) as connection:
+                events = self._events(connection, pool_id)
+                state = _checked_fold(events)
+                if state.config is None:
+                    raise SpendLedgerError("no such pool")
+                digest = pool_ledger_digest(events)
+                connection.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            post_stamp = capture_storage_stamp(self.path)
+            if post_stamp is not None:
+                self._pool_cache[pool_id] = CachedPool(
+                    post_stamp, len(events), int(events[-1]["seq"]), state
+                )
         return {
             "pool_id": pool_id,
             "epoch": state.config.epoch,
             "sequence": events[-1]["seq"],
-            "digest": pool_ledger_digest(events),
+            "digest": digest,
         }
 
     def _verified_revocation(
@@ -794,18 +970,18 @@ class SpendLedger:
             When the revocation does not verify or does not name the current epoch.
         """
         _require_aware(now)
-        with self._transaction() as connection:
-            state, revocation = self._verified_revocation(
-                self._events(connection, pool_id), document
-            )
+        with self._transaction() as session:
+            events = self._events(session.connection, pool_id)
+            state, revocation = self._verified_revocation(events, document)
+            session.loaded[pool_id] = (state, len(events), int(events[-1]["seq"]))
             if revocation.revoked_epoch in state.revoked_epochs:
                 return {
                     "pool_id": pool_id,
                     "revoked_epoch": revocation.revoked_epoch,
                     "recorded": False,
                 }
-            self._append(
-                connection,
+            self._stage_append(
+                session,
                 pool_id,
                 "owner_revocation",
                 self._revocation_row(revocation, document),
@@ -833,9 +1009,10 @@ class SpendLedger:
             When any of those checks fails.
         """
         _require_aware(now)
-        with self._transaction() as connection:
-            events = self._events(connection, pool_id)
+        with self._transaction() as session:
+            events = self._events(session.connection, pool_id)
             state, revocation = self._verified_revocation(events, document)
+            session.loaded[pool_id] = (state, len(events), int(events[-1]["seq"]))
             if revocation.new_owner_hub_id != self.owner_hub_id:
                 raise SpendLedgerError("the revocation hands the pool to another hub")
             # A configured pool always has at least its configuration event.
@@ -851,12 +1028,13 @@ class SpendLedger:
                 "owner_hub_id": self.owner_hub_id,
                 "cause": f"failover: {revocation.cause}",
             }
-            self._append(
-                connection,
+            revision = state.revision + 1
+            self._stage_append(
+                session,
                 pool_id,
                 "owner_revocation",
                 self._revocation_row(revocation, document),
                 now,
             )
-            self._append(connection, pool_id, "pool_config", successor, now)
-        return {"pool_id": pool_id, "epoch": revocation.new_epoch, "revision": state.revision + 1}
+            self._stage_append(session, pool_id, "pool_config", successor, now)
+        return {"pool_id": pool_id, "epoch": revocation.new_epoch, "revision": revision}

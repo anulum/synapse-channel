@@ -1,13 +1,13 @@
 {
   "metrics": {
     "benchmark_harnesses": 17,
-    "classes": 1644,
+    "classes": 1647,
     "cli_subcommands": 333,
     "documentation_pages": 101,
     "optional_dependency_groups": 14,
-    "package_modules": 1136,
+    "package_modules": 1137,
     "public_api_exports": 70,
-    "tests": 16176,
+    "tests": 16187,
     "version": "0.99.68",
     "wire_message_types": 137,
     "workflows": 29

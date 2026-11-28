@@ -214,6 +214,22 @@ execution evidence when carrying a release claim forward.
 - **An A2A runtime finishes cancelling its private loop before closing it (`a2a_server.py`).**
   A timed-out drain used to close the loop while the cancel coroutine was still pending, so a
   later test collected that coroutine as an unraisable exception.
+- **The pool owner's spend ledger enforces WAL with `synchronous=FULL`, owner-only
+  sidecars, single-connection `peer_status` and post-commit incremental state
+  folding (`core/spend_ledger.py`, `core/spend_ledger_storage.py`,
+  `core/spend_pool.py`).** Previously `SpendLedger` opened SQLite in rollback mode
+  without explicitly setting `PRAGMA synchronous=FULL`, replayed every historical
+  event row from sequence 1 on every write and read, and opened two connections to
+  fold the pool twice in `peer_status`. Validated version-2 ledgers now enable
+  `PRAGMA journal_mode=WAL` (failing closed if WAL does not take effect) and
+  `PRAGMA synchronous=FULL` only after schema checks so refused files remain
+  byte-for-byte unchanged, refuse symlinked `-wal`/`-shm` sidecars and restrict
+  present sidecars to mode `0600` without swallowing permission errors, truncate
+  the WAL in `checkpoint` after computing the digest for single-file failover
+  copies, read `peer_status` over a single connection, and maintain a
+  stamp-validated in-memory pool cache updated strictly after `COMMIT` that
+  re-folds from SQLite on any external `INSERT`, `UPDATE`, `DELETE`, or rollback
+  without changing the `spend-ledger-2` migration schema digest.
 
 ### Documentation
 
