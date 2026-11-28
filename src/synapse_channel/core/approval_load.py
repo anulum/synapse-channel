@@ -36,7 +36,10 @@ leave rows before it uncounted, which can only admit more requests, never
 refuse one wrongly.
 
 The rate limit is a load control. It is not a presence check, and it never
-refuses a decision: ``approved`` and ``rejected`` notes are outside it.
+refuses a decision: ``approved`` and ``rejected`` notes are outside it. A rule
+may keep part of its window for an authorised emergency request. An ordinary
+request stops once the unreserved places are full; an emergency request is
+refused only when the whole window is full. A stop is never counted here.
 """
 
 from __future__ import annotations
@@ -82,12 +85,15 @@ class ApprovalLoadReservation:
         Strictest review-time threshold among the matched rules.
     max_batch : int
         Strictest batch-size threshold among the matched rules.
+    is_emergency : bool
+        Whether the reserved place is an emergency admission.
     """
 
     keys: tuple[LimitKey, ...]
     at: float
     min_review_seconds: float
     max_batch: int
+    is_emergency: bool = False
 
 
 @dataclass(eq=False)
@@ -107,7 +113,9 @@ class ApprovalLoad:
 
     policy: ApprovalLoadPolicy
     clock: Callable[[], float] = time.time
-    _windows: dict[LimitKey, deque[float]] = field(default_factory=dict, init=False, repr=False)
+    _windows: dict[LimitKey, deque[tuple[float, bool]]] = field(
+        default_factory=dict, init=False, repr=False
+    )
     _started: bool = field(default=False, init=False, repr=False)
 
     def matched_rules(
@@ -154,9 +162,15 @@ class ApprovalLoad:
         self._started = True
 
     def reserve(
-        self, matched: Iterable[tuple[LimitKey, ApprovalLoadRule]]
+        self,
+        matched: Iterable[tuple[LimitKey, ApprovalLoadRule]],
+        *,
+        emergency: bool = False,
     ) -> tuple[ApprovalLoadReservation | None, str | None]:
         """Take one place in every matched window, or name the first limit that is full.
+
+        An ordinary place needs both a free slot in the window and a free
+        unreserved place. An emergency place needs only a free slot.
 
         Returns
         -------
@@ -169,30 +183,36 @@ class ApprovalLoad:
         now = self.clock()
         for key, rule in rules:
             window = self._window(key, rule, now)
-            if len(window) >= rule.request_rate:
+            if not _lane_has_room(window, rule, emergency=emergency):
                 kind, address = key
                 return None, (
                     f"approval_rate_exceeded: {kind} {address} allows {rule.request_rate} "
                     f"requests per {rule.window_seconds:g} s"
                 )
         for key, _ in rules:
-            self._windows[key].append(now)
+            self._windows[key].append((now, emergency))
         return (
             ApprovalLoadReservation(
                 keys=tuple(key for key, _ in rules),
                 at=now,
                 min_review_seconds=max(rule.min_review_seconds for _, rule in rules),
                 max_batch=min(rule.max_batch for _, rule in rules),
+                is_emergency=emergency,
             ),
             None,
         )
 
     def release(self, reservation: ApprovalLoadReservation) -> None:
-        """Give back a reservation whose request the hub did not append."""
+        """Give back a reservation whose request the hub did not append.
+
+        The place is the time and the lane together, so two admissions at the
+        same instant do not release each other.
+        """
+        held = (reservation.at, reservation.is_emergency)
         for key in reservation.keys:
             window = self._windows.get(key)
-            if window is not None and reservation.at in window:
-                window.remove(reservation.at)
+            if window is not None and held in window:
+                window.remove(held)
 
     def admission_row(
         self,
@@ -219,10 +239,12 @@ class ApprovalLoad:
             **addressing.present(),
         }
 
-    def _window(self, key: LimitKey, rule: ApprovalLoadRule, now: float) -> deque[float]:
+    def _window(
+        self, key: LimitKey, rule: ApprovalLoadRule, now: float
+    ) -> deque[tuple[float, bool]]:
         """Return ``key``'s window with every admission older than the rule's window dropped."""
         window = self._windows.setdefault(key, deque())
-        while window and window[0] <= now - rule.window_seconds:
+        while window and window[0][0] <= now - rule.window_seconds:
             window.popleft()
         return window
 
@@ -231,19 +253,32 @@ class ApprovalLoad:
         limits = event.payload.get("limits")
         if not isinstance(limits, list):
             return
+        is_emergency = event.payload.get("urgency") == "emergency"
         for limit in limits:
             if not (isinstance(limit, list) and len(limit) == 2):
                 continue
             key: LimitKey = (str(limit[0]), str(limit[1]))
             rule = self._rule_for(key)
             if rule is not None and event.ts > now - rule.window_seconds:
-                self._windows.setdefault(key, deque()).append(event.ts)
+                self._windows.setdefault(key, deque()).append((event.ts, is_emergency))
 
     def _rule_for(self, key: LimitKey) -> ApprovalLoadRule | None:
         """Return the current rule for a journalled limit; a dropped rule recounts nothing."""
         kind, address = key
         rules = self.policy.approvers if kind == LIMIT_APPROVER else self.policy.roles
         return rules.get(address)
+
+
+def _lane_has_room(
+    window: deque[tuple[float, bool]], rule: ApprovalLoadRule, *, emergency: bool
+) -> bool:
+    """Return whether one more admission of this class fits the trailing window."""
+    if len(window) >= rule.request_rate:
+        return False
+    if emergency:
+        return True
+    ordinary = sum(not is_emergency for _, is_emergency in window)
+    return ordinary < rule.request_rate - rule.reserved_rate
 
 
 def _first_seq_at_or_after(journal: EventStore, floor_ts: float) -> int | None:

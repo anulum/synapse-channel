@@ -97,6 +97,17 @@ execution evidence when carrying a release claim forward.
   per tick, longest offline first. A claim request still releases every
   abandoned claim. A claim forwarded by a connected peer is kept.
 
+- **An approval-load rule can keep an emergency reserve (`core/approval_load.py`,
+  `core/approval_load_policy.py`).** Ordinary requests stop at `request_rate`
+  minus `reserved_rate`. An `urgency=emergency` token on a requested note is
+  honoured only when the sender may claim a role named in `reserve_roles`;
+  otherwise the hub refuses it as `approval_urgency_unauthorised` and does not
+  count it. An authorised emergency request is refused only when the whole
+  window holds `request_rate`, and it may use ordinary room first. A policy
+  that declares neither field keeps its canonical JSON and its SHA-256. A stop
+  stays outside this quota. The admitted row records `urgency` only for an
+  emergency admission, and a restart recounts that class.
+
 ### Security
 
 - **AWS KMS wrapped at-rest keys bind `EncryptionContext` AAD by default and support multi-region replica failover (`core/at_rest_cloud_hsm.py`, `cli_encrypt_key_hardware.py`).**

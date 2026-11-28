@@ -24,14 +24,19 @@ exposed (:func:`format_approval_note` / :func:`parse_approval_note`) so non-Pyth
 clients can participate.
 
 A request may also name whom it is addressed to and which batch it belongs to,
-through four optional tokens before the reason: ``approver=<project>/<name>``,
-``approver_role=<project>/<role>``, ``batch=<64 hex>`` and ``summary=<64 hex>``.
-The summary token is the digest of the evidence summary the approver is shown;
-the hub never stores or parses summary text. Readers that predate the tokens
-ignore them. :func:`parse_approval_addressing` reads them leniently and
+through optional tokens before the reason: ``approver=<project>/<name>``,
+``approver_role=<project>/<role>``, ``batch=<64 hex>``, ``summary=<64 hex>``
+and ``urgency=emergency``. The summary token is the digest of the evidence
+summary the approver is shown; the hub never stores or parses summary text.
+``urgency`` alone does not address a request. Any other urgency value is
+malformed. Readers that predate the tokens ignore them.
+:func:`parse_approval_addressing` reads them leniently and
 :func:`approval_addressing_problem` says what is malformed; the hub's
 approval-load policy (:mod:`synapse_channel.core.approval_load`) refuses a
-malformed or unaddressed request only where such a policy is declared.
+malformed or unaddressed request only where such a policy is declared. A
+decision never carries these tokens. A raw decision body that includes them
+anyway is outside the rate limit, the same as a raw ``approver=`` or ``batch=``
+on a decision: the load admission returns before it reads them.
 """
 
 from __future__ import annotations
@@ -70,8 +75,8 @@ AWAITING = "awaiting_approval"
 _REASON_DELIMITER = " :: "
 """Separator between the structured head and the free-text reason in a note body."""
 
-ADDRESSING_TOKENS = ("approver", "approver_role", "batch", "summary")
-"""Optional request tokens naming the addressee, the batch and the evidence-summary digest."""
+ADDRESSING_TOKENS = ("approver", "approver_role", "batch", "summary", "urgency")
+"""Optional request tokens: addressee, batch, evidence-summary digest and urgency."""
 
 _DIGEST = re.compile(r"[0-9a-f]{64}")
 """A lower-case SHA-256 hex digest, the only accepted form of ``batch`` and ``summary``."""
@@ -91,16 +96,22 @@ class ApprovalAddressing:
         The 64-hex batch identifier the application built, or ``""``.
     summary : str
         The 64-hex digest of the evidence summary shown to the approver, or ``""``.
+    urgency : str
+        ``emergency`` when the request asks for the reserve, or ``""``.
     """
 
     approver: str = ""
     approver_role: str = ""
     batch: str = ""
     summary: str = ""
+    urgency: str = ""
 
     @property
     def is_addressed(self) -> bool:
-        """Return whether the note names an approver identity or an approver role."""
+        """Return whether the note names an approver identity or an approver role.
+
+        ``urgency`` does not address a note on its own.
+        """
         return bool(self.approver or self.approver_role)
 
     def present(self) -> dict[str, str]:
@@ -110,6 +121,7 @@ class ApprovalAddressing:
             "approver_role": self.approver_role,
             "batch": self.batch,
             "summary": self.summary,
+            "urgency": self.urgency,
         }
         return {key: value for key, value in values.items() if value}
 
@@ -213,6 +225,7 @@ def format_approval_note(
     approver_role: str = "",
     batch: str = "",
     summary: str = "",
+    urgency: str = "",
 ) -> str:
     """Return the canonical text body for an approval progress note.
 
@@ -235,6 +248,8 @@ def format_approval_note(
         64-hex batch identifier built by the requesting application.
     summary : str, optional
         64-hex digest of the evidence summary shown to the approver; never its text.
+    urgency : str, optional
+        ``emergency`` when the request asks for the reserve. Any other value is malformed.
 
     Returns
     -------
@@ -255,7 +270,11 @@ def format_approval_note(
         msg = f"approval-note state must be one of {sorted(APPROVAL_STATES)}"
         raise ValueError(msg)
     addressing = ApprovalAddressing(
-        approver=approver, approver_role=approver_role, batch=batch, summary=summary
+        approver=approver,
+        approver_role=approver_role,
+        batch=batch,
+        summary=summary,
+        urgency=urgency,
     )
     tokens = addressing.present()
     if tokens and state != STATE_REQUESTED:
@@ -345,7 +364,8 @@ def approval_addressing_problem(addressing: ApprovalAddressing) -> str | None:
 
     ``approver`` and ``approver_role`` must each be ``<project>/<name>`` with a
     non-empty part on both sides of the first ``/``; ``batch`` and ``summary``
-    must each be 64 lower-case hex characters. An absent token is well formed.
+    must each be 64 lower-case hex characters. ``urgency``, when present, must be
+    ``emergency``. An absent token is well formed.
 
     Parameters
     ----------
@@ -367,6 +387,8 @@ def approval_addressing_problem(addressing: ApprovalAddressing) -> str | None:
     for key, value in (("batch", addressing.batch), ("summary", addressing.summary)):
         if value and _DIGEST.fullmatch(value) is None:
             return f"{key} must be 64 lower-case hex characters"
+    if addressing.urgency and addressing.urgency != "emergency":
+        return f"urgency must be 'emergency', got {addressing.urgency!r}"
     return None
 
 

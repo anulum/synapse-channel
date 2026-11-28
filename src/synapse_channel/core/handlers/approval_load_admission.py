@@ -20,7 +20,16 @@ Under a policy a request is refused when:
   (``approval_request_unaddressed``), so a limit cannot be bypassed by leaving
   the addressee out;
 - a limit it counts against is full (``approval_rate_exceeded``, naming that
-  limit).
+  limit);
+- it asks for the emergency reserve and the sender may not claim a role in
+  ``reserve_roles`` (``approval_urgency_unauthorised``). That refusal happens
+  before any window is touched, including when no rule matches, when
+  ``reserve_roles`` is empty, and when the hub has no role grants.
+
+A decision, including a raw body that still carries ``urgency=`` or ``approver=``,
+returns before those tokens are read, so a decision is never refused for load.
+:func:`format_approval_note` still rejects those tokens on a decision. A stop
+is a different request and never enters this function's rate check.
 
 Each refusal is journalled as a ``verdict_record_refused`` row of kind
 ``approval`` (author, kind, task and reason, never the body), so an auditor
@@ -68,6 +77,26 @@ if TYPE_CHECKING:
 
 NO_JOURNAL_REFUSAL = "approval-load policy needs a durable journal"
 """Reply to a request on a hub that declares a policy but keeps no journal."""
+
+URGENCY_UNAUTHORISED = "approval_urgency_unauthorised"
+"""Refusal when a sender asks for the reserve without a reserve role."""
+
+
+def _load_counts_this_kind(kind: str) -> bool:
+    """Return whether a progress kind can be refused for approval load.
+
+    A stop is a different request. This gate is the whole of that separation.
+    """
+    return kind == APPROVAL_NOTE_KIND
+
+
+def _may_use_reserve(hub: ApprovalLoadContext, load: ApprovalLoad, sender: str) -> bool:
+    """Return whether ``sender`` may spend the emergency reserve."""
+    roles = load.policy.reserve_roles
+    grants = hub.role_grants
+    if not roles or grants is None:
+        return False
+    return any(grants.may_claim(sender, role) for role in roles)
 
 
 @dataclass(frozen=True)
@@ -124,7 +153,7 @@ def approval_load_admission(
         counted against at least one limit, and ``(None, None)`` when no limit
         applies to the note.
     """
-    if kind != APPROVAL_NOTE_KIND:
+    if not _load_counts_this_kind(kind):
         return None, None
     load = hub.approval_load
     if load is None:
@@ -141,6 +170,8 @@ def approval_load_admission(
     admission: ApprovalLoadAdmission | None = None
     if problem is not None:
         reason: str | None = f"approval_request_malformed: {problem}"
+    elif addressing.urgency == "emergency" and not _may_use_reserve(hub, load, sender):
+        reason = URGENCY_UNAUTHORISED
     elif not addressing.is_addressed:
         if project not in load.policy.projects:
             return None, None
@@ -150,7 +181,10 @@ def approval_load_admission(
         )
     else:
         load.start(journal)
-        reservation, reason = load.reserve(load.matched_rules(addressing, hub.role_grants))
+        reservation, reason = load.reserve(
+            load.matched_rules(addressing, hub.role_grants),
+            emergency=addressing.urgency == "emergency",
+        )
         if reservation is not None:
             admission = ApprovalLoadAdmission(
                 load=load,

@@ -9,7 +9,8 @@
 
 The policy says how fast approval requests may reach an approver, and when a
 decision or a batch deserves an auditor's attention. It does not say who may
-approve; that stays in the role grants. Each rule names four thresholds:
+approve; that stays in the role grants. Each rule names four thresholds, and
+may also keep a reserve:
 
 ``request_rate`` and ``window_seconds``
     At most ``request_rate`` admitted requests addressed to the rule's subject in
@@ -18,6 +19,15 @@ approve; that stays in the role grants. Each rule names four thresholds:
     A decision made sooner than this after its request is flagged for audit.
 ``max_batch``
     A batch holding more requests than this is flagged for audit.
+``reserved_rate``
+    Optional. Ordinary requests stop at ``request_rate - reserved_rate``. An
+    authorised emergency request may use the whole ``request_rate``. Absent
+    means 0, and a canonical file that never sets it keeps its SHA-256.
+
+A policy that sets any positive ``reserved_rate`` also names ``reserve_roles``,
+a list of ``<project>/<role>`` addresses allowed to send ``urgency=emergency``.
+Declaring one without the other is malformed. An empty reserve is omitted from
+the canonical JSON.
 
 Rules are keyed either by an approver role (the ``roles`` section) or by one
 approver identity (the ``approvers`` section), both ``<project>/<name>``
@@ -56,7 +66,10 @@ MAX_POLICY_BYTES = 65_536
 """Largest policy file read; a larger one is refused rather than truncated."""
 
 _RULE_FIELDS = ("request_rate", "window_seconds", "min_review_seconds", "max_batch")
-"""The four thresholds every rule must declare, and nothing else."""
+"""The four thresholds every rule must declare."""
+
+_OPTIONAL_RULE_FIELD = "reserved_rate"
+"""The one optional rule field. Absent means no reserve."""
 
 
 class ApprovalLoadPolicyError(SynapseError, ValueError):
@@ -79,21 +92,27 @@ class ApprovalLoadRule:
         Decision time below which a decision is flagged; non-negative and finite.
     max_batch : int
         Requests per batch above which the batch is flagged; at least 1.
+    reserved_rate : int
+        Places kept for an authorised emergency request; 0 when the rule has none.
     """
 
     request_rate: int
     window_seconds: float
     min_review_seconds: float
     max_batch: int
+    reserved_rate: int = 0
 
     def to_json_obj(self) -> dict[str, int | float]:
-        """Return the rule's canonical JSON form."""
-        return {
+        """Return the rule's canonical JSON form, omitting a zero reserve."""
+        body: dict[str, int | float] = {
             "request_rate": self.request_rate,
             "window_seconds": self.window_seconds,
             "min_review_seconds": self.min_review_seconds,
             "max_batch": self.max_batch,
         }
+        if self.reserved_rate:
+            body["reserved_rate"] = self.reserved_rate
+        return body
 
 
 @dataclass(frozen=True)
@@ -106,10 +125,13 @@ class ApprovalLoadPolicy:
         Rules for ``<project>/<role>`` addresses.
     approvers : Mapping[str, ApprovalLoadRule]
         Rules for ``<project>/<name>`` identities.
+    reserve_roles : tuple[str, ...]
+        Roles allowed to send an emergency request, sorted. Empty when none.
     """
 
     roles: Mapping[str, ApprovalLoadRule]
     approvers: Mapping[str, ApprovalLoadRule]
+    reserve_roles: tuple[str, ...] = ()
 
     @property
     def projects(self) -> frozenset[str]:
@@ -124,12 +146,19 @@ class ApprovalLoadPolicy:
         return max(rule.window_seconds for rule in rules)
 
     def to_json_obj(self) -> dict[str, Any]:
-        """Return the canonical JSON form, with sections and keys sorted."""
-        return {
+        """Return the canonical JSON form, with sections and keys sorted.
+
+        An empty reserve is omitted, so a file that declares neither new field
+        keeps the canonical JSON it had before the reserve existed.
+        """
+        document: dict[str, Any] = {
             "schema": APPROVAL_LOAD_POLICY_SCHEMA,
             "roles": {key: self.roles[key].to_json_obj() for key in sorted(self.roles)},
             "approvers": {key: self.approvers[key].to_json_obj() for key in sorted(self.approvers)},
         }
+        if self.reserve_roles:
+            document["reserve_roles"] = list(self.reserve_roles)
+        return document
 
     @property
     def sha256(self) -> str:
@@ -165,20 +194,47 @@ def _seconds(value: object, label: str, *, positive: bool) -> float:
     return number
 
 
+def _reserved_rate(value: object, label: str, request_rate: int) -> int:
+    """Return a reserve from 0 through ``request_rate``; a boolean is not an integer."""
+    if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= request_rate:
+        raise ApprovalLoadPolicyError(f"{label} must be an integer from 0 through its request_rate")
+    return value
+
+
 def _rule(value: object, label: str) -> ApprovalLoadRule:
     """Return one validated rule, refusing a missing or an unknown field."""
     if not isinstance(value, Mapping):
         raise ApprovalLoadPolicyError(f"{label} must be a mapping of the four thresholds")
-    if set(value) != set(_RULE_FIELDS):
+    allowed = set(_RULE_FIELDS) | {_OPTIONAL_RULE_FIELD}
+    if not set(_RULE_FIELDS) <= set(value) <= allowed:
         raise ApprovalLoadPolicyError(f"{label} must declare exactly {', '.join(_RULE_FIELDS)}")
+    rate = _positive_int(value["request_rate"], f"{label}.request_rate")
     return ApprovalLoadRule(
-        request_rate=_positive_int(value["request_rate"], f"{label}.request_rate"),
+        request_rate=rate,
         window_seconds=_seconds(value["window_seconds"], f"{label}.window_seconds", positive=True),
         min_review_seconds=_seconds(
             value["min_review_seconds"], f"{label}.min_review_seconds", positive=False
         ),
         max_batch=_positive_int(value["max_batch"], f"{label}.max_batch"),
+        reserved_rate=_reserved_rate(
+            value.get(_OPTIONAL_RULE_FIELD, 0), f"{label}.reserved_rate", rate
+        ),
     )
+
+
+def _reserve_roles(value: object) -> tuple[str, ...]:
+    """Return sorted reserve roles, refusing a non-list, a non-string or a repeat."""
+    if not isinstance(value, list):
+        raise ApprovalLoadPolicyError("reserve_roles must be a list")
+    found: list[str] = []
+    for item in value:
+        if not isinstance(item, str):
+            raise ApprovalLoadPolicyError("reserve_roles entries must be strings")
+        address = _address(item, "reserve_roles")
+        if address in found:
+            raise ApprovalLoadPolicyError(f"reserve_roles repeats {address}")
+        found.append(address)
+    return tuple(sorted(found))
 
 
 def _section(data: Mapping[str, Any], section: str) -> dict[str, ApprovalLoadRule]:
@@ -218,12 +274,18 @@ def parse_approval_load_policy(data: object) -> ApprovalLoadPolicy:
         raise ApprovalLoadPolicyError(
             f"approval-load policy schema must be {APPROVAL_LOAD_POLICY_SCHEMA!r}"
         )
-    unknown = set(data) - {"schema", "roles", "approvers"}
+    unknown = set(data) - {"schema", "roles", "approvers", "reserve_roles"}
     if unknown:
         raise ApprovalLoadPolicyError(f"approval-load policy has unknown keys: {sorted(unknown)}")
-    policy = ApprovalLoadPolicy(
-        roles=_section(data, "roles"), approvers=_section(data, "approvers")
-    )
+    roles = _section(data, "roles")
+    approvers = _section(data, "approvers")
+    reserve_roles = _reserve_roles(data["reserve_roles"]) if "reserve_roles" in data else ()
+    held = any(rule.reserved_rate > 0 for rule in (*roles.values(), *approvers.values()))
+    if bool(reserve_roles) != held:
+        raise ApprovalLoadPolicyError(
+            "reserve_roles and a positive reserved_rate must be declared together"
+        )
+    policy = ApprovalLoadPolicy(roles=roles, approvers=approvers, reserve_roles=reserve_roles)
     if not policy.roles and not policy.approvers:
         raise ApprovalLoadPolicyError("approval-load policy declares no rule")
     return policy

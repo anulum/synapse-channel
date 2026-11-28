@@ -452,27 +452,38 @@ does not add agent grades to protocol envelopes.
   the latest level change of a scope that contains the operation opens no
   attempt; a person's does.
 - **Approval load (opt-in, `--approval-load-policy FILE`, requires `--db`):**
-  - **The request tokens.** A `state=requested` approval note may carry four
+  - **The request tokens.** A `state=requested` approval note may carry
     optional tokens before ` :: `:
     - `approver=<project>/<name>` and `approver_role=<project>/<role>`, its
       addressee;
     - `batch=<64 hex>`, the batch it belongs to;
     - `summary=<64 hex>`, the digest of the evidence summary shown to the
-      approver. The hub never receives, stores or parses summary text.
+      approver. The hub never receives, stores or parses summary text;
+    - `urgency=emergency`, a request to use a rule's reserve. Any other
+      `urgency` value is malformed. The token does not itself name an addressee.
 
     Readers that predate the tokens ignore them, and a decision note carries
-    none.
+    none. A raw decision that still includes them is outside the rate limit.
   - **The policy** is an owner-only JSON file (`synapse-approval-load-policy.v1`)
     with `roles` and `approvers` sections. Each rule declares `request_rate`,
-    `window_seconds`, `min_review_seconds` and `max_batch`. A malformed file,
-    or the flag without `--db`, refuses hub start.
+    `window_seconds`, `min_review_seconds` and `max_batch`, and may declare
+    `reserved_rate` (an integer from 0 through `request_rate`). A positive
+    reserve requires `reserve_roles`, a list of `<project>/<role>` addresses,
+    and `reserve_roles` requires a positive reserve. A file that declares
+    neither keeps its canonical JSON and its SHA-256. A malformed file, or the
+    flag without `--db`, refuses hub start.
   - **The refusals.** Under a policy, a `requested` note is refused, before it
     is appended, when:
     - a token is malformed (`approval_request_malformed`);
+    - it carries `urgency=emergency` and the sender may not claim a role in
+      `reserve_roles` (`approval_urgency_unauthorised`). The window is not
+      touched;
     - it names no addressee while its sender's project has a rule
       (`approval_request_unaddressed`);
     - a limit it counts against is full (`approval_rate_exceeded`, naming that
-      limit).
+      limit). Ordinary requests stop at `request_rate - reserved_rate`. An
+      authorised emergency request stops only at `request_rate`, and may use
+      ordinary room first.
 
     Each refusal is journalled as `verdict_record_refused` with kind
     `approval`.
@@ -485,7 +496,9 @@ does not add agent grades to protocol envelopes.
   - **The journal rows.** An admitted request is journalled together with an
     `approval_load_admitted` row, in the same transaction, on the keyed and the
     unkeyed paths. The row names the request's subject, its text's SHA-256, the
-    limits it counted against and the thresholds in force. A request whose note
+    limits it counted against and the thresholds in force. An emergency
+    admission also records `urgency` as `emergency`; an ordinary row omits it,
+    and a restart recounts a missing field as ordinary. A request whose note
     is not appended gives its place back. The policy itself is journalled as
     `approval_load_policy` once per hub lifetime, at first use; if that row
     cannot be written, the request gets the journal-failure reply and nothing
