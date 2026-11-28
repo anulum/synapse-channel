@@ -26,6 +26,7 @@ that lasts longer costs a refusal window of about its size, never a replay.
 
 from __future__ import annotations
 
+import math
 import time
 from collections.abc import Callable
 
@@ -84,6 +85,19 @@ class ReplayClock:
         if self.high_water is None:
             return None
         return self.high_water - self.window_seconds
+
+    def raise_high_water(self, mark: float | None) -> None:
+        """Raise the mark to ``mark`` when that reading is higher.
+
+        ``None`` leaves the clock unchanged. A non-finite mark is refused so a
+        corrupt row cannot move the floor.
+        """
+        if mark is None:
+            return
+        if not math.isfinite(mark):
+            raise ValueError("replay high-water mark must be finite")
+        if self.high_water is None or mark > self.high_water:
+            self.high_water = mark
 
     def advance(self, wall_now: float) -> float:
         """Advance the high-water mark with one wall-clock reading and return the floor."""

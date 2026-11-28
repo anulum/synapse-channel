@@ -18,6 +18,15 @@ execution evidence when carrying a release claim forward.
 
 ## [Unreleased]
 
+### Fixed
+
+- **An open replay ledger follows a peer's committed high-water mark
+  (`core/message_auth_durable.py`).** Each process used to keep the mark it
+  read at open, so a second process could admit a timestamp below a floor
+  another process had already committed. The admission now reads the stored
+  mark in the same transaction, raises its clock to the greater value, and
+  still refuses to lower the stored row.
+
 ### Security
 
 - **An A2A bridge hands work only to its configured seat, and a turn responder answers only its own

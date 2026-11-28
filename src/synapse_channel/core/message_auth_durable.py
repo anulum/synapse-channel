@@ -41,6 +41,7 @@ processes cannot both accept the same nonce.
 from __future__ import annotations
 
 import contextlib
+import math
 import os
 import threading
 from enum import StrEnum
@@ -291,17 +292,38 @@ class DurableMessageAuthReplayStore:
         """Advance the replay floor, persist its mark and evict below it; return the floor.
 
         It runs inside the admission's transaction, so the mark is written with the
-        eviction and a deleted row always lies below the persisted floor.
+        eviction and a deleted row always lies below the persisted floor. A peer
+        that already committed a higher mark raises this process before the floor
+        is computed.
         """
+        self._clock.raise_high_water(self._persisted_high_water())
         floor = self._clock.advance(now)
+        self._write_high_water(self._clock.high_water)
+        self._conn.execute("DELETE FROM message_auth_nonces WHERE auth_timestamp < ?", (floor,))
+        return floor
+
+    def _persisted_high_water(self) -> float | None:
+        """Return the stored mark, refusing a non-finite row."""
+        row = self._conn.execute(
+            "SELECT high_water FROM message_auth_high_water WHERE singleton = 1"
+        ).fetchone()
+        if row is None:
+            return None
+        mark = float(row[0])
+        if not math.isfinite(mark):
+            raise ValueError("persisted replay high-water mark must be finite")
+        return mark
+
+    def _write_high_water(self, mark: float | None) -> None:
+        """Persist ``mark`` without ever lowering the stored row."""
+        if mark is None:
+            return
         self._conn.execute(
             "INSERT INTO message_auth_high_water (singleton, high_water) VALUES (1, ?) "
             "ON CONFLICT(singleton) DO UPDATE SET high_water = excluded.high_water "
             "WHERE excluded.high_water > message_auth_high_water.high_water",
-            (self._clock.high_water,),
+            (mark,),
         )
-        self._conn.execute("DELETE FROM message_auth_nonces WHERE auth_timestamp < ?", (floor,))
-        return floor
 
     def floor(self, key_id: str, sender: str) -> int | None:
         """Return the durable sequence floor for ``(key_id, sender)``, if any."""
