@@ -19,6 +19,7 @@ from synapse_channel.core.operation_triggers import (
     TRIGGER_TARGET,
     Trigger,
     above,
+    scopes_for_trigger,
 )
 
 if TYPE_CHECKING:
@@ -46,8 +47,20 @@ def _levels_of(ledger: AttemptLedger, scopes: tuple[str, ...]) -> tuple[tuple[st
 def operation_trigger(
     ledger: AttemptLedger, operation_id: str, cause: str, *, shown_by: int = 0
 ) -> Trigger:
-    """Return the trigger ``cause`` of an operation: every containing scope above A1 falls."""
-    lowers = above(_levels_of(ledger, ledger.operation_scopes(operation_id)), TRIGGER_TARGET)
+    """Return the trigger ``cause`` of an operation.
+
+    An incorrect acceptance lowers every containing scope above A1. A missing
+    verification lowers only the operation and its declaring agent.
+    """
+    fact = ledger.operation(operation_id)
+    declarer = None if fact is None else fact.declarer
+    scopes = scopes_for_trigger(
+        cause,
+        ledger.operation_scopes(operation_id),
+        operation_id=operation_id,
+        declarer=declarer,
+    )
+    lowers = above(_levels_of(ledger, scopes), TRIGGER_TARGET)
     subject = {"operation_id": operation_id}
     scope = f"operation:{operation_id}"
     return Trigger(cause, scope, TRIGGER_TARGET, lowers, shown_by, "", subject)

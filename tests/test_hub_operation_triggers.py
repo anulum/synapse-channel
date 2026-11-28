@@ -245,7 +245,7 @@ async def test_the_watcher_writes_a_deadline_trigger_once_even_across_a_restart(
         async with running_hub(_hub(store, ladder_enabled=True)) as (hub, uri):
             async with _seats(uri) as seats:
                 epoch = await scene.claim(seats[scene.WORKER])
-                await _raise_to_a2(seats, ("project:P",), "l1")
+                await _raise_to_a2(seats, ("operation:op-1", "project:P"), "l1")
                 await _ran(seats, epoch, "op-1", LEAD, "k1")
                 first = await watch.tick(hub, since)
                 second = await watch.tick(hub, since)
@@ -264,10 +264,9 @@ async def test_the_watcher_writes_a_deadline_trigger_once_even_across_a_restart(
     assert (second, after_restart) == ((), ())
     trigger = rows[-2]
     assert (trigger.kind, trigger.payload["operation_id"]) == (EventKind.OPERATION_TRIGGER, "op-1")
-    assert (rows[-1].payload["scope"], rows[-1].payload["cause"]) == (
-        "project:P",
-        f"trigger:{trigger.seq}",
-    )
+    assert trigger.payload["lowered"] == ["operation:op-1"]
+    caused = [row for row in rows if row.payload.get("cause") == f"trigger:{trigger.seq}"]
+    assert [row.payload["scope"] for row in caused] == ["operation:op-1"]
 
 
 async def test_the_watcher_writes_a_stop_bound_trigger_for_an_unsettled_stop(

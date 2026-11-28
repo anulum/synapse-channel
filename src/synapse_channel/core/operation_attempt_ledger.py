@@ -721,7 +721,11 @@ class AttemptLedger:
         return 0 if entry is None else entry.contradicted_seq
 
     def operation_trigger(self, operation_id: str, cause: str, *, shown_by: int = 0) -> Trigger:
-        """Return the trigger ``cause`` of an operation: every containing scope above A1 falls."""
+        """Return the trigger ``cause`` of an operation.
+
+        An incorrect acceptance lowers every containing scope above A1. A missing
+        verification lowers only the operation and its declaring agent.
+        """
         return _operation_trigger(self, operation_id, cause, shown_by=shown_by)
 
     def due_triggers(self, now: float, stop_bound: float, since: float = 0.0) -> list[Trigger]:

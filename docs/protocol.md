@@ -541,7 +541,9 @@ does not add agent grades to protocol envelopes.
   `deadline_unverified` (the hub's watcher, at its tick every 15 seconds, finds
   an operation past its intent's deadline with an ended attempt and no
   independent verification; an executor's report of `confirmed_done` does not
-  prevent it), `stop_unsettled` (a stop still `stop requested` when
+  prevent it; it lowers to `A1` only that operation and its declaring agent,
+  `agent:<declarer>`, and leaves the project and the installation),
+  `stop_unsettled` (a stop still `stop requested` when
   `--stop-bound` seconds, 900 by default, have passed; it lowers the stopped
   scope) and `actor_request`. A scope already at the target gets the trigger
   row only. Each trigger is written once per operation or stop, also across a

@@ -27,6 +27,7 @@ from synapse_channel.core.operation_triggers import (
     above,
     ladder_refusal,
     level_rows,
+    scopes_for_trigger,
     trigger_row,
 )
 from synapse_channel.core.persistence import EventStore
@@ -56,7 +57,7 @@ def _declare(ledger: AttemptLedger, operation_id: str, *, deadline: int | None =
 
 
 def _raise_all(ledger: AttemptLedger, level: str = "A2", seq: int = 1) -> None:
-    for offset, scope in enumerate(SCOPES):
+    for offset, scope in enumerate((*SCOPES, f"agent:{DECLARER}")):
         ledger.note_level(scope, seq + offset, level=level, epoch=1)
 
 
@@ -112,6 +113,7 @@ def test_an_operation_s_trigger_lowers_every_containing_scope_above_a1() -> None
     _declare(ledger, "op-1")
     ledger.note_level("project:P", 5, level="A3", epoch=2)
     ledger.note_level("effect:file", 6, level="A2", epoch=1)
+    ledger.note_level(f"agent:{DECLARER}", 7, level="A2", epoch=3)
     trigger = ledger.operation_trigger("op-1", CAUSE_INCORRECT_ACCEPTANCE, shown_by=9)
     assert trigger == Trigger(
         CAUSE_INCORRECT_ACCEPTANCE,
@@ -121,6 +123,12 @@ def test_an_operation_s_trigger_lowers_every_containing_scope_above_a1() -> None
         9,
         "",
         {"operation_id": "op-1"},
+    )
+    missing = ledger.operation_trigger("op-missing", CAUSE_DEADLINE_UNVERIFIED)
+    assert missing.lowers == ()
+    assert (
+        scopes_for_trigger(CAUSE_DEADLINE_UNVERIFIED, SCOPES, operation_id="op-1", declarer="")
+        == ()
     )
     assert ledger.actor_trigger("project:P", "A2", DECLARER).lowers == (("project:P", "A3", 2),)
     assert ledger.actor_trigger("project:P", "A3", DECLARER).lowers == ()
@@ -140,7 +148,12 @@ def test_the_watcher_finds_an_ended_unverified_operation_past_its_deadline_once(
     assert [(item.cause, item.scope) for item in due] == [
         (CAUSE_DEADLINE_UNVERIFIED, "operation:op-1")
     ]
-    assert [scope for scope, _level, _epoch in due[0].lowers] == list(SCOPES)
+    assert [scope for scope, _level, _epoch in due[0].lowers] == [
+        "operation:op-1",
+        f"agent:{DECLARER}",
+    ]
+    assert ledger.level_of("project:P") == ("A2", 1)
+    assert ledger.level_of("installation") == ("A2", 1)
     ledger.note_trigger(CAUSE_DEADLINE_UNVERIFIED, {"operation_id": "op-1"})
     assert ledger.due_triggers(NOW, BOUND) == []
     assert ledger.due_triggers(NOW + 120, BOUND)[0].scope == "operation:op-early"
@@ -195,29 +208,55 @@ def test_a_trigger_and_its_step_down_commit_together_and_are_restored(tmp_path: 
     try:
         ledger = AttemptLedger(store)
         _declare(ledger, "op-1")
-        raised = {"scope": "project:P", "level": "A2", "epoch": 1}
-        ledger.note_level(
-            "project:P", store.append(EventKind.OPERATION_LEVEL, raised), level="A2", epoch=1
-        )
+        for scope, level, epoch in (
+            ("project:P", "A2", 2),
+            ("operation:op-1", "A2", 1),
+            (f"agent:{DECLARER}", "A3", 4),
+        ):
+            seq = store.append(
+                EventKind.OPERATION_LEVEL, {"scope": scope, "level": level, "epoch": epoch}
+            )
+            ledger.note_level(scope, seq, level=level, epoch=epoch)
         trigger = ledger.operation_trigger("op-1", CAUSE_DEADLINE_UNVERIFIED)
+        before = store.max_seq()
         sequences = record_trigger(store, ledger, trigger, NOW)
-        rows = store.read_since(1, kinds=(EventKind.OPERATION_TRIGGER, EventKind.OPERATION_LEVEL))
+        rows = store.read_since(
+            before, kinds=(EventKind.OPERATION_TRIGGER, EventKind.OPERATION_LEVEL)
+        )
     finally:
         store.close()
     assert [row.seq for row in rows] == list(sequences)
-    assert [row.kind for row in rows] == [EventKind.OPERATION_TRIGGER, EventKind.OPERATION_LEVEL]
-    assert rows[1].payload["cause"] == f"trigger:{sequences[0]}"
-    assert (rows[1].payload["scope"], rows[1].payload["epoch"]) == ("project:P", 2)
-    assert ledger.level_of("project:P") == ("A1", 2)
-    assert ledger.window_start("project:P", 0) == sequences[1]
+    assert [row.kind for row in rows] == [
+        EventKind.OPERATION_TRIGGER,
+        EventKind.OPERATION_LEVEL,
+        EventKind.OPERATION_LEVEL,
+    ]
+    assert rows[0].payload["cause"] == CAUSE_DEADLINE_UNVERIFIED
+    assert rows[0].payload["lowered"] == ["operation:op-1", f"agent:{DECLARER}"]
+    assert [row.payload["cause"] for row in rows[1:]] == [
+        f"trigger:{sequences[0]}",
+        f"trigger:{sequences[0]}",
+    ]
+    assert [(row.payload["scope"], row.payload["epoch"]) for row in rows[1:]] == [
+        ("operation:op-1", 2),
+        (f"agent:{DECLARER}", 5),
+    ]
+    assert ledger.level_of("project:P") == ("A2", 2)
+    assert ledger.level_of("operation:op-1") == ("A1", 2)
+    assert ledger.level_of(f"agent:{DECLARER}") == ("A1", 5)
+    assert ledger.window_start("project:P", 0) == 0
+    assert ledger.window_start("operation:op-1", 0) == sequences[1]
+    assert ledger.window_start(f"agent:{DECLARER}", 0) == sequences[2]
     store = EventStore(path)
     try:
         restored = AttemptLedger(store)
     finally:
         store.close()
     restored.note_trigger("ignored", {"operation_id": "unknown", "stop_seq": 999})
-    assert restored.level_of("project:P") == ("A1", 2)
-    assert restored.window_start("project:P", 0) == sequences[1]
+    assert restored.level_of("project:P") == ("A2", 2)
+    assert restored.level_of("operation:op-1") == ("A1", 2)
+    assert restored.window_start("operation:op-1", 0) == sequences[1]
+    assert restored.window_start(f"agent:{DECLARER}", 0) == sequences[2]
 
 
 def test_a_failed_step_down_leaves_no_trigger(tmp_path: Path) -> None:

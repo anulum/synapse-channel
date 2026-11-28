@@ -20,6 +20,14 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- **A missing verification steps down only the operation and its declaring
+  agent (`core/operation_triggers.py`).** `deadline_unverified` lowered every
+  containing scope above A1, so one late verification dropped the project and
+  the installation. It now lowers only `operation:<id>` and `agent:<declarer>`,
+  and only while that scope stands above A1. An incorrect acceptance still
+  lowers every containing scope above A1. The trigger and its step-downs stay
+  one transaction, and each lowered scope's count restarts.
+
 - **A benchmark drift gate follows one host across package versions
   (`benchmark/drift.py`).** The default population is the same CPU model
   and governor. The scale is the median and the scaled median absolute

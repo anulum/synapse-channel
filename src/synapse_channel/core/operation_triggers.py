@@ -21,11 +21,13 @@ them. The hub writes four triggers:
   the hub's stop bound has passed since it was recorded;
 * ``actor_request``: an actor of a scope asks for its own step down.
 
-The first three lower to A1: an operation's trigger lowers every scope that
-contains it and stands above A1, a stop's lowers the stopped scope. An actor's
-request lowers the scope it names to the level it names. A scope already at
-the target gets the trigger row and no level change. This module is pure; the
-hub decides and writes.
+The first three lower to A1. An incorrect acceptance lowers every scope that
+contains the operation and stands above A1. A missing verification lowers only
+the operation and its declaring agent, and leaves the project and the
+installation. A stop lowers the stopped scope. An actor's request lowers the
+scope it names to the level it names. A scope already at the target gets the
+trigger row and no level change. This module is pure; the hub decides and
+writes.
 """
 
 from __future__ import annotations
@@ -98,6 +100,38 @@ class Trigger:
 def above(scopes: Iterable[tuple[str, str, int]], target: str) -> tuple[tuple[str, str, int], ...]:
     """Return the ``(scope, level, epoch)`` entries whose level stands above ``target``."""
     return tuple(entry for entry in scopes if rank(entry[1]) > rank(target))
+
+
+def scopes_for_trigger(
+    cause: str,
+    containing: tuple[str, ...],
+    *,
+    operation_id: str,
+    declarer: str | None,
+) -> tuple[str, ...]:
+    """Return the scopes ``cause`` may lower, the narrowest first.
+
+    A missing verification names only ``operation:<id>`` and, when the
+    operation has a declarer, ``agent:<declarer>``. The project, the
+    installation and every other containing scope stay as they are. Every
+    other cause keeps ``containing``.
+
+    Parameters
+    ----------
+    cause : str
+        One of :data:`CAUSES`.
+    containing : tuple of str
+        Every scope that contains the operation, the narrowest first.
+    operation_id : str
+        The operation the trigger is about.
+    declarer : str or None
+        The operation's declarer; ``None`` when the hub has no declaration.
+    """
+    if cause == CAUSE_DEADLINE_UNVERIFIED:
+        if not declarer:
+            return ()
+        return (f"operation:{operation_id}", f"agent:{declarer}")
+    return containing
 
 
 def trigger_row(trigger: Trigger, now: float) -> dict[str, Any]:
