@@ -1119,7 +1119,19 @@ mailboxes from these events, and `synapse mailbox orphans` shows the roles a
 quiet name last bound. A binding records what the hub accepted; it grants
 nothing. A name equal to a bound role
 counts as the role. Names starting with `role:` are reserved
-(any case), so a registration under one is refused with 4009. WHO lists role
+(any case), so a registration under one is refused with 4009. Live agent
+identifiers must also match the strict ASCII grammar (1–256 characters, one
+segment `[A-Za-z0-9][A-Za-z0-9._-]*` or one namespace-qualified pair
+`<project>/<seat>`, and not the bare broadcast word `all`); non-reserved names
+outside that grammar — including Unicode homoglyphs, zero-width or bidirectional
+controls, whitespace, globs, and control characters — receive `name_conflict`
+and close with code `4009` (`invalid identity`) before authentication or pinning,
+while historical journal replay continues to load pre-existing rows verbatim.
+Private channel identifiers follow the same bounded ASCII segment grammar (1–200
+characters, allowing `:` and `/` separators), and declared roles require two or
+more slash-separated ASCII segments (such as `<project>/<role>` or
+`<project>/role/<name>`, 1–256 characters; role-grant subjects allow an exact
+valid sender or `<project>/*`). WHO lists role
 mailboxes under their keys in `mailbox_pending`; role mailboxes share the
 512-mailbox bound, and a role that leaves it keeps its watermark (up to 4096
 such roles), so its holders are not sent mail that was already acknowledged.

@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any
@@ -19,10 +20,14 @@ from cryptography.hazmat.primitives.serialization import (
     NoEncryption,
     PrivateFormat,
 )
+from websockets.asyncio.client import connect
+from websockets.exceptions import ConnectionClosedError
 
-from hub_e2e_helpers import close_agents, connect_agent, running_hub
+from hub_e2e_helpers import close_agents, connect_agent, read_until_type, running_hub
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.core.capability import CapabilityRegistry
+from synapse_channel.core.handlers.offerings import handle_advertise
+from synapse_channel.core.hub import SynapseHub
 
 # --- registry unit surface ----------------------------------------------------
 
@@ -192,16 +197,38 @@ async def test_agent_override_to_foreign_identity_fails_closed() -> None:
             await close_agents(poster)
 
 
-async def test_agent_override_to_blank_seat_identity_with_persist_fails_closed() -> None:
-    async with running_hub() as (hub, uri):
-        waiter = await connect_agent("PROJ/-rx", uri)
-        try:
-            await waiter.agent.advertise(agent="PROJ/", task_classes=["audit"], persist=True)
-            error = await waiter.recorder.wait_for(lambda m: m.get("type") == "error")
-            assert "project-scoped" in error["payload"]
-            assert hub.capabilities.get_persistent("PROJ/") is None
-        finally:
-            await close_agents(waiter)
+async def test_agent_override_to_blank_seat_identity_with_persist_fails_closed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # At live ingress, PROJ/-rx is already refused by the strict identifier grammar.
+    async with running_hub() as (_hub, uri):
+        async with connect(uri) as websocket:
+            await read_until_type(websocket, "welcome")
+            await websocket.send(json.dumps({"sender": "PROJ/-rx", "type": "heartbeat"}))
+            refused = await read_until_type(websocket, "name_conflict")
+            assert refused["type"] == "name_conflict"
+            with pytest.raises(ConnectionClosedError) as exc_info:
+                await websocket.recv()
+            assert exc_info.value.rcvd is not None
+            assert exc_info.value.rcvd.code == 4009
+            assert exc_info.value.rcvd.reason == "invalid identity"
+
+    # Defence in depth: calling handle_advertise directly still refuses a blank seat.
+    hub = SynapseHub()
+    sent: list[dict[str, Any]] = []
+
+    async def _send_json(_ws: Any, frame: dict[str, Any]) -> None:
+        sent.append(frame)
+
+    monkeypatch.setattr(hub, "send_json", _send_json)
+    await handle_advertise(
+        hub,
+        "PROJ/-rx",
+        {"agent": "PROJ/", "task_classes": ["audit"], "persist": True},
+        object(),
+    )
+    assert any(m.get("type") == "error" and "project-scoped" in str(m.get("payload")) for m in sent)
+    assert hub.capabilities.get_persistent("PROJ/") is None
 
 
 async def test_sidecar_registers_live_card_for_its_seat_end_to_end() -> None:

@@ -27,13 +27,15 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+from synapse_channel.core.identifiers import MAX_SENDER_LENGTH, is_valid_sender
+
 HUB_ADDRESS_SEPARATOR = "@"
 """Separator between a seat name and the hub that hosts it."""
 
 MAX_HUB_ID_LENGTH = 64
 """Longest accepted hub id in a hub-qualified address."""
 
-MAX_SEAT_LENGTH = 256
+MAX_SEAT_LENGTH = MAX_SENDER_LENGTH
 """Longest accepted seat part in a hub-qualified address."""
 
 _HUB_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
@@ -95,7 +97,9 @@ def parse_hub_qualified(value: str) -> HubQualifiedAddress | None:
         return None
     if HUB_ADDRESS_SEPARATOR in seat or len(seat) > MAX_SEAT_LENGTH:
         return None
-    if seat != seat.strip() or any(ord(char) < 0x20 or ord(char) == 0x7F for char in seat):
+    if not seat.isascii() or any(
+        ord(char) < 0x20 or ord(char) == 0x7F or char.isspace() for char in seat
+    ):
         return None
     return HubQualifiedAddress(seat=seat, hub_id=hub_id)
 
@@ -118,12 +122,12 @@ def federated_sender(sender: str, origin_hub: str) -> str:
     Raises
     ------
     ValueError
-        If ``origin_hub`` is not a valid hub id, or ``sender`` is empty or already
-        hub-qualified.
+        If ``origin_hub`` is not a valid hub id, or ``sender`` does not satisfy
+        the local sender identifier grammar.
     """
     if not is_valid_hub_id(origin_hub):
         raise ValueError(f"invalid origin hub id {origin_hub!r}")
-    if not sender or HUB_ADDRESS_SEPARATOR in sender:
+    if not is_valid_sender(sender):
         raise ValueError(f"invalid forwarded sender {sender!r}")
     return f"{sender}{HUB_ADDRESS_SEPARATOR}{origin_hub}"
 
@@ -145,10 +149,6 @@ def is_hub_qualified_name(name: str) -> bool:
     return HUB_ADDRESS_SEPARATOR in name
 
 
-_AUDIENCE_MARKERS = frozenset(",*?[")
-"""Characters that turn a chat target into a list or a glob audience."""
-
-
 def is_single_seat(seat: str) -> bool:
     """Return whether ``seat`` names exactly one recipient seat or role.
 
@@ -165,12 +165,7 @@ def is_single_seat(seat: str) -> bool:
     Returns
     -------
     bool
-        ``False`` for an empty or padded value, ``all``, or any value containing ``,``,
-        ``*``, ``?`` or ``[``; ``True`` otherwise.
+        ``True`` only when ``seat`` satisfies the strict ASCII single-seat grammar
+        (:func:`~synapse_channel.core.identifiers.is_valid_sender`).
     """
-    return (
-        bool(seat)
-        and seat == seat.strip()
-        and seat != "all"
-        and not any(marker in seat for marker in _AUDIENCE_MARKERS)
-    )
+    return is_valid_sender(seat)

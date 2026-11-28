@@ -23,15 +23,43 @@ from synapse_channel.core.connection_capacity import ConnectionCapacity
 from synapse_channel.core.delivery_modes import DeliveryRefusal
 from synapse_channel.core.hub_address import is_hub_qualified_name
 from synapse_channel.core.hub_counters import HubCounters
+from synapse_channel.core.identifiers import is_valid_sender
 from synapse_channel.core.name_ownership import DEFAULT_LEASE_OFFLINE_TTL, NameOwnership
 from synapse_channel.core.protocol import SENDER_HUB, MessageType
 from synapse_channel.core.role_mailbox import is_role_mailbox_key
 from synapse_channel.core.takeover_policy import TakeoverPolicy
+from synapse_channel.core.terminal_text import terminal_text
 
 logger = logging.getLogger("synapse.hub")
 
 _RESERVED_AGENT_NAMES = frozenset({SENDER_HUB.casefold(), "synapse", "system"})
 """Global names reserved for hub and protocol provenance."""
+
+
+def _disallowed_sender_refusal(sender: str) -> tuple[str, str, str] | None:
+    """Return ``(log_prefix, payload, close_reason)`` for a reserved or invalid sender.
+
+    Reserved names are judged before the identifier grammar so existing protocol
+    provenance and ``@``-qualified refusals keep their exact ``reserved identity``
+    close reason and payload wording.
+    """
+    if HubClientRegistry.is_reserved_sender(sender):
+        text = (
+            f"Name '{sender}' uses the '@' form reserved for seats on peer hubs. "
+            "Choose a local agent name without '@'."
+            if is_hub_qualified_name(sender)
+            else f"Name '{sender}' is reserved for hub protocol provenance. "
+            "Choose a non-reserved agent name."
+        )
+        return ("reserved identity refused", text, "reserved identity")
+    if not is_valid_sender(sender):
+        text = (
+            f"Name '{terminal_text(sender)}' is not a valid agent identifier. "
+            "Use 1-256 ASCII characters (letters, digits, '.', '_', '-') with at most "
+            "one '/' namespace separator, and not 'all'."
+        )
+        return ("invalid identity refused", text, "invalid identity")
+    return None
 
 
 class HubClientRegistry:
@@ -453,24 +481,20 @@ class HubClientRegistry:
         socket or observe the name unheld mid-takeover. The lease mint shares
         that atomic prefix (see :meth:`_admit_owner`).
         """
-        if self.is_reserved_sender(sender):
+        refusal = _disallowed_sender_refusal(sender)
+        if refusal is not None:
+            log_prefix, text, close_reason = refusal
             logger.warning(
-                "reserved identity refused sender=%s requester_host=%s",
-                sender,
+                "%s sender=%s requester_host=%s",
+                log_prefix,
+                terminal_text(sender),
                 self.remote_host(websocket),
-            )
-            text = (
-                f"Name '{sender}' uses the '@' form reserved for seats on peer hubs. "
-                "Choose a local agent name without '@'."
-                if is_hub_qualified_name(sender)
-                else f"Name '{sender}' is reserved for hub protocol provenance. "
-                "Choose a non-reserved agent name."
             )
             await send_json(
                 websocket,
                 system(text, msg_type=MessageType.NAME_CONFLICT, target=sender),
             )
-            await self.close_socket(websocket, code=4009, reason="reserved identity")
+            await self.close_socket(websocket, code=4009, reason=close_reason)
             return None
 
         known_sender = self.socket_agent.get(websocket)

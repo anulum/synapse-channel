@@ -16,6 +16,7 @@ from typing import Any
 from synapse_channel.core.delivery_modes import DeliveryRefusal
 from synapse_channel.core.delivery_registration import bind_delivery_registration
 from synapse_channel.core.hub_clients import DeliverySession, HubClientRegistry
+from synapse_channel.core.identifiers import is_valid_sender
 from synapse_channel.core.protocol import MessageType
 
 
@@ -71,10 +72,10 @@ async def register_sender(
     -------
     tuple or None
         Resolved sender and original bound predicate, or None after refusal.
-        Reserved names are refused before authentication or identity pinning.
-        The registration signature is verified before its token is removed.
+        Reserved and invalid names are refused before authentication or identity
+        pinning. The registration signature is verified before its token is removed.
     """
-    if clients.is_reserved_sender(sender):
+    if clients.is_reserved_sender(sender) or not is_valid_sender(sender):
         await ports.resolve_sender(sender, websocket, False, False, "")
         return None
     was_bound = clients.is_bound(websocket)

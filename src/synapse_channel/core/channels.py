@@ -30,10 +30,11 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
+from synapse_channel.core.identifiers import (
+    MAX_CHANNEL_ID_LENGTH as MAX_CHANNEL_ID_LENGTH,
+)
+from synapse_channel.core.identifiers import is_valid_channel_id, is_valid_sender
 from synapse_channel.core.numeric_coercion import safe_int
-
-MAX_CHANNEL_ID_LENGTH = 200
-"""Largest accepted channel id, bounding registry keys."""
 
 MAX_CHANNELS = 4096
 """Largest number of distinct channels retained, bounding hub memory."""
@@ -92,9 +93,9 @@ class ChannelRegistry:
 
     @staticmethod
     def _normalise_id(channel_id: str) -> str:
-        """Return the trimmed channel id, or ``""`` when it is unusable."""
+        """Return the trimmed valid channel id, or ``""`` when it is unusable."""
         cid = str(channel_id or "").strip()
-        if not cid or len(cid) > MAX_CHANNEL_ID_LENGTH:
+        if not is_valid_channel_id(cid):
             return ""
         return cid
 
@@ -108,7 +109,7 @@ class ChannelRegistry:
         Parameters
         ----------
         channel_id : str
-            Requested channel id; trimmed and length-bounded.
+            Requested channel id; trimmed, length-bounded, and grammar-checked.
         owner : str
             Creating agent name, added as the first member.
         label : str, optional
@@ -123,7 +124,7 @@ class ChannelRegistry:
         if not cid:
             return False, "invalid channel id"
         owner_name = str(owner or "").strip()
-        if not owner_name:
+        if not is_valid_sender(owner_name):
             return False, "invalid owner"
         if cid in self._channels:
             return False, f"channel '{cid}' already exists"
@@ -166,7 +167,7 @@ class ChannelRegistry:
         if channel is None or str(inviter or "").strip() != channel.owner:
             return False, f"cannot invite to '{cid}': no such channel or you are not its owner"
         invitee_name = str(invitee or "").strip()
-        if not invitee_name:
+        if not is_valid_sender(invitee_name):
             return False, "invalid invitee"
         if invitee_name in channel.members:
             return False, f"'{invitee_name}' is already a member of '{cid}'"
@@ -185,7 +186,7 @@ class ChannelRegistry:
         cid = self._normalise_id(channel_id)
         member_name = str(member or "").strip()
         # Input validation first (leaks nothing about existence).
-        if not member_name:
+        if not is_valid_sender(member_name):
             return False, "invalid member"
         channel = self._channels.get(cid)
         # An existing member is authorized to know it is already joined.

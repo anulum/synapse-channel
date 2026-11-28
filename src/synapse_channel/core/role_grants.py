@@ -41,6 +41,7 @@ from pathlib import Path
 from typing import Any
 
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.identifiers import is_valid_role, is_valid_subject_pattern
 
 DEFAULT_STORE_PATH = "~/.synapse/role-grants.json"
 """Conventional store location, mirroring ``synapse federation``'s ``~/.synapse`` home."""
@@ -55,25 +56,26 @@ class RoleGrantError(SynapseError, ValueError):
     code = "role_grant"
 
 
-def _require_token(value: str, label: str) -> str:
-    """Return a stripped non-empty token or raise :class:`RoleGrantError`."""
+def _require_subject(value: str) -> str:
+    """Return a validated subject pattern or raise :class:`RoleGrantError`."""
     token = str(value).strip()
-    if not token:
-        raise RoleGrantError(f"{label} must be a non-empty string")
+    if not is_valid_subject_pattern(token):
+        raise RoleGrantError(
+            f"subject must be a valid sender or '<project>/*' pattern, got {value!r}"
+        )
     return token
 
 
 def _require_role(role: str) -> str:
     """Return a validated ``<project>/<role>`` address or raise :class:`RoleGrantError`.
 
-    A role address names a project and a role separated by ``/`` with a non-empty
-    half on each side, matching the roster addresses a heartbeat declares. Rejecting
-    a malformed address at grant time turns an operator typo into an error instead of
-    a silently unmatchable grant.
+    A role address names a project and a role separated by ``/`` with each half
+    matching the ASCII identifier segment grammar. Rejecting a malformed address
+    at grant time turns an operator typo or look-alike token into an error instead
+    of a silently unmatchable grant.
     """
-    token = _require_token(role, "role")
-    project, sep, name = token.partition("/")
-    if not sep or not project.strip() or not name.strip():
+    token = str(role).strip()
+    if not is_valid_role(token):
         raise RoleGrantError(f"role must be '<project>/<role>', got {role!r}")
     return token
 
@@ -133,7 +135,7 @@ class RoleGrants:
         rather than an error.
         """
         valid_role = _require_role(role)
-        valid_subject = _require_token(subject, "subject")
+        valid_subject = _require_subject(subject)
         updated = dict(self.grants)
         updated[valid_role] = frozenset(updated.get(valid_role, frozenset()) | {valid_subject})
         return RoleGrants(updated)
@@ -149,7 +151,7 @@ class RoleGrants:
         caller detects that no-op by comparing membership beforehand.
         """
         valid_role = _require_role(role)
-        valid_subject = _require_token(subject, "subject")
+        valid_subject = _require_subject(subject)
         current = self.grants.get(valid_role)
         if not current or valid_subject not in current:
             return self
@@ -203,7 +205,7 @@ def load_role_grants(path: str | Path) -> RoleGrants:
         valid_role = _require_role(str(role))
         if not isinstance(subjects, list):
             raise RoleGrantError(f"grants for role {valid_role!r} must be a list of subjects")
-        members = frozenset(_require_token(str(subject), "subject") for subject in subjects)
+        members = frozenset(_require_subject(str(subject)) for subject in subjects)
         # An empty subject list grants nobody, which is indistinguishable from an
         # absent role; drop it so a stored role always has at least one subject —
         # the invariant the mutators (:meth:`RoleGrants.with_grant` /

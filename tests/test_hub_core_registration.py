@@ -127,17 +127,38 @@ async def test_a_mistyped_frame_is_still_charged_to_the_host_rate_limiter_end_to
 async def test_untrusted_log_fields_are_rendered_without_control_characters(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    # A client controls its own sender/type/payload. A crafted newline must not
-    # forge a second hub log line, and a CR/ANSI must not rewrite the operator's
-    # terminal: the hub renders every untrusted field one-line, controls escaped.
+    # A client controls its own sender/type/payload. A crafted newline in sender
+    # is refused by the identifier grammar (4009 invalid identity) and still
+    # escaped in the refusal log, while a CR/LF in chat payload is escaped when
+    # logged without forging a second hub log line.
     async with running_hub() as (_, uri):
-        async with connect(uri) as websocket:
-            await read_until_type(websocket, "welcome")
-            with caplog.at_level(logging.INFO, logger="synapse.hub"):
-                await websocket.send(
+        with caplog.at_level(logging.INFO, logger="synapse.hub"):
+            async with connect(uri) as bad_ws:
+                await read_until_type(bad_ws, "welcome")
+                await bad_ws.send(
                     json.dumps(
                         {
                             "sender": "evil\nFORGED",
+                            "type": "chat",
+                            "target": "all",
+                            "payload": "blocked",
+                        }
+                    )
+                )
+                refused = await read_until_type(bad_ws, "name_conflict")
+                assert refused["type"] == "name_conflict"
+                with pytest.raises(ConnectionClosedError) as exc_info:
+                    await bad_ws.recv()
+                assert exc_info.value.rcvd is not None
+                assert exc_info.value.rcvd.code == 4009
+                assert exc_info.value.rcvd.reason == "invalid identity"
+
+            async with connect(uri) as websocket:
+                await read_until_type(websocket, "welcome")
+                await websocket.send(
+                    json.dumps(
+                        {
+                            "sender": "agent-log",
                             "type": "chat",
                             "target": "all",
                             "payload": "body\r\ninjected",
@@ -147,7 +168,7 @@ async def test_untrusted_log_fields_are_rendered_without_control_characters(
                 echoed = await read_until_type(websocket, "chat")
                 assert echoed["payload"] == "body\r\ninjected"
     logged = "\n".join(record.getMessage() for record in caplog.records)
-    assert "evil\\nFORGED" in logged  # the sender's newline is escaped to \n
+    assert "evil\\nFORGED" in logged  # the refused sender's newline is escaped to \n
     assert "body\\r\\ninjected" in logged  # the payload's CR/LF is escaped
     assert "evil\nFORGED" not in logged  # never a raw newline forging a second line
 

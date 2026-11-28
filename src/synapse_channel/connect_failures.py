@@ -40,12 +40,13 @@ mismatch"``). Disambiguate on the reason text, not the code alone.
 """
 
 NAME_CONFLICT_CLOSE_CODE = 4009
-"""Hub close code for an online name conflict or a reserved global identity.
+"""Hub close code for an online name conflict, reserved identity, or invalid identifier.
 
-The hub overloads ``4009``: a requested name may already be online, or the
-global name may be reserved for protocol provenance (``reason="reserved
-identity"``). Disambiguate on the reason text so an operator is not told to
-retry a name that can never register.
+The hub overloads ``4009``: a requested name may already be online, the global name
+may be reserved for protocol provenance (``reason="reserved identity"``), or the
+name may violate the ASCII identifier grammar (``reason="invalid identity"``).
+Disambiguate on the reason text so an operator is not told to retry a name that can
+never register.
 """
 
 
@@ -229,13 +230,18 @@ def is_takeover_refused_close(code: int | None, reason: str) -> bool:
 def is_name_conflict_close(code: int | None, reason: str) -> bool:
     """Return whether a close means a live connection already holds the name.
 
-    ``4009`` is overloaded with the reserved-identity refusal, so the reason
-    text decides: a reserved global name can never register, while an ordinary
-    conflict means another connection holds the name right now. A registration
-    that asked for no takeover reads this as "the name is live" and must not
-    retry it with a takeover.
+    ``4009`` is overloaded with reserved-identity and invalid-identity refusals,
+    so the reason text decides: a reserved or invalid name can never register,
+    while an ordinary conflict means another connection holds the name right now.
+    A registration that asked for no takeover reads this as "the name is live"
+    and must not retry it with a takeover.
     """
-    return code == NAME_CONFLICT_CLOSE_CODE and "reserved" not in reason.lower()
+    reason_l = reason.lower()
+    return (
+        code == NAME_CONFLICT_CLOSE_CODE
+        and "reserved" not in reason_l
+        and "invalid" not in reason_l
+    )
 
 
 def _guidance_for(code: int, reason: str) -> str | None:
@@ -261,6 +267,12 @@ def _guidance_for(code: int, reason: str) -> str | None:
             return (
                 "name is reserved for hub protocol provenance and cannot be registered. "
                 "Choose a non-reserved global --name or a project-scoped identity"
+            )
+        if "invalid" in reason_l:
+            return (
+                "name is not a valid agent identifier and cannot be registered. "
+                "Choose an ASCII --name using letters, digits, '.', '_' or '-' "
+                "with at most one '/' namespace separator"
             )
         return "name already online from another session. Reconnect with a unique --name"
     if code == CAPACITY_CLOSE_CODE:

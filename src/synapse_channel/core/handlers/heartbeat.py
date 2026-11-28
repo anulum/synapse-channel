@@ -16,6 +16,7 @@ from synapse_channel.core.handlers.mailbox_replay import (
     replay_absent_cursor,
     replay_directed_backlog,
 )
+from synapse_channel.core.identifiers import is_valid_role
 from synapse_channel.core.journal import EventKind
 from synapse_channel.core.numeric_coercion import safe_int
 from synapse_channel.core.protocol import MessageType
@@ -67,7 +68,11 @@ async def handle_heartbeat(
     """
     raw_roles = data.get("roles")
     if isinstance(raw_roles, list):
-        cleaned = (item.strip() for item in raw_roles if isinstance(item, str) and item.strip())
+        cleaned = (
+            item.strip()
+            for item in raw_roles
+            if isinstance(item, str) and is_valid_role(item.strip())
+        )
         declared = tuple(dict.fromkeys(cleaned))
         hub.set_agent_roles(sender, hub.permitted_role_claims(sender, declared))
         hub.mailbox_pending.bind_roles(sender, hub.roles_of(sender))

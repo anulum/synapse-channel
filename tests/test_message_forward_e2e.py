@@ -464,12 +464,16 @@ async def test_unknown_hub_and_malformed_targets_are_refused_locally(tmp_path: P
                 ("all@laptop", "not an audience or a glob"),
                 ("PROJ/bob@", "not a valid hub-qualified seat"),
                 ("PROJ/b[ob]@laptop", "not an audience or a glob"),
-                # 205 characters pass the address parser but exceed the wire's 256-byte bound.
-                ("PROJ/" + "é" * 200 + "@laptop", "cannot be forwarded"),
+                # Non-ASCII seat names are rejected at the hub-qualified address parser.
+                ("PROJ/" + "é" * 200 + "@laptop", "not a valid hub-qualified seat"),
             ]:
                 await _chat(alice, "PROJ/alice", target, "x")
                 error = await read_until_type(alice, MessageType.ERROR, limit=_READ_LIMIT)
                 assert text in error["payload"]
+            # An ASCII target with an oversized body triggers the wire-codec size refusal.
+            await _chat(alice, "PROJ/alice", "PROJ/bob@laptop", "x" * 270_000)
+            oversized_err = await read_until_type(alice, MessageType.ERROR, limit=_READ_LIMIT)
+            assert "cannot be forwarded" in oversized_err["payload"]
         finally:
             await alice.close()
         assert pair.workstation.message_forward_ledger.pending_counts() == {}
@@ -678,11 +682,12 @@ async def test_delivery_intent_crosses_hubs_with_status_cancel_and_no_task_contr
             refused = await read_until_type(alice, MessageType.DELIVERY_REFUSED, limit=_READ_LIMIT)
             assert refused["reason_code"] == "unauthorised_requester"
 
-            for target, key, code in [
-                ("PROJ/*@laptop", "glob", "invalid_target"),
-                ("PROJ/" + "é" * 200 + "@laptop", "long", "invalid_shape"),
+            for target, key, code, payload in [
+                ("PROJ/*@laptop", "glob", "invalid_target", "deliver"),
+                ("PROJ/" + "é" * 200 + "@laptop", "nonascii", "invalid_target", "deliver"),
+                ("PROJ/bob@laptop", "oversize", "invalid_shape", "x" * 270_000),
             ]:
-                bad = dict(request, target=target, request_id=f"req-{key}")
+                bad = dict(request, target=target, request_id=f"req-{key}", payload=payload)
                 bad["idempotency_key"] = f"idem-{key}"
                 await alice.send(json.dumps(bad))
                 answer = await read_until_type(
