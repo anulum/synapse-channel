@@ -346,6 +346,30 @@ describe("mergeStoredAttention", () => {
     expect(merged[0]?.action).toBeNull();
     expect(mergeStoredAttention(merged, null)).toEqual(merged);
   });
+
+  it("maps all 9 stored kinds without quota_reset fallback and routes actions safely", () => {
+    const merged = mergeStoredAttention([], {
+      state: "active",
+      remaining: 0,
+      snoozedCount: 0,
+      alerts: [
+        { key: "k-batch", kind: "approval_batch_oversized", subject: "T-batch", severity: "warning", state: "open", action: "Audit batch", observedAt: 10, expiresAt: null },
+        { key: "k-fast", kind: "approval_fast_decision", subject: "T-fast", severity: "warning", state: "open", action: "Audit speed", observedAt: 10, expiresAt: null },
+        { key: "k-rev", kind: "review_feedback", subject: "review-feedback:deadbeef", severity: "warning", state: "open", action: "Bind review", observedAt: 10, expiresAt: null },
+        { key: "k-fail", kind: "failed_delivery", subject: "42", severity: "critical", state: "open", action: "Inspect delivery", observedAt: 10, expiresAt: null },
+        { key: "k-contra", kind: "operation_contradiction", subject: "op-9", severity: "critical", state: "open", action: "Inspect chain", observedAt: 10, expiresAt: null },
+        { key: "k-contra-empty", kind: "operation_contradiction", subject: "", severity: "critical", state: "open", action: "Inspect chain", observedAt: 11, expiresAt: null },
+      ],
+    });
+    expect(merged.map((item) => [item.kind, item.level, item.action])).toEqual([
+      ["operation_contradiction", "critical", { kind: "operation", id: "op-9" }],
+      ["operation_contradiction", "critical", null],
+      ["failed_delivery", "critical", null],
+      ["review_feedback", "warning", null],
+      ["approval_fast_decision", "warning", { kind: "task", id: "T-fast" }],
+      ["approval_batch_oversized", "warning", { kind: "task", id: "T-batch" }],
+    ]);
+  });
 });
 
 describe("operationAttention", () => {

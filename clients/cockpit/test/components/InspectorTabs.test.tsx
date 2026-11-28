@@ -162,4 +162,38 @@ describe("InspectorTabs", () => {
     await user.keyboard("{ArrowLeft}");
     expect(document.activeElement).toBe(screen.getByRole("tab", { name: "causality" }));
   });
+
+  it("badges the attention tab when live or stored attention signals exist", () => {
+    render(
+      <InspectorHarness
+        events={EVENTS}
+        connected
+        attentionFeed={{
+          status: "live",
+          fetchedAt: 100,
+          error: null,
+          data: {
+            state: "active",
+            remaining: 0,
+            snoozedCount: 0,
+            alerts: [
+              {
+                key: "operation-contradiction:op-1",
+                kind: "operation_contradiction",
+                subject: "op-1",
+                severity: "critical",
+                state: "open",
+                action: "Inspect chain",
+                observedAt: 99,
+                expiresAt: null,
+              },
+            ],
+          },
+        }}
+      />,
+    );
+    const tab = screen.getByRole("tab", { name: /attention/ });
+    expect(tab.textContent).toContain("1");
+    expect(tab.querySelector(".inspector__tab-count--critical")).not.toBeNull();
+  });
 });

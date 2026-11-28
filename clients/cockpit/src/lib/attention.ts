@@ -7,7 +7,7 @@
 // SYNAPSE CHANNEL — deterministic evidence-ranked fleet attention queue
 
 import type { PendingApprovalView } from "./approvals";
-import type { AttentionReport } from "./attentionFeed";
+import type { AttentionReport, StoredAttentionKind } from "./attentionFeed";
 import type { BoardTask } from "./board";
 import type { BranchConflictView, ClaimView } from "./claims";
 import type { CommunicationModel } from "./communications";
@@ -23,12 +23,16 @@ export type AttentionKind =
   | "stale_claim"
   | "missing_waiter"
   | "operation_silent"
+  | "operation_contradiction"
   | "blocked_task"
   | "deferred_route"
   | "pending_approval"
   | "operation_refused"
   | "coordination_wait"
   | "approval_request"
+  | "review_feedback"
+  | "approval_fast_decision"
+  | "approval_batch_oversized"
   | "failed_delivery"
   | "delivery_recovery"
   | "stale_data"
@@ -71,16 +75,20 @@ const KIND_RANK: Record<AttentionKind, number> = {
   stale_claim: 3,
   missing_waiter: 4,
   operation_silent: 5,
-  blocked_task: 6,
-  deferred_route: 7,
-  pending_approval: 8,
-  operation_refused: 9,
-  coordination_wait: 10,
-  approval_request: 11,
-  failed_delivery: 12,
-  delivery_recovery: 13,
-  stale_data: 14,
-  quota_reset: 15,
+  operation_contradiction: 6,
+  blocked_task: 7,
+  deferred_route: 8,
+  pending_approval: 9,
+  operation_refused: 10,
+  coordination_wait: 11,
+  approval_request: 12,
+  review_feedback: 13,
+  approval_fast_decision: 14,
+  approval_batch_oversized: 15,
+  failed_delivery: 16,
+  delivery_recovery: 17,
+  stale_data: 18,
+  quota_reset: 19,
 };
 
 /** The state the operation report gives an attempt open past its deadline. */
@@ -268,6 +276,46 @@ export function deriveAttentionQueue(input: AttentionInputs): AttentionItem[] {
   );
 }
 
+function mapStoredKind(kind: StoredAttentionKind): AttentionKind {
+  switch (kind) {
+    case "operation_contradiction":
+      return "operation_contradiction";
+    case "failed_delivery":
+      return "failed_delivery";
+    case "approval":
+      return "approval_request";
+    case "review_feedback":
+      return "review_feedback";
+    case "approval_fast_decision":
+      return "approval_fast_decision";
+    case "approval_batch_oversized":
+      return "approval_batch_oversized";
+    case "recovery":
+      return "delivery_recovery";
+    case "stale_data":
+      return "stale_data";
+    case "quota_reset":
+      return "quota_reset";
+  }
+}
+
+function mapStoredAction(kind: StoredAttentionKind, subject: string): AttentionAction | null {
+  switch (kind) {
+    case "operation_contradiction":
+      return subject === "" ? null : { kind: "operation", id: subject };
+    case "approval":
+    case "approval_fast_decision":
+    case "approval_batch_oversized":
+      return taskAction(subject);
+    case "review_feedback":
+    case "failed_delivery":
+    case "recovery":
+    case "stale_data":
+    case "quota_reset":
+      return null;
+  }
+}
+
 /** Place persisted owner-local alerts in the same categorical queue as live fleet evidence. */
 export function mergeStoredAttention(
   live: readonly AttentionItem[],
@@ -276,11 +324,7 @@ export function mergeStoredAttention(
   if (report === null) return [...live];
   const items = [...live];
   for (const alert of report.alerts) {
-    const kind: AttentionKind =
-      alert.kind === "approval" ? "approval_request" :
-      alert.kind === "recovery" ? "delivery_recovery" :
-      alert.kind === "failed_delivery" ? "failed_delivery" :
-      alert.kind === "stale_data" ? "stale_data" : "quota_reset";
+    const kind = mapStoredKind(alert.kind);
     items.push({
       id: `stored:${alert.key}`,
       level: alert.severity,
@@ -288,7 +332,7 @@ export function mergeStoredAttention(
       subject: alert.subject,
       evidence: `${alert.state === "expired" ? "Review overdue. " : ""}${alert.action}`,
       observedAt: alert.observedAt,
-      action: kind === "approval_request" ? taskAction(alert.subject) : null,
+      action: mapStoredAction(alert.kind, alert.subject),
     });
   }
   return items.sort((a, b) =>

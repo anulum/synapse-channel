@@ -14,6 +14,7 @@ import time
 from http import HTTPStatus
 from pathlib import Path
 
+from synapse_channel.core.attention import bound_attention_text
 from synapse_channel.core.attention_store import AttentionStoreError, queue_view
 from synapse_channel.dashboard_feed_serving import (
     FeedResponse,
@@ -50,10 +51,10 @@ def serve_attention(path: Path | None) -> FeedResponse:
         {
             "key": row["key"],
             "kind": row["kind"],
-            "subject": row["subject"],
+            "subject": bound_attention_text(str(row["subject"])),
             "severity": row["severity"],
             "state": row["state"],
-            "action": row["action"],
+            "action": bound_attention_text(str(row["action"])),
             "observed_at": row["observed_at"],
             "expires_at": row["expires_at"],
         }

@@ -7,9 +7,11 @@
 // SYNAPSE_CHANNEL — accessible inspector tab chrome
 
 import type { JSX } from "react";
+import { useMemo } from "react";
 
 import { useCockpitI18n } from "../context/CockpitI18n";
 import { useInspectorNavigation } from "../hooks/useInspectorNavigation";
+import { mergeStoredAttention } from "../lib/attention";
 import { windowEdgeLabel } from "../lib/brush";
 import { INSPECTOR_TABS } from "../lib/workspace";
 import { InspectorPanel, type InspectorPanelProps } from "./InspectorPanel";
@@ -27,9 +29,21 @@ export function InspectorTabs({
   ...panelProps
 }: InspectorTabsProps): JSX.Element {
   const { t } = useCockpitI18n();
-  const { tab, events, onClearWindow } = panelProps;
+  const { tab, events, onClearWindow, attention = [], attentionFeed } = panelProps;
   const window = panelProps.window ?? null;
   const navigation = useInspectorNavigation({ onTabChange, onSelectionChange, traceRequest });
+  const combinedAttention = useMemo(
+    () =>
+      mergeStoredAttention(
+        attention,
+        attentionFeed?.status === "live" || attentionFeed?.status === "error"
+          ? attentionFeed.data
+          : null,
+      ),
+    [attention, attentionFeed],
+  );
+  const attentionCount = combinedAttention.length;
+  const hasCriticalAttention = combinedAttention.some((item) => item.level === "critical");
   return (
     <div className="inspector" role="region" aria-label={t("tabs.label")}>
       <div className="inspector__tabs" role="tablist" aria-label={t("tabs.label")}>
@@ -49,6 +63,13 @@ export function InspectorTabs({
           >
             {t(`tab.${candidate}`)}
             {candidate === "log" && <span className="inspector__tab-count">{events.length}</span>}
+            {candidate === "attention" && attentionCount > 0 && (
+              <span
+                className={`inspector__tab-count${hasCriticalAttention ? " inspector__tab-count--critical" : ""}`}
+              >
+                {attentionCount}
+              </span>
+            )}
           </button>
         ))}
         {window !== null && (

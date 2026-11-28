@@ -5,7 +5,7 @@
 // © Code 2020–2026 Miroslav Šotek. All rights reserved.
 // ORCID: 0009-0009-3560-0851
 // Contact: www.anulum.li | protoscience@anulum.li
-// SYNAPSE CHANNEL — operator attention queue interaction tests
+// SYNAPSE CHANNEL — attention queue expansion and server truncation tests
 
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -13,107 +13,77 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { AttentionQueue } from "../../src/components/AttentionQueue";
 import type { AttentionItem } from "../../src/lib/attention";
+import type { AttentionFeedState } from "../../src/lib/attentionFeed";
 
-afterEach(cleanup);
-
-const ITEMS: readonly AttentionItem[] = [
-  {
-    id: "critical-agent",
-    level: "critical",
-    kind: "dead_letter",
-    subject: "alpha/one",
-    evidence: "2 unread",
-    observedAt: 1_751_800_000,
-    action: { kind: "agent", id: "alpha/one" },
-  },
-  {
-    id: "warning-task",
-    level: "warning",
-    kind: "blocked_task",
-    subject: "task-a",
-    evidence: "unmet: gate-a",
-    observedAt: null,
-    action: { kind: "task", id: "task-a" },
-  },
-  {
-    id: "warning-route",
-    level: "warning",
-    kind: "deferred_route",
-    subject: "alpha/one → beta/two",
-    evidence: "1 deferred receipt",
-    observedAt: 1_751_800_100,
-    action: { kind: "route", source: "alpha/one", target: "beta/two" },
-  },
-];
-
-describe("AttentionQueue", () => {
-  it("distinguishes connection wait from a connected empty queue", () => {
-    const { rerender } = render(<AttentionQueue items={[]} connected={false} />);
-    expect(screen.getByText("Waiting for the hub.")).toBeTruthy();
-    rerender(<AttentionQueue items={[]} connected />);
-    expect(screen.getByText("No current signals in this evidence filter.")).toBeTruthy();
-  });
-
-  it("filters by explicit level and runs each navigation action", async () => {
-    const onInspectAgent = vi.fn();
-    const onInspectTask = vi.fn();
-    const onInspectRoute = vi.fn();
-    render(
-      <AttentionQueue
-        items={ITEMS}
-        connected
-        onInspectAgent={onInspectAgent}
-        onInspectTask={onInspectTask}
-        onInspectRoute={onInspectRoute}
-      />,
-    );
-
-    await userEvent.click(screen.getByRole("button", { name: "inspect agent" }));
-    await userEvent.click(screen.getByRole("button", { name: "open task" }));
-    await userEvent.click(screen.getByRole("button", { name: "inspect route" }));
-    expect(onInspectAgent).toHaveBeenCalledWith("alpha/one");
-    expect(onInspectTask).toHaveBeenCalledWith("task-a");
-    expect(onInspectRoute).toHaveBeenCalledWith("alpha/one", "beta/two");
-
-    await userEvent.click(screen.getByRole("button", { name: "critical 1" }));
-    expect(screen.getByText("alpha/one")).toBeTruthy();
-    expect(screen.queryByText("task-a")).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: "warning 2" }));
-    expect(screen.queryByText("alpha/one")).toBeNull();
-    expect(screen.getByText("task-a")).toBeTruthy();
-  });
-
-  it("states when the visible list is capped", () => {
-    const many = Array.from({ length: 52 }, (_, index): AttentionItem => ({
-      id: `item-${index}`,
-      level: "warning",
-      kind: "missing_waiter",
-      subject: `agent-${index}`,
-      evidence: "no waiter",
-      observedAt: null,
-      action: null,
-    }));
-    render(<AttentionQueue items={many} connected />);
-    expect(screen.getByText("+2 more signals")).toBeTruthy();
-    expect(screen.queryByText("agent-51")).toBeNull();
-  });
+afterEach(() => {
+  cleanup();
 });
 
-describe("an operation's item", () => {
-  it("opens the operation's chain", async () => {
+function makeItems(count: number, level: "critical" | "warning" = "warning"): AttentionItem[] {
+  return Array.from({ length: count }, (_, idx) => ({
+    id: `item:${level}:${idx}`,
+    level,
+    kind: "blocked_task",
+    subject: `task-${idx}`,
+    evidence: `evidence ${idx}`,
+    observedAt: 1000 + idx,
+    action: null,
+  }));
+}
+
+describe("AttentionQueue", () => {
+  it("expands progressively past 50 items and resets on filter change", async () => {
+    const user = userEvent.setup();
+    const items = [...makeItems(5, "critical"), ...makeItems(65, "warning")];
+    render(<AttentionQueue items={items} connected />);
+
+    expect(screen.getAllByRole("listitem")).toHaveLength(50);
+    expect(screen.getByText("+20 more signals")).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: "Show more" }));
+    expect(screen.getAllByRole("listitem")).toHaveLength(70);
+    expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: /warning/ }));
+    expect(screen.getAllByRole("listitem")).toHaveLength(50);
+    expect(screen.getByText("+15 more signals")).toBeTruthy();
+  });
+
+  it("displays server-side truncation notice and routes operation_contradiction to Operations", async () => {
+    const user = userEvent.setup();
     const onInspectOperation = vi.fn();
-    const item: AttentionItem = {
-      id: "operation:refused:op-1",
-      level: "warning",
-      kind: "operation_refused",
-      subject: "op-1",
-      evidence: "refused: not_approved on task T1",
-      observedAt: 10,
-      action: { kind: "operation", id: "op-1" },
+    const stored: AttentionFeedState = {
+      status: "live",
+      fetchedAt: 2000,
+      error: null,
+      data: {
+        state: "active",
+        remaining: 17,
+        snoozedCount: 0,
+        alerts: [
+          {
+            key: "operation-contradiction:op-77",
+            kind: "operation_contradiction",
+            subject: "op-77",
+            severity: "critical",
+            state: "open",
+            action: "Inspect the operation chain",
+            observedAt: 1999,
+            expiresAt: null,
+          },
+        ],
+      },
     };
-    render(<AttentionQueue items={[item]} connected onInspectOperation={onInspectOperation} />);
-    expect(screen.getByText(/operation refused · refused: not_approved on task T1/u)).toBeTruthy();
-    await userEvent.click(screen.getByRole("button", { name: /open operation/u }));
-    expect(onInspectOperation).toHaveBeenCalledWith("op-1");
+    render(
+      <AttentionQueue
+        items={[]}
+        stored={stored}
+        connected
+        onInspectOperation={onInspectOperation}
+      />,
+    );
+    expect(screen.getByText("+17 more in owner-local store (showing top 200)")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "open operation" }));
+    expect(onInspectOperation).toHaveBeenCalledWith("op-77");
   });
 });

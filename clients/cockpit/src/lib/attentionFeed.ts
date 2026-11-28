@@ -8,9 +8,29 @@
 
 import { createEndpointFeed, type FeedState } from "./feed";
 
+export const STORED_ATTENTION_KINDS = [
+  "operation_contradiction",
+  "failed_delivery",
+  "approval",
+  "review_feedback",
+  "approval_fast_decision",
+  "approval_batch_oversized",
+  "recovery",
+  "stale_data",
+  "quota_reset",
+] as const;
+
+export type StoredAttentionKind = (typeof STORED_ATTENTION_KINDS)[number];
+
+const STORED_KIND_SET: ReadonlySet<string> = new Set(STORED_ATTENTION_KINDS);
+
+function isStoredAttentionKind(value: unknown): value is StoredAttentionKind {
+  return typeof value === "string" && STORED_KIND_SET.has(value);
+}
+
 export interface StoredAttentionAlert {
   readonly key: string;
-  readonly kind: "approval" | "failed_delivery" | "recovery" | "stale_data" | "quota_reset";
+  readonly kind: StoredAttentionKind;
   readonly subject: string;
   readonly severity: "critical" | "warning" | "info";
   readonly state: "open" | "expired";
@@ -52,8 +72,7 @@ export function parseAttentionReport(raw: unknown): AttentionReport | null {
     const observedAt = item["observed_at"];
     const expiresAt = item["expires_at"];
     if (typeof key !== "string" || key.length === 0 || key.length > 256 ||
-        (kind !== "approval" && kind !== "failed_delivery" && kind !== "recovery" &&
-         kind !== "stale_data" && kind !== "quota_reset") ||
+        !isStoredAttentionKind(kind) ||
         typeof subject !== "string" || subject.length > 256 ||
         typeof action !== "string" || action.length > 256 ||
         (severity !== "critical" && severity !== "warning" && severity !== "info") ||

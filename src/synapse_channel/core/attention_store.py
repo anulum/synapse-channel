@@ -12,12 +12,16 @@ from __future__ import annotations
 import math
 import os
 import sqlite3
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from contextlib import closing
 from pathlib import Path
 from typing import Any
 
-from synapse_channel.core.attention import AttentionEvidence
+from synapse_channel.core.attention import (
+    SEVERITY_RANK,
+    STORED_KIND_RANK,
+    AttentionEvidence,
+)
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.secure_path import (
     SecurePathError,
@@ -88,6 +92,31 @@ def _row(row: sqlite3.Row) -> dict[str, Any]:
     return {str(key): row[key] for key in row.keys()}
 
 
+def _validate_evidence_item(item: AttentionEvidence) -> None:
+    """Refuse malformed or unknown-kind evidence before touching SQLite."""
+    if (
+        not item.key
+        or len(item.key) > 256
+        or item.kind not in STORED_KIND_RANK
+        or item.severity not in SEVERITY_RANK
+        or item.state not in {"open", "expired", "resolved"}
+        or not math.isfinite(item.observed_at)
+        or (item.expires_at is not None and not math.isfinite(item.expires_at))
+    ):
+        raise AttentionStoreError("attention evidence is invalid")
+
+
+def _alert_sort_key(row: Mapping[str, Any]) -> tuple[int, int, int, float, str]:
+    """Order active alerts by severity, overdue state, kind rank, age and key."""
+    return (
+        SEVERITY_RANK.get(str(row["severity"]), 99),
+        0 if row["state"] == "expired" else 1,
+        STORED_KIND_RANK.get(str(row["kind"]), 99),
+        float(row["observed_at"]),
+        str(row["key"]),
+    )
+
+
 def sync_evidence(
     path: Path, *, source: str, evidence: Sequence[AttentionEvidence], now: float
 ) -> dict[str, int]:
@@ -122,15 +151,7 @@ def sync_evidence(
     if len(keys) != len(set(keys)):
         raise AttentionStoreError("attention evidence contains duplicate keys")
     for item in evidence:
-        if (
-            not item.key
-            or len(item.key) > 256
-            or item.severity not in {"critical", "warning", "info"}
-            or item.state not in {"open", "expired", "resolved"}
-            or not math.isfinite(item.observed_at)
-            or (item.expires_at is not None and not math.isfinite(item.expires_at))
-        ):
-            raise AttentionStoreError("attention evidence is invalid")
+        _validate_evidence_item(item)
     counts = {"created": 0, "changed": 0, "unchanged": 0}
     with closing(_open(path)) as db, db:
         db.execute("BEGIN IMMEDIATE")
@@ -243,13 +264,16 @@ def queue_view(path: Path, *, now: float, observer_age_limit: float = 300.0) -> 
             str(row["source"]): float(row["last_success"])
             for row in db.execute("SELECT source,last_success FROM observers")
         }
-    active = [
-        row
-        for row in rows
-        if row["state"] in {"open", "expired"}
-        and (row["expires_at"] is None or row["expires_at"] > now or row["kind"] == "approval")
-        and (row["snoozed_until"] is None or row["snoozed_until"] <= now)
-    ]
+    active = sorted(
+        (
+            row
+            for row in rows
+            if row["state"] in {"open", "expired"}
+            and (row["expires_at"] is None or row["expires_at"] > now or row["kind"] == "approval")
+            and (row["snoozed_until"] is None or row["snoozed_until"] <= now)
+        ),
+        key=_alert_sort_key,
+    )
     missing = not observers or any(
         last > now + 30 or now - last > observer_age_limit for last in observers.values()
     )

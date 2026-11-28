@@ -26,7 +26,7 @@ interface AttentionQueueProps {
   readonly onInspectOperation?: ((operationId: string) => void) | undefined;
 }
 
-const SHOWN_LIMIT = 50;
+const PAGE_SIZE = 50;
 
 function actionLabel(action: AttentionAction): string {
   if (action.kind === "agent") return "inspect agent";
@@ -54,9 +54,12 @@ export function AttentionQueue({
   onInspectOperation,
 }: AttentionQueueProps): JSX.Element {
   const [filter, setFilter] = useState<AttentionFilter>("all");
+  const [visibleLimit, setVisibleLimit] = useState<number>(PAGE_SIZE);
+  const storedData =
+    stored?.status === "live" || stored?.status === "error" ? stored.data : null;
   const combined = useMemo(
-    () => mergeStoredAttention(items, stored?.status === "live" || stored?.status === "error" ? stored.data : null),
-    [items, stored],
+    () => mergeStoredAttention(items, storedData),
+    [items, storedData],
   );
   const counts = useMemo(
     () => ({
@@ -67,7 +70,8 @@ export function AttentionQueue({
     [combined],
   );
   const filtered = filter === "all" ? combined : combined.filter((item) => item.level === filter);
-  const shown = filtered.slice(0, SHOWN_LIMIT);
+  const shown = filtered.slice(0, visibleLimit);
+  const serverRemaining = storedData?.remaining ?? 0;
 
   const runAction = (action: AttentionAction): void => {
     if (action.kind === "agent") onInspectAgent?.(action.id);
@@ -92,7 +96,10 @@ export function AttentionQueue({
               type="button"
               className={`attention__filter${filter === candidate ? " attention__filter--active" : ""}`}
               aria-pressed={filter === candidate}
-              onClick={() => setFilter(candidate)}
+              onClick={() => {
+                setFilter(candidate);
+                setVisibleLimit(PAGE_SIZE);
+              }}
             >
               {candidate} <span>{count}</span>
             </button>
@@ -145,7 +152,21 @@ export function AttentionQueue({
           </ol>
         )}
         {filtered.length > shown.length && (
-          <p className="attention__overflow">+{filtered.length - shown.length} more signals</p>
+          <div className="attention__overflow">
+            <span>+{filtered.length - shown.length} more signals</span>
+            <button
+              type="button"
+              className="attention__more"
+              onClick={() => setVisibleLimit((limit) => Math.min(limit + PAGE_SIZE, filtered.length))}
+            >
+              Show more
+            </button>
+          </div>
+        )}
+        {serverRemaining > 0 && (
+          <p className="attention__overflow attention__overflow--server">
+            +{serverRemaining} more in owner-local store (showing top 200)
+          </p>
         )}
       </div>
     </section>

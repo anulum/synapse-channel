@@ -1594,6 +1594,10 @@ body {
   letter-spacing: 0;
 }
 
+.inspector__tab-count--critical {
+  color: var(--critical);
+}
+
 .inspector__brush {
   margin-left: auto;
   display: inline-flex;
@@ -1789,9 +1793,30 @@ body {
 }
 
 .attention__overflow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
   margin: 0;
   padding: var(--sp-2) var(--sp-3);
   border-top: 1px solid var(--line);
+}
+
+.attention__more {
+  min-height: 28px;
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--info);
+  font-family: var(--font-mono);
+  font-size: var(--fs-micro);
+  cursor: pointer;
+}
+
+.attention__more:hover {
+  border-color: var(--info);
+  color: var(--ink);
 }
 
 /* ---------- causality inspector ---------- */

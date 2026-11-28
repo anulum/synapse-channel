@@ -13,6 +13,8 @@ import hashlib
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
+from types import MappingProxyType
+from typing import Final
 
 from synapse_channel.core.approval_load_flags import ApprovalLoadFlag, ApprovalLoadFlags
 from synapse_channel.core.approvals import (
@@ -69,6 +71,38 @@ class AttentionEvidence:
     source_revision: str
     observed_at: float
     expires_at: float | None
+
+
+MAX_ATTENTION_FIELD_LENGTH: Final = 256
+"""Maximum length of bounded attention projection text fields."""
+
+STORED_ATTENTION_KINDS: Final[tuple[str, ...]] = (
+    "operation_contradiction",
+    "failed_delivery",
+    "approval",
+    "review_feedback",
+    "approval_fast_decision",
+    "approval_batch_oversized",
+    "recovery",
+    "stale_data",
+    "quota_reset",
+)
+"""Canonical stored alert kinds shared across Python storage and the cockpit feed."""
+
+STORED_KIND_RANK: Final[Mapping[str, int]] = MappingProxyType(
+    {kind: rank for rank, kind in enumerate(STORED_ATTENTION_KINDS)}
+)
+"""Explicit categorical rank of each stored attention kind."""
+
+SEVERITY_RANK: Final[Mapping[str, int]] = MappingProxyType({"critical": 0, "warning": 1, "info": 2})
+"""Explicit categorical rank of each attention severity level."""
+
+
+def bound_attention_text(text: str, *, limit: int = MAX_ATTENTION_FIELD_LENGTH) -> str:
+    """Bound an attention text field to at most ``limit`` code points."""
+    if len(text) <= limit:
+        return text
+    return f"{text[: limit - 1]}\u2026"
 
 
 ATTENTION_EVENT_KINDS = frozenset(
@@ -337,7 +371,7 @@ def _approval_load_evidence(flag: ApprovalLoadFlag) -> AttentionEvidence:
         subject=flag.subject,
         severity="warning",
         state="open",
-        action=f"Select for audit; this flag decides nothing ({flag.detail})",
+        action=bound_attention_text(f"Select for audit; this flag decides nothing ({flag.detail})"),
         source_revision=str(flag.seq),
         observed_at=flag.ts,
         expires_at=None,

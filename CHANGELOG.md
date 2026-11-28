@@ -230,6 +230,13 @@ execution evidence when carrying a release claim forward.
   stamp-validated in-memory pool cache updated strictly after `COMMIT` that
   re-folds from SQLite on any external `INSERT`, `UPDATE`, `DELETE`, or rollback
   without changing the `spend-ledger-2` migration schema digest.
+### Changed
+
+- **The attention queue sorts by severity before key, validates stored alert kinds, and matches the cockpit feed contract (`core/attention.py`, `core/attention_store.py`, `dashboard_attention.py`, `clients/cockpit/`).**
+  `AttentionStore.queue_view` previously sorted alerts alphabetically by `key` before applying `limit`, allowing low-severity keys to starve critical alerts out of the returned window; `_validate_evidence_item` also accepted arbitrary kind strings, and the cockpit parser rejected four hub-emitted alert kinds (`operation_contradiction` and three approval-load flags) or silently dropped the entire feed when any projected `subject` or `action` exceeded 256 characters.
+  - `queue_view` now orders alerts deterministically by severity (`critical` → `warning` → `info`), overdue (`expired`) before `open`, canonical kind rank, `observed_at`, and `key`, so critical items are never starved by `limit`.
+  - `STORED_ATTENTION_KINDS` (9 canonical hub kinds) is now enforced in `_validate_evidence_item` and mirrored in `clients/cockpit/src/lib/attentionFeed.ts` and `attention.ts` (with a cross-contract unit test verifying parity), while `dashboard_attention.serve_attention` and approval-load evidence bound projected `subject`/`action` strings to 256 characters.
+  - The cockpit attention panel now expands progressively past 50 items ("Show more"), surfaces server-side truncation when `remaining > 0`, displays an explicit count badge on the `attention` inspector tab, and updates the vendored cockpit bundle.
 
 ### Documentation
 

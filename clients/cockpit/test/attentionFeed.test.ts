@@ -75,7 +75,11 @@ describe("parseAttentionReport", () => {
     expect(parseAttentionReport({ ...base, state: "quiet", alerts: [
       { ...base.alerts[0], kind: "stale_data", severity: "warning" },
       { ...base.alerts[0], kind: "quota_reset", severity: "info" },
-    ] })?.alerts).toHaveLength(2);
+      { ...base.alerts[0], kind: "operation_contradiction", severity: "critical" },
+      { ...base.alerts[0], kind: "review_feedback", severity: "warning" },
+      { ...base.alerts[0], kind: "approval_fast_decision", severity: "warning" },
+      { ...base.alerts[0], kind: "approval_batch_oversized", severity: "warning" },
+    ] })?.alerts).toHaveLength(6);
   });
 
   it("polls the authenticated attention endpoint and publishes the parsed report", async () => {
