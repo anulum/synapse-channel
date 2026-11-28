@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pytest
 
+from replay_time import SimulatedTime
 from synapse_channel.core import message_auth_durable
 from synapse_channel.core.message_auth import (
     MessageAuthKey,
@@ -303,7 +304,8 @@ def test_capacity_full_refuses_new_nonce(tmp_path: Path) -> None:
         )
 
 
-def test_window_eviction_reopens_capacity(tmp_path: Path) -> None:
+def test_window_eviction_reopens_capacity(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    clock = SimulatedTime(monkeypatch, 0.0)
     path = tmp_path / "evict.sqlite"
     with DurableMessageAuthReplayStore(path, max_entries=1, window_seconds=5.0) as store:
         assert (
@@ -313,7 +315,7 @@ def test_window_eviction_reopens_capacity(tmp_path: Path) -> None:
                 nonce="old",
                 sequence=1,
                 timestamp=0.0,
-                now=0.0,
+                now=clock.at(0.0),
             )
             is DurableAdmitResult.ACCEPTED
         )
@@ -324,7 +326,7 @@ def test_window_eviction_reopens_capacity(tmp_path: Path) -> None:
                 nonce="new",
                 sequence=2,
                 timestamp=10.0,
-                now=10.0,
+                now=clock.at(10.0),
             )
             is DurableAdmitResult.ACCEPTED
         )

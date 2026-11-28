@@ -50,6 +50,7 @@ from types import TracebackType
 from synapse_channel.core.member_text import MemberText
 from synapse_channel.core.persistence import BUSY_TIMEOUT_MS
 from synapse_channel.core.persistence_sqlcipher import connect_event_store
+from synapse_channel.core.replay_clock import ReplayClock
 
 
 class SequenceFloorMode(MemberText, StrEnum):
@@ -64,9 +65,18 @@ class DurableAdmitResult(MemberText, StrEnum):
     """Outcome of one atomic durable admission attempt."""
 
     ACCEPTED = "accepted"
+    EXPIRED = "expired"
     REPLAYED = "replayed"
     SEQUENCE_MISMATCH = "sequence_mismatch"
     CAPACITY = "capacity"
+
+
+def _require_identity(key_id: str, sender: str, nonce: str, sequence: int) -> None:
+    """Refuse an empty identity field or a sequence that is not a positive integer."""
+    if not key_id or not sender or not nonce:
+        raise ValueError("durable message-auth identity fields must be non-empty")
+    if isinstance(sequence, bool) or not isinstance(sequence, int) or sequence < 1:
+        raise ValueError("durable message-auth sequence must be a positive integer")
 
 
 class DurableMessageAuthReplayStore:
@@ -135,9 +145,47 @@ class DurableMessageAuthReplayStore:
             "updated_at REAL NOT NULL, "
             "PRIMARY KEY(key_id, sender))"
         )
+        self._conn.execute(
+            "CREATE TABLE IF NOT EXISTS message_auth_high_water ("
+            "singleton INTEGER PRIMARY KEY CHECK(singleton = 1), "
+            "high_water REAL NOT NULL)"
+        )
+        self._clock = ReplayClock(
+            window_seconds=self.window_seconds, high_water=self._load_high_water()
+        )
         self._restrict(self.path)
         self._restrict(f"{self.path}-wal")
         self._restrict(f"{self.path}-shm")
+
+    def _load_high_water(self) -> float | None:
+        """Read the persisted high-water mark, deriving and writing it for an older store.
+
+        A store written before the mark existed takes its newest retained
+        timestamp. When that row dates from a forward clock glitch, the floor
+        starts high and frames stamped with the true time are refused until the
+        wall clock passes it: a refusal window, never a replay.
+        """
+        row = self._conn.execute(
+            "SELECT high_water FROM message_auth_high_water WHERE singleton = 1"
+        ).fetchone()
+        if row is not None:
+            return float(row[0])
+        newest = self._conn.execute(
+            "SELECT MAX(auth_timestamp) FROM message_auth_nonces"
+        ).fetchone()[0]
+        if newest is None:
+            return None
+        self._conn.execute(
+            "INSERT INTO message_auth_high_water (singleton, high_water) VALUES (1, ?)",
+            (float(newest),),
+        )
+        self._conn.commit()
+        return float(newest)
+
+    @property
+    def replay_floor(self) -> float | None:
+        """Return the oldest timestamp this ledger still admits, once known."""
+        return self._clock.floor
 
     @property
     def encrypted(self) -> bool:
@@ -176,21 +224,17 @@ class DurableMessageAuthReplayStore:
             ``accepted`` only when the row is committed. Database failures
             propagate and must be treated as fail-closed by the caller.
         """
-        if not key_id or not sender or not nonce:
-            raise ValueError("durable message-auth identity fields must be non-empty")
-        if isinstance(sequence, bool) or not isinstance(sequence, int) or sequence < 1:
-            raise ValueError("durable message-auth sequence must be a positive integer")
+        _require_identity(key_id, sender, nonce, sequence)
         mode_value = SequenceFloorMode(mode)
         auth_ts = float(timestamp)
         now_float = float(now)
         with self._lock:
             try:
                 self._conn.execute("BEGIN IMMEDIATE")
-                cutoff = now_float - self.window_seconds
-                self._conn.execute(
-                    "DELETE FROM message_auth_nonces WHERE auth_timestamp < ?",
-                    (cutoff,),
-                )
+                floor = self._evict_below_floor(now_float)
+                if auth_ts < floor:
+                    self._conn.rollback()
+                    return DurableAdmitResult.EXPIRED
                 existing = self._conn.execute(
                     "SELECT sequence FROM message_auth_nonces "
                     "WHERE key_id = ? AND sender = ? AND nonce = ?",
@@ -242,6 +286,22 @@ class DurableMessageAuthReplayStore:
                     self._conn.rollback()
                 raise
         return DurableAdmitResult.ACCEPTED
+
+    def _evict_below_floor(self, now: float) -> float:
+        """Advance the replay floor, persist its mark and evict below it; return the floor.
+
+        It runs inside the admission's transaction, so the mark is written with the
+        eviction and a deleted row always lies below the persisted floor.
+        """
+        floor = self._clock.advance(now)
+        self._conn.execute(
+            "INSERT INTO message_auth_high_water (singleton, high_water) VALUES (1, ?) "
+            "ON CONFLICT(singleton) DO UPDATE SET high_water = excluded.high_water "
+            "WHERE excluded.high_water > message_auth_high_water.high_water",
+            (self._clock.high_water,),
+        )
+        self._conn.execute("DELETE FROM message_auth_nonces WHERE auth_timestamp < ?", (floor,))
+        return floor
 
     def floor(self, key_id: str, sender: str) -> int | None:
         """Return the durable sequence floor for ``(key_id, sender)``, if any."""

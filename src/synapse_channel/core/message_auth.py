@@ -13,6 +13,7 @@ import base64
 import copy
 import hmac
 import json
+import logging
 import math
 import time
 from collections import OrderedDict
@@ -30,6 +31,9 @@ from synapse_channel.core.message_auth_durable import (
     SequenceFloorMode,
 )
 from synapse_channel.core.protocol import RESOURCE_TYPE_ALIASES, MessageType
+from synapse_channel.core.replay_clock import ReplayClock
+
+_LOG = logging.getLogger(__name__)
 
 CRYPTOGRAPHY_AVAILABLE: bool
 """Whether the optional security extra (``cryptography``) can be imported.
@@ -418,6 +422,11 @@ class MessageReplayCache:
 
     Notes
     -----
+    Eviction and freshness share one floor, ``high_water - window``, kept by a
+    :class:`~synapse_channel.core.replay_clock.ReplayClock`: a wall-clock step
+    forward does not evict live nonces, and a timestamp below the floor is
+    refused ``expired``, so an evicted nonce never becomes admissible again.
+
     Without a durable store the cache is process-local: a hub restart clears
     accepted nonces. The timestamp window still rejects stale signed frames
     after restart, while the durable idempotency journal remains responsible
@@ -443,6 +452,8 @@ class MessageReplayCache:
             OrderedDict()
         )
         self._floors: dict[tuple[str, str], int] = {}
+        self._clock = ReplayClock(window_seconds=self.window_seconds)
+        self._floor_warned = False
 
     def remember(
         self,
@@ -519,6 +530,8 @@ class MessageReplayCache:
             future_skew_seconds=self.future_skew_seconds,
         ):
             return VerificationResult.EXPIRED
+        if self._below_floor(auth_ts, now_float):
+            return VerificationResult.EXPIRED
         if self.durable is not None:
             return self._admit_durable(
                 self.durable,
@@ -579,6 +592,9 @@ class MessageReplayCache:
             )
         except Exception:  # driver faults must fail closed
             return VerificationResult.REPLAYED
+        if durable_result is DurableAdmitResult.EXPIRED:
+            self._warn_floor(now, durable.replay_floor)
+            return VerificationResult.EXPIRED
         if durable_result is DurableAdmitResult.REPLAYED:
             return VerificationResult.REPLAYED
         if durable_result is DurableAdmitResult.SEQUENCE_MISMATCH:
@@ -587,6 +603,34 @@ class MessageReplayCache:
             return VerificationResult.REPLAYED
         self._record_memory(key_id, sender, nonce, sequence, timestamp, now)
         return None
+
+    def _below_floor(self, timestamp: float, now: float) -> bool:
+        """Advance the replay floor and report a timestamp below it.
+
+        A fresh timestamp can lie below the floor only when the wall clock has
+        stepped back past the high-water mark; that is refused and reported
+        once per episode.
+        """
+        floor = self._clock.advance(now)
+        if timestamp < floor:
+            self._warn_floor(now, floor)
+            return True
+        if now - self.window_seconds >= floor:
+            self._floor_warned = False
+        return False
+
+    def _warn_floor(self, now: float, floor: float | None) -> None:
+        """Log one warning per episode of refusals below the replay floor."""
+        if self._floor_warned or floor is None:
+            return
+        self._floor_warned = True
+        _LOG.warning(
+            "refused a frame below the hub's replay floor; hub clock stepped back "
+            "(floor %.3f, wall clock %.3f, about %.0f s behind)",
+            floor,
+            now,
+            floor + self.window_seconds - now,
+        )
 
     def _record_memory(
         self,
@@ -619,8 +663,9 @@ class MessageReplayCache:
                 self._floors[floor_key] = sequence
 
     def _evict(self, now: float) -> None:
-        """Drop entries outside the timestamp window."""
-        cutoff = float(now) - self.window_seconds
+        """Drop entries below the replay floor, which wall-clock steps cannot lower."""
+        floor = self._clock.floor
+        cutoff = float(now) - self.window_seconds if floor is None else floor
         expired = [
             cache_key
             for cache_key, (_, _, _, timestamp) in self._entries.items()

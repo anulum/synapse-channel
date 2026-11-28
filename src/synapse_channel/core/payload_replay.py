@@ -198,6 +198,11 @@ class PayloadReplayGuard:
             now=now,
             mode=SequenceFloorMode.OFF,
         )
+        if result is DurableAdmitResult.EXPIRED:
+            raise PayloadReplayError(
+                "stale",
+                "encrypted payload is below this receiver's replay floor; its clock stepped back",
+            )
         if result is DurableAdmitResult.REPLAYED:
             raise PayloadReplayError(
                 "replayed", f"encrypted payload {message_id} was already opened (replay)"

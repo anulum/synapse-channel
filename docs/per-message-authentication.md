@@ -227,6 +227,38 @@ bound that compatibility residual. Durable command idempotency is separate: a
 journal-backed hub may replay an already-applied mutating response by
 idempotency key without restoring per-message-auth nonce memory.
 
+### Clock steps cannot reopen an evicted nonce
+
+Eviction and freshness share one floor. Each replay authority keeps a
+high-water mark `H` that only grows, evicts a nonce only when its timestamp is
+below `H - window`, and refuses every timestamp below `H - window` as
+`expired`. An evicted nonce therefore stays inadmissible whatever the wall
+clock does later. The durable ledger writes `H` in the same transaction as the
+eviction, so the floor survives a restart.
+
+`H` advances with a clock anchored to monotonic time. It follows the wall clock
+down at once and up while the wall clock is at most one second ahead. A larger
+forward difference counts only after it has held for `max(60 s, 6 × window)`,
+a derived constant. A forward step reverted within that time evicts nothing
+and refuses nothing afterwards. One that holds longer is taken as a real
+correction. If it is reverted later anyway, frames stamped with the true time
+are refused until the wall clock passes the floor again: a refusal window of
+about the step's size, never a replay.
+
+Two cases fail closed by design and show the same refusal window:
+
+- **a restart while the wall clock is ahead:** the new process anchors to the
+  wall clock it finds, so the floor rises; after the step back, frames stamped
+  with the true time are refused until the clock catches up;
+- **the first open of a ledger written before the mark existed:** the floor is
+  taken from its newest retained timestamp, and if that row dates from a
+  forward glitch, the floor starts that high.
+
+A refusal below the floor while the wall clock has stepped back is logged once
+per episode: "refused a frame below the hub's replay floor; hub clock stepped
+back", with the floor, the wall clock and the size of the step. Encrypted
+payloads below the floor are refused `stale`.
+
 ### Optional durable nonces and sequence floors
 
 The hub CLI attaches `DurableMessageAuthReplayStore` automatically when

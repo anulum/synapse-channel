@@ -78,6 +78,19 @@ execution evidence when carrying a release claim forward.
   chat out of the public history, including rows journalled by earlier releases,
   and `history` and `resume` never serve a channel chat.
 
+- **A wall-clock step can no longer make an evicted nonce admissible again
+  (`core/replay_clock.py`, `core/message_auth.py`, `core/message_auth_durable.py`,
+  `core/payload_replay.py`).** Both replay caches evicted by the raw wall clock: a
+  forward step evicted live nonces, and after the step back a captured signed
+  frame inside the window verified again, in memory and durably. Each replay
+  authority now keeps a high-water mark that only grows; eviction and freshness
+  share the floor `high-water - window`, so an evicted timestamp is refused as
+  `expired` for good, and the durable ledger persists the mark with each
+  eviction. The mark advances with a monotonic-anchored clock, so a forward
+  step reverted within `max(60 s, 6 × window)` neither evicts nor refuses; a
+  longer one, or a restart during one, costs a refusal window, never a replay.
+  A refusal below the floor after a step back is logged once per episode.
+
 ### Documentation
 
 - **An AEF trust key ends at an inclusive `not_after` (`docs/aef-verification.md`).**

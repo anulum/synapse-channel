@@ -11,8 +11,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
+from replay_time import SimulatedTime
 from synapse_channel.core.message_auth import (
     EventSignatureKey,
     EventSignatureTrustBundle,
@@ -44,16 +46,17 @@ def _verify(cache: MessageReplayCache, nonce: str, at: float) -> VerificationRes
 
 
 def test_a_full_durable_ledger_refuses_new_nonces_until_the_window_passes(
-    tmp_path: Path,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """At capacity the durable decision fails closed as replayed, even with memory to spare."""
     with DurableMessageAuthReplayStore(
         tmp_path / "replay.sqlite", max_entries=1, window_seconds=30.0
     ) as store:
         cache = MessageReplayCache(window_seconds=30.0, max_entries=64, durable=store)
-        assert _verify(cache, "first", 100.0) == VerificationResult.OK
-        assert _verify(cache, "second", 101.0) == VerificationResult.REPLAYED
-        assert _verify(cache, "third", 140.0) == VerificationResult.OK
+        clock = SimulatedTime(monkeypatch, 100.0)
+        assert _verify(cache, "first", clock.at(100.0)) == VerificationResult.OK
+        assert _verify(cache, "second", clock.at(101.0)) == VerificationResult.REPLAYED
+        assert _verify(cache, "third", clock.at(140.0)) == VerificationResult.OK
 
 
 def test_a_signed_event_at_or_below_its_sequence_floor_is_refused() -> None:

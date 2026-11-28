@@ -15,6 +15,7 @@ import pytest
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
+from replay_time import SimulatedTime
 from synapse_channel.core.aef_domain import (
     AEF_LEGACY_EVENT_DOMAIN,
     AEF_STH_DOMAIN,
@@ -277,24 +278,27 @@ def test_verify_frame_reports_missing_revoked_and_malformed_authentication() -> 
         )
 
 
-def test_replay_cache_evicts_by_window_and_rejects_capacity_pressure() -> None:
+def test_replay_cache_evicts_by_window_and_rejects_capacity_pressure(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    clock = SimulatedTime(monkeypatch, 100.0)
     cache = MessageReplayCache(window_seconds=10.0, max_entries=2)
 
-    assert cache.remember("main", "A", "old", 1, timestamp=89.0, now=100.0) is False
-    assert cache.remember("main", "A", "n1", 2, timestamp=99.0, now=100.0) is True
-    assert cache.remember("main", "A", "n2", 3, timestamp=100.0, now=100.0) is True
-    assert cache.remember("main", "A", "n1", 2, timestamp=99.0, now=100.0) is False
-    assert cache.remember("main", "A", "n3", 4, timestamp=101.0, now=101.0) is False
-    assert cache.remember("main", "A", "n2", 3, timestamp=100.0, now=101.0) is False
-    assert cache.remember("main", "A", "n4", 5, timestamp=112.0, now=112.0) is True
+    assert cache.remember("main", "A", "old", 1, timestamp=89.0, now=clock.at(100.0)) is False
+    assert cache.remember("main", "A", "n1", 2, timestamp=99.0, now=clock.at(100.0)) is True
+    assert cache.remember("main", "A", "n2", 3, timestamp=100.0, now=clock.at(100.0)) is True
+    assert cache.remember("main", "A", "n1", 2, timestamp=99.0, now=clock.at(100.0)) is False
+    assert cache.remember("main", "A", "n3", 4, timestamp=101.0, now=clock.at(101.0)) is False
+    assert cache.remember("main", "A", "n2", 3, timestamp=100.0, now=clock.at(101.0)) is False
+    assert cache.remember("main", "A", "n4", 5, timestamp=112.0, now=clock.at(112.0)) is True
 
     resized = MessageReplayCache(window_seconds=10.0, max_entries=3)
-    assert resized.remember("main", "A", "a", 1, timestamp=100.0, now=100.0) is True
-    assert resized.remember("main", "A", "b", 2, timestamp=100.0, now=100.0) is True
-    assert resized.remember("main", "A", "c", 3, timestamp=100.0, now=100.0) is True
+    assert resized.remember("main", "A", "a", 1, timestamp=100.0, now=clock.at(100.0)) is True
+    assert resized.remember("main", "A", "b", 2, timestamp=100.0, now=clock.at(100.0)) is True
+    assert resized.remember("main", "A", "c", 3, timestamp=100.0, now=clock.at(100.0)) is True
     resized.max_entries = 1
-    assert resized.remember("main", "A", "d", 4, timestamp=100.0, now=100.0) is False
-    assert resized.remember("main", "A", "a", 5, timestamp=100.0, now=100.0) is False
+    assert resized.remember("main", "A", "d", 4, timestamp=100.0, now=clock.at(100.0)) is False
+    assert resized.remember("main", "A", "a", 5, timestamp=100.0, now=clock.at(100.0)) is False
 
 
 def test_sign_and_verify_ed25519_event_signature_with_replay_surface() -> None:

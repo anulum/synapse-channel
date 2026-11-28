@@ -27,6 +27,7 @@ from typing import Any
 import pytest
 
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
+from replay_time import SimulatedTime
 from synapse_channel import cli_messaging
 from synapse_channel.cli_messaging_listen import _render_chat_payload
 from synapse_channel.core.at_rest_format import NONCE_BYTES, require_aes_gcm
@@ -189,7 +190,10 @@ def test_the_ledger_opens_an_envelope_once_even_after_a_restart(tmp_path: Path) 
     assert independent.replay_protected is True
 
 
-def test_stale_future_and_full_ledgers_refuse(tmp_path: Path) -> None:
+def test_stale_future_and_full_ledgers_refuse(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    clock = SimulatedTime(monkeypatch, NOW)
     with _guard(tmp_path, window_seconds=60.0, future_skew_seconds=5.0, max_entries=1) as guard:
         with pytest.raises(PayloadReplayError, match="older than the 60s replay window") as stale:
             open_payload(
@@ -216,7 +220,7 @@ def test_stale_future_and_full_ledgers_refuse(tmp_path: Path) -> None:
             KEY,
             context=CONTEXT,
             replay_guard=guard,
-            now=NOW + 62,
+            now=clock.at(NOW + 62),
         )
     assert (stale.value.reason, future.value.reason, full.value.reason) == (
         "stale",
