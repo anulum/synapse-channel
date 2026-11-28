@@ -136,8 +136,8 @@ def test_handoff_and_direct_messages_select_only_exact_identity() -> None:
         assert event_activity("chat", fields, "ALPHA/bot") is None
 
 
-def test_project_field_points_an_unqualified_task_and_wins_a_mismatch() -> None:
-    """The task's project is the scope; a missing project keeps the name prefix."""
+def test_project_field_points_an_unqualified_task_and_fails_closed_on_mismatch() -> None:
+    """The task's project scopes bare ids; a namespaced id must agree with project."""
     payload: dict[str, object] = {
         "task_id": "HARBOUR-101",
         "project": "harbour",
@@ -168,7 +168,7 @@ def test_project_field_points_an_unqualified_task_and_wins_a_mismatch() -> None:
         "harbour/api",
         {"task_id": "OTHER/work", "project": "harbour"},
     )
-    assert mismatch is not None and mismatch["recipient"] == "harbour/api"
+    assert mismatch is None
 
 
 def _fleet_names() -> Any:

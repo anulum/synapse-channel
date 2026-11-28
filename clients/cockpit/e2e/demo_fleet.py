@@ -214,7 +214,8 @@ async def _first_act(
     planner = agents["harbour/planner"]
     for task_id, title, depends_on in TASKS:
         project = "harbour" if task_id.startswith("HARBOUR") else "lighthouse"
-        await planner.post_task(
+        poster = planner if project == "harbour" else agents["lighthouse/docs"]
+        await poster.post_task(
             rename(task_id),
             title,
             depends_on=[rename(needed) for needed in depends_on],

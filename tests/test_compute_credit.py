@@ -116,7 +116,7 @@ def _board(*, project: str = "SYNAPSE-CHANNEL") -> Blackboard:
     accepted, _ = board.post_task(
         task_id="TASK-1",
         title="Run useful compute work",
-        author="operator",
+        author=f"{project}/operator",
         project=project,
         now=AS_OF.timestamp() - 3600,
     )
@@ -343,7 +343,7 @@ def test_board_absence_version_change_and_dependency_block_suggestions(tmp_path:
     accepted, _ = board.post_task(
         task_id="TASK-1",
         title="Changed scope",
-        author="operator",
+        author="SYNAPSE-CHANNEL/operator",
         project="SYNAPSE-CHANNEL",
         now=AS_OF.timestamp(),
     )
@@ -361,7 +361,7 @@ def test_board_absence_version_change_and_dependency_block_suggestions(tmp_path:
     accepted, _ = blocked.post_task(
         task_id="TASK-1",
         title="Waiting for prerequisite",
-        author="operator",
+        author="SYNAPSE-CHANNEL/operator",
         project="SYNAPSE-CHANNEL",
         depends_on=("MISSING",),
         now=AS_OF.timestamp(),

@@ -831,19 +831,36 @@ identity are refused with a private `error`. Projected cards in
 entry; legacy consumers ignore them.
 
 A `ledger_task` may carry the additive `project` string (a namespace scope for
-the task; absent means unscoped, and a re-declaration with a conflicting
-non-empty scope is refused) and the additive `default_project` string. The hub
-uses `default_project` only when `project` is empty and the task is created.
+the task; absent means unscoped) and the additive `default_project` string. The
+hub uses `default_project` only when `project` is empty and the task is created.
 A re-declaration with an empty `project` keeps the existing scope and ignores
 `default_project`. An older hub ignores the unknown field, so the task stays
-unscoped. Both `ledger_task` and `ledger_task_update`
-may carry the additive `expected_version` integer — a compare-and-set guard
-refused with a private `error` unless the task's current monotonic `version`
-matches (an absent task counts as version `0`). `ledger_task_update` may also
-carry `project` to re-scope. Every accepted mutation increments `version`;
-task projections in `ledger_task_posted`, `ledger_task_updated`, and
-`board_snapshot` carry `project` and `version`. A non-integer
-`expected_version` (booleans included) is refused as malformed.
+unscoped. Both `ledger_task` and `ledger_task_update` may carry the additive
+`expected_version` integer — a compare-and-set guard refused with a private
+`error` unless the task's current monotonic `version` matches (an absent task
+counts as version `0`). `ledger_task_update` may also carry `project` to set
+the initial scope on a previously unscoped task.
+
+Task `project` scope is **set once** and **must agree with its namespace**:
+
+- Once a task holds a non-empty `project`, both `ledger_task` and
+  `ledger_task_update` refuse changing or clearing it with a private `error`
+  (`project conflict`), leaving the task unchanged.
+- Every admission that sets `project` (`ledger_task` and `ledger_task_update`)
+  refuses a namespaced task id `P/...` unless `project == P` (with non-empty
+  prefix and suffix), and refuses scoping a bare task id (no `/`) unless the
+  sender's identity is `P/seat` with `P == project` (a bare sender cannot scope
+  a bare task id explicitly or via `default_project`).
+- Journal replay never refuses historical records. When a historical record's
+  namespaced task id disagrees with its `project` field, readers
+  (`scoped_owner` / notifications / pending assignments, ready-task dispatch,
+  compute-credit eligibility, and owned-work indexing) fail closed and grant
+  the record no wake, dispatch, or compute-pool effect in that project.
+
+Every accepted mutation increments `version`; task projections in
+`ledger_task_posted`, `ledger_task_updated`, and `board_snapshot` carry
+`project` and `version`. A non-integer `expected_version` (booleans included)
+is refused as malformed.
 
 If journalling a `ledger_task`, `ledger_task_update`, or `ledger_progress`
 write fails, the hub sends only the requesting connection a private `error`:

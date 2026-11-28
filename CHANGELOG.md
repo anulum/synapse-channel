@@ -152,6 +152,19 @@ execution evidence when carrying a release claim forward.
   - Expired per-subject caches are pruned losslessly once their newest recorded nonce ages past the
     freshness window.
 
+- **A task's `project` scope is set once and must agree with its namespace (`core/ledger.py`,
+  `core/handlers/planning.py`, `core/pending_index.py`, `core/ready_dispatch.py`,
+  `core/compute_credit.py`).** `ledger_task_update` previously replaced or cleared an existing
+  `project`, and neither `post_task` nor `update_task` checked whether `project` agreed with the
+  task's `P/...` prefix or caller namespace, allowing a seat holding a board grant on `ALPHA/*`
+  to re-scope `ALPHA/task` to `BETA` and emit wake notifications or dispatch work into `BETA`.
+  Both `post_task` and `update_task` now refuse changing or clearing a non-empty `project`
+  (`project conflict`), refuse a namespaced id `P/...` unless `project == P`, and allow scoping
+  a bare id only to a namespaced caller's own project (`P/seat`). Replay keeps accepting
+  historical journalled records, while `scoped_owner` (and notifications/pending assignments),
+  ready-task dispatch, and compute-credit suggestions fail closed on any historical field/prefix
+  mismatch.
+
 ### Documentation
 
 - **An AEF trust key ends at an inclusive `not_after` (`docs/aef-verification.md`).**

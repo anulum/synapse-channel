@@ -101,7 +101,7 @@ def test_origin_roundtrip_and_project_qualification() -> None:
     assert AssignmentOrigin.from_value(None) is None
     assert scoped_owner("ALPHA/task", "ALPHA/worker", "ALPHA")
     assert scoped_owner("ALPHA/t", "ALPHA/worker", "")
-    assert scoped_owner("BETA/t", "ALPHA/worker", "ALPHA")
+    assert not scoped_owner("BETA/t", "ALPHA/worker", "ALPHA")
     assert scoped_owner("HARBOUR-101", "harbour/api", "harbour")
     for owner, project, task_id in [
         ("worker", "ALPHA", "ALPHA/t"),
@@ -147,7 +147,7 @@ def test_unqualified_task_is_pending_for_its_project_seat() -> None:
             created_by="harbour/planner",
         )
     )
-    assert "OTHER/work" in board.pending_assignments.entries
+    assert "OTHER/work" not in board.pending_assignments.entries
     board.restore_task(
         task(
             "harbour/work",

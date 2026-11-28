@@ -25,10 +25,31 @@ from synapse_channel.core.entitlements import (
     parse_time,
 )
 from synapse_channel.core.errors import SynapseError
-from synapse_channel.core.ledger import Blackboard
+from synapse_channel.core.ledger import Blackboard, LedgerTask
+from synapse_channel.core.pending_index import task_scope_agrees
 
 _ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}\Z")
+_TASK_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]*(?:/[A-Za-z0-9][A-Za-z0-9._:-]*)?\Z")
 _REVIEWER = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*(?:/[A-Za-z0-9][A-Za-z0-9._-]*)?\Z")
+
+
+def _validate_task_id(value: object) -> None:
+    """Require a bounded bare or ``project/task`` identifier."""
+    if not isinstance(value, str) or len(value) > 128 or _TASK_ID.fullmatch(value) is None:
+        raise ComputeCreditError("task_id must be a bounded identifier")
+
+
+def _matching_ready_task(ready: Mapping[str, LedgerTask], task: Mapping[str, object]) -> bool:
+    """Return whether ``task`` matches a ready board task whose namespace agrees with its scope."""
+    board_task = ready.get(str(task["task_id"]))
+    return (
+        board_task is not None
+        and board_task.project == task["project"]
+        and task_scope_agrees(board_task.task_id, board_task.project)
+        and board_task.version == task["board_version"]
+    )
+
+
 _TASK_FIELDS = frozenset(
     {
         "task_id",
@@ -75,8 +96,8 @@ def validate_compute_task(raw: Mapping[str, object]) -> dict[str, object]:
     """
     if set(raw) != _TASK_FIELDS:
         raise ComputeCreditError("compute task has missing or unexpected fields")
+    _validate_task_id(raw["task_id"])
     for field in (
-        "task_id",
         "project",
         "resource_kind",
         "capability",
@@ -195,12 +216,7 @@ def suggest_compute_work(
         if task_id in seen:
             raise ComputeCreditError("duplicate task id in candidate file")
         seen.add(task_id)
-        board_task = ready.get(task_id)
-        if (
-            board_task is None
-            or board_task.project != task["project"]
-            or board_task.version != task["board_version"]
-        ):
+        if not _matching_ready_task(ready, task):
             excluded.append({"task_id": task_id, "reason": "no_matching_ready_board_task"})
             continue
         subject = approval_subject(task)

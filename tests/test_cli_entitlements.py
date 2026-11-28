@@ -386,7 +386,7 @@ def test_real_cli_compute_credit_reset_approval_and_suspension(
     accepted, _ = board.post_task(
         task_id="TASK-1",
         title="Approved compute work",
-        author="operator",
+        author="SYNAPSE-CHANNEL/operator",
         project="SYNAPSE-CHANNEL",
         now=now.timestamp(),
     )

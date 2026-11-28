@@ -65,7 +65,7 @@ async def test_cmd_task_declare_with_project_sets_scope() -> None:
             project="SYNAPSE-CHANNEL",
             expected_version=None,
             uri=uri,
-            name="P",
+            name="SYNAPSE-CHANNEL/P",
             token=None,
         )
         code = await asyncio.to_thread(cli_tasks._cmd_task_declare, ns)
@@ -150,7 +150,9 @@ async def test_a_redeclare_keeps_an_unscoped_task_unscoped() -> None:
 async def test_a_redeclare_by_another_project_keeps_the_existing_scope() -> None:
     """A seat of project Q does not take a task that is already scoped to P."""
     async with running_hub(SynapseHub()) as (hub, uri):
-        hub.blackboard.post_task(task_id="BUILD", title="Compile", author="seed", project="P")
+        assert hub.blackboard.post_task(
+            task_id="BUILD", title="Compile", author="P/seed", project="P"
+        )[0]
         ns = argparse.Namespace(
             task_id="BUILD",
             title="Compile again",
@@ -168,7 +170,7 @@ async def test_a_redeclare_by_another_project_keeps_the_existing_scope() -> None
 async def test_an_explicit_project_wins_over_the_identity_default() -> None:
     async with running_hub(SynapseHub()) as (hub, uri):
         ns = argparse.Namespace(
-            task_id="BUILD",
+            task_id="OTHER/BUILD",
             title="Compile",
             depends_on=None,
             project="OTHER",
@@ -178,7 +180,7 @@ async def test_an_explicit_project_wins_over_the_identity_default() -> None:
         )
         code = await asyncio.to_thread(cli_tasks._cmd_task_declare, ns)
         assert code == 0
-        assert hub.blackboard.tasks["BUILD"].project == "OTHER"
+        assert hub.blackboard.tasks["OTHER/BUILD"].project == "OTHER"
 
 
 async def test_cmd_task_update_with_stale_expected_version_fails_loudly(

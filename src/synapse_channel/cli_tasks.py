@@ -300,7 +300,7 @@ def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser])
     update.add_argument("task_id")
     update.add_argument("--status", default=None, help="New status, e.g. done.")
     update.add_argument("--suggested-owner", default=None)
-    update.add_argument("--project", default=None, help="Replacement project scope.")
+    update.add_argument("--project", default=None, help="Initial project scope (set once).")
     update.add_argument(
         "--expected-version",
         type=int,

@@ -18,22 +18,40 @@ def assignment_key(kind: str, task_id: str, owner: str, anchor: int) -> str:
     return hashlib.sha256(json.dumps([kind, task_id, owner, anchor]).encode()).hexdigest()
 
 
-def scoped_owner(task_id: str, owner: str, project: str) -> bool:
-    """Require a project seat, using the task's own project when the record has one.
+def task_scope_agrees(task_id: str, project: str) -> bool:
+    """Return whether ``task_id`` agrees with a non-empty ``project`` scope.
 
-    A non-empty ``project`` is that field and is the scope: the owner must be
-    ``project/seat``. The task name may use another prefix; the field wins.
+    A namespaced identifier ``P/...`` agrees only when ``P == project`` and both
+    sides of ``/`` are non-empty. A bare identifier (no ``/``) has no prefix to
+    disagree with ``project``.
+    """
+    if not project:
+        return False
+    prefix, separator, rest = task_id.partition("/")
+    if not separator:
+        return True
+    return bool(prefix and rest and prefix == project)
+
+
+def scoped_owner(task_id: str, owner: str, project: str) -> bool:
+    """Require a project seat whose project agrees with both the scope and task name.
+
+    A non-empty ``project`` requires ``owner`` to be ``project/seat`` and, when
+    ``task_id`` is namespaced (``P/...``), requires ``P == project`` with a
+    non-empty suffix. A bare task name has no prefix to conflict with
+    ``project``.
 
     An empty ``project`` means the record carries no project. The name-prefix
-    rule remains: the owner is ``prefix/seat`` and the task name begins with
-    ``prefix/``.
+    rule remains: ``owner`` is ``prefix/seat`` and ``task_id`` is
+    ``prefix/<rest>`` with a non-empty suffix.
     """
     prefix, separator, suffix = owner.partition("/")
     if not (separator and prefix and suffix and len(owner) <= 256 and owner.strip() == owner):
         return False
     if project:
-        return prefix == project
-    return task_id.startswith(prefix + "/")
+        return prefix == project and task_scope_agrees(task_id, project)
+    task_prefix, task_sep, task_rest = task_id.partition("/")
+    return bool(task_sep and task_prefix == prefix and task_rest)
 
 
 class PendingRecipientIndex:

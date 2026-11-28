@@ -234,6 +234,7 @@ class TestHandleLedgerTaskUpdate:
             "status": "done",
             "suggested_owner": "bob",
             "project": None,
+            "author": "alice",
             "expected_version": None,
         }
         assert hub.broadcasts[0]["msg_type"] == MessageType.LEDGER_TASK_UPDATED
@@ -249,6 +250,7 @@ class TestHandleLedgerTaskUpdate:
             "status": None,
             "suggested_owner": None,
             "project": None,
+            "author": "alice",
             "expected_version": None,
         }
         assert hub.broadcasts

@@ -40,6 +40,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
+from synapse_channel.core.pending_index import task_scope_agrees
 from synapse_channel.core.waiter_identity import pane_waiter_name, waiter_name
 from synapse_channel.core.wake_capability import WAKE_DIRECT, WAKE_PANE_BRIDGE
 
@@ -154,6 +155,15 @@ class DispatchPlan:
     assignments: tuple[DispatchAssignment, ...]
     skipped: dict[str, tuple[str, ...]] = field(default_factory=dict)
     trust_boundary: str = DISPATCH_TRUST_BOUNDARY
+
+
+def _task_scope_skip_reason(task: DispatchTask, project: str) -> str | None:
+    """Return why ``task`` is outside ``project``, or ``None`` when its scope agrees."""
+    if task.project != project:
+        return "task is unscoped" if not task.project else f"task scoped to {task.project}"
+    if not task_scope_agrees(task.task_id, project):
+        return f"task namespace disagrees with project {project}"
+    return None
 
 
 def _task_hint_tokens(task_id: str) -> frozenset[str]:
@@ -305,10 +315,9 @@ def plan_dispatches(
     eligible_tasks.sort(key=lambda task: task.task_id)
 
     for task in eligible_tasks:
-        if task.project != project:
-            skipped[task.task_id] = (
-                ("task is unscoped" if not task.project else f"task scoped to {task.project}"),
-            )
+        scope_skip = _task_scope_skip_reason(task, project)
+        if scope_skip is not None:
+            skipped[task.task_id] = (scope_skip,)
             continue
         if task.task_id in claimed_tasks:
             skipped[task.task_id] = ("an active claim already covers the task",)

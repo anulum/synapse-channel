@@ -695,7 +695,7 @@ async def test_board_families_commit_once_conflict_and_resume(tmp_path: Path) ->
     hub = _RecordingHub(store)
     socket = object()
     declare = _frame(
-        "A",
+        "SYNAPSE-CHANNEL/A",
         MessageType.LEDGER_TASK,
         "board-declare-1",
         task_id="PLAN-1",
@@ -703,7 +703,7 @@ async def test_board_families_commit_once_conflict_and_resume(tmp_path: Path) ->
         project="SYNAPSE-CHANNEL",
     )
     update = _frame(
-        "A",
+        "SYNAPSE-CHANNEL/A",
         MessageType.LEDGER_TASK_UPDATE,
         "board-update-1",
         task_id="PLAN-1",
@@ -711,7 +711,7 @@ async def test_board_families_commit_once_conflict_and_resume(tmp_path: Path) ->
         expected_version=1,
     )
     progress = _frame(
-        "A",
+        "SYNAPSE-CHANNEL/A",
         MessageType.LEDGER_PROGRESS,
         "board-progress-1",
         task_id="PLAN-1",
@@ -719,9 +719,9 @@ async def test_board_families_commit_once_conflict_and_resume(tmp_path: Path) ->
         text="atomic boundary active",
     )
 
-    await planning.handle_ledger_task(hub, "A", declare, socket)
-    await planning.handle_ledger_task_update(hub, "A", update, socket)
-    await planning.handle_ledger_progress(hub, "A", progress, socket)
+    await planning.handle_ledger_task(hub, "SYNAPSE-CHANNEL/A", declare, socket)
+    await planning.handle_ledger_task_update(hub, "SYNAPSE-CHANNEL/A", update, socket)
+    await planning.handle_ledger_progress(hub, "SYNAPSE-CHANNEL/A", progress, socket)
 
     assert hub.blackboard.tasks["PLAN-1"].status == "in_progress"
     assert hub.blackboard.tasks["PLAN-1"].version == 2
@@ -734,9 +734,9 @@ async def test_board_families_commit_once_conflict_and_resume(tmp_path: Path) ->
 
     event_count = len(store.read_all())
     broadcasts = tuple(hub.broadcasts)
-    await planning.handle_ledger_task(hub, "A", declare, socket)
-    await planning.handle_ledger_task_update(hub, "A", update, socket)
-    await planning.handle_ledger_progress(hub, "A", progress, socket)
+    await planning.handle_ledger_task(hub, "SYNAPSE-CHANNEL/A", declare, socket)
+    await planning.handle_ledger_task_update(hub, "SYNAPSE-CHANNEL/A", update, socket)
+    await planning.handle_ledger_progress(hub, "SYNAPSE-CHANNEL/A", progress, socket)
     assert len(store.read_all()) == event_count
     assert tuple(hub.broadcasts) == broadcasts
     assert [message["type"] for message in hub.sent[-3:]] == [

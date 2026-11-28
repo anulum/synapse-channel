@@ -282,14 +282,35 @@ async def handle_ledger_task(
         await hub.settle_atomic_operation(data)
 
 
+def _update_task(
+    board: Blackboard,
+    events: TaskEventRecorder,
+    sender: str,
+    task_id: str,
+    data: dict[str, Any],
+    expected: int | None,
+) -> tuple[bool, str, LedgerTask | None]:
+    """Update a task on the board, forwarding the sender for bare-id scope checks."""
+    status = data.get("status")
+    suggested_owner = data.get("suggested_owner")
+    project = data.get("project")
+    events.capture_owner(board, task_id)
+    ok, message = board.update_task(
+        task_id,
+        status=str(status) if status is not None else None,
+        suggested_owner=str(suggested_owner) if suggested_owner is not None else None,
+        project=str(project) if project is not None else None,
+        author=sender,
+        expected_version=expected,
+    )
+    return ok, message, board.tasks.get(task_id) if ok else None
+
+
 async def handle_ledger_task_update(
     hub: PlanningContext, sender: str, data: dict[str, Any], websocket: Any
 ) -> None:
     """Apply a plan-status/suggested-owner change and broadcast it, or reject."""
     task_id = str(data.get("task_id") or "").strip()
-    status = data.get("status")
-    suggested_owner = data.get("suggested_owner")
-    project = data.get("project")
     expected, version_error = _expected_version(data)
     if version_error is not None:
         await hub.send_json(
@@ -304,15 +325,7 @@ async def handle_ledger_task_update(
     events = TaskEventRecorder(sender, causal_parent)
 
     def mutate(board: Blackboard) -> tuple[bool, str, LedgerTask | None]:
-        events.capture_owner(board, task_id)
-        ok, message = board.update_task(
-            task_id,
-            status=str(status) if status is not None else None,
-            suggested_owner=str(suggested_owner) if suggested_owner is not None else None,
-            project=str(project) if project is not None else None,
-            expected_version=expected,
-        )
-        return ok, message, board.tasks.get(task_id) if ok else None
+        return _update_task(board, events, sender, task_id, data, expected)
 
     def persist(result: tuple[bool, str, LedgerTask | None]) -> None:
         task = result[2]

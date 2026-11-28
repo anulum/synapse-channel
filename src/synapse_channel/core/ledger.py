@@ -36,8 +36,14 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from synapse_channel.core.assignment_origin import AssignmentOrigin
+from synapse_channel.core.identity_namespace import project_of
 from synapse_channel.core.owned_index import OwnedWorkIndex
-from synapse_channel.core.pending_index import PendingRecipientIndex, assignment_key, scoped_owner
+from synapse_channel.core.pending_index import (
+    PendingRecipientIndex,
+    assignment_key,
+    scoped_owner,
+    task_scope_agrees,
+)
 
 LEDGER_TASK_STATUSES = frozenset({"open", "in_progress", "blocked", "done", "cancelled"})
 """Allowed planning statuses for a :class:`LedgerTask`."""
@@ -224,6 +230,66 @@ def created_scope(project: str, default_project: str) -> str:
     return scope or default_project.strip()
 
 
+def _author_project(author: str) -> str:
+    """Return the caller's project namespace when ``author`` is ``PROJECT/seat``."""
+    candidate = str(author or "")
+    if candidate.strip() != candidate:
+        return ""
+    prefix, separator, rest = candidate.partition("/")
+    if not (separator and prefix and rest):
+        return ""
+    return project_of(candidate)
+
+
+def _project_scope_refusal(task_id: str, scope: str, author: str) -> str | None:
+    """Refuse a non-empty ``scope`` that disagrees with ``task_id`` or ``author``.
+
+    A namespaced identifier ``P/...`` may be scoped only to ``P``. A bare
+    identifier (no ``/``) may be scoped only to a namespaced caller's own
+    project (``P/seat``); a bare caller cannot scope a bare identifier.
+    """
+    if not scope:
+        return None
+    if "/" in task_id:
+        if not task_scope_agrees(task_id, scope):
+            return (
+                f"Task '{task_id}' project conflict: namespaced task id "
+                f"disagrees with project '{scope}'."
+            )
+        return None
+    caller_project = _author_project(author)
+    if not caller_project or caller_project != scope:
+        return (
+            f"Task '{task_id}' project conflict: bare task id may be scoped "
+            f"only to caller project (cannot scope to '{scope}')."
+        )
+    return None
+
+
+def _resolve_update_project(
+    task_id: str, current: str, project: str | None, author: str
+) -> tuple[str | None, str | None]:
+    """Validate an update's ``project`` argument under set-once and namespace rules."""
+    if project is None:
+        return None, None
+    scope = project.strip()
+    if current and scope != current:
+        if not scope:
+            return None, (
+                f"Task '{task_id}' project conflict: already scoped to "
+                f"'{current}', cannot clear scope."
+            )
+        return None, (
+            f"Task '{task_id}' project conflict: already scoped to "
+            f"'{current}', cannot re-scope to '{scope}'."
+        )
+    if scope:
+        conflict = _project_scope_refusal(task_id, scope, author)
+        if conflict is not None:
+            return None, conflict
+    return (scope if scope and not current else None), None
+
+
 class Blackboard:
     """The team's shared plan: a task ledger plus an append-only progress stream.
 
@@ -400,6 +466,10 @@ class Blackboard:
                 f"board has v{current_version}."
             )
         if existing is None:
+            effective_scope = created_scope(project, default_project)
+            conflict = _project_scope_refusal(tid, effective_scope, author)
+            if conflict is not None:
+                return False, conflict
             self.tasks[tid] = LedgerTask(
                 task_id=tid,
                 title=name,
@@ -408,7 +478,7 @@ class Blackboard:
                 description=description.strip(),
                 depends_on=deps,
                 suggested_owner=suggested_owner.strip(),
-                project=created_scope(project, default_project),
+                project=effective_scope,
                 created_by=author,
             )
             self._index_task(self.tasks[tid], current_assignment=True)
@@ -419,6 +489,10 @@ class Blackboard:
                 f"Task '{tid}' project conflict: already scoped to "
                 f"'{existing.project}', cannot re-scope to '{scope}'."
             )
+        if scope:
+            conflict = _project_scope_refusal(tid, scope, author)
+            if conflict is not None:
+                return False, conflict
         changed_owner = existing.suggested_owner != suggested_owner.strip()
         existing.title = name
         existing.description = description.strip()
@@ -438,10 +512,11 @@ class Blackboard:
         status: str | None = None,
         suggested_owner: str | None = None,
         project: str | None = None,
+        author: str = "",
         expected_version: int | None = None,
         now: float | None = None,
     ) -> tuple[bool, str]:
-        """Change a declared task's planning status, owner, or project scope.
+        """Change a declared task's planning status, owner, or initial project scope.
 
         Parameters
         ----------
@@ -452,7 +527,11 @@ class Blackboard:
         suggested_owner : str or None, optional
             Replacement advisory owner (``""`` clears it).
         project : str or None, optional
-            Replacement project scope (``""`` clears it).
+            Initial project scope for a previously unscoped task. Once a task
+            carries a non-empty project, changing or clearing it is refused.
+        author : str, optional
+            Calling identity; required to be ``P/seat`` matching ``project``
+            when scoping a bare task identifier.
         expected_version : int or None, optional
             Compare-and-set guard: when given, the update is refused unless the
             task's current ``version`` equals it.
@@ -463,8 +542,8 @@ class Blackboard:
         -------
         tuple[bool, str]
             ``(True, message)`` on success, ``(False, reason)`` when the task is
-            unknown, the status is not a recognised planning status, or the
-            version check fails.
+            unknown, the status is not a recognised planning status, the project
+            scope conflicts, or the version check fails.
         """
         tid = task_id.strip()
         task = self.tasks.get(tid)
@@ -478,13 +557,17 @@ class Blackboard:
                 f"board has v{task.version}."
             )
 
+        new_project, project_conflict = _resolve_update_project(tid, task.project, project, author)
+        if project_conflict is not None:
+            return False, project_conflict
+
         previous_owner, previous_status = task.suggested_owner, task.status
         if status is not None:
             task.status = status
         if suggested_owner is not None:
             task.suggested_owner = suggested_owner.strip()
-        if project is not None:
-            task.project = project.strip()
+        if new_project is not None:
+            task.project = new_project
         task.version += 1
         task.updated_at = time.time() if now is None else float(now)
         self._index_task(

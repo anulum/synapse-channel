@@ -13,7 +13,7 @@ from hub_e2e_helpers import close_agents, connect_agent, running_hub
 
 async def test_declare_with_project_broadcasts_scope_and_version() -> None:
     async with running_hub() as (hub, uri):
-        poster = await connect_agent("P", uri)
+        poster = await connect_agent("SYNAPSE-CHANNEL/P", uri)
         watcher = await connect_agent("WATCH", uri)
         try:
             await poster.agent.post_task("T1", "Parser", project="SYNAPSE-CHANNEL")
@@ -42,7 +42,7 @@ async def test_declare_without_new_fields_keeps_legacy_shape() -> None:
 
 async def test_update_with_matching_expected_version_is_accepted() -> None:
     async with running_hub() as (hub, uri):
-        poster = await connect_agent("P", uri)
+        poster = await connect_agent("PROJ/P", uri)
         try:
             await poster.agent.post_task("T1", "Parser", project="PROJ")
             await poster.recorder.wait_for(lambda m: m.get("type") == "ledger_task_posted")
@@ -124,7 +124,7 @@ async def test_update_with_boolean_expected_version_fails_closed() -> None:
 
 async def test_update_project_scope_is_broadcast() -> None:
     async with running_hub() as (hub, uri):
-        poster = await connect_agent("P", uri)
+        poster = await connect_agent("SYNAPSE-CHANNEL/P", uri)
         watcher = await connect_agent("WATCH", uri)
         try:
             await poster.agent.post_task("T1", "Parser")
@@ -141,7 +141,7 @@ async def test_update_project_scope_is_broadcast() -> None:
 
 async def test_declare_project_conflict_is_reported_to_sender() -> None:
     async with running_hub() as (hub, uri):
-        poster = await connect_agent("P", uri)
+        poster = await connect_agent("PROJ/P", uri)
         try:
             await poster.agent.post_task("T1", "Parser", project="PROJ")
             await poster.recorder.wait_for(lambda m: m.get("type") == "ledger_task_posted")
