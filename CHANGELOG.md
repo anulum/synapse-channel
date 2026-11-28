@@ -18,6 +18,19 @@ execution evidence when carrying a release claim forward.
 
 ## [Unreleased]
 
+## [0.99.68] - 2026-11-26
+
+Core 0.99.68 closes the first P0 defects of the deep audits and hardens hub operations. Under `--ladder on` a
+level rises only through a judged count and never above the ratified cap A2, and an automated approval cannot
+act on an operation at A1; a cross-domain grant covers only the namespace each target lies in, and a
+cross-domain frame skips only the local ACL; a delivery request is authorised on its target, and a `channel`
+field is refused; a SQLCipher rekey rotates the message-auth replay store together with the event store;
+threshold key escrow binds each share by SHA-256 digest and the key fingerprint to the key's metadata, and
+can escrow the row-MAC key. The hub's systemd service reports readiness and feeds a watchdog under memory, CPU
+and restart limits, and the forward-backlog alert pages by the age of the oldest forward, not by its count.
+Harden-Runner moves to 2.23.0, and the GitHub App's development lock to synapse-channel 0.99.67. Where an
+existing setup must act, its entry below says so.
+
 ### Security
 
 - **A level is raised only through a judged count under `--ladder on`, and never above the ratified cap

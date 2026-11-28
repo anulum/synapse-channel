@@ -253,7 +253,15 @@ def test_roadmap_moves_released_work_out_of_the_unreleased_section() -> None:
     ):
         assert released_in_0_99_67 in shipped, released_in_0_99_67
         assert released_in_0_99_67 not in unreleased, released_in_0_99_67
-    assert "At 0.99.67 nothing on `main` is outside a release." in unreleased
+    for released_in_0_99_68 in (
+        "a level rises only through a judged count",
+        "cross-domain grant covers only the namespace each target lies in",
+        "delivery request is authorised on its target",
+        "The hub's systemd service reports readiness and feeds a watchdog",
+    ):
+        assert released_in_0_99_68 in shipped, released_in_0_99_68
+        assert released_in_0_99_68 not in unreleased, released_in_0_99_68
+    assert "At 0.99.68 nothing on `main` is outside a release." in unreleased
 
 
 def test_roadmap_shipped_cli_claims_exist_in_the_production_parser() -> None:

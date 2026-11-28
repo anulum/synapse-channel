@@ -385,6 +385,11 @@ interfaces, maturity, and release commitments.
   Python and in the cockpit. The multi-hub log withholds every event kind no
   follower consumes, and outbound MCP tools can be pinned by descriptor. The
   Claude Code claim hook refuses a tool call when the hook itself fails.
+- Under `--ladder on` a level rises only through a judged count and never
+  above the ratified cap A2, and an automated approval cannot act at A1. A
+  cross-domain grant covers only the namespace each target lies in, and a
+  delivery request is authorised on its target. The hub's systemd service
+  reports readiness and feeds a watchdog.
 
 ## Shipped experimental surfaces
 
@@ -417,7 +422,7 @@ contracts and external evidence mature:
 
 Changes that reach the `main` branch after a release are listed here, in no
 release yet, until a release carries them. The "Unreleased" section of the
-[changelog](CHANGELOG.md) records them. At 0.99.67 nothing on `main` is
+[changelog](CHANGELOG.md) records them. At 0.99.68 nothing on `main` is
 outside a release.
 
 ## Active pre-1.0 priorities
