@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import argparse
 from pathlib import Path
 
 import pytest
@@ -162,3 +163,150 @@ def test_cloud_hsm_cli_requires_master_key(
     )
     assert cli_encrypt_key_hardware._cmd_generate_wrapped_cloud_hsm(args) == 2
     assert "master-key-file is required" in capsys.readouterr().out
+
+
+def test_cloud_hsm_cli_aws_kms_context_replicas_and_validation(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from synapse_channel.core import at_rest_cloud_hsm
+
+    captured: list[at_rest_cloud_hsm.AwsKmsCloudHsmProvider] = []
+
+    def _capture(path: str | Path, *, provider: at_rest_cloud_hsm.CloudHsmProvider) -> Path:
+        assert isinstance(provider, at_rest_cloud_hsm.AwsKmsCloudHsmProvider)
+        captured.append(provider)
+        return Path(path)
+
+    monkeypatch.setattr(at_rest_cloud_hsm, "generate_wrapped_key_file_cloud_hsm", _capture)
+    args = cli.build_parser().parse_args(
+        [
+            "encrypt-key",
+            "generate-wrapped-cloud-hsm",
+            "--provider",
+            "aws-kms",
+            "--kms-key-id",
+            "arn:aws:kms:eu-central-1:111:key/mrk-1",
+            "--region",
+            "eu-central-1",
+            "--encryption-context",
+            "hub_id=hub-prod",
+            "--encryption-context",
+            "env=prod",
+            "--replica",
+            "eu-west-1=arn:aws:kms:eu-west-1:111:key/mrk-1",
+            str(tmp_path / "aws.wrapped.key"),
+        ]
+    )
+    assert cli_encrypt_key_hardware._cmd_generate_wrapped_cloud_hsm(args) == 0
+    assert "cloud-HSM-wrapped" in capsys.readouterr().out
+    assert len(captured) == 1
+    assert dict(captured[0].encryption_context) == {
+        "env": "prod",
+        "hub_id": "hub-prod",
+        "synapse_channel:purpose": "at-rest-dek",
+    }
+    assert captured[0].replicas == (
+        at_rest_cloud_hsm.AwsKmsReplica(
+            region_name="eu-west-1",
+            key_id="arn:aws:kms:eu-west-1:111:key/mrk-1",
+        ),
+    )
+
+    # Reject --encryption-context / --replica on local-aes-kw and malformed pairs on aws-kms.
+    for argv, expected_msg in (
+        (
+            [
+                "encrypt-key",
+                "generate-wrapped-cloud-hsm",
+                "--provider",
+                "local-aes-kw",
+                "--master-key-file",
+                str(tmp_path / "m.key"),
+                "--encryption-context",
+                "a=b",
+                str(tmp_path / "w1.key"),
+            ],
+            "only supported for provider aws-kms",
+        ),
+        (
+            [
+                "encrypt-key",
+                "generate-wrapped-cloud-hsm",
+                "--provider",
+                "aws-kms",
+                "--kms-key-id",
+                "alias/k",
+                "--encryption-context",
+                "missing-equals",
+                str(tmp_path / "w2.key"),
+            ],
+            "must be KEY=VALUE",
+        ),
+        (
+            [
+                "encrypt-key",
+                "generate-wrapped-cloud-hsm",
+                "--provider",
+                "aws-kms",
+                "--kms-key-id",
+                "alias/k",
+                "--encryption-context",
+                "k=1",
+                "--encryption-context",
+                "k=2",
+                str(tmp_path / "w3.key"),
+            ],
+            "duplicate --encryption-context key",
+        ),
+        (
+            [
+                "encrypt-key",
+                "generate-wrapped-cloud-hsm",
+                "--provider",
+                "aws-kms",
+                "--kms-key-id",
+                "alias/k",
+                "--replica",
+                "missing-equals",
+                str(tmp_path / "w4.key"),
+            ],
+            "must be REGION=KEY_ID",
+        ),
+    ):
+        bad_args = cli.build_parser().parse_args(argv)
+        assert cli_encrypt_key_hardware._cmd_generate_wrapped_cloud_hsm(bad_args) == 2
+        assert expected_msg in capsys.readouterr().out
+
+    # Missing --kms-key-id, unsupported provider, and existing destination FileExistsError.
+    no_kms = cli.build_parser().parse_args(
+        [
+            "encrypt-key",
+            "generate-wrapped-cloud-hsm",
+            "--provider",
+            "aws-kms",
+            str(tmp_path / "w5.key"),
+        ]
+    )
+    assert cli_encrypt_key_hardware._cmd_generate_wrapped_cloud_hsm(no_kms) == 2
+    assert "--kms-key-id is required" in capsys.readouterr().out
+
+    bad_prov = argparse.Namespace(
+        provider="azure-kv",
+        path=str(tmp_path / "w6.key"),
+        master_key_file=None,
+        kms_key_id=None,
+        region=None,
+        encryption_context=[],
+        replica=[],
+    )
+    assert cli_encrypt_key_hardware._cmd_generate_wrapped_cloud_hsm(bad_prov) == 2
+    assert "unsupported provider" in capsys.readouterr().out
+
+    def _exists(_path: str | Path, *, provider: at_rest_cloud_hsm.CloudHsmProvider) -> Path:
+        raise FileExistsError("already exists")
+
+    monkeypatch.setattr(at_rest_cloud_hsm, "generate_wrapped_key_file_cloud_hsm", _exists)
+    assert cli_encrypt_key_hardware._cmd_generate_wrapped_cloud_hsm(args) == 1
+    assert "already exists" in capsys.readouterr().out

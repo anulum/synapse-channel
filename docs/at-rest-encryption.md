@@ -202,7 +202,13 @@ Key profiles have separate activation and qualification boundaries:
     - `local-aes-kw` — AES-KW under an owner-only 32-byte master key file (offline tests,
       air-gapped drills, CI).
     - `aws-kms` — optional `boto3` (`synapse-channel[cloud-hsm]`) calling KMS Encrypt/Decrypt
-      so the customer master key never leaves AWS (`--kms-key-id`, optional `--region`).
+      so the customer master key never leaves AWS (`--kms-key-id`, optional `--region`,
+      repeatable `--encryption-context KEY=VALUE` merged with the default
+      `synapse_channel:purpose=at-rest-dek` AAD binding, and repeatable `--replica REGION=KEY_ID`
+      to wrap the same data key for multi-region failover). Callers may pass
+      `expected_encryption_context` to `cipher_from_wrapped_key_file_cloud_hsm` to enforce
+      required context pairs before any KMS call and refuse downgrade from legacy context-less
+      wrapped key files.
     Network HSMs that expose PKCS#11 continue to use `generate-wrapped-pkcs11`.
 
 ### Key escrow and recovery

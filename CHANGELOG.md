@@ -36,6 +36,9 @@ execution evidence when carrying a release claim forward.
 
 ### Security
 
+- **AWS KMS wrapped at-rest keys bind `EncryptionContext` AAD by default and support multi-region replica failover (`core/at_rest_cloud_hsm.py`, `cli_encrypt_key_hardware.py`).**
+  `AwsKmsCloudHsmProvider` previously called KMS `Encrypt` and `Decrypt` without an `EncryptionContext` and pinned a single region and key. Every new `aws-kms` wrap now binds `synapse_channel:purpose=at-rest-dek` merged with any validated caller or CLI (`--encryption-context KEY=VALUE`) pairs on both `Encrypt` and `Decrypt`; `cipher_from_wrapped_key_file_cloud_hsm` keeps legacy read compatibility for older files without `encryption_context` unless `expected_encryption_context` is given, in which case missing or mismatched context is refused fail-closed before calling KMS. Configuring `--replica REGION=KEY_ID` (`AwsKmsReplica`) wraps the same 32-byte data key under each secondary target with the identical `EncryptionContext`, allowing transparent failover during primary-region outages while `describe_cloud_hsm_document` reports only non-secret context and replica target metadata.
+
 - **An A2A bridge hands work only to its configured seat, and a turn responder answers only its own
   identity (`a2a_task_flow.py`, `a2a_correlation.py`, `a2a_server.py`, `cli_a2a_serve.py`,
   `participants/turn_responder.py`).** Caller metadata selects another seat only when that exact

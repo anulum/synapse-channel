@@ -88,46 +88,84 @@ def _cmd_generate_wrapped_tpm2(args: argparse.Namespace) -> int:
     return 0
 
 
-def _cmd_generate_wrapped_cloud_hsm(args: argparse.Namespace) -> int:
-    """Create a key file wrapped by a cloud HSM / cloud KMS provider.
+def _parse_encryption_context_args(raw_pairs: list[str]) -> dict[str, str]:
+    """Parse repeatable ``KEY=VALUE`` encryption-context CLI flags strictly."""
+    parsed: dict[str, str] = {}
+    for item in raw_pairs:
+        if "=" not in item:
+            raise ValueError(f"--encryption-context entry must be KEY=VALUE, got {item!r}")
+        key, value = item.split("=", 1)
+        if key in parsed:
+            raise ValueError(f"duplicate --encryption-context key {key!r}")
+        parsed[key] = value
+    return parsed
 
-    ``local-aes-kw`` wraps under a local owner-only master key file (offline tests and
-    air-gapped drills). ``aws-kms`` uses optional ``boto3`` against a customer master key.
-    """
+
+def _parse_replica_args(raw_pairs: list[str]) -> list[tuple[str, str]]:
+    """Parse repeatable ``REGION=KEY_ID`` replica CLI flags strictly."""
+    parsed: list[tuple[str, str]] = []
+    for item in raw_pairs:
+        if "=" not in item:
+            raise ValueError(f"--replica entry must be REGION=KEY_ID, got {item!r}")
+        region, key_id = item.split("=", 1)
+        parsed.append((region, key_id))
+    return parsed
+
+
+def _build_cloud_hsm_provider(args: argparse.Namespace) -> object:
+    """Build and validate a cloud-HSM provider from parsed CLI arguments."""
     from synapse_channel.core.at_rest_cloud_hsm import (
         PROVIDER_AWS_KMS,
         PROVIDER_LOCAL_AES_KW,
         AwsKmsCloudHsmProvider,
-        CloudHsmProvider,
+        AwsKmsReplica,
         LocalAesKwCloudHsmProvider,
-        generate_wrapped_key_file_cloud_hsm,
     )
 
     provider_name = args.provider
-    provider: CloudHsmProvider
-    try:
-        if provider_name == PROVIDER_LOCAL_AES_KW:
-            if not args.master_key_file:
-                print(
-                    "synapse encrypt-key generate-wrapped-cloud-hsm: "
-                    "--master-key-file is required for provider local-aes-kw"
-                )
-                return 2
-            provider = LocalAesKwCloudHsmProvider.from_key_file(args.master_key_file)
-        elif provider_name == PROVIDER_AWS_KMS:
-            if not args.kms_key_id:
-                print(
-                    "synapse encrypt-key generate-wrapped-cloud-hsm: "
-                    "--kms-key-id is required for provider aws-kms"
-                )
-                return 2
-            provider = AwsKmsCloudHsmProvider(args.kms_key_id, region_name=args.region)
-        else:
-            print(
-                f"synapse encrypt-key generate-wrapped-cloud-hsm: "
-                f"unsupported provider {provider_name!r}"
+    raw_context = list(getattr(args, "encryption_context", None) or ())
+    raw_replicas = list(getattr(args, "replica", None) or ())
+    if provider_name == PROVIDER_LOCAL_AES_KW:
+        if raw_context or raw_replicas:
+            raise ValueError(
+                "--encryption-context and --replica are only supported for provider aws-kms"
             )
-            return 2
+        if not args.master_key_file:
+            raise ValueError("--master-key-file is required for provider local-aes-kw")
+        return LocalAesKwCloudHsmProvider.from_key_file(args.master_key_file)
+    if provider_name == PROVIDER_AWS_KMS:
+        if not args.kms_key_id:
+            raise ValueError("--kms-key-id is required for provider aws-kms")
+        context = _parse_encryption_context_args(raw_context) if raw_context else None
+        replicas = tuple(
+            AwsKmsReplica(region_name=region, key_id=key_id)
+            for region, key_id in _parse_replica_args(raw_replicas)
+        )
+        return AwsKmsCloudHsmProvider(
+            args.kms_key_id,
+            region_name=args.region,
+            encryption_context=context,
+            replicas=replicas,
+        )
+    raise ValueError(f"unsupported provider {provider_name!r}")
+
+
+def _cmd_generate_wrapped_cloud_hsm(args: argparse.Namespace) -> int:
+    """Create a key file wrapped by a cloud HSM / cloud KMS provider.
+
+    ``local-aes-kw`` wraps under a local owner-only master key file (offline tests and
+    air-gapped drills). ``aws-kms`` uses optional ``boto3`` against a customer master key,
+    binding ``EncryptionContext`` AAD and optional multi-region failover replicas.
+    """
+    from typing import cast
+
+    from synapse_channel.core.at_rest_cloud_hsm import (
+        CloudHsmProvider,
+        generate_wrapped_key_file_cloud_hsm,
+    )
+
+    try:
+        provider = cast(CloudHsmProvider, _build_cloud_hsm_provider(args))
         written = generate_wrapped_key_file_cloud_hsm(args.path, provider=provider)
     except FileExistsError as exc:
         print(str(exc))
@@ -137,6 +175,54 @@ def _cmd_generate_wrapped_cloud_hsm(args: argparse.Namespace) -> int:
         return 2
     print(f"wrote cloud-HSM-wrapped at-rest key (owner-only): {written}")
     return 0
+
+
+def _add_cloud_hsm_parser(nested: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    """Register the ``generate-wrapped-cloud-hsm`` subcommand parser."""
+    cloud_hsm = nested.add_parser(
+        "generate-wrapped-cloud-hsm",
+        help="Write a key file wrapped by a cloud HSM / cloud KMS key-encryption key.",
+    )
+    cloud_hsm.add_argument(
+        "path",
+        help="Destination wrapped-key-file path (must not already exist).",
+    )
+    cloud_hsm.add_argument(
+        "--provider",
+        required=True,
+        choices=("local-aes-kw", "aws-kms"),
+        help="Cloud HSM provider: local-aes-kw (offline master key) or aws-kms (optional boto3).",
+    )
+    cloud_hsm.add_argument(
+        "--master-key-file",
+        default=None,
+        help="Owner-only 32-byte master key file (required for local-aes-kw).",
+    )
+    cloud_hsm.add_argument(
+        "--kms-key-id",
+        default=None,
+        help="AWS KMS key id / ARN / alias (required for aws-kms).",
+    )
+    cloud_hsm.add_argument(
+        "--region",
+        default=None,
+        help="AWS region for KMS (optional; falls back to the usual AWS config chain).",
+    )
+    cloud_hsm.add_argument(
+        "--encryption-context",
+        action="append",
+        default=[],
+        metavar="KEY=VALUE",
+        help="Additional AWS KMS EncryptionContext pair (repeatable; merged with default purpose).",
+    )
+    cloud_hsm.add_argument(
+        "--replica",
+        action="append",
+        default=[],
+        metavar="REGION=KEY_ID",
+        help="Secondary AWS KMS failover replica target (repeatable; wraps the same data key).",
+    )
+    cloud_hsm.set_defaults(func=_cmd_generate_wrapped_cloud_hsm)
 
 
 def add_hardware_parsers(nested: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
@@ -184,33 +270,4 @@ def add_hardware_parsers(nested: argparse._SubParsersAction[argparse.ArgumentPar
     )
     tpm2.set_defaults(func=_cmd_generate_wrapped_tpm2)
 
-    cloud_hsm = nested.add_parser(
-        "generate-wrapped-cloud-hsm",
-        help="Write a key file wrapped by a cloud HSM / cloud KMS key-encryption key.",
-    )
-    cloud_hsm.add_argument(
-        "path",
-        help="Destination wrapped-key-file path (must not already exist).",
-    )
-    cloud_hsm.add_argument(
-        "--provider",
-        required=True,
-        choices=("local-aes-kw", "aws-kms"),
-        help="Cloud HSM provider: local-aes-kw (offline master key) or aws-kms (optional boto3).",
-    )
-    cloud_hsm.add_argument(
-        "--master-key-file",
-        default=None,
-        help="Owner-only 32-byte master key file (required for local-aes-kw).",
-    )
-    cloud_hsm.add_argument(
-        "--kms-key-id",
-        default=None,
-        help="AWS KMS key id / ARN / alias (required for aws-kms).",
-    )
-    cloud_hsm.add_argument(
-        "--region",
-        default=None,
-        help="AWS region for KMS (optional; falls back to the usual AWS config chain).",
-    )
-    cloud_hsm.set_defaults(func=_cmd_generate_wrapped_cloud_hsm)
+    _add_cloud_hsm_parser(nested)
