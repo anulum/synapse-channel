@@ -68,10 +68,13 @@ registers at version six and negotiates the source welcome before sending
 [recipient-granted reads](attachments.md#recipient-granted-cross-hub-reads-wire-version-6).
 
 The [per-message authentication runtime](per-message-authentication.md) keeps
-the same envelope shape and adds an `auth` object for selected mutating frames
-after WebSocket connect authentication. It is opt-in: `--message-auth-key`
-configures sender-bound HMAC keys, and `--require-message-auth` enforces signed
-claims, releases, task updates, handoffs, checkpoints, and resource offers.
+the same envelope shape and adds an `auth` object to mutating frames after
+WebSocket connect authentication. It is opt-in: `--message-auth-key`
+configures sender-bound HMAC keys, and `--require-message-auth` enforces a
+signature on every mutating frame except `heartbeat` and the peer-hub
+requests. `--message-auth-coverage legacy` keeps the first tranche, which is
+claims, releases, task updates, handoffs, checkpoints, and the delivery,
+attachment and resource frames.
 
 Embedded hubs may instead verify the `signature` object defined by the
 [signed-events runtime](signed-events-mtls.md) against an

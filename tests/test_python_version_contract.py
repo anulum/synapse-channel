@@ -67,6 +67,7 @@ _STRING_ENUMS = (
     ),
     ("synapse_channel.core.message_auth", "VerificationResult", "OK", "ok"),
     ("synapse_channel.core.message_auth", "SignedEventVerificationResult", "VALID", "valid"),
+    ("synapse_channel.core.message_auth", "MessageAuthCoverage", "FULL", "full"),
     ("synapse_channel.core.message_auth_durable", "SequenceFloorMode", "OFF", "off"),
     ("synapse_channel.core.message_auth_durable", "DurableAdmitResult", "ACCEPTED", "accepted"),
     ("synapse_channel.core.namespace_ownership", "OwnershipOutcome", "LOCAL", "local"),

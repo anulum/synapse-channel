@@ -253,7 +253,7 @@ operator profile remains staged.
 
 ### Per-message authentication
 
-Shipped opt-in HMAC-SHA256 authentication for selected mutating WebSocket frames
+Shipped opt-in HMAC-SHA256 authentication for mutating WebSocket frames
 after connect authentication. `--message-auth-key` configures sender-bound keys
 and `--require-message-auth` enforces canonical frames, key ids, nonces,
 timestamps, sequence metadata, and a bounded replay cache. It does not encrypt

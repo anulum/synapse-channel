@@ -44,6 +44,7 @@ from synapse_channel.core.hub_config_limits import HubLimits, TakeoverDamping
 from synapse_channel.core.hub_config_metrics import HubLiveness, HubMetricsConfig
 from synapse_channel.core.hub_config_routing import FederationConfig, MultiHubConfig
 from synapse_channel.core.hub_constructor_options import HubLegacyOptions
+from synapse_channel.core.message_auth import MessageAuthCoverage
 from synapse_channel.core.message_auth_durable import SequenceFloorMode
 from synapse_channel.core.message_forward_transport import forward_message
 from synapse_channel.core.multihub_claim_transport import forward_claim
@@ -346,8 +347,8 @@ def _field_default(spec: dataclasses.Field[object]) -> object:
 
 def test_golden_fingerprints_default_and_armed() -> None:
     """Golden config_fingerprint digests stay byte-identical for default and fully armed configs."""
-    assert config_fingerprint(HubConfig()) == "31b850cb018860e8"
-    assert config_fingerprint(_armed_hub_config()) == "a563a541952e27ca"
+    assert config_fingerprint(HubConfig()) == "d43ec1d94310bdcf"
+    assert config_fingerprint(_armed_hub_config()) == f"{0x929AA96D2ABD5DE9:016x}"
 
 
 def test_golden_family_field_tables_order_and_defaults() -> None:
@@ -401,6 +402,7 @@ def test_golden_family_field_tables_order_and_defaults() -> None:
                 ("per_message_auth_replay_capacity", 4096),
                 ("per_message_auth_replay_store", None),
                 ("per_message_auth_sequence_floor_mode", SequenceFloorMode.OFF),
+                ("per_message_auth_coverage", MessageAuthCoverage.FULL),
                 ("signed_event_trust_bundle", None),
                 ("capability_card_trust_bundle", None),
                 ("acl_policy", None),

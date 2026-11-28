@@ -5,7 +5,7 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — per-message authentication primitives
-"""Per-message HMAC authentication for selected Synapse frames."""
+"""Per-message HMAC authentication for mutating Synapse frames."""
 
 from __future__ import annotations
 
@@ -66,7 +66,7 @@ DEFAULT_MESSAGE_AUTH_WINDOW_SECONDS = 10.0
 DEFAULT_MESSAGE_AUTH_FUTURE_SKEW_SECONDS = 1.0
 """Default signed-frame future clock-skew allowance in seconds."""
 
-DEFAULT_SIGNED_MESSAGE_TYPES = (
+LEGACY_SIGNED_MESSAGE_TYPES = (
     frozenset(
         {
             MessageType.CLAIM,
@@ -91,7 +91,118 @@ DEFAULT_SIGNED_MESSAGE_TYPES = (
     )
     | RESOURCE_TYPE_ALIASES
 )
-"""Inbound frame types covered by the first per-message-authentication tranche."""
+"""The first per-message-authentication tranche, which ``--message-auth-coverage legacy`` keeps.
+
+Claims, releases, task updates, handoffs, checkpoints, the delivery-journal frames, the
+attachment frames and the resource offers. Clients that predate full coverage sign only these.
+"""
+
+MESSAGE_AUTH_EXEMPT_TYPES = frozenset(
+    {
+        MessageType.HEARTBEAT,
+        MessageType.MULTIHUB_CLAIM_REQUEST,
+        MessageType.MULTIHUB_MESSAGE_FORWARD,
+        MessageType.ATTACHMENT_PEER_REQUEST,
+    }
+)
+"""Mutating frame types that per-message authentication never covers.
+
+``heartbeat`` is the connect frame; identity proof and identity binding cover its sender. The
+peer-hub requests are authenticated by verified peer trust, not by a client key.
+"""
+
+DEFAULT_SIGNED_MESSAGE_TYPES = LEGACY_SIGNED_MESSAGE_TYPES | frozenset(
+    {
+        MessageType.ACK,
+        MessageType.ADVERTISE,
+        MessageType.CHANNEL_CREATE,
+        MessageType.CHANNEL_INVITE,
+        MessageType.CHANNEL_JOIN,
+        MessageType.CHANNEL_LEAVE,
+        MessageType.CHAT,
+        MessageType.DEAD_LETTER_FORWARDING,
+        MessageType.DELIVERY_STATUS_REQUEST,
+        MessageType.ENTITLEMENT_ADVERT,
+        MessageType.FEED_ACK,
+        MessageType.FEED_BIND,
+        MessageType.FINDING,
+        MessageType.GUARD_DENIAL,
+        MessageType.IDENTITY_ENROLL,
+        MessageType.IDENTITY_PIN_RECLAIM,
+        MessageType.IDENTITY_REVOKE,
+        MessageType.LEDGER_PROGRESS,
+        MessageType.LEDGER_TASK,
+        MessageType.LEDGER_TASK_UPDATE,
+        MessageType.MAILBOX_HANDOVER,
+        MessageType.NATIVE_MESSAGE_RECORD,
+        MessageType.OPERATION_ATTEMPT,
+        MessageType.OPERATION_LEVEL,
+        MessageType.OPERATION_LEVEL_CRITERIA,
+        MessageType.OPERATION_LEVEL_JUDGEMENT,
+        MessageType.OPERATION_LEVEL_LOWER,
+        MessageType.OPERATION_LEVEL_RAISE,
+        MessageType.OPERATION_RECORD,
+        MessageType.OPERATION_RESUME,
+        MessageType.OPERATION_STOP,
+        MessageType.OPERATOR_RELAY_REQUEST,
+        MessageType.RECALL_LOG,
+        MessageType.SPEND_REQUEST,
+        MessageType.WAIT_REQUEST,
+    }
+)
+"""Every frame type a hub requires to be signed under ``--require-message-auth``.
+
+Each mutating verb except :data:`MESSAGE_AUTH_EXEMPT_TYPES`, and the two attachment reads. The
+client signs exactly this set. A registry test holds it equal to the verb registry, so a new
+mutating verb is covered unless it is exempted on purpose.
+"""
+
+FEDERATION_SIGNED_MESSAGE_TYPES = LEGACY_SIGNED_MESSAGE_TYPES
+"""Frame types whose verified event signature lets a federation grant admit a cross-domain frame.
+
+Frozen at the first tranche. Widening the federation is a separate decision, so full client
+coverage admits no further cross-domain verbs under existing grants.
+"""
+
+FULL_COVERAGE_MISSING_HINT = (
+    "this hub requires a signature on every mutating frame; upgrade the client, "
+    "or start the hub with --message-auth-coverage legacy"
+)
+"""Added to the ``missing`` refusal of a frame type that only full coverage requires."""
+
+
+class MessageAuthCoverage(MemberText, StrEnum):
+    """Which frame types ``--require-message-auth`` requires to be signed.
+
+    Members remain ``str`` and their ``.value`` is the stable CLI and configuration string.
+    """
+
+    FULL = "full"
+    LEGACY = "legacy"
+
+
+def signed_message_types(coverage: MessageAuthCoverage | str) -> frozenset[str]:
+    """Return the frame types a hub with this coverage requires to be signed.
+
+    Parameters
+    ----------
+    coverage : MessageAuthCoverage or str
+        ``full`` (the default) or ``legacy``.
+
+    Returns
+    -------
+    frozenset[str]
+        :data:`DEFAULT_SIGNED_MESSAGE_TYPES` for full coverage, and
+        :data:`LEGACY_SIGNED_MESSAGE_TYPES` for legacy coverage.
+
+    Raises
+    ------
+    ValueError
+        When ``coverage`` names neither.
+    """
+    if MessageAuthCoverage(coverage) is MessageAuthCoverage.LEGACY:
+        return LEGACY_SIGNED_MESSAGE_TYPES
+    return DEFAULT_SIGNED_MESSAGE_TYPES
 
 
 class VerificationResult(MemberText, StrEnum):

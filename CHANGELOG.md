@@ -49,6 +49,26 @@ execution evidence when carrying a release claim forward.
   log B could sign a receipt naming log A and it verified as `VALID`, and revoking
   A's key did not stop that. Such a receipt is now `UNTRUSTED_LOG`.
 
+- **`--require-message-auth` covers every mutating frame (`core/message_auth.py`,
+  `core/hub_frame_gates.py`).** It used to require signatures on 19 mutating verbs
+  of 58. Chat, channel membership, the ledger, operation levels, identity
+  enrolment and revocation, acknowledgements and waits passed unsigned. The CLI
+  meanwhile advised pairing `--require-acl` and `--require-role-claim` with it,
+  so that the sender would be cryptographically bound.
+  - **The coverage.** The signed set is every mutating verb except `heartbeat` and
+    the three peer-hub requests, plus the attachment reads. A registry test
+    holds it equal to the verb registry, and the Python client signs the same
+    set.
+  - **Migration.** A hub upgraded with `--require-message-auth` refuses the
+    unsigned chat and other newly covered frames of older clients. The
+    refusal names the fix. `--message-auth-coverage legacy` keeps the first
+    tranche for an upgrade window: it needs `--require-message-auth`, it warns
+    under ACL or role enforcement, and paranoid mode refuses it. Receiver
+    sidecars that send `ack` need the per-message key.
+  - **Federation.** The federation gate keeps the first tranche
+    (`FEDERATION_SIGNED_MESSAGE_TYPES`), so wider client coverage admits no
+    further cross-domain verbs under existing grants.
+
 ## [0.99.68] - 2026-11-26
 
 Core 0.99.68 closes the first P0 defects of the deep audits and hardens hub operations. Under `--ladder on` a

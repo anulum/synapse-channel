@@ -82,6 +82,7 @@ def _hub_ns(**overrides: Any) -> argparse.Namespace:
         "message_auth_replay_capacity": 4096,
         "message_auth_replay_db": None,
         "message_auth_sequence_floor_mode": "off",
+        "message_auth_coverage": "full",
         "acl_policy": "",
         "require_acl": False,
         "role_grants": "",

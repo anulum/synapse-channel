@@ -17,7 +17,11 @@ from synapse_channel.core.acl import AclPolicy
 from synapse_channel.core.approval_load import ApprovalLoad
 from synapse_channel.core.auth import TokenAuthenticator
 from synapse_channel.core.capability_card_trust import CapabilityCardTrustBundle
-from synapse_channel.core.message_auth import EventSignatureTrustBundle, MessageAuthKey
+from synapse_channel.core.message_auth import (
+    EventSignatureTrustBundle,
+    MessageAuthCoverage,
+    MessageAuthKey,
+)
 from synapse_channel.core.message_auth_durable import (
     DurableMessageAuthReplayStore,
     SequenceFloorMode,
@@ -38,6 +42,7 @@ class HubAuthOptions(TypedDict, total=False):
     per_message_auth_replay_capacity: int
     per_message_auth_replay_store: DurableMessageAuthReplayStore | None
     per_message_auth_sequence_floor_mode: SequenceFloorMode | str
+    per_message_auth_coverage: MessageAuthCoverage | str
     signed_event_trust_bundle: EventSignatureTrustBundle | None
     capability_card_trust_bundle: CapabilityCardTrustBundle | None
     acl_policy: AclPolicy | None

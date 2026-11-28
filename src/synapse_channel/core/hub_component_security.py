@@ -24,8 +24,10 @@ from synapse_channel.core.message_auth import (
     DEFAULT_MESSAGE_AUTH_WINDOW_SECONDS,
     EventSignatureKey,
     EventSignatureTrustBundle,
+    MessageAuthCoverage,
     MessageAuthKey,
     MessageReplayCache,
+    signed_message_types,
 )
 from synapse_channel.core.message_auth_durable import SequenceFloorMode
 from synapse_channel.core.message_auth_key_set import MessageAuthKeySet
@@ -38,6 +40,7 @@ class HubSecurityComponents:
 
     message_keys: Mapping[str, MessageAuthKey]
     sequence_floor: SequenceFloorMode
+    signed_message_types: frozenset[str]
     message_replay: MessageReplayCache
     identity_trust: EventSignatureTrustBundle | None
     enrollment_path: Path | None
@@ -59,6 +62,7 @@ def build_security(config: HubConfig) -> HubSecurityComponents:
     else:
         keys = {key.key_id: key for key in auth.per_message_auth_keys or []}
     floor = SequenceFloorMode(auth.per_message_auth_sequence_floor_mode)
+    coverage = MessageAuthCoverage(auth.per_message_auth_coverage)
     replay = MessageReplayCache(
         window_seconds=safe_float(
             auth.per_message_auth_window_seconds, default=DEFAULT_MESSAGE_AUTH_WINDOW_SECONDS
@@ -87,6 +91,9 @@ def build_security(config: HubConfig) -> HubSecurityComponents:
     return HubSecurityComponents(
         message_keys=keys,
         sequence_floor=floor,
+        signed_message_types=(
+            signed_message_types(coverage) if auth.require_per_message_auth else frozenset()
+        ),
         message_replay=replay,
         identity_trust=trust,
         enrollment_path=enrollment_path,

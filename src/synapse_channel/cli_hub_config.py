@@ -72,6 +72,7 @@ def _authentication(args: argparse.Namespace, base: HubAuthConfig) -> HubAuthCon
         require_per_message_auth=args.require_message_auth,
         per_message_auth_window_seconds=args.message_auth_window_seconds,
         per_message_auth_replay_capacity=args.message_auth_replay_capacity,
+        per_message_auth_coverage=getattr(args, "message_auth_coverage", "full"),
         require_acl=args.require_acl,
         require_role_claim=args.require_role_claim,
         require_fencing_epoch=bool(getattr(args, "require_fencing_epoch", False)),

@@ -121,7 +121,7 @@ def build_frame_gates(
 ) -> HubFrameGates:
     """Share replay protection, counters and peer inputs with the frame gates."""
     return HubFrameGates(
-        require_per_message_auth=config.auth.require_per_message_auth,
+        signed_message_types=security.signed_message_types,
         per_message_auth_keys=security.message_keys,
         message_replay=security.message_replay,
         signed_event_trust_bundle=config.auth.signed_event_trust_bundle,

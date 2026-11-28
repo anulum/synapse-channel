@@ -31,6 +31,25 @@ from synapse_channel.core.persistence_store_format import StoreFormatRefused
 from synapse_channel.core.receipt_signing import ReceiptSigningError, load_receipt_signing_key
 
 
+def check_message_auth_coverage(ctx: HubStartup) -> None:
+    """Refuse a coverage choice without message auth; warn when legacy meets enforcement."""
+    coverage = str(getattr(ctx.args, "message_auth_coverage", "full"))
+    if coverage != "full" and (not ctx.args.require_message_auth):
+        print(
+            "synapse hub: --message-auth-coverage requires --require-message-auth", file=sys.stderr
+        )
+        raise HubStartupRefused() from None
+    if coverage == "legacy" and (ctx.args.require_acl or ctx.args.require_role_claim):
+        print(
+            (
+                "synapse hub: WARNING --message-auth-coverage legacy signs only the first"
+                " tranche; ACL and role decisions on every other mutating frame rest on"
+                " the connection's sender, not on a key."
+            ),
+            file=sys.stderr,
+        )
+
+
 def configure_replay_contract(ctx: HubStartup) -> None:
     """Validate durable replay location, encryption and sequence-floor prerequisites."""
     ctx.replay.db_key_file = getattr(ctx.args, "db_key_file", None)
@@ -56,6 +75,7 @@ def configure_replay_contract(ctx: HubStartup) -> None:
             file=sys.stderr,
         )
         raise HubStartupRefused() from None
+    check_message_auth_coverage(ctx)
     ctx.replay.path = replay_db_arg
     if ctx.replay.path is None and ctx.args.require_message_auth and ctx.args.db:
         ctx.replay.path = f"{ctx.args.db}{MESSAGE_AUTH_STORE_SUFFIX}"

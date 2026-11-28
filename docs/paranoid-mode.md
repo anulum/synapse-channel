@@ -33,7 +33,8 @@ The hub switch maps to these concrete settings:
   the secret is not visible in process listings.
 - **Durable event log required** through `--db`, so accepted mutations can be
   replayed after restart.
-- **Per-message authentication required** for selected mutating frames. Provide
+- **Per-message authentication required** for every mutating frame (paranoid
+  mode refuses `--message-auth-coverage legacy`). Provide
   at least one `--message-auth-key KEY_ID:SECRET:SENDER[,SENDER...]`, or a
   rotating `--message-auth-key-set`, and set
   `--require-message-auth`, so HMAC verification runs after WebSocket connect

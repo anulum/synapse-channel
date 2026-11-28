@@ -40,7 +40,7 @@ from synapse_channel.core.federation import (
     scope_authorises,
     signing_key_is_peered,
 )
-from synapse_channel.core.message_auth import DEFAULT_SIGNED_MESSAGE_TYPES
+from synapse_channel.core.message_auth import FEDERATION_SIGNED_MESSAGE_TYPES
 from synapse_channel.core.multihub_serving import PeerCertificateSource
 from synapse_channel.core.protocol import MessageType
 from synapse_channel.core.tls import certificate_sha256_pin_from_der
@@ -186,7 +186,7 @@ class HubFederationGate:
         )
         signature_ok = (
             self._require_per_message_auth
-            and msg_type in DEFAULT_SIGNED_MESSAGE_TYPES
+            and msg_type in FEDERATION_SIGNED_MESSAGE_TYPES
             and "auth" not in data
             and self._signed_event_trust
         )

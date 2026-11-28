@@ -27,7 +27,10 @@ from synapse_channel.core.identity_enrollments import (
     DEFAULT_ENROLLMENT_RATE,
     DEFAULT_ENROLLMENT_WINDOW_SECONDS,
 )
-from synapse_channel.core.message_auth import DEFAULT_MESSAGE_AUTH_WINDOW_SECONDS
+from synapse_channel.core.message_auth import (
+    DEFAULT_MESSAGE_AUTH_WINDOW_SECONDS,
+    MessageAuthCoverage,
+)
 from synapse_channel.token_set_admin import positive_days
 
 
@@ -45,9 +48,24 @@ def add_hub_approval_load_argument(hub: argparse.ArgumentParser) -> None:
     )
 
 
+def add_hub_message_auth_coverage_argument(hub: argparse.ArgumentParser) -> None:
+    """Add ``--message-auth-coverage``: which frames ``--require-message-auth`` covers."""
+    hub.add_argument(
+        "--message-auth-coverage",
+        choices=tuple(coverage.value for coverage in MessageAuthCoverage),
+        default=MessageAuthCoverage.FULL.value,
+        help="Which frames --require-message-auth requires to be signed. 'full' (the "
+        "default) covers every mutating frame except heartbeat and peer-hub requests. "
+        "'legacy' keeps the first tranche (claims, releases, task updates, handoffs, "
+        "checkpoints, delivery-journal, attachment and resource frames) for clients "
+        "that sign only those. Paranoid mode refuses 'legacy'.",
+    )
+
+
 def add_hub_admission_arguments(hub: argparse.ArgumentParser) -> None:
     """Add the security options and the verdict-gate options to the hub parser."""
     add_hub_security_arguments(hub)
+    add_hub_message_auth_coverage_argument(hub)
     add_hub_approval_load_argument(hub)
     add_hub_mailbox_custodians_argument(hub)
     add_hub_token_set_argument(hub)

@@ -38,7 +38,8 @@ from synapse_channel.core.acl import AclPolicy
 from synapse_channel.core.acl_enforcement import authorise_frame, project_of
 from synapse_channel.core.hub_counters import HubCounters
 from synapse_channel.core.message_auth import (
-    DEFAULT_SIGNED_MESSAGE_TYPES,
+    FULL_COVERAGE_MISSING_HINT,
+    LEGACY_SIGNED_MESSAGE_TYPES,
     EventSignatureTrustBundle,
     MessageAuthKey,
     MessageReplayCache,
@@ -65,9 +66,10 @@ class HubFrameGates:
 
     Parameters
     ----------
-    require_per_message_auth : bool
-        When ``True``, a selected mutating frame must carry valid per-message
-        authentication before it may mutate state.
+    signed_message_types : frozenset[str]
+        The frame types that must carry valid per-message authentication before they
+        may mutate state: :func:`~synapse_channel.core.message_auth.signed_message_types`
+        of the hub's coverage, or empty when per-message authentication is off.
     per_message_auth_keys : Mapping[str, MessageAuthKey]
         HMAC keys accepted for opt-in per-message authentication, keyed by key id.
         A rotating key set is told of every frame it verifies.
@@ -110,7 +112,7 @@ class HubFrameGates:
     def __init__(
         self,
         *,
-        require_per_message_auth: bool,
+        signed_message_types: frozenset[str],
         per_message_auth_keys: Mapping[str, MessageAuthKey],
         message_replay: MessageReplayCache,
         signed_event_trust_bundle: EventSignatureTrustBundle | None,
@@ -125,7 +127,7 @@ class HubFrameGates:
         send_json: Callable[[Any, dict[str, Any]], Awaitable[None]],
         system: Callable[..., dict[str, Any]],
     ) -> None:
-        self._require_per_message_auth = require_per_message_auth
+        self._signed_types = signed_message_types
         self._per_message_auth_keys = per_message_auth_keys
         self._message_replay = message_replay
         self._signed_event_trust_bundle = signed_event_trust_bundle
@@ -148,7 +150,7 @@ class HubFrameGates:
         self, sender: str, msg_type: str, data: dict[str, Any], websocket: Any
     ) -> bool:
         """Verify required per-message authentication before mutating state."""
-        if not self._require_per_message_auth or msg_type not in DEFAULT_SIGNED_MESSAGE_TYPES:
+        if msg_type not in self._signed_types:
             return True
         now = time.time()
         if "auth" in data:
@@ -175,11 +177,14 @@ class HubFrameGates:
                 return True
         else:
             result = VerificationResult.MISSING
-        log_release_refusal(data, sender, f"per-message authentication failed: {result.value}")
+        detail = result.value
+        if result is VerificationResult.MISSING and msg_type not in LEGACY_SIGNED_MESSAGE_TYPES:
+            detail = f"{detail} ({FULL_COVERAGE_MISSING_HINT})"
+        log_release_refusal(data, sender, f"per-message authentication failed: {detail}")
         await self._send_json(
             websocket,
             self._system(
-                f"per-message authentication failed: {result.value}",
+                f"per-message authentication failed: {detail}",
                 msg_type=MessageType.ERROR,
                 target=sender,
                 verification_result=result.value,

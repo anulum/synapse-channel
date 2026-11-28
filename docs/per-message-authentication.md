@@ -10,13 +10,13 @@ SYNAPSE CHANNEL — per-message authentication runtime
 
 # Per-message authentication runtime
 
-Per-message authentication is implemented for selected hub frames as
-an opt-in HMAC-SHA256 runtime. It runs after WebSocket connect authentication:
+Per-message authentication is implemented for mutating hub frames as
+an opt-in HMAC-SHA256 runtime. It runs after WebSocket connect authentication.
 `synapse hub --token` still gates admission, and `--require-message-auth` then
-requires signed frames for claims, releases, task updates, handoffs,
-checkpoints, delivery-journal frames, attachment frames and resource offers.
-The exact default set is `DEFAULT_SIGNED_MESSAGE_TYPES` in
-`core/message_auth.py`; it is not a gate for every protocol verb.
+requires a signed frame for every mutating verb except `heartbeat` and the
+peer-hub requests. The exact set is `DEFAULT_SIGNED_MESSAGE_TYPES` in
+`core/message_auth.py`. [Coverage and upgrading older clients](#coverage-and-upgrading-older-clients)
+explains the exemptions and `--message-auth-coverage legacy`.
 
 The default remains off for compatibility and for loopback-only single-operator
 use. Operators opt in explicitly:
@@ -30,15 +30,60 @@ synapse hub \
 ```
 
 Clients can sign mutating frames by constructing `SynapseAgent` with
-`per_message_auth_key_id` and `per_message_auth_secret`. Unsigned chat and
-heartbeat frames remain ordinary envelopes; the first runtime tranche protects
-coordination mutations and selected delivery and attachment operations.
+`per_message_auth_key_id` and `per_message_auth_secret`. The client then signs
+every covered frame, chat included. Heartbeat frames remain ordinary envelopes.
 
 This runtime does not encrypt payloads, does not replace TLS, does not create
 per-agent identity, and does not enforce ACLs. The
 [signed events and mTLS](signed-events-mtls.md) runtime adds an Ed25519
 signed-event verification path for selected mutating frames, but the HMAC path
 described here remains the stable CLI-facing frame-authentication mode.
+
+## Coverage and upgrading older clients
+
+`--require-message-auth` covers **every mutating frame**. The set is
+`DEFAULT_SIGNED_MESSAGE_TYPES` in `core/message_auth.py`, and the Python client
+signs exactly that set. It covers every verb the registry marks as mutating:
+chat, channel membership, the ledger, operation levels and records, identity
+enrolment and revocation, acknowledgements, waits and spend requests, as well
+as the coordination, delivery, attachment and resource frames. It also covers
+the two attachment reads.
+
+Four mutating types stay outside it, on purpose:
+
+| Type | Why it is exempt |
+|---|---|
+| `heartbeat` | The connect frame. Identity proof and identity binding cover its sender. |
+| `multihub_claim_request`, `multihub_message_forward`, `attachment_peer_request` | Requests from a peer hub. Verified peer trust authenticates them, not a client key. |
+
+A registry test holds the set equal to the verb registry. A new mutating verb is
+therefore covered unless someone exempts it on purpose.
+
+Clients released before full coverage sign only the first tranche: claims,
+releases, task updates, handoffs, checkpoints, the delivery-journal frames, the
+attachment frames and the resource offers. On a fully covered hub, their unsigned
+chat (or any other newly covered frame) is refused, with
+`verification_result: "missing"` and this text:
+
+```text
+per-message authentication failed: missing (this hub requires a signature on every mutating frame; upgrade the client, or start the hub with --message-auth-coverage legacy)
+```
+
+A frame of the first tranche keeps its plain `per-message authentication failed:
+missing`. Receiver sidecars that send `ack` need the per-message key as well.
+
+For an upgrade window, `--message-auth-coverage legacy` keeps the first tranche
+only:
+- **It needs `--require-message-auth`.** Without it, startup is refused.
+- **It warns** when `--require-acl` or `--require-role-claim` is set, because
+  ACL and role decisions on the unsigned frames then rest on the connection's
+  sender.
+- **Paranoid mode refuses it.**
+
+The federation gate does not widen with the client. A cross-domain frame is
+admitted on a verified event signature only for the first tranche
+(`FEDERATION_SIGNED_MESSAGE_TYPES`). Admitting more verbs across domains is a
+separate decision.
 
 ## Trust model: connect-once versus per-frame
 
@@ -403,16 +448,16 @@ its own, without requiring signed frames (see `docs/identity-and-acl.md`).
 
 ## Boundaries
 
-The implemented runtime proves that a selected mutating frame was signed by a
+The implemented runtime proves that a covered mutating frame was signed by a
 configured HMAC key holder inside the accepted timestamp window. It does not
 encrypt payloads, does not replace TLS, does not replace the signed-event trust
 bundle for multi-host tamper evidence, does not replace per-agent identity,
 does not replace ACL enforcement, does not sandbox connected agents, and does
 not make a shared-token hub safe on an untrusted network by itself.
 
-The default protected set covers claims, releases, task updates, handoffs,
-checkpoints, delivery-journal frames, attachment frames and resource offers.
-It runs after WebSocket admission and hub
+The protected set covers every mutating frame except `heartbeat` and the
+peer-hub requests. Under `--message-auth-coverage legacy` it is the first
+tranche. It runs after WebSocket admission and hub
 sender resolution; it does not authenticate initial name binding, presence,
 heartbeat traffic, or takeover of a live identity.
 

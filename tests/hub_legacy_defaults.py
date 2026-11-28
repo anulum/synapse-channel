@@ -42,7 +42,10 @@ from synapse_channel.core.ledger import (
     DEFAULT_MAX_PROGRESS_PER_TASK,
 )
 from synapse_channel.core.merkle_checkpoint import DEFAULT_CHECKPOINT_INTERVAL
-from synapse_channel.core.message_auth import DEFAULT_MESSAGE_AUTH_WINDOW_SECONDS
+from synapse_channel.core.message_auth import (
+    DEFAULT_MESSAGE_AUTH_WINDOW_SECONDS,
+    MessageAuthCoverage,
+)
 from synapse_channel.core.message_auth_durable import SequenceFloorMode
 from synapse_channel.core.message_forward_origin import DEFAULT_FORWARD_TTL_SECONDS
 from synapse_channel.core.message_forward_transport import forward_message
@@ -105,6 +108,7 @@ LEGACY_DEFAULTS: dict[str, object] = {
     "per_message_auth_replay_capacity": 4096,
     "per_message_auth_replay_store": None,
     "per_message_auth_sequence_floor_mode": SequenceFloorMode.OFF,
+    "per_message_auth_coverage": MessageAuthCoverage.FULL,
     "signed_event_trust_bundle": None,
     "capability_card_trust_bundle": None,
     "acl_policy": None,

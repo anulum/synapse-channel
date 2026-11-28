@@ -121,6 +121,30 @@ def test_cmd_hub_threads_message_authentication_options() -> None:
     assert captured["per_message_auth_keys"][0].senders == frozenset({"ALPHA", "BETA"})
     assert captured["per_message_auth_replay_store"] is None
     assert captured["per_message_auth_sequence_floor_mode"] is SequenceFloorMode.OFF
+    assert captured["per_message_auth_coverage"] == "full"
+
+
+def test_cmd_hub_threads_legacy_message_auth_coverage() -> None:
+    """--message-auth-coverage legacy reaches the hub, not the default full coverage."""
+    captured: dict[str, Any] = {}
+
+    def build_hub(**kwargs: Any) -> SynapseHub:
+        captured.update(kwargs)
+        return SynapseHub(**kwargs)
+
+    assert (
+        cli_processes._cmd_hub(
+            _hub_ns(
+                message_auth_key=["main:shared-secret:ALPHA"],
+                require_message_auth=True,
+                message_auth_coverage="legacy",
+            ),
+            runner=_close_runner,
+            hub_factory=build_hub,
+        )
+        == 0
+    )
+    assert captured["per_message_auth_coverage"] == "legacy"
 
 
 def test_cmd_hub_auto_durable_replay_survives_runtime_restart(tmp_path: Path) -> None:

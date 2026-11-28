@@ -457,3 +457,14 @@ async def test_an_allowed_cross_domain_frame_skips_only_the_local_acl(
     monkeypatch.setattr(hub, "_route", route)
     await hub._gate_frame(_REMOTE, MessageType.CLAIM, _claim(), _Recorder())
     assert calls == expected
+
+
+async def test_full_client_coverage_admits_no_further_cross_domain_verb() -> None:
+    """A peered, signed operation attempt stays refused: the federation keeps the first tranche."""
+    recorder = _Recorder()
+    frame = {**_claim(), "type": MessageType.OPERATION_ATTEMPT}
+    disposition = await _hub()._authorise_federation(
+        _REMOTE, MessageType.OPERATION_ATTEMPT, frame, recorder
+    )
+    assert disposition is FrameDisposition.DENY
+    assert recorder.sent[0]["federation_reason"] == "signature_not_verified"

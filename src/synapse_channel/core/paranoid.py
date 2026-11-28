@@ -115,6 +115,8 @@ def apply_paranoid_hub_profile(args: argparse.Namespace) -> ParanoidHubReport | 
         )
     if not bool(getattr(args, "require_message_auth", False)):
         raise ParanoidModeError("paranoid mode requires --require-message-auth")
+    if str(getattr(args, "message_auth_coverage", "full")) != "full":
+        raise ParanoidModeError("paranoid mode requires --message-auth-coverage full")
     if not bool(getattr(args, "require_acl", False)) or not getattr(args, "acl_policy", None):
         raise ParanoidModeError("paranoid mode requires --require-acl with an --acl-policy")
     if not getattr(args, "tls_certfile", None) or not getattr(args, "tls_keyfile", None):

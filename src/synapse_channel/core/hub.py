@@ -315,8 +315,13 @@ class SynapseHub(HubConfigView):
         HMAC keys accepted for opt-in per-message authentication. ``None`` leaves
         the verifier with no configured keys.
     require_per_message_auth : bool, optional
-        When ``True``, selected mutating frames must carry valid per-message
-        authentication before they can mutate hub state. Defaults to ``False``.
+        When ``True``, the frames ``per_message_auth_coverage`` names must carry
+        valid per-message authentication before they can mutate hub state.
+        Defaults to ``False``.
+    per_message_auth_coverage : MessageAuthCoverage or str, optional
+        Every mutating verb (``"full"``, the default) or the first tranche
+        (``"legacy"``) for clients that sign only that. See
+        :func:`~synapse_channel.core.message_auth.signed_message_types`.
     per_message_auth_window_seconds : float, optional
         Timestamp window used for signed-frame freshness and replay-cache
         eviction. Defaults to

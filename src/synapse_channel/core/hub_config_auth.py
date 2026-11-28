@@ -28,6 +28,7 @@ from synapse_channel.core.identity_enrollments import (
 from synapse_channel.core.message_auth import (
     DEFAULT_MESSAGE_AUTH_WINDOW_SECONDS,
     EventSignatureTrustBundle,
+    MessageAuthCoverage,
     MessageAuthKey,
 )
 from synapse_channel.core.message_auth_durable import (
@@ -58,6 +59,7 @@ class HubAuthConfig:
     per_message_auth_replay_capacity: int = 4096
     per_message_auth_replay_store: DurableMessageAuthReplayStore | None = None
     per_message_auth_sequence_floor_mode: SequenceFloorMode | str = SequenceFloorMode.OFF
+    per_message_auth_coverage: MessageAuthCoverage | str = MessageAuthCoverage.FULL
     signed_event_trust_bundle: EventSignatureTrustBundle | None = None
     capability_card_trust_bundle: CapabilityCardTrustBundle | None = None
     acl_policy: AclPolicy | None = None

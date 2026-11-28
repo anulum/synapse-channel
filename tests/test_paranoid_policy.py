@@ -88,6 +88,7 @@ def test_paranoid_policy_omits_metrics_auth_when_metrics_disabled() -> None:
         ({"metrics": True, "metrics_token": None}, "requires --metrics-token"),
         ({"message_auth_key": []}, "requires --message-auth-key"),
         ({"require_message_auth": False}, "requires --require-message-auth"),
+        ({"message_auth_coverage": "legacy"}, "requires --message-auth-coverage full"),
         ({"require_acl": False}, "requires --require-acl"),
         ({"acl_policy": ""}, "requires --require-acl with an --acl-policy"),
         ({"tls_certfile": None}, "requires native WSS"),

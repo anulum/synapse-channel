@@ -17,12 +17,15 @@ from synapse_channel.core.acl import CLAIM, RECALL, AclPolicy, AclRule
 from synapse_channel.core.hub_counters import HubCounters
 from synapse_channel.core.hub_frame_gates import HubFrameGates
 from synapse_channel.core.message_auth import (
+    FULL_COVERAGE_MISSING_HINT,
     EventSignatureKey,
     EventSignatureTrustBundle,
+    MessageAuthCoverage,
     MessageAuthKey,
     MessageReplayCache,
     sign_event_frame,
     sign_frame,
+    signed_message_types,
 )
 from synapse_channel.core.multihub_claim_transport import (
     ClaimForwarder,
@@ -79,6 +82,7 @@ def _never_forwards() -> ClaimForwarder:
 def _gates(
     *,
     require_per_message_auth: bool = False,
+    per_message_auth_coverage: MessageAuthCoverage = MessageAuthCoverage.FULL,
     per_message_auth_keys: dict[str, MessageAuthKey] | None = None,
     message_replay: MessageReplayCache | None = None,
     signed_event_trust_bundle: EventSignatureTrustBundle | None = None,
@@ -93,7 +97,11 @@ def _gates(
 ) -> tuple[HubFrameGates, _Recorder]:
     rec = recorder or _Recorder()
     gates = HubFrameGates(
-        require_per_message_auth=require_per_message_auth,
+        signed_message_types=(
+            signed_message_types(per_message_auth_coverage)
+            if require_per_message_auth
+            else frozenset()
+        ),
         per_message_auth_keys=per_message_auth_keys or {},
         message_replay=message_replay or MessageReplayCache(window_seconds=30.0, max_entries=16),
         signed_event_trust_bundle=signed_event_trust_bundle,
@@ -130,7 +138,10 @@ async def test_per_message_auth_off_admits_everything() -> None:
 
 
 async def test_per_message_auth_ignores_unsigned_message_types() -> None:
-    gates, rec = _gates(require_per_message_auth=True)
+    """Under legacy coverage a type outside the first tranche passes unsigned."""
+    gates, rec = _gates(
+        require_per_message_auth=True, per_message_auth_coverage=MessageAuthCoverage.LEGACY
+    )
     assert await gates.verify_per_message_auth("ALPHA", "chat", {}, _WS) is True
     assert rec.sent == []
 
@@ -449,3 +460,20 @@ def test_observed_asserting_hubs_reads_the_feed() -> None:
 
 def test_hub_frame_gates_keeps_no_forward_remote_claim_alias() -> None:
     assert not hasattr(HubFrameGates, "forward_remote_claim")
+
+
+async def test_full_coverage_leaves_the_connect_frame_unsigned() -> None:
+    """``heartbeat`` is exempt even when every mutating frame must be signed."""
+    gates, rec = _gates(require_per_message_auth=True)
+    assert await gates.verify_per_message_auth("ALPHA", "heartbeat", {}, _WS) is True
+    assert rec.sent == []
+
+
+async def test_full_coverage_refuses_an_unsigned_chat_and_names_the_fix() -> None:
+    """A newly covered type refused as missing carries the upgrade hint."""
+    gates, rec = _gates(require_per_message_auth=True)
+    assert await gates.verify_per_message_auth("ALPHA", "chat", {}, _WS) is False
+    assert rec.sent[0][1]["verification_result"] == "missing"
+    assert rec.sent[0][1]["payload"] == (
+        f"per-message authentication failed: missing ({FULL_COVERAGE_MISSING_HINT})"
+    )

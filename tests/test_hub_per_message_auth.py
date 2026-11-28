@@ -24,6 +24,7 @@ from synapse_channel.core.journal import EventKind
 from synapse_channel.core.message_auth import (
     EventSignatureKey,
     EventSignatureTrustBundle,
+    MessageAuthCoverage,
     MessageAuthKey,
     MessageReplayCache,
     SignedEventVerificationResult,
@@ -42,10 +43,11 @@ from synapse_channel.core.secure import (
 )
 
 
-def _auth_hub() -> SynapseHub:
+def _auth_hub(coverage: MessageAuthCoverage = MessageAuthCoverage.FULL) -> SynapseHub:
     return SynapseHub(
         hub_id="syn-test",
         require_per_message_auth=True,
+        per_message_auth_coverage=coverage,
         per_message_auth_keys=[
             MessageAuthKey(key_id="main", secret=b"shared-secret", senders=frozenset({"ALPHA"}))
         ],
@@ -76,7 +78,8 @@ async def _read_claim_result(websocket: Connection) -> dict[str, Any]:
 
 
 async def test_hub_rejects_unsigned_mutation_but_allows_chat() -> None:
-    async with running_hub(_auth_hub()) as (_, uri):
+    """Under legacy coverage an unsigned chat passes and an unsigned claim does not."""
+    async with running_hub(_auth_hub(MessageAuthCoverage.LEGACY)) as (_, uri):
         async with connect(uri) as websocket:
             await read_until_type(websocket, "welcome")
             await send_json(websocket, sender="ALPHA", type="chat", payload="hello")

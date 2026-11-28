@@ -19,6 +19,7 @@ from synapse_channel.core.message_auth import (
 
 
 async def test_configured_client_signs_mutating_envelopes_only() -> None:
+    """Every mutating envelope is signed, chat included; the connect heartbeat is not."""
     key = MessageAuthKey(key_id="main", secret=b"shared-secret", senders=frozenset({"ALPHA"}))
     async with connected_recording_agent(
         "ALPHA",
@@ -28,9 +29,11 @@ async def test_configured_client_signs_mutating_envelopes_only() -> None:
         await agent.chat("hello")
         await agent.claim("T1")
         await wait_for_recorded_count(messages, 3)
-        chat, claim = messages[1:]
+        heartbeat, chat, claim = messages
 
-    assert "auth" not in chat
+    assert heartbeat["type"] == "heartbeat"
+    assert "auth" not in heartbeat
+    assert chat["auth"]["kid"] == "main"
     assert claim["auth"]["kid"] == "main"
     assert claim["auth"]["alg"] == "hmac-sha256"
     assert isinstance(claim["idem_key"], str)

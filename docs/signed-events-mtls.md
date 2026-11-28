@@ -39,7 +39,8 @@ The implemented runtime covers these enforceable primitives:
   revocation.
 - `SynapseHub(..., require_per_message_auth=True,
   signed_event_trust_bundle=...)` accepts a valid signed event as an alternative
-  to the existing HMAC `auth` envelope for selected mutating frames. HMAC
+  to the existing HMAC `auth` envelope for the frames per-message authentication
+  covers. HMAC
   remains supported and unchanged.
 - `build_mutual_tls_server_ssl_context(...)` creates a native WSS server context
   that requires client certificates.
