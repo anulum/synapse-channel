@@ -195,7 +195,7 @@ def test_new_bearer_refuses_both_destinations(
 def test_new_bearer_refuses_an_existing_secret_file(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """An existing ``--secret-out`` path is refused and left unchanged."""
+    """An existing ``--secret-out`` path exits 2 with no traceback."""
     config = write_config(tmp_path)
     secret_out = tmp_path / "bearer.secret"
     secret_out.write_text("keep\n", encoding="utf-8")
@@ -212,11 +212,14 @@ def test_new_bearer_refuses_an_existing_secret_file(
                 str(secret_out),
             )
         )
-        != 0
+        == 2
     )
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert f"synapse mcp-gate new-bearer: {secret_out} already exists" in captured.err
+    assert "Traceback" not in captured.err
     assert secret_out.read_bytes() == before
     assert not (tmp_path / "bot.bearer").exists()
-    capsys.readouterr()
 
 
 def test_new_bearer_rotation_leaves_the_old_record_when_the_secret_cannot_be_written(
