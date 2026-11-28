@@ -190,6 +190,58 @@ def test_unknown_receipt_key_is_distinct_from_an_untrusted_log() -> None:
     assert result.verdict is AefVerdictCode.UNKNOWN_KEY
 
 
+_OTHER_LOG_ID = "a" * 64
+
+
+def _two_log_store(*, revoke_first_log_key: bool = False) -> AefTrustStore:
+    """Trust the fixture key only for a second log, and another key for the fixture's log."""
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+    from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+
+    from synapse_channel.core.receipt_signing import receipt_key_id
+
+    other_public = (
+        Ed25519PrivateKey.from_private_bytes(bytes(range(1, 33)))
+        .public_key()
+        .public_bytes(Encoding.Raw, PublicFormat.Raw)
+    )
+    other_key_id = receipt_key_id(other_public)
+    keys = {
+        _KEY_ID: AefTrustedKey(_PUBLIC_KEY),
+        other_key_id: AefTrustedKey(other_public, revoked=revoke_first_log_key),
+    }
+    return AefTrustStore(keys=keys, logs={_LOG_ID: other_key_id, _OTHER_LOG_ID: _KEY_ID})
+
+
+def test_a_receipt_signed_by_another_logs_key_is_refused() -> None:
+    """A trusted key of one log cannot sign a receipt that names another log."""
+    receipt = _receipt("v01-valid-lease-grant")
+
+    result = verify_aef_receipt(receipt, trust_store=_two_log_store(), now_ms=1_783_941_000_000)
+
+    assert result.verdict is AefVerdictCode.UNTRUSTED_LOG
+    assert result.key_id == _KEY_ID
+
+
+def test_revoking_a_logs_key_leaves_no_other_signer_for_it() -> None:
+    """With the named log's own key revoked, another trusted key still cannot vouch for it."""
+    receipt = _receipt("v01-valid-lease-grant")
+    store = _two_log_store(revoke_first_log_key=True)
+
+    result = verify_aef_receipt(receipt, trust_store=store, now_ms=1_783_941_000_000)
+
+    assert result.verdict is AefVerdictCode.UNTRUSTED_LOG
+
+
+def test_the_logs_own_key_still_verifies_its_receipt() -> None:
+    """The binding refuses only foreign keys; the log's own signer stays valid."""
+    receipt = _receipt("v01-valid-lease-grant")
+
+    result = verify_aef_receipt(receipt, trust_store=_trust_store(), now_ms=1_783_941_000_000)
+
+    assert result.verdict is AefVerdictCode.VALID
+
+
 def test_key_time_and_sender_policy_are_checked_before_crypto() -> None:
     receipt = _receipt("v01-valid-lease-grant")
 

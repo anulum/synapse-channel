@@ -246,7 +246,6 @@ names = ["argparse._SubParsersAction"]
 "src/synapse_channel/client/provider_http.py::_merge_anthropic" = 21
 "src/synapse_channel/codex_mcp_package.py::apply_codex_package" = 34
 "src/synapse_channel/core/aef_emission.py::AefReceiptLog._build_receipt" = 28
-"src/synapse_channel/core/aef_verification.py::verify_aef_receipt" = 21
 "src/synapse_channel/core/app_tasks.py::attach" = 17
 "src/synapse_channel/core/attachment_serving.py::AttachmentServingPolicy.load" = 19
 "src/synapse_channel/core/attachment_transport.py::_validate_result" = 24

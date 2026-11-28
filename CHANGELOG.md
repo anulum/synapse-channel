@@ -41,6 +41,14 @@ execution evidence when carrying a release claim forward.
   waits on each of its frames for the replay's remaining budget, so its frames
   are written and reported in order.
 
+- **An AEF receipt verifies only under its own log's key
+  (`core/aef_verification.py`).** Receipt verification checked that the named log
+  was trusted and that the signing key was known, unrevoked and inside its window,
+  but never that the key was the one the trust file binds to that log, as the tree
+  head check already did. With more than one log in a trust file, a trusted key of
+  log B could sign a receipt naming log A and it verified as `VALID`, and revoking
+  A's key did not stop that. Such a receipt is now `UNTRUSTED_LOG`.
+
 ## [0.99.68] - 2026-11-26
 
 Core 0.99.68 closes the first P0 defects of the deep audits and hardens hub operations. Under `--ladder on` a

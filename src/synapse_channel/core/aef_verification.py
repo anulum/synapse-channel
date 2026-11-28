@@ -93,11 +93,12 @@ class AefTrustedKey:
 
 @dataclass(frozen=True, slots=True)
 class AefTrustStore:
-    """Trusted receipt keys and expected STH signer for each AEF log.
+    """Trusted receipt keys and the one signer of each AEF log.
 
     ``logs`` maps each trusted ``log_id`` to the key id authorised to sign its
-    tree heads. Every key id is recomputed from its public key at construction;
-    an asserted alias cannot enter the verifier.
+    receipts and its tree heads; a log id is derived from that key. Every key
+    id is recomputed from its public key at construction; an asserted alias
+    cannot enter the verifier.
     """
 
     keys: Mapping[str, AefTrustedKey]
@@ -222,17 +223,10 @@ def verify_aef_receipt(
     if log_id not in trust_store.logs:
         return _result(AefVerdictCode.UNTRUSTED_LOG, receipt_id, reason="untrusted log")
     key_id = _required_text(envelope, "key_id")
-    key = trust_store.keys.get(key_id)
-    if key is None:
-        return _result(AefVerdictCode.UNKNOWN_KEY, receipt_id, key_id, "unknown key")
-    if key.revoked:
-        return _result(AefVerdictCode.REVOKED_KEY, receipt_id, key_id, "revoked key")
-    if (key.not_before is not None and issued_at < key.not_before) or (
-        key.not_after is not None and issued_at > key.not_after
-    ):
-        return _result(AefVerdictCode.KEY_WINDOW_INVALID, receipt_id, key_id, "key window")
-    if key.senders is not None and actor_id not in key.senders:
-        return _result(AefVerdictCode.SENDER_SCOPE_MISMATCH, receipt_id, key_id, "sender scope")
+    key = _authorised_key(trust_store, log_id, key_id, issued_at, actor_id)
+    if not isinstance(key, AefTrustedKey):
+        verdict, reason = key
+        return _result(verdict, receipt_id, key_id, reason)
     derived_id = receipt_id_for(receipt)
     if derived_id != receipt_id:
         return _result(AefVerdictCode.INVALID_RECEIPT_ID, receipt_id, key_id, "receipt id")
@@ -250,6 +244,35 @@ def verify_aef_receipt(
         if replay is not None:
             return _result(replay, receipt_id, key_id, replay.value.lower())
     return _result(AefVerdictCode.VALID, receipt_id, key_id, "verified")
+
+
+def _authorised_key(
+    trust_store: AefTrustStore,
+    log_id: str,
+    key_id: str,
+    issued_at: int,
+    actor_id: str,
+) -> AefTrustedKey | tuple[AefVerdictCode, str]:
+    """Return the log's own signing key, or the key-policy refusal in published order.
+
+    A known key that is not the one the trust store binds to ``log_id`` is
+    ``UNTRUSTED_LOG``: one log's key never vouches for another log, as for
+    tree heads in :func:`verified_sth`.
+    """
+    key = trust_store.keys.get(key_id)
+    if key is None:
+        return AefVerdictCode.UNKNOWN_KEY, "unknown key"
+    if key_id != trust_store.logs[log_id]:
+        return AefVerdictCode.UNTRUSTED_LOG, "key is not the log's signer"
+    if key.revoked:
+        return AefVerdictCode.REVOKED_KEY, "revoked key"
+    if (key.not_before is not None and issued_at < key.not_before) or (
+        key.not_after is not None and issued_at > key.not_after
+    ):
+        return AefVerdictCode.KEY_WINDOW_INVALID, "key window"
+    if key.senders is not None and actor_id not in key.senders:
+        return AefVerdictCode.SENDER_SCOPE_MISMATCH, "sender scope"
+    return key
 
 
 def verified_sth(

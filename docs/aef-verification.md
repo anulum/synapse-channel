@@ -53,6 +53,12 @@ public key, and every log must name a listed key. Unknown or repeated fields
 and wrongly typed values are refused. To revoke a key, set `"revoked": true`.
 Its receipts then verify as `REVOKED_KEY`.
 
+Each log has one signer: the key its entry in `logs` names, which signs both its
+receipts and its tree heads. A receipt that names a trusted log but is signed by
+another trusted key verifies as `UNTRUSTED_LOG`, so one log's key can never
+vouch for another log, and revoking a log's key leaves nothing else that signs
+for it.
+
 ## 2. The operator exports the receipts
 
 ```bash
