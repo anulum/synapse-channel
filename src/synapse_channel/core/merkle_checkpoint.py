@@ -38,6 +38,7 @@ keeping the store outside the log is meant to close.
 from __future__ import annotations
 
 import hashlib
+import logging
 import sqlite3
 import time
 from dataclasses import dataclass
@@ -52,11 +53,14 @@ from synapse_channel.core.persistence_reader import ReadableEventLog
 __all__ = [
     "DEFAULT_CHECKPOINT_INTERVAL",
     "AntiRollbackError",
+    "CheckpointAnchorBlockedError",
     "LiveCheckpoint",
     "MerkleCheckpoint",
     "MerkleCheckpointStore",
     "checkpoint_path_for",
 ]
+
+_LOGGER = logging.getLogger(__name__)
 
 DEFAULT_CHECKPOINT_INTERVAL = 60.0
 """Seconds between live anchors of a serving hub: the declared unanchored window.
@@ -73,6 +77,12 @@ class AntiRollbackError(SynapseError):
     """The durable log failed verification against its persisted checkpoint."""
 
     code = "anti_rollback"
+
+
+class CheckpointAnchorBlockedError(SynapseError, RuntimeError):
+    """Offline checkpoint anchoring could not flush the event-store WAL."""
+
+    code = "checkpoint_anchor_blocked"
 
 
 @dataclass(frozen=True)
@@ -136,6 +146,7 @@ class MerkleCheckpointStore:
         self.path = Path(path)
         self.clock = clock
         self._conn = sqlite3.connect(str(self.path))
+        self._conn.execute("PRAGMA synchronous=FULL")
         self._conn.execute(
             "CREATE TABLE IF NOT EXISTS checkpoints ("
             "seq INTEGER PRIMARY KEY,"
@@ -190,12 +201,23 @@ class MerkleCheckpointStore:
         )
 
     def anchor(self, store: EventStore) -> MerkleCheckpoint:
-        """Append a checkpoint attesting the log's current tip.
+        """Flush ``store`` to durable main-DB storage and append a checkpoint.
+
+        Intended for offline or single-writer callers. Raises
+        :class:`CheckpointAnchorBlockedError` (never :class:`AntiRollbackError`)
+        if a concurrent reader prevents SQLite from checkpointing all WAL
+        frames, and bounds the Merkle fold strictly to the synced tip.
 
         Idempotent: a restart whose log did not advance returns the existing
         latest checkpoint rather than chaining a duplicate link.
         """
-        return self.append(store.max_seq(), _root_through(store, None))
+        durable_tip = store.sync_durable_tip(wait=True)
+        if durable_tip is None:
+            raise CheckpointAnchorBlockedError(
+                "cannot anchor checkpoint: event store WAL checkpoint was blocked "
+                "by a concurrent reader"
+            )
+        return self.append(durable_tip, _root_through(store, durable_tip))
 
     def verify(self, store: ReadableEventLog) -> None:
         """Verify the event store against the latest checkpoint, fail-closed.
@@ -249,9 +271,37 @@ class LiveCheckpoint:
         self._through = 0
         self.anchor()
 
-    def anchor(self) -> MerkleCheckpoint:
-        """Fold events written since the last anchor and append a checkpoint if any."""
-        for event in self._log.iter_events(after_seq=self._through, apply_row_quarantine=False):
+    def anchor(self, *, wait: bool = True) -> MerkleCheckpoint | None:
+        """Flush committed WAL frames and fold strictly through the durable tip.
+
+        Parameters
+        ----------
+        wait : bool, optional
+            When ``True`` (default), wait up to ``busy_timeout`` for brief
+            readers via ``PRAGMA wal_checkpoint(FULL)``. When ``False``, run a
+            non-blocking ``PASSIVE`` checkpoint and defer cleanly if a reader
+            pins an older WAL snapshot.
+        """
+        latest = self.store.latest()
+        if (
+            latest is not None
+            and self._log.max_seq() <= self._through
+            and latest.seq >= self._through
+        ):
+            return latest
+        durable_tip = self._log.sync_durable_tip(wait=wait)
+        if durable_tip is None:
+            _LOGGER.warning(
+                "checkpoint anchor deferred: event store WAL checkpoint was blocked "
+                "by a concurrent reader; keeping durable checkpoint at seq %s",
+                None if latest is None else latest.seq,
+            )
+            return latest
+        for event in self._log.iter_events(
+            after_seq=self._through,
+            through_seq=durable_tip,
+            apply_row_quarantine=False,
+        ):
             self._running.add(event)
             self._through = event.seq
         return self.store.append(self._through, self._running.root_hex())

@@ -102,11 +102,13 @@ class HubCheckpoint:
     async def anchor_loop(self, live: LiveCheckpoint) -> None:
         """Anchor the live log every checkpoint interval seconds while serving.
 
-        The loop is cancelled before :meth:`close` releases ``live``.
+        Periodic ticks use non-blocking passive WAL checkpoints so an external
+        read-only snapshot never stalls the serving loop; clean shutdown uses
+        a blocking full checkpoint in :meth:`close`.
         """
         while True:
             await asyncio.sleep(self._interval)
-            live.anchor()
+            live.anchor(wait=False)
 
     def close(self) -> None:
         """Anchor the final state and release the checkpoint store (clean shutdown)."""
@@ -115,7 +117,7 @@ class HubCheckpoint:
             return
         self._live = None
         try:
-            live.anchor()
+            live.anchor(wait=True)
         finally:
             live.close()
 

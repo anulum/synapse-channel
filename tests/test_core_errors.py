@@ -331,6 +331,11 @@ FROZEN_ERROR_CODES: dict[str, tuple[str, str, type[BaseException]]] = {
         ValueError,
     ),
     "AntiRollbackError": ("synapse_channel.core.merkle_checkpoint", "anti_rollback", Exception),
+    "CheckpointAnchorBlockedError": (
+        "synapse_channel.core.merkle_checkpoint",
+        "checkpoint_anchor_blocked",
+        RuntimeError,
+    ),
     "ChildSetupError": ("synapse_channel.seat_hold", "seat_child_setup", RuntimeError),
     "CollectError": ("synapse_channel.session_ledger_collect", "ledger_collect", Exception),
     "HubGraceError": ("synapse_channel.restore_grace", "restore_hub_grace", Exception),

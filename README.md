@@ -1949,10 +1949,10 @@ an installed protected runtime or revocation fencing.
 | Package version | 0.99.68 |
 | Public API exports | 70 |
 | Package modules | 1130 |
-| Classes | 1638 |
+| Classes | 1639 |
 | Wire message types | 135 |
 | CLI subcommands | 333 |
-| Test functions | 16089 |
+| Test functions | 16097 |
 | Benchmark harnesses | 17 |
 | Documentation pages | 101 |
 | GitHub Actions workflows | 29 |

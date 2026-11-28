@@ -90,6 +90,56 @@ class EventMaintenance:
             self.storage.connection.commit()
             self.storage.connection.execute("VACUUM")
 
+    def sync_durable_tip(self, *, path: str, wait: bool = True) -> int | None:
+        """Flush committed WAL frames to the main database file and return durable ``max_seq``.
+
+        Serialised under ``self.storage.lock`` so no append on this store can
+        interleave between reading the committed tip and running the WAL
+        checkpoint. Raises connection durability to ``FULL`` for the checkpoint
+        and restores ``NORMAL`` afterward.
+
+        Parameters
+        ----------
+        path : str
+            Database path owned by the store; ``":memory:"`` has no WAL to sync.
+        wait : bool, optional
+            When ``True`` (default), run ``PRAGMA wal_checkpoint(FULL)`` which
+            waits up to ``busy_timeout`` for brief readers. When ``False``, run
+            non-blocking ``PRAGMA wal_checkpoint(PASSIVE)`` for periodic loops.
+
+        Returns
+        -------
+        int or None
+            Highest committed event sequence durably present in the main
+            database file, or ``None`` if an active reader prevented all WAL
+            frames from being checkpointed.
+        """
+        with self.storage.lock:
+            tip_seq = _max_event_seq(self.storage.connection)
+            if path.startswith(":memory:"):
+                return tip_seq
+            self.storage.connection.commit()
+            checkpoint_sql = (
+                "PRAGMA wal_checkpoint(FULL)" if wait else "PRAGMA wal_checkpoint(PASSIVE)"
+            )
+            self.storage.connection.execute("PRAGMA synchronous=FULL")
+            try:
+                row = self.storage.connection.execute(checkpoint_sql).fetchone()
+            finally:
+                self.storage.restore_normal(committed=True)
+            if row is None:
+                return None
+            busy, log, checkpointed = int(row[0]), int(row[1]), int(row[2])
+            if busy != 0 or (log >= 0 and checkpointed < log):
+                return None
+            return tip_seq
+
+
+def _max_event_seq(connection: Any) -> int:
+    """Return the highest committed event sequence on ``connection``, or ``0``."""
+    row = connection.execute("SELECT COALESCE(MAX(seq), 0) FROM events").fetchone()
+    return 0 if row is None or row[0] is None else int(row[0])
+
 
 def _removed_sequences(connection: Any, seqs: list[int], sql: str) -> list[int]:
     """Return the sequence numbers ``sql`` actually removed."""

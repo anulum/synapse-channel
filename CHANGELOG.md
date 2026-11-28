@@ -116,6 +116,28 @@ execution evidence when carrying a release claim forward.
   maps every family companion role back to `<db>` so confined restore locks the owning store even
   when a manifest contains only companion entries.
 
+- **Flush event-store WAL frames to durable storage before anchoring Merkle
+  checkpoints (`core/persistence_event_maintenance.py`, `core/persistence.py`,
+  `core/merkle_checkpoint.py`, `core/hub_checkpoint.py`).** Ordinary event
+  appends run under `PRAGMA synchronous=NORMAL` while the external checkpoint
+  store commits at `synchronous=FULL`, so power loss could discard unsynced WAL
+  frames while keeping a newer checkpoint and refusing the next boot with
+  `AntiRollbackError`.
+  - `EventStore.sync_durable_tip(wait=...)` serialises under the store lock,
+    raises `synchronous=FULL` across `PRAGMA wal_checkpoint(FULL|PASSIVE)`, and
+    returns the synced `max_seq` only when `busy == 0` and all WAL frames are
+    checkpointed into the main database file (`log < 0 or checkpointed >= log`).
+  - `LiveCheckpoint.anchor(wait=...)` skips syncing when idle, defers cleanly
+    without folding when a concurrent reader blocks a WAL checkpoint, and folds
+    strictly through `through_seq=durable_tip`. Periodic `HubCheckpoint.anchor_loop`
+    ticks pass `wait=False` (`PASSIVE`) so external readers never stall serving,
+    while startup and clean shutdown pass `wait=True` (`FULL`).
+  - Offline `MerkleCheckpointStore.anchor(store)` flushes and bounds the fold
+    to `durable_tip`, raising a distinct `CheckpointAnchorBlockedError`
+    (`code = "checkpoint_anchor_blocked"`) when blocked so `AntiRollbackError`
+    remains exclusive to startup/CLI truncation and rewrite detection.
+  - `MerkleCheckpointStore.__init__` explicitly enforces `PRAGMA synchronous=FULL`.
+
 ### Documentation
 
 - **An AEF trust key ends at an inclusive `not_after` (`docs/aef-verification.md`).**

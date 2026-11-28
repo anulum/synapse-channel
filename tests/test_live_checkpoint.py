@@ -172,6 +172,7 @@ def test_an_incremental_anchor_matches_a_full_recompute(tmp_path: Path) -> None:
         live.anchor()
     unchanged = live.anchor()
     live.close()
+    assert unchanged is not None
     fresh = MerkleCheckpointStore(tmp_path / "fresh.checkpoint.db")
     try:
         assert fresh.anchor(store).root == unchanged.root

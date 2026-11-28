@@ -618,6 +618,11 @@ class EventStore:
         """Reclaim free pages left by deletes, shrinking the database file on disk."""
         return self._families.maintenance.vacuum()
 
+    @inherit_documentation(EventMaintenance.sync_durable_tip)
+    def sync_durable_tip(self, *, wait: bool = True) -> int | None:
+        """Flush committed WAL frames into the main DB and return durable ``max_seq``."""
+        return self._families.maintenance.sync_durable_tip(path=self.path, wait=wait)
+
     def close(self) -> None:
         """Close the underlying database connection."""
         with self._lock:
