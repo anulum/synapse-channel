@@ -221,6 +221,12 @@ async def test_a_key_that_expires_while_the_hub_serves_is_refused_and_journaled_
 async def test_a_captured_frame_stays_refused_after_its_key_is_removed_and_restored(
     tmp_path: Path,
 ) -> None:
+    """The captured frame stays inside the acceptance window for the whole run.
+
+    The default window is ten seconds. Four key-set waits can cross it, and the
+    last refusal then comes back expired instead of replayed. This hub accepts
+    timestamps for 120 seconds, so the fourth verdict stays replayed.
+    """
     write_secret(tmp_path, "key-a", "secret-a")
     key_set = tmp_path / "keys.json"
     write_key_set(key_set, key_entry("key-a", ["P/a"]))
@@ -240,7 +246,10 @@ async def test_a_captured_frame_stays_refused_after_its_key_is_removed_and_resto
         nonce="captured-nonce",
         sequence=1,
     )
-    with isolated_hub(tmp_path, extra_args=_hub_args(key_set)) as hub:
+    with isolated_hub(
+        tmp_path,
+        extra_args=[*_hub_args(key_set), "--message-auth-window-seconds", "120"],
+    ) as hub:
         recorder = Recorder()
         agent = SynapseAgent("P/a", recorder, uri=hub.uri, verbose=False, machine_identity=False)
         connection = asyncio.create_task(agent.connect())
