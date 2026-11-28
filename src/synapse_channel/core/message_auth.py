@@ -13,6 +13,7 @@ import base64
 import copy
 import hmac
 import json
+import math
 import time
 from collections import OrderedDict
 from collections.abc import Mapping
@@ -264,6 +265,25 @@ class EventSignatureTrustBundle:
     replay_cache: MessageReplayCache
 
 
+def _timestamp_is_fresh(
+    timestamp: float,
+    now: float,
+    *,
+    window_seconds: float,
+    future_skew_seconds: float,
+) -> bool:
+    """Return whether ``timestamp`` is finite and inside the replay window.
+
+    ``NaN`` compares false with both bounds, so a bare range test would admit
+    it and eviction would keep it. Infinity is outside every finite window.
+    """
+    if not math.isfinite(timestamp) or not math.isfinite(now):
+        return False
+    if timestamp < now - window_seconds or timestamp > now + future_skew_seconds:
+        return False
+    return True
+
+
 class MessageReplayCache:
     """Bounded replay cache for authenticated frame nonces.
 
@@ -375,35 +395,22 @@ class MessageReplayCache:
         Returns
         -------
         VerificationResult or None
-            ``None`` when admitted; otherwise ``replayed`` or
+            ``None`` when admitted; otherwise ``expired``, ``replayed`` or
             ``sequence_mismatch``.
         """
         now_float = float(now)
         auth_ts = float(timestamp)
         sequence_int = int(sequence)
+        if not _timestamp_is_fresh(
+            auth_ts,
+            now_float,
+            window_seconds=self.window_seconds,
+            future_skew_seconds=self.future_skew_seconds,
+        ):
+            return VerificationResult.EXPIRED
         if self.durable is not None:
-            try:
-                durable_result = self.durable.admit(
-                    key_id=key_id,
-                    sender=sender,
-                    nonce=nonce,
-                    sequence=sequence_int,
-                    timestamp=auth_ts,
-                    now=now_float,
-                    mode=self.sequence_floor_mode,
-                )
-            except Exception:  # driver faults must fail closed
-                # Fail closed: SQLCipher and third-party DB-API drivers do not
-                # necessarily inherit sqlite3.Error. No durable-path fault may
-                # admit an authenticated frame.
-                return VerificationResult.REPLAYED
-            if durable_result is DurableAdmitResult.REPLAYED:
-                return VerificationResult.REPLAYED
-            if durable_result is DurableAdmitResult.SEQUENCE_MISMATCH:
-                return VerificationResult.SEQUENCE_MISMATCH
-            if durable_result is DurableAdmitResult.CAPACITY:
-                return VerificationResult.REPLAYED
-            self._record_memory(
+            return self._admit_durable(
+                self.durable,
                 key_id,
                 sender,
                 nonce,
@@ -411,7 +418,6 @@ class MessageReplayCache:
                 auth_ts,
                 now_float,
             )
-            return None
 
         self._evict(now_float)
         floor_key = (key_id, sender)
@@ -432,6 +438,43 @@ class MessageReplayCache:
             auth_ts,
             now_float,
         )
+        return None
+
+    def _admit_durable(
+        self,
+        durable: DurableMessageAuthReplayStore,
+        key_id: str,
+        sender: str,
+        nonce: str,
+        sequence: int,
+        timestamp: float,
+        now: float,
+    ) -> VerificationResult | None:
+        """Decide the admission in the durable ledger, then mirror it.
+
+        A driver fault fails closed. SQLCipher and third-party DB-API drivers
+        do not necessarily inherit ``sqlite3.Error``, so no durable-path fault
+        may admit an authenticated frame.
+        """
+        try:
+            durable_result = durable.admit(
+                key_id=key_id,
+                sender=sender,
+                nonce=nonce,
+                sequence=sequence,
+                timestamp=timestamp,
+                now=now,
+                mode=self.sequence_floor_mode,
+            )
+        except Exception:  # driver faults must fail closed
+            return VerificationResult.REPLAYED
+        if durable_result is DurableAdmitResult.REPLAYED:
+            return VerificationResult.REPLAYED
+        if durable_result is DurableAdmitResult.SEQUENCE_MISMATCH:
+            return VerificationResult.SEQUENCE_MISMATCH
+        if durable_result is DurableAdmitResult.CAPACITY:
+            return VerificationResult.REPLAYED
+        self._record_memory(key_id, sender, nonce, sequence, timestamp, now)
         return None
 
     def _record_memory(
@@ -470,7 +513,7 @@ class MessageReplayCache:
         expired = [
             cache_key
             for cache_key, (_, _, _, timestamp) in self._entries.items()
-            if timestamp < cutoff
+            if not math.isfinite(timestamp) or timestamp < cutoff
         ]
         for cache_key in expired:
             self._entries.pop(cache_key, None)
@@ -708,6 +751,23 @@ def _sign_event_frame_profile(
     return signed
 
 
+def _event_admission_result(
+    admission: VerificationResult | None,
+) -> SignedEventVerificationResult:
+    """Map a replay admission onto the signed-event result.
+
+    An expired admission stays expired. A sequence mismatch keeps its own
+    result, and every other refusal is a replay.
+    """
+    if admission is VerificationResult.SEQUENCE_MISMATCH:
+        return SignedEventVerificationResult.SEQUENCE_MISMATCH
+    if admission is VerificationResult.EXPIRED:
+        return SignedEventVerificationResult.EXPIRED
+    if admission is not None:
+        return SignedEventVerificationResult.REPLAYED
+    return SignedEventVerificationResult.VALID
+
+
 def verify_event_signature(
     frame: Mapping[str, Any],
     *,
@@ -780,9 +840,11 @@ def verify_event_signature(
         return SignedEventVerificationResult.BAD_SIGNATURE
     if isinstance(sequence_raw, bool) or not isinstance(sequence_raw, int) or sequence_raw < 1:
         return SignedEventVerificationResult.SEQUENCE_MISMATCH
-    if (
-        signed_at < now_float - trust_bundle.replay_cache.window_seconds
-        or signed_at > now_float + trust_bundle.replay_cache.future_skew_seconds
+    if not _timestamp_is_fresh(
+        signed_at,
+        now_float,
+        window_seconds=trust_bundle.replay_cache.window_seconds,
+        future_skew_seconds=trust_bundle.replay_cache.future_skew_seconds,
     ):
         return SignedEventVerificationResult.EXPIRED
     nonce = str(signature.get("nonce") or "")
@@ -804,11 +866,7 @@ def verify_event_signature(
         timestamp=signed_at,
         now=now_float,
     )
-    if admission is VerificationResult.SEQUENCE_MISMATCH:
-        return SignedEventVerificationResult.SEQUENCE_MISMATCH
-    if admission is not None:
-        return SignedEventVerificationResult.REPLAYED
-    return SignedEventVerificationResult.VALID
+    return _event_admission_result(admission)
 
 
 def _usable_key(
@@ -878,9 +936,11 @@ def verify_frame(
         return VerificationResult.BAD_AUTHENTICATION
     if isinstance(sequence_raw, bool) or not isinstance(sequence_raw, int) or sequence_raw < 1:
         return VerificationResult.SEQUENCE_MISMATCH
-    if (
-        timestamp < now_float - replay_cache.window_seconds
-        or timestamp > now_float + replay_cache.future_skew_seconds
+    if not _timestamp_is_fresh(
+        timestamp,
+        now_float,
+        window_seconds=replay_cache.window_seconds,
+        future_skew_seconds=replay_cache.future_skew_seconds,
     ):
         return VerificationResult.EXPIRED
     nonce = str(auth.get("nonce") or "")

@@ -280,7 +280,7 @@ def test_verify_frame_reports_missing_revoked_and_malformed_authentication() -> 
 def test_replay_cache_evicts_by_window_and_rejects_capacity_pressure() -> None:
     cache = MessageReplayCache(window_seconds=10.0, max_entries=2)
 
-    assert cache.remember("main", "A", "old", 1, timestamp=89.0, now=100.0) is True
+    assert cache.remember("main", "A", "old", 1, timestamp=89.0, now=100.0) is False
     assert cache.remember("main", "A", "n1", 2, timestamp=99.0, now=100.0) is True
     assert cache.remember("main", "A", "n2", 3, timestamp=100.0, now=100.0) is True
     assert cache.remember("main", "A", "n1", 2, timestamp=99.0, now=100.0) is False

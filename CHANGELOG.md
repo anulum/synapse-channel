@@ -18,6 +18,17 @@ execution evidence when carrying a release claim forward.
 
 ## [Unreleased]
 
+### Security
+
+- **A replay timestamp must be finite and inside the window before it is stored
+  (`core/message_auth.py`).** `float("NaN")` passed both freshness comparisons, and
+  eviction keeps a NaN because it is not less than the cutoff, so those entries filled
+  the cache and a later honest frame was reported as a replay. Non-finite and
+  out-of-window times are refused by the frame check, the event-signature check and the
+  cache itself, and a non-finite entry already stored is dropped on the next eviction.
+  Registration proofs keep their shared replay cache, so a captured registration cannot
+  be replayed from another socket inside the window.
+
 ## [0.99.68] - 2026-11-26
 
 Core 0.99.68 closes the first P0 defects of the deep audits and hardens hub operations. Under `--ladder on` a
