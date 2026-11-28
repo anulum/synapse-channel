@@ -138,6 +138,20 @@ execution evidence when carrying a release claim forward.
     remains exclusive to startup/CLI truncation and rewrite detection.
   - `MerkleCheckpointStore.__init__` explicitly enforces `PRAGMA synchronous=FULL`.
 
+- **Pinned trust-on-first-use registrations use per-subject replay caches isolated from unpinned first-use
+  floods (`core/hub_identity_gate.py`).** Previously every trust-on-first-use registration shared one
+  4,096-entry replay cache, so a sustained flood of valid first-use proofs for other names inside the
+  10-second freshness window could fill the shared cache and refuse honest registrations of already-pinned
+  identities until the window cleared.
+  - Each pinned subject (including its release sidecar) now checks replay against its own bounded
+    per-subject cache (`DEFAULT_PINNED_IDENTITY_REPLAY_CAPACITY = 512`), completely isolated from unpinned
+    first-use traffic while preserving headroom for legitimate `4009` name-conflict retry loops inside the
+    10-second freshness window.
+  - When a first-use proof pins a name, its nonce is carried into that subject's replay cache so replaying
+    the pinning frame from another socket inside the freshness window remains refused as `replayed`.
+  - Expired per-subject caches are pruned losslessly once their newest recorded nonce ages past the
+    freshness window.
+
 ### Documentation
 
 - **An AEF trust key ends at an inclusive `not_after` (`docs/aef-verification.md`).**

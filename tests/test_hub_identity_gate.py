@@ -8,15 +8,23 @@
 
 from __future__ import annotations
 
+import base64
 from typing import Any
 
+import pytest
+from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
+from replay_time import SimulatedTime
 from synapse_channel.core.hub_identity_gate import (
+    DEFAULT_PINNED_IDENTITY_REPLAY_CAPACITY,
     IDENTITY_BINDING_CLOSE_CODE,
     HubIdentityGate,
 )
+from synapse_channel.core.identity_binding import DEFAULT_IDENTITY_REPLAY_CAPACITY
+from synapse_channel.core.identity_pins import IdentityPinStore
 from synapse_channel.core.message_auth import (
+    DEFAULT_MESSAGE_AUTH_WINDOW_SECONDS,
     EventSignatureKey,
     EventSignatureTrustBundle,
     MessageReplayCache,
@@ -121,3 +129,227 @@ async def test_wrong_identity_is_refused() -> None:
 
     assert await gate.verify_identity("SYNAPSE-CHANNEL/evil", frame, ws) is False
     assert sent and sent[0]["verification_result"] == "sender_mismatch"
+
+
+def _public_key_b64(private_key: Ed25519PrivateKey) -> str:
+    raw = private_key.public_key().public_bytes(
+        encoding=serialization.Encoding.Raw,
+        format=serialization.PublicFormat.Raw,
+    )
+    return base64.b64encode(raw).decode("ascii")
+
+
+def _tofu_registration(
+    private_key: Ed25519PrivateKey,
+    *,
+    sender: str,
+    key_id: str,
+    nonce: str,
+    signed_at: float = _NOW,
+    include_public_key: bool = True,
+) -> dict[str, Any]:
+    frame: dict[str, Any] = {
+        "sender": sender,
+        "type": "heartbeat",
+        "target": "System",
+        "payload": "online",
+    }
+    if include_public_key:
+        frame["identity_public_key"] = _public_key_b64(private_key)
+    return sign_event_frame(
+        frame,
+        key_id=key_id,
+        private_key=private_key,
+        nonce=nonce,
+        sequence=1,
+        signed_at=signed_at,
+    )
+
+
+async def test_first_use_flood_does_not_lock_out_pinned_identity_or_sidecar() -> None:
+    """Filling the shared first-use replay cache must not block pinned registrations."""
+    alice_key = Ed25519PrivateKey.generate()
+    flood_key = Ed25519PrivateKey.generate()
+    pins = IdentityPinStore()
+    pins.pin("PROJ/alice", key_id="k-alice", public_key=_public_key_b64(alice_key), now=_NOW)
+    gate, sent = _gate(require_identity_binding=False, pin_store=pins)
+
+    # Exhaust the shared first-use replay cache with distinct valid unpinned registrations.
+    for index in range(DEFAULT_IDENTITY_REPLAY_CAPACITY):
+        flood_sender = f"PROJ/flood-{index}"
+        flood_frame = _tofu_registration(
+            flood_key, sender=flood_sender, key_id="k-flood", nonce=f"flood-{index}"
+        )
+        assert await gate.verify_identity(flood_sender, flood_frame, _FakeWebSocket()) is True
+
+    # Confirm the shared first-use cache itself is now saturated.
+    overflow_ws = _FakeWebSocket()
+    overflow_frame = _tofu_registration(
+        flood_key, sender="PROJ/flood-overflow", key_id="k-flood", nonce="flood-overflow"
+    )
+    assert await gate.verify_identity("PROJ/flood-overflow", overflow_frame, overflow_ws) is False
+    assert sent[-1]["verification_result"] == "replayed"
+
+    # An honest pinned identity and its release sidecar still register cleanly.
+    alice_frame = _tofu_registration(
+        alice_key, sender="PROJ/alice", key_id="k-alice", nonce="alice-1", include_public_key=False
+    )
+    assert await gate.verify_identity("PROJ/alice", alice_frame, _FakeWebSocket()) is True
+
+    # Replaying that pinned registration from a second socket is still refused.
+    replay_ws = _FakeWebSocket()
+    assert await gate.verify_identity("PROJ/alice", alice_frame, replay_ws) is False
+    assert replay_ws.closed == (IDENTITY_BINDING_CLOSE_CODE, "identity pin mismatch")
+    assert sent[-1]["verification_result"] == "replayed"
+
+    sidecar_frame = _tofu_registration(
+        alice_key,
+        sender="PROJ/alice-release",
+        key_id="k-alice",
+        nonce="alice-rel-1",
+        include_public_key=False,
+    )
+    assert await gate.verify_identity("PROJ/alice-release", sidecar_frame, _FakeWebSocket()) is True
+    sidecar_replay_ws = _FakeWebSocket()
+    assert (
+        await gate.verify_identity("PROJ/alice-release", sidecar_frame, sidecar_replay_ws) is False
+    )
+    assert sent[-1]["verification_result"] == "replayed"
+
+
+async def test_first_use_proof_replayed_after_pinning_is_refused() -> None:
+    """Replaying the first-use registration frame after it pins a name fails as replayed."""
+    bob_key = Ed25519PrivateKey.generate()
+    pins = IdentityPinStore()
+    gate, sent = _gate(require_identity_binding=False, pin_store=pins)
+
+    first_frame = _tofu_registration(bob_key, sender="PROJ/bob", key_id="k-bob", nonce="bob-first")
+    assert await gate.verify_identity("PROJ/bob", first_frame, _FakeWebSocket()) is True
+    assert pins.pinned("PROJ/bob") is not None
+
+    replay_ws = _FakeWebSocket()
+    assert await gate.verify_identity("PROJ/bob", first_frame, replay_ws) is False
+    assert replay_ws.closed == (IDENTITY_BINDING_CLOSE_CODE, "identity pin mismatch")
+    assert sent[-1]["verification_result"] == "replayed"
+
+
+async def test_pinned_identity_absorbs_retry_burst_and_enforces_subject_cap(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Sustained legitimate retry bursts stay admitted while replay and cap still hold."""
+    clock = SimulatedTime(monkeypatch, _NOW)
+    now = [_NOW]
+    carol_key = Ed25519PrivateKey.generate()
+    pins = IdentityPinStore()
+    pins.pin("PROJ/carol", key_id="k-carol", public_key=_public_key_b64(carol_key), now=now[0])
+    gate, sent = _gate(require_identity_binding=False, pin_store=pins, clock=lambda: now[0])
+
+    # Exceed a full 10-second 50 ms owner-registration retry storm (200 attempts)
+    # and verify the per-subject cache admits up to its full capacity without
+    # false replay refusals, while rejecting a replay of an admitted frame.
+    assert DEFAULT_PINNED_IDENTITY_REPLAY_CAPACITY >= 256
+    first_frame: dict[str, Any] | None = None
+    for index in range(DEFAULT_PINNED_IDENTITY_REPLAY_CAPACITY):
+        frame = _tofu_registration(
+            carol_key,
+            sender="PROJ/carol",
+            key_id="k-carol",
+            nonce=f"carol-{index}",
+            signed_at=now[0],
+            include_public_key=False,
+        )
+        if first_frame is None:
+            first_frame = frame
+        assert await gate.verify_identity("PROJ/carol", frame, _FakeWebSocket()) is True
+
+    assert first_frame is not None
+    replay_ws = _FakeWebSocket()
+    assert await gate.verify_identity("PROJ/carol", first_frame, replay_ws) is False
+    assert sent[-1]["verification_result"] == "replayed"
+
+    # One frame beyond the per-subject capacity inside the same freshness window is refused.
+    overflow_frame = _tofu_registration(
+        carol_key,
+        sender="PROJ/carol",
+        key_id="k-carol",
+        nonce="carol-overflow",
+        signed_at=now[0],
+        include_public_key=False,
+    )
+    overflow_ws = _FakeWebSocket()
+    assert await gate.verify_identity("PROJ/carol", overflow_frame, overflow_ws) is False
+    assert overflow_ws.closed == (IDENTITY_BINDING_CLOSE_CODE, "identity pin mismatch")
+    assert sent[-1]["verification_result"] == "replayed"
+
+    # Once the freshness window advances, expired entries evict and carol registers cleanly.
+    now[0] = clock.at(_NOW + DEFAULT_MESSAGE_AUTH_WINDOW_SECONDS + 1.0)
+    after_window = _tofu_registration(
+        carol_key,
+        sender="PROJ/carol",
+        key_id="k-carol",
+        nonce="carol-after-window",
+        signed_at=now[0],
+        include_public_key=False,
+    )
+    assert await gate.verify_identity("PROJ/carol", after_window, _FakeWebSocket()) is True
+
+
+async def test_expired_pinned_replay_caches_are_pruned_without_dropping_live_nonces() -> None:
+    """Pruning drops aged subject caches while keeping replay protection for live pinned nonces."""
+    now = [_NOW]
+    alice_key = Ed25519PrivateKey.generate()
+    flood_key = Ed25519PrivateKey.generate()
+    pins = IdentityPinStore()
+    pins.pin("PROJ/alice", key_id="k-alice", public_key=_public_key_b64(alice_key), now=now[0])
+    gate, sent = _gate(require_identity_binding=False, pin_store=pins, clock=lambda: now[0])
+
+    # Register alice once at t=1000.0 (initial watermark 1010.0) and fill >4096 flood subjects.
+    first_alice = _tofu_registration(
+        alice_key,
+        sender="PROJ/alice",
+        key_id="k-alice",
+        nonce="alice-t1000",
+        signed_at=now[0],
+        include_public_key=False,
+    )
+    assert await gate.verify_identity("PROJ/alice", first_alice, _FakeWebSocket()) is True
+    for index in range(DEFAULT_IDENTITY_REPLAY_CAPACITY):
+        flood_sender = f"PROJ/prune-{index}"
+        flood_frame = _tofu_registration(
+            flood_key,
+            sender=flood_sender,
+            key_id="k-flood",
+            nonce=f"prune-{index}",
+            signed_at=now[0],
+        )
+        assert await gate.verify_identity(flood_sender, flood_frame, _FakeWebSocket()) is True
+    assert len(gate._pinned_replay) == DEFAULT_IDENTITY_REPLAY_CAPACITY + 1
+
+    # At t=1008 alice re-registers (watermark moves to 1018; flood entries expire at 1010).
+    now[0] = _NOW + 8.0
+    second_alice = _tofu_registration(
+        alice_key,
+        sender="PROJ/alice",
+        key_id="k-alice",
+        nonce="alice-t1008",
+        signed_at=now[0],
+        include_public_key=False,
+    )
+    assert await gate.verify_identity("PROJ/alice", second_alice, _FakeWebSocket()) is True
+
+    # At t=1012.0 the flood entries have aged out, while alice's t=1008.0 nonce is still live.
+    now[0] = _NOW + 12.0
+    third_alice = _tofu_registration(
+        alice_key,
+        sender="PROJ/alice",
+        key_id="k-alice",
+        nonce="alice-t1012",
+        signed_at=now[0],
+        include_public_key=False,
+    )
+    assert await gate.verify_identity("PROJ/alice", third_alice, _FakeWebSocket()) is True
+    assert list(gate._pinned_replay) == ["PROJ/alice"]
+
+    replay_ws = _FakeWebSocket()
+    assert await gate.verify_identity("PROJ/alice", second_alice, replay_ws) is False
+    assert sent[-1]["verification_result"] == "replayed"

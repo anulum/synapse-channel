@@ -70,6 +70,15 @@ IDENTITY_BINDING_CLOSE_CODE = 4013
 IDENTITY_PROOF_REQUIRED = "identity_proof_required"
 """Refusal for an unpinned registration without a proof when the hub requires one."""
 
+DEFAULT_PINNED_IDENTITY_REPLAY_CAPACITY = 512
+"""Per-subject replay-cache capacity for registrations of pinned identities.
+
+A legitimate owner retrying a name conflict (4009) every 50 ms can submit up to
+200 signed registrations inside one 10-second freshness window; 512 keeps honest
+reconnect and retry bursts well below capacity while isolating pinned subjects
+from unpinned first-use floods and keeping per-subject replay state bounded.
+"""
+
 _ED25519_RAW_PUBLIC_KEY_BYTES = 32
 
 
@@ -150,6 +159,7 @@ class HubIdentityGate:
             window_seconds=DEFAULT_MESSAGE_AUTH_WINDOW_SECONDS,
             max_entries=DEFAULT_IDENTITY_REPLAY_CAPACITY,
         )
+        self._pinned_replay: dict[str, tuple[MessageReplayCache, float]] = {}
         self._crypto_warning_logged = False
 
     def replace_trust_bundle(self, bundle: EventSignatureTrustBundle | None) -> None:
@@ -298,6 +308,7 @@ class HubIdentityGate:
         # sidecar's own name is ignored, and this path never creates one.
         subject = release_owner(sender) if is_release_sidecar(sender) else sender
         assert subject is not None
+        now = float(self._clock())
         pin = pin_store.pinned(subject)
         presented_key = str(data.get("identity_public_key") or "")
         has_signature = isinstance(data.get("signature"), dict)
@@ -307,12 +318,21 @@ class HubIdentityGate:
                     pin_store, subject, websocket, detail="signature missing"
                 )
                 return False
+            replay_cache = self._pinned_replay_cache(subject, now=now)
             try:
-                result = self._verify_self_contained(sender, data, pin.key_id, pin.public_key)
+                result = self._verify_self_contained(
+                    sender,
+                    data,
+                    pin.key_id,
+                    pin.public_key,
+                    replay_cache=replay_cache,
+                    now=now,
+                )
             except ImportError:
                 await self._refuse_pin_unverifiable(subject, pin.key_id, websocket)
                 return False
             if result is SignedEventVerificationResult.VALID:
+                self._touch_pinned_replay(subject, signed_at=float(data["signature"]["signed_at"]))
                 return True
             await self._refuse_pin_mismatch(pin_store, subject, websocket, detail=result.value)
             return False
@@ -320,7 +340,14 @@ class HubIdentityGate:
             return await self._admit_unproven(sender, websocket)
         key_id = str(data.get("signature", {}).get("key_id") or "")
         try:
-            result = self._verify_self_contained(sender, data, key_id, presented_key)
+            result = self._verify_self_contained(
+                sender,
+                data,
+                key_id,
+                presented_key,
+                replay_cache=self._tofu_replay,
+                now=now,
+            )
         except ImportError:
             self._warn_crypto_missing()
             return await self._admit_unproven(sender, websocket)
@@ -336,17 +363,74 @@ class HubIdentityGate:
             return False
         if is_release_sidecar(sender):
             return True
-        pin_store.pin(sender, key_id=key_id, public_key=presented_key, now=self._clock())
+        pin_store.pin(sender, key_id=key_id, public_key=presented_key, now=now)
+        self._record_first_use_in_pinned_replay(subject, sender, key_id, data, now=now)
         return True
 
+    def _pinned_replay_cache(self, subject: str, *, now: float) -> MessageReplayCache:
+        """Return the per-subject replay cache isolating pinned ``subject`` from floods."""
+        self._prune_expired_pinned_replays(now)
+        entry = self._pinned_replay.get(subject)
+        if entry is not None:
+            return entry[0]
+        cache = MessageReplayCache(
+            window_seconds=DEFAULT_MESSAGE_AUTH_WINDOW_SECONDS,
+            max_entries=DEFAULT_PINNED_IDENTITY_REPLAY_CAPACITY,
+        )
+        self._pinned_replay[subject] = (cache, now + cache.window_seconds)
+        return cache
+
+    def _touch_pinned_replay(self, subject: str, *, signed_at: float) -> None:
+        """Extend the lossless expiry watermark for ``subject``'s replay cache."""
+        cache, prev_expiry = self._pinned_replay[subject]
+        expiry = signed_at + cache.window_seconds
+        if expiry > prev_expiry:
+            self._pinned_replay[subject] = (cache, expiry)
+
+    def _record_first_use_in_pinned_replay(
+        self, subject: str, sender: str, key_id: str, data: dict[str, Any], *, now: float
+    ) -> None:
+        """Record an admitted first-use nonce under the newly pinned subject."""
+        signature = data["signature"]
+        signed_at = float(signature["signed_at"])
+        cache = self._pinned_replay_cache(subject, now=now)
+        cache.admit(
+            key_id,
+            sender,
+            str(signature["nonce"]),
+            int(signature["sequence"]),
+            timestamp=signed_at,
+            now=now,
+        )
+        self._touch_pinned_replay(subject, signed_at=signed_at)
+
+    def _prune_expired_pinned_replays(self, now: float) -> None:
+        """Reclaim per-subject caches whose recorded nonces have all aged past the window."""
+        if len(self._pinned_replay) <= DEFAULT_IDENTITY_REPLAY_CAPACITY:
+            return
+        expired = [
+            subject
+            for subject, (_cache, expires_after) in self._pinned_replay.items()
+            if now > expires_after
+        ]
+        for subject in expired:
+            del self._pinned_replay[subject]
+
     def _verify_self_contained(
-        self, sender: str, data: dict[str, Any], key_id: str, public_key: str
+        self,
+        sender: str,
+        data: dict[str, Any],
+        key_id: str,
+        public_key: str,
+        *,
+        replay_cache: MessageReplayCache,
+        now: float,
     ) -> SignedEventVerificationResult:
         """Verify the frame against exactly one expected key.
 
-        Builds a single-key ephemeral bundle around the shared replay cache, so
-        freshness, replay, and sender binding come from the same primitives the
-        operator-bundle posture uses — no parallel crypto path.
+        Builds a single-key ephemeral bundle around ``replay_cache``, so freshness,
+        replay, and sender binding come from the same primitives the operator-bundle
+        posture uses — no parallel crypto path.
         """
         try:
             raw = base64.b64decode(public_key, validate=True)
@@ -360,11 +444,9 @@ class HubIdentityGate:
                     key_id=key_id, public_key=raw, senders=frozenset({sender})
                 )
             },
-            replay_cache=self._tofu_replay,
+            replay_cache=replay_cache,
         )
-        return verify_event_signature(
-            data, trust_bundle=bundle, now=self._clock(), required_sender=sender
-        )
+        return verify_event_signature(data, trust_bundle=bundle, now=now, required_sender=sender)
 
     async def _refuse_pin_mismatch(
         self, pin_store: IdentityPinStore, sender: str, websocket: Any, *, detail: str
