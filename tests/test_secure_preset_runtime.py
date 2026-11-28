@@ -34,6 +34,12 @@ from synapse_channel.core.persistence import EventStore
 from synapse_channel.core.protocol import MessageType
 
 
+@pytest.fixture(autouse=True)
+def _run_in_a_temporary_directory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Resolve the relative store path inside a temporary directory, never in the checkout."""
+    monkeypatch.chdir(tmp_path)
+
+
 def _write_acl_policy(tmp_path: Path) -> Path:
     """Write a minimal valid one-rule ACL policy for secure startup."""
     policy = tmp_path / "acl.json"
