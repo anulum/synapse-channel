@@ -18,120 +18,30 @@ execution evidence when carrying a release claim forward.
 
 ## [Unreleased]
 
-### Added
+## [0.99.69] - 2026-11-29
 
-- **Narrow-waist contract compatibility, adapter-rule checker, and
-  signature-suite v1 golden vectors (`core/waist_compatibility.py`,
-  `docs/contracts/waist/*.schema.json`, `tools/check_waist_adapter_rule.py`,
-  `tools/waist_signature_suite_vectors.py`,
-  `docs/narrow-waist-contracts.md`).** Adds the seven JSON Schema 2020-12
-  narrow-waist contract envelopes (`synapse.wire.v1`,
-  `synapse.transaction.v1`, `synapse.spend.v1`, `synapse.secret-broker.v1`,
-  `synapse.planning-event.v1`, `synapse.evidence-bundle.v1`, and
-  `synapse.signature-suite.v1`), the shared compatibility validator enforcing
-  `<name>.v<major>[.<minor>]` identity, reserved `"critical"` extension
-  enforcement with N-1 unknown-optional tolerance, explicit enum fallback or
-  refusal policies, restricted RFC 8785 canonicalization, the CI adapter-rule
-  scanner refusing external protocol versions in schema `const`/`enum`/
-  `pattern`/`default` keywords, and the cross-language
-  `synapse.signature-suite.v1` golden vectors.
-
-### Fixed
-
-- **A missing verification steps down only the operation and its declaring
-  agent (`core/operation_triggers.py`).** `deadline_unverified` lowered every
-  containing scope above A1, so one late verification dropped the project and
-  the installation. It now lowers only `operation:<id>` and `agent:<declarer>`,
-  and only while that scope stands above A1. An incorrect acceptance still
-  lowers every containing scope above A1. The trigger and its step-downs stay
-  one transaction, and each lowered scope's count restarts.
-
-- **A benchmark drift gate follows one host across package versions
-  (`benchmark/drift.py`).** The default population is the same CPU model
-  and governor. The scale is the median and the scaled median absolute
-  deviation, the sample standard deviation only when that deviation is
-  zero, and a flat baseline when every predecessor is equal.
-  `--same-package-version` keeps a single package version.
-
-- **Public integration records name the integration-review role
-  (`integrations/vendor-discovery/sources.json`,
-  `integrations/vendor-watch/compatibility.json`).** Migration notes keep
-  their release facts and digests. An exact host version stays the only
-  accepted version; a newer patch is qualified through the vendor watch and
-  a fresh host contract.
-
-- **An open replay ledger follows a peer's committed high-water mark
-  (`core/message_auth_durable.py`).** Each process used to keep the mark it
-  read at open, so a second process could admit a timestamp below a floor
-  another process had already committed. The admission now reads the stored
-  mark in the same transaction, raises its clock to the greater value, and
-  still refuses to lower the stored row.
-
-- **Cockpit WCAG 2.2 AA contrast, focus trap, sticky critical alerts, CLDR plurals,
-  and explicit-locale timestamps (`clients/cockpit/`).** Raised `--ink-faint`
-  contrast above `4.5:1` across all surfaces in both dark (`#88929f`) and light
-  (`#596069`) themes, converted `--fs-*` typography tokens to relative `rem`
-  units, and added `@media (forced-colors: active)` system-colour mappings.
-  Added a skip-to-main link (`#cockpit-main`) and a reusable `useDialogFocusTrap`
-  hook with `aria-modal="true"` and focus restoration on the command palette.
-  Critical transition toasts now sort ahead of lower-severity toasts, announce
-  assertively (`role="alert" aria-live="assertive"`), and remain sticky until
-  dismissed instead of auto-dismissing after 8 s. Added native
-  `Intl.PluralRules` CLDR pluralisation across all five catalogues (fixing
-  Slovak one/few/other forms and mixed-language guide copy), replaced all
-  ambient-locale timestamp calls with the active cockpit locale, localised the
-  primary shell, command, alert, and attention components across `en`/`sk`/`de`/`es`/`fr`,
-  upgraded the Playwright axe gate to explicit `wcag22aa` tags, and rebuilt the
-  vendored cockpit assets.
-
-### Added
-
-- **Stateless principal composition envelope (`core/principal.py`, `synapse.principal.v1`).**
-  Added canonical JSON parsing, verification, delegation-link signing, and frozen
-  golden vectors (`tests/fixtures/principal_v1_vectors.json`) for stateless principal
-  reference envelopes over Core's existing `EventSignatureTrustBundle` with zero new
-  database tables or runtime dependencies. Enforces proof of possession (refusing
-  unattached bearer claims and attempt mismatches), full trust-bundle key, digest,
-  sender, project, revocation, and expiry verification, attested human-operator
-  separation, single- versus multi-tenant isolation, non-immortal production expiry
-  bounds, typed `cnf` (`x5t#S256` and `tls-exporter`) sender constraints, fail-closed
-  critical-field parsing, and cryptographic delegation-chain continuity and attenuation.
-
-- **A receive-only waiter is not a mailbox (`core/mailbox_addresses.py`).**
-  A chat addressed to a bare project incremented `<owner>-rx` and
-  `<owner>-pane-rx` as well as the owner, and the extra count never drained.
-  Those names are no longer mailboxes. An existing waiter counter is deleted
-  once when the store opens, and the next open does not write. The layout
-  version stays 1. A release sidecar is unchanged. The owner's count is not
-  increased by the deleted row.
-
-- **A seat that owns live work without a waiter is journalled once, and abandoned
-  claims are swept without waiting for the next claim.** The roster names the
-  parent reaction separately from the waiter. A missing waiter is still a dark
-  seat when the parent has just reacted. The hub broadcasts that episode once,
-  appends one audit row, and counts it. Restart reads the live roster and does
-  not replay the row into a new broadcast. While the hub is up it also releases
-  claims whose holder has been offline for the whole lease window, at most 32
-  per tick, longest offline first. A claim request still releases every
-  abandoned claim. A claim forwarded by a connected peer is kept.
-
-- **An approval-load rule can keep an emergency reserve (`core/approval_load.py`,
-  `core/approval_load_policy.py`).** Ordinary requests stop at `request_rate`
-  minus `reserved_rate`. An `urgency=emergency` token on a requested note is
-  honoured only when the sender may claim a role named in `reserve_roles`;
-  otherwise the hub refuses it as `approval_urgency_unauthorised` and does not
-  count it. An authorised emergency request is refused only when the whole
-  window holds `request_rate`, and it may use ordinary room first. A policy
-  that declares neither field keeps its canonical JSON and its SHA-256. A stop
-  stays outside this quota. The admitted row records `urgency` only for an
-  emergency admission, and a restart recounts that class.
+Core 0.99.69 closes the remaining P0 and P1 defects of the deep audits and adds contracts the group's projects build
+on. Replay protection holds under clock steps and across processes: a replay timestamp must be finite and fresh, an
+evicted nonce stays inadmissible across wall-clock steps, an open replay ledger follows a peer's committed mark, every
+mutating frame must be signed under `--require-message-auth`, and pinned first-use registrations keep their own replay
+caches. An AEF receipt verifies only under its own log's key; a release receipt's signature covers the whole receipt,
+and a release receipt can be bound into the coordination log with an inclusion proof. A hub-lifetime writer lock keeps
+backups and rekeys away from a serving hub, backups cover the whole store family, the write-ahead log is flushed
+before a checkpoint is anchored, row-MAC keys rotate in a key-id-indexed ring, at-rest envelopes are bound to their
+context, and AWS KMS keys bind their encryption context. Identifiers follow a strict ASCII grammar, a task's project
+scope is set once, a private channel's chat stays out of the public history after a restart, and an A2A bridge hands
+work only to its configured seat or to a seat on its explicit allow-list, which is empty by default. A stateless
+principal envelope and narrow-waist compatibility rules with
+signature-suite vectors are new contracts, and the cockpit meets WCAG 2.2 AA contrast. Where an existing setup must
+act, its entry below says so.
 
 ### Security
 
 - **AWS KMS wrapped at-rest keys bind `EncryptionContext` AAD by default and support multi-region replica failover (`core/at_rest_cloud_hsm.py`, `cli_encrypt_key_hardware.py`).**
   `AwsKmsCloudHsmProvider` previously called KMS `Encrypt` and `Decrypt` without an `EncryptionContext` and pinned a single region and key. Every new `aws-kms` wrap now binds `synapse_channel:purpose=at-rest-dek` merged with any validated caller or CLI (`--encryption-context KEY=VALUE`) pairs on both `Encrypt` and `Decrypt`; `cipher_from_wrapped_key_file_cloud_hsm` keeps legacy read compatibility for older files without `encryption_context` unless `expected_encryption_context` is given, in which case missing or mismatched context is refused fail-closed before calling KMS. Configuring `--replica REGION=KEY_ID` (`AwsKmsReplica`) wraps the same 32-byte data key under each secondary target with the identical `EncryptionContext`, allowing transparent failover during primary-region outages while `describe_cloud_hsm_document` reports only non-secret context and replica target metadata.
 
-- **An A2A bridge hands work only to its configured seat, and a turn responder answers only its own
+- **An A2A bridge hands work only to its configured seat or to a seat on its explicit allow-list, and
+  a turn responder answers only its own
   identity (`a2a_task_flow.py`, `a2a_correlation.py`, `a2a_server.py`, `cli_a2a_serve.py`,
   `participants/turn_responder.py`).** Caller metadata selects another seat only when that exact
   `PROJECT/seat` is in the bridge allow-list. The default list is empty, including for a bridge
@@ -337,7 +247,125 @@ execution evidence when carrying a release claim forward.
   `--enforce`. Re-create receipts that must pass enforcement with this release.
   A receipt file that repeats a key or holds `NaN` or `Infinity` is refused.
 
+### Added
+
+- **Narrow-waist contract compatibility, adapter-rule checker, and
+  signature-suite v1 golden vectors (`core/waist_compatibility.py`,
+  `docs/contracts/waist/*.schema.json`, `tools/check_waist_adapter_rule.py`,
+  `tools/waist_signature_suite_vectors.py`,
+  `docs/narrow-waist-contracts.md`).** Adds the seven JSON Schema 2020-12
+  narrow-waist contract envelopes (`synapse.wire.v1`,
+  `synapse.transaction.v1`, `synapse.spend.v1`, `synapse.secret-broker.v1`,
+  `synapse.planning-event.v1`, `synapse.evidence-bundle.v1`, and
+  `synapse.signature-suite.v1`), the shared compatibility validator enforcing
+  `<name>.v<major>[.<minor>]` identity, reserved `"critical"` extension
+  enforcement with N-1 unknown-optional tolerance, explicit enum fallback or
+  refusal policies, restricted RFC 8785 canonicalization, the CI adapter-rule
+  scanner refusing external protocol versions in schema `const`/`enum`/
+  `pattern`/`default` keywords, and the cross-language
+  `synapse.signature-suite.v1` golden vectors.
+
+- **Stateless principal composition envelope (`core/principal.py`, `synapse.principal.v1`).**
+  Added canonical JSON parsing, verification, delegation-link signing, and frozen
+  golden vectors (`tests/fixtures/principal_v1_vectors.json`) for stateless principal
+  reference envelopes over Core's existing `EventSignatureTrustBundle` with zero new
+  database tables or runtime dependencies. Enforces proof of possession (refusing
+  unattached bearer claims and attempt mismatches), full trust-bundle key, digest,
+  sender, project, revocation, and expiry verification, attested human-operator
+  separation, single- versus multi-tenant isolation, non-immortal production expiry
+  bounds, typed `cnf` (`x5t#S256` and `tls-exporter`) sender constraints, fail-closed
+  critical-field parsing, and cryptographic delegation-chain continuity and attenuation.
+
+- **A receive-only waiter is not a mailbox (`core/mailbox_addresses.py`).**
+  A chat addressed to a bare project incremented `<owner>-rx` and
+  `<owner>-pane-rx` as well as the owner, and the extra count never drained.
+  Those names are no longer mailboxes. An existing waiter counter is deleted
+  once when the store opens, and the next open does not write. The layout
+  version stays 1. A release sidecar is unchanged. The owner's count is not
+  increased by the deleted row.
+
+- **A seat that owns live work without a waiter is journalled once, and abandoned
+  claims are swept without waiting for the next claim.** The roster names the
+  parent reaction separately from the waiter. A missing waiter is still a dark
+  seat when the parent has just reacted. The hub broadcasts that episode once,
+  appends one audit row, and counts it. Restart reads the live roster and does
+  not replay the row into a new broadcast. While the hub is up it also releases
+  claims whose holder has been offline for the whole lease window, at most 32
+  per tick, longest offline first. A claim request still releases every
+  abandoned claim. A claim forwarded by a connected peer is kept.
+
+- **An approval-load rule can keep an emergency reserve (`core/approval_load.py`,
+  `core/approval_load_policy.py`).** Ordinary requests stop at `request_rate`
+  minus `reserved_rate`. An `urgency=emergency` token on a requested note is
+  honoured only when the sender may claim a role named in `reserve_roles`;
+  otherwise the hub refuses it as `approval_urgency_unauthorised` and does not
+  count it. An authorised emergency request is refused only when the whole
+  window holds `request_rate`, and it may use ordinary room first. A policy
+  that declares neither field keeps its canonical JSON and its SHA-256. A stop
+  stays outside this quota. The admitted row records `urgency` only for an
+  emergency admission, and a restart recounts that class.
+
+- **Context-bound AEAD envelopes, overlap key rings, durable seal counters, and normative hub-cell service carrier (`core/aead_envelope.py`, `core/aead_envelope_counter.py`, `cli_encrypt_key_envelope.py`).**
+  Implements the `anulum.aead-envelope.v2` wire and storage contract (`v2:<kid>:<b64>`, AES-256-GCM) with canonical 6-field length-prefixed binary AAD (`service`, `purpose`, `tenant_id`, `entity_id`, `kid`, version byte `0x02`), refusing empty, blank, or NUL-bearing context fields and unprefixed plaintext pass-through fail-closed.
+  - Owner-only `0600` overlap key rings (`synapse-aead-keyring.v2`) enforce one `current` key, unseal-only `previous` keys returning `needs_rewrap=True`, and scrubbed `retired` keys refused by `kid`, with RFC 5869 HKDF-SHA256 purpose-key derivation (`derive_purpose_key`).
+  - Normative hub-cell carrier `hub_cell_service(cell_id)` (`synapse-hub:<cell_id>`) and constant-time `verify_hub_cell_service(service, expected_cell_id=...)` derive `service` forward from authoritative store metadata and never parse `cell_id` back out of `service`, backed by frozen cross-language golden vectors (`tests/fixtures/aead_envelope_v2_vectors.json`).
+  - Public `seal()` exposes no nonce parameter (CSPRNG 96-bit nonces only); `SqliteAeadUsageCounter` enforces a soft alert at `2**28` seals and fail-closed hard cap (`AeadKeyExhaustedError`) at `2**30` seals across restarts and concurrent workers, wired under `synapse encrypt-key envelope-{init,rotate,retire,seal,unseal}`.
+
+### Changed
+
+- **The attention queue sorts by severity before key, validates stored alert kinds, and matches the cockpit feed contract (`core/attention.py`, `core/attention_store.py`, `dashboard_attention.py`, `clients/cockpit/`).**
+  `AttentionStore.queue_view` previously sorted alerts alphabetically by `key` before applying `limit`, allowing low-severity keys to starve critical alerts out of the returned window; `_validate_evidence_item` also accepted arbitrary kind strings, and the cockpit parser rejected four hub-emitted alert kinds (`operation_contradiction` and three approval-load flags) or silently dropped the entire feed when any projected `subject` or `action` exceeded 256 characters.
+  - `queue_view` now orders alerts deterministically by severity (`critical` → `warning` → `info`), overdue (`expired`) before `open`, canonical kind rank, `observed_at`, and `key`, so critical items are never starved by `limit`.
+  - `STORED_ATTENTION_KINDS` (9 canonical hub kinds) is now enforced in `_validate_evidence_item` and mirrored in `clients/cockpit/src/lib/attentionFeed.ts` and `attention.ts` (with a cross-contract unit test verifying parity), while `dashboard_attention.serve_attention` and approval-load evidence bound projected `subject`/`action` strings to 256 characters.
+  - The cockpit attention panel now expands progressively past 50 items ("Show more"), surfaces server-side truncation when `remaining > 0`, displays an explicit count badge on the `attention` inspector tab, and updates the vendored cockpit bundle.
+
 ### Fixed
+
+- **A missing verification steps down only the operation and its declaring
+  agent (`core/operation_triggers.py`).** `deadline_unverified` lowered every
+  containing scope above A1, so one late verification dropped the project and
+  the installation. It now lowers only `operation:<id>` and `agent:<declarer>`,
+  and only while that scope stands above A1. An incorrect acceptance still
+  lowers every containing scope above A1. The trigger and its step-downs stay
+  one transaction, and each lowered scope's count restarts.
+
+- **A benchmark drift gate follows one host across package versions
+  (`benchmark/drift.py`).** The default population is the same CPU model
+  and governor. The scale is the median and the scaled median absolute
+  deviation, the sample standard deviation only when that deviation is
+  zero, and a flat baseline when every predecessor is equal.
+  `--same-package-version` keeps a single package version.
+
+- **Public integration records name the integration-review role
+  (`integrations/vendor-discovery/sources.json`,
+  `integrations/vendor-watch/compatibility.json`).** Migration notes keep
+  their release facts and digests. An exact host version stays the only
+  accepted version; a newer patch is qualified through the vendor watch and
+  a fresh host contract.
+
+- **An open replay ledger follows a peer's committed high-water mark
+  (`core/message_auth_durable.py`).** Each process used to keep the mark it
+  read at open, so a second process could admit a timestamp below a floor
+  another process had already committed. The admission now reads the stored
+  mark in the same transaction, raises its clock to the greater value, and
+  still refuses to lower the stored row.
+
+- **Cockpit WCAG 2.2 AA contrast, focus trap, sticky critical alerts, CLDR plurals,
+  and explicit-locale timestamps (`clients/cockpit/`).** Raised `--ink-faint`
+  contrast above `4.5:1` across all surfaces in both dark (`#88929f`) and light
+  (`#596069`) themes, converted `--fs-*` typography tokens to relative `rem`
+  units, and added `@media (forced-colors: active)` system-colour mappings.
+  Added a skip-to-main link (`#cockpit-main`) and a reusable `useDialogFocusTrap`
+  hook with `aria-modal="true"` and focus restoration on the command palette.
+  Critical transition toasts now sort ahead of lower-severity toasts, announce
+  assertively (`role="alert" aria-live="assertive"`), and remain sticky until
+  dismissed instead of auto-dismissing after 8 s. Added native
+  `Intl.PluralRules` CLDR pluralisation across all five catalogues (fixing
+  Slovak one/few/other forms and mixed-language guide copy), replaced all
+  ambient-locale timestamp calls with the active cockpit locale, localised the
+  primary shell, command, alert, and attention components across `en`/`sk`/`de`/`es`/`fr`,
+  upgraded the Playwright axe gate to explicit `wcag22aa` tags, and rebuilt the
+  vendored cockpit assets.
 
 - **An A2A runtime finishes cancelling its private loop before closing it (`a2a_server.py`).**
   A timed-out drain used to close the loop while the cancel coroutine was still pending, so a
@@ -358,21 +386,6 @@ execution evidence when carrying a release claim forward.
   stamp-validated in-memory pool cache updated strictly after `COMMIT` that
   re-folds from SQLite on any external `INSERT`, `UPDATE`, `DELETE`, or rollback
   without changing the `spend-ledger-2` migration schema digest.
-### Changed
-
-- **The attention queue sorts by severity before key, validates stored alert kinds, and matches the cockpit feed contract (`core/attention.py`, `core/attention_store.py`, `dashboard_attention.py`, `clients/cockpit/`).**
-  `AttentionStore.queue_view` previously sorted alerts alphabetically by `key` before applying `limit`, allowing low-severity keys to starve critical alerts out of the returned window; `_validate_evidence_item` also accepted arbitrary kind strings, and the cockpit parser rejected four hub-emitted alert kinds (`operation_contradiction` and three approval-load flags) or silently dropped the entire feed when any projected `subject` or `action` exceeded 256 characters.
-  - `queue_view` now orders alerts deterministically by severity (`critical` → `warning` → `info`), overdue (`expired`) before `open`, canonical kind rank, `observed_at`, and `key`, so critical items are never starved by `limit`.
-  - `STORED_ATTENTION_KINDS` (9 canonical hub kinds) is now enforced in `_validate_evidence_item` and mirrored in `clients/cockpit/src/lib/attentionFeed.ts` and `attention.ts` (with a cross-contract unit test verifying parity), while `dashboard_attention.serve_attention` and approval-load evidence bound projected `subject`/`action` strings to 256 characters.
-  - The cockpit attention panel now expands progressively past 50 items ("Show more"), surfaces server-side truncation when `remaining > 0`, displays an explicit count badge on the `attention` inspector tab, and updates the vendored cockpit bundle.
-
-### Added
-
-- **Context-bound AEAD envelopes, overlap key rings, durable seal counters, and normative hub-cell service carrier (`core/aead_envelope.py`, `core/aead_envelope_counter.py`, `cli_encrypt_key_envelope.py`).**
-  Implements the `anulum.aead-envelope.v2` wire and storage contract (`v2:<kid>:<b64>`, AES-256-GCM) with canonical 6-field length-prefixed binary AAD (`service`, `purpose`, `tenant_id`, `entity_id`, `kid`, version byte `0x02`), refusing empty, blank, or NUL-bearing context fields and unprefixed plaintext pass-through fail-closed.
-  - Owner-only `0600` overlap key rings (`synapse-aead-keyring.v2`) enforce one `current` key, unseal-only `previous` keys returning `needs_rewrap=True`, and scrubbed `retired` keys refused by `kid`, with RFC 5869 HKDF-SHA256 purpose-key derivation (`derive_purpose_key`).
-  - Normative hub-cell carrier `hub_cell_service(cell_id)` (`synapse-hub:<cell_id>`) and constant-time `verify_hub_cell_service(service, expected_cell_id=...)` derive `service` forward from authoritative store metadata and never parse `cell_id` back out of `service`, backed by frozen cross-language golden vectors (`tests/fixtures/aead_envelope_v2_vectors.json`).
-  - Public `seal()` exposes no nonce parameter (CSPRNG 96-bit nonces only); `SqliteAeadUsageCounter` enforces a soft alert at `2**28` seals and fail-closed hard cap (`AeadKeyExhaustedError`) at `2**30` seals across restarts and concurrent workers, wired under `synapse encrypt-key envelope-{init,rotate,retire,seal,unseal}`.
 
 ### Documentation
 

@@ -261,7 +261,15 @@ def test_roadmap_moves_released_work_out_of_the_unreleased_section() -> None:
     ):
         assert released_in_0_99_68 in shipped, released_in_0_99_68
         assert released_in_0_99_68 not in unreleased, released_in_0_99_68
-    assert "At 0.99.68 nothing on `main` is outside a release." in unreleased
+    for released_in_0_99_69 in (
+        "Replay protection holds under wall-clock steps and across processes",
+        "Release receipts are signed over their whole body",
+        "A hub-lifetime writer lock guards backups",
+        "identifiers follow a strict ASCII grammar",
+    ):
+        assert released_in_0_99_69 in shipped, released_in_0_99_69
+        assert released_in_0_99_69 not in unreleased, released_in_0_99_69
+    assert "At 0.99.69 nothing on `main` is outside a release." in unreleased
 
 
 def test_roadmap_shipped_cli_claims_exist_in_the_production_parser() -> None:

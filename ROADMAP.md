@@ -390,6 +390,10 @@ interfaces, maturity, and release commitments.
   cross-domain grant covers only the namespace each target lies in, and a
   delivery request is authorised on its target. The hub's systemd service
   reports readiness and feeds a watchdog.
+- Replay protection holds under wall-clock steps and across processes.
+  Release receipts are signed over their whole body and can be bound
+  into the coordination log. A hub-lifetime writer lock guards backups
+  and rekeys, and identifiers follow a strict ASCII grammar.
 
 ## Shipped experimental surfaces
 
@@ -422,7 +426,7 @@ contracts and external evidence mature:
 
 Changes that reach the `main` branch after a release are listed here, in no
 release yet, until a release carries them. The "Unreleased" section of the
-[changelog](CHANGELOG.md) records them. At 0.99.68 nothing on `main` is
+[changelog](CHANGELOG.md) records them. At 0.99.69 nothing on `main` is
 outside a release.
 
 ## Active pre-1.0 priorities

@@ -81,7 +81,7 @@ declares.
 
 | Project | Visibility | Latest release | Maturity | How far it is proven |
 | --- | --- | --- | --- | --- |
-| SYNAPSE-CHANNEL | Public | 0.99.67 (0.99.68 prepared, not tagged) | Beta, before 1.0 | Per capability in the [guarantee register](guarantee-register.md): ten capabilities are wired or implemented; none is yet qualified, because no qualification receipt has been committed. CI runs on Linux, macOS and Windows. |
+| SYNAPSE-CHANNEL | Public | 0.99.69 | Beta, before 1.0 | Per capability in the [guarantee register](guarantee-register.md): ten capabilities are wired or implemented; none is yet qualified, because no qualification receipt has been committed. CI runs on Linux, macOS and Windows. |
 | SYNAPSE-CHANNEL-FLEET | Private delivery | 0.12.0 | Alpha | Tested against one exact SYNAPSE CHANNEL version per release; no external qualification. |
 | SYNAPSE-POLICY-CHECK-ACTION | Public | none; used by commit pin | — | It installs one exact, hash-verified SYNAPSE CHANNEL release; its CI audits every lock. |
 | DIRECTOR-AI | Public | 3.21.0 | Beta | Its validation guide states the benchmark scope; external security testing and live deployments are gated. |
@@ -202,7 +202,7 @@ only through its delivery agreement.
 
 ### SYNAPSE-CHANNEL
 
-**Released** (0.99.46 to 0.99.67):
+**Released** (0.99.46 to 0.99.69):
 
 - **Governed operations.** A claim holder declares an operation and its
   effect before acting. One approval by another identity admits one attempt,
@@ -245,8 +245,7 @@ only through its delivery agreement.
 - **Supply chain.** A release payload signed only when a second runner
   rebuilds the same bytes, and CI jobs under an outbound-connection monitor.
 
-**Prepared for 0.99.68** (committed under its version heading; the release is
-not yet tagged or published, so 0.99.67 is the latest release):
+**Released in 0.99.68:**
 
 - Under the autonomy ladder a level never rises above the ratified cap, and an
   automated approval cannot act at the lowest level.
@@ -258,7 +257,7 @@ not yet tagged or published, so 0.99.67 is the latest release):
 - The systemd service reports readiness and feeds a watchdog, and the
   forward-backlog alert pages by the age of the oldest forward.
 
-**Unreleased** (committed after the 0.99.68 preparation, for the release after it):
+**Released in 0.99.69:**
 
 - Replay protection: a replay timestamp is stored only when it is finite and
   fresh, an evicted nonce stays inadmissible across wall-clock steps, every
@@ -275,18 +274,26 @@ not yet tagged or published, so 0.99.67 is the latest release):
   and roles, a task's project scope is set once and stays inside its namespace,
   and a private channel's chat stays out of the public history after a restart.
 
-**In review:** a release receipt bound into the coordination log it cites, with
-an inclusion proof; and an A2A bridge that forwards only to an allow-listed
-target.
+- Receipts can be bound into the coordination log they cite, with an
+  inclusion proof, and an open replay ledger follows the high-water mark that
+  another process sharing it committed.
+- An A2A bridge hands work only to its configured seat, or to a seat on its
+  explicit allow-list, which is empty by default.
+- Contracts and keys: a stateless principal composition envelope,
+  narrow-waist compatibility rules with signature-suite vectors, context-bound
+  at-rest envelopes with overlap key rings, a key-id-indexed row-MAC key ring
+  that rotates live or offline, and AWS KMS keys bound to their encryption
+  context.
+- Operations: a seat that holds live work without a waiter is reported and
+  its abandoned claims are swept, an approval-load rule can keep an emergency
+  reserve, the spend ledger uses SQLite WAL with `synchronous=FULL` for local
+  durability, and the cockpit meets WCAG 2.2 AA contrast.
 
 **Planned** (roadmap, before 1.0):
 
 - A smaller golden path from install to a verified receipt, a frozen 1.0 wire
   and API contract with version-negotiation fixtures, exercised backup,
   restore, migration and soak evidence, and published external validation.
-
-**Planned** (agreed design): a durable replay floor shared by every process
-that uses one ledger.
 
 **Planned** (roadmap research candidates, each with its own threat model):
 
@@ -673,7 +680,7 @@ evidence exists today.
 | An action outside policy is blocked before it runs, including through MCP. | Benchmarks under matched configurations, including tracks that do not reveal where an action came from. | **Partial**: local functional evidence; external benchmarks under matched configurations are planned. |
 | A repository audit binds each finding to exact bytes and is reproducible. | Two runs on one commit give the same report, and calibration on held-out data. | **Partial**: calibration evidence is published with a frozen policy; rules stay in probation. |
 | Memory recalls only what it may, with its source. | Lineage completeness and calibrated abstention on a realistic benchmark. | **Partial**: REMANENTIA reports both in its evaluation harness. |
-| Autonomy rises only on judged evidence and falls on a trigger. | Ladder tests in which a raise without a judged record, or above the cap, is refused. | **Partial**: built and tested in SYNAPSE CHANNEL and released since 0.99.55; the cap is prepared for 0.99.68. No qualification receipt yet. |
+| Autonomy rises only on judged evidence and falls on a trigger. | Ladder tests in which a raise without a judged record, or above the cap, is refused. | **Partial**: built and tested in SYNAPSE CHANNEL and released since 0.99.55; the cap since 0.99.68. No qualification receipt yet. |
 | The system helps, measured against a simple baseline. | A pre-registered pilot with real tasks, a baseline and stop rules, reported whatever the result. | **None** |
 
 ## Connections outside the group
