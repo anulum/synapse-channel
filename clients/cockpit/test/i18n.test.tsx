@@ -29,6 +29,7 @@ import {
   PLURAL_CATALOGUES,
   resolveLocale,
   searchWithLocale,
+  selectPluralCategory,
   type MessageKey,
   type PluralKey,
 } from "../src/lib/i18n";
@@ -154,6 +155,17 @@ describe("cockpit localisation", () => {
     expect(formatMessage("sk", "guide.panel.attention.body")).not.toContain("health score");
     expect(formatCockpitTime(1_700_000_000, "sk")).toMatch(/\d{2}:\d{2}:\d{2}/u);
     expect(formatCockpitDateTime(1_700_000_000, "sk")).toBeTruthy();
+  });
+
+  it("uses the CLDR many form where a locale has one and falls back to other where it has none", () => {
+    expect(selectPluralCategory("sk", 1.5)).toBe("many");
+    expect(formatPlural("sk", "fleet.summary.messages", 1.5)).toBe("1.5 správy");
+    expect(formatPlural("sk", "fleet.detail.claims", 2.5)).toBe("2.5 claimu");
+    expect(selectPluralCategory("fr", 1_000_000)).toBe("many");
+    expect(PLURAL_CATALOGUES.fr["fleet.summary.messages"].many).toBeUndefined();
+    expect(formatPlural("fr", "fleet.summary.messages", 1_000_000)).toBe("1000000 messages");
+    expect(selectPluralCategory("es", 1_000_000)).toBe("many");
+    expect(formatPlural("es", "fleet.summary.messages", 1_000_000)).toBe("1000000 mensajes");
   });
 
   it("localises primary shell, command, alert, and attention components under ?lang=sk", () => {
