@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import multiprocessing
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 import pytest
@@ -108,7 +109,7 @@ def test_a_non_finite_persisted_mark_refuses_the_admission(tmp_path: Path) -> No
     store = DurableMessageAuthReplayStore(path, max_entries=8, window_seconds=WINDOW)
     try:
         assert _admit(store, nonce="first", timestamp=50.0, now=50.0) is DurableAdmitResult.ACCEPTED
-        with sqlite3.connect(path) as connection:
+        with closing(sqlite3.connect(path)) as connection, connection:
             connection.execute(
                 "UPDATE message_auth_high_water SET high_water = ?",
                 (float("inf"),),
