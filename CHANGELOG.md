@@ -329,6 +329,15 @@ act, its entry below says so.
   exact lowercase prefix `operator:`, once, followed by a valid sender, within
   the 256-character limit.
 
+- **The cockpit passes the WCAG 2.2 AA audit its browser test runs.** The
+  signal log's raw-event toggle has the 24-pixel minimum target size, and on a
+  phone it stacks above the sequence button so the log keeps its width. The
+  command palette's listbox has an accessible name and owns its options
+  directly. Every Slovak and German HUD button's accessible name contains its
+  visible label. Critical text uses the critical text colour (6.3:1 on the
+  dark panel) instead of the fill red (4.47:1). The vendored cockpit is
+  rebuilt.
+
 - **A missing verification steps down only the operation and its declaring
   agent (`core/operation_triggers.py`).** `deadline_unverified` lowered every
   containing scope above A1, so one late verification dropped the project and

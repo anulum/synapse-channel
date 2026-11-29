@@ -157,6 +157,22 @@ describe("cockpit localisation", () => {
     expect(formatCockpitDateTime(1_700_000_000, "sk")).toBeTruthy();
   });
 
+  it("keeps each visible HUD label inside its accessible name in every locale (WCAG 2.5.3)", () => {
+    const pairs = [
+      ["hud.openGuide", "hud.guide"],
+      ["hud.openSetup", "hud.setup"],
+      ["hud.switchDark", "hud.dark"],
+      ["hud.switchLight", "hud.light"],
+    ] as const;
+    for (const locale of ["en", "sk", "de", "es", "fr"] as const) {
+      for (const [name, visible] of pairs) {
+        const accessibleName = formatMessage(locale, name).toLocaleLowerCase(locale);
+        const label = formatMessage(locale, visible).toLocaleLowerCase(locale);
+        expect(accessibleName, `${locale} ${name}`).toContain(label);
+      }
+    }
+  });
+
   it("uses the CLDR many form where a locale has one and falls back to other where it has none", () => {
     expect(selectPluralCategory("sk", 1.5)).toBe("many");
     expect(formatPlural("sk", "fleet.summary.messages", 1.5)).toBe("1.5 správy");

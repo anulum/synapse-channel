@@ -86,6 +86,19 @@ describe("Palette", () => {
     expect(screen.getByText("no command matches")).toBeTruthy();
   });
 
+  it("names its listbox and owns the options directly through presentational items", async () => {
+    render(<Palette open commands={COMMANDS} onClose={() => {}} onRun={() => {}} />);
+    const listbox = await screen.findByRole("listbox", { name: "Command palette" });
+    const options = screen.getAllByRole("option");
+    expect(options.length).toBe(COMMANDS.length);
+    for (const option of options) {
+      expect(option.parentElement?.getAttribute("role")).toBe("none");
+      expect(option.parentElement?.parentElement).toBe(listbox);
+    }
+    await userEvent.type(screen.getByLabelText("Search commands"), "no-such-command-anywhere");
+    expect(screen.getByText("no command matches").getAttribute("role")).toBe("none");
+  });
+
   it("closes on Escape even when focus left the input", async () => {
     const onClose = vi.fn();
     render(<Palette open commands={COMMANDS} onClose={onClose} onRun={() => {}} />);

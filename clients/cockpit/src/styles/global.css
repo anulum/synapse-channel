@@ -248,7 +248,7 @@ body {
 
 .fed-row__contested {
   margin-left: auto;
-  color: var(--critical);
+  color: var(--sev-crit-text);
   font-weight: 700;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -597,7 +597,7 @@ body {
 }
 
 .roster-row--conflict .roster-row__glyph {
-  color: var(--critical);
+  color: var(--sev-crit-text);
 }
 
 .roster-row__id {
@@ -854,7 +854,7 @@ body {
 }
 
 .conflict-banner__glyph {
-  color: var(--critical);
+  color: var(--sev-crit-text);
   font-size: var(--fs-body);
   line-height: 1.4;
 }
@@ -872,7 +872,7 @@ body {
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.14em;
-  color: var(--critical);
+  color: var(--sev-crit-text);
 }
 
 .conflict-banner__list {
@@ -942,7 +942,7 @@ body {
 }
 
 .claim-row--conflict .claim-row__glyph {
-  color: var(--critical);
+  color: var(--sev-crit-text);
 }
 
 .claim-row__id {
@@ -1046,7 +1046,7 @@ body {
 }
 
 .risk-verdict--red {
-  color: var(--critical);
+  color: var(--sev-crit-text);
 }
 
 .risk-verdict--amber {
@@ -1097,7 +1097,7 @@ body {
 }
 
 .risk-row--red .risk-row__glyph {
-  color: var(--critical);
+  color: var(--sev-crit-text);
 }
 
 .risk-row--amber .risk-row__glyph {
@@ -1285,7 +1285,7 @@ body {
 }
 
 .evidence-row--critical .evidence-row__glyph {
-  color: var(--critical);
+  color: var(--sev-crit-text);
 }
 
 .evidence-row__body {
@@ -1395,7 +1395,7 @@ body {
 }
 
 .board-row--blocked .board-row__glyph {
-  color: var(--critical);
+  color: var(--sev-crit-text);
 }
 
 .board-row--ready .board-row__glyph {
@@ -1475,7 +1475,7 @@ body {
 }
 
 .dep-chip--missing {
-  color: var(--critical);
+  color: var(--sev-crit-text);
   border-color: var(--critical-trail);
 }
 
@@ -1615,7 +1615,7 @@ body {
 }
 
 .inspector__tab-count--critical {
-  color: var(--critical);
+  color: var(--sev-crit-text);
 }
 
 .inspector__brush {
@@ -1769,7 +1769,7 @@ body {
 }
 
 .attention__row--critical .attention__level {
-  color: var(--critical);
+  color: var(--sev-crit-text);
 }
 
 .attention__row--info .attention__level {
@@ -3660,6 +3660,8 @@ body {
 
 .log__raw-toggle {
   appearance: none;
+  min-width: 24px;
+  min-height: 24px;
   border: 0;
   background: none;
   padding: 0;
@@ -3667,6 +3669,15 @@ body {
   font-family: var(--font-mono);
   font-size: var(--fs-micro);
   cursor: pointer;
+}
+
+/* On a phone the raw toggle stacks above the 44px sequence button, so its
+   24px target does not widen the first column past the panel. */
+@media (max-width: 640px) {
+  .log__raw-toggle {
+    display: block;
+    margin: 0 auto;
+  }
 }
 
 .log__raw-toggle:hover,
@@ -4299,7 +4310,7 @@ body {
 
 .board-chip--blocked.board-chip--active {
   border-color: var(--critical);
-  color: var(--critical);
+  color: var(--sev-crit-text);
 }
 
 .board-chip--ready.board-chip--active {
@@ -4381,7 +4392,7 @@ body {
 }
 
 .drawer__fact--crit {
-  color: var(--critical);
+  color: var(--sev-crit-text);
   border-color: var(--critical-trail);
 }
 
@@ -4396,7 +4407,7 @@ body {
 }
 
 .drawer__section--crit {
-  color: var(--critical);
+  color: var(--sev-crit-text);
 }
 
 .drawer__list {
@@ -4672,7 +4683,7 @@ body {
 }
 
 .replay-delta--removed .replay-delta__change {
-  color: var(--critical);
+  color: var(--sev-crit-text);
 }
 
 .replay-delta--changed .replay-delta__change {
@@ -4864,7 +4875,7 @@ body {
 }
 
 .incident__save--unavailable {
-  color: var(--critical);
+  color: var(--sev-crit-text);
 }
 
 .incident__boundary {
@@ -5051,7 +5062,7 @@ body {
 .incident__reset,
 .incident__confirm button:first-of-type {
   border-color: var(--critical-trail) !important;
-  color: var(--critical) !important;
+  color: var(--sev-crit-text) !important;
 }
 
 .incident-context {
@@ -5212,7 +5223,7 @@ body {
 }
 
 .toast--crit .toast__glyph {
-  color: var(--critical);
+  color: var(--sev-crit-text);
 }
 
 .toast--warn {

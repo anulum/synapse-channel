@@ -11,6 +11,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const TOKENS_CSS = readFileSync(resolve(import.meta.dirname, "../src/styles/tokens.css"), "utf8");
+const GLOBAL_CSS = readFileSync(resolve(import.meta.dirname, "../src/styles/global.css"), "utf8");
 
 function extractVars(block: string): Record<string, string> {
   const vars: Record<string, string> = {};
@@ -85,6 +86,14 @@ describe("cockpit WCAG 2.2 AA design tokens", () => {
         }
       }
     }
+  });
+
+  it("sets critical text in the text token, never in the fill red that sits under AA", () => {
+    const darkVars = extractVars(darkMatch![1]!);
+    expect(contrastRatio(darkVars["--sev-crit"]!, darkVars["--panel"]!)).toBeLessThan(4.5);
+    const fillAsText = [...GLOBAL_CSS.matchAll(/(?<![-\w])color:\s*var\(--(?:critical|sev-crit)\)/gu)];
+    expect(fillAsText.map((match) => match[0])).toEqual([]);
+    expect(GLOBAL_CSS).toContain("color: var(--sev-crit-text);");
   });
 
   it("defines every typography token in relative rem units and supports forced-colors", () => {

@@ -167,10 +167,14 @@ export function Palette({
                 } else if (key.key === "Escape") onClose();
               }}
             />
-            <ul className="palette__list" role="listbox">
-              {matches.length === 0 && <li className="palette__empty">{t("palette.empty")}</li>}
+            <ul className="palette__list" role="listbox" aria-label={t("palette.aria")}>
+              {matches.length === 0 && (
+                <li className="palette__empty" role="none">
+                  {t("palette.empty")}
+                </li>
+              )}
               {matches.map((command, index) => (
-                <li key={command.id}>
+                <li key={command.id} role="none">
                   <button
                     type="button"
                     role="option"
