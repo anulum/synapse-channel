@@ -32,6 +32,9 @@ _SEGMENT = r"[A-Za-z0-9][A-Za-z0-9._-]*"
 _CHANNEL_SEGMENT = r"[A-Za-z0-9][A-Za-z0-9._:-]*"
 
 _SENDER_RE = re.compile(rf"\A{_SEGMENT}(?:/{_SEGMENT})?\Z", re.ASCII)
+
+OPERATOR_RELAY_PREFIX = "operator:"
+"""Prefix of the dashboard's documented operator relay identity, ``operator:<sender>``."""
 _CHANNEL_RE = re.compile(rf"\A{_CHANNEL_SEGMENT}(?:/{_CHANNEL_SEGMENT})*\Z", re.ASCII)
 _ROLE_RE = re.compile(rf"\A{_SEGMENT}(?:/{_SEGMENT})+\Z", re.ASCII)
 _NAMESPACE_GLOB_RE = re.compile(rf"\A{_SEGMENT}/\*\Z", re.ASCII)
@@ -46,6 +49,11 @@ def is_valid_sender(value: str) -> bool:
     digits, ``.``, ``_``, or ``-``. The bare broadcast keyword ``all`` (any case) is
     refused; project-scoped addresses such as ``PROJ/all`` remain ordinary names.
 
+    The dashboard's operator relay identity is also valid: the exact lowercase
+    prefix ``operator:`` followed by a name that is itself a valid sender, such as
+    ``operator:dashboard`` or ``operator:studio/ops-a``. The whole identity stays
+    within the length limit, and the prefix appears once.
+
     Parameters
     ----------
     value : str
@@ -56,12 +64,10 @@ def is_valid_sender(value: str) -> bool:
     bool
         ``True`` when ``value`` satisfies the sender grammar, ``False`` otherwise.
     """
-    return (
-        bool(value)
-        and len(value) <= MAX_SENDER_LENGTH
-        and value.casefold() != "all"
-        and _SENDER_RE.fullmatch(value) is not None
-    )
+    if not value or len(value) > MAX_SENDER_LENGTH:
+        return False
+    name = value.removeprefix(OPERATOR_RELAY_PREFIX)
+    return name.casefold() != "all" and _SENDER_RE.fullmatch(name) is not None
 
 
 def is_valid_channel_id(value: str) -> bool:
@@ -133,6 +139,7 @@ __all__ = [
     "MAX_CHANNEL_ID_LENGTH",
     "MAX_ROLE_LENGTH",
     "MAX_SENDER_LENGTH",
+    "OPERATOR_RELAY_PREFIX",
     "is_valid_channel_id",
     "is_valid_role",
     "is_valid_sender",

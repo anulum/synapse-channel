@@ -321,6 +321,14 @@ act, its entry below says so.
 
 ### Fixed
 
+- **The dashboard's operator relay identity registers under the identifier
+  grammar (`core/identifiers.py`).** The strict ASCII sender grammar of this
+  release refused `operator:<name>`, the relay identity the dashboard uses for
+  operator writes and that dashboard access files name, so every operator write
+  through the dashboard failed with HTTP 503. The grammar now also accepts the
+  exact lowercase prefix `operator:`, once, followed by a valid sender, within
+  the 256-character limit.
+
 - **A missing verification steps down only the operation and its declaring
   agent (`core/operation_triggers.py`).** `deadline_unverified` lowered every
   containing scope above A1, so one late verification dropped the project and

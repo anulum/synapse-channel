@@ -1154,7 +1154,9 @@ counts as the role. Names starting with `role:` are reserved
 (any case), so a registration under one is refused with 4009. Live agent
 identifiers must also match the strict ASCII grammar (1–256 characters, one
 segment `[A-Za-z0-9][A-Za-z0-9._-]*` or one namespace-qualified pair
-`<project>/<seat>`, and not the bare broadcast word `all`); non-reserved names
+`<project>/<seat>`, and not the bare broadcast word `all`; the dashboard's
+operator relay identity `operator:<sender>`, whose `<sender>` meets the same
+grammar, is also accepted); non-reserved names
 outside that grammar — including Unicode homoglyphs, zero-width or bidirectional
 controls, whitespace, globs, and control characters — receive `name_conflict`
 and close with code `4009` (`invalid identity`) before authentication or pinning,

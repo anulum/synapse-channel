@@ -54,6 +54,10 @@ from synapse_channel.core.role_grants import RoleGrantError, RoleGrants, load_ro
         "user/terminal-1519658",
         "a.b_c-1/d.e_f-2",
         "x" * MAX_SENDER_LENGTH,
+        "operator:dashboard",
+        "operator:studio/ops-a",
+        "operator:PROJ/all",
+        "operator:" + "x" * (MAX_SENDER_LENGTH - len("operator:")),
     ],
 )
 def test_valid_senders_accepted_by_grammar(sender: str) -> None:
@@ -93,6 +97,19 @@ def test_valid_senders_accepted_by_grammar(sender: str) -> None:
         "PROJ/seat@peer",
         "role:PROJ/mgr",
         "x" * (MAX_SENDER_LENGTH + 1),
+        "operator:",
+        "operator:all",
+        "operator:ALL",
+        "operator:operator:dashboard",
+        "Operator:dashboard",
+        "OPERATOR:dashboard",
+        "operator: dashboard",
+        "operator:Synаpse",
+        "operator:a/b/c",
+        "operator:PROJ/seat@peer",
+        "operator:" + "x" * (MAX_SENDER_LENGTH - len("operator:") + 1),
+        "admin:dashboard",
+        "dashboard:operator",
     ],
 )
 def test_invalid_senders_rejected_by_grammar(sender: str) -> None:
@@ -262,6 +279,23 @@ async def test_hub_refuses_invalid_sender_with_4009_invalid_identity(
     assert "\nFORGED" not in logged
     assert "\u200b" not in logged
     assert "\u202e" not in logged
+
+
+@pytest.mark.parametrize("relay", ["operator:dashboard", "operator:studio/ops-a"])
+async def test_hub_binds_the_dashboard_operator_relay_identity(relay: str) -> None:
+    """The dashboard's documented ``operator:<sender>`` relay identity registers and is bound."""
+    async with running_hub() as (hub, uri):
+        async with connect(uri) as websocket:
+            await read_until_type(websocket, "welcome")
+            await websocket.send(
+                json.dumps({"sender": relay, "type": "heartbeat", "payload": "online"})
+            )
+            await websocket.send(
+                json.dumps({"sender": relay, "type": "chat", "target": "all", "payload": "hi"})
+            )
+            echoed = await read_until_type(websocket, "chat")
+            assert echoed["sender"] == relay
+            assert relay in hub.agent_sockets
 
 
 async def test_reserved_sender_stays_first_and_escapes_warning_log(
