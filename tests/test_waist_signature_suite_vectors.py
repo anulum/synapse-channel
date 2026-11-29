@@ -23,6 +23,7 @@ from synapse_channel.core.signature_suite import (
     SignatureSuiteError,
     SuiteKey,
     load_trust,
+    preimage,
     trust_document,
 )
 
@@ -93,6 +94,25 @@ def test_signature_suite_vectors_write_and_error_detection(
     # Exercise ML_DSA_AVAILABLE=False branch cleanly.
     monkeypatch.setattr(vec_mod, "ML_DSA_AVAILABLE", False)
     assert vec_mod.verify_vectors_document(base) == []
+
+
+def test_an_mldsa_half_signed_without_context_is_caught() -> None:
+    """An ML-DSA-65 half signed without the FIPS 204 context makes the no-context vector fail."""
+    from cryptography.hazmat.primitives.asymmetric import mldsa
+
+    base = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    case = next(c for c in base["invalid"] if c["expected"] == "mldsa_no_context_false")
+    data = preimage(SUITE_HYBRID, str(case["domain"]), bytes.fromhex(case["message_hex"]))
+    no_context = mldsa.MLDSA65PrivateKey.from_seed_bytes(vec_mod._HYBRID_ML_SEED).sign(data)
+    signed_without_context = dict(case, signature_hex=(bytes(64) + no_context).hex())
+
+    assert vec_mod._verify_mldsa_no_context_fails(case) is True
+    assert vec_mod._verify_mldsa_no_context_fails(signed_without_context) is False
+    tampered = copy.deepcopy(base)
+    index = tampered["invalid"].index(case)
+    tampered["invalid"][index] = signed_without_context
+    errors = vec_mod.verify_vectors_document(tampered)
+    assert errors == [f"invalid vector {case['name']}: verified without context"]
 
 
 def test_trust_file_refuses_duplicate_key_id_and_wrong_suite(tmp_path: Path) -> None:
