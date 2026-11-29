@@ -11,7 +11,10 @@ from __future__ import annotations
 
 import json
 import re
+import sys
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 ROLE = "SYNAPSE-CHANNEL/integration-review"
@@ -33,6 +36,30 @@ def _fields(value: object) -> list[str]:
     return found
 
 
+def _integration_records() -> list[Path]:
+    """Return the repository's own JSON records under ``integrations/``.
+
+    CI installs each host's npm package into ``integrations/<host>/node_modules``, and
+    those third-party files (some of them JSON with comments) are not records.
+    """
+    root = ROOT / "integrations"
+    return sorted(
+        path for path in root.rglob("*.json") if "node_modules" not in path.relative_to(root).parts
+    )
+
+
+def test_integration_records_skip_installed_host_packages(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A host package installed under ``node_modules`` is not read as an integration record."""
+    records = tmp_path / "integrations"
+    (records / "pi" / "node_modules" / "pkg").mkdir(parents=True)
+    (records / "pi" / "node_modules" / "pkg" / "tsconfig.json").write_text("{\n  // comment\n}\n")
+    (records / "pi" / "record.json").write_text("{}")
+    monkeypatch.setattr(sys.modules[__name__], "ROOT", tmp_path)
+    assert _integration_records() == [records / "pi" / "record.json"]
+
+
 def test_integration_records_name_a_role_and_keep_exact_versions() -> None:
     """Owners are the review role, notes keep facts, and acceptance stays exact."""
     sources = json.loads((ROOT / "integrations/vendor-discovery/sources.json").read_text())
@@ -44,7 +71,7 @@ def test_integration_records_name_a_role_and_keep_exact_versions() -> None:
 
     leaks = [
         field
-        for path in (ROOT / "integrations").rglob("*.json")
+        for path in _integration_records()
         for field in _fields(json.loads(path.read_text()))
         if _SEAT.search(field)
     ]
