@@ -71,3 +71,19 @@ rejections). Verify them with:
 ```bash
 PYTHONPATH=src python tools/waist_signature_suite_vectors.py --check
 ```
+
+## Planning events (`synapse.planning-event.v1`)
+
+One append-only change of a planning item. `created` has `prev` null. Every
+later event of that item sets `prev` to the SHA-256 of the previous event's
+canonical bytes. The author's key signs the event with the signature suite.
+`at_ms` is UTC epoch milliseconds. `state_derived` names a derivation from
+Core, Git, or review facts. A planning body never grants, claims, or approves.
+Schema version 0 upcasts to version 1 without adding a field. The reference
+reader is `synapse_channel.contracts.planning_event`. Frozen vectors live in
+`tests/fixtures/waist/planning_event_v1_vectors.json`.
+
+```bash
+PYTHONPATH=src python tools/planning_event_vectors.py --check
+cd clients/cockpit && ./node_modules/.bin/vitest run test/planningEvent.test.ts
+```

@@ -1969,11 +1969,11 @@ an installed protected runtime or revocation fencing.
 |---|---:|
 | Package version | 0.99.69 |
 | Public API exports | 70 |
-| Package modules | 1161 |
-| Classes | 1715 |
+| Package modules | 1162 |
+| Classes | 1716 |
 | Wire message types | 137 |
 | CLI subcommands | 350 |
-| Test functions | 16405 |
+| Test functions | 16411 |
 | Benchmark harnesses | 17 |
 | Documentation pages | 103 |
 | GitHub Actions workflows | 29 |

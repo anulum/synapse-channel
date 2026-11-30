@@ -2,9 +2,21 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://anulum.li/schemas/synapse/waist/synapse.planning-event.v1.schema.json",
   "title": "synapse.planning-event.v1",
-  "description": "Narrow-waist contract envelope for planning events and the shared correlation spine.",
+  "description": "One append-only planning change. It grants nothing.",
   "type": "object",
-  "required": ["contract", "event_id"],
+  "required": [
+    "contract",
+    "id",
+    "item",
+    "kind",
+    "schema_version",
+    "prev",
+    "author",
+    "at_ms",
+    "body",
+    "refs",
+    "signature"
+  ],
   "properties": {
     "contract": {
       "const": "synapse.planning-event.v1"
@@ -17,9 +29,62 @@
       },
       "uniqueItems": true
     },
-    "event_id": {
+    "id": {
+      "type": "string",
+      "pattern": "^[0-9A-HJKMNP-TV-Z]{26}$"
+    },
+    "item": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*:[A-Za-z0-9][A-Za-z0-9._-]*:[A-Za-z0-9]+-[0-9]+$"
+    },
+    "kind": {
+      "enum": ["created", "edited", "linked", "state_derived", "closed", "superseded"]
+    },
+    "schema_version": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "prev": {
+      "type": ["string", "null"],
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "author": {
       "type": "string",
       "minLength": 1
+    },
+    "at_ms": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "body": {
+      "type": "object"
+    },
+    "refs": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "signature": {
+      "type": "object",
+      "required": ["suite", "key_id", "signature"],
+      "properties": {
+        "suite": {
+          "type": "string",
+          "minLength": 1
+        },
+        "key_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "signature": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
     },
     "adapter_ref": {
       "type": "string",

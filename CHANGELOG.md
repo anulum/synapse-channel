@@ -20,6 +20,16 @@ execution evidence when carrying a release claim forward.
 
 ### Added
 
+- **A reference reader for `synapse.planning-event.v1`.** One planning change
+  is append-only. `created` starts an item with `prev` null. Every later
+  event sets `prev` to the SHA-256 of the previous event. The author's key
+  signs the event. An unsigned event, a broken `prev`, and a `state_derived`
+  event without a derivation are refused. Schema version 0 upcasts to
+  version 1 and adds no field. The cockpit reader canonicalises each
+  document itself, checks the signature and the previous digest, and
+  refuses an unsigned event, a broken previous digest, and a derived
+  state without a derivation.
+
 - **Execution progress.** `synapse progress beat` accepts a step that must
   increase during one hub lifetime. The first beat after a restart re-seeds
   the step. `synapse progress sweep` journals `claim_stalled` when progress

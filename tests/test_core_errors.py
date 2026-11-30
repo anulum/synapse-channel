@@ -669,6 +669,11 @@ FROZEN_ERROR_CODES: dict[str, tuple[str, str, type[BaseException]]] = {
         "ordinary_claim_scope",
         RuntimeError,
     ),
+    "PlanningEventError": (
+        "synapse_channel.contracts.planning_event",
+        "planning_event",
+        ValueError,
+    ),
     "ParanoidModeError": ("synapse_channel.core.paranoid", "paranoid_mode", ValueError),
     "PayloadCryptoError": ("synapse_channel.core.payload_crypto", "payload_crypto", ValueError),
     "PayloadReplayError": ("synapse_channel.core.payload_replay", "payload_replay", ValueError),
