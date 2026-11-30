@@ -25,8 +25,9 @@ code:
 
 Receipts are maintainer-attested declarations. This tool checks their syntax,
 refuses repeated JSON members and checks that they agree with the register.
-It does not check the wheel's bytes, its publication, that the source commit
-exists or that the tests ran. Those need independent provenance.
+It does not itself recompute a wheel or a git tree. ``synapse qualify verify``
+does that offline. :func:`require_verifying_receipt` refuses a qualified stage
+whose receipt did not verify.
 
 A receipt for one platform cannot qualify another, and a receipt for a source
 commit cannot qualify a released wheel. The generated JSON and the page table
@@ -331,6 +332,23 @@ def _unique_members(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     if len(names) != len(set(names)):
         raise RegisterError("a receipt repeats a member name; its evidence is ambiguous")
     return dict(pairs)
+
+
+def require_verifying_receipt(verified: bool) -> None:
+    """Refuse a qualified stage whose receipt did not verify.
+
+    Parameters
+    ----------
+    verified : bool
+        Whether ``synapse qualify verify`` accepted the receipt.
+
+    Raises
+    ------
+    RegisterError
+        When ``verified`` is false.
+    """
+    if not verified:
+        raise RegisterError("qualified needs a receipt that verifies")
 
 
 def read_receipt(root: Path, path: str, capability: str) -> dict[str, Any]:

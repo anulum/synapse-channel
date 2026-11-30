@@ -132,6 +132,7 @@ CLI_TAXONOMY: dict[str, str] = {
     # advisory governance and release integrity
     "backup": GOVERNANCE,
     "policy-check": GOVERNANCE,
+    "qualify": GOVERNANCE,
     "policy": GOVERNANCE,
     "export": ANALYSIS,
     "mailbox": ANALYSIS,

@@ -20,6 +20,12 @@ execution evidence when carrying a release claim forward.
 
 ### Added
 
+- **Qualification receipts.** `synapse qualify verify` checks an evidence-bundle
+  qualification receipt offline. It recomputes a wheel digest or a clean git
+  tree, refuses an unsafe or unsuccessful test report, and refuses a receipt
+  from one operating system as qualification of another. A qualified register
+  stage needs a receipt that verifies.
+
 - **Adapter manifests.** An adapter manifest names its protocol and is refused
   without an ISO-8601 verification date, an https verification source, and a
   lowercase 64-hex digest. The waist scanner also refuses `gen_ai.` names,

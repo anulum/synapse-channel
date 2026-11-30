@@ -40,9 +40,8 @@ receipts in this sense until they are committed as one.
 
 Receipts are maintainer-attested declarations. The tool checks their syntax,
 refuses a repeated JSON member, and checks that they agree with the register.
-It does not check the wheel's bytes or its publication, that the source
-commit exists, or that the tests ran. A qualification or release row rests on
-whoever wrote the receipt until independent provenance backs it.
+It does not itself recompute a wheel or a git tree. `synapse qualify verify`
+does that offline. A qualified stage whose receipt did not verify is refused.
 
 A receipt is a JSON file with exactly these fields:
 
