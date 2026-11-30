@@ -27,6 +27,9 @@ extend-exclude = [
     "tests/fixtures/aef_receipt_v0_1.json",
     "tests/fixtures/aef_sth_v0_1.json",
     "tests/fixtures/signature_suite_v0_1.json",
+    # The approval and forensic-bundle vectors hold signatures and digests in base64url.
+    "tests/fixtures/waist/approval_v1_vectors.json",
+    "tests/fixtures/waist/forensic_bundle_v1_vectors.json",
     # Translated READMEs are non-English by definition; the checker's English
     # dictionary misreads legitimate foreign words (e.g. French "sur") as typos.
     "docs/readme/*.md",
