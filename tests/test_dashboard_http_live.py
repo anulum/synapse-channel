@@ -224,3 +224,75 @@ def test_feed_channels_carry_the_streams_scope_encoded_and_the_whole_hub_none(
         "since=latest&limit=250&history=1",
     ]
     assert len(flushes) == sum(framed) == 8
+
+
+def test_wait_next_interrupts_live_stream_promptly_and_continues_when_false(
+    tmp_path: Path,
+) -> None:
+    """Shutdown via wait_next ends the stream immediately; False advances cycles."""
+    import threading
+
+    snapshot = DashboardSnapshot(online_agents=[], state={}, board={}, manifest=[])
+    stop_event = threading.Event()
+    waits: list[float] = []
+
+    def stop_soon(seconds: float) -> bool:
+        waits.append(seconds)
+        return stop_event.wait(seconds)
+
+    timer = threading.Timer(0.05, stop_event.set)
+    timer.start()
+    path = tmp_path / "interrupted.ndjson"
+    started = time.monotonic()
+    try:
+        with path.open("wb") as output:
+            serve_dashboard_live(
+                "",
+                LiveStreamBindings(
+                    fetch=lambda: snapshot,
+                    unavailable_error=DashboardUnavailable,
+                    feed=lambda _path, _query: None,
+                    feed_specs=lambda: (),
+                    a2a_state_file=None,
+                    start=lambda: None,
+                    write=output.write,
+                    flush=output.flush,
+                    refuse=lambda _status, _body, content_type: None,
+                    wait_next=stop_soon,
+                ),
+            )
+    finally:
+        timer.cancel()
+    elapsed = time.monotonic() - started
+    frames = [json.loads(line) for line in path.read_text().splitlines()]
+    assert waits == [2.0]
+    assert elapsed < 0.8
+    assert [frame["kind"] for frame in frames] == ["hello", "channel"]
+
+    continued_waits: list[float] = []
+
+    def continue_promptly(seconds: float) -> bool:
+        continued_waits.append(seconds)
+        return False
+
+    two_path = tmp_path / "two-fast.ndjson"
+    with two_path.open("wb") as output:
+        serve_dashboard_live(
+            "cycles=2",
+            LiveStreamBindings(
+                fetch=lambda: snapshot,
+                unavailable_error=DashboardUnavailable,
+                feed=lambda _path, _query: None,
+                feed_specs=lambda: (),
+                a2a_state_file=None,
+                start=lambda: None,
+                write=output.write,
+                flush=output.flush,
+                refuse=lambda _status, _body, content_type: None,
+                wait_next=continue_promptly,
+            ),
+        )
+    two_frames = [json.loads(line) for line in two_path.read_text().splitlines()]
+    assert continued_waits == [2.0]
+    assert two_frames[-1]["kind"] == "close"
+    assert two_frames[-1]["status"] == "complete"

@@ -180,3 +180,43 @@ async def test_live_transport_serializes_overlapping_snapshot_fetches(
         frames = [json.loads(line) for line in body.splitlines()]
         snapshot = next(frame for frame in frames if frame.get("channel") == "snapshot")
         assert snapshot["status"] == "live"
+
+
+def test_live_transport_server_close_wakes_active_stream_promptly(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Closing DashboardServer wakes an active /live.ndjson waiter without blocking 2 s."""
+    monkeypatch.setattr(dashboard_module, "fetch_dashboard_snapshot", _snapshot)
+    server = _feeds_server()
+    token = server.dashboard_token
+    assert token is not None
+    request = Request(
+        server.url("/live.ndjson"),
+        headers={"Authorization": f"Bearer {token}", "Connection": "close"},
+    )
+    response = urlopen(request, timeout=3)
+    try:
+        hello = json.loads(response.readline())
+        assert hello["kind"] == "hello"
+        # Read the initial snapshot frame so the server enters its inter-cycle wait.
+        first_channel = json.loads(response.readline())
+        assert first_channel["kind"] == "channel"
+        started = time.monotonic()
+        server.close()
+        close_elapsed = time.monotonic() - started
+        trailing = response.read()
+    finally:
+        response.close()
+
+    assert close_elapsed < 1.0
+    assert trailing is not None
+
+    # Direct DashboardServer.close() with default stop_event=None stays backward-compatible.
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    from synapse_channel.dashboard_start import DashboardServer
+
+    plain_http = ThreadingHTTPServer(("127.0.0.1", 0), BaseHTTPRequestHandler)
+    plain_thread = threading.Thread(target=plain_http.serve_forever, daemon=True)
+    plain_thread.start()
+    DashboardServer(server=plain_http, thread=plain_thread).close()

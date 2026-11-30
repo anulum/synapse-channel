@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import contextlib
+import threading
 from collections.abc import Callable
 from functools import partial
 from http import HTTPStatus
@@ -316,6 +317,7 @@ class _DashboardHandler(BaseHTTPRequestHandler):
     host_session_monitor: ClassVar[HostSessionMonitor]
     setup_serving: ClassVar[SetupServing] = UNARMED
     setup_inspection: ClassVar[Inspection]
+    live_stop_event: ClassVar[threading.Event | None] = None
 
     def _reject_foreign_host(self) -> bool:
         """Refuse a request whose ``Host`` is not an admitted authority.
@@ -675,6 +677,7 @@ class _DashboardHandler(BaseHTTPRequestHandler):
                 ),
                 a2a_state_file=self.a2a_state_file,
                 scope_groups=self.scope_groups,
+                wait_next=(self.live_stop_event.wait if self.live_stop_event is not None else None),
                 start=self._start_live_transport,
                 write=self.wfile.write,
                 flush=self.wfile.flush,

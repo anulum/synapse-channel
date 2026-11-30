@@ -99,6 +99,10 @@ class LiveStreamBindings:
     scope_groups
         The groups the dashboard declares, which a ``group:`` scope names; ``None``
         when the start named no groups file.
+    wait_next
+        Optional shutdown-aware cadence waiter receiving the pause duration in
+        seconds and returning ``True`` when the owning server is shutting down so
+        the stream stops promptly instead of blocking the full cadence.
     """
 
     fetch: Callable[[], DashboardSnapshot]
@@ -111,6 +115,7 @@ class LiveStreamBindings:
     flush: Callable[[], None]
     refuse: ResponseWriter
     scope_groups: ScopeGroups | None = None
+    wait_next: Callable[[float], bool] | None = None
 
 
 def _frame_sender(ports: LiveStreamBindings, frames: LiveFrameSequence) -> FrameSender:
@@ -217,7 +222,11 @@ def serve_dashboard_live(query: str, ports: LiveStreamBindings) -> None:
             previous = _send_snapshot(ports, send, previous, scope)
             _send_feeds(ports, send, cursors, scope)
             if cycle_limit is None or cycles < cycle_limit:
-                time.sleep(2.0)
+                if ports.wait_next is not None:
+                    if ports.wait_next(2.0):
+                        return
+                else:
+                    time.sleep(2.0)
         send("close", status="complete", detail="bounded diagnostic stream complete")
     except READER_LEFT_ERRORS:
         return

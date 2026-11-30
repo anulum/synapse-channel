@@ -43,6 +43,7 @@ PushConfigCreator = Callable[[str, JsonMap], JsonMap | None]
 
 PushDeliverer = Callable[[JsonMap], None]
 LOCAL_TARGET_ERROR = safe_webhook_transport.LOCAL_TARGET_ERROR
+INSECURE_WEBHOOK_ERROR = safe_webhook_transport.INSECURE_WEBHOOK_ERROR
 
 
 class WebhookDeliveryClient:
@@ -53,6 +54,10 @@ class WebhookDeliveryClient:
     allow_local_targets : bool, optional
         When true, localhost, loopback, private, and link-local addresses are
         allowed. The production default is false.
+    allow_insecure_http : bool, optional
+        When true, plaintext ``http://`` delivery to remote public targets is
+        allowed. The production default is false, requiring HTTPS for remote
+        webhooks.
     ca_file : str or None, optional
         PEM file used as a trust anchor for HTTPS webhook receivers.
     timeout_seconds : float, optional
@@ -63,10 +68,12 @@ class WebhookDeliveryClient:
         self,
         *,
         allow_local_targets: bool = False,
+        allow_insecure_http: bool = False,
         ca_file: str | None = None,
         timeout_seconds: float = 5.0,
     ) -> None:
         self.allow_local_targets = allow_local_targets
+        self.allow_insecure_http = allow_insecure_http
         self.ca_file = ca_file
         self.timeout_seconds = timeout_seconds
 
@@ -80,9 +87,10 @@ class WebhookDeliveryClient:
         The URL scheme and host are checked before the request is built, and the
         actual connection is pinned to a validated globally routable address by
         the safe transport, so a DNS answer cannot change between validation and
-        connect. The transport also owns a fixed redirect policy: sensitive
-        headers can follow only exact same-origin 307/308 responses, while every
-        HTTPS-to-HTTP redirect fails closed.
+        connect. Remote destinations require HTTPS unless ``allow_insecure_http``
+        is set explicitly. The transport also owns a fixed redirect policy:
+        sensitive headers can follow only exact same-origin 307/308 responses,
+        while every HTTPS-to-HTTP redirect fails closed.
 
         Parameters
         ----------
@@ -107,6 +115,7 @@ class WebhookDeliveryClient:
         )
         opener = safe_webhook_transport.build_safe_opener(
             allow_local=self.allow_local_targets,
+            allow_insecure_http=self.allow_insecure_http,
             ca_file=self.ca_file,
         )
         with opener.open(req, timeout=self.timeout_seconds) as response:

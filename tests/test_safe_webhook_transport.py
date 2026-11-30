@@ -558,6 +558,103 @@ def test_read_bounded_caps_the_response_body() -> None:
     assert body.requested == transport.WEBHOOK_MAX_RESPONSE_BYTES
 
 
+def test_remote_public_http_webhook_is_refused_before_opening_socket(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Default safe transport refuses remote plaintext HTTP before TCP connect."""
+    from synapse_channel import a2a_push
+
+    connect_calls: list[object] = []
+
+    def fake_getaddrinfo(
+        host: str, port: int, *_args: object, **_kwargs: object
+    ) -> list[tuple[int, int, int, str, tuple[str, int]]]:
+        assert host == "hooks.example"
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", port))]
+
+    def forbid_connect(*args: object, **kwargs: object) -> socket.socket:
+        connect_calls.append((args, kwargs))
+        raise AssertionError("socket.create_connection must not be called")
+
+    monkeypatch.setattr(socket, "getaddrinfo", fake_getaddrinfo)
+    monkeypatch.setattr(socket, "create_connection", forbid_connect)
+
+    opener = transport.build_safe_opener(allow_local=False)
+    req = Request(
+        "http://hooks.example/hook",
+        data=b'{"task":{}}',
+        headers={"Authorization": "Bearer secret-token"},
+        method="POST",
+    )
+    with pytest.raises(URLError, match=transport.INSECURE_WEBHOOK_ERROR):
+        opener.open(req, timeout=2.0)
+
+    with pytest.raises(URLError, match=a2a_push.INSECURE_WEBHOOK_ERROR):
+        a2a_push.WebhookDeliveryClient()(
+            {
+                "url": "http://hooks.example/hook",
+                "headers": {"Authorization": "Bearer secret-token"},
+                "payload": {"task": {"id": "t-1"}},
+            }
+        )
+
+    assert connect_calls == []
+
+
+def test_remote_http_opt_in_permits_public_http_while_still_blocking_local_rebind(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """allow_insecure_http permits explicit remote HTTP without weakening SSRF."""
+    from synapse_channel import a2a_push
+
+    with _Receiver() as receiver:
+        seen_addresses: list[list[str]] = []
+        original_getaddrinfo = socket.getaddrinfo
+
+        def fake_getaddrinfo(host: str, port: int, *_args: object, **_kwargs: object) -> list[Any]:
+            if host == "rebind-allow.example":
+                return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("127.0.0.1", port))]
+            if host == "public-allow.example":
+                return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", port))]
+            return original_getaddrinfo(host, port, type=socket.SOCK_STREAM)
+
+        def redirect_pinned_to_receiver(
+            addresses: list[str], _port: int, timeout: float | None
+        ) -> socket.socket:
+            seen_addresses.append(list(addresses))
+            return socket.create_connection(("127.0.0.1", receiver.port), timeout)
+
+        monkeypatch.setattr(socket, "getaddrinfo", fake_getaddrinfo)
+        monkeypatch.setattr(transport, "_open_pinned_socket", redirect_pinned_to_receiver)
+
+        opener = transport.build_safe_opener(allow_local=False, allow_insecure_http=True)
+        with opener.open("http://public-allow.example/plaintext", timeout=2.0) as response:
+            transport.read_bounded(response)
+
+        client = a2a_push.WebhookDeliveryClient(
+            allow_local_targets=False,
+            allow_insecure_http=True,
+            timeout_seconds=2.0,
+        )
+        client(
+            {
+                "url": "http://public-allow.example/client-plaintext",
+                "headers": {},
+                "payload": {"task": {"id": "t-plaintext"}},
+            }
+        )
+
+        with pytest.raises(URLError, match=transport.LOCAL_TARGET_ERROR):
+            opener.open("http://rebind-allow.example/blocked", timeout=2.0)
+        with pytest.raises(URLError, match=transport.LOCAL_TARGET_ERROR):
+            transport.build_safe_opener(allow_local=False).open(
+                "http://rebind-allow.example/blocked-default", timeout=2.0
+            )
+
+    assert seen_addresses == [["93.184.216.34"], ["93.184.216.34"]]
+    assert receiver.paths == ["/plaintext", "/client-plaintext"]
+
+
 class _Receiver:
     def __init__(self, *, certfile: Path | None = None, keyfile: Path | None = None) -> None:
         self.paths: list[str] = []

@@ -43,6 +43,9 @@ from synapse_channel.core.http_authority import normalise_url_origin
 LOCAL_TARGET_ERROR = "pushNotificationConfig.webhookUrl must not target local networks"
 """Deny message raised when a webhook target is not a globally routable address."""
 
+INSECURE_WEBHOOK_ERROR = "webhook targets must use https"
+"""Deny message raised when a remote webhook target uses plaintext HTTP."""
+
 WEBHOOK_MAX_RESPONSE_BYTES = 64 * 1024
 """Upper bound on the discarded webhook response body, in bytes."""
 
@@ -216,13 +219,23 @@ def _open_pinned_socket(addresses: list[str], port: int, timeout: float | None) 
 class _PinnedHTTPConnection(http.client.HTTPConnection):
     """HTTP connection that resolves once and connects to the pinned address."""
 
-    def __init__(self, host: str, *, allow_local: bool = False, timeout: float) -> None:
+    def __init__(
+        self,
+        host: str,
+        *,
+        allow_local: bool = False,
+        allow_insecure_http: bool = False,
+        timeout: float,
+    ) -> None:
         super().__init__(host, timeout=timeout)
         self._allow_local = allow_local
+        self._allow_insecure_http = allow_insecure_http
 
     def connect(self) -> None:
         """Open the socket to a validated address, not a re-resolved name."""
         addresses = resolve_pinned_endpoints(self.host, self.port, allow_local=self._allow_local)
+        if not self._allow_local and not self._allow_insecure_http:
+            raise URLError(INSECURE_WEBHOOK_ERROR)
         self.sock = _open_pinned_socket(addresses, self.port, self.timeout)
 
 
@@ -246,15 +259,21 @@ class _PinnedHTTPSConnection(http.client.HTTPSConnection):
 class _PinnedHTTPHandler(urllib.request.HTTPHandler):
     """urllib handler that routes plain HTTP through a pinned connection."""
 
-    def __init__(self, *, allow_local: bool) -> None:
+    def __init__(self, *, allow_local: bool, allow_insecure_http: bool = False) -> None:
         super().__init__()
         self._allow_local = allow_local
+        self._allow_insecure_http = allow_insecure_http
 
     def http_open(self, req: urllib.request.Request) -> http.client.HTTPResponse:
         """Open ``req`` through a pinned, re-validated HTTP connection."""
 
         def build(host: str, *, timeout: float) -> _PinnedHTTPConnection:
-            return _PinnedHTTPConnection(host, allow_local=self._allow_local, timeout=timeout)
+            return _PinnedHTTPConnection(
+                host,
+                allow_local=self._allow_local,
+                allow_insecure_http=self._allow_insecure_http,
+                timeout=timeout,
+            )
 
         return self.do_open(
             build,  # type: ignore[arg-type] # urllib types the factory as a class
@@ -399,7 +418,10 @@ def describe_webhook_redirect_policy() -> dict[str, object]:
 
 
 def build_safe_opener(
-    *, allow_local: bool, ca_file: str | None = None
+    *,
+    allow_local: bool,
+    allow_insecure_http: bool = False,
+    ca_file: str | None = None,
 ) -> urllib.request.OpenerDirector:
     """Build an opener that pins connections and ignores environment proxies.
 
@@ -407,6 +429,9 @@ def build_safe_opener(
     ----------
     allow_local : bool
         When true, permit loopback and private targets (test and dev receivers).
+    allow_insecure_http : bool, optional
+        When true, permit plaintext ``http://`` connections to remote public
+        targets. Defaults to ``False`` so remote webhooks require HTTPS.
     ca_file : str or None, optional
         PEM trust anchor for HTTPS receivers; the system trust store is used when
         it is ``None``.
@@ -421,7 +446,7 @@ def build_safe_opener(
     context = ssl.create_default_context(cafile=ca_file)
     return urllib.request.build_opener(
         urllib.request.ProxyHandler({}),
-        _PinnedHTTPHandler(allow_local=allow_local),
+        _PinnedHTTPHandler(allow_local=allow_local, allow_insecure_http=allow_insecure_http),
         _PinnedHTTPSHandler(allow_local=allow_local, context=context),
         _SafePinnedRedirectHandler(),
     )

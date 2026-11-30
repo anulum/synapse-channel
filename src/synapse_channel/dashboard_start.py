@@ -69,6 +69,7 @@ class DashboardServer:
     dashboard_token_generated: bool = False
     heavy_feed_cache: DashboardFeedCache | None = None
     state_feed_cache: DashboardFeedCache | None = None
+    stop_event: threading.Event | None = None
 
     @property
     def host(self) -> str:
@@ -89,6 +90,8 @@ class DashboardServer:
 
     def close(self) -> None:
         """Stop the dashboard server and wait briefly for its thread."""
+        if self.stop_event is not None:
+            self.stop_event.set()
         self.server.shutdown()
         self.server.server_close()
         self.thread.join(timeout=2.0)
@@ -229,6 +232,8 @@ def _serve(
     handler: type[_DashboardHandler], host: str, port: int, access: _StartAccess
 ) -> DashboardServer:
     """Bind the HTTP server, serve it on a daemon thread and return the handle to it."""
+    stop_event = threading.Event()
+    handler.live_stop_event = stop_event
     server = PromptBindThreadingHTTPServer((host, int(port)), handler)
     thread = threading.Thread(target=server.serve_forever, name="synapse-dashboard", daemon=True)
     thread.start()
@@ -239,6 +244,7 @@ def _serve(
         dashboard_token_generated=access.generated,
         heavy_feed_cache=handler.heavy_feed_cache,
         state_feed_cache=handler.state_feed_cache,
+        stop_event=stop_event,
     )
 
 

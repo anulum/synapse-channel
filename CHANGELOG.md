@@ -40,6 +40,12 @@ execution evidence when carrying a release claim forward.
   now taken only from a claim snapshot or release at that sequence; for any other event the command asks for
   `--task` and exits 2. Forks named with `--task` are unchanged.
 
+### Security
+
+- **Remote A2A webhooks require HTTPS by default, and `/live.ndjson` stops promptly on server shutdown (`safe_webhook_transport.py`, `a2a_push.py`, `dashboard_http_live.py`, `dashboard.py`, `dashboard_start.py`).**
+  - `build_safe_opener` and `WebhookDeliveryClient` now refuse remote public `http://` targets fail-closed with `INSECURE_WEBHOOK_ERROR` (`"webhook targets must use https"`) inside `_PinnedHTTPConnection.connect` immediately after `resolve_pinned_endpoints` and before any socket is opened, preventing cleartext transmission of bearer credentials or task payloads while keeping loopback/rebinding denials on `LOCAL_TARGET_ERROR` and preserving explicit opt-in via `allow_insecure_http=True` or `allow_local_targets=True`.
+  - `LiveStreamBindings` gains an optional `wait_next` shutdown waiter wired by `DashboardServer` to a server stop event signaled in `close()`, so open `/live.ndjson` streams exit promptly on server shutdown instead of blocking up to the 2-second poll cadence.
+
 ## [0.99.69] - 2026-11-29
 
 Core 0.99.69 closes the remaining P0 and P1 defects of the deep audits and adds contracts the group's projects build
