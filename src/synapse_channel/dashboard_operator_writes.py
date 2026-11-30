@@ -27,6 +27,8 @@ from http import HTTPStatus
 from typing import Any, Final
 
 from synapse_channel.core.message_response import SEMANTIC_RESPONSE_STATUSES
+from synapse_channel.core.operation_records import VERIFIER_FOR_EFFECT
+from synapse_channel.core.operation_stops import OperationStopError, decode_stop_request
 from synapse_channel.dashboard_feed_serving import (
     FeedResponse,
     json_response,
@@ -210,6 +212,31 @@ def plan_task_update(body: dict[str, Any]) -> RelayPlan | str:
     )
 
 
+_STOP_FIELDS: Final = frozenset({"scope", "reason", "idem_key"})
+
+
+def plan_operation_stop(body: dict[str, Any]) -> RelayPlan | str:
+    """Validate one scope stop; return its plan, or the 400 reason.
+
+    The body is the socket frame: ``scope``, ``reason`` and ``idem_key``. The
+    scope grammar and the bounds are the handler's, so a stop the endpoint
+    accepts is one the socket would journal.
+    """
+    unknown = sorted(set(body) - _STOP_FIELDS)
+    if unknown:
+        return f"unknown field '{unknown[0]}'"
+    try:
+        request = decode_stop_request(body, tuple(VERIFIER_FOR_EFFECT))
+    except OperationStopError as exc:
+        return str(exc)
+    scope, reason, key = request.scope, request.reason, request.idem_key
+    return RelayPlan(
+        "operation_stop",
+        {"scope": scope, "request_key": key},
+        lambda relay: relay.relay_operation_stop(scope, reason, key),
+    )
+
+
 def execute_relay(
     plan: RelayPlan,
     *,
@@ -238,6 +265,10 @@ def execute_relay(
         "detail": outcome.detail,
         "ok": outcome.ok,
     }
+    if plan.action == "operation_stop":
+        live = outcome.confirm.get("live")
+        document["answer"] = str(outcome.confirm.get("answer") or "")
+        document["replayed"] = isinstance(live, dict) and live.get("replayed") is True
     response = json_response(document)
     status = _OUTCOME_STATUS.get(outcome.status, HTTPStatus.OK)
     return FeedResponse(status, response.body, response.content_type)

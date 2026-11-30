@@ -10,8 +10,8 @@
 The dashboard is a read-only observer by default. When it is armed with operator
 mode it may relay a small, explicit set of write actions — sending a directed or
 broadcast chat message, declaring a board task, updating a task's status or
-appending a progress note, and recording an approval decision on an intent's
-digest.
+appending a progress note, recording an approval decision on an intent's
+digest, and stopping one scope of operations.
 
 This module holds the relay itself, deliberately thin: it opens a short-lived,
 authenticated client under an explicit operator identity, sends one frame, and
@@ -38,6 +38,7 @@ from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.connect_failures import closed_after_ready
 from synapse_channel.core.approvals import APPROVAL_NOTE_KIND, format_approval_note
 from synapse_channel.core.numeric_coercion import safe_float, safe_int
+from synapse_channel.core.operation_stops import ALREADY_STOPPED, STOP_RECORDED
 from synapse_channel.core.protocol import MessageType
 
 
@@ -491,6 +492,60 @@ class OperatorRelay:
 
         return await self._run(
             collect, send, resolve, timeout_detail="hub confirmed no approval note in time"
+        )
+
+    async def relay_operation_stop(self, scope: str, reason: str, idem_key: str) -> RelayOutcome:
+        """Relay one ``operation_stop`` frame, the same fields the socket sends.
+
+        Parameters
+        ----------
+        scope, reason, idem_key : str
+            The scope, the reason, and the request key the handler journals.
+
+        Returns
+        -------
+        RelayOutcome
+            :data:`RECORDED` when the hub journals ``stop_recorded`` or
+            ``already_stopped``, :data:`DENIED` when the access gate refuses the
+            grant, :data:`REJECTED` for any other answer, or :data:`UNREACHABLE`
+            when no answer arrives.
+        """
+        results: list[dict[str, Any]] = []
+        errors: list[dict[str, Any]] = []
+
+        async def collect(data: dict[str, Any]) -> None:
+            message_type = data.get("type")
+            if (
+                message_type == MessageType.OPERATION_STOP_RESULT
+                and data.get("request_key") == idem_key
+            ):
+                results.append(data)
+            elif message_type == MessageType.ERROR and data.get("target") == self.operator_name:
+                errors.append(data)
+
+        async def send(agent: SynapseAgent) -> None:
+            await agent.send_message(
+                MessageType.OPERATION_STOP,
+                target="System",
+                payload="",
+                scope=scope,
+                reason=reason,
+                idem_key=idem_key,
+            )
+
+        def resolve() -> RelayOutcome | None:
+            if errors:
+                return self._denial(errors[0])
+            if not results:
+                return None
+            frame = results[0]
+            detail = str(frame.get("payload") or frame.get("answer") or "")
+            if frame.get("answer") in (STOP_RECORDED, ALREADY_STOPPED):
+                return RelayOutcome(RECORDED, detail, frame)
+            return RelayOutcome(REJECTED, detail, frame)
+
+        return await self._run(
+            collect, send, resolve, timeout_detail="hub confirmed no operation stop in time"
         )
 
     @staticmethod

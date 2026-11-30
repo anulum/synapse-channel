@@ -15,7 +15,13 @@ from typing import Literal
 
 DashboardRole = Literal["viewer", "operator", "admin"]
 DashboardCapability = Literal[
-    "read", "message_send", "task_declare", "task_update", "setup_plan", "setup_apply"
+    "read",
+    "message_send",
+    "task_declare",
+    "task_update",
+    "operation_stop",
+    "setup_plan",
+    "setup_apply",
 ]
 
 
@@ -23,15 +29,18 @@ DashboardCapability = Literal[
 class DashboardCapabilities:
     """Exact dashboard routes one authenticated principal may use.
 
-    ``setup_plan`` and ``setup_apply`` change the host the dashboard runs on, an
-    administrative act: only an ``admin`` holds them, and only when the start armed
-    both the operator's writes and setup apply.
+    ``operation_stop`` is its own route capability. Holding ``task_update`` does
+    not grant it, and holding it does not grant ``task_update``. ``setup_plan``
+    and ``setup_apply`` change the host the dashboard runs on, an administrative
+    act: only an ``admin`` holds them, and only when the start armed both the
+    operator's writes and setup apply.
     """
 
     read: bool
     message_send: bool
     task_declare: bool
     task_update: bool
+    operation_stop: bool = False
     setup_plan: bool = False
     setup_apply: bool = False
 
@@ -46,6 +55,7 @@ class DashboardCapabilities:
             "message_send": self.message_send,
             "task_declare": self.task_declare,
             "task_update": self.task_update,
+            "operation_stop": self.operation_stop,
             "setup_plan": self.setup_plan,
             "setup_apply": self.setup_apply,
         }
@@ -117,6 +127,7 @@ def capabilities_for_role(
         message_send=writes,
         task_declare=writes,
         task_update=writes,
+        operation_stop=writes,
         setup_plan=setup,
         setup_apply=setup,
     )

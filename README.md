@@ -1927,6 +1927,7 @@ an installed protected runtime or revocation fencing.
 | `dashboard_hub_snapshot` | The hub snapshot a dashboard reads through public requests, with observed peers, re-exported as `dashboard.fetch_dashboard_snapshot`. |
 | `dashboard_start` | One dashboard server's start: the bind, the access policy, the owner-only files, the host monitor and the serving thread, re-exported as `dashboard.start_dashboard_server`. |
 | `dashboard_approval_decide` | `POST /approval/decide`: an approval decision from the cockpit, checked against the event store (digests, declarer, project) and the hub's roster before the operator relay records it. |
+| `dashboard_operator` | `POST /operation/stop`: one scope stop relayed as the socket's `operation_stop` frame. The dashboard capability is `operation_stop`, not `task_update`. The hub's `operation-stop` grant stays the authority, and a full shared write window never refuses the route. |
 | `dashboard_setup_writes`, `dashboard_setup_write_http` | The setup writes behind one entry, and what they share: the bounded request, the caller admitted before anything is recorded, and the receipt. |
 | `dashboard_setup_apply_http` | `POST /setup/apply`: one issued plan applied once through the command line's executor, its plan rebuilt and checked first, with an `authorised` receipt before any effect and the outcome's after a fresh inspection. |
 | `dashboard_setup_plan_http` | `POST /setup/plan`: one setup plan bound to the command line's plan by its digest, a one-use nonce, and a receipt for every answer to a known caller. |
@@ -1973,7 +1974,7 @@ an installed protected runtime or revocation fencing.
 | Classes | 1719 |
 | Wire message types | 137 |
 | CLI subcommands | 350 |
-| Test functions | 16434 |
+| Test functions | 16442 |
 | Benchmark harnesses | 17 |
 | Documentation pages | 103 |
 | GitHub Actions workflows | 29 |

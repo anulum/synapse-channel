@@ -25,6 +25,7 @@ from synapse_channel.dashboard_access_http import (
     DASHBOARD_ACCESS_PATH,
     MESSAGE_PATH,
     MESSAGE_RESPONSE_PATH,
+    OPERATION_STOP_PATH,
     TASK_PATH,
     TASK_UPDATE_PATH,
     AccessHttpDecision,
@@ -157,6 +158,7 @@ from synapse_channel.dashboard_operator_writes import (
     is_json_media_type,
     plan_message,
     plan_message_response,
+    plan_operation_stop,
     plan_task,
     plan_task_update,
     read_operator_body,
@@ -473,9 +475,10 @@ class _DashboardHandler(BaseHTTPRequestHandler):
 
         Unarmed routes stay undisclosed as 404. Armed writes require a known
         bearer, exactly one ``Origin`` that is this dashboard's own (the check
-        ``/setup/plan`` makes too), JSON media type, rate limit, bounded body, and
-        a principal-specific relay identity; the hub still authorizes and audits
-        the resulting action.
+        ``/setup/plan`` makes too), JSON media type, a bounded body, and a
+        principal-specific relay identity. Ordinary writes are also rate-limited.
+        A stop is not: it keeps a reserved lane. The hub still authorises and
+        audits the resulting action.
         """
         if self._reject_foreign_host():
             return
@@ -506,36 +509,49 @@ class _DashboardHandler(BaseHTTPRequestHandler):
                 content_type="text/plain",
             )
             return
-        if not self.operator_rate_limiter.allow():
-            self._write(
-                HTTPStatus.TOO_MANY_REQUESTS,
-                b"operator write rate limit exceeded\n",
-                content_type="text/plain",
+        self._write_response(self._admit_operator_write(route, principal))
+
+    def _admit_operator_write(self, route: str, principal: DashboardPrincipal) -> FeedResponse:
+        """Read one armed body and relay it. A stop never takes the shared window.
+
+        Parameters
+        ----------
+        route : str
+            The request path, already admitted for this principal.
+        principal : DashboardPrincipal
+            The bearer the access check resolved, including its relay name.
+
+        Returns
+        -------
+        FeedResponse
+            The rate-limit, body, or relay answer.
+        """
+        # A stop keeps a reserved lane: the shared window must not refuse it.
+        limited = route != OPERATION_STOP_PATH
+        if limited and not self.operator_rate_limiter.allow():
+            return plain_response(
+                HTTPStatus.TOO_MANY_REQUESTS, "operator write rate limit exceeded"
             )
-            return
         body = read_operator_body(self.headers.get("Content-Length"), self.rfile)
         if body is None:
-            self._write(
+            return plain_response(
                 HTTPStatus.BAD_REQUEST,
-                b"request body must be a JSON object within the size limit\n",
-                content_type="text/plain",
+                "request body must be a JSON object within the size limit",
             )
-            return
         relay_identity = cast(str, principal.operator_name)
         if route == APPROVAL_DECIDE_PATH:
-            self._write_response(decide_approval(body, relay_identity, self._approval_bindings()))
-            return
+            return decide_approval(body, relay_identity, self._approval_bindings())
         planners = {
             MESSAGE_PATH: plan_message,
             MESSAGE_RESPONSE_PATH: plan_message_response,
             TASK_PATH: plan_task,
             TASK_UPDATE_PATH: plan_task_update,
+            OPERATION_STOP_PATH: plan_operation_stop,
         }
         plan = planners[route](body)
         if isinstance(plan, str):
-            self._write(HTTPStatus.BAD_REQUEST, f"{plan}\n".encode(), content_type="text/plain")
-            return
-        self._write_response(self._relay(plan, relay_identity))
+            return plain_response(HTTPStatus.BAD_REQUEST, plan)
+        return self._relay(plan, relay_identity)
 
     def _setup_write_decision(self, route: str) -> AccessHttpDecision:
         """Answer a setup write from this start's setup decision and the route's checks."""

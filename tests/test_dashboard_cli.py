@@ -447,6 +447,7 @@ def test_cmd_dashboard_announces_operator_write_routes(
     assert "operator task: POST http://127.0.0.1:8765/task" in out
     assert "operator task update: POST http://127.0.0.1:8765/task/update" in out
     assert "operator approval decision: POST http://127.0.0.1:8765/approval/decide" in out
+    assert "operator stop: POST http://127.0.0.1:8765/operation/stop" in out
 
 
 def test_dashboard_parser_wires_operator_flags() -> None:

@@ -30,11 +30,13 @@ def test_capability_matrix_never_invents_admin_actions(role: DashboardRole) -> N
     assert capabilities.message_send is expected
     assert capabilities.task_declare is expected
     assert capabilities.task_update is expected
+    assert capabilities.operation_stop is expected
     assert capabilities.as_dict() == {
         "read": True,
         "message_send": expected,
         "task_declare": expected,
         "task_update": expected,
+        "operation_stop": expected,
         "setup_plan": False,
         "setup_apply": False,
     }
@@ -43,6 +45,7 @@ def test_capability_matrix_never_invents_admin_actions(role: DashboardRole) -> N
         "message_send",
         "task_declare",
         "task_update",
+        "operation_stop",
     )
     for name in names:
         assert capabilities.allows(name) is capabilities.as_dict()[name]
@@ -75,7 +78,12 @@ def test_unarmed_roles_are_read_only() -> None:
         capabilities = capabilities_for_role(role, operator_armed=False)
         assert capabilities.read is True
         assert not any(
-            (capabilities.message_send, capabilities.task_declare, capabilities.task_update)
+            (
+                capabilities.message_send,
+                capabilities.task_declare,
+                capabilities.task_update,
+                capabilities.operation_stop,
+            )
         )
 
 

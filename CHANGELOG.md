@@ -20,6 +20,13 @@ execution evidence when carrying a release claim forward.
 
 ### Added
 
+- **Dashboard scope stop.** `POST /operation/stop` relays one scope stop
+  through the same hub request the socket journals. The route requires the
+  dashboard capability `operation_stop`, not `task_update`. The hub's
+  `operation-stop` grant stays the authority. The route keeps the origin,
+  session and idempotency checks, and a full shared write window never
+  refuses it.
+
 - **A claim set is granted whole or refused whole.** One to 64 members are
   checked before any lease is written. An empty set, a repeated task, paths
   that overlap inside the set, and members that resolve to different owning

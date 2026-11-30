@@ -456,7 +456,14 @@ def test_operator_write_maps_a_relay_exception_to_503(monkeypatch: pytest.Monkey
     assert "connection reset" in body
 
 
-_WRITE_ROUTES = ("/message", "/message/respond", "/task", "/task/update", "/approval/decide")
+_WRITE_ROUTES = (
+    "/message",
+    "/message/respond",
+    "/task",
+    "/task/update",
+    "/approval/decide",
+    "/operation/stop",
+)
 
 
 def _post_with_origins(

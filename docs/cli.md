@@ -683,8 +683,9 @@ state, and the presentation trust boundary. It is `no-store`, varies on
 `Authorization`, and contains no token, hash, path, or ACL rule.
 
 Capabilities, not role names, decide which React controls exist. A viewer has
-read only; operator and admin receive the same three shipped write
-capabilities. Only an admin can also hold `setup_plan` and `setup_apply`, and
+read only; operator and admin receive the same four shipped write
+capabilities (`message_send`, `task_declare`, `task_update`, `operation_stop`).
+`operation_stop` is not `task_update`. Only an admin can also hold `setup_plan` and `setup_apply`, and
 only when the start gives both `--operator` and `--setup-apply` (below): a
 change to the dashboard's own host is an administrative act. This document is a presentation
 hint only: every POST rechecks the bearer and route server-side. Missing/bad
@@ -934,13 +935,20 @@ cockpit can act on the fleet rather than only observe it:
   "decision": "approved" | "rejected", "reason": "..."}` — record an approval
   decision on an operation's intent (it needs `--feeds-db`; see "Approval
   decisions" below).
+- `POST /operation/stop` `{"scope": "...", "reason": "...", "idem_key": "..."}`
+  — stop one scope. The body is the same frame the socket journals
+  (`installation`, `project:<namespace>`, `effect:<kind>` or
+  `operation:<id>`). It needs the `operation_stop` capability, not
+  `task_update`. See "Operation stops from the dashboard" below.
 
 The write-path is **off by default** — without the flag every route answers 404,
 indistinguishable from an unknown path, and the dashboard stays a pure observer.
-When armed, a write still requires a recognized dashboard bearer and exact
-route capability, is rate-limited, and uses either the compatibility identity
+When armed, a write still requires a recognised dashboard bearer and exact
+route capability, and uses either the compatibility identity
 `operator:<name>` (`--operator-name`) or its access-file principal identity,
-never impersonating an agent. The relay reimplements neither authorisation nor
+never impersonating an agent. Ordinary writes are rate-limited. A stop is not:
+it keeps a reserved lane and is never refused because that window is full.
+The relay reimplements neither authorisation nor
 auditing: the hub applies its own ACL to the relayed frame and records it in the
 durable log, so every operator action is authorised at the hub and shows up in
 replay, `/state-at`, and the signal stream like any other frame. The response is
@@ -969,6 +977,17 @@ These refusals are JSON documents with `"status": "refused"` and the reason in
 judges an approval only when an attempt is asked, so the answer never says that
 an attempt may run. A `409` with `"status": "rejected"` carries the hub's own
 refusal, such as its verdict gate's.
+
+**Operation stops from the dashboard.** `POST /operation/stop` relays the
+frame `synapse operation stop` sends. The dashboard capability is
+`operation_stop`. `task_update` does not grant the route, and the route does
+not grant `task_update`. The hub's `operation-stop` grant stays the authority:
+without it the access gate refuses the frame and the dashboard answers `403`.
+The body is exactly `scope`, `reason` and `idem_key`. A malformed field is a
+`400` naming it, before anything is relayed. A recorded stop or a repeat of a
+stopped scope answers `200` with `"status": "recorded"`, the hub's `answer`
+(`stop_recorded` or `already_stopped`) and `replayed`. The shared write window
+does not apply to this route.
 
 **Public status-page posture:** the dashboard is read-only by default —
 every endpoint answers `GET` only unless `--operator` is set (above), and

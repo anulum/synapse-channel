@@ -27,6 +27,7 @@ MESSAGE_RESPONSE_PATH: Final = "/message/respond"
 TASK_PATH: Final = "/task"
 TASK_UPDATE_PATH: Final = "/task/update"
 APPROVAL_DECIDE_PATH: Final = "/approval/decide"
+OPERATION_STOP_PATH: Final = "/operation/stop"
 TRUST_BOUNDARY: Final = "presentation hints only; HTTP and hub policy enforce writes"
 # An approval decision is a progress note of kind "approval", so it needs the
 # capability that appends progress notes.
@@ -36,6 +37,7 @@ _ROUTE_CAPABILITY: Final[dict[str, DashboardCapability]] = {
     TASK_PATH: "task_declare",
     TASK_UPDATE_PATH: "task_update",
     APPROVAL_DECIDE_PATH: "task_update",
+    OPERATION_STOP_PATH: "operation_stop",
 }
 
 

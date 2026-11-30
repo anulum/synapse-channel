@@ -246,6 +246,76 @@ def _relay(factory: Callable[..., _FakeAgent]) -> OperatorRelay:
     )
 
 
+async def _record_stop(agent: _FakeAgent, target: str, payload: str) -> None:
+    extra = agent.sent[-1][3]
+    await agent.collect(
+        {
+            "type": MessageType.OPERATION_STOP_RESULT,
+            "target": agent.name,
+            "request_key": extra["idem_key"],
+            "answer": "stop_recorded",
+            "scope": extra["scope"],
+            "payload": "the scope is stopped",
+            "live": {"replayed": False},
+        }
+    )
+
+
+async def _deny_stop(agent: _FakeAgent, target: str, payload: str) -> None:
+    await agent.collect(
+        {
+            "type": MessageType.ERROR,
+            "target": agent.name,
+            "acl_reason": "no operation-stop",
+            "acl_decision": "deny",
+        }
+    )
+
+
+async def _reject_stop(agent: _FakeAgent, target: str, payload: str) -> None:
+    extra = agent.sent[-1][3]
+    await agent.collect(
+        {
+            "type": MessageType.OPERATION_STOP_RESULT,
+            "request_key": extra["idem_key"],
+            "answer": "invalid_request",
+            "payload": "malformed",
+        }
+    )
+
+
+def test_relay_operation_stop_reports_a_grant_denial_and_another_answer() -> None:
+    denied = asyncio.run(
+        _relay(_factory(on_send=_deny_stop)).relay_operation_stop("installation", "hold", "k")
+    )
+    rejected = asyncio.run(
+        _relay(_factory(on_send=_reject_stop)).relay_operation_stop("installation", "hold", "k")
+    )
+    silent = asyncio.run(_relay(_factory()).relay_operation_stop("installation", "hold", "k"))
+    assert denied.status == DENIED
+    assert rejected.status == REJECTED
+    assert silent.status == UNREACHABLE
+
+
+def test_relay_operation_stop_sends_the_socket_frame() -> None:
+    factory = _factory(on_send=_record_stop)
+    outcome = asyncio.run(
+        _relay(factory).relay_operation_stop("installation", "hold the line", "k1")
+    )
+    sent = factory.holder["agent"].sent
+    assert sent == [
+        (
+            MessageType.OPERATION_STOP,
+            "System",
+            "",
+            {"scope": "installation", "reason": "hold the line", "idem_key": "k1"},
+        )
+    ]
+    assert outcome.status == "recorded"
+    assert outcome.confirm["answer"] == "stop_recorded"
+    assert outcome.confirm["live"] == {"replayed": False}
+
+
 def test_relay_message_reports_delivered() -> None:
     factory = _factory(on_send=_deliver)
     outcome = asyncio.run(_relay(factory).relay_message("SC-NEUROCORE", "ship it"))
