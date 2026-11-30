@@ -57,6 +57,14 @@ def test_link_check_is_fail_visible_without_accepting_server_errors() -> None:
     # to the old flags fails here. 503 stays outside --accept.
     assert text.count("--host-concurrency 2") == 2
     assert text.count("--host-request-interval 250ms") == 2
+    # The repository's own blob/main links resolve to the checkout in both attempts,
+    # and only those: other github.com URLs are still fetched.
+    remap = (
+        "--remap 'https://github\\.com/anulum/synapse-channel/blob/main/ "
+        "file://${{ github.workspace }}/'"
+    )
+    assert text.count(remap) == 2
+    assert text.count("--remap") == 2
     assert "--max-redirects 10" in text
     assert "--max-retries 3" in text
     assert "--retry-wait-time 5" in text

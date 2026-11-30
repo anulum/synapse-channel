@@ -62,6 +62,10 @@ jobs:
       # The global --max-concurrency 32 is what burst github.com blob pages
       # into 503s. Two in flight, 250 ms apart, is the host limit. 503 is
       # still a failure.
+      # This repository's own blob/main links are remapped to the checked-out
+      # files: a runner's requests for github.com blob pages are rate-limited
+      # into 503s, and the file in the checkout is the exact target anyway, so
+      # a moved or deleted file still fails. Other github.com links stay online.
       - name: Check tracked Markdown links (attempt 1)
         id: lychee_attempt_1
         continue-on-error: true
@@ -86,6 +90,7 @@ jobs:
             --max-concurrency 32
             --host-concurrency 2
             --host-request-interval 250ms
+            --remap 'https://github\.com/anulum/synapse-channel/blob/main/ file://${{ github.workspace }}/'
             --max-redirects 10
             --max-retries 3
             --retry-wait-time 5
@@ -127,6 +132,7 @@ jobs:
             --max-concurrency 32
             --host-concurrency 2
             --host-request-interval 250ms
+            --remap 'https://github\.com/anulum/synapse-channel/blob/main/ file://${{ github.workspace }}/'
             --max-redirects 10
             --max-retries 3
             --retry-wait-time 5
