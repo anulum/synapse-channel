@@ -18,6 +18,15 @@ execution evidence when carrying a release claim forward.
 
 ## [Unreleased]
 
+### Changed
+
+- **The Pi 1.7.0 release notes are reviewed for the packaged claim guard
+  (`integrations/vendor-watch/compatibility.json`).** The scheduled `vendor-watch` check had refused since
+  2026-11-27 because these notes, which carry a breaking change, were unreviewed. The Pi entry records that the
+  removed install telemetry is not used by the extension, and that a session reopened through terminal program
+  resume starts without its Synapse binding, so the guard refuses its tool calls; that refusal must be checked on
+  the exact host before 1.7.0 is admitted. The verified version stays 0.87.1.
+
 ## [0.99.69] - 2026-11-29
 
 Core 0.99.69 closes the remaining P0 and P1 defects of the deep audits and adds contracts the group's projects build

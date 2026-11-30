@@ -67,7 +67,7 @@ def test_integration_records_name_a_role_and_keep_exact_versions() -> None:
     assert sources["review_owner"] == ROLE
     assert sources["reviewed_at"] == "2026-11-14"
     assert matrix["review_owner"] == ROLE
-    assert matrix["reviewed_at"] == "2026-11-26"
+    assert matrix["reviewed_at"] == "2026-11-30"
 
     leaks = [
         field
@@ -85,6 +85,7 @@ def test_integration_records_name_a_role_and_keep_exact_versions() -> None:
     assert "2.1.327" in notes
     assert "0.169.1" in notes
     assert "1.19.6" in notes
+    assert "1.7.0" in notes
 
     catalog = (ROOT / "docs/integration-catalog.md").read_text()
     assert "true only for the exact version" in catalog
