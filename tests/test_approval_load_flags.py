@@ -35,8 +35,17 @@ class Journal:
     def __init__(self, path: Path) -> None:
         self.store = EventStore(path)
 
-    def note(self, ts: float, text: str, *, kind: str = APPROVAL_NOTE_KIND) -> None:
-        payload = {"task_id": "T", "author": "P/req", "kind": kind, "text": text}
+    def note(
+        self,
+        ts: float,
+        text: str,
+        *,
+        kind: str = APPROVAL_NOTE_KIND,
+        author: str | None = "P/req",
+    ) -> None:
+        payload: dict[str, Any] = {"task_id": "T", "kind": kind, "text": text}
+        if author is not None:
+            payload["author"] = author
         self.store.append(EventKind.LEDGER_PROGRESS, payload, ts=ts, durable=True)
 
     def request(self, ts: float, subject: str, *, batch: str = "") -> str:
@@ -56,8 +65,8 @@ class Journal:
         }
         self.store.append(EventKind.APPROVAL_LOAD_ADMITTED, payload, ts=ts, durable=True)
 
-    def decide(self, ts: float, subject: str) -> None:
-        self.note(ts, format_approval_note(subject=subject, state="approved"))
+    def decide(self, ts: float, subject: str, *, author: str | None = "P/req") -> None:
+        self.note(ts, format_approval_note(subject=subject, state="approved"), author=author)
 
     def events(self) -> tuple[StoredEvent, ...]:
         return tuple(self.store.iter_events())
@@ -159,5 +168,113 @@ def test_the_flags_become_open_warnings_in_the_attention_projection(tmp_path: Pa
         assert items[FLAG_FAST_DECISION].key == "approval-fast-decision:S-1"
         assert items[FLAG_BATCH_OVERSIZED].key == "approval-batch-oversized:S-1"
         assert items[FLAG_FAST_DECISION].source_revision == "3"
+    finally:
+        journal.store.close()
+
+
+def _admit(journal: Journal, subject: str, ts: float, **fields: Any) -> None:
+    text = journal.request(ts, subject)
+    journal.admitted(ts + 0.1, subject, text, **fields)
+
+
+def test_fifty_old_requests_clicked_together_by_one_author_are_flagged(tmp_path: Path) -> None:
+    journal = Journal(tmp_path / "hub.db")
+    try:
+        for index in range(50):
+            _admit(journal, f"S-{index:02d}", 100.0)
+        for index in range(50):
+            journal.decide(10_000.0 + (index * 0.1), f"S-{index:02d}")
+        folder = ApprovalLoadFlags()
+        folder.observe_all(journal.events())
+        fast = [flag for flag in folder.flags() if flag.kind == FLAG_FAST_DECISION]
+        assert [flag.subject for flag in fast] == [f"S-{index:02d}" for index in range(50)]
+        assert fast[0].detail == "0.100 s from the decision at seq 102; min_review_seconds is 30"
+        assert fast[1].detail == "0.100 s from the decision at seq 101; min_review_seconds is 30"
+        assert fast[-1].detail == "0.100 s from the decision at seq 149; min_review_seconds is 30"
+        assert "after the request" not in fast[0].detail
+    finally:
+        journal.store.close()
+
+
+def test_two_authors_each_deciding_one_request_do_not_share_a_clock(tmp_path: Path) -> None:
+    journal = Journal(tmp_path / "hub.db")
+    try:
+        for index in range(50):
+            _admit(journal, f"S-{index:02d}", 100.0)
+        journal.decide(10_000.0, "S-00", author="P/one")
+        journal.decide(10_000.1, "S-01", author="P/two")
+        assert _flags(journal.events()) == []
+    finally:
+        journal.store.close()
+
+
+def test_a_request_gap_detail_stays_when_the_author_also_has_a_close_neighbour(
+    tmp_path: Path,
+) -> None:
+    journal = Journal(tmp_path / "hub.db")
+    try:
+        _admit(journal, "S-a", 100.0)
+        _admit(journal, "S-b", 100.0)
+        journal.decide(110.0, "S-a")
+        journal.decide(111.0, "S-b")
+        folder = ApprovalLoadFlags()
+        folder.observe_all(journal.events())
+        details = {flag.subject: flag.detail for flag in folder.flags()}
+        assert details["S-a"] == (
+            "decided 10.000 s after the request at seq 1; min_review_seconds is 30"
+        )
+        assert details["S-b"] == (
+            "decided 11.000 s after the request at seq 3; min_review_seconds is 30"
+        )
+    finally:
+        journal.store.close()
+
+
+def test_an_equal_gap_names_the_neighbour_with_the_smaller_sequence(tmp_path: Path) -> None:
+    journal = Journal(tmp_path / "hub.db")
+    try:
+        for subject in ("S-early", "S-mid", "S-late"):
+            _admit(journal, subject, 1000.0, min_review_seconds=100)
+        journal.decide(2040.0, "S-late")
+        journal.decide(1960.0, "S-early")
+        journal.decide(2000.0, "S-mid")
+        folder = ApprovalLoadFlags()
+        folder.observe_all(journal.events())
+        details = {flag.subject: flag.detail for flag in folder.flags()}
+        assert details["S-mid"] == "40.000 s from the decision at seq 7; min_review_seconds is 100"
+        assert (
+            details["S-early"] == "40.000 s from the decision at seq 9; min_review_seconds is 100"
+        )
+        assert details["S-late"] == "40.000 s from the decision at seq 9; min_review_seconds is 100"
+    finally:
+        journal.store.close()
+
+
+def test_a_zero_review_minimum_does_not_flag_decisions_at_the_same_time(tmp_path: Path) -> None:
+    journal = Journal(tmp_path / "hub.db")
+    try:
+        _admit(journal, "S-a", 100.0, min_review_seconds=0)
+        _admit(journal, "S-b", 100.0, min_review_seconds=0)
+        journal.decide(500.0, "S-a")
+        journal.decide(500.0, "S-b")
+        assert _flags(journal.events()) == []
+    finally:
+        journal.store.close()
+
+
+def test_a_missing_or_blank_author_is_not_on_the_author_clock(tmp_path: Path) -> None:
+    journal = Journal(tmp_path / "hub.db")
+    try:
+        for subject, author in (
+            ("S-empty-a", ""),
+            ("S-empty-b", ""),
+            ("S-missing-a", None),
+            ("S-missing-b", None),
+            ("S-blank-a", "  "),
+            ("S-blank-b", "  "),
+        ):
+            _admit(journal, subject, 100.0)
+            journal.decide(10_000.0, subject, author=author)
+        assert _flags(journal.events()) == []
     finally:
         journal.store.close()

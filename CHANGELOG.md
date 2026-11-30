@@ -34,6 +34,15 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- **A fast approval flag also marks decisions clustered by one author
+  (`core/approval_load_flags.py`).** A decision sooner than
+  `min_review_seconds` after its request is still flagged. Decisions by
+  the same author that sit closer together than that decision's
+  `min_review_seconds` are flagged as well, including both sides of a
+  close pair. An empty author is judged only against its own request.
+  A zero minimum never flags equal timestamps. The batch-size flag is
+  unchanged.
+
 - **A chat no longer chooses the task that `synapse debug --fork-at` rewinds (`core/replay.py`).** Without
   `--task`, the command took the task from whatever event sat at the fork sequence, including a chat frame whose
   sender added a `task_id` field, because the hub journals a chat's top-level fields as they arrive. The task is

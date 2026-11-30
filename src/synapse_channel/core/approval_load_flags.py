@@ -21,7 +21,8 @@ it. Two flags exist:
 
 ``approval_fast_decision``
     A decision made less than the request's ``min_review_seconds`` after its
-    latest request.
+    latest request, or, when the decision names an author, less than that
+    same minimum from the nearest other decision by that author.
 ``approval_batch_oversized``
     Every request of a batch whose admitted requests, counted over the whole
     journal, exceed that request's ``max_batch``.
@@ -42,7 +43,7 @@ from synapse_channel.core.journal import EventKind
 from synapse_channel.core.persistence import StoredEvent
 
 FLAG_FAST_DECISION = "approval_fast_decision"
-"""Flag kind of a decision made sooner than the request's minimum review time."""
+"""Flag kind of a decision sooner than the review minimum, or clustered with one author."""
 
 FLAG_BATCH_OVERSIZED = "approval_batch_oversized"
 """Flag kind of a request in a batch larger than its maximum batch size."""
@@ -93,6 +94,50 @@ class _BatchMember:
     max_batch: int
 
 
+@dataclass(frozen=True)
+class _Decision:
+    """One admitted decision kept for its author's review clock."""
+
+    subject: str
+    seq: int
+    ts: float
+    min_review_seconds: float
+
+
+def _author_of(event: StoredEvent) -> str:
+    """Return the row's author, or an empty string when the row names none."""
+    raw = event.payload.get("author")
+    if isinstance(raw, str):
+        return raw.strip()
+    return ""
+
+
+def _within_review(decision: _Decision, other: _Decision) -> bool:
+    """Report whether ``other`` sits strictly inside this decision's review minimum."""
+    return abs(decision.ts - other.ts) < decision.min_review_seconds
+
+
+def _neighbour(
+    decision: _Decision, earlier: _Decision | None, later: _Decision | None
+) -> _Decision | None:
+    """Return the closer neighbour, breaking an equal gap on the smaller sequence."""
+    close = [
+        item for item in (earlier, later) if item is not None and _within_review(decision, item)
+    ]
+    if not close:
+        return None
+    return min(close, key=lambda item: (abs(decision.ts - item.ts), item.seq))
+
+
+def _cluster_detail(decision: _Decision, other: _Decision) -> str:
+    """Name the gap, the neighbour's sequence and the review minimum."""
+    gap = abs(decision.ts - other.ts)
+    return (
+        f"{gap:.3f} s from the decision at seq {other.seq}; "
+        f"min_review_seconds is {decision.min_review_seconds:g}"
+    )
+
+
 class ApprovalLoadFlags:
     """Fold journalled approval rows, in sequence order, into audit flags."""
 
@@ -100,6 +145,7 @@ class ApprovalLoadFlags:
         """Start with no requests, decisions or batches seen."""
         self._requests: dict[str, _Request] = {}
         self._fast: dict[str, ApprovalLoadFlag] = {}
+        self._by_author: dict[str, list[_Decision]] = {}
         self._batches: dict[str, list[_BatchMember]] = {}
 
     def observe_all(self, events: Iterable[StoredEvent]) -> None:
@@ -117,6 +163,7 @@ class ApprovalLoadFlags:
 
     def flags(self) -> tuple[ApprovalLoadFlag, ...]:
         """Return every flag, fast decisions first, each family in subject order."""
+        fast = self._clustered_fast()
         oversized: dict[str, ApprovalLoadFlag] = {}
         for batch, members in sorted(self._batches.items()):
             for member in members:
@@ -132,9 +179,31 @@ class ApprovalLoadFlags:
                         ),
                     )
         return (
-            *(self._fast[key] for key in sorted(self._fast)),
+            *(fast[key] for key in sorted(fast)),
             *(oversized[key] for key in sorted(oversized)),
         )
+
+    def _clustered_fast(self) -> dict[str, ApprovalLoadFlag]:
+        """Add one flag per subject whose author has a strictly closer neighbour."""
+        fast = dict(self._fast)
+        for group in self._by_author.values():
+            ordered = sorted(group, key=lambda item: (item.ts, item.seq))
+            for index, decision in enumerate(ordered):
+                if decision.subject in fast:
+                    continue
+                earlier = ordered[index - 1] if index else None
+                later = ordered[index + 1] if index + 1 < len(ordered) else None
+                other = _neighbour(decision, earlier, later)
+                if other is None:
+                    continue
+                fast[decision.subject] = ApprovalLoadFlag(
+                    kind=FLAG_FAST_DECISION,
+                    subject=decision.subject,
+                    seq=decision.seq,
+                    ts=decision.ts,
+                    detail=_cluster_detail(decision, other),
+                )
+        return fast
 
     def _note(self, event: StoredEvent) -> None:
         """Record a request, or judge a decision against its latest admitted request."""
@@ -153,8 +222,9 @@ class ApprovalLoadFlags:
         request = self._requests.get(subject)
         if request is None or request.min_review_seconds is None:
             return
+        minimum = request.min_review_seconds
         elapsed = event.ts - request.ts
-        if elapsed < request.min_review_seconds:
+        if elapsed < minimum:
             self._fast[subject] = ApprovalLoadFlag(
                 kind=FLAG_FAST_DECISION,
                 subject=subject,
@@ -162,8 +232,18 @@ class ApprovalLoadFlags:
                 ts=event.ts,
                 detail=(
                     f"decided {elapsed:.3f} s after the request at seq {request.seq}; "
-                    f"min_review_seconds is {request.min_review_seconds:g}"
+                    f"min_review_seconds is {minimum:g}"
                 ),
+            )
+        author = _author_of(event)
+        if author:
+            self._by_author.setdefault(author, []).append(
+                _Decision(
+                    subject=subject,
+                    seq=event.seq,
+                    ts=event.ts,
+                    min_review_seconds=minimum,
+                )
             )
 
     def _admitted(self, event: StoredEvent) -> None:

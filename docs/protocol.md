@@ -505,8 +505,12 @@ does not add agent grades to protocol envelopes.
     is counted. After a restart the window is recounted from the admitted rows,
     by a binary search over sequence numbers, so the log is never scanned.
   - **The audit flags.** Two read-side flags come from those rows alone,
-    `approval_fast_decision` (decided sooner than `min_review_seconds`) and
-    `approval_batch_oversized` (every request of a batch over `max_batch`).
+    `approval_fast_decision` (decided sooner than `min_review_seconds` after
+    the request, or closer to another decision by the same author than that
+    decision's `min_review_seconds`) and `approval_batch_oversized` (every
+    request of a batch over `max_batch`). A decision with no author is
+    compared only with its own request. A zero minimum does not flag two
+    decisions that share a timestamp.
     They are open warnings in the attention projection. They select items for
     audit and refuse nothing.
 - **Raising a level by judgement:** three requests, each with `idem_key`.
