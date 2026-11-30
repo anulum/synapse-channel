@@ -391,6 +391,12 @@ EVENT_WORDS: Mapping[str, Describer] = {
     EventKind.WITNESS_UNREACHABLE: _fixed(
         lambda p: "witness unreachable" + (f" {_text(p, 'witness')}" if _text(p, "witness") else "")
     ),
+    EventKind.CELL_FEDERATION_REFUSED: _fixed(
+        lambda p: (
+            "cell federation refused"
+            + (f" {_text(p, 'peer_cell')}" if _text(p, "peer_cell") else "")
+        )
+    ),
     **{
         kind: _receipt(kind)
         for kind in (

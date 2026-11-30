@@ -179,6 +179,9 @@ Synapse's daily promise is three explicit loops:
   receipts, Merkle roots, ACL surfaces, federation, and encryption-key commands
   make operator decisions auditable. Governance surfaces report by default;
   operators decide what blocks a merge, release, or cross-hub action.
+- **Keep a hub in one cell.** `synapse hub --cell ID` records the cell once in
+  the journal. Peers must present that same cell. A journal with no cell is
+  unassigned and peers only with another unassigned journal.
 - **Protect the durable log at rest** with optional **SQLCipher** page encryption
   for the live hub event store (plus whole-file AES-GCM envelopes for relay
   logs, A2A state, cursors, and archives). See
@@ -1961,11 +1964,11 @@ an installed protected runtime or revocation fencing.
 |---|---:|
 | Package version | 0.99.69 |
 | Public API exports | 70 |
-| Package modules | 1156 |
-| Classes | 1711 |
+| Package modules | 1157 |
+| Classes | 1712 |
 | Wire message types | 137 |
 | CLI subcommands | 347 |
-| Test functions | 16356 |
+| Test functions | 16363 |
 | Benchmark harnesses | 17 |
 | Documentation pages | 103 |
 | GitHub Actions workflows | 29 |

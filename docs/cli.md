@@ -1949,6 +1949,7 @@ refuses startup, and an unreachable witness allows startup after journaling
 synapse hub --port 8876
 synapse hub --port 8876 --db ./synapse.db          # crash-safe persistence
 synapse hub --db ./synapse.db --witness ./witness # compare an external receipt at start
+synapse hub --db ./synapse.db --cell cell-a       # record the cell when the journal is created
 synapse hub --port 8876 --rate 5 --burst 20        # per-agent rate limiting
 synapse hub --port 8876 --durable-ingress-events 50 --durable-ingress-bytes 524288
 # per-principal accepted chat events/serialized-frame bytes inside --durable-ingress-window

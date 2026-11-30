@@ -43,6 +43,7 @@ from typing import Any, Literal, NamedTuple
 
 from synapse_channel import __version__
 from synapse_channel.core.atomic_operations import OperationRecord
+from synapse_channel.core.cell_identity import open_store_cell
 from synapse_channel.core.delivery_persistence import DeliveryPersistence
 from synapse_channel.core.event_row_mac import (
     RowMacAuthenticator,
@@ -85,7 +86,6 @@ from synapse_channel.core.persistence_store_format import (
     JournalInstance,
     read_journal_instance,
     record_receipt_backfill_watermark,
-    record_store_format,
 )
 
 BUSY_TIMEOUT_MS = 5000
@@ -205,8 +205,15 @@ class EventStore:
         key_file: str | Path | None = None,
         key: bytes | None = None,
         aef_outbox_kinds: Iterable[str] = (),
+        cell_id: str | None = None,
     ) -> None:
-        """Open and validate the store, retaining connection ownership on success."""
+        """Open and validate the store, retaining connection ownership on success.
+
+        Parameters
+        ----------
+        cell_id : str or None, optional
+            Assigned cell, written only when this call creates the store.
+        """
         self.path = str(path)
         self._lock = threading.RLock()
         from synapse_channel.core.persistence_sqlcipher import connect_event_store
@@ -249,7 +256,7 @@ class EventStore:
             create_delivery_replay_index(self._conn)
             # connect_event_store already refused a newer format; record ours
             # before the first event this release appends.
-            record_store_format(self._conn, release=__version__)
+            open_store_cell(self._conn, release=__version__, cell_id=cell_id)
             record_receipt_backfill_watermark(self._conn, through_seq=backfill_through_seq)
             self.delivery = DeliveryPersistence(
                 self._conn,

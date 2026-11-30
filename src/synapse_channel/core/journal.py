@@ -163,6 +163,7 @@ class EventKind:
     BUNDLE_DISCLOSED = "bundle_disclosed"
     HUB_RESTARTED = "hub_restarted"
     WITNESS_UNREACHABLE = "witness_unreachable"
+    CELL_FEDERATION_REFUSED = "cell_federation_refused"
     CORRUPT = CORRUPT_EVENT_KIND
 
 

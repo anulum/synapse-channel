@@ -200,7 +200,7 @@ def _add_peer_token_file(hub: argparse.ArgumentParser, stem: str) -> None:
 
 
 def _add_hub_journal_args(hub: argparse.ArgumentParser) -> None:
-    """Add the durable journal path and the external witness directory.
+    """Add the durable journal path, the external witness directory, and the journal's cell.
 
     Parameters
     ----------
@@ -220,6 +220,15 @@ def _add_hub_journal_args(hub: argparse.ArgumentParser) -> None:
             "External witness directory. A reachable receipt for this journal that is "
             "strictly newer than the local head refuses startup. An unreachable witness "
             "allows startup, journals witness_unreachable, and raises an attention item."
+        ),
+    )
+    hub.add_argument(
+        "--cell",
+        default=None,
+        metavar="ID",
+        help=(
+            "Cell written once, when this command creates the journal. "
+            "Peers only with the same cell. Omit it and the journal stays unassigned."
         ),
     )
 

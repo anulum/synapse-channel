@@ -103,6 +103,11 @@ FROZEN_ERROR_CODES: dict[str, tuple[str, str, type[BaseException]]] = {
         "backup_manifest",
         ValueError,
     ),
+    "CellIdentityError": (
+        "synapse_channel.core.cell_identity",
+        "cell_identity",
+        ValueError,
+    ),
     "MessageAuthKeySetError": (
         "synapse_channel.core.message_auth_key_set",
         "message_auth_key_set_invalid",

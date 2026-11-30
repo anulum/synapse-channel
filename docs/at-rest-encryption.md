@@ -443,6 +443,9 @@ implements the `anulum.aead-envelope.v2` contract (`v2:<kid>:<b64>`):
   out of `service`; instead compute `synapse-hub:<cell_id>` from `store_format` and compare in
   constant time with `verify_hub_cell_service(service, expected_cell_id=cell_id)` (covered by the
   frozen `hub-cell-service-carrier` golden vector in `tests/fixtures/aead_envelope_v2_vectors.json`).
+  Format floor 2 is where that record is authoritative. No cell means the store is
+  `unassigned`: its service stays `synapse-channel`, and it peers only with
+  `unassigned`.
 - **Key ring and purpose separation:** an owner-only `0600` ring file (`synapse-aead-keyring.v2`)
   holds exactly one `current` key, zero or more unseal-only `previous` keys (returning
   `needs_rewrap=True`), and zero or more `retired` keys (scrubbed of key bytes and refused naming

@@ -176,6 +176,8 @@ def open_event_journal(ctx: HubStartup) -> None:
     """Open the actual journal and immediately register its lifetime owner."""
     try:
         store_kwargs: dict[str, object] = {"key_file": ctx.replay.db_key_file}
+        if getattr(ctx.args, "cell", None):
+            store_kwargs["cell_id"] = ctx.args.cell
         if ctx.aef is not None:
             store_kwargs["aef_outbox_kinds"] = AEF_MAPPED_EVENT_KINDS
         ctx.config = replace(

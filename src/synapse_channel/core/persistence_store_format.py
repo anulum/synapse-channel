@@ -34,10 +34,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-STORE_FORMAT = 1
+STORE_FORMAT = 2
 """The store format this release writes, and the highest one it reads.
 
 Format 1 is the event-store layout of the first release that records a floor.
+Format 2 is that layout plus the optional ``cell_id`` column. A floor-2 store
+with no cell is unassigned. This release still reads a floor-1 store.
 """
 
 # The statements below name this table literally: SQL built from it would be flagged as

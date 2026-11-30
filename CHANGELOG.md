@@ -20,6 +20,14 @@ execution evidence when carrying a release claim forward.
 
 ### Added
 
+- **Sovereign hub cells.** A journal created with `synapse hub --cell ID` records
+  that cell once in `store_format`. The cell is read from that record at format
+  floor 2 and is never parsed back out of a service string. An assigned cell
+  expects `synapse-hub:<cell_id>`. A journal with no cell is unassigned, keeps
+  the service `synapse-channel`, and peers only with another unassigned journal.
+  A different cell is refused and the refusal is journaled. A migration that
+  writes the cell onto an existing journal is refused.
+
 - **Hub backup and external witness.** `synapse backup create` writes a
   consistent snapshot and a SHA-256 manifest. `synapse backup verify` accepts
   that manifest and rejects a tampered one. On hub start, a reachable external
@@ -151,6 +159,10 @@ execution evidence when carrying a release claim forward.
   candidate is admitted, and the public baseline is unchanged until an authenticated scan can replace it.
 
 ### Fixed
+
+- **A cell refusal joins the package error taxonomy and the journal kinds.**
+  `CellIdentityError` remains a `ValueError` and now carries the code
+  `cell_identity`. A refused peer is journalled as `cell_federation_refused`.
 
 - **Backup failures join the package error taxonomy, and an unreachable
   witness is a named journal kind.** `BackupError` remains a `ValueError`
