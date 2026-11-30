@@ -841,6 +841,11 @@ FROZEN_ERROR_CODES: dict[str, tuple[str, str, type[BaseException]]] = {
         "approval_envelope",
         ValueError,
     ),
+    "SettlementError": (
+        "synapse_channel.core.coordination_settlement",
+        "coordination_settlement",
+        ValueError,
+    ),
 }
 
 

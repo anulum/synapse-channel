@@ -52,6 +52,8 @@ OPERATION_STOP = "operation-stop"
 OPERATION_RESUME = "operation-resume"
 OPERATION_LEVEL = "operation-level"
 OPERATION_JUDGE = "operation-judge"
+OPERATION_ADMIT = "operation-admit"
+OPERATION_CUSTODY = "operation-custody"
 IDENTITY_ENROLL = "identity-enroll"
 ENTITLEMENT_ADVERTISE = "entitlement-advertise"
 EVIDENCE = "evidence"
@@ -86,6 +88,8 @@ PERMISSIONS = frozenset(
         OPERATION_RESUME,
         OPERATION_LEVEL,
         OPERATION_JUDGE,
+        OPERATION_ADMIT,
+        OPERATION_CUSTODY,
         IDENTITY_ENROLL,
         ENTITLEMENT_ADVERTISE,
         EVIDENCE,
@@ -202,6 +206,17 @@ It also lets an identity declare the criteria of a raise
 (``operation_level_judgement``). Target kind is ``level-scope``. The access gate
 checks it when ``--require-acl`` is on; on an open hub any identity may judge.
 In either case the handler refuses an actor of the count.
+
+``OPERATION_ADMIT`` grants an authenticated non-actor reviewer the right to
+append an operation attempt's admission verdict, correction, or retroactive
+policy invalidation. Target kind is ``claim``; the pattern matches the task id.
+Always enforced, even on an open hub, so unauthenticated or actor identities
+cannot admit or invalidate attempts.
+
+``OPERATION_CUSTODY`` grants an authenticated non-actor custody bridge the
+right to record or withdraw custody bound to an exact admitted row digest for an
+operation attempt. Target kind is ``claim``; the pattern matches the task id.
+Always enforced, even on an open hub.
 
 ``EVIDENCE`` grants an authenticated recorder the right to append a bounded
 enforcement record. The shipped guard-denial target is

@@ -274,6 +274,18 @@ EVENT_WORDS: Mapping[str, Describer] = {
     EventKind.OPERATION_DECLARED: _operation("declared"),
     EventKind.OPERATION_OUTCOME: _operation("outcome"),
     EventKind.OPERATION_VERIFIED: _operation("verified"),
+    EventKind.OPERATION_ADMISSION: lambda p: EventWords(
+        _text(p, "sender"),
+        f"operation {_text(p, 'operation_id')} admission: {_text(p, 'verdict')}",
+    ),
+    EventKind.OPERATION_CUSTODY: lambda p: EventWords(
+        _text(p, "sender"),
+        f"operation {_text(p, 'operation_id')} custody: {_text(p, 'disposition')}",
+    ),
+    EventKind.OPERATION_FAIL_CLOSED: lambda p: EventWords(
+        _text(p, "sender"),
+        f"operation {_text(p, 'operation_id')} fail-closed: {_text(p, 'reason')}",
+    ),
     EventKind.OPERATION_SEALED: _operation("sealed"),
     EventKind.OPERATION_ATTEMPT_ANSWERED: _attempt_answered,
     EventKind.OPERATION_STOPPED: lambda p: EventWords(

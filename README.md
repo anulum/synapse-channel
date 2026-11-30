@@ -1948,13 +1948,13 @@ an installed protected runtime or revocation fencing.
 |---|---:|
 | Package version | 0.99.69 |
 | Public API exports | 70 |
-| Package modules | 1147 |
-| Classes | 1691 |
+| Package modules | 1148 |
+| Classes | 1701 |
 | Wire message types | 137 |
 | CLI subcommands | 341 |
-| Test functions | 16320 |
+| Test functions | 16327 |
 | Benchmark harnesses | 17 |
-| Documentation pages | 102 |
+| Documentation pages | 103 |
 | GitHub Actions workflows | 29 |
 | Optional-dependency groups | 14 |
 

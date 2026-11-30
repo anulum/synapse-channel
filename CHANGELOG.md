@@ -20,6 +20,20 @@ execution evidence when carrying a release claim forward.
 
 ### Added
 
+- **Durable coordination settlement ledger, ACL permissions, and bounded
+  per-attempt capacity (`core/coordination_settlement.py`, `core/acl.py`,
+  `core/journal.py`, `core/event_description.py`,
+  `docs/coordination-settlement.md`).** Adds `operation-admit` and
+  `operation-custody` ACL permissions, durable `operation_admission`,
+  `operation_custody`, and `operation_fail_closed` journal events with
+  describers, the seven-pair effect-then-result observation classifier,
+  bounded per-operation capacity (`32 + 10·A = 72` with `A = 4` and ten
+  writer-bound reserved rows per attempt), compare-and-append admission with
+  at most one correction, exact-digest custody binding under unique
+  `<operation_id>:<attempt_id>` scope, the shared fail-closed slot between
+  hub `capacity_refusal` and strictly-later-generation `policy_invalidated`,
+  and replay-derived settlement eligibility with live and restart parity.
+
 - **Attempt-bound spend reservations and seal-based no-effect release
   (`core/spend_pool.py`, `core/spend_seal_release.py`, `core/spend_ledger.py`,
   `cli_spend.py`).** Reservations may bind a 32-hex `attempt_id` on grant
