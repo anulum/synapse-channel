@@ -162,6 +162,7 @@ class EventKind:
     DARK_SEAT = "dark_seat"
     BUNDLE_DISCLOSED = "bundle_disclosed"
     HUB_RESTARTED = "hub_restarted"
+    WITNESS_UNREACHABLE = "witness_unreachable"
     CORRUPT = CORRUPT_EVENT_KIND
 
 

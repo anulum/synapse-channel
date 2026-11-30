@@ -388,6 +388,9 @@ EVENT_WORDS: Mapping[str, Describer] = {
     EventKind.METRICS_TOKEN_AUDIT_OVERFLOW: _fixed(
         lambda p: f"metrics token audit queue overflowed{_count(p, 'dropped', 'rows not kept')}"
     ),
+    EventKind.WITNESS_UNREACHABLE: _fixed(
+        lambda p: "witness unreachable" + (f" {_text(p, 'witness')}" if _text(p, "witness") else "")
+    ),
     **{
         kind: _receipt(kind)
         for kind in (

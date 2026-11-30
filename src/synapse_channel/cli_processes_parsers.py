@@ -199,17 +199,38 @@ def _add_peer_token_file(hub: argparse.ArgumentParser, stem: str) -> None:
     )
 
 
+def _add_hub_journal_args(hub: argparse.ArgumentParser) -> None:
+    """Add the durable journal path and the external witness directory.
+
+    Parameters
+    ----------
+    hub:
+        The ``synapse hub`` parser.
+    """
+    hub.add_argument(
+        "--db",
+        default=None,
+        help="Path to a durable event-log database; enables crash-safe persistence.",
+    )
+    hub.add_argument(
+        "--witness",
+        default=None,
+        metavar="DIR",
+        help=(
+            "External witness directory. A reachable receipt for this journal that is "
+            "strictly newer than the local head refuses startup. An unreachable witness "
+            "allows startup, journals witness_unreachable, and raises an attention item."
+        ),
+    )
+
+
 def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     """Register the ``hub``, ``worker``, ``team``, and ``supervisor`` subparsers."""
     hub = subparsers.add_parser("hub", help="Run the coordination hub.")
     _add_logging_args(hub)
     hub.add_argument("--host", default=DEFAULT_HOST)
     hub.add_argument("--port", type=int, default=DEFAULT_PORT)
-    hub.add_argument(
-        "--db",
-        default=None,
-        help="Path to a durable event-log database; enables crash-safe persistence.",
-    )
+    _add_hub_journal_args(hub)
     hub.add_argument(
         "--attachment-recipient-policy",
         default=None,

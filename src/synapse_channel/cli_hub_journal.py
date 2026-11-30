@@ -14,6 +14,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from synapse_channel.cli_hub_startup import NO_RESTART_EXIT_CODE, HubStartup, HubStartupRefused
+from synapse_channel.cli_hub_witness import enforce_startup_witness
 from synapse_channel.core.aef_legacy_mapping import AEF_MAPPED_EVENT_KINDS
 from synapse_channel.core.aef_runtime import AefRuntimeConfig
 from synapse_channel.core.event_row_mac import (
@@ -278,3 +279,4 @@ def prepare_hub_journal(ctx: HubStartup) -> None:
     open_event_journal(ctx)
     authenticate_event_rows(ctx)
     reconcile_startup_aef(ctx)
+    enforce_startup_witness(ctx)

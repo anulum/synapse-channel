@@ -98,6 +98,11 @@ FROZEN_ERROR_CODES: dict[str, tuple[str, str, type[BaseException]]] = {
         ValueError,
     ),
     "TokenSetError": ("synapse_channel.core.token_set", "token_set_invalid", ValueError),
+    "BackupError": (
+        "synapse_channel.core.backup_manifest",
+        "backup_manifest",
+        ValueError,
+    ),
     "MessageAuthKeySetError": (
         "synapse_channel.core.message_auth_key_set",
         "message_auth_key_set_invalid",

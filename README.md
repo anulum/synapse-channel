@@ -191,6 +191,11 @@ Synapse's daily promise is three explicit loops:
 - **Keep the event counter stable across a migration.** A declared migration
   that edits the sequence counter, or that recreates the event table without
   that counter, is refused before the migration transaction starts.
+- **Back up the hub and consult an external witness at start.** `synapse backup
+  create` writes a consistent snapshot and a SHA-256 manifest; `synapse backup
+  verify` accepts that manifest and rejects a tampered one. `synapse hub
+  --witness` refuses startup when a reachable receipt is strictly newer than
+  the local head, and allows startup when the witness cannot be reached.
 
 ## What it does, surface by surface
 
@@ -1956,11 +1961,11 @@ an installed protected runtime or revocation fencing.
 |---|---:|
 | Package version | 0.99.69 |
 | Public API exports | 70 |
-| Package modules | 1152 |
-| Classes | 1708 |
+| Package modules | 1156 |
+| Classes | 1711 |
 | Wire message types | 137 |
-| CLI subcommands | 344 |
-| Test functions | 16346 |
+| CLI subcommands | 347 |
+| Test functions | 16356 |
 | Benchmark harnesses | 17 |
 | Documentation pages | 103 |
 | GitHub Actions workflows | 29 |

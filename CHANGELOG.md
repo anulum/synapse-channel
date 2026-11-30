@@ -20,6 +20,13 @@ execution evidence when carrying a release claim forward.
 
 ### Added
 
+- **Hub backup and external witness.** `synapse backup create` writes a
+  consistent snapshot and a SHA-256 manifest. `synapse backup verify` accepts
+  that manifest and rejects a tampered one. On hub start, a reachable external
+  witness with a strictly newer receipt refuses startup. When the witness
+  cannot be reached, startup is allowed, `witness_unreachable` is journalled,
+  and an attention item is raised.
+
 - **Migration guard for the event counter.** A declared migration that edits
   the sequence counter, or that recreates the event table without that counter,
   is refused before its transaction starts. The store is left unchanged.
@@ -144,6 +151,12 @@ execution evidence when carrying a release claim forward.
   candidate is admitted, and the public baseline is unchanged until an authenticated scan can replace it.
 
 ### Fixed
+
+- **Backup failures join the package error taxonomy, and an unreachable
+  witness is a named journal kind.** `BackupError` remains a `ValueError`
+  and now carries the code `backup_manifest`. The hub records
+  `witness_unreachable` through that event kind. `synapse backup` is named
+  in the command reference.
 
 - **Hub table conformance errors join the package error taxonomy
   (`core/hub_store_classification.py`).** An unclassified live table and a
