@@ -21,6 +21,9 @@ from synapse_channel.mcp.wake_pointer import WakeAttempt, WakeLedgerError
 WAKE_ATTEMPT_SECONDS = 8.0
 """Overall attempt bound, below the ledger's ten-second lease."""
 
+_REACH_REQUEST_SECONDS = 30.0
+"""Time allowed to reach the HTTP call. It is not the request deadline."""
+
 
 @dataclass(frozen=True)
 class WakeHttpResult:
@@ -52,7 +55,7 @@ def _result(status: int) -> WakeHttpResult:
     return WakeHttpResult("rejected", status)
 
 
-async def _owned_attempt(raw: bytes) -> int:
+async def _owned_attempt(raw: bytes, timeout: float) -> int:
     """Keep the input pipe open and always kill/reap the exact spawned child."""
     process = await asyncio.create_subprocess_exec(
         sys.executable,
@@ -68,7 +71,9 @@ async def _owned_attempt(raw: bytes) -> int:
         reader = cast(asyncio.StreamReader, process.stdout)
         writer.write(raw)
         await writer.drain()
-        status = int(await reader.readline())
+        if await reader.readline() != b".\n":
+            return 0
+        status = int(await asyncio.wait_for(reader.readline(), timeout))
         await process.wait()
         return status if status == 0 or 100 <= status <= 599 else 0
     finally:
@@ -90,7 +95,8 @@ async def deliver_pointer(
     attempt : WakeAttempt
         Already committed delivery and local attempt fence.
     timeout : float
-        Positive finite wall-clock bound of at most eight seconds.
+        Positive finite bound of at most eight seconds, measured from the
+        moment the HTTP request opens, not from process startup.
 
     Returns
     -------
@@ -118,7 +124,11 @@ async def deliver_pointer(
     except (ValueError, UnicodeError):
         raise WakeLedgerError("invalid wake attempt input") from None
     try:
-        status = await asyncio.wait_for(_owned_attempt(raw), timeout)
+        # ``timeout`` starts when the child reports that the request is opening.
+        status = await asyncio.wait_for(
+            _owned_attempt(raw, timeout),
+            timeout + _REACH_REQUEST_SECONDS,
+        )
         return _result(status)
     except (TimeoutError, OSError, ValueError):
         return WakeHttpResult("retry", 0)

@@ -1055,10 +1055,12 @@ def test_a_lost_pane_ends_the_long_wait_within_the_probe_interval(tmp_path: Path
         bridge, submissions = _start_long_bridge(tmp_path, session, hub.uri, interval=0.5)
         try:
             _kill_session(session)
-            started = time.monotonic()
+            # The loss is the event. The bridge is already registered, so this
+            # budget does not include the time spent starting the watch.
+            event_start = time.monotonic()
             output, _ = bridge.communicate(timeout=10.0)
             assert bridge.returncode != 0, output
-            assert time.monotonic() - started < 5.0
+            assert time.monotonic() - event_start < 5.0
             assert _receiver_gone(hub.uri, 5.0)
             assert not submissions.exists()
         finally:

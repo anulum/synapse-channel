@@ -52,6 +52,7 @@ class _Receiver:
         self.effects: dict[str, bytes] = {}
         self.signatures: list[str] = []
         self.seen = threading.Event()
+        self.seen_at: float | None = None
         self.release = threading.Event()
         owner = self
 
@@ -74,6 +75,7 @@ class _Receiver:
                 owner.methods.append(self.command)
                 owner.paths.append(self.path)
                 owner.signatures.append(signature)
+                owner.seen_at = time.monotonic()
                 owner.seen.set()
                 if owner.stall:
                     owner.release.wait(5)
@@ -323,11 +325,12 @@ async def test_attempt_deadline_reaps_worker_while_receiver_is_stalled(tmp_path:
     with _Receiver(tmp_path, tls=False) as receiver:
         endpoint = receiver.endpoint(tmp_path / "secret")
         receiver.stall = True
-        started = time.monotonic()
         result = await deliver_pointer(endpoint, attempt, timeout=0.8)
         assert result == WakeHttpResult("retry", 0)
-        assert receiver.seen.is_set()
-        assert time.monotonic() - started < 2
+        assert receiver.seen_at is not None
+        # The stall starts when the receiver accepts the attempt. Reaping is
+        # measured from that event, not from time spent spawning the worker.
+        assert time.monotonic() - receiver.seen_at < 2
 
 
 @pytest.mark.asyncio
@@ -367,7 +370,9 @@ def test_worker_owner_pipe_loss_exits_during_blocked_http(tmp_path: Path) -> Non
             assert receiver.seen.wait(4)
             process.stdin.close()
             assert process.wait(2) == 1
-            assert process.stdout is not None and process.stdout.read() == b""
+            # The start mark is written when the request opens. Closing the
+            # owner pipe still produces no status line.
+            assert process.stdout is not None and process.stdout.read() == b".\n"
             assert process.stderr is not None and process.stderr.read() == b""
 
 

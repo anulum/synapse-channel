@@ -165,6 +165,9 @@ def main() -> None:
             raise ValueError("invalid wake input")
         request = WakeHttpRequest.model_validate_json(raw)
         threading.Thread(target=_watch_owner, daemon=True).start()
+        # The request is about to open. The parent starts its deadline here.
+        sys.stdout.write(".\n")
+        sys.stdout.flush()
         status = send_signed_pointer(request)
     except Exception:
         status = 0

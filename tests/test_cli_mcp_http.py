@@ -64,6 +64,36 @@ async def stopped(process: asyncio.subprocess.Process) -> tuple[bytes, bytes]:
             await process.wait()
 
 
+_HTTPS_ACCEPT_BUDGET_S = 8.0
+
+
+async def _wait_until_https_accepts(
+    process: asyncio.subprocess.Process,
+    client: httpx2.AsyncClient,
+    url: str,
+    spawned_at: float,
+) -> httpx2.Response:
+    """GET until the child accepts, and fail if that takes 8s from spawn.
+
+    ``spawned_at`` is the loop time taken once the process exists and before
+    any request. Connection refusals while the process starts count against
+    the same budget, so an accept that arrives only after 8s fails.
+    """
+    loop = asyncio.get_running_loop()
+    while process.returncode is None:
+        if loop.time() - spawned_at >= _HTTPS_ACCEPT_BUDGET_S:
+            raise AssertionError("HTTPS accept exceeded 8s from process spawn")
+        try:
+            response = await client.get(url)
+        except httpx2.ConnectError:
+            await asyncio.sleep(0.02)
+            continue
+        if loop.time() - spawned_at >= _HTTPS_ACCEPT_BUDGET_S:
+            raise AssertionError("HTTPS accept exceeded 8s from process spawn")
+        return response
+    raise RuntimeError("CLI stopped before HTTPS readiness")
+
+
 @pytest.mark.parametrize(
     "arguments",
     [
@@ -181,21 +211,12 @@ async def test_installed_http_command_mutates_only_the_provisioned_project(
             )
         finally:
             signal.signal(signal.SIGTERM, previous)
+        spawned_at = asyncio.get_running_loop().time()
         try:
             async with httpx2.AsyncClient(verify=tls, trust_env=False, timeout=5) as client:
                 url = f"https://127.0.0.1:{port}/mcp"
-
-                async def ready() -> None:
-                    while process.returncode is None:
-                        try:
-                            response = await client.get(url)
-                            assert response.status_code == 401
-                            return
-                        except httpx2.ConnectError:
-                            await asyncio.sleep(0.02)
-                    raise RuntimeError("CLI stopped before HTTPS readiness")
-
-                await asyncio.wait_for(ready(), 8)
+                response = await _wait_until_https_accepts(process, client, url, spawned_at)
+                assert response.status_code == 401
                 client.headers["Authorization"] = "Bearer " + bearer
                 async with streamable_http_client(url, http_client=client) as (read, write):
                     async with ClientSession(read, write) as session:
@@ -257,20 +278,11 @@ async def test_installed_http_command_reads_its_hub_token_file(tmp_path: Path) -
             stderr=asyncio.subprocess.PIPE,
             env=environment,
         )
+        spawned_at = asyncio.get_running_loop().time()
         try:
             async with httpx2.AsyncClient(verify=tls, trust_env=False, timeout=5) as client:
                 url = f"https://127.0.0.1:{port}/mcp"
-
-                async def ready() -> None:
-                    while process.returncode is None:
-                        try:
-                            await client.get(url)
-                            return
-                        except httpx2.ConnectError:
-                            await asyncio.sleep(0.02)
-                    raise RuntimeError("CLI stopped before HTTPS readiness")
-
-                await asyncio.wait_for(ready(), 8)
+                await _wait_until_https_accepts(process, client, url, spawned_at)
                 client.headers["Authorization"] = "Bearer " + bearer
                 async with streamable_http_client(url, http_client=client) as (read, write):
                     async with ClientSession(read, write) as session:
@@ -304,3 +316,28 @@ async def test_ambient_token_environment_is_still_refused(tmp_path: Path) -> Non
     assert process.returncode == 2
     assert b"reads its hub token only from --token-file; unset SYNAPSE_TOKEN" in stderr
     assert b"env-secret-must-not-be-logged" not in stdout + stderr
+
+
+async def test_a_late_https_accept_fails_before_the_request() -> None:
+    """An accept budget that already expired at spawn does not issue a GET."""
+    process = await asyncio.create_subprocess_exec(
+        sys.executable,
+        "-c",
+        "import time; time.sleep(30)",
+        stdout=asyncio.subprocess.DEVNULL,
+        stderr=asyncio.subprocess.DEVNULL,
+    )
+    loop = asyncio.get_running_loop()
+    try:
+        async with httpx2.AsyncClient(timeout=5) as client:
+            with pytest.raises(AssertionError, match="8s from process spawn"):
+                await _wait_until_https_accepts(
+                    process,
+                    client,
+                    "https://127.0.0.1:1/mcp",
+                    loop.time() - 30,
+                )
+    finally:
+        if process.returncode is None:
+            process.kill()
+            await process.wait()

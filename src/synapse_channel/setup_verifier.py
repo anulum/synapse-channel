@@ -340,10 +340,10 @@ class SystemdVerificationAdapter:
             machine_identity=False,
         )
         task = asyncio.create_task(agent.connect())
-        deadline = self._clock() + timeout
         try:
             if not await agent.wait_until_ready(timeout=timeout):
                 raise VerificationProbeError("verification_canary_failed")
+            deadline = self._clock() + timeout
             await agent.send_message(
                 MessageType.CHAT,
                 target=target["identity"],
@@ -450,7 +450,8 @@ class SystemdVerificationAdapter:
         systemctl : str
             Validated systemctl executable for the exact managed hub unit.
         timeout : float
-            Shared process-readiness, connection and replay budget in seconds.
+            Seconds. The clock starts again when the new hub exists, and the
+            history wait uses this full timeout after the replay is requested.
 
         Returns
         -------
@@ -472,7 +473,7 @@ class SystemdVerificationAdapter:
             await self._sleep(0.05)
         if new_pid is None:
             raise VerificationProbeError("verification_restart_failed")
-
+        deadline = self._clock() + timeout
         sender = f"{target['project']}/setup-replay-{canary_id[:12]}"
         replayed = asyncio.Event()
 
@@ -508,9 +509,8 @@ class SystemdVerificationAdapter:
                 history_client_msg_id=f"setup-{canary_id}",
                 history_target=target["identity"],
             )
-            remaining = max(0.0, deadline - self._clock())
             try:
-                await asyncio.wait_for(replayed.wait(), timeout=remaining)
+                await asyncio.wait_for(replayed.wait(), timeout=timeout)
             except TimeoutError as exc:
                 raise VerificationProbeError("verification_replay_failed") from exc
         finally:

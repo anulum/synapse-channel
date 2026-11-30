@@ -169,6 +169,12 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- **Timing budgets start when the event starts.** A setup canary receipt and a
+  hub replay history wait use their full timeout after the hub has admitted the
+  connection, instead of whatever remains after the connection itself. A wake
+  delivery applies its timeout when the HTTP request opens, not while the
+  worker process is still starting.
+
 - **A stalled claim and a resumed beat use named journal kinds.**
   The stored values stay `claim_stalled` and `claim_progress_resumed`.
   Writers name `EventKind.CLAIM_STALLED` and

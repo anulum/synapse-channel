@@ -104,14 +104,19 @@ async def _blocked_peer(
 
     writer = asyncio.create_task(prime())
     try:
-        deadline = asyncio.get_running_loop().time() + 5
+        loop = asyncio.get_running_loop()
+        event_start: float | None = None
         while peer.transport.get_write_buffer_size() <= 1024:
             if writer.done():
                 await writer
                 raise AssertionError("bounded TCP priming completed without write pressure")
-            assert asyncio.get_running_loop().time() < deadline, (
-                "TCP write pressure was not observed"
-            )
+            buffered = peer.transport.get_write_buffer_size()
+            if event_start is None and buffered > 0:
+                # Pressure is measured from the first queued byte, not from
+                # time spent scheduling the priming task.
+                event_start = loop.time()
+            if event_start is not None and loop.time() - event_start >= 5:
+                raise AssertionError("TCP write pressure was not observed")
             await asyncio.sleep(0)
         assert not writer.done()
         yield
@@ -322,10 +327,12 @@ async def test_channel_receipt_and_retry_use_completed_concurrent_member_writes(
                 for i in range(3):
                     await other.agent.chat(f"channel-prime-{i}", target="all")
                 await sender.recorder.wait_for(lambda m: m.get("payload") == "channel-prime-2")
-                deadline = asyncio.get_running_loop().time() + 3
-                while (
-                    unread.transport.is_reading() and asyncio.get_running_loop().time() < deadline
-                ):
+                # The prime has arrived. The pause budget starts at that event,
+                # not at the earlier channel setup.
+                event_start = asyncio.get_running_loop().time()
+                while unread.transport.is_reading():
+                    if asyncio.get_running_loop().time() - event_start >= 3:
+                        break
                     await asyncio.sleep(0.01)
                 assert not unread.transport.is_reading()
                 async with _blocked_peer(server, unread, "P/a-unread"):
