@@ -35,6 +35,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
+from synapse_channel.core.migration_guard import require_safe_migration
 from synapse_channel.core.sqlite_schema import schema_digest
 
 # The statements of this module name both tables literally: SQL built from these
@@ -227,7 +228,11 @@ def apply_declared_migration(
     sqlite3.Error
         When a statement fails; the transaction is rolled back first. An exception
         the step raises is likewise re-raised after the rollback.
+    UnsafeMigration
+        When a statement names the sequence counter or recreates the event table
+        without its counter. The store is not opened for writing.
     """
+    require_safe_migration(migration.statements)
     connection.execute("BEGIN IMMEDIATE")
     try:
         if _recorded(connection, migration.identity):

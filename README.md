@@ -188,6 +188,9 @@ Synapse's daily promise is three explicit loops:
   class, as do the attachment ledger, the receipt log, the replay index, the
   spend ledger, the app-task store and the migration bookkeeping tables. A
   table with no class fails conformance.
+- **Keep the event counter stable across a migration.** A declared migration
+  that edits the sequence counter, or that recreates the event table without
+  that counter, is refused before the migration transaction starts.
 
 ## What it does, surface by surface
 
@@ -1953,11 +1956,11 @@ an installed protected runtime or revocation fencing.
 |---|---:|
 | Package version | 0.99.69 |
 | Public API exports | 70 |
-| Package modules | 1151 |
-| Classes | 1707 |
+| Package modules | 1152 |
+| Classes | 1708 |
 | Wire message types | 137 |
 | CLI subcommands | 344 |
-| Test functions | 16343 |
+| Test functions | 16346 |
 | Benchmark harnesses | 17 |
 | Documentation pages | 103 |
 | GitHub Actions workflows | 29 |

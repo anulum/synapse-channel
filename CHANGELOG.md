@@ -20,6 +20,10 @@ execution evidence when carrying a release claim forward.
 
 ### Added
 
+- **Migration guard for the event counter.** A declared migration that edits
+  the sequence counter, or that recreates the event table without that counter,
+  is refused before its transaction starts. The store is left unchanged.
+
 - **Hub table classification.** Every table the hub database opens, including
   the sequence counter and the receipt outbox when that family is enrolled, has
   a pinned durability class. A table with no class fails conformance. The
