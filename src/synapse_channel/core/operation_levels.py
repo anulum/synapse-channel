@@ -64,11 +64,15 @@ ALREADY_AT_LEVEL = "already_at_level"
 NOT_PERMITTED = "not_permitted"
 RAISE_STOPPED = "raise_stopped"
 ABOVE_RATIFIED_CAP = "above_ratified_cap"
+NOT_ONE_LEVEL = "not_one_level"
+NOT_A_PERSON = "not_a_person"
 RAISE_NEEDS_JUDGEMENT = "raise_needs_judgement"
 LEVEL_ANSWERS = (
     LEVEL_RECORDED,
     ALREADY_AT_LEVEL,
     NOT_PERMITTED,
+    NOT_ONE_LEVEL,
+    NOT_A_PERSON,
     ABOVE_RATIFIED_CAP,
     RAISE_NEEDS_JUDGEMENT,
     RAISE_STOPPED,

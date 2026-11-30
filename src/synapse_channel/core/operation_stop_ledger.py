@@ -139,6 +139,11 @@ class StopLedger:
         if row is not None:
             row.bound_triggered = True
 
+    def is_bound_triggered(self, stop_seq: int) -> bool:
+        """Return whether the hub has recorded this stop's ``stop_unsettled`` trigger."""
+        row = self._stop_rows.get(stop_seq)
+        return row is not None and row.bound_triggered
+
     def state(self, stop_seq: int, attempts: AttemptRead) -> StopState | None:
         """Return the computed state of the stop recorded at ``stop_seq``, or ``None``.
 

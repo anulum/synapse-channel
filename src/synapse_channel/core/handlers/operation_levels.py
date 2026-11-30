@@ -17,14 +17,18 @@ that stops and requests to open attempts take.
   (``by_hand``), the identity that ``granted_by`` it, and the scope's ``epoch``
   plus one. Its journal sequence becomes the scope's level line, so an
   automated approval from before it is stale; a person's approval is not.
-* A raise above :data:`~synapse_channel.core.operation_levels.RATIFIED_CAP`
-  is refused ``above_ratified_cap``.
-* Under ``--ladder on`` any other raise is refused ``raise_needs_judgement``:
-  a raise there goes through ``operation_level_raise``, one level at a time,
-  granted by a person on a judged count.
+* With the ladder off, a by-hand raise moves one level. A jump of two or more
+  is refused ``not_one_level`` before the cap is considered, so ``A1`` to
+  ``A5`` stays ``not_one_level`` even if the cap later rises. One level above
+  :data:`~synapse_channel.core.operation_levels.RATIFIED_CAP` is refused
+  ``above_ratified_cap``. The sender must be a person
+  (``approver_kind`` is ``person``); an automated identity is refused
+  ``not_a_person`` and no level row is written.
+* Under ``--ladder on`` a raise that is within the cap is refused
+  ``raise_needs_judgement``: it goes through ``operation_level_raise``.
 * A raise is refused ``raise_stopped`` while the scope, or a scope containing
-  it, stands stopped. A step down is never refused for the cap, the ladder or
-  a stop.
+  it, stands stopped. A step down is never refused for the cap, the ladder,
+  the one-level rule, the person check or a stop.
 * Every other answer is journalled as an ``operation_level_answered`` row.
 
 The request needs ``operation-level`` on the scope (target kind
@@ -48,13 +52,17 @@ from synapse_channel.core.operation_levels import (
     ABOVE_RATIFIED_CAP,
     ALREADY_AT_LEVEL,
     CAUSE_BY_HAND,
+    KIND_PERSON,
     LEVEL_RECORDED,
+    NOT_A_PERSON,
+    NOT_ONE_LEVEL,
     NOT_PERMITTED,
     RAISE_NEEDS_JUDGEMENT,
     RAISE_STOPPED,
     RATIFIED_CAP,
     LevelRequest,
     OperationLevelError,
+    approver_kind,
     decode_level_request,
     rank,
 )
@@ -69,6 +77,7 @@ if TYPE_CHECKING:
     from synapse_channel.core.acl import Target as AclTarget
     from synapse_channel.core.handler_context import HandlerContext
     from synapse_channel.core.operation_records import OperationLedger
+    from synapse_channel.core.role_grants import RoleGrants
 
     class OperationLevelContext(HandlerContext, Protocol):
         """Capabilities the level handler consumes beyond the shared ones."""
@@ -86,6 +95,11 @@ if TYPE_CHECKING:
         @property
         def ladder_enabled(self) -> bool:
             """Return whether ``--ladder on`` routes every raise through judgement."""
+            ...
+
+        @property
+        def role_grants(self) -> RoleGrants | None:
+            """Return the role grants that tell a person from an automated identity."""
             ...
 
 
@@ -130,12 +144,18 @@ def _decide(
     if current == level:
         return _Outcome(ALREADY_AT_LEVEL, f"the scope {scope} is at {level}", now, current, epoch)
     raising = rank(level) > rank(current)
+    if raising and not hub.ladder_enabled and rank(level) > rank(current) + 1:
+        detail = f"a raise of {scope} goes one level above {current}"
+        return _Outcome(NOT_ONE_LEVEL, detail, now, current, epoch)
     if raising and rank(level) > rank(RATIFIED_CAP):
         detail = f"{level} is above the ratified cap {RATIFIED_CAP}; no raise"
         return _Outcome(ABOVE_RATIFIED_CAP, detail, now, current, epoch)
     if raising and hub.ladder_enabled:
         detail = f"under the ladder a raise of {scope} goes through operation_level_raise"
         return _Outcome(RAISE_NEEDS_JUDGEMENT, detail, now, current, epoch)
+    if raising and approver_kind(hub.role_grants, sender) != KIND_PERSON:
+        detail = f"{sender} is not a person; a by-hand raise needs a person"
+        return _Outcome(NOT_A_PERSON, detail, now, current, epoch)
     stopped = ledger.stopped_within(scope) if raising else None
     if stopped is not None:
         detail = f"the scope {stopped[0]} is stopped (journal seq {stopped[1]}); no raise"

@@ -923,6 +923,10 @@ class AttemptLedger:
         """Return the standing stop of ``scope`` as (journal sequence, epoch), or ``None``."""
         return self._stop_ledger.standing_stop(scope)
 
+    def stop_bound_triggered(self, stop_seq: int) -> bool:
+        """Return whether the hub recorded ``stop_unsettled`` for the stop at ``stop_seq``."""
+        return self._stop_ledger.is_bound_triggered(stop_seq)
+
     def epoch(self, scope: str) -> int:
         """Return the epoch of the latest stop of ``scope``; 0 when it was never stopped."""
         return self._stop_ledger.epoch(scope)

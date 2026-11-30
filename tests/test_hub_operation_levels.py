@@ -24,10 +24,11 @@ from synapse_channel.core.protocol import MessageType
 from synapse_channel.core.role_grants import RoleGrants
 
 OPERATOR = "H/operator"
+AUTOMATON = "H/automaton"
 LEAD = "P/lead"
-"""A person: the role grants allow it ``P/person``."""
+"""A person: the role grants allow it ``P/person``. The operator holds ``H/person``."""
 
-GRANTS = RoleGrants({"P/person": frozenset({LEAD})})
+GRANTS = RoleGrants({"P/person": frozenset({LEAD}), "H/person": frozenset({OPERATOR})})
 
 
 def _policy() -> AclPolicy:
@@ -41,7 +42,7 @@ def _hub(store: EventStore, *, grants: RoleGrants | None = GRANTS) -> SynapseHub
 
 @asynccontextmanager
 async def _seats(uri: str) -> AsyncIterator[dict[str, AgentHandle]]:
-    names = (scene.WORKER, scene.REVIEWER, scene.APPROVER, LEAD, OPERATOR)
+    names = (scene.WORKER, scene.REVIEWER, scene.APPROVER, LEAD, OPERATOR, AUTOMATON)
     handles = {name: await connect_agent(name, uri) for name in names}
     try:
         yield handles
@@ -124,8 +125,8 @@ async def test_a_kind_stands_as_admitted_through_a_grant_change_and_a_restart(
                 epoch = await scene.claim(seats[scene.WORKER])
                 digest = await _declared(seats, epoch, scene.OPERATION)
                 await scene.approve(seats[LEAD], digest)
-                hub.role_grants = RoleGrants({})
                 await _level(seats[OPERATOR], "project:P", "A2", "l1")
+                hub.role_grants = RoleGrants({})
     finally:
         store.close()
     store = EventStore(path)
@@ -240,7 +241,7 @@ async def test_an_enforcing_hub_checks_the_grant_at_its_gate_and_a_changed_repea
 ) -> None:
     store = EventStore(tmp_path / "hub.db")
     try:
-        hub = SynapseHub(journal=store, acl_policy=_policy(), require_acl=True)
+        hub = SynapseHub(journal=store, acl_policy=_policy(), role_grants=GRANTS, require_acl=True)
         async with running_hub(hub) as (_h, uri):
             worker = await connect_agent(scene.WORKER, uri)
             operator = await connect_agent(OPERATOR, uri)
@@ -304,22 +305,22 @@ async def test_no_raise_by_hand_passes_the_ratified_cap_and_a_step_down_always_l
     finally:
         store.close()
     assert [item["answer"] for item in answers] == [
-        "above_ratified_cap",
-        "above_ratified_cap",
+        "not_one_level",
+        "not_one_level",
         "level_recorded",
         "above_ratified_cap",
         "above_ratified_cap",
         "already_at_level",
         "level_recorded",
     ]
-    assert answers[0]["payload"] == "A5 is above the ratified cap A2; no raise"
+    assert answers[0]["payload"] == "a raise of project:P goes one level above A1"
     assert answers[4]["payload"] == "A5 is above the ratified cap A2; no raise"
     assert [(row.seq, row.payload["request_key"]) for row in rows[1:]] == [
         (item["seq"], item["request_key"]) for item in answers
     ]
     assert [row.payload["answer"] for row in rows if "answer" in row.payload] == [
-        "above_ratified_cap",
-        "above_ratified_cap",
+        "not_one_level",
+        "not_one_level",
         "above_ratified_cap",
         "above_ratified_cap",
         "already_at_level",
@@ -336,7 +337,7 @@ async def test_no_raise_by_hand_passes_the_ratified_cap_and_a_step_down_always_l
 async def test_under_the_ladder_a_raise_by_hand_is_refused_and_a_step_down_is_not(
     tmp_path: Path,
 ) -> None:
-    """An automated holder of operation-level asks A1 to A5, then A2, in one request each."""
+    """A person holding operation-level asks A1 to A5, then A2, in one request each."""
     store = EventStore(tmp_path / "hub.db")
     try:
         store.append(EventKind.OPERATION_LEVEL, {"scope": "project:Q", "level": "A2", "epoch": 1})
@@ -367,4 +368,36 @@ async def test_under_the_ladder_a_raise_by_hand_is_refused_and_a_step_down_is_no
     assert [(row.payload["scope"], row.payload["level"]) for row in rows] == [
         ("project:Q", "A2"),
         ("project:Q", "A1"),
+    ]
+
+
+async def test_an_automated_by_hand_raise_is_refused_and_a_step_down_is_not(
+    tmp_path: Path,
+) -> None:
+    """A jump of two levels, an automated one-level raise, and a step down."""
+    store = EventStore(tmp_path / "hub.db")
+    try:
+        store.append(EventKind.OPERATION_LEVEL, {"scope": "project:P", "level": "A2", "epoch": 1})
+        async with running_hub(_hub(store)) as (_h, uri):
+            async with _seats(uri) as seats:
+                auto = seats[AUTOMATON]
+                answers = [
+                    await _level(auto, "project:Q", "A5", "n1"),
+                    await _level(auto, "project:Q", "A2", "n2"),
+                    await _level(auto, "project:P", "A3", "n3"),
+                    await _level(auto, "project:P", "A1", "n4"),
+                ]
+        rows = store.read_since(0, kinds=(EventKind.OPERATION_LEVEL,))
+    finally:
+        store.close()
+    assert [item["answer"] for item in answers] == [
+        "not_one_level",
+        "not_a_person",
+        "above_ratified_cap",
+        "level_recorded",
+    ]
+    assert answers[1]["payload"] == "H/automaton is not a person; a by-hand raise needs a person"
+    assert [(row.payload["scope"], row.payload["level"]) for row in rows] == [
+        ("project:P", "A2"),
+        ("project:P", "A1"),
     ]

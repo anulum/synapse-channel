@@ -1679,8 +1679,11 @@ a stop, or during it, opens no attempt after the resume.
 holds `operation-resume` on the scope, which the handler enforces also on a
 hub without `--require-acl`, where without an access file no identity holds
 it. It MUST be refused `actor_of_scope` when the resumer declared an operation
-the stop listed or one with an unsealed, unreconciled attempt in the scope. The resume's `case` MUST be recorded
-as stated. Every answer except `invalid_request` and `no_journal` MUST be
+the stop listed or one with an unsealed, unreconciled attempt in the scope.
+Once the hub has recorded `stop_unsettled` for that stop, the same refusal
+MUST also cover every declarer and executor of an operation the scope
+contains. The resume row MUST name `stop_origin` as `person` or `trigger`.
+The resume's `case` MUST be recorded as stated. Every answer except `invalid_request` and `no_journal` MUST be
 journalled with the stored answer in one transaction under the request key; a
 repeat MUST return the stored answer. Under `--require-acl` the access gate
 MUST refuse a stop without `operation-stop` and a resume without
@@ -1824,12 +1827,14 @@ evidence of the isolated profile, which the hub does not keep.
 **Normative.** A scope MUST be at `A1` until an `operation_level` record sets
 it, and each record MUST carry the scope's previous epoch plus one. Only an
 identity holding `operation-level` on the scope MAY set it, which the handler
-MUST enforce also without `--require-acl`. A raise above the ratified cap,
-`A2`, MUST be refused `above_ratified_cap`; with `--ladder on` every other
-raise by `operation_level` MUST be refused `raise_needs_judgement`, since a
-raise there goes through judgement (INV-LD-6); and a raise MUST be refused
-while the scope, or a scope containing it, stands stopped. A step down MUST
-NOT be refused for any of these. An operation's level MUST be the lowest
+MUST enforce also without `--require-acl`. With the ladder off a by-hand raise
+of more than one level MUST be refused `not_one_level` before the cap is read,
+and one level above the ratified cap, `A2`, MUST be refused
+`above_ratified_cap`. An automated identity's by-hand raise MUST be refused
+`not_a_person`. With `--ladder on` a raise within the cap MUST be refused
+`raise_needs_judgement`, since a raise there goes through judgement
+(INV-LD-6); and a raise MUST be refused while the scope, or a scope containing
+it, stands stopped. A step down MUST NOT be refused for any of these. An operation's level MUST be the lowest
 level of the scopes that contain it. The levels MUST be restored
 from the journal at start.
 

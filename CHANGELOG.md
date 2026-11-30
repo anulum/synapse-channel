@@ -169,6 +169,20 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- **A by-hand raise moves one level, and only a person records it.**
+  With the ladder off, a jump of two or more levels is answered
+  `not_one_level` before the ratified cap is read. One level above `A2` stays
+  `above_ratified_cap`. An automated identity is answered `not_a_person`.
+  A step down is not refused for the cap, the ladder, the one-level rule,
+  the person check or a stop. Under the ladder a raise within the cap still
+  asks for judgement.
+
+- **A trigger stop names its origin and refuses the operation's actors.**
+  A resume of a stop a person recorded may still be that person when they
+  are not an actor of the scope. Once the hub has recorded `stop_unsettled`
+  for the stop, every declarer and executor of an operation the scope
+  contains is refused, and the resume row names `stop_origin` as `trigger`.
+
 - **A lapsed lease is released in the journal before the claim leaves memory
   (`core/lease_lapse.py`).** The live heartbeat and the claim path append one
   `release` with `cause` `lease_lapsed`, the lease time, and the epoch, and only

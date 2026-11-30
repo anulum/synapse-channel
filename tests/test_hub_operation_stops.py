@@ -31,12 +31,14 @@ from synapse_channel.core.approvals import APPROVAL_NOTE_KIND, format_approval_n
 from synapse_channel.core.authorisation_intent import compose_intent
 from synapse_channel.core.compaction import RetentionPolicy, compact
 from synapse_channel.core.handlers import DISPATCH
+from synapse_channel.core.handlers.operation_stops import _decide_resume
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.journal import EventKind
 from synapse_channel.core.journal_export import export_store
 from synapse_channel.core.operation_attempt_ledger import AttemptLedger, OpenAttempt
 from synapse_channel.core.operation_attempts import OperationFact
 from synapse_channel.core.operation_records import decode_operation_record
+from synapse_channel.core.operation_stops import ResumeRequest
 from synapse_channel.core.persistence import EventStore
 from synapse_channel.core.protocol import MessageType
 
@@ -439,11 +441,46 @@ async def test_every_answer_is_a_journalled_row_and_a_repeat_returns_the_stored_
     assert answers[3]["payload"] == "Q/checker holds no operation-resume on project:P"
     assert answers[4]["payload"] == "P/worker declared an operation the stop of project:P covers"
     assert rows[-1][2]["case"] == "only_person"
+    assert answers[5]["stop_origin"] == "person"
+    assert rows[-1][2]["stop_origin"] == "person"
     assert {key: value for key, value in repeat.items() if key not in ("live", "timestamp")} == {
         key: value for key, value in answers[5].items() if key not in ("live", "timestamp")
     }
     assert repeat["live"] == {"replayed": True}
     assert changed["error_code"] == "idempotency_conflict"
+
+
+def test_a_trigger_stop_refuses_its_executor_and_names_the_origin() -> None:
+    """A person's stop still lets the executor resume; a trigger stop does not."""
+    policy = AclPolicy([AclRule(OPERATION_RESUME, "stop-scope", "*", "H", "persons")])
+    hub = type("Hub", (), {"acl_policy": policy})()
+    ledger = AttemptLedger(None)
+    ledger.note_declaration(
+        "op-1",
+        OperationFact(
+            task_id="T",
+            declarer="H/decl",
+            intent_sha256="ab",
+            deadline=None,
+            declared_at=1.0,
+            effect="file",
+        ),
+    )
+    ledger.open_attempt("op-1", "a1", executor="H/exec", approval_seq=1)
+    ledger.note_stop("project:H", 4, epoch=1, listed=(("op-1", "a1"),), recorded_at=1.0)
+    request = ResumeRequest("project:H", "after the fix", "another_person", "r1")
+    assert _decide_resume(hub, request, "H/decl", ledger).answer == "actor_of_scope"
+    person_stop = _decide_resume(hub, request, "H/exec", ledger)
+    assert (person_stop.answer, person_stop.stop_origin) == ("resumed", "person")
+    ledger.note_trigger("stop_unsettled", {"stop_seq": 4})
+    trigger_exec = _decide_resume(hub, request, "H/exec", ledger)
+    trigger_decl = _decide_resume(hub, request, "H/decl", ledger)
+    other = _decide_resume(hub, request, "H/operator", ledger)
+    assert trigger_exec.answer == "actor_of_scope"
+    assert trigger_exec.stop_origin == "trigger"
+    assert trigger_decl.answer == "actor_of_scope"
+    assert (other.answer, other.stop_origin) == ("resumed", "trigger")
+    assert trigger_exec.detail == "H/exec is an actor of the trigger stop of project:H"
 
 
 async def test_a_malformed_request_and_a_hub_without_a_journal_journal_nothing(

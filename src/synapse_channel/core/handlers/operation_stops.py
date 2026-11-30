@@ -21,7 +21,10 @@ requests to open an attempt mutate.
   sequence is not known before the commit.
 * A resume that is permitted, of a stopped scope, by a resumer who is not an
   actor of it, is journalled as an ``operation_resumed`` row whose
-  ``resumed_from`` is the stop's state computed at the resume.
+  ``resumed_from`` is the stop's state computed at the resume. The row names
+  ``stop_origin``: ``person`` for a stop a person recorded, and ``trigger``
+  once the hub has recorded ``stop_unsettled`` for that stop. A trigger stop
+  also refuses every declarer and executor of an operation the scope contains.
 * Every other answer is journalled as an ``operation_stop_answered`` row.
 
 A repeated request with the same ``idem_key`` receives the stored answer.
@@ -130,6 +133,8 @@ class _Outcome:
     """For an ``already_stopped`` answer, the standing stop's current computed state."""
     resumed_from: str = RESUMED_FROM_STOP_REQUESTED
     """For a resume, the lifted stop's state computed at the resume."""
+    stop_origin: str = ""
+    """``person`` or ``trigger``: who recorded the standing stop a resume answers."""
 
 
 @dataclass
@@ -186,9 +191,22 @@ def _decide_resume(
     standing = ledger.standing_stop(scope)
     if standing is None:
         return _Outcome(NOT_STOPPED, f"the scope {scope} is not stopped", now)
-    if sender in ledger.actors(scope):
-        detail = f"{sender} declared an operation the stop of {scope} covers"
-        return _Outcome(ACTOR_OF_SCOPE, detail, now, epoch=standing[1], earlier_seq=standing[0])
+    triggered = ledger.stop_bound_triggered(standing[0])
+    origin = "trigger" if triggered else "person"
+    excluded = ledger.scope_actors(scope) if triggered else ledger.actors(scope)
+    if sender in excluded:
+        if triggered:
+            detail = f"{sender} is an actor of the trigger stop of {scope}"
+        else:
+            detail = f"{sender} declared an operation the stop of {scope} covers"
+        return _Outcome(
+            ACTOR_OF_SCOPE,
+            detail,
+            now,
+            epoch=standing[1],
+            earlier_seq=standing[0],
+            stop_origin=origin,
+        )
     detail = f"the scope {scope} is resumed (the stop at journal seq {standing[0]} is lifted)"
     computed = ledger.stop_state(standing[0])
     resumed_from = RESUMED_FROM_STOP_REQUESTED if computed is None else computed.state
@@ -199,6 +217,7 @@ def _decide_resume(
         epoch=standing[1],
         earlier_seq=standing[0],
         resumed_from=resumed_from,
+        stop_origin=origin,
     )
 
 
@@ -244,6 +263,7 @@ def _row(
             **row,
             "resumed_from": outcome.resumed_from,
             "case": request.case,
+            "stop_origin": outcome.stop_origin,
         }
     answered = {**common, "sender": sender, "request": kind, "answer": outcome.answer}
     answered["detail"] = outcome.detail
@@ -251,6 +271,8 @@ def _row(
         answered["standing_seq"] = outcome.earlier_seq
     if isinstance(request, ResumeRequest):
         answered["case"] = request.case
+        if outcome.stop_origin:
+            answered["stop_origin"] = outcome.stop_origin
     return EventKind.OPERATION_STOP_ANSWERED, answered
 
 
@@ -279,10 +301,13 @@ def _answer_fields(
     elif outcome.answer == RESUMED:
         fields["lifts_seq"] = outcome.earlier_seq
         fields["resumed_from"] = outcome.resumed_from
+        fields["stop_origin"] = outcome.stop_origin
     elif outcome.earlier_seq is not None:
         fields["standing_seq"] = outcome.earlier_seq
     if isinstance(request, ResumeRequest):
         fields["case"] = request.case
+        if outcome.stop_origin:
+            fields["stop_origin"] = outcome.stop_origin
     return fields
 
 

@@ -427,9 +427,11 @@ does not add agent grades to protocol envelopes.
   scope, of a stopped scope, by an identity that is not an actor of it (the
   declarer of an operation the stop listed or of one with an unsealed,
   unreconciled attempt in the scope), is
-  journalled as `operation_resumed` with `lifts_seq` and `resumed_from`, the
-  stop's state computed at the resume, which the stop keeps from then on.
-  Otherwise the answer is
+  journalled as `operation_resumed` with `lifts_seq`, `resumed_from` and
+  `stop_origin` (`person`, or `trigger` once the hub has recorded
+  `stop_unsettled` for that stop). The stop keeps `resumed_from` from then on.
+  A trigger stop also refuses every declarer and executor of an operation the
+  scope contains. Otherwise the answer is
   `not_stopped`, `not_permitted` or `actor_of_scope`. A stop or resume does
   not end an open attempt. Every answer but `invalid_request` and `no_journal`
   is journalled, a refusal as `operation_stop_answered`, together with the
@@ -460,12 +462,15 @@ does not add agent grades to protocol envelopes.
   `operation-level` on the scope (target kind `level-scope`), which the handler
   enforces also without `--require-acl`. A change is journalled as
   `operation_level` with `level`, `from`, `cause` (`by_hand`), `granted_by` and
-  the scope's `epoch` plus one; the same level is `already_at_level`; a raise
-  above the ratified cap, `A2`, is `above_ratified_cap`; under `--ladder on`
-  any other raise is `raise_needs_judgement`, since a raise there goes through
-  `operation_level_raise`; a raise while the scope or one containing it stands
-  stopped is `raise_stopped`; a step down is never refused for the cap, the
-  ladder or a stop. Refusals are journalled as
+  the scope's `epoch` plus one; the same level is `already_at_level`; with the
+  ladder off a by-hand raise of more than one level is `not_one_level` before
+  the cap is read, and one level above the ratified cap, `A2`, is
+  `above_ratified_cap`; an automated identity's by-hand raise is `not_a_person`;
+  under `--ladder on` a raise within the cap is `raise_needs_judgement`, since
+  a raise there goes through `operation_level_raise`; a raise while the scope
+  or one containing it stands stopped is `raise_stopped`; a step down is never
+  refused for the cap, the ladder, the one-level rule, the person check or a
+  stop. Refusals are journalled as
   `operation_level_answered`; `invalid_request` and `no_journal` are not.
   Every admitted `approved` approval of a SHA-256 subject is journalled with
   an `approval_kind` row beside it: `person` when the hub's role grants allow
