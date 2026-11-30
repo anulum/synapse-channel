@@ -22,10 +22,11 @@ from typing import Any
 
 from synapse_channel.core.errors import SynapseError
 
-SPEND_ACTIONS = ("reserve", "settle", "query", "status")
+SPEND_ACTIONS = ("reserve", "settle", "query", "status", "verify")
 """Peer actions on the owner's ledger. Configuring and reconciling are never on the wire.
 
-``status`` reads one pool's headroom for a grantee hub; it holds nothing and is advisory.
+``status`` reads one pool's headroom for a grantee hub; ``verify`` reads the live folded
+state of one reservation owned by the requesting caller. Both hold nothing and write nothing.
 """
 
 REFUSALS: Mapping[str, Mapping[str, object]] = {
@@ -33,6 +34,7 @@ REFUSALS: Mapping[str, Mapping[str, object]] = {
     "settle": {"settled": False, "reason": "not-admitted"},
     "query": {"found": False},
     "status": {"found": False},
+    "verify": {"found": False},
 }
 """The uniform answer to a peer the owner will not serve, per action."""
 

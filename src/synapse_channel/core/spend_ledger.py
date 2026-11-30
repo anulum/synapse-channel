@@ -121,6 +121,7 @@ _SETTLE_FIELDS = frozenset(
 )
 _RECONCILE_FIELDS = frozenset({"pool_id", "reservation_id", "amount", "evidence_ref", "cause"})
 _QUERY_FIELDS = frozenset({"pool_id", "seat", "task", "operation", "key"})
+_VERIFY_FIELDS = frozenset({"pool_id", "reservation_id"})
 
 
 def _checked_fold(events: list[dict[str, Any]]) -> PoolState:
@@ -805,6 +806,78 @@ class SpendLedger:
         if row is None:
             return {"found": False}
         return {"found": True, "response": json.loads(row[0])}
+
+    @_exact
+    def verify_reservation(
+        self, caller: str, document: object, *, now: datetime
+    ) -> dict[str, object]:
+        """Return the live folded state of ``caller``'s reservation, writing nothing.
+
+        An invalid document, an unknown pool, an unknown reservation id, or a
+        reservation belonging to another caller all return ``{"found": False}``,
+        so membership is never leaked. State precedence is ``settled`` or
+        ``reconciled`` (from the last closing event), then ``revoked``, then
+        ``expired`` (at ``now >= expires_at``), then ``open``.
+
+        Parameters
+        ----------
+        caller : str
+            Exact caller identity recorded on the grant.
+        document : object
+            ``{"pool_id": ID, "reservation_id": ID}``.
+        now : datetime
+            Timezone-aware evaluation time.
+
+        Returns
+        -------
+        dict[str, object]
+            ``{"found": True, "reservation": {...}}`` or ``{"found": False}``.
+        """
+        _require_aware(now)
+        if not isinstance(document, Mapping) or set(document) != _VERIFY_FIELDS:
+            return {"found": False}
+        try:
+            pool_id = token(document["pool_id"], "pool_id")
+            reservation_id = token(document["reservation_id"], "reservation_id")
+        except SpendPoolError:
+            return {"found": False}
+        state = self._load_pool(pool_id)
+        if state.config is None:
+            return {"found": False}
+        reservation = state.reservations.get(reservation_id)
+        if reservation is None or reservation.caller != caller:
+            return {"found": False}
+        if reservation.closed:
+            status = "reconciled" if reservation.closed_by == "reconciliation" else "settled"
+        elif reservation.epoch in state.revoked_epochs:
+            status = "revoked"
+        elif now >= reservation.expires_at:
+            status = "expired"
+        else:
+            status = "open"
+        return {
+            "found": True,
+            "reservation": {
+                "reservation_id": reservation.reservation_id,
+                "pool_id": pool_id,
+                "state": status,
+                "exposure": str(reservation.exposure),
+                "settled": str(reservation.settled),
+                "remaining_exposure": str(reservation.open_exposure()),
+                "requested_upper": str(reservation.requested_upper),
+                "minimum_charge": str(reservation.minimum_charge),
+                "fixed_fee": str(reservation.fixed_fee),
+                "unit": reservation.unit,
+                "epoch": reservation.epoch,
+                "window": reservation.window,
+                "seat": reservation.seat,
+                "project": reservation.project,
+                "task": reservation.task,
+                "operation": reservation.operation,
+                "expires_at": reservation.expires_at.isoformat(),
+                "overrun_open": reservation.overrun_open,
+            },
+        }
 
     @staticmethod
     def _status_from_state(pool_id: str, state: PoolState, now: datetime) -> dict[str, object]:

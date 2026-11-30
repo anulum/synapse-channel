@@ -30,6 +30,7 @@ from synapse_channel.core.protocol import (
     MessageType,
     build_envelope,
 )
+from synapse_channel.core.spend_wire import SPEND_ACTIONS
 
 # The complete, frozen wire vocabulary — every MessageType name → its on-wire string.
 # A change here is a wire-compatibility decision: a rename or re-value breaks every
@@ -219,3 +220,8 @@ def test_wire_protocol_version_is_frozen_at_the_current_baseline() -> None:
     # The wire is at version 7 (record-only native-message verb); a
     # bump is a wire vocabulary change and a deliberate edit, not an accident.
     assert WIRE_PROTOCOL_VERSION == 7
+
+
+def test_spend_wire_actions_are_frozen() -> None:
+    """Pin the complete peer spend-action vocabulary carried on spend_request frames."""
+    assert SPEND_ACTIONS == ("reserve", "settle", "query", "status", "verify")

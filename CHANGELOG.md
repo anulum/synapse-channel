@@ -18,6 +18,25 @@ execution evidence when carrying a release claim forward.
 
 ## [Unreleased]
 
+### Added
+
+- **Live reservation verification (`SpendLedger.verify_reservation`, wire action
+  `verify`, and `synapse spend [request] verify`) and `query` exit-code parity
+  (`core/spend_pool.py`, `core/spend_ledger.py`, `core/spend_wire.py`,
+  `core/handlers/spend.py`, `cli_spend.py`).** `Reservation` now folds
+  `project`, `task`, `operation`, `unit`, `requested_upper`, `minimum_charge`,
+  `fixed_fee`, and `closed_by` (the last closing event: `"settlement"` or
+  `"reconciliation"`) without changing ledger event shapes; older grants lacking
+  binding fields fold to empty strings so they fail closed.
+  `SpendLedger.verify_reservation(caller, document, *, now)` reads the live
+  folded reservation state (`settled`/`reconciled` > `revoked` > `expired` at
+  `now >= expires_at` > `open`) and remaining exposure for the exact reserving
+  `caller` without appending any event, returning uniform `{"found": false}` on
+  invalid documents, unknown pools/ids, or non-matching callers. `SPEND_ACTIONS`
+  adds `verify`, `synapse spend verify` checks local ledgers (defaulting
+  `--caller` to `<hub-id>/local`), and `synapse spend request query` now exits
+  0 only when `found` is true and the replayed response has `admitted: true`.
+
 ### Changed
 
 - **The Pi 1.7.0 release notes are reviewed for the packaged claim guard

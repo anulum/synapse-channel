@@ -21,14 +21,21 @@ over the wire:
 - ``record-revocation --pool ID --file SIGNED.json`` records it on any copy of the ledger,
   and that epoch grants no more;
 - ``fail-over --pool ID --file SIGNED.json`` takes the pool over on the new owner, from
-  an exact copy of the old ledger.
+  an exact copy of the old ledger;
+- ``verify --file VERIFY.json [--caller CALLER]`` checks a reservation's live folded state
+  on the local ledger (defaulting ``--caller`` to ``<hub-id>/local``), exiting 0 only when
+  found and ``state == "open"``, 1 otherwise, 2 on error.
 
-``request reserve|settle|query|status --uri OWNER --local-id HUB --file DOC.json`` sends
-one peer request to an owner hub and prints its answer. Its exit code is 0 when the
-owner admitted, settled or found; 1 when it refused; 2 on an error or timeout.
+``request reserve|settle|query|status|verify --uri OWNER --local-id HUB --file DOC.json``
+sends one peer request to an owner hub and prints its answer. Its exit code is 0 when the
+owner admitted (``reserve``), settled (``settle``), found an admitted reservation
+(``query``, exiting 1 when the stored response was refused or not found), found the pool
+(``status``), or found an ``open`` reservation (``verify``, exiting 1 when not found or in
+any non-open state); 1 when refused or not satisfied; 2 on an error or timeout.
 After a timeout, send ``query`` with the same seat, task, operation and key.
 ``status`` with ``{"pool_id": ID}`` reads the pool's headroom when this hub is a
-grantee of the pool; it holds nothing.
+grantee of the pool; ``verify`` with ``{"pool_id": ID, "reservation_id": ID}`` reads one
+reservation's live folded state for the requesting hub; both hold nothing and write nothing.
 """
 
 from __future__ import annotations
@@ -37,6 +44,7 @@ import argparse
 import asyncio
 import json
 import sys
+from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import Any
 
@@ -55,7 +63,26 @@ from synapse_channel.core.spend_transport import (
 )
 from synapse_channel.core.spend_wire import SPEND_ACTIONS
 
-_SUCCESS = {"reserve": "admitted", "settle": "settled", "query": "found", "status": "found"}
+_SUCCESS = {"reserve": "admitted", "settle": "settled", "status": "found"}
+
+
+def _request_succeeded(action: str, result: Mapping[str, Any]) -> bool:
+    """Return whether ``result`` earns exit status 0 for spend ``action``."""
+    if action == "query":
+        stored = result.get("response")
+        return (
+            result.get("found") is True
+            and isinstance(stored, Mapping)
+            and stored.get("admitted") is True
+        )
+    if action == "verify":
+        reservation = result.get("reservation")
+        return (
+            result.get("found") is True
+            and isinstance(reservation, Mapping)
+            and reservation.get("state") == "open"
+        )
+    return result.get(_SUCCESS[action]) is True
 
 
 def _document(path: str) -> dict[str, Any]:
@@ -91,6 +118,11 @@ def _operator(args: argparse.Namespace) -> int:
             _print(ledger.record_revocation(args.pool, _document(args.file), now=now))
         elif args.spend_command == "fail-over":
             _print(ledger.fail_over(args.pool, _document(args.file), now=now))
+        elif args.spend_command == "verify":
+            caller = args.caller if args.caller is not None else f"{args.hub_id}/local"
+            result = ledger.verify_reservation(caller, _document(args.file), now=now)
+            _print(result)
+            return 0 if _request_succeeded("verify", result) else 1
         else:
             _print(ledger.audit(args.pool))
     except (SpendLedgerError, SecurePathError) as exc:
@@ -152,7 +184,7 @@ def _request(args: argparse.Namespace) -> int:
         print(f"synapse spend: {exc}", file=sys.stderr)
         return 2
     _print(result)
-    return 0 if result.get(_SUCCESS[args.action]) is True else 1
+    return 0 if _request_succeeded(args.action, result) else 1
 
 
 def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
@@ -169,6 +201,7 @@ def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser])
         ("checkpoint", "Print the sequence and digest a revocation names.", "pool"),
         ("record-revocation", "Record a signed revocation of the current epoch.", "both"),
         ("fail-over", "Take a pool over from an exact copy of the old ledger.", "both"),
+        ("verify", "Verify a reservation's live folded state on the local ledger.", "file"),
     ):
         command = commands.add_parser(name, help=help_text)
         command.add_argument("--ledger", required=True, help="Owner-only spend ledger file.")
@@ -177,6 +210,12 @@ def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser])
             command.add_argument("--file", required=True, help="Owner-only JSON document.")
         if needs in ("pool", "both"):
             command.add_argument("--pool", required=True, help="Pool id.")
+        if name == "verify":
+            command.add_argument(
+                "--caller",
+                default=None,
+                help="Exact caller identity recorded on the grant (default: <hub-id>/local).",
+            )
         command.set_defaults(func=_operator)
     sign = commands.add_parser(
         "sign-revocation", help="Sign an owner revocation with an operator key."

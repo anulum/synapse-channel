@@ -395,8 +395,16 @@ class Reservation:
     expires_at: datetime
     epoch: int
     window: str = ""
+    project: str = ""
+    task: str = ""
+    operation: str = ""
+    unit: str = ""
+    requested_upper: Decimal = Decimal(0)
+    minimum_charge: Decimal = Decimal(0)
+    fixed_fee: Decimal = Decimal(0)
     settled: Decimal = Decimal(0)
     closed: bool = False
+    closed_by: str | None = None
     overrun_open: bool = False
     usage: dict[str, tuple[Decimal, bool]] = field(default_factory=dict)
 
@@ -415,8 +423,16 @@ class Reservation:
             expires_at=self.expires_at,
             epoch=self.epoch,
             window=self.window,
+            project=self.project,
+            task=self.task,
+            operation=self.operation,
+            unit=self.unit,
+            requested_upper=self.requested_upper,
+            minimum_charge=self.minimum_charge,
+            fixed_fee=self.fixed_fee,
             settled=self.settled,
             closed=self.closed,
+            closed_by=self.closed_by,
             overrun_open=self.overrun_open,
             usage=dict(self.usage),
         )
@@ -480,6 +496,8 @@ def apply_event(state: PoolState, event: Mapping[str, Any]) -> None:
     elif kind == "grant":
         if state.config is None:
             raise SpendPoolError("a grant precedes its pool's configuration")
+        raw_upper = body.get("requested_upper")
+        requested_upper = Decimal(raw_upper) if raw_upper is not None else Decimal(0)
         state.reservations[body["reservation_id"]] = Reservation(
             reservation_id=body["reservation_id"],
             caller=body["caller"],
@@ -490,6 +508,13 @@ def apply_event(state: PoolState, event: Mapping[str, Any]) -> None:
             # Core 0.99.35 grants carry no window: they were decided in the window
             # of the configuration in effect when they were recorded.
             window=body.get("window", state.config.window_id),
+            project=str(body.get("project", "")),
+            task=str(body.get("task", "")),
+            operation=str(body.get("operation", "")),
+            unit=state.config.unit,
+            requested_upper=requested_upper,
+            minimum_charge=state.config.minimum_charge,
+            fixed_fee=state.config.fixed_fee,
         )
     elif kind == "settlement":
         reservation = state.reservations[body["reservation_id"]]
@@ -501,12 +526,14 @@ def apply_event(state: PoolState, event: Mapping[str, Any]) -> None:
             reservation.overrun_open = True
         if body["final"]:
             reservation.closed = True
+            reservation.closed_by = "settlement"
     elif kind == "owner_revocation":
         state.revoked_epochs.add(int(body["revoked_epoch"]))
     elif kind == "reconciliation":
         reservation = state.reservations[body["reservation_id"]]
         reservation.settled = Decimal(body["amount"])
         reservation.closed = True
+        reservation.closed_by = "reconciliation"
         reservation.overrun_open = False
 
 

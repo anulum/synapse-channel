@@ -88,6 +88,10 @@ async def handle_spend_request(
                 result = await asyncio.to_thread(ledger.settle, sender, document, now=now)
             elif action == "status":
                 result = await asyncio.to_thread(ledger.peer_status, sender, document, now=now)
+            elif action == "verify":
+                result = await asyncio.to_thread(
+                    ledger.verify_reservation, sender, document, now=now
+                )
             else:
                 result = await asyncio.to_thread(ledger.query, sender, document)
         except SpendLedgerError as exc:
