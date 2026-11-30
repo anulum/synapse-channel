@@ -26,6 +26,11 @@ execution evidence when carrying a release claim forward.
   removed install telemetry is not used by the extension, and that a session reopened through terminal program
   resume starts without its Synapse binding, so the guard refuses its tool calls; that refusal must be checked on
   the exact host before 1.7.0 is admitted. The verified version stays 0.87.1.
+- **The weekly vendor discovery review of 2026-11-30 is recorded
+  (`integrations/vendor-discovery/sources.json`, `docs/vendor-discovery.md`).** The scheduled `vendor-discovery`
+  check refused on 2026-11-23 and 2026-11-30 because the review was overdue. The review is partial: the scan ran without a
+  GitHub token, so host and MCP repository inspection stopped early. Its 737 queued items stay queued, no
+  candidate is admitted, and the public baseline is unchanged until an authenticated scan can replace it.
 
 ## [0.99.69] - 2026-11-29
 

@@ -65,7 +65,7 @@ def test_integration_records_name_a_role_and_keep_exact_versions() -> None:
     sources = json.loads((ROOT / "integrations/vendor-discovery/sources.json").read_text())
     matrix = json.loads((ROOT / "integrations/vendor-watch/compatibility.json").read_text())
     assert sources["review_owner"] == ROLE
-    assert sources["reviewed_at"] == "2026-11-14"
+    assert sources["reviewed_at"] == "2026-11-30"
     assert matrix["review_owner"] == ROLE
     assert matrix["reviewed_at"] == "2026-11-30"
 

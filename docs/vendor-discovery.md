@@ -83,3 +83,15 @@ saved baseline queued no unchanged entries. The 0.99.27 public baseline omits
 the 100 host names; their original record is retained privately for review.
 These counts describe the specific dated snapshot, not available or supported
 Synapse integrations.
+
+The 2026-11-30 weekly review is partial. Models.dev was complete with 327
+providers; the MCP registry (294 entries) and the GitHub host search (183
+results) were partial. The scan ran without a GitHub token, so its inspection
+stopped early: 14 hosts inspected and 169 not inspected, none rejected; the
+MCP repository check did not finish and 6 identifiers were quarantined. The
+review queue holds 737 items against the 2026-09-19 baseline: 575 new
+(282 MCP, 183 host, 110 provider), 156 changed (145 provider, 11 MCP) and
+6 withdrawn (5 provider, 1 MCP). No candidate is admitted, no publisher conflict
+was reported, and the public baseline is unchanged. Its replacement waits for
+an authenticated scan from the workflow, so that repository reachability is not
+recorded from a partial inspection.
