@@ -201,6 +201,8 @@ def _ledger_task_from_payload(payload: dict[str, Any]) -> LedgerTask:
         version=int(payload.get("version", 1)),
         created_by=str(payload.get("created_by", "")),
         assignment_origin=AssignmentOrigin.from_value(payload.get(ASSIGNMENT_ORIGIN_FIELD)),
+        plan_item=str(payload.get("plan_item") or ""),
+        registration_sha256=str(payload.get("registration_sha256") or ""),
     )
 
 

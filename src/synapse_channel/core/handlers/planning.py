@@ -211,6 +211,9 @@ def _declare_task(
 ) -> tuple[bool, str, LedgerTask | None]:
     """Declare the task, using ``default_project`` only when it is created."""
     events.capture_owner(board, task_id)
+    spine, refusal = board.prepare_plan_spine(task_id, data)
+    if refusal is not None:
+        return False, refusal, None
     ok, message = board.post_task(
         task_id=task_id,
         title=str(data.get("title") or ""),
@@ -222,6 +225,8 @@ def _declare_task(
         default_project=str(data.get("default_project") or ""),
         expected_version=expected,
     )
+    if ok and spine is not None:
+        board.remember_plan_spine(task_id, spine)
     return ok, message, board.tasks.get(task_id) if ok else None
 
 
@@ -295,6 +300,9 @@ def _update_task(
     suggested_owner = data.get("suggested_owner")
     project = data.get("project")
     events.capture_owner(board, task_id)
+    spine, refusal = board.prepare_plan_spine(task_id, data)
+    if refusal is not None:
+        return False, refusal, None
     ok, message = board.update_task(
         task_id,
         status=str(status) if status is not None else None,
@@ -303,6 +311,8 @@ def _update_task(
         author=sender,
         expected_version=expected,
     )
+    if ok and spine is not None:
+        board.remember_plan_spine(task_id, spine)
     return ok, message, board.tasks.get(task_id) if ok else None
 
 

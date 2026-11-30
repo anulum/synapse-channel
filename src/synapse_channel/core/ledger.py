@@ -31,7 +31,7 @@ tests.
 from __future__ import annotations
 
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -44,6 +44,7 @@ from synapse_channel.core.pending_index import (
     scoped_owner,
     task_scope_agrees,
 )
+from synapse_channel.core.plan_spine import PlanSpine, spine_from_frame
 
 LEDGER_TASK_STATUSES = frozenset({"open", "in_progress", "blocked", "done", "cancelled"})
 """Allowed planning statuses for a :class:`LedgerTask`."""
@@ -143,6 +144,12 @@ class LedgerTask:
         Wall-clock seconds when the task was first declared.
     updated_at : float
         Wall-clock seconds when the task was last changed.
+    plan_item : str
+        Opaque plan reference. Empty means this task has no spine, and the
+        public dictionary omits it.
+    registration_sha256 : str
+        Registration digest paired with ``plan_item``. Empty when unset.
+        The pair is immutable once both are written.
     """
 
     task_id: str
@@ -157,10 +164,16 @@ class LedgerTask:
     version: int = 1
     created_by: str = ""
     assignment_origin: AssignmentOrigin | None = None
+    plan_item: str = ""
+    registration_sha256: str = ""
 
     def as_dict(self) -> dict[str, Any]:
-        """Return a JSON-serialisable snapshot of this task."""
-        return {
+        """Return a JSON-serialisable snapshot of this task.
+
+        A task with no plan item keeps the historical field set. A written
+        spine adds ``plan_item`` and ``registration_sha256``.
+        """
+        snapshot = {
             "task_id": self.task_id,
             "title": self.title,
             "description": self.description,
@@ -173,6 +186,11 @@ class LedgerTask:
             "created_at": self.created_at,
             "updated_at": self.updated_at,
         }
+        if self.plan_item:
+            snapshot["plan_item"] = self.plan_item
+        if self.registration_sha256:
+            snapshot["registration_sha256"] = self.registration_sha256
+        return snapshot
 
 
 @dataclass
@@ -393,6 +411,49 @@ class Blackboard:
                 )
         self._index_task(task)
         self.tasks[task.task_id] = task
+
+    def prepare_plan_spine(
+        self, task_id: str, frame: Mapping[str, Any]
+    ) -> tuple[PlanSpine | None, str | None]:
+        """Return the spine ``frame`` would write, without changing the board.
+
+        Parameters
+        ----------
+        task_id : str
+            Task the frame names.
+        frame : mapping
+            Declared fields. Spine keys that are absent leave the pair as it is.
+
+        Returns
+        -------
+        tuple
+            The spine to store after a successful write, ``(None, None)`` when
+            the frame leaves the pair untouched, or ``(None, reason)`` when
+            the write must be refused.
+        """
+        existing = self.tasks.get(task_id.strip())
+        current_item = existing.plan_item if existing is not None else ""
+        current_digest = existing.registration_sha256 if existing is not None else ""
+        return spine_from_frame(
+            task_id.strip(),
+            frame,
+            current_item=current_item,
+            current_digest=current_digest,
+        )
+
+    def remember_plan_spine(self, task_id: str, spine: PlanSpine) -> None:
+        """Store ``spine`` on a task this board already holds.
+
+        Parameters
+        ----------
+        task_id : str
+            Task created or updated by the same write.
+        spine : PlanSpine
+            Pair this write accepted. It does not bump the task version.
+        """
+        task = self.tasks[task_id.strip()]
+        task.plan_item = spine.plan_item
+        task.registration_sha256 = spine.registration_sha256
 
     def post_task(
         self,

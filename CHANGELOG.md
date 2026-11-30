@@ -20,6 +20,14 @@ execution evidence when carrying a release claim forward.
 
 ### Added
 
+- **Ledger tasks can carry an opaque plan item and the registration digest
+  of the intake document (`core/plan_spine.py`, `core/ledger.py`).** The
+  digest is SHA-256 of the canonical intake document when that document is
+  presented. The pair is immutable once written, round-trips through replay
+  and the public task view, and a task without a plan item is unchanged.
+  `synapse.transaction.v1` names the registration digest, the intake
+  principal, and the intake time.
+
 - **A reference reader for `synapse.planning-event.v1`.** One planning change
   is append-only. `created` starts an item with `prev` null. Every later
   event sets `prev` to the SHA-256 of the previous event. The author's key

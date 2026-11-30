@@ -20,7 +20,7 @@ All seven JSON Schema 2020-12 contract envelopes live under
 | Contract | Schema file | Scope |
 | --- | --- | --- |
 | `synapse.wire.v1` | `docs/contracts/waist/synapse.wire.v1.schema.json` | Wire-protocol envelope compatibility rules |
-| `synapse.transaction.v1` | `docs/contracts/waist/synapse.transaction.v1.schema.json` | Four-part transactions and correlation spine |
+| `synapse.transaction.v1` | `docs/contracts/waist/synapse.transaction.v1.schema.json` | Four-part transactions, correlation spine, and intake registration |
 | `synapse.spend.v1` | `docs/contracts/waist/synapse.spend.v1.schema.json` | Spend-ledger reservations, settlements, and verifications |
 | `synapse.secret-broker.v1` | `docs/contracts/waist/synapse.secret-broker.v1.schema.json` | Use-without-reveal secret leases and receipts |
 | `synapse.planning-event.v1` | `docs/contracts/waist/synapse.planning-event.v1.schema.json` | Planning events and correlation spine |

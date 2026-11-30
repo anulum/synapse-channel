@@ -29,6 +29,22 @@
       "type": "string",
       "pattern": "^[0-9a-f]{32}$"
     },
+    "registration_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "SHA-256 of the canonical intake document. Immutable on a Core task once written with plan_item."
+    },
+    "intake_principal": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256,
+      "description": "Principal that presented the intake document."
+    },
+    "intake_at_ms": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "UTC epoch milliseconds when the intake document was presented."
+    },
     "adapter_ref": {
       "type": "string",
       "minLength": 1
