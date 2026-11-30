@@ -20,6 +20,14 @@ execution evidence when carrying a release claim forward.
 
 ### Added
 
+- **Changed-line mutant gate.** A tooling check runs mutants of changed
+  statements in a disposable worktree. A mutant counts as killed only when
+  the tests fail. A mutant that does not compile, or a run that does not
+  collect tests, is invalid. A timeout is unknown. The default clock is the
+  process clock, and the test command receives the same time limit. The
+  checkout is left unchanged. A survivor fails the check unless an accepted
+  exemption still matches that line.
+
 - **Qualification receipts.** `synapse qualify verify` checks an evidence-bundle
   qualification receipt offline. It recomputes a wheel digest or a clean git
   tree, refuses an unsafe or unsuccessful test report, and refuses a receipt
