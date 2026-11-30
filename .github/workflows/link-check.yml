@@ -62,10 +62,14 @@ jobs:
       # The global --max-concurrency 32 is what burst github.com blob pages
       # into 503s. Two in flight, 250 ms apart, is the host limit. 503 is
       # still a failure.
+      # A runner's requests for github.com blob pages are rate-limited into
+      # 503s, so blob links are checked at their file instead of the page.
       # This repository's own blob/main links are remapped to the checked-out
-      # files: a runner's requests for github.com blob pages are rate-limited
-      # into 503s, and the file in the checkout is the exact target anyway, so
-      # a moved or deleted file still fails. Other github.com links stay online.
+      # files, their exact target. Other repositories' blob links are remapped
+      # to raw.githubusercontent.com, the same file at the same ref, which
+      # answers 404 for a missing one. lychee applies the first remap that
+      # matches, so the checkout remap comes first. A moved or deleted file
+      # still fails, and every other github.com link is still fetched online.
       - name: Check tracked Markdown links (attempt 1)
         id: lychee_attempt_1
         continue-on-error: true
@@ -91,6 +95,7 @@ jobs:
             --host-concurrency 2
             --host-request-interval 250ms
             --remap 'https://github\.com/anulum/synapse-channel/blob/main/ file://${{ github.workspace }}/'
+            --remap '^https://github\.com/([^/]+)/([^/]+)/blob/(.+)$ https://raw.githubusercontent.com/$1/$2/$3'
             --max-redirects 10
             --max-retries 3
             --retry-wait-time 5
@@ -133,6 +138,7 @@ jobs:
             --host-concurrency 2
             --host-request-interval 250ms
             --remap 'https://github\.com/anulum/synapse-channel/blob/main/ file://${{ github.workspace }}/'
+            --remap '^https://github\.com/([^/]+)/([^/]+)/blob/(.+)$ https://raw.githubusercontent.com/$1/$2/$3'
             --max-redirects 10
             --max-retries 3
             --retry-wait-time 5

@@ -57,14 +57,20 @@ def test_link_check_is_fail_visible_without_accepting_server_errors() -> None:
     # to the old flags fails here. 503 stays outside --accept.
     assert text.count("--host-concurrency 2") == 2
     assert text.count("--host-request-interval 250ms") == 2
-    # The repository's own blob/main links resolve to the checkout in both attempts,
-    # and only those: other github.com URLs are still fetched.
-    remap = (
+    # Blob links are checked at their file in both attempts: the repository's own
+    # blob/main links in the checkout, other repositories' at raw.githubusercontent.com.
+    # lychee applies the first matching remap, so the checkout remap must come first,
+    # and no other remap may exist: every other github.com URL is still fetched.
+    checkout = (
         "--remap 'https://github\\.com/anulum/synapse-channel/blob/main/ "
         "file://${{ github.workspace }}/'"
     )
-    assert text.count(remap) == 2
-    assert text.count("--remap") == 2
+    raw = (
+        "--remap '^https://github\\.com/([^/]+)/([^/]+)/blob/(.+)$ "
+        "https://raw.githubusercontent.com/$1/$2/$3'"
+    )
+    assert re.findall(r"--remap '[^']*'", text) == [checkout, raw, checkout, raw]
+    assert text.count("--remap") == 4
     assert "--max-redirects 10" in text
     assert "--max-retries 3" in text
     assert "--retry-wait-time 5" in text
