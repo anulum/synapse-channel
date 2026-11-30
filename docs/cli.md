@@ -277,9 +277,10 @@ terminating-proxy mode fails because the remote peer pins the proxy certificate
 and hub-side client certificates do not reach the hub.
 `synapse status --watch` refreshes the line every `--interval` seconds (default
 2) as an operator dashboard: each refresh opens its own probe connection so a
-hub restart shows as an honest offline line, a TTY rewrites the line in place
-while piped output appends one line per refresh, and `--json --watch` streams
-one JSON object per line (NDJSON). `--count N` stops after N refreshes;
+hub restart shows as an honest offline line, a colour-capable TTY rewrites
+the line in place, and a pipe, a non-empty `NO_COLOR`, or `TERM=dumb` appends
+one plain line per refresh. `--json --watch` streams one JSON object per
+line (NDJSON). `--count N` stops after N refreshes;
 Ctrl-C is the normal way to stop an unbounded watch and exits `0`. `synapse
 demo` starts an ephemeral local hub and disposable Git repository, connects
 scripted in-process `SynapseAgent` identities labelled `CLAUDE` and `CODEX`,
@@ -690,9 +691,9 @@ hint only: every POST rechecks the bearer and route server-side. Missing/bad
 credentials receive `401`, a known principal without the capability receives
 `403`, and unarmed write routes remain `404`. Every write, operator and setup
 alike, also needs exactly one `Origin` header, this dashboard's own
-(`http://<Host>`), which a browser on the cockpit sends by itself: a missing,
-repeated or other site's `Origin` receives `403` and nothing is relayed. A
-script that writes must send it too. The hub then applies its own ACL and
+(`http://<Host>` or `https://<Host>`), which a browser on the cockpit sends by
+itself: a missing, repeated or other site's `Origin` receives `403` and nothing
+is relayed. A script that writes must send it too. The hub then applies its own ACL and
 durable audit as before. Without an access file, the existing one-token and
 generated-bearer profile applies on loopback too; no anonymous live-data access is implied.
 
@@ -747,8 +748,8 @@ own plan to that plan by its digest:
   sees what cannot be applied.
 
 The route needs exactly one `Origin` header, this dashboard's own
-(`http://<Host>`), besides the bearer and `application/json`. It answers in this
-order:
+(`http://<Host>` or `https://<Host>`), besides the bearer and `application/json`.
+It answers in this order:
 
 | Answer | When | Receipt |
 | --- | --- | --- |
@@ -3006,9 +3007,10 @@ $ synapse cross-repo ~/code --suggest-resolution
 
 Like `status`, the report can stand watch: `--watch` rescans the manifests
 and rejoins the claims every `--interval` seconds (default 2, `--count`
-bounds the refreshes, Ctrl-C stops cleanly). A TTY clears and redraws the
-report in place; piped output appends each report behind a `---` divider,
-and `--json --watch` streams one compact document per refresh (NDJSON).
+bounds the refreshes, Ctrl-C stops cleanly). A colour-capable TTY clears and
+redraws the report in place; a pipe, a non-empty `NO_COLOR`, or `TERM=dumb`
+appends each report behind a `---` divider, and `--json --watch` streams one
+compact document per refresh (NDJSON).
 The exit code reports the last refresh's `--repo` signal. `--dot` does not
 combine with `--watch`.
 

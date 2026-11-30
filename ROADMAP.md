@@ -300,8 +300,8 @@ interfaces, maturity, and release commitments.
   `synapse setup apply` names a directory it refuses, with its mode and one
   safe fix. See the [CLI reference](docs/cli.md).
 - Every dashboard write needs exactly one `Origin`, the dashboard's own
-  (`http://<Host>`); a missing, repeated or foreign `Origin` is answered 403
-  and relays nothing. See [cockpit](docs/cockpit.md).
+  (`http://<Host>` or `https://<Host>`); a missing, repeated or foreign
+  `Origin` is answered 403 and relays nothing. See [cockpit](docs/cockpit.md).
 - A dashboard and Studio projection for live claims, tasks, conflicts, security
   posture, receipts, governed operator actions, and observed peer state. See
   [Studio](docs/studio.md).

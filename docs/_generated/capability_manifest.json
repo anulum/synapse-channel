@@ -5,9 +5,9 @@
     "cli_subcommands": 350,
     "documentation_pages": 103,
     "optional_dependency_groups": 14,
-    "package_modules": 1159,
+    "package_modules": 1160,
     "public_api_exports": 70,
-    "tests": 16378,
+    "tests": 16384,
     "version": "0.99.69",
     "wire_message_types": 137,
     "workflows": 29

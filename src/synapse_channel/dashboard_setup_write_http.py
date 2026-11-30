@@ -12,8 +12,9 @@ write nothing before the caller is known:
 
 1. 404 naming the reason, when this start does not serve setup;
 2. 403 without exactly one ``Origin`` that is this dashboard's own
-   (``http://<Host>``, compared without case), the check every dashboard write
-   shares (:func:`~synapse_channel.dashboard_access_http.is_own_origin`);
+   (``http://<Host>`` or ``https://<Host>``, compared without case), the check
+   every dashboard write shares
+   (:func:`~synapse_channel.dashboard_access_http.is_own_origin`);
 3. 401 without a recognised bearer; 415 without ``application/json``.
 
 Each route then parses its own body. From there every answer is a receipt,

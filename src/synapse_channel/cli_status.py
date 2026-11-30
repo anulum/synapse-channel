@@ -27,6 +27,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Protocol
 
+from synapse_channel.cli_color import terminal_color_allowed
 from synapse_channel.cli_query_transport import AgentFactory
 from synapse_channel.client.agent import SynapseAgent, default_hub_uri
 from synapse_channel.core.clock_skew import format_clock_skew
@@ -327,8 +328,12 @@ class _StatusStream(Protocol):
 
 
 def _watch_rewrites_in_place(stream: _StatusStream, *, as_json: bool) -> bool:
-    """Return whether one refresh replaces the previous line."""
-    return stream.isatty() and not as_json
+    """Return whether one refresh replaces the previous line.
+
+    A colour-capable terminal rewrites in place. A pipe, a non-empty
+    ``NO_COLOR``, and ``TERM=dumb`` each append a plain line instead.
+    """
+    return terminal_color_allowed(stream.isatty()) and not as_json
 
 
 def _watch_frame(status: HubStatus, *, as_json: bool, in_place: bool, plain: bool) -> str:
@@ -363,9 +368,10 @@ async def watch_status(
 
     Each refresh opens its own probe connection (exactly one :func:`query_status`
     call), so a hub restart between refreshes shows up as an honest offline line
-    rather than a stale connection error. On a TTY the line rewrites in place;
-    piped output appends one line per refresh so a consumer can stream it, and
-    ``--json`` emits one JSON object per line (NDJSON) either way. ``count``
+    rather than a stale connection error. On a colour-capable TTY the line
+    rewrites in place; a pipe, a non-empty ``NO_COLOR``, or ``TERM=dumb``
+    appends one line per refresh so a consumer can stream it, and ``--json``
+    emits one JSON object per line (NDJSON) either way. ``count``
     bounds the refreshes (``0`` runs until interrupted). The exit code reports
     the LAST observed state: ``0`` reachable, ``1`` down.
 

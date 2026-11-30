@@ -39,6 +39,7 @@ import time
 from collections.abc import Callable
 from typing import TextIO
 
+from synapse_channel.cli_color import terminal_color_allowed
 from synapse_channel.core.cross_repo_graph import (
     SELF_RELATION,
     VERSION_CONFLICT_EDGE,
@@ -139,9 +140,10 @@ def watch_cross_repo(
 
     Each refresh is one full :func:`run_cross_repo_graph` pass — manifests
     are reread and claims rejoined, so repository edits and hub activity
-    show up on the next tick. On a TTY the screen is cleared and the report
-    redrawn in place; piped output appends each report behind a ``---``
-    divider line so a consumer can split refreshes, and ``--json`` emits one
+    show up on the next tick. On a colour-capable TTY the screen is cleared
+    and the report redrawn in place; a pipe, a non-empty ``NO_COLOR``, or
+    ``TERM=dumb`` appends each report behind a ``---`` divider line so a
+    consumer can split refreshes, and ``--json`` emits one
     compact JSON document per line (NDJSON) either way. ``count`` bounds the
     refreshes (``0`` runs until interrupted).
 
@@ -177,7 +179,7 @@ def watch_cross_repo(
     """
     stream = sys.stdout if out is None else out
     sleep = time.sleep if sleeper is None else sleeper
-    in_place = stream.isatty() and not as_json
+    in_place = terminal_color_allowed(stream.isatty()) and not as_json
     exit_code = 0
     refreshes = 0
     previous_facts: frozenset[str] | None = None

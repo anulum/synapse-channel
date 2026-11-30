@@ -724,8 +724,8 @@ When that boundary is crossed, the proportionate controls are:
   boundary is transport hardening, not a substitute for a token: keep the bind on
   loopback and set a `--dashboard-token` before any deliberate exposure. Every
   write, operator and setup alike, also needs exactly one `Origin` that is the
-  dashboard's own (`http://<Host>`); a missing, repeated or foreign `Origin` is
-  refused with 403 before anything is relayed.
+  dashboard's own (`http://<Host>` or `https://<Host>`); a missing, repeated or
+  foreign `Origin` is refused with 403 before anything is relayed.
 
 The core hub and its state stay on the operator's machine, but two boundaries are
 worth stating plainly:

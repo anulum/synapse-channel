@@ -204,7 +204,11 @@ class _FakeTty:
         return True
 
 
-def test_watch_on_a_tty_clears_and_redraws_in_place(tmp_path: Path) -> None:
+def test_watch_on_a_tty_clears_and_redraws_in_place(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("NO_COLOR", raising=False)
+    monkeypatch.setenv("TERM", "xterm-256color")
     from typing import TextIO, cast
 
     from synapse_channel.cli_cross_repo import watch_cross_repo

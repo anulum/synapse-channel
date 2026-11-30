@@ -150,7 +150,6 @@ def test_a_start_that_does_not_serve_setup_answers_404_naming_the_reason() -> No
         (),
         (ORIGIN, ORIGIN),
         ("http://evil.example",),
-        ("https://127.0.0.1:8765",),
         ("http://127.0.0.1:8766",),
         ("null",),
     ],
@@ -179,10 +178,11 @@ def test_a_write_with_an_empty_host_is_refused_unrecorded(tmp_path: Path) -> Non
     assert _chain(receipts) == ()
 
 
-def test_the_origin_is_compared_without_case(tmp_path: Path) -> None:
+@pytest.mark.parametrize("origin", ["HTTP://127.0.0.1:8765", "HTTPS://127.0.0.1:8765"])
+def test_the_origin_is_compared_without_case(tmp_path: Path, origin: str) -> None:
     receipts = _receipts(tmp_path)
 
-    request = _request(origins=("HTTP://127.0.0.1:8765",))
+    request = _request(origins=(origin,))
     decision = setup_plan_response(request, _bindings(_serving(receipts)))
 
     assert decision.status == 200

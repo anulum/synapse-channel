@@ -169,6 +169,12 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- **Status and cross-repository watches leave ANSI colour off when colour is
+  refused, and a dashboard write accepts its own HTTPS origin.** A
+  colour-capable terminal still redraws in place. A non-empty `NO_COLOR`, or
+  `TERM=dumb`, appends plain text instead. `Origin` matches `http://<Host>`
+  or `https://<Host>`, ignoring case.
+
 - **Timing budgets start when the event starts.** A setup canary receipt and a
   hub replay history wait use their full timeout after the hub has admitted the
   connection, instead of whatever remains after the connection itself. A wake

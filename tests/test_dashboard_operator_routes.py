@@ -487,7 +487,6 @@ def _post_with_origins(
     [
         pytest.param((), id="missing"),
         pytest.param(("http://evil.example",), id="foreign"),
-        pytest.param(("https://{authority}",), id="other-scheme"),
         pytest.param(("http://{authority}", "http://{authority}"), id="repeated"),
     ],
 )
@@ -513,14 +512,17 @@ def test_every_write_without_its_own_origin_is_refused_before_it_relays(
     assert relayed == []
 
 
+@pytest.mark.parametrize("scheme", ["http", "https"])
 def test_a_write_with_its_own_origin_passes_the_origin_check(
     monkeypatch: pytest.MonkeyPatch,
+    scheme: str,
 ) -> None:
     outcome = RelayOutcome(DELIVERED, "delivered")
     monkeypatch.setattr(operator_writes_module, "OperatorRelay", _stub_relay_class(outcome))
     server = _operator_server()
     try:
-        status, body = _post_with_origins(server, "/message", (own_origin(server.url("/")),))
+        authority = server.url("/").split("/")[2]
+        status, body = _post_with_origins(server, "/message", (f"{scheme}://{authority}",))
     finally:
         server.close()
 

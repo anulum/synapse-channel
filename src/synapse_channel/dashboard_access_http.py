@@ -59,9 +59,9 @@ def is_own_origin(host: str, origins: Sequence[str]) -> bool:
     """Return whether a write carries exactly one ``Origin``, this dashboard's own.
 
     Every dashboard write, operator and setup alike, is refused without it. The
-    own origin is ``http://`` and the request's single ``Host``, which the host
-    guard has already admitted; the comparison ignores case. A missing, foreign
-    or repeated ``Origin`` is not this dashboard's own.
+    own origin is ``http://`` or ``https://`` and the request's single ``Host``,
+    which the host guard has already admitted; the comparison ignores case. A
+    missing, foreign or repeated ``Origin`` is not this dashboard's own.
 
     Parameters
     ----------
@@ -73,9 +73,14 @@ def is_own_origin(host: str, origins: Sequence[str]) -> bool:
     Returns
     -------
     bool
-        ``True`` only for exactly one ``Origin`` equal to ``http://<Host>``.
+        ``True`` only for exactly one ``Origin`` equal to ``http://<Host>`` or
+        ``https://<Host>``.
     """
-    return bool(host) and len(origins) == 1 and origins[0].lower() == f"http://{host}".lower()
+    if not host or len(origins) != 1:
+        return False
+    origin = origins[0].lower()
+    authority = host.lower()
+    return origin == f"http://{authority}" or origin == f"https://{authority}"
 
 
 def read_decision(

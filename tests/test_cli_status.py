@@ -512,7 +512,11 @@ def test_watch_json_emits_ndjson() -> None:
     assert all(json.loads(line)["reachable"] is False for line in lines)
 
 
-def test_watch_tty_rewrites_in_place_and_restores_the_newline() -> None:
+def test_watch_tty_rewrites_in_place_and_restores_the_newline(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("NO_COLOR", raising=False)
+    monkeypatch.setenv("TERM", "xterm-256color")
     out = _FakeTty(tty=True)
     asyncio.run(
         cli_status.watch_status(
