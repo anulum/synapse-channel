@@ -20,6 +20,13 @@ execution evidence when carrying a release claim forward.
 
 ### Added
 
+- **Homogeneous approval batches.** A batch of open reversible approvals is
+  journalled per item, or not at all. The items must share one intent
+  template, one scope, one tenant and one policy generation, and the
+  decision must carry a signature over their ordered digests. Each
+  approval names the batch. The review dwell is measured once for the
+  batch, from its latest request.
+
 - **Dashboard scope stop.** `POST /operation/stop` relays one scope stop
   through the same hub request the socket journals. The route requires the
   dashboard capability `operation_stop`, not `task_update`. The hub's
