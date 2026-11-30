@@ -20,6 +20,12 @@ execution evidence when carrying a release claim forward.
 
 ### Added
 
+- **Hub table classification.** Every table the hub database opens, including
+  the sequence counter and the receipt outbox when that family is enrolled, has
+  a pinned durability class. A table with no class fails conformance. The
+  attachment ledger, the receipt log, the replay index, the spend ledger, the
+  app-task store and the migration bookkeeping tables keep their own pins.
+
 - **Health-gated systemd watchdog vouching, metrics, and restart reason
   journalling (`core/systemd_notify.py`, `core/hub_server.py`,
   `core/metrics.py`, `deploy/synapse-hub.service`,
@@ -134,6 +140,11 @@ execution evidence when carrying a release claim forward.
   candidate is admitted, and the public baseline is unchanged until an authenticated scan can replace it.
 
 ### Fixed
+
+- **Hub table conformance errors join the package error taxonomy
+  (`core/hub_store_classification.py`).** An unclassified live table and a
+  missing pinned table still raise the same messages, and they remain
+  `ValueError`s. Each now also carries its own taxonomy code.
 
 - **A fast approval flag also marks decisions clustered by one author
   (`core/approval_load_flags.py`).** A decision sooner than

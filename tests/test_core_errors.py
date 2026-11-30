@@ -103,9 +103,19 @@ FROZEN_ERROR_CODES: dict[str, tuple[str, str, type[BaseException]]] = {
         "message_auth_key_set_invalid",
         ValueError,
     ),
+    "MissingClassifiedTableError": (
+        "synapse_channel.core.hub_store_classification",
+        "missing_classified_table",
+        ValueError,
+    ),
     "FrameCanonicalError": (
         "synapse_channel.core.frame_canonical",
         "frame_canonical_invalid",
+        ValueError,
+    ),
+    "UnclassifiedTableError": (
+        "synapse_channel.core.hub_store_classification",
+        "unclassified_table",
         ValueError,
     ),
     "UnsupportedProtectedWriteHistoryError": (

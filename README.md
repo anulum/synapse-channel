@@ -183,6 +183,11 @@ Synapse's daily promise is three explicit loops:
   for the live hub event store (plus whole-file AES-GCM envelopes for relay
   logs, A2A state, cursors, and archives). See
   [SQLCipher live event store](#sqlcipher-live-event-store-at-rest) below.
+- **Classify every hub table.** The hub database, the sequence counter, and the
+  receipt outbox when that family is enrolled each have a pinned durability
+  class, as do the attachment ledger, the receipt log, the replay index, the
+  spend ledger, the app-task store and the migration bookkeeping tables. A
+  table with no class fails conformance.
 
 ## What it does, surface by surface
 
@@ -1948,11 +1953,11 @@ an installed protected runtime or revocation fencing.
 |---|---:|
 | Package version | 0.99.69 |
 | Public API exports | 70 |
-| Package modules | 1150 |
-| Classes | 1705 |
+| Package modules | 1151 |
+| Classes | 1707 |
 | Wire message types | 137 |
 | CLI subcommands | 344 |
-| Test functions | 16337 |
+| Test functions | 16343 |
 | Benchmark harnesses | 17 |
 | Documentation pages | 103 |
 | GitHub Actions workflows | 29 |
