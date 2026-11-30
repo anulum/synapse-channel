@@ -32,6 +32,14 @@ execution evidence when carrying a release claim forward.
   GitHub token, so host and MCP repository inspection stopped early. Its 737 queued items stay queued, no
   candidate is admitted, and the public baseline is unchanged until an authenticated scan can replace it.
 
+### Fixed
+
+- **A chat no longer chooses the task that `synapse debug --fork-at` rewinds (`core/replay.py`).** Without
+  `--task`, the command took the task from whatever event sat at the fork sequence, including a chat frame whose
+  sender added a `task_id` field, because the hub journals a chat's top-level fields as they arrive. The task is
+  now taken only from a claim snapshot or release at that sequence; for any other event the command asks for
+  `--task` and exits 2. Forks named with `--task` are unchanged.
+
 ## [0.99.69] - 2026-11-29
 
 Core 0.99.69 closes the remaining P0 and P1 defects of the deep audits and adds contracts the group's projects build

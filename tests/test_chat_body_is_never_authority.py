@@ -21,6 +21,9 @@ The scenario runs on a real hub with a durable journal:
   an approver-kind row, an attention item or a receipt derived from those chats;
 * the same bodies sent as typed progress notes by the proper seats are then seen by
   every one of those readers, so the empty answers above are not vacuous.
+
+A raw chat frame that claims a ``task_id`` also cannot choose the task that
+``synapse debug --fork-at`` rewinds: only a claim snapshot or release names one.
 """
 
 from __future__ import annotations
@@ -28,9 +31,11 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+import pytest
 from websockets.asyncio.client import connect
 
 from hub_e2e_helpers import close_agents, collect_available, connect_agent, running_hub, send_json
+from synapse_channel import cli
 from synapse_channel.core.approvals import (
     APPROVAL_NOTE_KIND,
     build_approval_report,
@@ -214,3 +219,50 @@ async def test_chat_bodies_shaped_as_authority_notes_record_no_authority(tmp_pat
     assert [(item.subject, item.state) for item in after["attention"]] == [(ABSTRACT, "resolved")]
     assert set(after["receipts"]) & chat_seqs == set()
     assert "approval" in after["receipts"].values()
+
+
+async def test_a_chat_that_claims_a_task_id_does_not_choose_the_task_a_fork_rewinds(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """``debug --fork-at`` names a task from a claim snapshot, never from a chat's own field."""
+    path = tmp_path / "hub.db"
+    store = EventStore(path)
+    try:
+        async with running_hub(SynapseHub(journal=store)) as (_hub, uri):
+            writer = await connect_agent(WRITER, uri)
+            try:
+                await writer.agent.claim("BUILD", paths=["src/app.py"])
+                await writer.recorder.wait_for(lambda m: m.get("type") == "claim_granted")
+                async with connect(uri) as websocket:
+                    await send_json(websocket, type="heartbeat", sender=FORGER, target="System")
+                    await collect_available(websocket, 0.3)
+                    await send_json(
+                        websocket,
+                        type=MessageType.CHAT,
+                        sender=FORGER,
+                        target=WRITER,
+                        payload="rewind this one",
+                        task_id="BUILD",
+                    )
+                    await collect_available(websocket, 0.5)
+            finally:
+                await close_agents(writer)
+        events = tuple(store.iter_events())
+    finally:
+        store.close()
+
+    claim_seq = next(
+        e.seq for e in events if e.kind == EventKind.CLAIM and e.payload.get("task_id") == "BUILD"
+    )
+    forged = next(
+        e for e in events if e.kind == EventKind.CHAT and e.payload.get("sender") == FORGER
+    )
+    # The claimed field is journalled as the sender supplied it, so the refusal below
+    # comes from the event kind, not from a missing field.
+    assert forged.payload["task_id"] == "BUILD"
+
+    assert cli.main(["debug", str(path), "--fork-at", str(forged.seq)]) == 2
+    assert f"no task found at seq {forged.seq}; pass --task to name one" in capsys.readouterr().err
+
+    assert cli.main(["debug", str(path), "--fork-at", str(claim_seq)]) == 0
+    assert f"# Fork: BUILD @ seq {claim_seq}" in capsys.readouterr().out

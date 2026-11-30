@@ -291,10 +291,13 @@ def build_fork_plan(
 
 
 def infer_task_at_seq(events: Sequence[StoredEvent], seq: int) -> str | None:
-    """Return the task id carried by the event at ``seq``, if any.
+    """Return the task id of the claim snapshot or release recorded at ``seq``.
 
     Lets ``--fork-at`` stand alone: the task is taken from the snapshot or
-    release sitting at that sequence.
+    release sitting at that sequence. Any other event at that sequence names
+    no task, even when its payload carries a ``task_id``: the hub journals a
+    chat frame's top-level fields as the sender supplied them, so a chat could
+    otherwise choose which task a fork rewinds.
 
     Parameters
     ----------
@@ -306,11 +309,14 @@ def infer_task_at_seq(events: Sequence[StoredEvent], seq: int) -> str | None:
     Returns
     -------
     str or None
-        The task id at that sequence, or ``None`` when no event sits there or it
-        carries no task id.
+        The task id of that snapshot or release, or ``None`` when no event sits
+        at that sequence, the event there is of another kind, or it carries no
+        task id.
     """
     for event in events:
         if event.seq == seq:
+            if event.kind not in SNAPSHOT_KINDS and event.kind != EventKind.RELEASE:
+                return None
             task = _event_task_id(event)
             return task or None
     return None

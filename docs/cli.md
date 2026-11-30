@@ -2473,8 +2473,10 @@ a sequence point. It folds the durable log back into the exact claim state the
 task held as of that sequence — owner, status, declared paths, and the saved
 resume checkpoint — then prints the resume manifest an agent would pick up if the
 task were rewound there, alongside the events that really happened after the fork
-point. The task is inferred from the snapshot at the sequence, or named with
-`--task`; `--set FIELD=VALUE` overrides a resume field (`owner`, `note`,
+point. The task is inferred from the claim snapshot or release recorded at that
+sequence, or named with `--task`. Any other event there names no task, even a chat
+whose frame carries a `task_id`, so the command then asks for `--task` and exits
+`2`. `--set FIELD=VALUE` overrides a resume field (`owner`, `note`,
 `status`, `data_ref`, `worktree`, `checkpoint`) on the manifest only. It is a
 read-only what-if: the hub runs no task, so nothing is executed or changed. Exit
 status is `0` when the task held a live claim at the fork point, `1` when it did

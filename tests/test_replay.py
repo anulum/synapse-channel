@@ -170,6 +170,19 @@ def test_infer_task_at_seq_missing_or_taskless_is_none() -> None:
     assert infer_task_at_seq(taskless, 7) is None
 
 
+def test_infer_task_at_seq_ignores_a_task_id_that_a_chat_claims() -> None:
+    """A chat's own ``task_id`` field names no task; snapshots and releases still do."""
+    events = (
+        *_events(),
+        StoredEvent(seq=6, ts=15.0, kind=EventKind.CHAT, payload={"from": "x", "task_id": "T1"}),
+        StoredEvent(seq=7, ts=16.0, kind=EventKind.LEDGER_PROGRESS, payload={"task_id": "T1"}),
+    )
+    assert infer_task_at_seq(events, 6) is None
+    assert infer_task_at_seq(events, 7) is None
+    assert infer_task_at_seq(events, 3) == "T1"
+    assert infer_task_at_seq(events, 5) == "T1"
+
+
 def test_fork_plan_to_json_held_round_trips_fields() -> None:
     payload = fork_plan_to_json(
         build_fork_plan("T1", _events(), fork_seq=4, overrides={"note": "n"})
