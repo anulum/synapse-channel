@@ -397,6 +397,10 @@ EVENT_WORDS: Mapping[str, Describer] = {
             + (f" {_text(p, 'peer_cell')}" if _text(p, "peer_cell") else "")
         )
     ),
+    EventKind.CLAIM_STALLED: _fixed(lambda p: f"claim stalled {_text(p, 'task_id')}".rstrip()),
+    EventKind.CLAIM_PROGRESS_RESUMED: _fixed(
+        lambda p: f"claim progress resumed {_text(p, 'task_id')}".rstrip()
+    ),
     **{
         kind: _receipt(kind)
         for kind in (

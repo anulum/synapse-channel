@@ -164,6 +164,8 @@ class EventKind:
     HUB_RESTARTED = "hub_restarted"
     WITNESS_UNREACHABLE = "witness_unreachable"
     CELL_FEDERATION_REFUSED = "cell_federation_refused"
+    CLAIM_STALLED = "claim_stalled"
+    CLAIM_PROGRESS_RESUMED = "claim_progress_resumed"
     CORRUPT = CORRUPT_EVENT_KIND
 
 

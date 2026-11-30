@@ -199,6 +199,11 @@ Synapse's daily promise is three explicit loops:
   verify` accepts that manifest and rejects a tampered one. `synapse hub
   --witness` refuses startup when a reachable receipt is strictly newer than
   the local head, and allows startup when the witness cannot be reached.
+- **Judge execution progress apart from transport liveness.** `synapse progress beat`
+  records a step that must increase during one hub lifetime. `synapse progress sweep`
+  journals a stall. The default action is notify, which leaves the claim held.
+  `release` is accepted after the startup grace, and a stall measured across a
+  restart does not release the claim.
 
 ## What it does, surface by surface
 
@@ -1964,11 +1969,11 @@ an installed protected runtime or revocation fencing.
 |---|---:|
 | Package version | 0.99.69 |
 | Public API exports | 70 |
-| Package modules | 1157 |
-| Classes | 1712 |
+| Package modules | 1159 |
+| Classes | 1714 |
 | Wire message types | 137 |
-| CLI subcommands | 347 |
-| Test functions | 16363 |
+| CLI subcommands | 350 |
+| Test functions | 16374 |
 | Benchmark harnesses | 17 |
 | Documentation pages | 103 |
 | GitHub Actions workflows | 29 |

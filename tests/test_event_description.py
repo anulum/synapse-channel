@@ -33,7 +33,7 @@ def _kinds() -> set[str]:
 
 def test_every_journal_kind_has_words_and_nothing_else_does() -> None:
     assert set(EVENT_WORDS) == _kinds()
-    assert len(EVENT_WORDS) == 89
+    assert len(EVENT_WORDS) == 91
 
 
 def _written(tmp_path: Path) -> list[tuple[str, EventWords | None]]:
@@ -134,6 +134,8 @@ def test_a_payload_missing_its_fields_reads_without_inventing_them() -> None:
     assert describe["feed_bind"] == EventWords("", "feed bound")
     assert describe["compaction_floor"] == EventWords("", "compacted")
     assert describe["identity_pin_reclaim"] is not None
+    assert describe["claim_stalled"] == EventWords("", "claim stalled")
+    assert describe["claim_progress_resumed"] == EventWords("", "claim progress resumed")
 
 
 def test_long_text_is_cut_and_counts_and_hubs_are_named_when_present() -> None:
@@ -168,6 +170,12 @@ def test_long_text_is_cut_and_counts_and_hubs_are_named_when_present() -> None:
     assert finding == EventWords("P/r", "s")
     assert describe_event("ledger_progress", {"author": "P/a", "text": "t"}) == EventWords(
         "P/a", "t"
+    )
+    assert describe_event("claim_stalled", {"task_id": "task-a"}) == EventWords(
+        "", "claim stalled task-a"
+    )
+    assert describe_event("claim_progress_resumed", {"task_id": "task-a", "step": 2}) == EventWords(
+        "", "claim progress resumed task-a"
     )
 
 

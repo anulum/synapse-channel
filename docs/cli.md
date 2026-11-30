@@ -19,6 +19,7 @@ everything, since they need the whole command table.
 | --- | --- |
 | `synapse compliance export\|retention\|report DB` | Read one existing snapshot, commit payload-free metadata and observe calendar retention; see [record observations](compliance.md). |
 | `synapse hub` | Run the coordination hub. Exits 2 when startup is refused, and 78 when `--db` names an event log that needs a newer store format than this release reads; the log is left unchanged and the hub unit does not restart on 78 (see [Store format and the way back](deployment.md#store-format-and-the-way-back)). |
+| `synapse progress beat\|sweep` | Record one strictly increasing execution step, or judge whether that claim has stalled. The default stall action is notify. See [Execution progress](#execution-progress). |
 | `synapse commands` | List every subcommand by stability tier, or inspect a measured profile with `--profile first-use|core|adapters|governance|labs|all` and optional `--json`. |
 | `synapse setup` | Emit the `local-single-user` setup specification; inspect, plan, authorize, and apply allow-listed Linux/systemd-user effects; then authorize and prove directed waiter consumption plus durable hub restart replay. |
 | `synapse completions` | Print a static tab-completion script for bash, zsh, or fish, generated from the installed CLI. |
@@ -1942,6 +1943,27 @@ not match the files. A witness directory passed to `synapse hub --witness DIR`
 is separate: a reachable receipt that is strictly newer than the local head
 refuses startup, and an unreachable witness allows startup after journaling
 `witness_unreachable` and raising an attention item.
+
+## Execution progress
+
+`synapse progress beat` records one step for a claim. During one hub lifetime
+the step must strictly increase. The first beat after the lifetime starts may
+use any integer, including one lower than a step from an earlier lifetime.
+Beats are not written to the event journal. They are kept in an owner-only
+sidecar beside the database, `<db>.execution-progress.json`.
+
+`synapse progress sweep` judges one claim. Omit `--ttl` and the claim is never
+judged. When the last beat is older than `--ttl`, the sweep journals
+`claim_stalled` once. A later sweep while the stall continues prints `still`
+and does not write a second row. Omit `--on-stall` and the action is notify,
+which leaves the claim held. `--on-stall release` releases the claim only
+after the 30-second startup grace, and only when the stall was measured in
+this lifetime. A beat after the stall journals `claim_progress_resumed`.
+
+```bash
+synapse progress beat --db ./synapse.db --task task-a --step 1 --now 10
+synapse progress sweep --db ./synapse.db --task task-a --now 50 --ttl 30 --owner agent-a
+```
 
 ## Hub options
 

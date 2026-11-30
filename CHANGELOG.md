@@ -20,6 +20,15 @@ execution evidence when carrying a release claim forward.
 
 ### Added
 
+- **Execution progress.** `synapse progress beat` accepts a step that must
+  increase during one hub lifetime. The first beat after a restart re-seeds
+  the step. `synapse progress sweep` journals `claim_stalled` when progress
+  stops. The stall action defaults to notify and leaves the claim held.
+  `release` is accepted after the 30-second startup grace, and a stall that
+  began before this lifetime does not release the claim. A beat that ends
+  the stall journals `claim_progress_resumed`. The beats themselves stay
+  outside the event journal.
+
 - **Sovereign hub cells.** A journal created with `synapse hub --cell ID` records
   that cell once in `store_format`. The cell is read from that record at format
   floor 2 and is never parsed back out of a service string. An assigned cell
@@ -159,6 +168,11 @@ execution evidence when carrying a release claim forward.
   candidate is admitted, and the public baseline is unchanged until an authenticated scan can replace it.
 
 ### Fixed
+
+- **A stalled claim and a resumed beat use named journal kinds.**
+  The stored values stay `claim_stalled` and `claim_progress_resumed`.
+  Writers name `EventKind.CLAIM_STALLED` and
+  `EventKind.CLAIM_PROGRESS_RESUMED` instead of a bare string.
 
 - **A cell refusal joins the package error taxonomy and the journal kinds.**
   `CellIdentityError` remains a `ValueError` and now carries the code

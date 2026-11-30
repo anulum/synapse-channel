@@ -72,6 +72,7 @@ CLI_TAXONOMY: dict[str, str] = {
     "team": STABLE,
     "init": STABLE,
     "new": STABLE,
+    "progress": STABLE,
     "demo": STABLE,
     "quickstart-coding": STABLE,
     "fleet-init": STABLE,

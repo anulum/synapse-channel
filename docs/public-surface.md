@@ -69,7 +69,7 @@ does not turn the current software HMAC statement gate into a TPM quote verifier
 
 Core coordination commands under the versioned API and wire compatibility contract.
 
-`arm`  `board`  `channel`  `commands`  `completions`  `demo`  `fleet-init`  `hub`  `init`  `listen`  `lock`  `new`  `quickstart-coding`  `send`  `status`  `task`  `team`  `wait`  `who`
+`arm`  `board`  `channel`  `commands`  `completions`  `demo`  `fleet-init`  `hub`  `init`  `listen`  `lock`  `new`  `progress`  `quickstart-coding`  `send`  `status`  `task`  `team`  `wait`  `who`
 
 ### Adapters — `adapter`
 
