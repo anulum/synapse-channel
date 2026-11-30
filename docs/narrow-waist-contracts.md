@@ -50,10 +50,18 @@ Implemented in `synapse_channel.core.waist_compatibility`:
 ## Adapter Rule
 
 External protocol versions (MCP, A2A, AG-UI, A2UI, SPIFFE, RFC 8693,
-OpenLineage, CloudEvents, FOCUS) stay in top-chamber adapters and are never
-pinned inside a waist schema's `const`, `enum`, `pattern`, or `default`
-keywords. An opaque `adapter_ref` provenance string remains allowed. Run the
-schema check with:
+OpenLineage, CloudEvents, FOCUS), `gen_ai.` names, WIMSE, Cedar, and the
+protocol revision dates `2024-11-05`, `2025-03-26`, `2025-06-18`, `2025-11-25`
+and `2026-07-28` stay in top-chamber adapters and are never pinned inside a
+waist schema's `const`, `enum`, `pattern`, or `default` keywords. A generic
+ISO date is not a revision, and a JSON Schema `format` of `date` is not a pin.
+An opaque `adapter_ref` provenance string remains allowed.
+
+An adapter manifest (`adapter.toml`) names the adapter and the external
+protocol, and records an ISO-8601 `verified_at`, an `https://`
+`verification_source`, and a lowercase 64-hex `verification_digest` (an
+optional `sha256:` prefix is accepted). The checker reads that file with the
+standard-library TOML parser. Run the schema check with:
 
 ```bash
 python tools/check_waist_adapter_rule.py

@@ -12,16 +12,25 @@ narrow-waist schema. This checker scans every ``*.schema.json`` document under
 ``docs/contracts/waist`` (or ``--schemas-dir``) and refuses any ``const``,
 ``enum``, ``pattern``, or ``default`` keyword that embeds an external protocol
 version (MCP, A2A, AG-UI, A2UI, SPIFFE, RFC 8693, OpenLineage, CloudEvents,
-or FOCUS). Opaque ``adapter_ref`` fields remain permitted provided they do not
-pin an external protocol version via those schema constraints.
+or FOCUS), a ``gen_ai.`` name, WIMSE, Cedar, or a protocol revision date.
+A generic ISO date is not a revision, and a JSON Schema ``format`` of ``date``
+is not inspected. Opaque ``adapter_ref`` fields remain permitted provided they
+do not pin an external protocol version via those schema constraints.
+
+``--manifest`` reads an adapter ``adapter.toml`` with the standard-library
+TOML parser. The manifest must name the protocol, carry an ISO-8601
+``verified_at``, an ``https://`` ``verification_source``, and a lowercase
+64-hex ``verification_digest``.
 """
 
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import json
 import re
 import sys
+import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -80,10 +89,38 @@ _EXTERNAL_PROTOCOL_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
         re.compile(r"\bfocus\b.*(?:v?\d+\\?\.\d+|20\d{2}-\d{2}-\d{2})", re.IGNORECASE),
     ),
     (
+        "gen_ai",
+        re.compile(r"gen_ai\.", re.IGNORECASE),
+    ),
+    (
+        "WIMSE",
+        re.compile(r"\bwimse\b", re.IGNORECASE),
+    ),
+    (
+        "Cedar",
+        re.compile(r"\bcedar\b", re.IGNORECASE),
+    ),
+    (
         "external protocol date version",
-        re.compile(r"(?:^|[^0-9])20[2-9]\d-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])(?:$|[^0-9])"),
+        re.compile(
+            r"(?:^|[^0-9])(?:"
+            r"2024-11-05|2025-03-26|2025-06-18|2025-11-25|2026-07-28"
+            r")(?:$|[^0-9])"
+        ),
     ),
 )
+
+_IDENTITY_FIELDS = ("name", "external_protocol", "external_version")
+"""Manifest fields that name the adapter and the external protocol."""
+
+_VERIFICATION_FIELDS = ("verified_at", "verification_source", "verification_digest")
+"""Manifest fields that record when and from where the specification was checked."""
+
+_DIGEST_RE = re.compile(r"(?:sha256:)?[0-9a-f]{64}\Z")
+"""Lowercase SHA-256 digest, with an optional ``sha256:`` prefix."""
+
+_ISO_DATE_TEXT = re.compile(r"\d{4}-\d{2}-\d{2}\Z")
+"""Calendar date written as ``YYYY-MM-DD``."""
 
 
 @dataclass(frozen=True)
@@ -214,6 +251,107 @@ def check_waist_schemas(
     return violations
 
 
+def _is_https(value: str) -> bool:
+    """Return whether ``value`` is an ``https://`` URL with a host."""
+    return value.startswith("https://") and len(value) > len("https://")
+
+
+def _is_iso_date(value: object) -> bool:
+    """Return whether ``value`` is a calendar date, not a time of day."""
+    if isinstance(value, dt.datetime):
+        return False
+    if isinstance(value, dt.date):
+        return True
+    if not isinstance(value, str) or _ISO_DATE_TEXT.fullmatch(value) is None:
+        return False
+    try:
+        dt.date.fromisoformat(value)
+    except ValueError:
+        return False
+    return True
+
+
+def _plain_name(value: object) -> bool:
+    """Return whether ``value`` is a non-empty string without control characters."""
+    if not isinstance(value, str) or not value.strip():
+        return False
+    return all(ord(character) >= 32 for character in value)
+
+
+def _identity_problem(document: dict[str, object]) -> str | None:
+    """Return why the adapter's name and protocol fields are unusable."""
+    missing = [name for name in _IDENTITY_FIELDS if name not in document]
+    if missing:
+        return "adapter manifest is missing " + ", ".join(missing)
+    for name in _IDENTITY_FIELDS:
+        if not _plain_name(document[name]):
+            return f"{name} must be a non-empty string"
+    return None
+
+
+def _field_problem(name: str, value: object) -> str | None:
+    """Return why one present verification field is not acceptable."""
+    if name == "verified_at" and not _is_iso_date(value):
+        return "verified_at must be an ISO-8601 date"
+    if name == "verification_source":
+        if not isinstance(value, str) or not _is_https(value):
+            return "verification_source must be an https URL"
+    elif name == "verification_digest":
+        if not isinstance(value, str) or _DIGEST_RE.fullmatch(value) is None:
+            return "verification_digest must be 64 lowercase hex characters"
+    return None
+
+
+def _verification_problem(document: dict[str, object]) -> str | None:
+    """Return why the manifest's verification record is missing or unusable."""
+    missing = [name for name in _VERIFICATION_FIELDS if name not in document]
+    if missing:
+        return "adapter manifest is missing " + ", ".join(missing)
+    for name in _VERIFICATION_FIELDS:
+        problem = _field_problem(name, document[name])
+        if problem is not None:
+            return problem
+    return None
+
+
+def adapter_manifest_violations(path: Path, document: object) -> list[AdapterRuleViolation]:
+    """Validate one parsed adapter manifest."""
+    if not isinstance(document, dict):
+        return [AdapterRuleViolation(path, "/", "adapter manifest must be a table")]
+    violations: list[AdapterRuleViolation] = []
+    identity = _identity_problem(document)
+    if identity is not None:
+        violations.append(AdapterRuleViolation(path, "/", identity))
+    verification = _verification_problem(document)
+    if verification is not None:
+        violations.append(AdapterRuleViolation(path, "/", verification))
+    return violations
+
+
+def load_adapter_manifest(path: Path) -> list[AdapterRuleViolation]:
+    """Read ``path`` as TOML and validate the adapter manifest."""
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        return [AdapterRuleViolation(path, "/", f"cannot read adapter manifest: {exc}")]
+    try:
+        document = tomllib.loads(text)
+    except tomllib.TOMLDecodeError as exc:
+        return [AdapterRuleViolation(path, "/", f"cannot parse TOML: {exc}")]
+    return adapter_manifest_violations(path, document)
+
+
+def _finish(violations: list[AdapterRuleViolation]) -> int:
+    """Print ``violations`` and return 0 when the list is empty."""
+    for violation in violations:
+        print(violation.render(), file=sys.stderr)
+    if violations:
+        print(f"waist adapter rule: FAIL ({len(violations)} violation(s))", file=sys.stderr)
+        return 1
+    print("waist adapter rule: PASS")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     """Run the narrow-waist adapter-rule check and return 0 on pass or 1 on violation."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -222,15 +360,12 @@ def main(argv: list[str] | None = None) -> int:
         type=Path,
         default=Path(__file__).resolve().parents[1] / "docs" / "contracts" / "waist",
     )
+    parser.add_argument("--manifest", type=Path, action="append", default=[])
     arguments = parser.parse_args(argv)
     violations = check_waist_schemas(arguments.schemas_dir)
-    for violation in violations:
-        print(violation.render(), file=sys.stderr)
-    if violations:
-        print(f"waist adapter rule: FAIL ({len(violations)} violation(s))", file=sys.stderr)
-        return 1
-    print("waist adapter rule: PASS")
-    return 0
+    for manifest in arguments.manifest:
+        violations.extend(load_adapter_manifest(manifest))
+    return _finish(violations)
 
 
 if __name__ == "__main__":

@@ -20,6 +20,12 @@ execution evidence when carrying a release claim forward.
 
 ### Added
 
+- **Adapter manifests.** An adapter manifest names its protocol and is refused
+  without an ISO-8601 verification date, an https verification source, and a
+  lowercase 64-hex digest. The waist scanner also refuses `gen_ai.` names,
+  WIMSE, Cedar, and the known protocol revision dates. A generic ISO date and
+  a schema date format stay allowed.
+
 - **Homogeneous approval batches.** A batch of open reversible approvals is
   journalled per item, or not at all. The items must share one intent
   template, one scope, one tenant and one policy generation, and the
