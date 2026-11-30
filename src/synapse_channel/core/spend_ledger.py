@@ -47,7 +47,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from decimal import DecimalException, localcontext
 from pathlib import Path
-from typing import Any, Final, ParamSpec, TypeVar, cast
+from typing import TYPE_CHECKING, Any, Final, ParamSpec, TypeVar, cast
 
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.secure_path import (
@@ -85,12 +85,19 @@ from synapse_channel.core.spend_pool import (
     validate_config,
     validate_request,
 )
+from synapse_channel.core.spend_seal_release import (
+    find_journal_seal_document,
+    parse_seal_release_request,
+)
 from synapse_channel.core.store_migration import (
     DeclaredMigration,
     MigrationRefused,
     apply_declared_migration,
     create_layout,
 )
+
+if TYPE_CHECKING:
+    from synapse_channel.core.persistence import EventStore
 
 SCHEMA_VERSION: Final = 2
 """SQLite schema version written by this implementation; version 1 is migrated."""
@@ -657,7 +664,7 @@ class SpendLedger:
         reservation_id = "rsv-" + hashlib.sha256(scope.encode()).hexdigest()[:32]
         expires_at = min(now + timedelta(seconds=request.wall_seconds), config.window_ends_at)
         exposure = config.exposure(request.upper_bound)
-        body = {
+        body: dict[str, Any] = {
             "reservation_id": reservation_id,
             "caller": caller,
             "seat": request.seat,
@@ -672,6 +679,8 @@ class SpendLedger:
             "expires_at": expires_at.isoformat(),
             "window": config.window_id,
         }
+        if request.attempt_id:
+            body["attempt_id"] = request.attempt_id
         sequence = self._stage_append(session, request.pool_id, "grant", body, now)
         return {
             "admitted": True,
@@ -848,7 +857,12 @@ class SpendLedger:
         if reservation is None or reservation.caller != caller:
             return {"found": False}
         if reservation.closed:
-            status = "reconciled" if reservation.closed_by == "reconciliation" else "settled"
+            if reservation.closed_by == "reconciliation":
+                status = "reconciled"
+            elif reservation.closed_by == "released_no_effect":
+                status = "released_no_effect"
+            else:
+                status = "settled"
         elif reservation.epoch in state.revoked_epochs:
             status = "revoked"
         elif now >= reservation.expires_at:
@@ -874,10 +888,80 @@ class SpendLedger:
                 "project": reservation.project,
                 "task": reservation.task,
                 "operation": reservation.operation,
+                "attempt_id": reservation.attempt_id,
                 "expires_at": reservation.expires_at.isoformat(),
                 "overrun_open": reservation.overrun_open,
             },
         }
+
+    @_exact
+    def release_by_seal(self, document: object, *, now: datetime) -> dict[str, object]:
+        """Release an unclosed attempt-bound reservation via a verified operation seal."""
+        _require_aware(now)
+        try:
+            req = parse_seal_release_request(document)
+        except ValueError as exc:
+            raise SpendLedgerError(str(exc)) from exc
+        with self._transaction() as session:
+            reservation = self._session_pool(session, req.pool_id).reservations.get(
+                req.reservation_id
+            )
+            if reservation is None:
+                raise SpendLedgerError("no such reservation")
+            if not reservation.attempt_id:
+                raise SpendLedgerError("reservation is not bound to an attempt")
+            if req.seal.attempt_id != reservation.attempt_id:
+                raise SpendLedgerError("seal does not match the reservation's attempt_id")
+            if reservation.closed:
+                if (
+                    reservation.closed_by == "released_no_effect"
+                    and reservation.released_seal_object == req.seal.marker_object
+                ):
+                    return {
+                        "released": True,
+                        "reservation_id": req.reservation_id,
+                        "attempt_id": req.seal.attempt_id,
+                        "idempotent": True,
+                    }
+                raise SpendLedgerError("the reservation is already closed")
+            self._stage_append(session, req.pool_id, "release_no_effect", req.event_body(), now)
+        return {
+            "released": True,
+            "reservation_id": req.reservation_id,
+            "attempt_id": req.seal.attempt_id,
+            "idempotent": False,
+        }
+
+    @_exact
+    def release_by_journal_seal(
+        self,
+        pool_id: str,
+        reservation_id: str,
+        *,
+        journal: EventStore,
+        now: datetime,
+    ) -> dict[str, object]:
+        """Release ``reservation_id`` when ``journal`` holds a valid seal for its attempt."""
+        _require_aware(now)
+        try:
+            checked_pool = token(pool_id, "pool_id")
+            checked_rid = token(reservation_id, "reservation_id")
+        except SpendPoolError as exc:
+            raise SpendLedgerError(str(exc)) from exc
+        reservation = self._load_pool(checked_pool).reservations.get(checked_rid)
+        if reservation is None:
+            raise SpendLedgerError("no such reservation")
+        if not reservation.attempt_id:
+            raise SpendLedgerError("reservation is not bound to an attempt")
+        seal_doc = find_journal_seal_document(
+            journal,
+            pool_id=checked_pool,
+            reservation_id=checked_rid,
+            attempt_id=reservation.attempt_id,
+        )
+        if seal_doc is None:
+            raise SpendLedgerError("no valid operation seal found in journal for attempt")
+        return self.release_by_seal(seal_doc, now=now)
 
     @staticmethod
     def _status_from_state(pool_id: str, state: PoolState, now: datetime) -> dict[str, object]:

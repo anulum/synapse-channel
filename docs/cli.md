@@ -3153,6 +3153,10 @@ reaches a peer.
     folded state for `--caller` (defaulting to `<hub-id>/local`) without writing
     any event; exits 0 only when found and `state == "open"`, 1 otherwise, 2 on
     an error.
+  - `release-by-seal --file SEAL_RELEASE.json` closes an unclosed, attempt-bound
+    reservation once and idempotently (`state == "released_no_effect"`) only
+    when the supplied operation seal proves that exact `attempt_id` can no
+    longer have an effect; expired unsealed reservations keep counting.
 - **Peer request.** `synapse spend request reserve|settle|query|status|verify
   --uri OWNER --local-id HUB --file DOC.json` sends one request from a peer hub.
   Sign it with `--peer-identity-key/--peer-identity-key-id` for an identity-key

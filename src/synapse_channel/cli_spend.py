@@ -123,6 +123,8 @@ def _operator(args: argparse.Namespace) -> int:
             result = ledger.verify_reservation(caller, _document(args.file), now=now)
             _print(result)
             return 0 if _request_succeeded("verify", result) else 1
+        elif args.spend_command == "release-by-seal":
+            _print(ledger.release_by_seal(_document(args.file), now=now))
         else:
             _print(ledger.audit(args.pool))
     except (SpendLedgerError, SecurePathError) as exc:
@@ -202,6 +204,7 @@ def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser])
         ("record-revocation", "Record a signed revocation of the current epoch.", "both"),
         ("fail-over", "Take a pool over from an exact copy of the old ledger.", "both"),
         ("verify", "Verify a reservation's live folded state on the local ledger.", "file"),
+        ("release-by-seal", "Release an attempt-bound reservation via a verified seal.", "file"),
     ):
         command = commands.add_parser(name, help=help_text)
         command.add_argument("--ledger", required=True, help="Owner-only spend ledger file.")

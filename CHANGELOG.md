@@ -20,6 +20,18 @@ execution evidence when carrying a release claim forward.
 
 ### Added
 
+- **Attempt-bound spend reservations and seal-based no-effect release
+  (`core/spend_pool.py`, `core/spend_seal_release.py`, `core/spend_ledger.py`,
+  `cli_spend.py`).** Reservations may bind a 32-hex `attempt_id` on grant
+  (older grants fold `""` and fail closed). Expired unsealed reservations keep
+  counting against `PoolState.outstanding()`. `SpendLedger.release_by_seal` and
+  `SpendLedger.release_by_journal_seal` (exposed locally as
+  `synapse spend release-by-seal`) close an unclosed reservation once and
+  idempotently with `closed_by="released_no_effect"` only when a verified
+  operation seal (`seal_mismatch() is None`, with or without `stop_seq`) proves
+  that exact attempt can no longer have an effect, adding `released_no_effect`
+  to `verify_reservation` state precedence.
+
 - **Signed approval envelopes (`synapse.approval.v1`) and policy-generation
   announcements (`synapse.policy-generation.v1`)
   (`core/approval_envelope.py`, `docs/contracts/waist/`,

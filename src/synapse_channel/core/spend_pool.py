@@ -314,6 +314,8 @@ _REQUEST_FIELDS = frozenset(
         "wall_seconds",
     }
 )
+_REQUEST_OPTIONAL = frozenset({"attempt_id"})
+_ATTEMPT_ID = re.compile(r"[0-9a-f]{32}")
 
 
 @dataclass(frozen=True)
@@ -332,10 +334,11 @@ class ReservationRequest:
     upper_bound: Decimal
     depth: int
     wall_seconds: int
+    attempt_id: str = ""
 
     def document(self) -> dict[str, object]:
         """Return the canonical request document (for digests)."""
-        return {
+        doc: dict[str, object] = {
             "pool_id": self.pool_id,
             "seat": self.seat,
             "project": self.project,
@@ -349,6 +352,9 @@ class ReservationRequest:
             "depth": self.depth,
             "wall_seconds": self.wall_seconds,
         }
+        if self.attempt_id:
+            doc["attempt_id"] = self.attempt_id
+        return doc
 
 
 def validate_request(document: object) -> ReservationRequest:
@@ -359,7 +365,7 @@ def validate_request(document: object) -> ReservationRequest:
     SpendPoolError
         When a field is missing, extra or invalid, or the upper bound is zero.
     """
-    data = _fields(document, _REQUEST_FIELDS, "reservation request")
+    data = _fields(document, _REQUEST_FIELDS, "reservation request", _REQUEST_OPTIONAL)
     upper = quantity(data["upper_bound"], "upper_bound")
     if upper == 0:
         raise SpendPoolError("upper_bound must be a finite positive amount")
@@ -368,6 +374,12 @@ def validate_request(document: object) -> ReservationRequest:
         raise SpendPoolError(f"depth must be an integer from 0 to {MAX_LIMIT}")
     if data["tax"] not in TAX_BASES:
         raise SpendPoolError(f"tax must be one of {', '.join(TAX_BASES)}")
+    raw_attempt = data.get("attempt_id")
+    attempt_id = ""
+    if raw_attempt is not None:
+        if not isinstance(raw_attempt, str) or _ATTEMPT_ID.fullmatch(raw_attempt) is None:
+            raise SpendPoolError("attempt_id must be a 32-character lowercase hex identifier")
+        attempt_id = raw_attempt
     return ReservationRequest(
         pool_id=token(data["pool_id"], "pool_id"),
         seat=token(data["seat"], "seat"),
@@ -381,6 +393,7 @@ def validate_request(document: object) -> ReservationRequest:
         upper_bound=upper,
         depth=depth,
         wall_seconds=limit(data["wall_seconds"], "wall_seconds"),
+        attempt_id=attempt_id,
     )
 
 
@@ -398,6 +411,7 @@ class Reservation:
     project: str = ""
     task: str = ""
     operation: str = ""
+    attempt_id: str = ""
     unit: str = ""
     requested_upper: Decimal = Decimal(0)
     minimum_charge: Decimal = Decimal(0)
@@ -405,6 +419,7 @@ class Reservation:
     settled: Decimal = Decimal(0)
     closed: bool = False
     closed_by: str | None = None
+    released_seal_object: str = ""
     overrun_open: bool = False
     usage: dict[str, tuple[Decimal, bool]] = field(default_factory=dict)
 
@@ -426,6 +441,7 @@ class Reservation:
             project=self.project,
             task=self.task,
             operation=self.operation,
+            attempt_id=self.attempt_id,
             unit=self.unit,
             requested_upper=self.requested_upper,
             minimum_charge=self.minimum_charge,
@@ -433,6 +449,7 @@ class Reservation:
             settled=self.settled,
             closed=self.closed,
             closed_by=self.closed_by,
+            released_seal_object=self.released_seal_object,
             overrun_open=self.overrun_open,
             usage=dict(self.usage),
         )
@@ -511,6 +528,7 @@ def apply_event(state: PoolState, event: Mapping[str, Any]) -> None:
             project=str(body.get("project", "")),
             task=str(body.get("task", "")),
             operation=str(body.get("operation", "")),
+            attempt_id=str(body.get("attempt_id", "")),
             unit=state.config.unit,
             requested_upper=requested_upper,
             minimum_charge=state.config.minimum_charge,
@@ -535,6 +553,11 @@ def apply_event(state: PoolState, event: Mapping[str, Any]) -> None:
         reservation.closed = True
         reservation.closed_by = "reconciliation"
         reservation.overrun_open = False
+    elif kind == "release_no_effect":
+        reservation = state.reservations[body["reservation_id"]]
+        reservation.closed = True
+        reservation.closed_by = "released_no_effect"
+        reservation.released_seal_object = str(body.get("marker_object", ""))
 
 
 def fold(events: Iterable[Mapping[str, Any]]) -> PoolState:
