@@ -80,6 +80,17 @@ def _relay_status(payload: Mapping[str, Any]) -> str:
 # The cockpit's words, moved here as they were (``eventProjection.ts``).
 
 
+def _claim_set(noun: str) -> Callable[[Mapping[str, Any]], EventWords]:
+    """Return the words for a granted or denied claim set."""
+
+    def line(payload: Mapping[str, Any]) -> EventWords:
+        found = payload.get("members")
+        count = len(found) if isinstance(found, list) else 0
+        return EventWords(_text(payload, "claimant"), f"claim set {noun} ({count})")
+
+    return line
+
+
 def _claim(p: Mapping[str, Any]) -> EventWords:
     return EventWords(_text(p, "owner"), f"claimed {_text(p, 'task_id')}")
 
@@ -249,6 +260,8 @@ def _set_line(noun: str, ids: str) -> Callable[[Mapping[str, Any]], str]:
 
 EVENT_WORDS: Mapping[str, Describer] = {
     EventKind.CLAIM: _claim,
+    EventKind.CLAIM_SET_GRANTED: _claim_set("granted"),
+    EventKind.CLAIM_SET_DENIED: _claim_set("denied"),
     EventKind.TASK_UPDATE: _task_update,
     EventKind.FINDING: _finding,
     EventKind.OPERATOR_RELAY: _operator_relay,

@@ -106,6 +106,23 @@ def _claim(context: ReplayContext, ports: ReplayPorts, event: StoredEvent) -> No
     context.epoch_seq = max(context.epoch_seq, claim.epoch)
 
 
+def _claim_set_granted(context: ReplayContext, ports: ReplayPorts, event: StoredEvent) -> None:
+    """Restore every member of one granted set after all of them decode."""
+    raw_members = event.payload.get("members")
+    members = raw_members if isinstance(raw_members, list) else []
+    claims = [ports.claim(dict(member)) for member in members if isinstance(member, dict)]
+    if len(claims) != len(members):
+        return
+    for claim in claims:
+        if ports.protected_task_held(claim.task_id):
+            raise ports.unsupported(
+                f"claim set conflicts with protected custody at sequence {event.seq}"
+            )
+        context.state.restore_claim(claim)
+        context.state.last_seen[claim.owner] = claim.claimed_at
+        context.epoch_seq = max(context.epoch_seq, claim.epoch)
+
+
 def _release(context: ReplayContext, ports: ReplayPorts, event: StoredEvent) -> None:
     task = str(event.payload["task_id"])
     if ports.protected_task_held(task):
@@ -194,6 +211,7 @@ def event_appliers(kinds: type[EventKind]) -> dict[str, ReplayApplier]:
     # Findings restore provenance counts only; their bodies remain memory facts.
     return {
         kinds.CLAIM: _claim,
+        kinds.CLAIM_SET_GRANTED: _claim_set_granted,
         kinds.TASK_UPDATE: _claim,
         kinds.CHECKPOINT: _claim,
         kinds.HANDOFF: _claim,

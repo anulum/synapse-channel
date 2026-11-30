@@ -20,6 +20,12 @@ execution evidence when carrying a release claim forward.
 
 ### Added
 
+- **A claim set is granted whole or refused whole.** One to 64 members are
+  checked before any lease is written. An empty set, a repeated task, paths
+  that overlap inside the set, and members that resolve to different owning
+  hubs are refused. A grant is one journal row, and replay restores every
+  member from that row.
+
 - **Ledger tasks can carry an opaque plan item and the registration digest
   of the intake document (`core/plan_spine.py`, `core/ledger.py`).** The
   digest is SHA-256 of the canonical intake document when that document is

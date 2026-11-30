@@ -78,6 +78,8 @@ class EventKind:
 
     CLAIM = "claim"
     CLAIM_DENIAL = "claim_denial"
+    CLAIM_SET_GRANTED = "claim_set_granted"
+    CLAIM_SET_DENIED = "claim_set_denied"
     GUARD_DENIAL = "guard_denial"
     RELEASE_RECEIPT_BINDING = "release_receipt_binding"
     NATIVE_MESSAGE = "native_message"
