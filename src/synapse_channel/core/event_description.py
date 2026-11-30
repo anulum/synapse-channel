@@ -369,6 +369,10 @@ EVENT_WORDS: Mapping[str, Describer] = {
         _text(p, "sender"), f"message signed with retiring key {_text(p, 'key_id')}"
     ),
     EventKind.DARK_SEAT: _dark_seat_words,
+    EventKind.BUNDLE_DISCLOSED: lambda p: EventWords(
+        _text(p, "operator"),
+        f"forensic bundle disclosed ({_text(p, 'level')}) for {_text(p, 'scope')}",
+    ),
     EventKind.MESSAGE_AUTH_KEY_AUDIT_OVERFLOW: _fixed(
         lambda p: f"message key audit queue overflowed{_count(p, 'dropped', 'rows not kept')}"
     ),

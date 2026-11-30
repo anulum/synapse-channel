@@ -138,6 +138,7 @@ CLI_TAXONOMY: dict[str, str] = {
     "postmortem": GOVERNANCE,
     "reproduce": GOVERNANCE,
     "merkle": GOVERNANCE,
+    "bundle": GOVERNANCE,
     "aef": GOVERNANCE,
     "acl": GOVERNANCE,
     "role": GOVERNANCE,

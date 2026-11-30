@@ -846,6 +846,11 @@ FROZEN_ERROR_CODES: dict[str, tuple[str, str, type[BaseException]]] = {
         "coordination_settlement",
         ValueError,
     ),
+    "ForensicBundleError": (
+        "synapse_channel.core.forensic_bundle",
+        "forensic_bundle",
+        ValueError,
+    ),
 }
 
 

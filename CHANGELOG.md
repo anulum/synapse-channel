@@ -20,6 +20,17 @@ execution evidence when carrying a release claim forward.
 
 ### Added
 
+- **Signed forensic evidence bundles (`core/forensic_bundle.py`,
+  `cli_bundle.py`, `tools/forensic_bundle_vectors.py`,
+  `clients/cockpit/src/lib/forensicBundle.ts`).** Implements the `forensic`
+  profile of `synapse.evidence-bundle.v1` with contiguous `[from_seq, to_seq]`
+  event ranges, RFC 6962 inclusion proofs for every disclosed event and
+  withheld stub (`leaf_hash`), `authoritative` vs operator-gated `full`
+  disclosure journalling `bundle_disclosed` only on success, signature-suite
+  signing over the restricted RFC 8785 canonical preimage excluding
+  `anchor_refs`, `synapse bundle export` / `synapse bundle verify` CLI
+  subcommands, and cross-language Python and TypeScript golden vectors.
+
 - **Durable coordination settlement ledger, ACL permissions, and bounded
   per-attempt capacity (`core/coordination_settlement.py`, `core/acl.py`,
   `core/journal.py`, `core/event_description.py`,

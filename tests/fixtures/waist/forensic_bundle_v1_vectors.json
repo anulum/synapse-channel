@@ -1,0 +1,632 @@
+{
+  "cases": [
+    {
+      "bundle": {
+        "cell_id": "unassigned",
+        "contract": "synapse.evidence-bundle.v1",
+        "entries": [
+          {
+            "event_json": "{\"kind\":\"claim\",\"payload\":{\"owner\":\"PROJ/alice\",\"task_id\":\"T-1\"},\"seq\":1,\"ts\":1700000001.0}",
+            "kind": "claim",
+            "leaf_hash": "890ad8bbbe986d526bc5f8c31a745b7396a2780533060afd32dabf414fafde8b",
+            "proof": {
+              "index": 0,
+              "path": [
+                "a7818d6058bd8507fc059f50dce03cbf0b1b2cf1dc5bf84f9fe9af57fb7d6c14",
+                "82f424205f87a9a1e2590252c6ac85e3e85c4d172a3258e4ffff1d9f34a2d0c0"
+              ],
+              "tree_size": 3
+            },
+            "seq": 1,
+            "stub": false,
+            "ts_ms": 1700000001000
+          },
+          {
+            "kind": "chat",
+            "leaf_hash": "a7818d6058bd8507fc059f50dce03cbf0b1b2cf1dc5bf84f9fe9af57fb7d6c14",
+            "proof": {
+              "index": 1,
+              "path": [
+                "890ad8bbbe986d526bc5f8c31a745b7396a2780533060afd32dabf414fafde8b",
+                "82f424205f87a9a1e2590252c6ac85e3e85c4d172a3258e4ffff1d9f34a2d0c0"
+              ],
+              "tree_size": 3
+            },
+            "seq": 2,
+            "stub": true,
+            "ts_ms": 1700000002000
+          },
+          {
+            "event_json": "{\"kind\":\"release\",\"payload\":{\"task_id\":\"T-1\"},\"seq\":3,\"ts\":1700000003.0}",
+            "kind": "release",
+            "leaf_hash": "82f424205f87a9a1e2590252c6ac85e3e85c4d172a3258e4ffff1d9f34a2d0c0",
+            "proof": {
+              "index": 2,
+              "path": [
+                "9c59f7e8eb95fe4b2da75341d29fa5d0c3295c1bd0ec47e4ba1911207e07abb3"
+              ],
+              "tree_size": 3
+            },
+            "seq": 3,
+            "stub": false,
+            "ts_ms": 1700000003000
+          }
+        ],
+        "from_seq": 1,
+        "level": "authoritative",
+        "merkle_root": "1bd8adbb424f08e0029e9aac33ca7e2995e427acdd6d38cfe6ae845c34a87f89",
+        "profile": "forensic",
+        "scope": "task:T-1",
+        "signature": {
+          "key_id": "2d91888967acfb5b",
+          "suite": "ed25519",
+          "value": "UZtrqInILgqA1VacdpTSa0fB0nMeNwk_5eb9M0oe2uhkvqhbOyhlVsvcCxN8ZgMNEeF9YVPEP7tBV8zsDKyhCQ=="
+        },
+        "to_seq": 3,
+        "tree_size": 3
+      },
+      "expected_digest": "e951ff6e23ddf4287f72d1552868760cd509a2b24e656c052e52fe9b6e7784bd",
+      "expected_ok": true,
+      "expected_reason": "verified",
+      "name": "authoritative_valid_no_anchors"
+    },
+    {
+      "bundle": {
+        "anchor_refs": [
+          {
+            "adapter": "rfc3161",
+            "token": "opaque-tsa-token",
+            "version": "1"
+          }
+        ],
+        "cell_id": "unassigned",
+        "contract": "synapse.evidence-bundle.v1",
+        "entries": [
+          {
+            "event_json": "{\"kind\":\"claim\",\"payload\":{\"owner\":\"PROJ/alice\",\"task_id\":\"T-1\"},\"seq\":1,\"ts\":1700000001.0}",
+            "kind": "claim",
+            "leaf_hash": "890ad8bbbe986d526bc5f8c31a745b7396a2780533060afd32dabf414fafde8b",
+            "proof": {
+              "index": 0,
+              "path": [
+                "a7818d6058bd8507fc059f50dce03cbf0b1b2cf1dc5bf84f9fe9af57fb7d6c14",
+                "82f424205f87a9a1e2590252c6ac85e3e85c4d172a3258e4ffff1d9f34a2d0c0"
+              ],
+              "tree_size": 3
+            },
+            "seq": 1,
+            "stub": false,
+            "ts_ms": 1700000001000
+          },
+          {
+            "kind": "chat",
+            "leaf_hash": "a7818d6058bd8507fc059f50dce03cbf0b1b2cf1dc5bf84f9fe9af57fb7d6c14",
+            "proof": {
+              "index": 1,
+              "path": [
+                "890ad8bbbe986d526bc5f8c31a745b7396a2780533060afd32dabf414fafde8b",
+                "82f424205f87a9a1e2590252c6ac85e3e85c4d172a3258e4ffff1d9f34a2d0c0"
+              ],
+              "tree_size": 3
+            },
+            "seq": 2,
+            "stub": true,
+            "ts_ms": 1700000002000
+          },
+          {
+            "event_json": "{\"kind\":\"release\",\"payload\":{\"task_id\":\"T-1\"},\"seq\":3,\"ts\":1700000003.0}",
+            "kind": "release",
+            "leaf_hash": "82f424205f87a9a1e2590252c6ac85e3e85c4d172a3258e4ffff1d9f34a2d0c0",
+            "proof": {
+              "index": 2,
+              "path": [
+                "9c59f7e8eb95fe4b2da75341d29fa5d0c3295c1bd0ec47e4ba1911207e07abb3"
+              ],
+              "tree_size": 3
+            },
+            "seq": 3,
+            "stub": false,
+            "ts_ms": 1700000003000
+          }
+        ],
+        "from_seq": 1,
+        "level": "authoritative",
+        "merkle_root": "1bd8adbb424f08e0029e9aac33ca7e2995e427acdd6d38cfe6ae845c34a87f89",
+        "profile": "forensic",
+        "scope": "task:T-1",
+        "signature": {
+          "key_id": "2d91888967acfb5b",
+          "suite": "ed25519",
+          "value": "UZtrqInILgqA1VacdpTSa0fB0nMeNwk_5eb9M0oe2uhkvqhbOyhlVsvcCxN8ZgMNEeF9YVPEP7tBV8zsDKyhCQ=="
+        },
+        "to_seq": 3,
+        "tree_size": 3
+      },
+      "expected_digest": "e951ff6e23ddf4287f72d1552868760cd509a2b24e656c052e52fe9b6e7784bd",
+      "expected_ok": true,
+      "expected_reason": "verified",
+      "name": "authoritative_valid_with_anchors"
+    },
+    {
+      "bundle": {
+        "cell_id": "unassigned",
+        "contract": "synapse.evidence-bundle.v1",
+        "entries": [
+          {
+            "event_json": "{\"kind\":\"claim\",\"payload\":{\"owner\":\"PROJ/alice\",\"task_id\":\"T-1\"},\"seq\":1,\"ts\":1700000001.0}",
+            "kind": "claim",
+            "leaf_hash": "890ad8bbbe986d526bc5f8c31a745b7396a2780533060afd32dabf414fafde8b",
+            "proof": {
+              "index": 0,
+              "path": [
+                "a7818d6058bd8507fc059f50dce03cbf0b1b2cf1dc5bf84f9fe9af57fb7d6c14",
+                "82f424205f87a9a1e2590252c6ac85e3e85c4d172a3258e4ffff1d9f34a2d0c0"
+              ],
+              "tree_size": 3
+            },
+            "seq": 1,
+            "stub": false,
+            "ts_ms": 1700000001000
+          },
+          {
+            "event_json": "{\"kind\":\"chat\",\"payload\":{\"payload\":\"hi\",\"sender\":\"PROJ/alice\",\"target\":\"all\"},\"seq\":2,\"ts\":1700000002.0}",
+            "kind": "chat",
+            "leaf_hash": "a7818d6058bd8507fc059f50dce03cbf0b1b2cf1dc5bf84f9fe9af57fb7d6c14",
+            "proof": {
+              "index": 1,
+              "path": [
+                "890ad8bbbe986d526bc5f8c31a745b7396a2780533060afd32dabf414fafde8b",
+                "82f424205f87a9a1e2590252c6ac85e3e85c4d172a3258e4ffff1d9f34a2d0c0"
+              ],
+              "tree_size": 3
+            },
+            "seq": 2,
+            "stub": false,
+            "ts_ms": 1700000002000
+          },
+          {
+            "event_json": "{\"kind\":\"release\",\"payload\":{\"task_id\":\"T-1\"},\"seq\":3,\"ts\":1700000003.0}",
+            "kind": "release",
+            "leaf_hash": "82f424205f87a9a1e2590252c6ac85e3e85c4d172a3258e4ffff1d9f34a2d0c0",
+            "proof": {
+              "index": 2,
+              "path": [
+                "9c59f7e8eb95fe4b2da75341d29fa5d0c3295c1bd0ec47e4ba1911207e07abb3"
+              ],
+              "tree_size": 3
+            },
+            "seq": 3,
+            "stub": false,
+            "ts_ms": 1700000003000
+          }
+        ],
+        "from_seq": 1,
+        "level": "full",
+        "merkle_root": "1bd8adbb424f08e0029e9aac33ca7e2995e427acdd6d38cfe6ae845c34a87f89",
+        "profile": "forensic",
+        "scope": "task:T-1",
+        "signature": {
+          "key_id": "2d91888967acfb5b",
+          "suite": "ed25519",
+          "value": "6l8Qg9bLQ9Y7GUYurNmsVV-lHu87zwEsvO44RbRc4eawMuar24G-VA0WHgvQpksY_tMW8IxNHIgQkhbafmWcCw=="
+        },
+        "to_seq": 3,
+        "tree_size": 3
+      },
+      "expected_digest": "6c9ee6a09f96bad17b296d774a7a34b2cd6c5448c93f60ac91a6d9d4e83b591c",
+      "expected_ok": true,
+      "expected_reason": "verified",
+      "name": "full_valid"
+    },
+    {
+      "bundle": {
+        "cell_id": "unassigned",
+        "contract": "synapse.evidence-bundle.v1",
+        "entries": [
+          {
+            "event_json": "{\"kind\":\"claim\",\"payload\":{\"owner\":\"PROJ/mallory\",\"task_id\":\"T-1\"},\"seq\":1,\"ts\":1700000001.0}",
+            "kind": "claim",
+            "leaf_hash": "890ad8bbbe986d526bc5f8c31a745b7396a2780533060afd32dabf414fafde8b",
+            "proof": {
+              "index": 0,
+              "path": [
+                "a7818d6058bd8507fc059f50dce03cbf0b1b2cf1dc5bf84f9fe9af57fb7d6c14",
+                "82f424205f87a9a1e2590252c6ac85e3e85c4d172a3258e4ffff1d9f34a2d0c0"
+              ],
+              "tree_size": 3
+            },
+            "seq": 1,
+            "stub": false,
+            "ts_ms": 1700000001000
+          },
+          {
+            "kind": "chat",
+            "leaf_hash": "a7818d6058bd8507fc059f50dce03cbf0b1b2cf1dc5bf84f9fe9af57fb7d6c14",
+            "proof": {
+              "index": 1,
+              "path": [
+                "890ad8bbbe986d526bc5f8c31a745b7396a2780533060afd32dabf414fafde8b",
+                "82f424205f87a9a1e2590252c6ac85e3e85c4d172a3258e4ffff1d9f34a2d0c0"
+              ],
+              "tree_size": 3
+            },
+            "seq": 2,
+            "stub": true,
+            "ts_ms": 1700000002000
+          },
+          {
+            "event_json": "{\"kind\":\"release\",\"payload\":{\"task_id\":\"T-1\"},\"seq\":3,\"ts\":1700000003.0}",
+            "kind": "release",
+            "leaf_hash": "82f424205f87a9a1e2590252c6ac85e3e85c4d172a3258e4ffff1d9f34a2d0c0",
+            "proof": {
+              "index": 2,
+              "path": [
+                "9c59f7e8eb95fe4b2da75341d29fa5d0c3295c1bd0ec47e4ba1911207e07abb3"
+              ],
+              "tree_size": 3
+            },
+            "seq": 3,
+            "stub": false,
+            "ts_ms": 1700000003000
+          }
+        ],
+        "from_seq": 1,
+        "level": "authoritative",
+        "merkle_root": "1bd8adbb424f08e0029e9aac33ca7e2995e427acdd6d38cfe6ae845c34a87f89",
+        "profile": "forensic",
+        "scope": "task:T-1",
+        "signature": {
+          "key_id": "2d91888967acfb5b",
+          "suite": "ed25519",
+          "value": "UZtrqInILgqA1VacdpTSa0fB0nMeNwk_5eb9M0oe2uhkvqhbOyhlVsvcCxN8ZgMNEeF9YVPEP7tBV8zsDKyhCQ=="
+        },
+        "to_seq": 3,
+        "tree_size": 3
+      },
+      "expected_ok": false,
+      "expected_reason": "leaf_hash_mismatch",
+      "name": "tampered_disclosed_event"
+    },
+    {
+      "bundle": {
+        "cell_id": "unassigned",
+        "contract": "synapse.evidence-bundle.v1",
+        "entries": [
+          {
+            "event_json": "{\"kind\":\"claim\",\"payload\":{\"owner\":\"PROJ/alice\",\"task_id\":\"T-1\"},\"seq\":1,\"ts\":1700000001.0}",
+            "kind": "claim",
+            "leaf_hash": "890ad8bbbe986d526bc5f8c31a745b7396a2780533060afd32dabf414fafde8b",
+            "proof": {
+              "index": 0,
+              "path": [
+                "a7818d6058bd8507fc059f50dce03cbf0b1b2cf1dc5bf84f9fe9af57fb7d6c14",
+                "82f424205f87a9a1e2590252c6ac85e3e85c4d172a3258e4ffff1d9f34a2d0c0"
+              ],
+              "tree_size": 3
+            },
+            "seq": 1,
+            "stub": false,
+            "ts_ms": 1700000001000
+          },
+          {
+            "event_json": "{\"kind\":\"release\",\"payload\":{\"task_id\":\"T-1\"},\"seq\":3,\"ts\":1700000003.0}",
+            "kind": "release",
+            "leaf_hash": "82f424205f87a9a1e2590252c6ac85e3e85c4d172a3258e4ffff1d9f34a2d0c0",
+            "proof": {
+              "index": 2,
+              "path": [
+                "9c59f7e8eb95fe4b2da75341d29fa5d0c3295c1bd0ec47e4ba1911207e07abb3"
+              ],
+              "tree_size": 3
+            },
+            "seq": 3,
+            "stub": false,
+            "ts_ms": 1700000003000
+          }
+        ],
+        "from_seq": 1,
+        "level": "authoritative",
+        "merkle_root": "1bd8adbb424f08e0029e9aac33ca7e2995e427acdd6d38cfe6ae845c34a87f89",
+        "profile": "forensic",
+        "scope": "task:T-1",
+        "signature": {
+          "key_id": "2d91888967acfb5b",
+          "suite": "ed25519",
+          "value": "UZtrqInILgqA1VacdpTSa0fB0nMeNwk_5eb9M0oe2uhkvqhbOyhlVsvcCxN8ZgMNEeF9YVPEP7tBV8zsDKyhCQ=="
+        },
+        "to_seq": 3,
+        "tree_size": 3
+      },
+      "expected_ok": false,
+      "expected_reason": "range_gap",
+      "name": "gap_in_sequence_range"
+    },
+    {
+      "bundle": {
+        "cell_id": "unassigned",
+        "contract": "synapse.evidence-bundle.v1",
+        "entries": [
+          {
+            "event_json": "{\"kind\":\"claim\",\"payload\":{\"owner\":\"PROJ/alice\",\"task_id\":\"T-1\"},\"seq\":1,\"ts\":1700000001.0}",
+            "kind": "claim",
+            "leaf_hash": "890ad8bbbe986d526bc5f8c31a745b7396a2780533060afd32dabf414fafde8b",
+            "proof": {
+              "index": 0,
+              "path": [
+                "a7818d6058bd8507fc059f50dce03cbf0b1b2cf1dc5bf84f9fe9af57fb7d6c14",
+                "82f424205f87a9a1e2590252c6ac85e3e85c4d172a3258e4ffff1d9f34a2d0c0"
+              ],
+              "tree_size": 3
+            },
+            "seq": 1,
+            "stub": false,
+            "ts_ms": 1700000001000
+          },
+          {
+            "kind": "chat",
+            "leaf_hash": "a7818d6058bd8507fc059f50dce03cbf0b1b2cf1dc5bf84f9fe9af57fb7d6c14",
+            "proof": {
+              "index": 1,
+              "path": [
+                "890ad8bbbe986d526bc5f8c31a745b7396a2780533060afd32dabf414fafde8b",
+                "82f424205f87a9a1e2590252c6ac85e3e85c4d172a3258e4ffff1d9f34a2d0c0"
+              ],
+              "tree_size": 3
+            },
+            "seq": 2,
+            "stub": true,
+            "ts_ms": 1700000002000
+          },
+          {
+            "event_json": "{\"kind\":\"release\",\"payload\":{\"task_id\":\"T-1\"},\"seq\":3,\"ts\":1700000003.0}",
+            "kind": "release",
+            "leaf_hash": "82f424205f87a9a1e2590252c6ac85e3e85c4d172a3258e4ffff1d9f34a2d0c0",
+            "proof": {
+              "index": 2,
+              "path": [
+                "9c59f7e8eb95fe4b2da75341d29fa5d0c3295c1bd0ec47e4ba1911207e07abb3"
+              ],
+              "tree_size": 3
+            },
+            "seq": 3,
+            "stub": false,
+            "ts_ms": 1700000003000
+          }
+        ],
+        "from_seq": 1,
+        "level": "full",
+        "merkle_root": "1bd8adbb424f08e0029e9aac33ca7e2995e427acdd6d38cfe6ae845c34a87f89",
+        "profile": "forensic",
+        "scope": "task:T-1",
+        "signature": {
+          "key_id": "2d91888967acfb5b",
+          "suite": "ed25519",
+          "value": "6l8Qg9bLQ9Y7GUYurNmsVV-lHu87zwEsvO44RbRc4eawMuar24G-VA0WHgvQpksY_tMW8IxNHIgQkhbafmWcCw=="
+        },
+        "to_seq": 3,
+        "tree_size": 3
+      },
+      "expected_ok": false,
+      "expected_reason": "forbidden_stub",
+      "name": "stub_inside_full_level"
+    },
+    {
+      "bundle": {
+        "cell_id": "unassigned",
+        "contract": "synapse.evidence-bundle.v1",
+        "entries": [
+          {
+            "event_json": "{\"kind\":\"claim\",\"payload\":{\"owner\":\"PROJ/alice\",\"task_id\":\"T-1\"},\"seq\":1,\"ts\":1700000001.0}",
+            "kind": "claim",
+            "leaf_hash": "890ad8bbbe986d526bc5f8c31a745b7396a2780533060afd32dabf414fafde8b",
+            "proof": {
+              "index": 0,
+              "path": [
+                "a7818d6058bd8507fc059f50dce03cbf0b1b2cf1dc5bf84f9fe9af57fb7d6c14",
+                "82f424205f87a9a1e2590252c6ac85e3e85c4d172a3258e4ffff1d9f34a2d0c0"
+              ],
+              "tree_size": 3
+            },
+            "seq": 1,
+            "stub": false,
+            "ts_ms": 1700000001000
+          },
+          {
+            "kind": "chat",
+            "leaf_hash": "07818d6058bd8507fc059f50dce03cbf0b1b2cf1dc5bf84f9fe9af57fb7d6c14",
+            "proof": {
+              "index": 1,
+              "path": [
+                "890ad8bbbe986d526bc5f8c31a745b7396a2780533060afd32dabf414fafde8b",
+                "82f424205f87a9a1e2590252c6ac85e3e85c4d172a3258e4ffff1d9f34a2d0c0"
+              ],
+              "tree_size": 3
+            },
+            "seq": 2,
+            "stub": true,
+            "ts_ms": 1700000002000
+          },
+          {
+            "event_json": "{\"kind\":\"release\",\"payload\":{\"task_id\":\"T-1\"},\"seq\":3,\"ts\":1700000003.0}",
+            "kind": "release",
+            "leaf_hash": "82f424205f87a9a1e2590252c6ac85e3e85c4d172a3258e4ffff1d9f34a2d0c0",
+            "proof": {
+              "index": 2,
+              "path": [
+                "9c59f7e8eb95fe4b2da75341d29fa5d0c3295c1bd0ec47e4ba1911207e07abb3"
+              ],
+              "tree_size": 3
+            },
+            "seq": 3,
+            "stub": false,
+            "ts_ms": 1700000003000
+          }
+        ],
+        "from_seq": 1,
+        "level": "authoritative",
+        "merkle_root": "1bd8adbb424f08e0029e9aac33ca7e2995e427acdd6d38cfe6ae845c34a87f89",
+        "profile": "forensic",
+        "scope": "task:T-1",
+        "signature": {
+          "key_id": "2d91888967acfb5b",
+          "suite": "ed25519",
+          "value": "UZtrqInILgqA1VacdpTSa0fB0nMeNwk_5eb9M0oe2uhkvqhbOyhlVsvcCxN8ZgMNEeF9YVPEP7tBV8zsDKyhCQ=="
+        },
+        "to_seq": 3,
+        "tree_size": 3
+      },
+      "expected_ok": false,
+      "expected_reason": "invalid_inclusion_proof",
+      "name": "mutated_stub_leaf_hash"
+    },
+    {
+      "bundle": {
+        "cell_id": "unassigned",
+        "contract": "synapse.evidence-bundle.v1",
+        "entries": [
+          {
+            "event_json": "{\"kind\":\"claim\",\"payload\":{\"owner\":\"PROJ/alice\",\"task_id\":\"T-1\"},\"seq\":1,\"ts\":1700000001.0}",
+            "kind": "claim",
+            "leaf_hash": "890ad8bbbe986d526bc5f8c31a745b7396a2780533060afd32dabf414fafde8b",
+            "proof": {
+              "index": 0,
+              "path": [
+                "a7818d6058bd8507fc059f50dce03cbf0b1b2cf1dc5bf84f9fe9af57fb7d6c14",
+                "82f424205f87a9a1e2590252c6ac85e3e85c4d172a3258e4ffff1d9f34a2d0c0"
+              ],
+              "tree_size": 3
+            },
+            "seq": 1,
+            "stub": false,
+            "ts_ms": 1700000001000
+          },
+          {
+            "kind": "chat",
+            "leaf_hash": "a7818d6058bd8507fc059f50dce03cbf0b1b2cf1dc5bf84f9fe9af57fb7d6c14",
+            "proof": {
+              "index": 1,
+              "path": [
+                "890ad8bbbe986d526bc5f8c31a745b7396a2780533060afd32dabf414fafde8b",
+                "82f424205f87a9a1e2590252c6ac85e3e85c4d172a3258e4ffff1d9f34a2d0c0"
+              ],
+              "tree_size": 3
+            },
+            "seq": 2,
+            "stub": true,
+            "ts_ms": 1700000002000
+          },
+          {
+            "event_json": "{\"kind\":\"release\",\"payload\":{\"task_id\":\"T-1\"},\"seq\":3,\"ts\":1700000003.0}",
+            "kind": "release",
+            "leaf_hash": "82f424205f87a9a1e2590252c6ac85e3e85c4d172a3258e4ffff1d9f34a2d0c0",
+            "proof": {
+              "index": 2,
+              "path": [
+                "9c59f7e8eb95fe4b2da75341d29fa5d0c3295c1bd0ec47e4ba1911207e07abb3"
+              ],
+              "tree_size": 3
+            },
+            "seq": 3,
+            "stub": false,
+            "ts_ms": 1700000003000
+          }
+        ],
+        "from_seq": 1,
+        "level": "authoritative",
+        "merkle_root": "1bd8adbb424f08e0029e9aac33ca7e2995e427acdd6d38cfe6ae845c34a87f89",
+        "profile": "forensic",
+        "scope": "task:T-1",
+        "signature": {
+          "key_id": "2d91888967acfb5b",
+          "suite": "sphincs-future-v9",
+          "value": "UZtrqInILgqA1VacdpTSa0fB0nMeNwk_5eb9M0oe2uhkvqhbOyhlVsvcCxN8ZgMNEeF9YVPEP7tBV8zsDKyhCQ=="
+        },
+        "to_seq": 3,
+        "tree_size": 3
+      },
+      "expected_ok": false,
+      "expected_reason": "unknown_signature_suite",
+      "name": "unknown_signature_suite"
+    },
+    {
+      "bundle": {
+        "cell_id": "unassigned",
+        "contract": "synapse.evidence-bundle.v1",
+        "critical": [
+          "future_required_extension"
+        ],
+        "entries": [
+          {
+            "event_json": "{\"kind\":\"claim\",\"payload\":{\"owner\":\"PROJ/alice\",\"task_id\":\"T-1\"},\"seq\":1,\"ts\":1700000001.0}",
+            "kind": "claim",
+            "leaf_hash": "890ad8bbbe986d526bc5f8c31a745b7396a2780533060afd32dabf414fafde8b",
+            "proof": {
+              "index": 0,
+              "path": [
+                "a7818d6058bd8507fc059f50dce03cbf0b1b2cf1dc5bf84f9fe9af57fb7d6c14",
+                "82f424205f87a9a1e2590252c6ac85e3e85c4d172a3258e4ffff1d9f34a2d0c0"
+              ],
+              "tree_size": 3
+            },
+            "seq": 1,
+            "stub": false,
+            "ts_ms": 1700000001000
+          },
+          {
+            "kind": "chat",
+            "leaf_hash": "a7818d6058bd8507fc059f50dce03cbf0b1b2cf1dc5bf84f9fe9af57fb7d6c14",
+            "proof": {
+              "index": 1,
+              "path": [
+                "890ad8bbbe986d526bc5f8c31a745b7396a2780533060afd32dabf414fafde8b",
+                "82f424205f87a9a1e2590252c6ac85e3e85c4d172a3258e4ffff1d9f34a2d0c0"
+              ],
+              "tree_size": 3
+            },
+            "seq": 2,
+            "stub": true,
+            "ts_ms": 1700000002000
+          },
+          {
+            "event_json": "{\"kind\":\"release\",\"payload\":{\"task_id\":\"T-1\"},\"seq\":3,\"ts\":1700000003.0}",
+            "kind": "release",
+            "leaf_hash": "82f424205f87a9a1e2590252c6ac85e3e85c4d172a3258e4ffff1d9f34a2d0c0",
+            "proof": {
+              "index": 2,
+              "path": [
+                "9c59f7e8eb95fe4b2da75341d29fa5d0c3295c1bd0ec47e4ba1911207e07abb3"
+              ],
+              "tree_size": 3
+            },
+            "seq": 3,
+            "stub": false,
+            "ts_ms": 1700000003000
+          }
+        ],
+        "from_seq": 1,
+        "level": "authoritative",
+        "merkle_root": "1bd8adbb424f08e0029e9aac33ca7e2995e427acdd6d38cfe6ae845c34a87f89",
+        "profile": "forensic",
+        "scope": "task:T-1",
+        "signature": {
+          "key_id": "2d91888967acfb5b",
+          "suite": "ed25519",
+          "value": "UZtrqInILgqA1VacdpTSa0fB0nMeNwk_5eb9M0oe2uhkvqhbOyhlVsvcCxN8ZgMNEeF9YVPEP7tBV8zsDKyhCQ=="
+        },
+        "to_seq": 3,
+        "tree_size": 3
+      },
+      "expected_ok": false,
+      "expected_reason": "waist_compatibility",
+      "name": "unknown_critical_extension"
+    }
+  ],
+  "keys": [
+    {
+      "key_id": "2d91888967acfb5b",
+      "public_key_hex": "fc1c5999399f9943dfc59ca165982a299921c38a5fafd81d84fd9d3e93052d75",
+      "suite": "ed25519"
+    }
+  ],
+  "schema": "synapse.forensic-bundle-vectors.v1"
+}
