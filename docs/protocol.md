@@ -234,27 +234,50 @@ does not add agent grades to protocol envelopes.
   executable again just before it runs it.
   An id is declared once per hub; the journal keeps the claim's current epoch as
   `snapshot_epoch`. An `outcome` carries one `synapse.execution-outcome.v1`
-  `report`; a `verification` carries one `synapse.result-verification.v1`
-  `verification` whose verifier matches the declared effect (`file_change`,
-  `git_publication`, `deployment`, `database_migration` or `component_read`). Both need the
-  `operation-evidence` grant and a declared operation on the same task. General
-  rows (outcomes, declarer self-verifications, non-reconciling verifications
-  and `unread` stop read-backs) are capped at 32 per operation; independent
-  reconciling verifications (from a sender other than the declarer recording
-  `observed` or `absent`, a closing `verified`, or a post-close `not_verified`
-  contradiction) draw from a separate reconciliation reserve of `2 + 2 * k`
-  rows where `k` is the number of opened attempts, so a saturated executor
-  cannot block reconciliation or closure. Residual: another identity holding
-  `operation-evidence` on the task can still spend reconciliation reserve slots
-  up to `2 + 2 * k` with real reconciling observations (which themselves
-  reconcile or close the operation); this is bounded by who holds the
-  `operation-evidence` ACL grant on the task. Any exhausted bucket refuses with
-  reason `record_limit` and names the bucket in `payload`. The hub journals `operation_declared`,
-  `operation_outcome` or `operation_verified`; verification evidence keeps only
-  digest-shaped values: 40 or 64 lower-case hex, and a 32-hex `attempt_id`.
-  A 32-hex value under any other key is dropped, as is free text. An
-  independent verification (`sender != declarer`, effect `observed` or `absent`)
-  reconciles attempts in one of three cases: **unscoped** (no non-empty
+  `report`; a `verification` carries one `synapse.result-verification.v1` or
+  `synapse.result-verification.v2` `verification` whose verifier matches the
+  declared effect (`file_change`, `git_publication`, `deployment`,
+  `database_migration` or `component_read`). A `v1` record carries no
+  `attempt_id` key; a `v2` record carries `attempt_id` matching `[0-9a-f]{32}`.
+  Both need the `operation-evidence` grant and a declared operation on the same
+  task. At write time, `v1` records are kept as before; a `v2` record is refused
+  (nothing journalled or counted) when its `attempt_id` is not an opened attempt
+  of the operation (`attempt_unknown`) or when its sender is an actor of the
+  operation — the declarer or the executor of any attempt already opened before
+  this record (`verifier_is_actor`). General rows (outcomes, actor
+  self-verifications, non-reconciling verifications and `unread` stop
+  read-backs) are capped at 32 per operation; independent reconciling
+  verifications (from a sender who is neither the declarer nor the executor of
+  any attempt already opened before the row, recording `observed` or `absent`, a
+  closing `verified`, or a post-close `not_verified` contradiction) draw from a
+  separate reconciliation reserve of `2 + 2 * k` rows where `k` is the number of
+  opened attempts, so a saturated executor cannot block reconciliation or
+  closure. Residual: another identity holding `operation-evidence` on the task
+  can still spend reconciliation reserve slots up to `2 + 2 * k` with real
+  reconciling observations (which themselves reconcile or close the operation);
+  this is bounded by who holds the `operation-evidence` ACL grant on the task.
+  Any exhausted bucket refuses with reason `record_limit` and names the bucket
+  in `payload`. The hub journals `operation_declared`, `operation_outcome` or
+  `operation_verified` (adding `schema: "synapse.result-verification.v2"` and
+  `attempt_id` on `v2` rows; on replay, rows with neither key are read as `v1`,
+  rows with `v2` and a valid 32-hex `attempt_id` as `v2`, and any malformed
+  partial or unknown-schema row is skipped and counts for nothing); verification
+  evidence keeps only digest-shaped values: 40 or 64 lower-case hex, and a
+  32-hex `attempt_id`. A 32-hex value under any other key is dropped, as is free
+  text. Independence is evaluated in journal order at the row: a verification
+  from the declarer or from the executor of any attempt already opened when the
+  row is applied counts for nothing (no closure, no contradiction, no
+  reconciliation), while an identity that reconciled an earlier attempt and only
+  later opens a new attempt keeps its earlier reconciliation. A `v2` verification
+  scopes reconciliation strictly to its named attempt (never reconciling other
+  attempts), refuses to close when that attempt is sealed (recording a
+  contradiction instead), remembers the closing `attempt_id`, and after closure
+  records a contradiction on `absent` (any result) or `observed`/`not_verified`
+  when it names the closing attempt (or any attempt if a `v1` row closed the
+  operation) while leaving `absent` on a different sealed attempt and
+  suspensions (`unknown`/any, `observed`/`not_checked`) non-contradicting. An
+  independent `v1` verification (effect `observed` or `absent`) reconciles
+  attempts in one of three cases: **unscoped** (no non-empty
   `marker_object` in `evidence`: reconciles currently ended attempts and never
   pre-reconciles an open one), **matched** (`marker_object` recomputes from
   `(operation_id, attempt_id, intent_sha256)` to the named attempt's `applied`

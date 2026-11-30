@@ -160,7 +160,8 @@ def test_each_reading_of_an_attempt_becomes_its_row(world: World) -> None:
     ]
     applied = _marker(1).objects(world.fmt).applied
     assert present == {
-        "schema": "synapse.result-verification.v1",
+        "schema": "synapse.result-verification.v2",
+        "attempt_id": _attempt(1),
         "operation_id": OPERATION,
         "verifier": "git_publication",
         "communication": "not_supplied",

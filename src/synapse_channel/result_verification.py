@@ -157,6 +157,7 @@ def verify_file_change(
     tests: Sequence[str] = (),
     cwd: Path | None = None,
     timeout: float = 300.0,
+    attempt_id: str | None = None,
 ) -> ResultVerification:
     """Verify that ``path`` holds exactly the requested content.
 
@@ -195,7 +196,14 @@ def verify_file_change(
 
     def record(effect: str, result: str, observation: str) -> ResultVerification:
         return ResultVerification(
-            operation_id, "file_change", communication, effect, result, observation, evidence
+            operation_id,
+            "file_change",
+            communication,
+            effect,
+            result,
+            observation,
+            evidence,
+            attempt_id=attempt_id,
         )
 
     try:
@@ -269,6 +277,7 @@ def verify_git_publication(
     communication: str = "not_supplied",
     timeout: float = 60.0,
     attempt: AttemptCheck | None = None,
+    attempt_id: str | None = None,
 ) -> ResultVerification:
     """Verify that ``commit`` is on ``branch`` of ``remote``.
 
@@ -329,7 +338,14 @@ def verify_git_publication(
 
     def record(effect: str, result: str, observation: str) -> ResultVerification:
         return ResultVerification(
-            operation_id, "git_publication", communication, effect, result, observation, evidence
+            operation_id,
+            "git_publication",
+            communication,
+            effect,
+            result,
+            observation,
+            evidence,
+            attempt_id=attempt_id,
         )
 
     try:
@@ -405,7 +421,14 @@ def _verify_attempt(
 
     def record(effect: str, result: str, observed: str) -> ResultVerification:
         return ResultVerification(
-            operation_id, "git_publication", communication, effect, result, observed, evidence
+            operation_id,
+            "git_publication",
+            communication,
+            effect,
+            result,
+            observed,
+            evidence,
+            attempt_id=attempt.attempt_id,
         )
 
     try:

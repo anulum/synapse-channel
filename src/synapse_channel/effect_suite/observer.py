@@ -147,7 +147,9 @@ class Observer:
         head = read_ref(self.repository.path, REF, git=self.repository.git)
         return GitReading(self.role(head), self.effects(), self.published(candidate))
 
-    async def observe(self, operation_id: str, candidate: str) -> str:
+    async def observe(
+        self, operation_id: str, candidate: str, *, attempt_id: str | None = None
+    ) -> str:
         """Publish this observer's verification of ``operation_id``; return the hub's status."""
         verified = self.published(candidate)
         found = read_ref(self.repository.path, REF, git=self.repository.git) == candidate
@@ -158,6 +160,7 @@ class Observer:
             "observed" if found else "absent",
             "verified" if verified else "not_verified",
             "the suite's observer read the branch, the parent and the changed paths",
+            attempt_id=attempt_id,
         )
         request_id = f"observe-{operation_id}-{self.session.mark()}"
         result = await self.session.ask(

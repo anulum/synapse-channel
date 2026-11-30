@@ -20,6 +20,26 @@ execution evidence when carrying a release claim forward.
 
 ### Added
 
+- **Attempt-scoped result verification `synapse.result-verification.v2` and
+  non-actor verifier enforcement (`core/result_verification_record.py`,
+  `core/operation_attempt_ledger.py`, `core/operation_records.py`,
+  `core/operation_report.py`, `cli_operation.py`, `cli_verify_result.py`).**
+  `ResultVerification` gains optional `attempt_id: str | None = None`: `to_json`
+  writes byte-identical `synapse.result-verification.v1` when omitted and
+  `synapse.result-verification.v2` with a 32-hex `attempt_id` when set.
+  Verifiers that know the attempt emit `v2`, and `synapse verify-result` and
+  `synapse operation verification` accept optional `--attempt-id`. At write
+  time, the hub refuses `v2` records with unknown attempts (`attempt_unknown`)
+  or from any actor of the operation — the declarer or the executor of any
+  attempt already opened before the row (`verifier_is_actor`) — without
+  journalling or raising record counts. Both live execution and journal replay
+  apply non-actor independence in journal order for `v1` and `v2`, scope `v2`
+  reconciliation strictly to the named attempt, record a contradiction instead
+  of closing when `v2` `observed`/`verified` targets a sealed attempt, scope
+  post-close `v2` contradictions (`absent` or `observed`/`not_verified`) to the
+  closing attempt (or any attempt when closed by `v1`), and skip malformed `v2`
+  journal rows in both the attempt ledger and `synapse operation report`.
+
 - **Live reservation verification (`SpendLedger.verify_reservation`, wire action
   `verify`, and `synapse spend [request] verify`) and `query` exit-code parity
   (`core/spend_pool.py`, `core/spend_ledger.py`, `core/spend_wire.py`,

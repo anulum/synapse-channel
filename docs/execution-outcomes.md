@@ -61,7 +61,9 @@ read-only list/describe interface; a listed vendor operation is not a runner.
 
 An outcome says that a boundary finished. `synapse verify-result` checks
 whether the requested result exists, and records three facts separately in a
-`synapse.result-verification.v1` record:
+`synapse.result-verification.v1` record — or a `synapse.result-verification.v2`
+record carrying `attempt_id` (32 lower-case hex digits) whenever `--attempt-id`
+scopes the check to a specific hub attempt:
 
 | Field | Values |
 | --- | --- |

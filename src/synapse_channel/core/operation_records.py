@@ -79,6 +79,7 @@ from synapse_channel.core.execution_outcome import ExecutionOutcome, outcome_fro
 from synapse_channel.core.journal import EventKind
 from synapse_channel.core.operation_attempt_ledger import (
     OBSERVED_EFFECTS,
+    RESTORED_KINDS,
     STATE_NONE,
     STATE_OPEN,
     AttemptLedger,
@@ -101,7 +102,9 @@ from synapse_channel.core.operation_stop_readbacks import (
 )
 from synapse_channel.core.persistence import EventStore, StoredEvent
 from synapse_channel.core.result_verification_record import (
+    SCHEMA_V2,
     ResultVerification,
+    parse_journal_verification_scope,
     verification_from_json,
 )
 from synapse_channel.core.state_models import TaskClaim
@@ -168,6 +171,7 @@ REFUSED_UNKNOWN = "unknown_operation"
 REFUSED_TASK_MISMATCH = "task_mismatch"
 REFUSED_OPERATION_MISMATCH = "operation_mismatch"
 REFUSED_VERIFIER_MISMATCH = "verifier_mismatch"
+REFUSED_VERIFIER_IS_ACTOR = "verifier_is_actor"
 REFUSED_RECORD_LIMIT = "record_limit"
 REFUSED_NOT_AUTHORISED = "not_authorised"
 
@@ -478,6 +482,7 @@ def is_reconciliation_verification(
     effect: str,
     result: str,
     closed: bool,
+    actors: frozenset[str] = frozenset(),
 ) -> bool:
     """Return whether a verification draws from the independent reconciliation reserve.
 
@@ -493,15 +498,19 @@ def is_reconciliation_verification(
         The verification's ``result`` field.
     closed : bool
         Whether the operation was already closed before this row.
+    actors : frozenset of str, optional
+        All actors of the operation at this row (declarer and executors of
+        attempts already opened).
 
     Returns
     -------
     bool
-        ``True`` only when a sender other than the declarer records an observed
-        effect (``observed`` or ``absent``), a closing ``verified`` result, or
-        a ``not_verified`` contradiction after the operation is already closed.
+        ``True`` only when an independent sender (neither the declarer nor any
+        prior attempt executor) records an observed effect (``observed`` or
+        ``absent``), a closing ``verified`` result, or a ``not_verified``
+        contradiction after the operation is already closed.
     """
-    if not sender or declarer is None or sender == declarer:
+    if not sender or declarer is None or sender == declarer or sender in actors:
         return False
     return (
         effect in OBSERVED_EFFECTS or result == "verified" or (result == "not_verified" and closed)
@@ -545,21 +554,14 @@ class OperationLedger:
 
     def __init__(self, store: EventStore | None) -> None:
         self._entries: dict[str, _Entry] = {}
-        self._attempts = AttemptLedger(store)
+        self._attempts = AttemptLedger(None)
         if store is None:
             return
-        kinds = (
-            EventKind.OPERATION_DECLARED,
-            EventKind.OPERATION_OUTCOME,
-            EventKind.OPERATION_VERIFIED,
-            EventKind.OPERATION_SEALED,
-            EventKind.OPERATION_STOP_READBACK,
-        )
-        closed_ops: set[str] = set()
-        for event in store.iter_events(kinds=kinds):
-            self._restore_event(event, closed_ops)
+        for event in store.iter_events(kinds=RESTORED_KINDS):
+            self._restore_event(event)
+            self._attempts.apply_event(event)
 
-    def _restore_event(self, event: StoredEvent, closed_ops: set[str]) -> None:
+    def _restore_event(self, event: StoredEvent) -> None:
         """Replay one journal row in sequence order, classifying its bucket at its position."""
         operation_id = event.payload.get("operation_id")
         if not isinstance(operation_id, str):
@@ -574,13 +576,23 @@ class OperationLedger:
                     operation_id, _Entry(task_id, effect, target, declarer=declarer)
                 )
             return
+        if event.kind not in (
+            EventKind.OPERATION_OUTCOME,
+            EventKind.OPERATION_VERIFIED,
+            EventKind.OPERATION_SEALED,
+            EventKind.OPERATION_STOP_READBACK,
+        ):
+            return
         entry = self._entries.get(operation_id)
         if entry is None:
             return
-        self._count_restored_row(operation_id, entry, event, closed_ops)
+        self._count_restored_row(operation_id, entry, event)
 
     def _count_restored_row(
-        self, operation_id: str, entry: _Entry, event: StoredEvent, closed_ops: set[str]
+        self,
+        operation_id: str,
+        entry: _Entry,
+        event: StoredEvent,
     ) -> None:
         """Increment the capacity bucket of one non-declaration row at its replay position."""
         if event.kind == EventKind.OPERATION_SEALED:
@@ -591,26 +603,21 @@ class OperationLedger:
             else:
                 entry.records += 1
         elif event.kind == EventKind.OPERATION_VERIFIED:
+            valid, _attempt_id = parse_journal_verification_scope(event.payload)
             sender = str(event.payload.get("sender") or "")
             effect = str(event.payload.get("effect") or "")
             result = str(event.payload.get("result") or "")
-            if is_reconciliation_verification(
+            if valid and is_reconciliation_verification(
                 sender=sender,
                 declarer=entry.declarer,
                 effect=effect,
                 result=result,
-                closed=operation_id in closed_ops,
+                closed=self._attempts.view(operation_id, None).closed,
+                actors=self._attempts.operation_actors(operation_id),
             ):
                 entry.reconciliation_records += 1
             else:
                 entry.records += 1
-            if (
-                sender
-                and entry.declarer is not None
-                and sender != entry.declarer
-                and result == "verified"
-            ):
-                closed_ops.add(operation_id)
         else:
             entry.records += 1
 
@@ -718,9 +725,24 @@ def evidence_bucket(
         effect=verification.effect,
         result=verification.result,
         closed=ledger.attempts.view(request.operation_id, None).closed,
+        actors=ledger.attempts.operation_actors(request.operation_id),
     ):
         return BUCKET_RECONCILIATION
     return BUCKET_GENERAL
+
+
+def _v2_verification_refusal(
+    ledger: OperationLedger, request: OperationRecordRequest, sender: str
+) -> str | None:
+    """Return the v2-specific write refusal for ``request``, or ``None``."""
+    verification = request.verification
+    if verification is None or verification.attempt_id is None:
+        return None
+    if not ledger.attempts.has_attempt(request.operation_id, verification.attempt_id):
+        return REFUSED_ATTEMPT_UNKNOWN
+    if sender and ledger.attempts.is_actor(request.operation_id, sender):
+        return REFUSED_VERIFIER_IS_ACTOR
+    return None
 
 
 def evidence_refusal(
@@ -732,6 +754,9 @@ def evidence_refusal(
         return REFUSED_UNKNOWN
     if task != request.task_id:
         return REFUSED_TASK_MISMATCH
+    v2_refusal = _v2_verification_refusal(ledger, request, sender)
+    if v2_refusal is not None:
+        return v2_refusal
     bucket = evidence_bucket(ledger, request, sender=sender)
     if bucket == BUCKET_RECONCILIATION:
         if ledger.reconciliation_records_of(request.operation_id) >= (
@@ -954,4 +979,7 @@ def record_operation(
         "observation": verification.observation,
         "evidence": verification_digests(verification.evidence),
     }
+    if verification.attempt_id is not None:
+        payload["schema"] = SCHEMA_V2
+        payload["attempt_id"] = verification.attempt_id
     return store.append(EventKind.OPERATION_VERIFIED, payload, durable=True)

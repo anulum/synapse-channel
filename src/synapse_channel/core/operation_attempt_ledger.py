@@ -110,6 +110,7 @@ from synapse_channel.core.operation_trigger_timing import (
     operation_trigger as _operation_trigger,
 )
 from synapse_channel.core.operation_triggers import Trigger
+from synapse_channel.core.result_verification_record import parse_journal_verification_scope
 
 if TYPE_CHECKING:
     from synapse_channel.core.persistence import EventStore, StoredEvent
@@ -138,7 +139,7 @@ ATTEMPT_STATES = (
 )
 """Every attempt state reported over the wire."""
 
-_RESTORED_KINDS = (
+RESTORED_KINDS = (
     EventKind.OPERATION_DECLARED,
     EventKind.OPERATION_OUTCOME,
     EventKind.OPERATION_VERIFIED,
@@ -152,6 +153,9 @@ _RESTORED_KINDS = (
     EventKind.LEVEL_JUDGEMENT,
     EventKind.OPERATION_TRIGGER,
 )
+"""Every journal event kind replayed by :class:`AttemptLedger`."""
+
+_RESTORED_KINDS = RESTORED_KINDS
 
 
 _STOP_KINDS = (
@@ -207,6 +211,8 @@ class _Operation:
     closed: bool = False
     closed_seq: int = 0
     """The journal sequence of the independent verification that closed it; 0 while open."""
+    closed_attempt: str | None = None
+    """The attempt id named by a closing v2 verification, or ``None`` when closed by v1 or open."""
     contradicted_seq: int = 0
     """The sequence of the first contradiction recorded on the operation; 0 when none."""
     unknown_seqs: list[int] = field(default_factory=list)
@@ -320,6 +326,85 @@ def _note_outcome_claims(
             _record_contradiction(entry, seq)
 
 
+def _apply_matched_marker(
+    entry: _Operation, matched: _Attempt, blob_kind: str | None, seq: int
+) -> None:
+    """Record a matched marker verification on ``matched`` and reconcile when ended."""
+    matched.marker_observed = True
+    if blob_kind == RESULT_APPLIED:
+        matched.verified_applied = True
+        if matched.sealed:
+            _record_contradiction(entry, seq)
+    else:
+        matched.verified_sealed = True
+        if matched.applied:
+            _record_contradiction(entry, seq)
+    if matched.ended:
+        matched.reconciled = True
+
+
+def _note_verification_v1(
+    entry: _Operation,
+    operation_id: str,
+    effect: str,
+    result: str,
+    seq: int,
+    evidence: Mapping[str, Any] | None,
+) -> None:
+    """Apply one independent v1 verification to ``entry``."""
+    if result == "verified" and not entry.closed:
+        entry.closed, entry.closed_seq, entry.closed_attempt = True, seq, None
+    elif result == "not_verified" and entry.closed:
+        _record_contradiction(entry, seq)
+    if effect not in OBSERVED_EFFECTS:
+        return
+    match_kind, matched, blob_kind = _match_marker_attempt(entry, operation_id, effect, evidence)
+    if matched is not None:
+        _apply_matched_marker(entry, matched, blob_kind, seq)
+    elif match_kind == MARKER_UNSCOPED:
+        for attempt in entry.attempts:
+            if attempt.ended:
+                attempt.reconciled = True
+
+
+def _is_v2_contradiction(
+    effect: str, result: str, closed_attempt: str | None, attempt_id: str
+) -> bool:
+    """Return whether a post-close v2 verification contradicts the closed operation."""
+    if effect != "absent" and not (effect == "observed" and result == "not_verified"):
+        return False
+    return closed_attempt is None or closed_attempt == attempt_id
+
+
+def _note_verification_v2(
+    entry: _Operation,
+    operation_id: str,
+    attempt_id: str,
+    effect: str,
+    result: str,
+    seq: int,
+    evidence: Mapping[str, Any] | None,
+) -> None:
+    """Apply one independent v2 (attempt-scoped) verification to ``entry``."""
+    target = next((attempt for attempt in entry.attempts if attempt.attempt_id == attempt_id), None)
+    if target is None:
+        return
+    if effect == "observed" and result == "verified":
+        if target.sealed:
+            _record_contradiction(entry, seq)
+        elif not entry.closed:
+            entry.closed, entry.closed_seq, entry.closed_attempt = True, seq, attempt_id
+    elif entry.closed and _is_v2_contradiction(effect, result, entry.closed_attempt, attempt_id):
+        _record_contradiction(entry, seq)
+    if effect not in OBSERVED_EFFECTS:
+        return
+    match_kind, matched, blob_kind = _match_marker_attempt(entry, operation_id, effect, evidence)
+    if matched is not None and matched.attempt_id == target.attempt_id:
+        _apply_matched_marker(entry, target, blob_kind, seq)
+    elif match_kind == MARKER_UNSCOPED and target.ended:
+        target.reconciled = True
+
+
 class AttemptLedger:
     """The attempts of every declared operation, restored from ``store``.
 
@@ -398,11 +483,20 @@ class AttemptLedger:
                 seq=seq,
             )
         elif kind == EventKind.OPERATION_VERIFIED:
+            valid, attempt_id = parse_journal_verification_scope(payload)
+            if not valid:
+                return
             effect, result = str(payload.get("effect") or ""), str(payload.get("result") or "")
             raw_evidence = payload.get("evidence")
             evidence = raw_evidence if isinstance(raw_evidence, Mapping) else None
             self.note_verification(
-                operation_id, sender, effect=effect, result=result, seq=seq, evidence=evidence
+                operation_id,
+                sender,
+                effect=effect,
+                result=result,
+                seq=seq,
+                evidence=evidence,
+                attempt_id=attempt_id,
             )
         elif (
             kind == EventKind.OPERATION_ATTEMPT_ANSWERED and payload.get("answer") == APPROVED_FRESH
@@ -960,6 +1054,24 @@ class AttemptLedger:
             if not attempt.ended and attempt.executor == sender:
                 _mark_ended(attempt)
 
+    def operation_actors(self, operation_id: str) -> frozenset[str]:
+        """Return the declarer and executors of attempts currently opened for ``operation_id``."""
+        entry = self._operations.get(operation_id)
+        if entry is None:
+            return frozenset()
+        return frozenset((entry.fact.declarer, *(attempt.executor for attempt in entry.attempts)))
+
+    def is_actor(self, operation_id: str, identity: str) -> bool:
+        """Return whether ``identity`` is the declarer or executor of any opened attempt."""
+        return identity in self.operation_actors(operation_id)
+
+    def has_attempt(self, operation_id: str, attempt_id: str) -> bool:
+        """Return whether ``attempt_id`` is an opened attempt of ``operation_id``."""
+        entry = self._operations.get(operation_id)
+        return entry is not None and any(
+            attempt.attempt_id == attempt_id for attempt in entry.attempts
+        )
+
     def note_verification(
         self,
         operation_id: str,
@@ -969,48 +1081,34 @@ class AttemptLedger:
         result: str,
         seq: int = 0,
         evidence: Mapping[str, Any] | None = None,
+        attempt_id: str | None = None,
     ) -> None:
         """Reconcile ended or marker-matched attempts, and close on verified.
 
-        When ``effect`` is ``observed`` or ``absent`` and ``sender`` is not the
-        declarer, ``evidence`` is classified as ``unscoped`` (no non-empty
-        ``marker_object``: reconciles currently ended attempts only),
-        ``matched`` (recomputed ``marker_object`` for one attempt: marks that
-        attempt marker-observed and reconciles it on or after its end without
-        affecting other attempts), or ``mismatched`` (reconciles nothing).
+        A verification from the declarer or the executor of any attempt of the
+        operation already opened when this row is applied counts for nothing
+        (no closure, no contradiction, no reconciliation).
 
-        The sequence of the closing verification is kept, and so is the first
-        later ``not_verified`` by an identity other than the declarer or any
-        matched marker-blob disagreement with a ``sealed`` or ``applied``
-        record on the same attempt (each requiring ``seq >= 1``).
+        When ``attempt_id`` is ``None`` (v1), ``effect`` in ``observed``/``absent``
+        reconciles ended attempts (or the marker-matched attempt when
+        ``marker_object`` is present), ``verified`` closes with
+        ``closed_attempt = None``, and a post-close ``not_verified`` records a
+        contradiction.
+
+        When ``attempt_id`` is given (v2), reconciliation is scoped strictly to
+        that attempt; ``observed``/``verified`` against a sealed attempt records
+        a contradiction without closing, otherwise closes and records
+        ``closed_attempt = attempt_id``; after closure, ``absent`` (any result)
+        or ``observed``/``not_verified`` records a contradiction when it names
+        ``closed_attempt`` or when a v1 row closed the operation.
         """
         entry = self._operations.get(operation_id)
-        if entry is None or sender == entry.fact.declarer:
+        if entry is None or self.is_actor(operation_id, sender):
             return
-        if result == "verified" and not entry.closed:
-            entry.closed, entry.closed_seq = True, seq
-        elif result == "not_verified" and entry.closed:
-            _record_contradiction(entry, seq)
-        if effect in OBSERVED_EFFECTS:
-            match_kind, matched, blob_kind = _match_marker_attempt(
-                entry, operation_id, effect, evidence
-            )
-            if matched is not None:
-                matched.marker_observed = True
-                if blob_kind == RESULT_APPLIED:
-                    matched.verified_applied = True
-                    if matched.sealed:
-                        _record_contradiction(entry, seq)
-                else:
-                    matched.verified_sealed = True
-                    if matched.applied:
-                        _record_contradiction(entry, seq)
-                if matched.ended:
-                    matched.reconciled = True
-            elif match_kind == MARKER_UNSCOPED:
-                for attempt in entry.attempts:
-                    if attempt.ended:
-                        attempt.reconciled = True
+        if attempt_id is not None:
+            _note_verification_v2(entry, operation_id, attempt_id, effect, result, seq, evidence)
+            return
+        _note_verification_v1(entry, operation_id, effect, result, seq, evidence)
 
     def note_seal(self, operation_id: str, attempt_id: str, *, seq: int) -> None:
         """End the open attempt ``attempt_id`` as sealed; an ended one is left as it is.

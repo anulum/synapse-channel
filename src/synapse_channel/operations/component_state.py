@@ -169,6 +169,7 @@ def verify_component(
     grants_path: Path,
     journal: Path,
     timeout: float,
+    attempt_id: str | None = None,
 ) -> ResultVerification:
     """Run the observing read and compare its projection's digest with ``expected_sha256``.
 
@@ -187,7 +188,14 @@ def verify_component(
 
     def record(effect: str, result: str, observation: str) -> ResultVerification:
         return ResultVerification(
-            operation_id, COMPONENT_VERIFIER, communication, effect, result, observation, evidence
+            operation_id,
+            COMPONENT_VERIFIER,
+            communication,
+            effect,
+            result,
+            observation,
+            evidence,
+            attempt_id=attempt_id,
         )
 
     try:

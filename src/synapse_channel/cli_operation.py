@@ -54,6 +54,11 @@ from synapse_channel.cli_operation_stop import add_stop_parsers
 from synapse_channel.client.agent import SynapseAgent, default_hub_uri
 from synapse_channel.core.aef_canonical import canonicalize_json
 from synapse_channel.core.protocol import MessageType
+from synapse_channel.core.result_verification_record import (
+    SCHEMA,
+    SCHEMA_V2,
+    is_valid_verification_attempt_id,
+)
 from synapse_channel.terminal_text import terminal_text
 from synapse_channel.worker_outcome import OPERATION_ID_ENV
 
@@ -303,13 +308,25 @@ def _cmd_declare(args: argparse.Namespace) -> int:
     return _run(args, fields)
 
 
-def _cmd_evidence(args: argparse.Namespace, record: str, key: str) -> int:
+def _cmd_evidence(
+    args: argparse.Namespace, record: str, key: str, *, attempt_id: str | None = None
+) -> int:
     """Publish one outcome report or verification record file."""
     try:
         document = _read_record(args.file)
     except (OSError, UnicodeDecodeError, ValueError) as exc:
         print(f"operation {record} refused: cannot read {args.file}: {type(exc).__name__}")
         return EXIT_UNREADABLE
+    if attempt_id is not None:
+        if not is_valid_verification_attempt_id(attempt_id):
+            print("operation verification refused: --attempt-id must be 32 lower-case hex digits")
+            return EXIT_UNREADABLE
+        existing = document.get("attempt_id")
+        if existing is not None and existing != attempt_id:
+            print("operation verification refused: --attempt-id differs from the record")
+            return EXIT_UNREADABLE
+        if document.get("schema") in (SCHEMA, SCHEMA_V2):
+            document = {**document, "schema": SCHEMA_V2, "attempt_id": attempt_id}
     operation_id = args.operation_id or document.get("operation_id")
     if not isinstance(operation_id, str) or not operation_id:
         print(f"operation {record} refused: the record names no operation_id")
@@ -324,8 +341,10 @@ def _cmd_outcome(args: argparse.Namespace) -> int:
 
 
 def _cmd_verification(args: argparse.Namespace) -> int:
-    """Dispatch ``synapse operation verification``."""
-    return _cmd_evidence(args, "verification", "verification")
+    """Dispatch ``synapse operation verification`` (v1, or v2 when ``--attempt-id`` is given)."""
+    return _cmd_evidence(
+        args, "verification", "verification", attempt_id=getattr(args, "attempt_id", None)
+    )
 
 
 def _non_negative(text: str) -> int:
@@ -452,4 +471,10 @@ def _add_evidence_parsers(actions: argparse._SubParsersAction[argparse.ArgumentP
         evidence.add_argument(
             "--operation-id", default=None, help="Defaults to the record's own operation_id."
         )
+        if name == "verification":
+            evidence.add_argument(
+                "--attempt-id",
+                default=None,
+                help="Send a v2 attempt-scoped verification bound to this 32-hex attempt id.",
+            )
         evidence.set_defaults(func=func)

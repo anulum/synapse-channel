@@ -50,6 +50,7 @@ from synapse_channel.core.operation_attempt_ledger import (
 from synapse_channel.core.operation_attempts import APPROVED_FRESH
 from synapse_channel.core.persistence import StoredEvent
 from synapse_channel.core.persistence_reader import EventLogReader
+from synapse_channel.core.result_verification_record import parse_journal_verification_scope
 
 NOT_RECORDED: Final = "not recorded"
 VERIFIED: Final = "verified"
@@ -85,7 +86,7 @@ _DETAIL: Final = {
     "declared": ("effect", "intent_sha256"),
     "answer": ("answer", "attempt_id", "request_key"),
     "outcome": ("state", "boundary", "external_effect"),
-    "verification": ("effect", "result"),
+    "verification": ("effect", "result", "attempt_id", "schema"),
     "seal": ("attempt_id",),
     "stop_readback": ("stop_seq", "attempt_id", "result"),
 }
@@ -434,6 +435,8 @@ def _chain(rows: Sequence[StoredEvent], approval: ApprovalStatus | None) -> tupl
             {key: row.payload[key] for key in _DETAIL[_KINDS[row.kind]] if key in row.payload},
         )
         for row in rows
+        if row.kind != EventKind.OPERATION_VERIFIED
+        or parse_journal_verification_scope(row.payload)[0]
     ]
     for item in approval.history if approval is not None else ():
         detail = {"state": item.state, "reason": item.reason}

@@ -74,6 +74,7 @@ def _file(args: argparse.Namespace) -> int:
             tests=args.tests,
             cwd=args.cwd,
             timeout=args.timeout,
+            attempt_id=args.attempt_id,
         )
     )
 
@@ -149,6 +150,7 @@ def _migration(args: argparse.Namespace) -> int:
             communication=communication,
             migrations_table=args.migrations_table,
             migration_column=args.migration_column,
+            attempt_id=args.attempt_id,
         )
     )
 
@@ -195,6 +197,7 @@ def _component(args: argparse.Namespace) -> int:
             grants_path=args.grants,
             journal=args.journal or default_journal(),
             timeout=args.timeout,
+            attempt_id=args.attempt_id,
         )
     )
 
@@ -268,6 +271,9 @@ def _add_component_parser(nested: argparse._SubParsersAction[argparse.ArgumentPa
     parser.add_argument("--journal", type=Path, help="Run journal directory.")
     parser.add_argument(
         "--timeout", type=float, default=60.0, help="Deadline of the read, seconds."
+    )
+    parser.add_argument(
+        "--attempt-id", default=None, help="Bind the verification record (v2) to this attempt id."
     )
     parser.set_defaults(verify=_component)
     _common(parser)
@@ -346,6 +352,9 @@ def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser])
     file_parser.add_argument("--sha256", required=True, help="Requested content SHA-256.")
     file_parser.add_argument("--cwd", type=Path, help="Directory for the tests.")
     file_parser.add_argument("--timeout", type=float, default=300.0, help="Seconds for the tests.")
+    file_parser.add_argument(
+        "--attempt-id", default=None, help="Bind the verification record (v2) to this attempt id."
+    )
     file_parser.add_argument("tests", nargs="*", help="Test argv after --, run if content matches.")
     file_parser.set_defaults(verify=_file)
     _common(file_parser)
@@ -369,6 +378,9 @@ def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser])
     )
     migration_parser.add_argument(
         "--migration-column", default="version", help="Column that stores the migration identity."
+    )
+    migration_parser.add_argument(
+        "--attempt-id", default=None, help="Bind the verification record (v2) to this attempt id."
     )
     migration_parser.set_defaults(verify=_migration)
     _common(migration_parser)

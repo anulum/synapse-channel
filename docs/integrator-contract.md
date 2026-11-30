@@ -132,8 +132,9 @@ synapse operation outcome --task T --name C/checker run-001.json
 synapse operation verification --task T --name C/checker verification.json
 ```
 
-`verify-result` writes a `synapse.result-verification.v1` record: `verified` only
-when the observed effect is exactly the requested one. Outcome and verification
+`verify-result` writes a `synapse.result-verification.v1` record (or a
+`synapse.result-verification.v2` record carrying `attempt_id` when scoped to an
+attempt): `verified` only when the observed effect is exactly the requested one. Outcome and verification
 records are published by an identity the ACL policy grants `operation-evidence`
 on the task, usually a checker separate from the worker; an open hub keeps the
 declaration but refuses unauthorised evidence. In Python: `read_outcome`,

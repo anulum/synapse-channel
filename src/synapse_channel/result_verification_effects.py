@@ -44,6 +44,7 @@ from synapse_channel.core.generation_chain import (
     chain_head,
     read_generation,
 )
+from synapse_channel.core.result_verification_record import is_valid_verification_attempt_id
 from synapse_channel.core.sqlite_schema import schema_digest as _schema_digest
 from synapse_channel.result_verification import ResultVerification
 
@@ -71,10 +72,19 @@ def _record(
     result: str,
     observation: str,
     evidence: dict[str, str],
+    *,
+    attempt_id: str | None = None,
 ) -> ResultVerification:
     """Build one result record from an observation that has already been made."""
     return ResultVerification(
-        operation_id, verifier, communication, effect, result, observation, evidence
+        operation_id,
+        verifier,
+        communication,
+        effect,
+        result,
+        observation,
+        evidence,
+        attempt_id=attempt_id,
     )
 
 
@@ -372,8 +382,16 @@ def _verify_chained_deployment(
     evidence = _build_chained_evidence(spec)
 
     def verdict(effect: str, result: str, observation: str) -> ResultVerification:
+        v2_attempt = spec.attempt_id if is_valid_verification_attempt_id(spec.attempt_id) else None
         return _record(
-            operation_id, "deployment", communication, effect, result, observation, evidence
+            operation_id,
+            "deployment",
+            communication,
+            effect,
+            result,
+            observation,
+            evidence,
+            attempt_id=v2_attempt,
         )
 
     try:
@@ -658,6 +676,7 @@ def verify_migration(
     communication: str = "not_supplied",
     migrations_table: str = "schema_migrations",
     migration_column: str = "version",
+    attempt_id: str | None = None,
 ) -> ResultVerification:
     """Verify that ``migration`` is recorded and the schema digest matches.
 
@@ -718,6 +737,7 @@ def verify_migration(
             result,
             observation,
             evidence,
+            attempt_id=attempt_id,
         )
 
     found: tuple[object, ...] | None = None

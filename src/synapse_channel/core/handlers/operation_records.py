@@ -325,6 +325,7 @@ def _evidence(
             result=verification.result,
             seq=seq,
             evidence=verification_digests(verification.evidence),
+            attempt_id=verification.attempt_id,
         )
     _record_contradiction_trigger(hub, store, ledger, request.operation_id, seq)
     return _Verdict(STATUS_ACCEPTED, f"{request.record} recorded", seq=seq)
