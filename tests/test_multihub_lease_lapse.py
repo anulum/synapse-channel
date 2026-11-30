@@ -7,11 +7,9 @@
 # SYNAPSE_CHANNEL — a claim whose lease lapsed on its own hub stops asserting authority
 """A claim whose lease lapsed on the hub that granted it no longer asserts ownership.
 
-A hub expires a lapsed claim in memory and journals no release. A follower that keeps such a
-claim live until a release would see the granting hub assert its namespace for ever, and a
-later grant by another hub would look like a partition that never heals. A claim is lapsed
-once the granting hub's own journal has moved to or past its ``lease_expires_at``: the
-comparison uses only that hub's clock, never the follower's or another hub's.
+A live sweep appends one lease-lapse release before it drops the claim. A journal that has
+no such release still lapses the claim once the granting hub's own journal has moved to or
+past its ``lease_expires_at``. The comparison uses only that hub's clock.
 """
 
 from __future__ import annotations
@@ -205,6 +203,32 @@ class _ScriptedPeer:
         """Return the next queued batch, or nothing once they are served."""
         del after_seq
         return self._batches.pop(0) if self._batches else []
+
+
+def test_a_claim_with_no_later_event_still_asserts() -> None:
+    """A lease that nothing has passed, and no release, still asserts its namespace."""
+    events = [_claim("hub-a", 1, 1.0, "T", lease=10.0)]
+    assert asserting_owners_from_events(events, project_of=_project_of) == {
+        "OWNED": frozenset({"hub-a"})
+    }
+
+
+def test_a_lease_lapse_release_drops_the_claim_with_no_later_event() -> None:
+    """The sweep's own release is enough. The claim does not wait for a later stamp."""
+    events = [
+        _claim("hub-a", 1, 1.0, "T", lease=10.0),
+        _ev(
+            "hub-a",
+            2,
+            11.0,
+            EventKind.RELEASE,
+            task_id="T",
+            cause="lease_lapsed",
+            lease_expires_at=10.0,
+            epoch=1,
+        ),
+    ]
+    assert asserting_owners_from_events(events, project_of=_project_of) == {}
 
 
 async def test_a_watch_heals_a_partition_once_the_peers_lease_lapses(tmp_path: Path) -> None:

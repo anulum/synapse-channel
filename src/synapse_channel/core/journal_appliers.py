@@ -112,6 +112,9 @@ def _release(context: ReplayContext, ports: ReplayPorts, event: StoredEvent) -> 
         raise ports.unsupported(
             f"legacy release conflicts with protected custody at sequence {event.seq}"
         )
+    claim = context.state.claims.get(task)
+    if event.payload.get("cause") == "lease_lapsed" and claim is not None and claim.checkpoint:
+        context.state.expired_checkpoints[task] = claim.checkpoint
     context.state.restore_release(task)
 
 

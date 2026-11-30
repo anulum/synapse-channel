@@ -97,6 +97,7 @@ from synapse_channel.core.hub_service_lifetime import (
     HubServiceLifetime,
     WatchdogTelemetry,
     audit_dark_seat,
+    journal_due_leases,
     liveness_services,
     trigger_watcher_for,
 )
@@ -1172,6 +1173,7 @@ class SynapseHub(HubConfigView):
             # refresh presence or trigger lease-expiry publication.
             if self.clients.bound_agent(websocket) != sender:
                 return False
+            journal_due_leases(state, self.journal, self.clock())
             state.heartbeat(sender)
             return True
 

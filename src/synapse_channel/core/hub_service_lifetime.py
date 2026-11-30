@@ -25,6 +25,7 @@ from synapse_channel.core.abandoned_claim_sweep import AbandonedClaimSweep, comb
 from synapse_channel.core.handlers.delivery_modes import delivery_expiry_loop
 from synapse_channel.core.handlers.operation_triggers import watch_operation_triggers
 from synapse_channel.core.journal import record_dark_seat
+from synapse_channel.core.lease_lapse import journal_lapsed_leases
 from synapse_channel.core.merkle_checkpoint import LiveCheckpoint
 from synapse_channel.core.message_forward_origin import message_forward_retry_loop
 from synapse_channel.core.systemd_notify import WatchdogTelemetry as WatchdogTelemetry
@@ -37,6 +38,16 @@ if TYPE_CHECKING:
 def audit_dark_seat(journal: Any, payload: Mapping[str, Any]) -> None:
     """Append one dark-seat audit row through the journal writer."""
     record_dark_seat(journal, payload)
+
+
+def journal_due_leases(state: Any, journal: Any, now: float) -> None:
+    """Append lease-lapse releases on a live hub that has a journal.
+
+    Replay does not call this. A hub with no journal keeps the memory-only expiry.
+    """
+    if journal is None:
+        return
+    journal_lapsed_leases(state, journal, now)
 
 
 def liveness_services(hub: Any) -> AbstractAsyncContextManager[None]:

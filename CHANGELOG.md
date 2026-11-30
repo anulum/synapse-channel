@@ -169,6 +169,16 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- **A lapsed lease is released in the journal before the claim leaves memory
+  (`core/lease_lapse.py`).** The live heartbeat and the claim path append one
+  `release` with `cause` `lease_lapsed`, the lease time, and the epoch, and only
+  then drop the claim. A failed append leaves the claim in place for the next
+  sweep. A second sweep of the same epoch does not append again. A claim that
+  does not state a finite lease is not released by the sweep. Replay appends
+  nothing; it restores the checkpoint from that release. A journal that never
+  recorded the release still lapses the claim once a later event of the granting
+  hub is stamped at or after the lease.
+
 - **Status and cross-repository watches leave ANSI colour off when colour is
   refused, and a dashboard write accepts its own HTTPS origin.** A
   colour-capable terminal still redraws in place. A non-empty `NO_COLOR`, or

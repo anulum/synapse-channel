@@ -63,11 +63,10 @@ def _lease_of(payload: Mapping[str, Any]) -> float | None:
 class _LeaseLapse:
     """Tell a claim whose lease has lapsed on the hub that granted it.
 
-    A hub expires a lapsed claim in memory and journals no release, so a follower reads the
-    lapse from that hub's own journal: a claim is lapsed once an event of the granting hub
-    is stamped at or after its ``lease_expires_at``, exactly as the hub's sweep keeps only a
-    lease later than its clock. Another hub's clock never lapses it, and a claim that states
-    no lease stays live until its release.
+    A live sweep appends one ``lease_lapsed`` release before it drops the claim. A follower
+    that has not yet seen that release still treats the claim as lapsed once a later event of
+    the granting hub is stamped at or after ``lease_expires_at``. Another hub's clock never
+    lapses it, and a claim that states no lease stays live until its release.
     """
 
     def __init__(self) -> None:
@@ -364,9 +363,9 @@ def asserting_owners_from_events(
     its own task ``T``.  This fold therefore keys live claims by
     ``(hub_id, task_id)`` and orders each hub by its authoritative local sequence.
 
-    A hub expires a lapsed claim without journalling a release, so a claim also stops
-    asserting once its hub's own journal reaches the claim's ``lease_expires_at``; only that
-    hub's clock counts, and a claim that states no lease stays live until its release.
+    A live sweep now journals ``lease_lapsed``. A claim that has no such release still stops
+    asserting once its hub's own journal reaches ``lease_expires_at``; only that hub's clock
+    counts, and a claim that states no lease stays live until its release.
     """
     live: dict[tuple[str, str], Mapping[str, Any]] = {}
     lapse = _LeaseLapse()

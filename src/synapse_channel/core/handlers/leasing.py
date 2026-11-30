@@ -42,6 +42,7 @@ from synapse_channel.core.handlers.leasing_mutations import (
     save_checkpoint,
     update_task,
 )
+from synapse_channel.core.hub_service_lifetime import journal_due_leases
 from synapse_channel.core.journal import (
     EventKind,
     record_checkpoint,
@@ -107,6 +108,7 @@ if TYPE_CHECKING:
             ...
 
         journal: EventStore | None
+        clock: Callable[[], float]
 
         @property
         def require_fencing_epoch(self) -> bool:
@@ -219,6 +221,11 @@ def _journal_bound(
     has to handle a missing one.
     """
     return None if journal is None else partial(step, journal)
+
+
+def _journal_actor_leases(hub: LeasingContext, state: SynapseState) -> None:
+    """Append due lease releases on the state a claim mutation is about to change."""
+    journal_due_leases(state, hub.journal, hub.clock())
 
 
 def _claim_denial_reason(message: str) -> str:
@@ -488,6 +495,7 @@ async def apply_claim_async(
     journal = hub.journal
 
     def mutate(state: SynapseState) -> ClaimApplication:
+        _journal_actor_leases(hub, state)
         candidate_context = _CandidateClaimHub(
             state=state,
             waits={waiter: set(tasks) for waiter, tasks in hub.waits.items()},
@@ -576,6 +584,7 @@ def _claim_mutator(
     """Build a claim mutation whose candidate sees the current wait graph."""
 
     def mutate(state: SynapseState) -> ClaimApplication:
+        _journal_actor_leases(hub, state)
         return apply_claim(
             _CandidateClaimHub(
                 state=state,

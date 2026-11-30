@@ -1278,15 +1278,51 @@ class SynapseState:
         the extended expiry separately. An expiring claim's checkpoint is
         retained so a later claimant of the same task can resume from it.
         """
+        deferred: list[TaskClaim] = []
         for task, epoch in self._lease_index.pop_due(now):
             claim = self.claims.get(task)
             if claim is None or claim.epoch != epoch or claim.lease_expires_at > now:
                 continue  # superseded entry: released, already expired, or renewed
-            if claim.checkpoint:
-                self.expired_checkpoints[task] = claim.checkpoint
-            del self.claims[task]
-            self.pending_handoffs.remove(task)
-            self.owned_claims.remove(task)
+            if task in self._lease_index.held:
+                deferred.append(claim)
+                continue
+            self.drop_lapsed_claim(claim)
+        for claim in deferred:
+            self._lease_index.track(claim, self.claims)
+
+    def pop_due_leases(self, now: float) -> list[tuple[str, int]]:
+        """Pop due ``(task_id, epoch)`` heap entries without dropping their claims."""
+        return list(self._lease_index.pop_due(now))
+
+    def clear_lapse_holds(self) -> None:
+        """Forget holds from the previous sweep so a failed append can be retried."""
+        self._lease_index.held.clear()
+
+    def hold_lapse(self, task_id: str) -> None:
+        """Keep ``task_id`` in memory through the expiry pass that follows a failed append."""
+        self._lease_index.held.add(task_id)
+
+    def requeue_lease(self, task_id: str) -> None:
+        """Put the live claim's lease back on the expiry heap."""
+        claim = self.claims.get(task_id)
+        if claim is not None:
+            self._lease_index.track(claim, self.claims)
+
+    def drop_lapsed_claim(self, claim: TaskClaim) -> None:
+        """Drop one lapsed claim and keep its checkpoint for a later resume.
+
+        A newer live claim for the same task is left untouched, including its
+        checkpoint and owner index.
+        """
+        task = claim.task_id
+        live = self.claims.get(task)
+        if live is not None and live.epoch != claim.epoch:
+            return
+        if claim.checkpoint:
+            self.expired_checkpoints[task] = claim.checkpoint
+        self.claims.pop(task, None)
+        self.pending_handoffs.remove(task)
+        self.owned_claims.remove(task)
 
     def _expire_resources(self, now: float, ttl: float = DEFAULT_RESOURCE_TTL_SECONDS) -> None:
         """Drop resource offers not refreshed within ``ttl`` seconds of ``now``."""
