@@ -836,6 +836,11 @@ FROZEN_ERROR_CODES: dict[str, tuple[str, str, type[BaseException]]] = {
         "waist_compatibility",
         ValueError,
     ),
+    "ApprovalEnvelopeError": (
+        "synapse_channel.core.approval_envelope",
+        "approval_envelope",
+        ValueError,
+    ),
 }
 
 

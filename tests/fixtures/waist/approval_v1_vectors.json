@@ -1,0 +1,331 @@
+{
+  "contract": "synapse.approval.v1",
+  "domain": "synapse.approval.v1",
+  "policy_generation_domain": "synapse.policy-generation.v1",
+  "now_ms": 1764300050000,
+  "rendered_plan_utf8": "{\"action\":\"release\",\"target\":\"0.99.69\"}",
+  "subject_digest": "4f198fa11b1cc7834204744b2f0f86a0f1367b589c37bccf2725b91fcfc51c4c",
+  "keys": [
+    {
+      "name": "alice_ed25519",
+      "key_id": "2d91888967acfb5b",
+      "suite": "ed25519",
+      "public_key_hex": "fc1c5999399f9943dfc59ca165982a299921c38a5fafd81d84fd9d3e93052d75",
+      "subjects": [
+        "OPS/alice",
+        "OPS/alias-sharing-alice-key"
+      ]
+    },
+    {
+      "name": "bob_ed25519",
+      "key_id": "4ed6265bc29fbd34",
+      "suite": "ed25519",
+      "public_key_hex": "836e459ba16ca7ccd2b2a458f4cf9f5abb2e5cf3cb5fd0652e0140390679cdf4",
+      "subjects": [
+        "OPS/bob"
+      ]
+    },
+    {
+      "name": "policy_ed25519",
+      "key_id": "887512243daf6337",
+      "suite": "ed25519",
+      "public_key_hex": "580cbb09186c43c34da3e6bc498aa5e58a80e3756e4c924603830b66ff02bf02",
+      "subjects": []
+    },
+    {
+      "name": "hybrid_approver",
+      "key_id": "9bcd9f843819eba1",
+      "suite": "ed25519+ml-dsa-65/v1",
+      "public_key_hex": "3bbdbf33f1de701f024dd8e91dbf5685bc783187d3887601917798b4379d95914ab0e0ca8bc0541a73286b67c01a632e887e9def51af87900361993a753cfc22b1243c72393aa0a9fafb6b1f061811125c3051435b3d96b796d5caef87fe0ffd45b52f769f605388499e397c25bc36a1e09e4ab75d1bf2ba1a17f6b4476543eef50963c2e42cedac09ebc913d8dde8b16a19c9be19f57eb7fd24bc7f8d76136c92d6efc1d8a32334c9b0c42b69ee32aafc33e38e36388271c6511f6dc2428d86966ecffa456dbf34389f47772be77e6302f95063f59bfc6bc94e505d15254fa546c8bcb5af142fb321d078b328c1e8660749d2abf9dd510a04d8c3dede08eda7739d1e967c9369ad198a418fafa0f2d41475e1262cd3e9b4514e0f02067908e9c7175ea3005efee394269f9058dec53f0b743430dd97d0d1a45d80e0962cd97adba78d1d26aa825fa1a39fdff886ddcaec0bce9eef47a6f77169f3509b3158896fbbb3c8316c1ec12e9515c82827dd7a5b65246a6285a67f1cee042c044d3908249539f17ae55a6c024a3948653442f3b5bd3e96d6821d43b27b9349736527e63e33f2e2305a289d39c29991d9d4ee2e52d1a200be074cfb52044fdc9b417048ca311a4049e6a0f2a16cc7f45baa6aca9e37c72ef79f2c97b5e4f940bb02b812604164cce4a06126f74d202a65384d93f5a296e29128ede13e5787eaa93ea72659c36195874fe3a97d73a8b5289444570d91281938925f31dced7c09e7c6dada91986ff66f14c42c7cb7919babba5289b011775cedd2214625a8e9bc3631c521f6ef27ff7220881d2d93f6d24d70bd53172e2a159908b5770b137b04b5ecec19fbad7612fa5b6fdd9613e525893cd388de7be68e7e5e152836a1937dec92290b6ff687f2277965899d4be682d338d7eab391f4e084988b445f36ca2d2e6b27cc7f8215e9a59a6e80d03e1a81be9642170d4c82000da7838b81ea665202e15dd4e8a99e6140f11d826775d5ecaa66c3c2fa546d0c59c4a1e07b757ae83f5b3839eb5fbac114623b7f0a60f33a6cb6b3d72ae8210833b768589ffa16a5c4f3d4809bf62a03baee1a9136870fb1dbf074301968099af5090824b6dc6ea06e3b4e3c3fa3fa899bdcc153c6c723ed79379adbeac762c28a8d99fdc14bfca669b7c6a720271a58b1a8a2f4c0e27909152546666449921c0d054d96320c52ccd57d9003c9b5e2aff54b4aa776e0adb4826e327b8010aed710b261eb37a414089d2db86b926698276a1fc0ec326115371cdeae89d5ff25c475814380bdab3578f8d6fbc7554ed02944eb8ef00be4902d2eeea2f28261b1430d53166442baa0ab9ffca3f3546d5b6c4f62ce54a2e1c77f348b1fb6bd87fb5b764745834c6be325bf2b86613acce23390bb1751d7271a7cedeec7926c0268601d9f6d8e7deae346ead191c64792fa878dbd77e9a0660b1042c8c7d4d9c9f73e2152b056ae8d150a65fda8465f46a25d714db59fed4bb905fbceb4ca1a4e5d63a12a0409ea717f2f85ab57352a44c4d2e0673983d0d693c0f72f5fec69fb77cc180b0b92b884dfb855a088bb764f50445e2bcee661e56c7d704a7ac9798d8e2dd3f048e44fe47404945ce88adb4fb8f9da8cd4278b5379584addd620814f8cc1876950888845b359640da93e6bf84fc040fc3fcc3167ad4e9b2e4b9f9e4395a1f9d8c9c7051f45cceda0a4a5aefb4ef4c4bddee8e3559e69b1dc8b7e9e964ed000c8353acb4bb61ca8af754ff6c9bd30f89680b7f787d8f924c1906dd9f6750957e72279ad27e0233ec3c1503742bef7afda0d0b5781c732abc04521cdea0adfa7dd6fd8bd80aedbee1c6c751ad0e33bdc65ec6c7ebff5acd52dc7de9b1a069533f2573a958e4d75ec534cf572fc7461bac9e6ed6940bc4493fad61494a2d949da65b8b7b69d9653b5bc9e4c4deadc009387ebaa3dc64ace9a0eb81837f96d16e0f58495def1b663dd9f5ee4b22ef1ede2ce535c1156c30607df8f2831cbf3f3a3be52ef61bde3ea36f1b448857e7b59c629586eaeb2bece80529ccab7facdec341114375841fb6fbc57998a862766179c794692f6abfd4bbdfd7e5c695e07dd96752cd8066b1337b4fc461596ef2238ebe68ecc04add9dccb86d5dfd902cdcb33de1bb1ce2be2f1232acdad8254819e7ad9028d8f31410361cf86050366a3e2ff29d86055cc7d1b4d6e2d86290b001f29101ac2c9ce594e3c27c44dfeeb09a24f4dea7f6de2b271634f6af1fd0045dc18c241aa674532e940bc4ba84df7f6ac7ff3eda3a75ef00d16a318fe92754bc63223f70400ba5811f7ff232345a3e06d997c7fc42cee2770a92ebc4ff7d4546c1601b32c3f99be5f8eb143c317dd9ea0bcf3c9e5966a098a98703ef482f171e9ba4fa3800117ca21c332264bf090417c9bad150d066971bf6c45b56a461d22f8352989c6d8f6714535be00e3cfc381718e2e5f4d7bedba7e240bc5c52f8b0247f764dd523f5be9a2339862efb98e0eabe7f2739c655e7ee2eaa120de655f0d550d31e252945d629ae9d04a7ae3476aacc5c50cf0c954c79fac782fd461ef004fc9fe446c1e69cf77e6cc944ebc3c482c23a7c451d6581daccb60cf9839db6a9a809d2d06dcd36919161d8bd40229200bbd1a5c6cebd450eec629527f56ee1bc87ffd52e6b8b05fff4223267779fcac1671b1d7ea0d1ded137ab1b24a3bd27220e477fdc4a539b4d6a7acef704eef4a06318a3ef9314b523298276dcc86ea1a8ee1aeb032694c1e64d57c48d0a607a366130b1648106d41facf5f5d69",
+      "subjects": [
+        "OPS/carol"
+      ]
+    }
+  ],
+  "webauthn_challenges": [
+    {
+      "name": "approve_challenge",
+      "rendered_plan_utf8": "{\"action\":\"release\",\"target\":\"0.99.69\"}",
+      "subject_digest": "4f198fa11b1cc7834204744b2f0f86a0f1367b589c37bccf2725b91fcfc51c4c",
+      "decision": "approve",
+      "nonce": "0102030405060708090a0b0c0d0e0f10",
+      "expires_at": 1764300300000,
+      "challenge_hex": "b3dde8dc0407b0e1e7a527e4cbc2d37257eab77466509ad0e1c431743055598d"
+    },
+    {
+      "name": "reject_challenge",
+      "rendered_plan_utf8": "{\"action\":\"release\",\"target\":\"0.99.69\"}",
+      "subject_digest": "4f198fa11b1cc7834204744b2f0f86a0f1367b589c37bccf2725b91fcfc51c4c",
+      "decision": "reject",
+      "nonce": "2122232425262728292a2b2c2d2e2f30",
+      "expires_at": 1764300300000,
+      "challenge_hex": "07b3fc0638218429cddb208c1e39413c86ffe091d6874a0063f81d8ec5b9d95a"
+    }
+  ],
+  "valid_approvals": [
+    {
+      "name": "ed25519_approve_alice",
+      "document": {
+        "contract": "synapse.approval.v1",
+        "approver": {
+          "subject": "OPS/alice",
+          "key_id": "2d91888967acfb5b"
+        },
+        "subject_digest": "4f198fa11b1cc7834204744b2f0f86a0f1367b589c37bccf2725b91fcfc51c4c",
+        "decision": "approve",
+        "nonce": "0102030405060708090a0b0c0d0e0f10",
+        "issued_at": 1764300000000,
+        "expires_at": 1764300300000,
+        "suite": "ed25519",
+        "signature": "cxDz7V42PvSF3BgCfh5FLjbm5GaxTtFrgwerxwmQbiHrbFueilWX4u9YFVrxnC6LnAmRVMjW99025Uo-PE7cBA=="
+      }
+    },
+    {
+      "name": "ed25519_approve_bob",
+      "document": {
+        "contract": "synapse.approval.v1",
+        "approver": {
+          "subject": "OPS/bob",
+          "key_id": "4ed6265bc29fbd34"
+        },
+        "subject_digest": "4f198fa11b1cc7834204744b2f0f86a0f1367b589c37bccf2725b91fcfc51c4c",
+        "decision": "approve",
+        "nonce": "1112131415161718191a1b1c1d1e1f20",
+        "issued_at": 1764300000000,
+        "expires_at": 1764300300000,
+        "suite": "ed25519",
+        "signature": "dPo2aZV9CEe51wsHtRCgZ0FjcJu8Y0VoTC-YzqrR39PMgBOQ09ZRYS3zTyM5uQNYt49xqBkacr-BhTNBeiKdDw=="
+      }
+    },
+    {
+      "name": "ed25519_reject_alice",
+      "document": {
+        "contract": "synapse.approval.v1",
+        "approver": {
+          "subject": "OPS/alice",
+          "key_id": "2d91888967acfb5b"
+        },
+        "subject_digest": "4f198fa11b1cc7834204744b2f0f86a0f1367b589c37bccf2725b91fcfc51c4c",
+        "decision": "reject",
+        "nonce": "2122232425262728292a2b2c2d2e2f30",
+        "issued_at": 1764300000000,
+        "expires_at": 1764300300000,
+        "suite": "ed25519",
+        "signature": "0cYBA3GcRiqxQa6RjqeLhE7PYHQjJGvUvsa29BLggO00n-7391PszyX6Z7p4HEikIxtn_xhmI29Z8rL-HCh7Ag=="
+      }
+    },
+    {
+      "name": "ed25519_approve_n_minus_1_optional_field",
+      "document": {
+        "contract": "synapse.approval.v1",
+        "approver": {
+          "subject": "OPS/alice",
+          "key_id": "2d91888967acfb5b"
+        },
+        "subject_digest": "4f198fa11b1cc7834204744b2f0f86a0f1367b589c37bccf2725b91fcfc51c4c",
+        "decision": "approve",
+        "nonce": "3132333435363738393a3b3c3d3e3f40",
+        "issued_at": 1764300000000,
+        "expires_at": 1764300300000,
+        "suite": "ed25519",
+        "ticket_ref": "OPS-42",
+        "signature": "ErcBBH1qDppPLHaHxskkMX0QBqf2l7ppWsvfLHH7SZESo2eAonjQ7y1aqZpkzTIvuWrzx-UdJOFoTmT716DABA=="
+      }
+    },
+    {
+      "name": "hybrid_approve_carol",
+      "document": {
+        "contract": "synapse.approval.v1",
+        "approver": {
+          "subject": "OPS/carol",
+          "key_id": "9bcd9f843819eba1"
+        },
+        "subject_digest": "4f198fa11b1cc7834204744b2f0f86a0f1367b589c37bccf2725b91fcfc51c4c",
+        "decision": "approve",
+        "nonce": "4142434445464748494a4b4c4d4e4f50",
+        "issued_at": 1764300000000,
+        "expires_at": 1764300300000,
+        "suite": "ed25519+ml-dsa-65/v1",
+        "signature": "UGjgTcjWhy5iRmPyQqnT4o90bKG5X2AMyBOf8gZvlc-jRDjnq_dJZR4XdajlJTfh7hr0TT6pIwPvfms8BkMTABCjGpqI8UNoofc6d2254GrmNOJH9Hjpa7Bliq0BDc0abfUQlik79yJgYzLASEpfoQj9UitdHLQGYmU0Dw6Eyei0NcVRCWnhEguVTgQk68Ye7dfw3AzeEcqee0acvdEtkqe_wULPk4ttqaXHMnt6FhmpahWUnw8glWVFFhy7083cXtxdBzLpazVMh_ZOQpMAIoYpD25BGMY-lvvl-cv6bcDdkMMr6pP3jevP02QlWRiGSNyHKGYn2YkaIg4YHUoAam5RahRaenhWSn_B6nErJJmR9Sjz_QC-bdWML2m_0N5UFr5eJX06pGaCkgkfFyCz_heOMMFzgiE7U7OB-yEXMXuvwOxw5v9w6Dhlanfj2t2Jmqh8sIyEqh2FHYYWnbjnmK2INlufRAaaZZ-hXMw66MGCzfExJCAWmfhebassXzBGsl4AJdVNzkc8jWEBd8kqt9cUTKfFK8NLbsopq18z9TaNw5PT1R2FAEtb6R_zSn27RZ7K2O4FFXOmfAlRlJHHMkkgD-bDp7qHdcvTrbRdK640fj9KqOBjqjLmEzRTpVD35OsveVtDQk_HN1bkYujRPuEZh__q0Dntl2ZyDSI1Qk40kCL0bjXUbS6Sn_om-9R3WxNmbESu6TCdDwU-sMssEeaAKrn7e3Ag7iamgkfYCqkRe4FUU5opNGQQ4XobvEXxNxttjInXbO2y5fiKhYQvdR9F3ashOuWbcnVraRGcFlZPgQSbT1JmiM2g_pWET85NVIvnUgZy02OjNlf5Ay6QFAU8vh_r1joqQk9a_PuyhM2Uu-qXUxAoVkqqTsYlHg2LLFzrgHjTVfMvDO2rc9DTdzgHKyQamZiOUnb3PA3iJ_w7sp-q5TEnCG7mzvH1L8mlSuhwpEUyQ0KDRzw6CCW-uzs4ZqA4TwKoMdijzb1yWLknwsu6OR9JK4Jm6BuXWm9JobUI9EhMx4mnQcb3PMgnjL3k8DaZIzj9dR9E_bfJMOs4hiGfaqAL-ZVJDI65sK97CWLeGUWrFDWJrvtJxkH_drj75myiiYxPP5BWrylvssNDteYTaJvKG3SmEQLXpsDe-PjLAQqJUBfsTqP8_S0ie5zIjslx3-wtkw7Dr9s4aoOqGgbeqoOzq-EYH2sYl0eCQ0tBQxAsIJoAccY7FBghmVFvN4qZE-mB54owFucSfgHyFP3dNUyXV1nw4HfBw6nHHgI5ecjxLdGdQJ81Yv92Bmcq18K2DCM3-H14Gh2JzdgNRTnH-5ifIwpRzGVgtAIqp3a5-qQnqQ3kIkAB3_Wr_aASiTTMGhuOfLwW-j_qWbKmWlBXlkDiTsDEvHVyJJG5yGmNxL92PO4ihPnSuxLmpDtu2U3fUcf5kdym378NfPUbOIVZFZ2nGxP6iO38RoFLfd5MObNDKQdAnlyylQeyqSUyij8LjoccuPspAR7Npq5D4Yli3JfXied9levyLmBz-n-Vcm2NkFWFAeWGz9BcLA3-uS5VYAt3iHAviVOl_6Hrh9ajNutN3yBAv6cdpFh1V8Ik6xY2r97uy-12nOfffdbGBtdlWgj9O8ddkEC51OKB1yCmcSxTRmYMYAQJ2pO_QZegBGDtKa9IEgKAcjQGsVuC71-E0bX9xVn5VlURpkjMsIb0Q2GB6XFICOL9kvQIhvsZNXOXlCdv9BTiAAPSRoyGYCv6XXJmuz3BWCbHu7CRuK_6cn1jjF-WxPguO1lWmS1rUzf5bK-3hj7xcfekkLGoHSV5y4t16Wwhm3lVRUcr6uG3fi0R88uGRGJV9-JAx7b1PrXrL8op_uCfXpFlJSuwrOHTenE0NVPWOmC8163M71awe9RhgVEGc2p3pFtLwhWtkNi1PZgHRAc5KHQDR2udmV40OF4iobGWZO94bxco-A5Wo0dlHMT6Hp-LCB5hREfmX5ZKbtQhR9Gt3IiNxG5f5sDStdx_FM_1JkS345pW46b4-hKjVDyfnRlawtR5bEODUA6Xni7owv3L213wfik7bohkG-d_C7bKA8UkF_litCVJAyEZGSN2xx26YqCzE8oiy5fTkyDPGCgsPBZoQSKhwHXtfBz37VUFrmoyPXPk3IF_6WO-sw5XIal-_yM6h1i1glNX6bvSD1ycrzZLN2IU34bSCrRSFi_w9hTrDXWnDy5ox-OnwJpRnLdGkAgi9NS7BzE0hp_CpcjuBIXgGrZIMlWSsSfq1Ahu988uybBEhZ8lQXpEFUYq_iOVR6MUFIuto1j2CrR6vN8NcaPcd_DC4Wm64MMucVAu6Oip80GkJfpVZ54nV-hGOlMQ5O6Es1UYxesAxTVkLkn5zAuEQyG-uEfQwWTX5m_dc1ib6hLVR57k3_V6OfXLSxLIeo9ZbwB6zOOp2v3Av3wJhkPz15HRBHSH0jBR63V-AVywRdTVYqJ7PGK-D-o4_S0Lv2w4lF11ktw0sZVXshG84sg6BEh3PML2I5BWPODqMUw0v1fmEgR0IXhm0KlQRXJzv-VY_JyuhUNy5sS-Om26HsRf3mkWf1f9-FUl6-SgMvY8N2_FiXohVyEZYCQ5qL0F-c0f3ET4m0L19V2ctn61jEiZOy58zq-FrDWllics3hexMRu0p21_QGFclGQ6MeTFqshINvaMZoeyNr1jfCRTs3gUDB3iGUljDjus6wXUswJ_R6FBERtM3nmlVYRShK5_1oFecD9VxNrJpL_aexFFMxQr3rBA4vpnp2XXnWHpT-Havt7ts1T1kbQj4m3yE9LBi5TUGkBn3R21n8rsvV75PkLfOQvLjLhcVmMTfJlYQ7e1DczKdCX7gkTLFvvWkpcnShvc7ifGLHF7kb0oKYoG5Yz8Mc6pDVPUbKrSCyQbc1RN7aItX5TQY3v0KcnqCR3FytsHniP_BuHba6k3IzNgHGa4V7YA2FnZaeq1pL6ZmGmlZyaHJbUw12b17evpueDdhUimvW5htWwqgIl7x4ZLoWYQhyetls4vNmrgPQ3u0perpy4-Jd6SGdhsOKUFiGibgGuwqPP74ot99wGAflHFN1EOQ-ugyt4tDc9DCUoktFaaNXQiQXYjkrGB3nDNgryNZMtPJwujRpD67CWEz0PlQumc2VmYO3qsQQtuJCmFzYtz97-4e4QMsgYVUZRyV8v32SL5UKUA7cbF6IMgnR2UqB3qk7xmlW8u001Hw-wIWWJ7NP5BebsKkrkbe-LnY-AfeDeKRSupazPuV4He3QcxwItjVUTun3dgt5J-9QdPYdQKaDY-hqL4I3oGnk-9lfK8jwGlrGtcg2OMseRE70cbktAHkIglE83vRzpKO-aopQUZru0dXRfqkHR8QyTmjMVxAyOolwOqr5UI_CdIwnt_Q-Y3ERgEPUDb4msJ4Cdy2-V8IR3RqCjrMTOB1ei72I0EPfY-P3P10YeZGkehn7oQcUb3qy7PMOkJsXlYc3QnupNgqWw3uEzucGTd49SfhpDZGkuV_3WBwgeJJ--4lxMIdqjDMKU3uxGNQuCpfzz2U_r6jOseKGBSpH2OsD_T8BIN27vVbiN0O2006FQklFUS4W8IY3ldUFtooc8zgoNoNCT8j6WNRM7LpOr24CSIQBtL5L9g8G3lLbt1LlfT2fO5HgOkmUZWtLZGpQFBIL_eQB_NeZVISOjGk1wOs2ZD_GJC_6kVCtEn_yjQa8dzDfbMEFhhkrTk6EypAH7s7txXyWUCjvtdFKpjzlx3zxxtVZCAMZb3j8gSBGsrH6AYKSpfCFKfkvL4Qh8SQPmPkO_iXtKcvYLKeC7zHJxIG-H6k2o0HfqU0gr8WJUR63SJfq9bgij8yMBOhYBqTvDUbJyzErZCnc1nXzyUuEyQ8KBzViHk5vQm3pe4pqUa7j8kMN6Ga6zwk_mRP0-9Hb3YSHQUpVISnzCLjTCBIgSqMfLoNgTUhr2kGMtlD8vthFAWM0z-qbv_XvRWWf00szyHqrTw1J3iLyxTxtzDTVGqiNqhoFoRMFphMMOJGSt35ofc7v2fAhBHyVJobyiMeubCaMeeVkroGYhUgwUgg-2RBWQMUkh0Yb4Kde5a57jcvjImbsrpbKm81SkYtdyzfmIh-QGvifc0c-8riVz78Phv0gpi_leL_bR_9AmcE9YtY9OdASD0y_Y9mCsZ4Qpmkqv_umHNRerk9MJ1CldgPimHIJ405-edug1RI8_PfrcNATihx-cbGIt-ryHgLXKY2xsuM3GjhqbUp8cskPaBQpndou_ttKBpGOUV7qi9TTFv8m6yjiRTcvk7vbBRdYF5Cn5jmd0V5uJdqSidxXeKe7LEh6jbCJYxY1DKKk2RiPFyDijLFe7wcYHCUeyBdQdYg3XtYs0LeHz15Im4GG2qbCvLgdQgNd3w2kImMlNsg-Tl6vcIFhx6gZKeuLzK7QU4ZGeHpbPCBxPrAAUVHSQnLVt-mJ-5ARp9ieoAAAAAAAAAAAgTGx4qLw=="
+      }
+    }
+  ],
+  "invalid_approvals": [
+    {
+      "name": "tampered_decision",
+      "expected_reason": "invalid_signature",
+      "document": {
+        "contract": "synapse.approval.v1",
+        "approver": {
+          "subject": "OPS/alice",
+          "key_id": "2d91888967acfb5b"
+        },
+        "subject_digest": "4f198fa11b1cc7834204744b2f0f86a0f1367b589c37bccf2725b91fcfc51c4c",
+        "decision": "reject",
+        "nonce": "0102030405060708090a0b0c0d0e0f10",
+        "issued_at": 1764300000000,
+        "expires_at": 1764300300000,
+        "suite": "ed25519",
+        "signature": "cxDz7V42PvSF3BgCfh5FLjbm5GaxTtFrgwerxwmQbiHrbFueilWX4u9YFVrxnC6LnAmRVMjW99025Uo-PE7cBA=="
+      }
+    },
+    {
+      "name": "wrong_subject_digest",
+      "expected_reason": "subject_digest_mismatch",
+      "document": {
+        "contract": "synapse.approval.v1",
+        "approver": {
+          "subject": "OPS/alice",
+          "key_id": "2d91888967acfb5b"
+        },
+        "subject_digest": "0000000000000000000000000000000000000000000000000000000000000000",
+        "decision": "approve",
+        "nonce": "0102030405060708090a0b0c0d0e0f10",
+        "issued_at": 1764300000000,
+        "expires_at": 1764300300000,
+        "suite": "ed25519",
+        "signature": "cxDz7V42PvSF3BgCfh5FLjbm5GaxTtFrgwerxwmQbiHrbFueilWX4u9YFVrxnC6LnAmRVMjW99025Uo-PE7cBA=="
+      }
+    },
+    {
+      "name": "non_canonical_unpadded_signature",
+      "expected_reason": "invalid_signature",
+      "document": {
+        "contract": "synapse.approval.v1",
+        "approver": {
+          "subject": "OPS/alice",
+          "key_id": "2d91888967acfb5b"
+        },
+        "subject_digest": "4f198fa11b1cc7834204744b2f0f86a0f1367b589c37bccf2725b91fcfc51c4c",
+        "decision": "approve",
+        "nonce": "0102030405060708090a0b0c0d0e0f10",
+        "issued_at": 1764300000000,
+        "expires_at": 1764300300000,
+        "suite": "ed25519",
+        "signature": "cxDz7V42PvSF3BgCfh5FLjbm5GaxTtFrgwerxwmQbiHrbFueilWX4u9YFVrxnC6LnAmRVMjW99025Uo-PE7cBA"
+      }
+    },
+    {
+      "name": "unknown_critical_extension",
+      "expected_reason": "invalid_approval_envelope",
+      "document": {
+        "contract": "synapse.approval.v1",
+        "approver": {
+          "subject": "OPS/alice",
+          "key_id": "2d91888967acfb5b"
+        },
+        "subject_digest": "4f198fa11b1cc7834204744b2f0f86a0f1367b589c37bccf2725b91fcfc51c4c",
+        "decision": "approve",
+        "nonce": "0102030405060708090a0b0c0d0e0f10",
+        "issued_at": 1764300000000,
+        "expires_at": 1764300300000,
+        "suite": "ed25519",
+        "signature": "cxDz7V42PvSF3BgCfh5FLjbm5GaxTtFrgwerxwmQbiHrbFueilWX4u9YFVrxnC6LnAmRVMjW99025Uo-PE7cBA==",
+        "critical": [
+          "unrecognised_future_gate"
+        ],
+        "unrecognised_future_gate": true
+      }
+    },
+    {
+      "name": "wrong_signature_domain",
+      "expected_reason": "invalid_signature",
+      "document": {
+        "contract": "synapse.approval.v1",
+        "approver": {
+          "subject": "OPS/alice",
+          "key_id": "2d91888967acfb5b"
+        },
+        "subject_digest": "4f198fa11b1cc7834204744b2f0f86a0f1367b589c37bccf2725b91fcfc51c4c",
+        "decision": "approve",
+        "nonce": "0102030405060708090a0b0c0d0e0f10",
+        "issued_at": 1764300000000,
+        "expires_at": 1764300300000,
+        "suite": "ed25519",
+        "signature": "dizQ5MeN46H4dR2VfpDWkP2GROn0aLdkXM_VR6drAk09hqOUhuUA3xXd4s_9FiYrCi-_QYxbkXEUeuG-IBxiBA=="
+      }
+    }
+  ],
+  "m_of_n_cases": {
+    "two_distinct_keys_and_subjects_pass": [
+      {
+        "contract": "synapse.approval.v1",
+        "approver": {
+          "subject": "OPS/alice",
+          "key_id": "2d91888967acfb5b"
+        },
+        "subject_digest": "4f198fa11b1cc7834204744b2f0f86a0f1367b589c37bccf2725b91fcfc51c4c",
+        "decision": "approve",
+        "nonce": "0102030405060708090a0b0c0d0e0f10",
+        "issued_at": 1764300000000,
+        "expires_at": 1764300300000,
+        "suite": "ed25519",
+        "signature": "cxDz7V42PvSF3BgCfh5FLjbm5GaxTtFrgwerxwmQbiHrbFueilWX4u9YFVrxnC6LnAmRVMjW99025Uo-PE7cBA=="
+      },
+      {
+        "contract": "synapse.approval.v1",
+        "approver": {
+          "subject": "OPS/bob",
+          "key_id": "4ed6265bc29fbd34"
+        },
+        "subject_digest": "4f198fa11b1cc7834204744b2f0f86a0f1367b589c37bccf2725b91fcfc51c4c",
+        "decision": "approve",
+        "nonce": "1112131415161718191a1b1c1d1e1f20",
+        "issued_at": 1764300000000,
+        "expires_at": 1764300300000,
+        "suite": "ed25519",
+        "signature": "dPo2aZV9CEe51wsHtRCgZ0FjcJu8Y0VoTC-YzqrR39PMgBOQ09ZRYS3zTyM5uQNYt49xqBkacr-BhTNBeiKdDw=="
+      }
+    ],
+    "two_names_one_key_counts_as_one": [
+      {
+        "contract": "synapse.approval.v1",
+        "approver": {
+          "subject": "OPS/alice",
+          "key_id": "2d91888967acfb5b"
+        },
+        "subject_digest": "4f198fa11b1cc7834204744b2f0f86a0f1367b589c37bccf2725b91fcfc51c4c",
+        "decision": "approve",
+        "nonce": "0102030405060708090a0b0c0d0e0f10",
+        "issued_at": 1764300000000,
+        "expires_at": 1764300300000,
+        "suite": "ed25519",
+        "signature": "cxDz7V42PvSF3BgCfh5FLjbm5GaxTtFrgwerxwmQbiHrbFueilWX4u9YFVrxnC6LnAmRVMjW99025Uo-PE7cBA=="
+      },
+      {
+        "contract": "synapse.approval.v1",
+        "approver": {
+          "subject": "OPS/alias-sharing-alice-key",
+          "key_id": "2d91888967acfb5b"
+        },
+        "subject_digest": "4f198fa11b1cc7834204744b2f0f86a0f1367b589c37bccf2725b91fcfc51c4c",
+        "decision": "approve",
+        "nonce": "5152535455565758595a5b5c5d5e5f60",
+        "issued_at": 1764300000000,
+        "expires_at": 1764300300000,
+        "suite": "ed25519",
+        "signature": "b_4LeAhNhu3AGn-3LaMMkpcbU0S7El4vwsEB7Sp1sWQKXPt0gbKyCBfpbK7vHlUf0T2xJpXNwKRSQr6bGonWBQ=="
+      }
+    ]
+  },
+  "policy_generation": {
+    "valid": {
+      "contract": "synapse.policy-generation.v1",
+      "rule_generation": 7,
+      "rule_set_digest": "e17b7a910ab6b3d79a4b8b0a23d8c435e5015792d7ad1ec6399207379edfdebe",
+      "issued_at": 1764300000000,
+      "suite": "ed25519",
+      "key_id": "887512243daf6337",
+      "signature": "8uSf80Cpw77qNVOoQmodret0doYRzv5UoI4rdL--9dWqnxTRDYENcohqDS-Xn0APPG-fEpsFj-IkDo8Gg3FrDA=="
+    },
+    "tampered_generation": {
+      "contract": "synapse.policy-generation.v1",
+      "rule_generation": 8,
+      "rule_set_digest": "e17b7a910ab6b3d79a4b8b0a23d8c435e5015792d7ad1ec6399207379edfdebe",
+      "issued_at": 1764300000000,
+      "suite": "ed25519",
+      "key_id": "887512243daf6337",
+      "signature": "8uSf80Cpw77qNVOoQmodret0doYRzv5UoI4rdL--9dWqnxTRDYENcohqDS-Xn0APPG-fEpsFj-IkDo8Gg3FrDA=="
+    }
+  }
+}

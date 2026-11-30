@@ -26,6 +26,8 @@ All seven JSON Schema 2020-12 contract envelopes live under
 | `synapse.planning-event.v1` | `docs/contracts/waist/synapse.planning-event.v1.schema.json` | Planning events and correlation spine |
 | `synapse.evidence-bundle.v1` | `docs/contracts/waist/synapse.evidence-bundle.v1.schema.json` | Signed evidence and custody bundles |
 | `synapse.signature-suite.v1` | `docs/contracts/waist/synapse.signature-suite.v1.schema.json` | Shared Ed25519 and hybrid Ed25519 + ML-DSA-65 annex |
+| `synapse.approval.v1` | `docs/contracts/waist/synapse.approval.v1.schema.json` | Signed human/operator approvals, WebAuthn challenges, single-use replay, and M-of-N verification |
+| `synapse.policy-generation.v1` | `docs/contracts/waist/synapse.policy-generation.v1.schema.json` | Signed policy-plane generation announcements with fork detection |
 
 ## Shared Compatibility Policy
 

@@ -20,6 +20,19 @@ execution evidence when carrying a release claim forward.
 
 ### Added
 
+- **Signed approval envelopes (`synapse.approval.v1`) and policy-generation
+  announcements (`synapse.policy-generation.v1`)
+  (`core/approval_envelope.py`, `docs/contracts/waist/`,
+  `clients/cockpit/src/lib/approvalEnvelope.ts`).** Adds canonical signing and
+  verification under the narrow-waist signature suite (`ed25519` and
+  `ed25519+ml-dsa-65/v1`), domain-separated WebAuthn challenge verification
+  against hub-rendered bytes, single-use consumption over
+  `(subject_digest, key_id, nonce)` triples, M-of-N distinct key and distinct
+  identity counting, monotonic policy-generation tracking with fork-alarm
+  refusal, and cross-language Python and TypeScript golden vectors
+  (`tests/fixtures/waist/approval_v1_vectors.json`,
+  `tools/approval_v1_vectors.py`).
+
 - **Attempt-scoped result verification `synapse.result-verification.v2` and
   non-actor verifier enforcement (`core/result_verification_record.py`,
   `core/operation_attempt_ledger.py`, `core/operation_records.py`,
