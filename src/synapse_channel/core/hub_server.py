@@ -15,14 +15,23 @@ import socket
 import ssl
 from collections.abc import Callable, Sequence
 from contextlib import AsyncExitStack
-from typing import Any
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
 
 from websockets.asyncio.server import Server, serve
 
 from synapse_channel.core.hub_connection import shared_port_sockets
 from synapse_channel.core.hub_defaults import DEFAULT_HOST, DEFAULT_PORT
 from synapse_channel.core.hub_service_lifetime import HubServiceLifetime
-from synapse_channel.core.systemd_notify import wait_as_notify_service
+from synapse_channel.core.systemd_notify import (
+    WatchdogTelemetry,
+    make_journal_head_probe,
+    record_hub_restart,
+    wait_as_notify_service,
+)
+
+if TYPE_CHECKING:
+    from synapse_channel.core.persistence import EventStore
 
 logger = logging.getLogger("synapse.hub")
 
@@ -59,6 +68,7 @@ class HubServer:
         self._max_queue = max_queue
         self._ping_interval = ping_interval
         self._ping_timeout = ping_timeout
+        self.watchdog_telemetry = WatchdogTelemetry()
 
     @property
     def bind_host(self) -> str:
@@ -119,6 +129,8 @@ class HubServer:
         process_request: Callable[..., Any],
         max_size: int,
         close_timeout: float,
+        journal: EventStore | None = None,
+        journal_head_probe: Callable[[], int] | None = None,
     ) -> None:
         """Bind until ``stop``, then clear the address and the readiness event."""
         self._bind_host = host
@@ -157,7 +169,9 @@ class HubServer:
                 self._serving.set()
                 self._log_address(host, ssl_context)
                 services.start(stop)
-                await wait_as_notify_service(stop)
+                await self._wait_with_watchdog(
+                    stop, journal=journal, journal_head_probe=journal_head_probe
+                )
                 services.check_completed()
         except BaseException:
             if listener is not None:
@@ -172,6 +186,29 @@ class HubServer:
             self._bound_address = None
             if started:
                 self._serving.clear()
+
+    async def _wait_with_watchdog(
+        self,
+        stop: asyncio.Event,
+        *,
+        journal: EventStore | None,
+        journal_head_probe: Callable[[], int] | None,
+    ) -> None:
+        """Record any pending service exit reason and run health-gated watchdog vouching."""
+        if journal is not None and journal.path != ":memory:":
+            exit_record = Path(journal.path).with_name("hub.last-exit")
+            if exit_record.is_symlink() or exit_record.exists():
+                record_hub_restart(journal, exit_record_path=exit_record)
+        probe = (
+            journal_head_probe
+            if journal_head_probe is not None
+            else make_journal_head_probe(journal)
+        )
+        await wait_as_notify_service(
+            stop,
+            journal_head_probe=probe,
+            telemetry=self.watchdog_telemetry,
+        )
 
     def _opening(
         self,

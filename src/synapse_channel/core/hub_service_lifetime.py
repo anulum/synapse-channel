@@ -27,6 +27,7 @@ from synapse_channel.core.handlers.operation_triggers import watch_operation_tri
 from synapse_channel.core.journal import record_dark_seat
 from synapse_channel.core.merkle_checkpoint import LiveCheckpoint
 from synapse_channel.core.message_forward_origin import message_forward_retry_loop
+from synapse_channel.core.systemd_notify import WatchdogTelemetry as WatchdogTelemetry
 
 if TYPE_CHECKING:
     from synapse_channel.core.handlers.delivery_modes import DeliveryModesContext

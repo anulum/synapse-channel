@@ -55,9 +55,10 @@ class Metric:
     value: float
 
 
-def _absence_metrics(hub: SynapseHub) -> tuple[Metric, Metric, Metric]:
-    """Return abandoned-claim and dark-seat series read from the live hub."""
+def _absence_metrics(hub: SynapseHub) -> tuple[Metric, ...]:
+    """Return abandoned-claim, dark-seat, and watchdog series read from the live hub."""
     seats = hub.dark_seats
+    watchdog = hub.watchdog_telemetry
     return (
         Metric(
             "synapse_claims_released_abandoned_total",
@@ -76,6 +77,18 @@ def _absence_metrics(hub: SynapseHub) -> tuple[Metric, Metric, Metric]:
             "Dark-seat episodes alerted since start.",
             "counter",
             seats.alerts_total,
+        ),
+        Metric(
+            "synapse_event_loop_lag_seconds",
+            "Most recent event-loop tick lag measured before watchdog vouching.",
+            "gauge",
+            watchdog.last_loop_lag_seconds,
+        ),
+        Metric(
+            "synapse_watchdog_withheld_total",
+            "Watchdog heartbeats withheld due to event-loop lag or journal probe failure.",
+            "counter",
+            watchdog.withheld_total,
         ),
     )
 

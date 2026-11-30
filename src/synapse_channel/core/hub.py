@@ -95,6 +95,7 @@ from synapse_channel.core.hub_ledger_guard import FindingQuota, HubLedgerGuard
 from synapse_channel.core.hub_service_lifetime import (
     HubServiceHooks,
     HubServiceLifetime,
+    WatchdogTelemetry,
     audit_dark_seat,
     liveness_services,
     trigger_watcher_for,
@@ -1530,6 +1531,11 @@ class SynapseHub(HubConfigView):
         )
 
     @property
+    def watchdog_telemetry(self) -> WatchdogTelemetry:
+        """Return live event-loop lag and watchdog withholding telemetry."""
+        return self._server.watchdog_telemetry
+
+    @property
     def bound_address(self) -> tuple[str, int] | None:
         """Return the active TCP bind address, including an assigned port.
 
@@ -1682,6 +1688,7 @@ class SynapseHub(HubConfigView):
             process_request=self._process_request,
             max_size=self.max_msg_bytes,
             close_timeout=self.shutdown_close_timeout,
+            journal=self.journal,
         )
 
     def _prepare_serving(

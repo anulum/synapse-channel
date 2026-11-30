@@ -20,6 +20,18 @@ execution evidence when carrying a release claim forward.
 
 ### Added
 
+- **Health-gated systemd watchdog vouching, metrics, and restart reason
+  journalling (`core/systemd_notify.py`, `core/hub_server.py`,
+  `core/metrics.py`, `deploy/synapse-hub.service`,
+  `deploy/alerts/synapse-watchdog-deadman.yml`).** Gates `WATCHDOG=1`
+  heartbeats on event-loop tick lag below 500 ms and an off-thread read-only
+  SQLite journal head probe finishing within 1 s, exposes
+  `synapse_event_loop_lag_seconds` and `synapse_watchdog_withheld_total` on
+  `/metrics`, ships the host-free `SynapseAlertPipelineWatchdog` dead-man rule,
+  adds owner-only `ExecStopPost` exit recording to `synapse-hub.service` and
+  `render_hub_unit()`, and records `hub_restarted` with the prior service
+  result (or `"unknown"` when absent).
+
 - **Signed forensic evidence bundles (`core/forensic_bundle.py`,
   `cli_bundle.py`, `tools/forensic_bundle_vectors.py`,
   `clients/cockpit/src/lib/forensicBundle.ts`).** Implements the `forensic`

@@ -161,6 +161,7 @@ class EventKind:
     ROW_MAC_ROTATED = ROW_MAC_ROTATED_KIND
     DARK_SEAT = "dark_seat"
     BUNDLE_DISCLOSED = "bundle_disclosed"
+    HUB_RESTARTED = "hub_restarted"
     CORRUPT = CORRUPT_EVENT_KIND
 
 

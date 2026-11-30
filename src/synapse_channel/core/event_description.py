@@ -373,6 +373,9 @@ EVENT_WORDS: Mapping[str, Describer] = {
         _text(p, "operator"),
         f"forensic bundle disclosed ({_text(p, 'level')}) for {_text(p, 'scope')}",
     ),
+    EventKind.HUB_RESTARTED: _fixed(
+        lambda p: f"hub restarted (previous result: {_text(p, 'previous_result') or 'unknown'})"
+    ),
     EventKind.MESSAGE_AUTH_KEY_AUDIT_OVERFLOW: _fixed(
         lambda p: f"message key audit queue overflowed{_count(p, 'dropped', 'rows not kept')}"
     ),

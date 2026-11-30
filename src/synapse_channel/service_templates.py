@@ -286,6 +286,9 @@ def render_hub_unit(*, synapse_bin: str) -> str:
         "CPUQuota=200%\n"
         f"ExecStart={executable} hub --port=8876 --db=%h/synapse/hub.db "
         "--relay-log=%h/synapse/feed.ndjson --relay-max-lines=20000\n"
+        "# Record previous exit result owner-only so the next start can journal why it restarted.\n"
+        'ExecStopPost=/bin/sh -c \'umask 077 && { echo "SERVICE_RESULT=$SERVICE_RESULT"; '
+        'echo "EXIT_STATUS=$EXIT_STATUS"; } > "%h/synapse/hub.last-exit"\'\n'
         + HUB_START_BUDGET.service_directives()
         # A store that needs a newer format refuses with 78; a restart cannot change that.
         + "RestartPreventExitStatus=78\n"
