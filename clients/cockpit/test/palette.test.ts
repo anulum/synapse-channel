@@ -17,6 +17,7 @@ const VIEWER: DashboardCapabilities = {
   task_update: false,
   setup_plan: false,
   setup_apply: false,
+  operation_stop: false,
 };
 const OPERATOR: DashboardCapabilities = {
   ...VIEWER,
@@ -25,6 +26,7 @@ const OPERATOR: DashboardCapabilities = {
   task_update: true,
   setup_plan: false,
   setup_apply: false,
+  operation_stop: true,
 };
 
 describe("buildCommands", () => {

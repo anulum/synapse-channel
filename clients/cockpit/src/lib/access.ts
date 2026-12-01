@@ -20,6 +20,8 @@ export interface DashboardCapabilities {
   readonly setup_plan: boolean;
   /** Whether this principal may apply a planned change to the dashboard's host. */
   readonly setup_apply: boolean;
+  /** Whether this principal may relay a scope stop through `POST /operation/stop`. */
+  readonly operation_stop: boolean;
 }
 
 export interface DashboardAccessDescriptor {
@@ -43,6 +45,7 @@ export const NO_DASHBOARD_CAPABILITIES: DashboardCapabilities = Object.freeze({
   task_update: false,
   setup_plan: false,
   setup_apply: false,
+  operation_stop: false,
 });
 export const LOADING_DASHBOARD_ACCESS: DashboardAccessState = Object.freeze({
   phase: "loading",
@@ -63,6 +66,7 @@ const DESCRIPTOR_KEYS = [
 ] as const;
 const CAPABILITY_KEYS = [
   "message_send",
+  "operation_stop",
   "read",
   "setup_apply",
   "setup_plan",
@@ -91,6 +95,7 @@ function parseCapabilities(value: unknown): DashboardCapabilities | null {
     task_update: value["task_update"] === true,
     setup_plan: value["setup_plan"] === true,
     setup_apply: value["setup_apply"] === true,
+    operation_stop: value["operation_stop"] === true,
   });
 }
 
@@ -150,6 +155,7 @@ export function readOnlyCapabilities(capabilities: DashboardCapabilities): Dashb
     task_update: false,
     setup_plan: false,
     setup_apply: false,
+    operation_stop: false,
   };
 }
 

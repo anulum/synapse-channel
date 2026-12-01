@@ -34,6 +34,7 @@ const OPERATOR: DashboardCapabilities = {
   task_update: true,
   setup_plan: false,
   setup_apply: false,
+  operation_stop: true,
 };
 const COMMANDS = buildCommands(["quantum/worker"], ["t-1"], OPERATOR);
 
@@ -53,6 +54,7 @@ describe("Palette", () => {
       task_update: false,
       setup_plan: false,
       setup_apply: false,
+      operation_stop: false,
     });
     render(<Palette open commands={commands} onClose={() => {}} onRun={() => {}} />);
     expect(document.querySelector('[class*="--write"]')).toBeNull();

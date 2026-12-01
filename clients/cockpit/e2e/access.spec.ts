@@ -117,6 +117,7 @@ test("a live capability downgrade closes writes, restores focus, and announces",
           task_update: false,
           setup_plan: false,
           setup_apply: false,
+          operation_stop: false,
         },
         operator_armed: true,
         trust_boundary: "presentation hints only; HTTP and hub policy enforce writes",
@@ -129,6 +130,8 @@ test("a live capability downgrade closes writes, restores focus, and announces",
   await expect(
     page.getByText("Dashboard access changed; write controls were removed.", { exact: true }),
   ).toBeVisible();
+  // The downgraded descriptor is read, not refused: the principal is still shown.
+  await expect(page.getByText("operator · operator", { exact: true })).toBeVisible();
   await trigger.click();
   await expect(page.locator(".palette__item--write")).toHaveCount(0);
 });

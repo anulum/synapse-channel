@@ -32,6 +32,7 @@ function access(role: DashboardRole, principal = "principal-a"): DashboardAccess
         task_update: false,
         setup_plan: false,
         setup_apply: false,
+        operation_stop: false,
       },
       operator_armed: false,
       trust_boundary: "presentation only",

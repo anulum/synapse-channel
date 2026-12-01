@@ -284,6 +284,14 @@ opens it. Where an existing setup must act, its entry below says so.
 
 ### Fixed
 
+- **The cockpit and the Studio read the dashboard's `operation_stop` capability
+  (`clients/cockpit/src/lib/access.ts`, `dashboard_assets/studio-access.js`).** Both
+  accept an access descriptor only when its capability set is exactly the one they know.
+  The dashboard's scope stop added `operation_stop` to that set, so both refused every
+  descriptor and the cockpit could not be unlocked. Both now read it, a peer scope's
+  read-only view clears it, and a test checks that the server's capability names and
+  both clients' lists are one set.
+
 - **The cockpit's approval verifier names Core's refusal reason for a compatibility
   refusal (`clients/cockpit/src/lib/approvalEnvelope.ts`).** A wrong contract, a malformed
   `critical` list or an unsupported critical field returned the cockpit's own codes, while

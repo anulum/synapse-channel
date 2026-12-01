@@ -28,6 +28,7 @@ const VIEWER: DashboardCapabilities = {
   task_update: false,
   setup_plan: false,
   setup_apply: false,
+  operation_stop: false,
 };
 const OPERATOR: DashboardCapabilities = {
   read: true,
@@ -36,6 +37,7 @@ const OPERATOR: DashboardCapabilities = {
   task_update: true,
   setup_plan: false,
   setup_apply: false,
+  operation_stop: true,
 };
 
 function descriptor(overrides: Record<string, unknown> = {}): Record<string, unknown> {
@@ -67,7 +69,20 @@ describe("parseDashboardAccess", () => {
       task_update: false,
       setup_plan: false,
       setup_apply: false,
+      operation_stop: false,
     });
+  });
+
+  it("reads the server's own operation_stop capability, which no other capability implies", () => {
+    for (const stop of [true, false]) {
+      const parsed = parseDashboardAccess(
+        descriptor({ capabilities: { ...OPERATOR, task_update: !stop, operation_stop: stop } }),
+      );
+      expect([parsed?.capabilities.operation_stop, parsed?.capabilities.task_update]).toEqual([
+        stop,
+        !stop,
+      ]);
+    }
   });
 
   it.each(["viewer", "operator", "admin"] as const)("accepts and freezes a strict %s", (role) => {
@@ -97,6 +112,13 @@ describe("parseDashboardAccess", () => {
     { ...descriptor(), capabilities: { ...OPERATOR, task_update: undefined } },
     { ...descriptor(), capabilities: { ...OPERATOR, setup_plan: "no" } },
     { ...descriptor(), capabilities: { ...OPERATOR, setup_apply: 0 } },
+    { ...descriptor(), capabilities: { ...OPERATOR, operation_stop: "yes" } },
+    {
+      ...descriptor(),
+      capabilities: Object.fromEntries(
+        Object.entries(OPERATOR).filter(([key]) => key !== "operation_stop"),
+      ),
+    },
     {
       ...descriptor(),
       capabilities: { read: true, message_send: true, task_declare: true, task_update: true },

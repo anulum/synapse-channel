@@ -24,6 +24,7 @@ function descriptor(role: "viewer" | "operator" = "viewer"): object {
       message_send: writes,
       task_declare: writes,
       task_update: writes,
+      operation_stop: writes,
       setup_plan: false,
       setup_apply: false,
     },

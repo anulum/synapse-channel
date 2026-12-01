@@ -20,6 +20,7 @@ const OPERATOR: DashboardCapabilities = {
   task_update: true,
   setup_plan: false,
   setup_apply: false,
+  operation_stop: true,
 };
 const VIEWER: DashboardCapabilities = {
   read: true,
@@ -28,6 +29,7 @@ const VIEWER: DashboardCapabilities = {
   task_update: false,
   setup_plan: false,
   setup_apply: false,
+  operation_stop: false,
 };
 
 interface OverlayProps {
