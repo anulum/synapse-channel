@@ -42,7 +42,6 @@ from synapse_channel.core.handlers.leasing_mutations import (
     save_checkpoint,
     update_task,
 )
-from synapse_channel.core.hub_service_lifetime import journal_due_leases
 from synapse_channel.core.journal import (
     EventKind,
     record_checkpoint,
@@ -53,6 +52,7 @@ from synapse_channel.core.journal import (
     record_release,
     record_task_update,
 )
+from synapse_channel.core.lease_lapse import journal_due_leases
 from synapse_channel.core.ledger import ProgressNote
 from synapse_channel.core.numeric_coercion import optional_int_field, safe_float
 from synapse_channel.core.path_identity import (

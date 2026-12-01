@@ -70,6 +70,11 @@ class _FakeBlackboard:
         self.calls["post_progress"] = kwargs
         return self._progress_result
 
+    def prepare_plan_spine(self, task_id: str, frame: Any) -> tuple[None, None]:
+        """Leave the plan pair untouched, as a frame without spine keys does."""
+        self.calls["prepare_plan_spine"] = {"task_id": task_id, "frame": frame}
+        return None, None
+
     def publish_from(self, candidate: _FakeBlackboard) -> None:
         self.__dict__.update(candidate.__dict__)
 

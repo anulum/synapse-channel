@@ -41,6 +41,27 @@ class _LapseLog(Protocol):
         """Yield stored events, optionally limited to ``kinds``."""
 
 
+def journal_due_leases(state: SynapseState, journal: _LapseLog | None, now: float) -> None:
+    """Append lease-lapse releases on a live hub that has a journal.
+
+    Replay does not call this. A hub with no journal keeps the memory-only expiry.
+    It lives here, beside the sweep it wraps, so the claim handlers can import it
+    without importing the hub's service lifetime, which imports the handlers.
+
+    Parameters
+    ----------
+    state : SynapseState
+        Live coordination state of the hub.
+    journal : event log or None
+        The hub's durable log, or ``None`` for a hub without one.
+    now : float
+        Sweep clock, in seconds.
+    """
+    if journal is None:
+        return
+    journal_lapsed_leases(state, journal, now)
+
+
 def journal_lapsed_leases(state: SynapseState, store: _LapseLog, now: float) -> None:
     """Append one ``lease_lapsed`` release for each due claim, then drop that claim.
 

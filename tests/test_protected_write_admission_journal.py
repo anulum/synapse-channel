@@ -17,7 +17,11 @@ from typing import cast
 import pytest
 
 from synapse_channel.core.atomic_operations import canonical_request_digest
-from synapse_channel.core.journal import UnsupportedProtectedWriteHistoryError, record_claim
+from synapse_channel.core.journal import (
+    EventKind,
+    UnsupportedProtectedWriteHistoryError,
+    record_claim,
+)
 from synapse_channel.core.journal_replay import replay
 from synapse_channel.core.message_auth import MessageAuthKey, sign_frame
 from synapse_channel.core.persistence import EventStore
@@ -133,7 +137,7 @@ def test_replay_requires_policy_and_a_complete_unfiltered_prefix(tmp_path: Path)
 
 
 @pytest.mark.parametrize(
-    "kind", ["claim", "task_update", "checkpoint", "handoff", "release", "overlap"]
+    "kind", ["claim", "task_update", "checkpoint", "handoff", "release", "overlap", "claim_set"]
 )
 def test_replay_refuses_legacy_mutation_of_held_custody(tmp_path: Path, kind: str) -> None:
     store = _committed(tmp_path)
@@ -141,7 +145,11 @@ def test_replay_refuses_legacy_mutation_of_held_custody(tmp_path: Path, kind: st
     if kind == "overlap":
         claim.task_id = "different-task"
         kind = "claim"
-    store.append(kind, claim.as_dict())
+    if kind == "claim_set":
+        # A granted set that names the held task restores nothing over the custody.
+        store.append(EventKind.CLAIM_SET_GRANTED, {"members": [claim.as_dict()]})
+    else:
+        store.append(kind, claim.as_dict())
     with pytest.raises(UnsupportedProtectedWriteHistoryError, match="protected custody"):
         replay(store, protected_write_policies=POLICIES)
     store.close()

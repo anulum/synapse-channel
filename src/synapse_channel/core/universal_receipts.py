@@ -128,6 +128,17 @@ NON_RECEIPT_EVENT_KINDS = frozenset(
         EventKind.MESSAGE_AUTH_KEY_AUDIT_OVERFLOW,
         EventKind.ROW_MAC_ROTATED,
         EventKind.DARK_SEAT,
+        EventKind.OPERATION_ADMISSION,
+        EventKind.OPERATION_CUSTODY,
+        EventKind.OPERATION_FAIL_CLOSED,
+        EventKind.CLAIM_SET_GRANTED,
+        EventKind.CLAIM_SET_DENIED,
+        EventKind.CLAIM_STALLED,
+        EventKind.CLAIM_PROGRESS_RESUMED,
+        EventKind.BUNDLE_DISCLOSED,
+        EventKind.HUB_RESTARTED,
+        EventKind.WITNESS_UNREACHABLE,
+        EventKind.CELL_FEDERATION_REFUSED,
     }
 )
 """Event kinds outside the universal receipt projection.
@@ -143,6 +154,12 @@ rows until a receipt mapping for them is defined. A feed acknowledgement is a
 consumer's own progress statement, like a mailbox watermark, and a feed binding
 is the audit of a migration act, as a compaction floor is of a retention run;
 none is a receipt.
+
+The settlement ledger's admission, custody and fail-closed rows, a claim set's
+grant and denial, a claim's stall and resumed progress, a forensic bundle's
+disclosure, a hub restart, an unreachable witness and a refused cell
+federation are each read back by their own view. They stay plain journal rows
+until a receipt mapping for them is defined.
 """
 
 

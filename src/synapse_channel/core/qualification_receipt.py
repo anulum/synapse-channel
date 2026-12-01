@@ -247,7 +247,6 @@ class _GitRunner(Protocol):
         text: bool,
     ) -> _CommandResult:
         """Run one command and return its code and text."""
-        ...
 
 
 class _UnsafeMarkup(Exception):

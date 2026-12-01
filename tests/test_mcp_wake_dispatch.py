@@ -28,7 +28,7 @@ import pytest
 from pydantic import ValidationError
 
 from mcp_http_helpers import tls_files
-from synapse_channel.mcp.wake_dispatch import WakeHttpResult, deliver_pointer
+from synapse_channel.mcp.wake_dispatch import WakeHttpResult, _owned_attempt, deliver_pointer
 from synapse_channel.mcp.wake_http import (
     MAX_WAKE_INPUT_BYTES,
     WakeEndpoint,
@@ -374,6 +374,13 @@ def test_worker_owner_pipe_loss_exits_during_blocked_http(tmp_path: Path) -> Non
             # owner pipe still produces no status line.
             assert process.stdout is not None and process.stdout.read() == b".\n"
             assert process.stderr is not None and process.stderr.read() == b""
+
+
+@pytest.mark.asyncio
+async def test_a_worker_that_never_opens_the_request_is_a_retry_status() -> None:
+    # Invalid input makes the real worker answer "0" without the start mark,
+    # so the owner reports status 0 without waiting for a second line.
+    assert await _owned_attempt(b"{}\n", 5.0) == 0
 
 
 @pytest.mark.parametrize("raw", [b"{}\n", b"x" * (MAX_WAKE_INPUT_BYTES + 1), b"{}"])

@@ -17,7 +17,7 @@ from pathlib import Path
 
 from synapse_channel.core.persistence import EventStore
 from synapse_channel.core.persistence_reader import EventLogReader
-from synapse_channel.core.persistence_store_format import JournalInstance
+from synapse_channel.core.persistence_store_format import STORE_FORMAT, JournalInstance
 
 _HEX32 = re.compile(r"[0-9a-f]{32}")
 
@@ -104,7 +104,7 @@ def test_a_record_without_the_instance_columns_gains_them_on_a_writer_open(
             connection.execute(
                 "SELECT floor, floor_release FROM store_format WHERE id = 1"
             ).fetchone()[0]
-            == 1
+            == STORE_FORMAT
         )
 
 

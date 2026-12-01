@@ -15,10 +15,9 @@ from typing import Any
 
 from synapse_channel.core.handlers.leasing import _claim_mutator, apply_claim_async
 from synapse_channel.core.hub import SynapseHub
-from synapse_channel.core.hub_service_lifetime import journal_due_leases
 from synapse_channel.core.journal import EventKind, record_claim, record_release
 from synapse_channel.core.journal_replay import replay
-from synapse_channel.core.lease_lapse import journal_lapsed_leases
+from synapse_channel.core.lease_lapse import journal_due_leases, journal_lapsed_leases
 from synapse_channel.core.persistence import EventStore, StoredEvent
 from synapse_channel.core.state import SynapseState
 from synapse_channel.core.state_models import TaskClaim
