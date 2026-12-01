@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -30,6 +31,8 @@ from coverage.exceptions import CoverageException
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from tools.ci_junit_timings import read_junit_durations, verified_junit_durations
+from tools.pytest_shard_plan import planned_selection
 from tools.pytest_shard_schedule import (
     load_shard_timings,
     partition_test_modules,
@@ -74,9 +77,15 @@ def _coordinates(record: dict[str, Any]) -> tuple[int, int]:
     return index, count
 
 
-def _expected_selection(record: dict[str, Any], inventory: list[str]) -> list[str]:
-    """Recompute a worker's exact partition from its validated scheduling input."""
+def _expected_selection(
+    record: dict[str, Any], inventory: list[str], plan: Path | None
+) -> list[str]:
+    """Require the central assignment or recompute the explicitly requested legacy mode."""
     index, count = _coordinates(record)
+    if plan is not None:
+        return planned_selection(record, inventory, index, count, plan)
+    if "plan_sha256" in record or "lane" in record:
+        raise ValueError("central shard receipt requires its published plan")
     schedule = record.get("schedule")
     expected = inventory[index::count]
     if schedule is not None:
@@ -93,11 +102,11 @@ def _expected_selection(record: dict[str, Any], inventory: list[str]) -> list[st
     return expected
 
 
-def _completed(record: dict[str, Any]) -> None:
+def _completed(record: dict[str, Any], plan: Path | None = None) -> None:
     """Require the exact partition and every actual completed pytest execution."""
     inventory = _ids(record, "inventory")
     selected = _ids(record, "selected")
-    expected = _expected_selection(record, inventory)
+    expected = _expected_selection(record, inventory, plan)
     if (
         record.get("schema") != 1
         or record.get("success") is not True
@@ -151,6 +160,9 @@ def pack(
     coverage: Path | None,
     output: Path,
     platform: str | None = None,
+    *,
+    plan: Path | None = None,
+    junit: Path | None = None,
 ) -> None:
     """Write an indexed artifact only after all of its mandatory commands succeeded.
 
@@ -168,10 +180,17 @@ def pack(
         For a platform coverage part, the ``sys.platform`` the receipt was made on.
         Such a part is the single shard of its run, carries coverage data and has
         no native follow-up; the record names its platform.
+    plan, junit : pathlib.Path or None, optional
+        Exact central assignment and its worker's complete xunit1 timing report.
+        Supply both for a planned worker.
     """
     main = _read(manifest)
     native = _read(native_manifest) if native_manifest else None
-    _completed(main)
+    _completed(main, plan)
+    if (junit is None) != (plan is None):
+        raise ValueError("a planned shard requires its JUnit duration report")
+    if junit is not None:
+        main["junit_durations"] = read_junit_durations(junit, _ids(main, "completed"))
     if platform is None:
         _native(main, native)
     else:
@@ -273,10 +292,14 @@ def _timing_history(records: list[tuple[Path, dict[str, Any]]]) -> dict[str, dic
     """Collect genuine completed module durations before publishing the next history."""
     profiles: dict[str, dict[str, float]] = {}
     for _, record in records:
-        profile = profiles.setdefault(record["main"]["python"], {})
-        for module, seconds in validate_module_durations(
-            record["main"]["module_durations"]
-        ).items():
+        main = record["main"]
+        profile = profiles.setdefault(main["python"], {})
+        durations = (
+            verified_junit_durations(main.get("junit_durations"), _ids(main, "completed"))
+            if "plan_sha256" in main
+            else validate_module_durations(main["module_durations"])
+        )
+        for module, seconds in durations.items():
             profile[module] = profile.get(module, 0.0) + seconds
     return profiles
 
@@ -323,7 +346,11 @@ def _coverage_data(directory: Path, record: dict[str, Any], label: str) -> Path:
 
 
 def _platform_part(
-    name: str, directory: Path, expected: dict[str, str], coverage_python: str
+    name: str,
+    directory: Path,
+    expected: dict[str, str],
+    coverage_python: str,
+    plan: Path | None = None,
 ) -> tuple[Path, dict[str, Any]]:
     """Validate one named platform part against this hosted invocation and return its data."""
     record = _read(directory / "artifact.json")
@@ -331,7 +358,9 @@ def _platform_part(
     if record.get("schema") != 1 or record.get("platform") != name or not isinstance(main, dict):
         raise ValueError(f"invalid {name} coverage artifact")
     _coordinates(main)
-    _completed(main)
+    _completed(main, plan)
+    if plan is not None:
+        verified_junit_durations(main.get("junit_durations"), _ids(main, "completed"))
     _platform_shard(main, record.get("native"), record.get("coverage_sha256"), name)
     if main.get("python") != coverage_python or any(
         main.get(key) != value for key, value in expected.items()
@@ -346,6 +375,68 @@ def _earlier_attempt(record: dict[str, Any], attempt: str, allow_earlier: bool) 
         return
     if _attempt(record["main"].get("attempt")) > _attempt(attempt):
         raise ValueError("shard attempt is newer than the aggregate")
+
+
+def _qualify_profile(
+    records: list[tuple[Path, dict[str, Any]]],
+    python: str,
+    count: int,
+    plans: Path | None,
+    measure_coverage: bool,
+) -> list[Path]:
+    """Validate all shards of one interpreter and return its qualified coverage paths."""
+    plan = plans / f"linux-{python}.json" if plans is not None else None
+    coverage_paths = []
+    for directory, record in _profile(records, python, count):
+        main = record["main"]
+        if plan is not None and (
+            main.get("platform") != "linux" or main.get("lane") != f"linux-{python}"
+        ):
+            raise ValueError("incorrect Linux plan lane")
+        _completed(main, plan)
+        if measure_coverage:
+            coverage_paths.append(_coverage_data(directory, record, ""))
+        elif record.get("coverage_sha256") is not None:
+            raise ValueError("unexpected coverage interpreter")
+    return coverage_paths
+
+
+def _plan_inputs(
+    plans: Path | None,
+    timings: Path | None,
+    pythons: list[str],
+    platforms: dict[str, Path] | None,
+) -> None:
+    """Verify central plan coordinates before resolving artifact paths."""
+    if timings is not None and plans is not None:
+        raise ValueError("central plans and legacy timings are mutually exclusive")
+    if plans is not None and (
+        any(re.fullmatch(r"[0-9]+\.[0-9]+", python) is None for python in pythons)
+        or set(platforms or {}) - {"linux", "darwin", "win32"}
+    ):
+        raise ValueError("invalid central plan profile name")
+
+
+def _qualify_platforms(
+    platforms: dict[str, Path],
+    expected: dict[str, str],
+    coverage_python: str,
+    plans: Path | None,
+    attempt: str,
+    allow_earlier_attempts: bool,
+) -> tuple[list[Path], dict[str, dict[str, float]]]:
+    """Qualify named native coverage parts and bind any JUnit timing observations."""
+    coverage_paths = []
+    platform_profiles: dict[str, dict[str, float]] = {}
+    for name, directory in sorted(platforms.items()):
+        plan = plans / f"{name}-{coverage_python}.json" if plans is not None else None
+        path, part = _platform_part(name, directory, expected, coverage_python, plan)
+        _earlier_attempt(part, attempt, allow_earlier_attempts)
+        coverage_paths.append(path)
+        if plan is not None:
+            platform_profiles[name] = part["main"]["junit_durations"]
+
+    return coverage_paths, platform_profiles
 
 
 def verify(
@@ -363,6 +454,7 @@ def verify(
     *,
     allow_earlier_attempts: bool = False,
     platforms: dict[str, Path] | None = None,
+    plans: Path | None = None,
 ) -> None:
     """Refuse incomplete, failed or foreign artifacts before measuring their full union.
 
@@ -395,7 +487,10 @@ def verify(
         Platform coverage parts by ``sys.platform`` name, each a downloaded
         artifact directory outside ``root``. Every named part must be one complete
         shard of this run on the coverage interpreter; its data joins the union.
+    plans : pathlib.Path or None, optional
+        Run's immutable central plans named by native platform and Python profile.
     """
+    _plan_inputs(plans, timings, pythons, platforms)
     paths = sorted(root.glob("*/artifact.json"))
     if len(paths) != len(pythons) * count or len(set(pythons)) != len(pythons):
         raise ValueError("missing or extra shard artifacts")
@@ -406,25 +501,27 @@ def verify(
         _bound_artifact(record, expected, pythons)
         _earlier_attempt(record, attempt, allow_earlier_attempts)
         _shared_timings(record, timings)
-    coverage_paths = []
-    for python in pythons:
-        for directory, record in _profile(records, python, count):
-            _completed(record["main"])
-            if python == coverage_python:
-                coverage_paths.append(_coverage_data(directory, record, ""))
-            elif record.get("coverage_sha256") is not None:
-                raise ValueError("unexpected coverage interpreter")
+    coverage_paths = [
+        path
+        for python in pythons
+        for path in _qualify_profile(records, python, count, plans, python == coverage_python)
+    ]
     if coverage_python not in pythons or not 0 <= fail_under <= 100:
         raise ValueError("invalid coverage profile")
-    for name, directory in sorted((platforms or {}).items()):
-        path, part = _platform_part(name, directory, expected, coverage_python)
-        _earlier_attempt(part, attempt, allow_earlier_attempts)
-        coverage_paths.append(path)
+    platform_paths, platform_profiles = _qualify_platforms(
+        platforms or {}, expected, coverage_python, plans, attempt, allow_earlier_attempts
+    )
     profiles = _timing_history(records)
-    _coverage(coverage_paths, config, output, fail_under)
+    _coverage([*coverage_paths, *platform_paths], config, output, fail_under)
     (output / "timings.json").write_text(
         json.dumps({"schema": 1, "profiles": profiles}, sort_keys=True) + "\n"
     )
+    for name, durations in platform_profiles.items():
+        (output / f"timings-{name}.json").write_text(
+            json.dumps({"schema": 1, "profiles": {coverage_python: durations}}, sort_keys=True)
+            + "\n",
+            encoding="utf-8",
+        )
 
 
 def _named_parts(values: list[str] | None) -> dict[str, Path]:
@@ -448,6 +545,8 @@ def main() -> int:
     publish.add_argument("--coverage-file", type=Path)
     publish.add_argument("--output", type=Path, required=True)
     publish.add_argument("--platform")
+    publish.add_argument("--plan", type=Path)
+    publish.add_argument("--junit", type=Path)
     check = commands.add_parser("verify")
     for name in ("root", "coverage-config", "output"):
         check.add_argument("--" + name, type=Path, required=True)
@@ -458,13 +557,20 @@ def main() -> int:
     check.add_argument("--coverage-python", default="3.12")
     check.add_argument("--fail-under", type=float, default=99.36)
     check.add_argument("--timings", type=Path)
+    check.add_argument("--plans", type=Path)
     check.add_argument("--allow-earlier-attempts", action="store_true")
     check.add_argument("--platform-coverage", action="append")
     args = parser.parse_args()
     try:
         if args.command == "pack":
             pack(
-                args.manifest, args.native_manifest, args.coverage_file, args.output, args.platform
+                args.manifest,
+                args.native_manifest,
+                args.coverage_file,
+                args.output,
+                args.platform,
+                plan=args.plan,
+                junit=args.junit,
             )
         else:
             verify(
@@ -481,6 +587,7 @@ def main() -> int:
                 args.timings,
                 allow_earlier_attempts=args.allow_earlier_attempts,
                 platforms=_named_parts(args.platform_coverage),
+                plans=args.plans,
             )
     except (OSError, ValueError, KeyError, TypeError, CoverageException) as error:
         print(f"CI shard refused: {error}", file=sys.stderr)

@@ -358,7 +358,8 @@ def test_softhsm_setup_names_itself_and_times_out() -> None:
     inner = workflow.split("timeout 300 bash -c '", 1)[1].split("'", 1)[0]
     assert inner.lstrip().startswith("set -euo pipefail")
     assert 'python-version: ["3.11", "3.12", "3.13"]' in workflow
-    assert "--python 3.11 3.12 3.13 --count 4" in workflow
+    count = "${{ needs.test-timings.outputs.count }}"
+    assert f"--python 3.11 3.12 3.13 --count {count}" in workflow
     assert "3.10" not in workflow
     assert "Python 3.10 journeys" not in workflow
     conftest = (ROOT / "tests/conftest.py").read_text(encoding="utf-8")

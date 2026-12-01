@@ -5,48 +5,85 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE CHANNEL — shard timing history selector policy tests
-"""The shard timing history must come from a successful push to main.
-
-A pull-request or manually dispatched run on main also reports branch=main,
-so the selector must name the push event explicitly; otherwise one such run
-could seed the shard schedule of every later main run.
-"""
+"""Prove the workflow uses plans and reads timing history qualified on main."""
 
 from __future__ import annotations
 
-import re
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
 
 import pytest
 import yaml
 
-ROOT = Path(__file__).resolve().parents[1]
-_SELECTOR = re.compile(
-    r'gh api "repos/\$GITHUB_REPOSITORY/actions/workflows/([\w.-]+)/runs\?([^"]+)"'
+_ROOT = Path(__file__).resolve().parents[1]
+
+
+@pytest.mark.parametrize(
+    ("workflow", "planner", "worker", "aggregate", "history", "required", "prefix"),
+    [
+        (
+            "ci.yml",
+            "test-timings",
+            "test",
+            "test-complete",
+            "ci",
+            ["test-complete"],
+            "core-ci-junit-v1-main",
+        ),
+        (
+            "cross-os.yml",
+            "macos-timings",
+            "macos-shard",
+            "macos-complete",
+            "macos-history",
+            ["macos-complete", "cross-os-filesystem"],
+            "core-macos-junit-v1-main",
+        ),
+    ],
 )
-
-
-def _selectors(workflow: str) -> list[tuple[str, dict[str, list[str]]]]:
-    """Return every previous-run selector in one workflow's run steps."""
-    document = yaml.safe_load((ROOT / ".github/workflows" / workflow).read_text(encoding="utf-8"))
-    found = []
-    for job in document["jobs"].values():
-        for step in job.get("steps", []):
-            for match in _SELECTOR.finditer(str(step.get("run", ""))):
-                found.append((match.group(1), parse_qs(urlsplit("?" + match.group(2)).query)))
-    return found
-
-
-@pytest.mark.parametrize("workflow", ["ci.yml", "cross-os.yml"])
-def test_timing_history_comes_from_one_successful_main_push(workflow: str) -> None:
-    selectors = _selectors(workflow)
-    assert selectors, f"{workflow} has no timing history selector"
-    for selected_workflow, query in selectors:
-        assert selected_workflow == workflow
-        assert query == {
-            "branch": ["main"],
-            "event": ["push"],
-            "status": ["success"],
-            "per_page": ["1"],
-        }
+def test_workflow_freezes_the_plan_and_caches_only_qualified_main_history(
+    workflow: str,
+    planner: str,
+    worker: str,
+    aggregate: str,
+    history: str,
+    required: list[str],
+    prefix: str,
+) -> None:
+    """Trace the actual workflow from central planner to qualified history write."""
+    jobs = yaml.safe_load((_ROOT / ".github/workflows" / workflow).read_text())["jobs"]
+    (restore,) = (
+        step
+        for step in jobs[planner]["steps"]
+        if step.get("uses", "").startswith("actions/cache/restore@")
+    )
+    (save,) = (
+        step
+        for step in jobs[history]["steps"]
+        if step.get("uses", "").startswith("actions/cache/save@")
+    )
+    assert set(required) <= set(jobs[history]["needs"])
+    condition = "github.event_name == 'push' && github.ref == 'refs/heads/main'"
+    assert save.get("if", jobs[history].get("if")) == condition
+    key = prefix + "-${{ github.run_id }}-${{ github.run_attempt }}"
+    assert restore["with"] == {"path": "timing-history", "key": key, "restore-keys": prefix + "-"}
+    assert save["with"] == {"path": "timing-history", "key": key}
+    (original,) = (step for step in jobs[planner]["steps"] if step.get("id") == "original")
+    (upload,) = (
+        step
+        for step in jobs[planner]["steps"]
+        if step.get("name") == "Publish the immutable run assignments"
+    )
+    artifact = original["env"]["PLAN_ARTIFACT"]
+    assert upload["with"]["name"] == artifact
+    assert "${{ github.run_id }}" in artifact and "${{ github.run_attempt }}" not in artifact
+    assert upload["if"] == "steps.original.outputs.found == 'false'"
+    assert "overwrite" not in upload["with"]
+    assert jobs[worker]["strategy"]["matrix"]["shard"] == (
+        "${{ fromJSON(needs." + planner + ".outputs.indices) }}"
+    )
+    worker_commands = "\n".join(str(step.get("run", "")) for step in jobs[worker]["steps"])
+    aggregate_commands = "\n".join(str(step.get("run", "")) for step in jobs[aggregate]["steps"])
+    assert "--shard-plan=planning/" in worker_commands
+    assert "--junitxml=worker.xml -o junit_family=xunit1" in worker_commands
+    assert "--allow-earlier-attempts" in aggregate_commands
+    assert "--plan" in aggregate_commands and "planning" in aggregate_commands

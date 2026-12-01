@@ -94,16 +94,19 @@ The `Makefile` wraps the common tasks (`make help` lists them):
 
 ## Complete CI shards
 
-The Linux matrix runs four indexed pytest shards for each supported interpreter,
-with at most twelve matrix jobs running concurrently. Pytest collects the full
-current inventory before scheduling whole modules, longest estimated duration
-first, onto the least-loaded worker. Modules retain their shared fixtures.
-Every runner uses one identical immutable timing snapshot selected from the
-latest successful CI run of a push to main; pull-request and manually
-dispatched runs never seed it. Missing history uses deterministic current
-test counts; new tests always enter collection and removed modules stay absent.
-Malformed or nonfinite timing data fails before test execution. Timing history
-controls placement only and never acts as a test allowlist.
+The Linux planning job collects the modules for each interpreter and publishes
+one immutable assignment per lane. It checks the assignment's complete module
+union and emits the matrix indices before the four shards per interpreter can
+start. Each worker checks its own pytest collection against the assigned lane and
+records the plan digest with the results.
+
+The planner schedules whole modules longest first onto the least-loaded worker.
+Measured weights come from complete xunit1 JUnit reports from a qualified push to
+main. A new module uses the median of the current measured set. With no usable
+history the planner announces a deterministic even split. Malformed history fails
+planning. The projected slowest shard warns above 20 minutes and reports a fitting
+shard count and the longest module. The observed results include candidate modules
+only for the current collection.
 
 Every runner keeps the same native backends and interpreter-specific host
 prerequisites. Shard zero also executes the explicit Linux metadata-refusal
@@ -145,26 +148,24 @@ that list only when it passes on hosted Windows.
 A shard has no individual coverage floor because it measures only its partition.
 Missing, failed, skipped, duplicate, foreign or altered artifacts fail the gate.
 A failed-job rerun keeps this run's successful shard artifacts and its original
-timing snapshot. The aggregate accepts those earlier attempts from the same run
+plan. The aggregate accepts those earlier attempts from the same run
 and still refuses a newer attempt, a different run, or an incomplete shard.
 The required `ci` job includes the matrix, the Windows part and the complete-union gate.
 
-Focused runner/artifact checks live in `tests/test_ci_shard_artifacts.py` and
-`tests/test_pytest_shard_schedule.py` and use real pytest and coverage subprocesses.
-The aggregate also checks the common timing snapshot and publishes newly observed
-module durations only after the complete coverage gate passes. Hosted timing comparisons must include
-setup and queue time; sharding alone is not evidence of measured improvement.
+Focused runner and artifact checks use the actual pytest, JUnit and coverage
+entry points. The aggregate verifies each completed selection against the
+published plan and qualifies the module durations. The workflow saves
+the results of a successful main push under its run-and-attempt cache key.
+Pull requests and manual runs can read main history. Hosted timing comparisons
+include planning, setup and queue time.
 
-The advisory cross-OS workflow also runs the complete default macOS collection
-in four module shards. All workers use one immutable snapshot from the latest
-successful cross-OS run of a push to main and retain the same locked dependencies, released-hub fixtures and
-native foreign-owner fixture. Its original `cross-os-filesystem (macos-latest)`
-check always aggregates the workers and fails on any failed, skipped, absent,
-duplicate or foreign shard. `tools/ci_portable_shards.py` independently verifies
-the complete union and binds actual platform, interpreter, source, run attempt,
-configuration and shared timings. Existing test-level platform skips retain their
-original meaning. This portable result does not supply Linux native-follow-up or
-coverage evidence. The Windows focused pack and its check name remain unchanged.
+The advisory cross-OS workflow plans the complete default macOS collection on a
+native macOS runner, then assigns four shards from that plan.
+`cross-os-filesystem (macos-latest)` checks the executed union and binds native
+platform, interpreter, source, run, configuration and plan digest.
+The selected Windows coverage files are collected and planned as a single native
+shard. Its plan is published before tests start and reused on retries. Its JUnit
+history is stored under its own profile.
 
 `tests/test_ci_portable_shards.py` exercises real portable runner/artifact journeys
 and the aggregate shell gate. Local Linux qualification does not certify native

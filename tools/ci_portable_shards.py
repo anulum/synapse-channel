@@ -20,6 +20,8 @@ from typing import Any, cast
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from tools.ci_junit_timings import read_junit_durations, verified_junit_durations
+from tools.pytest_shard_plan import planned_selection
 from tools.pytest_shard_schedule import (
     load_shard_timings,
     partition_test_modules,
@@ -64,12 +66,36 @@ def _coordinates(record: dict[str, Any]) -> tuple[int, int]:
     return index, count
 
 
-def _completed(record: dict[str, Any], platform: str, timings: Path) -> None:
+def _expected_selection(
+    record: dict[str, Any],
+    inventory: list[str],
+    index: int,
+    count: int,
+    timings: Path | None,
+    plan: Path | None,
+) -> list[str]:
+    """Bind the portable worker to the central plan or explicit legacy input."""
+    if plan is not None and timings is None:
+        return planned_selection(record, inventory, index, count, plan)
+    if timings is None or plan is not None or "plan_sha256" in record or "lane" in record:
+        raise ValueError("supply exactly the central plan or the legacy timings")
+    digest, weights = load_shard_timings(timings, record["python"])
+    if record.get("schedule") != {
+        "algorithm": "module-lpt-v1",
+        "timings_sha256": digest,
+        "weights": weights,
+    }:
+        raise ValueError("portable shard used a different shared timing snapshot")
+    return list(partition_test_modules(inventory, count, weights)[index])
+
+
+def _completed(
+    record: dict[str, Any], platform: str, timings: Path | None, plan: Path | None
+) -> None:
     """Require genuine completed execution and the exact shared module schedule."""
     index, count = _coordinates(record)
     inventory, selected = _ids(record, "inventory"), _ids(record, "selected")
-    digest, weights = load_shard_timings(timings, record["python"])
-    expected = list(partition_test_modules(inventory, count, weights)[index])
+    expected = _expected_selection(record, inventory, index, count, timings, plan)
     if (
         type(record.get("schema")) is not int
         or record["schema"] != 1
@@ -84,31 +110,38 @@ def _completed(record: dict[str, Any], platform: str, timings: Path) -> None:
         or set(record["called"]) | set(record["skipped"]) != set(selected)
     ):
         raise ValueError("incomplete, foreign or misidentified portable shard")
-    if record.get("schedule") != {
-        "algorithm": "module-lpt-v1",
-        "timings_sha256": digest,
-        "weights": weights,
-    }:
-        raise ValueError("portable shard used a different shared timing snapshot")
     durations = validate_module_durations(record["module_durations"])
     if set(durations) != {node.split("::", 1)[0] for node in selected}:
         raise ValueError("portable durations do not describe the executed modules")
 
 
-def pack(manifest: Path, timings: Path, output: Path) -> None:
+def pack(
+    manifest: Path,
+    timings: Path | None,
+    output: Path,
+    *,
+    plan: Path | None = None,
+    junit: Path | None = None,
+) -> None:
     """Publish a successful portable receipt bound to this runner's actual platform.
 
     Parameters
     ----------
     manifest : Path
         Receipt emitted by the actual indexed pytest invocation.
-    timings : Path
-        Immutable scheduling input selected once for this workflow run.
+    timings : Path or None
+        Legacy immutable scheduling input.
     output : Path
         New artifact directory. Existing destinations are refused.
+    plan, junit : Path or None, optional
+        Published central assignment and the completed worker's xunit1 report.
     """
     record = _read(manifest)
-    _completed(record, sys.platform, timings)
+    _completed(record, sys.platform, timings, plan)
+    if (plan is None) != (junit is None):
+        raise ValueError("a planned portable shard requires its JUnit duration report")
+    if junit is not None:
+        record["junit_durations"] = read_junit_durations(junit, _ids(record, "completed"))
     output.mkdir(parents=True, exist_ok=False)
     (output / "artifact.json").write_text(
         json.dumps({"schema": 1, "profile": PROFILE, "main": record}, sort_keys=True) + "\n",
@@ -169,10 +202,11 @@ def verify(
     python: str,
     count: int,
     config: Path,
-    timings: Path,
+    timings: Path | None,
     output: Path,
     *,
     allow_earlier_attempts: bool = False,
+    plan: Path | None = None,
 ) -> None:
     """Require every complete platform-bound shard before publishing observed timings.
 
@@ -188,8 +222,10 @@ def verify(
         Complete expected worker population.
     config : Path
         Original pytest configuration whose digest every receipt must match.
-    timings : Path
-        Common immutable scheduling input used by every worker.
+    timings : Path or None
+        Common immutable scheduling input for legacy workers.
+    plan : Path or None, optional
+        Immutable central assignment used by every planned worker.
     output : Path
         New result directory; no coverage certification is produced.
     allow_earlier_attempts : bool
@@ -220,8 +256,13 @@ def verify(
     _union(records, count)
     observed: dict[str, float] = {}
     for record in records:
-        _completed(record, platform, timings)
-        observed.update(validate_module_durations(record["module_durations"]))
+        _completed(record, platform, timings, plan)
+        durations = (
+            verified_junit_durations(record.get("junit_durations"), _ids(record, "completed"))
+            if plan is not None
+            else validate_module_durations(record["module_durations"])
+        )
+        observed.update(durations)
     output.mkdir(parents=True, exist_ok=False)
     (output / "timings.json").write_text(
         json.dumps({"schema": 1, "profiles": {python: observed}}, sort_keys=True) + "\n",
@@ -234,11 +275,16 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     publish = commands.add_parser("pack")
-    for name in ("manifest", "timings", "output"):
+    for name in ("manifest", "output"):
         publish.add_argument("--" + name, type=Path, required=True)
+    publish.add_argument("--timings", type=Path)
+    publish.add_argument("--plan", type=Path)
+    publish.add_argument("--junit", type=Path)
     check = commands.add_parser("verify")
-    for name in ("root", "config", "timings", "output"):
+    for name in ("root", "config", "output"):
         check.add_argument("--" + name, type=Path, required=True)
+    check.add_argument("--timings", type=Path)
+    check.add_argument("--plan", type=Path)
     for name in ("source", "run-id", "attempt", "python"):
         check.add_argument("--" + name, required=True)
     check.add_argument("--platform", choices=("darwin", "linux", "win32"), required=True)
@@ -247,7 +293,7 @@ def main() -> int:
     args = parser.parse_args()
     try:
         if args.command == "pack":
-            pack(args.manifest, args.timings, args.output)
+            pack(args.manifest, args.timings, args.output, plan=args.plan, junit=args.junit)
         else:
             verify(
                 args.root,
@@ -261,6 +307,7 @@ def main() -> int:
                 args.timings,
                 args.output,
                 allow_earlier_attempts=args.allow_earlier_attempts,
+                plan=args.plan,
             )
     except (OSError, ValueError, KeyError, TypeError) as error:
         print(f"Portable CI shard refused: {error}", file=sys.stderr)

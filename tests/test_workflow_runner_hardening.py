@@ -28,8 +28,11 @@ LINUX_ONLY = "runner.os == 'Linux'"
 # so the monitor is never skipped by a guard nobody decided on.
 LINUX_GUARDED_JOBS = {
     ("ci.yml", "test"),
+    ("ci.yml", "test-timings"),
     ("ci.yml", "test-windows"),
     ("cross-os.yml", "macos-shard"),
+    ("cross-os.yml", "macos-timings"),
+    ("cross-os.yml", "macos-history"),
     ("cross-os.yml", "cross-os-filesystem"),
     ("opencode-compatibility.yml", "cross-platform-acp"),
 }
@@ -85,7 +88,7 @@ def test_the_monitor_appears_once_per_job_at_one_pin() -> None:
 
 
 def test_the_linux_guard_is_on_exactly_the_named_jobs() -> None:
-    """The guarded jobs are exactly the five named ones, each off a fixed ubuntu runner."""
+    """The guarded jobs are the explicitly named ones, each off a fixed ubuntu runner."""
     guarded = {
         (workflow, name)
         for workflow, name, job in _jobs()

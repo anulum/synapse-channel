@@ -621,7 +621,7 @@ def test_partial_rerun_accepts_earlier_shards_from_the_same_run(
 
 
 def test_ci_failed_job_rerun_reuses_this_run_and_states_the_matrix_result() -> None:
-    """A failed-job rerun finds this run's timings and says why coverage is unqualified."""
+    """A failed-job rerun keeps the immutable plan and reports incomplete coverage."""
     import yaml
 
     workflow = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())
@@ -635,14 +635,15 @@ def test_ci_failed_job_rerun_reuses_this_run_and_states_the_matrix_result() -> N
         for step in workflow["jobs"]["test"]["steps"]
         if str(step.get("uses", "")).startswith("actions/upload-artifact@")
     )
-    assert timings_upload["with"]["name"] == "pytest-timings-${{ github.sha }}-${{ github.run_id }}"
+    assert timings_upload["with"]["name"] == "pytest-plan-${{ github.sha }}-${{ github.run_id }}"
     assert "${{ github.run_attempt }}" not in timings_upload["with"]["name"]
-    assert timings_upload["with"]["overwrite"] is True
+    assert "overwrite" not in timings_upload["with"]
+    assert timings_upload["if"] == "steps.original.outputs.found == 'false'"
     assert shard_upload["with"]["overwrite"] is True
     downloads = [
         step["with"]["name"]
         for step in workflow["jobs"]["test"]["steps"] + workflow["jobs"]["test-complete"]["steps"]
-        if step.get("with", {}).get("name", "").startswith("pytest-timings-")
+        if step.get("with", {}).get("name", "").startswith("pytest-plan-")
     ]
     assert downloads == [timings_upload["with"]["name"], timings_upload["with"]["name"]]
     command = next(
@@ -1098,17 +1099,21 @@ def test_ci_joins_the_hosted_windows_part_to_the_unchanged_complete_gate() -> No
     assert venv < names.index("python -m pip install -e . --no-deps")
     assert "GITHUB_PATH" in windows["steps"][venv]["run"]
     run = " ".join(step.get("run", "") for step in windows["steps"])
-    assert "-p tools.pytest_shard --shard-index=0 --shard-count=1" in run
+    assert "tools.ci_shard_plan collect --lane win32-3.12" in run
     assert "--cov=synapse_channel" in run
+    assert "--plan planning/win32-3.12.json --junit worker-windows.xml" in run
     assert "ci_shard_artifacts.py pack --platform win32" in run
-    upload = next(
+    planned = "pytest-windows-plan-${{ github.sha }}-${{ github.run_id }}"
+    plan_upload, coverage_upload = [
         step
         for step in windows["steps"]
         if str(step.get("uses", "")).startswith("actions/upload-artifact@")
-    )
-    assert upload["with"]["name"] == "pytest-windows-${{ github.sha }}"
+    ]
+    assert plan_upload["with"]["name"] == planned
+    assert coverage_upload["with"]["name"] == "pytest-windows-${{ github.sha }}"
+    assert names.index(plan_upload["name"]) < names.index("Run the Windows coverage part")
     complete = workflow["jobs"]["test-complete"]
-    assert complete["needs"] == ["test", "test-windows"]
+    assert complete["needs"] == ["test-timings", "test", "test-windows"]
     assert "test-windows" in workflow["jobs"]["ci"]["needs"]
     download = next(
         step
@@ -1116,6 +1121,7 @@ def test_ci_joins_the_hosted_windows_part_to_the_unchanged_complete_gate() -> No
         if step.get("with", {}).get("name") == "pytest-windows-${{ github.sha }}"
     )
     assert download["with"]["path"] == "ci-windows"
+    assert any(step.get("with", {}).get("name") == planned for step in complete["steps"])
     command = next(
         step["run"]
         for step in complete["steps"]
@@ -1123,7 +1129,7 @@ def test_ci_joins_the_hosted_windows_part_to_the_unchanged_complete_gate() -> No
     )
     assert "--fail-under 99.36" in command
     assert "--platform-coverage win32=ci-windows" in command
-    listed = [token for token in run.split() if token.startswith("tests/")]
+    listed = windows["env"]["WINDOWS_PYTEST_FILES"].split()
     assert listed and listed == sorted(set(listed))
     assert all((ROOT / token).is_file() for token in listed)
     config = tomllib.loads((ROOT / "pyproject.toml").read_text())

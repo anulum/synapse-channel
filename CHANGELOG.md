@@ -43,6 +43,10 @@ execution evidence when carrying a release claim forward.
     view that grows, though: a follower that keeps rows durably must compare a row it reads again under the view it
     stored that row under, which `public_event_view(event, version=...)` provides.
 
+- CI publishes one duration-based test plan per lane before execution. Workers verify their assigned
+  modules and report JUnit timings for the next qualified main run, with a median estimate for new
+  modules and an advisory when a projected shard exceeds its target.
+
 - **The host-lure regression test names no reviewed repository.** `tests/test_vendor_host_inspection.py` now builds its
   lure-shaped hosts from synthetic owner/repository names. It exercises the same refusals and kills the same mutants of the
   lure inspection as before.

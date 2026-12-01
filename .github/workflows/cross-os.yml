@@ -24,67 +24,81 @@ concurrency:
 
 jobs:
   macos-timings:
-    runs-on: ubuntu-latest
+    runs-on: macos-latest
     permissions:
       contents: read
       actions: read
+    outputs:
+      count: ${{ steps.matrix.outputs.count }}
+      indices: ${{ steps.matrix.outputs.indices }}
+    env:
+      SHARD_COUNT: "4"
     steps:
       - name: Harden the runner (egress audit)
+        if: runner.os == 'Linux'
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: audit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.12"
-      - name: Select one immutable scheduling snapshot for every worker
+
+      - name: Keep this run's original assignments on retry
+        id: original
         env:
           GH_TOKEN: ${{ github.token }}
+          PLAN_ARTIFACT: macos-plan-${{ github.sha }}-${{ github.run_id }}
         run: |
           set -euo pipefail
-          mkdir -p timing-input
-          previous="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/cross-os.yml/runs?branch=main&event=push&status=success&per_page=1"             --jq '.workflow_runs[0].id // empty')"
-          artifact=""
-          if [ -n "$previous" ]; then
-            artifact="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$previous/artifacts?per_page=100"               --jq '[.artifacts[] | select(.name == "macos-pytest-shard-timings" and .expired == false)] |
-                if length > 1 then error("duplicate timing history") else .[0].id // empty end')"
+          count="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100" |
+            jq --arg name "$PLAN_ARTIFACT" '[.artifacts[] | select(.name == $name and .expired == false)] | length')"
+          if [ "$count" = 1 ]; then
+            gh run download "$GITHUB_RUN_ID" --name "$PLAN_ARTIFACT" --dir planning
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          elif [ "$count" = 0 ]; then
+            echo "found=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::Duplicate original plan artifacts"
+            exit 1
           fi
-          if [ -n "$artifact" ]; then
-            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact/zip" > timing-history.zip
-          fi
-          python - <<'PY'
-          import json
-          import zipfile
-          from pathlib import Path
-          from tools.pytest_shard_schedule import load_shard_timings
 
-          archive = Path("timing-history.zip")
-          output = Path("timing-input/timings.json")
-          if archive.exists():
-              with zipfile.ZipFile(archive) as bundle:
-                  if bundle.namelist() != ["timings.json"]:
-                      raise ValueError("unexpected timing history members")
-                  entry = bundle.getinfo("timings.json")
-                  if entry.file_size > 16 * 1024 * 1024:
-                      raise ValueError("oversized timing history")
-                  with bundle.open(entry) as stream:
-                      raw = stream.read(16 * 1024 * 1024 + 1)
-                  if len(raw) > 16 * 1024 * 1024:
-                      raise ValueError("oversized timing history")
-                  output.write_bytes(raw)
-          else:
-              output.write_text(json.dumps({"schema": 1, "profiles": {}}) + "\n")
-          load_shard_timings(output, "3.12")
-          PY
-      - name: Distribute the exact common timing input
+      - name: Receive the last qualified main timing history
+        if: steps.original.outputs.found == 'false'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: timing-history
+          key: core-macos-junit-v1-main-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: core-macos-junit-v1-main-
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        id: python312
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --require-hashes -r .github/requirements/requirements-dev.txt
+      - name: Plan the real macOS collection once
+        if: steps.original.outputs.found == 'false'
+        run: |
+          set -euo pipefail
+          python -m pip install -e . --no-deps
+          python -m tools.ci_shard_plan collect --lane darwin-3.12 --output discovery/macos.json
+          mkdir -p timing-history
+          if [ ! -e timing-history/timings.json ] && [ ! -L timing-history/timings.json ]; then
+            printf '{"schema":1,"profiles":{}}\n' > timing-history/timings.json
+          fi
+          python -m tools.ci_shard_plan build --inventory discovery/macos.json --count "$SHARD_COUNT" \
+            --target-seconds 1200 --output planning/darwin-3.12.json --history timing-history/timings.json
+      - name: Verify the plan and declare its exact shard matrix
+        id: matrix
+        run: >-
+          python -m tools.ci_shard_plan matrix --plans planning --lanes darwin-3.12
+          --count "$SHARD_COUNT" --github-output "$GITHUB_OUTPUT"
+
+      - name: Publish the immutable run assignments
+        if: steps.original.outputs.found == 'false'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: macos-timings-${{ github.sha }}-${{ github.run_id }}
-          path: timing-input/timings.json
+          name: macos-plan-${{ github.sha }}-${{ github.run_id }}
+          path: planning/
           if-no-files-found: error
-          overwrite: true
 
   macos-shard:
     runs-on: macos-latest
@@ -94,7 +108,7 @@ jobs:
       fail-fast: false
       max-parallel: 4
       matrix:
-        shard: [0, 1, 2, 3]
+        shard: ${{ fromJSON(needs.macos-timings.outputs.indices) }}
     steps:
       - name: Harden the runner (egress audit)
         if: runner.os == 'Linux'
@@ -130,11 +144,11 @@ jobs:
           python -m pip download --require-hashes --no-deps --only-binary=:all:
           -r .github/requirements/requirements-release-admission.txt
           --dest .pytest_cache/legacy-release
-      - name: Restore the exact common macOS timing snapshot
+      - name: Restore the run's immutable macOS assignments
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          name: macos-timings-${{ github.sha }}-${{ github.run_id }}
-          path: timing-input
+          name: macos-plan-${{ github.sha }}-${{ github.run_id }}
+          path: planning
       - name: Prepare the native foreign-owner fixture
         uses: ./.github/actions/native-file-owner
       - name: Run a complete macOS module shard
@@ -142,12 +156,13 @@ jobs:
           PYTHONUNBUFFERED: "1"
         run: >-
           python -m pytest -q -p no:cacheprovider -p tools.pytest_shard
-          --shard-index=${{ matrix.shard }} --shard-count=4
-          --shard-output=shard-main.json --shard-timings=timing-input/timings.json
+          --shard-index=${{ matrix.shard }} --shard-count=${{ needs.macos-timings.outputs.count }}
+          --shard-output=shard-main.json --shard-lane=darwin-3.12 --shard-plan=planning/darwin-3.12.json
+          --junitxml=worker.xml -o junit_family=xunit1 -o junit_duration_report=total
       - name: Bind the successful result to the actual runner platform
         run: >-
           python tools/ci_portable_shards.py pack --manifest shard-main.json
-          --timings timing-input/timings.json --output ci-shard-artifact
+          --plan planning/darwin-3.12.json --junit worker.xml --output ci-shard-artifact
       - name: Publish only a fully successful macOS shard
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -210,8 +225,8 @@ jobs:
           merge-multiple: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          name: macos-timings-${{ github.sha }}-${{ github.run_id }}
-          path: timing-input
+          name: macos-plan-${{ github.sha }}-${{ github.run_id }}
+          path: planning
       - name: Verify every complete macOS inventory and observed execution
         env:
           SOURCE_SHA: ${{ github.sha }}
@@ -220,17 +235,18 @@ jobs:
         run: >-
           python tools/ci_portable_shards.py verify --root macos-shards
           --source "$SOURCE_SHA" --run-id "$RUN_ID" --attempt "$RUN_ATTEMPT"
-          --allow-earlier-attempts --platform darwin --python 3.12 --count 4 --config pyproject.toml
-          --timings timing-input/timings.json --output macos-complete
-      - name: Retain timing history only after complete successful qualification
+          --allow-earlier-attempts --platform darwin --python 3.12 --count ${{ needs.macos-timings.outputs.count }} --config pyproject.toml
+          --plan planning/darwin-3.12.json --output macos-complete
+
+      - name: Publish qualified timing data for the main history job
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: macos-pytest-shard-timings
+          name: qualified-macos-timings-${{ github.sha }}-${{ github.run_id }}
           path: macos-complete/timings.json
           if-no-files-found: error
           overwrite: true
 
-  # Preserve the existing advisory Windows check and its complete focused pack.
   cross-os-filesystem:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
@@ -371,3 +387,23 @@ jobs:
           path: protected-runtime-observations/
           if-no-files-found: error
           overwrite: true
+
+  macos-history:
+    runs-on: macos-latest
+    needs: [macos-complete, cross-os-filesystem]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    steps:
+      - name: Harden the runner (egress audit)
+        if: runner.os == 'Linux'
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: qualified-macos-timings-${{ github.sha }}-${{ github.run_id }}
+          path: timing-history
+      - name: Save history after the complete main workflow qualifies
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: timing-history
+          key: core-macos-junit-v1-main-${{ github.run_id }}-${{ github.run_attempt }}

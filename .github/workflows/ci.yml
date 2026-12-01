@@ -28,6 +28,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'push' && github.sha || github.ref }}
   cancel-in-progress: ${{ github.event_name != 'push' }}
 
+env:
+  CI_PYTEST_FILES: "python_files=test_*.py *_test.py protected_paths_linux.py protected_install_artifacts_linux.py protected_installation_set_linux.py protected_sealed_installation_linux.py protected_write_cgroup_controls_linux.py protected_write_cgroup_parsing_linux.py protected_write_kernel_boundary_linux.py protected_write_kernel_capture_races_linux.py protected_write_mount_attributes_linux.py protected_write_mounts_linux.py protected_write_subtree_linux.py protected_write_subtree_membership_linux.py protected_write_subtree_stop_linux.py protected_write_descriptor_filter_linux.py protected_write_sequence_linux.py protected_write_execution_frontier_linux.py protected_write_observation_effect_faults_linux.py protected_write_observation_topology_faults_linux.py protected_write_recovery_admission_inputs_linux.py protected_write_recovery_candidate_linux.py protected_write_recovery_escaped_descriptor_linux.py protected_write_recovery_evidence_linux.py protected_write_recovery_snapshot_linux.py protected_write_recovery_topology_faults_linux.py protected_write_kernel_execution_linux.py protected_write_filtered_status_ipc_linux.py protected_write_prebegin_race_linux.py"
+
 jobs:
   lint:
     runs-on: ubuntu-latest
@@ -88,67 +91,114 @@ jobs:
       - run: mypy
 
   test-timings:
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.test_runner || 'ubuntu-26.04' }}
     permissions:
       contents: read
       actions: read
+    outputs:
+      count: ${{ steps.matrix.outputs.count }}
+      indices: ${{ steps.matrix.outputs.indices }}
+    env:
+      SHARD_COUNT: "4"
     steps:
       - name: Harden the runner (egress audit)
+        if: runner.os == 'Linux'
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: audit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.12"
-      - name: Select one immutable scheduling snapshot for every worker
+
+      - name: Keep this run's original assignments on retry
+        id: original
         env:
           GH_TOKEN: ${{ github.token }}
+          PLAN_ARTIFACT: pytest-plan-${{ github.sha }}-${{ github.run_id }}
         run: |
           set -euo pipefail
-          mkdir -p timing-input
-          previous="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=1"             --jq '.workflow_runs[0].id // empty')"
-          artifact=""
-          if [ -n "$previous" ]; then
-            artifact="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$previous/artifacts?per_page=100"               --jq '[.artifacts[] | select(.name == "pytest-shard-timings" and .expired == false)] |
-                if length > 1 then error("duplicate timing history") else .[0].id // empty end')"
+          count="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100" |
+            jq --arg name "$PLAN_ARTIFACT" '[.artifacts[] | select(.name == $name and .expired == false)] | length')"
+          if [ "$count" = 1 ]; then
+            gh run download "$GITHUB_RUN_ID" --name "$PLAN_ARTIFACT" --dir planning
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          elif [ "$count" = 0 ]; then
+            echo "found=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::Duplicate original plan artifacts"
+            exit 1
           fi
-          if [ -n "$artifact" ]; then
-            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact/zip" > timing-history.zip
-          fi
-          python - <<'PY'
-          import json
-          import zipfile
-          from pathlib import Path
-          from tools.pytest_shard_schedule import load_shard_timings
 
-          archive = Path("timing-history.zip")
-          output = Path("timing-input/timings.json")
-          if archive.exists():
-              with zipfile.ZipFile(archive) as bundle:
-                  if bundle.namelist() != ["timings.json"]:
-                      raise ValueError("unexpected timing history members")
-                  entry = bundle.getinfo("timings.json")
-                  if entry.file_size > 16 * 1024 * 1024:
-                      raise ValueError("oversized timing history")
-                  with bundle.open(entry) as stream:
-                      raw = stream.read(16 * 1024 * 1024 + 1)
-                  if len(raw) > 16 * 1024 * 1024:
-                      raise ValueError("oversized timing history")
-                  output.write_bytes(raw)
-          else:
-              output.write_text(json.dumps({"schema": 1, "profiles": {}}) + "\n")
-          load_shard_timings(output, "3.12")
-          PY
-      - name: Distribute the exact common timing input
+      - name: Receive the last qualified main timing history
+        if: steps.original.outputs.found == 'false'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: timing-history
+          key: core-ci-junit-v1-main-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: core-ci-junit-v1-main-
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        id: python311
+        if: steps.original.outputs.found == 'false'
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        id: python312
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        id: python313
+        if: steps.original.outputs.found == 'false'
+        with:
+          python-version: "3.13"
+      - name: Install the planner and discover each Linux interpreter's real collection
+        env:
+          BUILD_PLAN: ${{ steps.original.outputs.found == 'false' }}
+          REFERENCE_PYTHON: ${{ steps.python312.outputs.python-path }}
+          PYTHON_311: ${{ steps.python311.outputs.python-path }}
+          PYTHON_313: ${{ steps.python313.outputs.python-path }}
+        run: |
+          set -euo pipefail
+          "$REFERENCE_PYTHON" -m pip install --require-hashes -r .github/requirements/requirements-dev.txt
+          if [ "$BUILD_PLAN" != true ]; then exit 0; fi
+          for version in 3.11 3.12 3.13; do
+            case "$version" in
+              3.11) runtime="$PYTHON_311" ;;
+              3.12) runtime="$REFERENCE_PYTHON" ;;
+              3.13) runtime="$PYTHON_313" ;;
+            esac
+            if [ "$runtime" != "$REFERENCE_PYTHON" ]; then
+              "$runtime" -m pip install --require-hashes -r .github/requirements/requirements-dev.txt
+            fi
+            export PATH="${runtime%/*}:$PATH"
+            "$runtime" -m pip install -e . --no-deps
+            lane="linux-${version}"
+            "$runtime" -m tools.ci_shard_plan collect --lane "$lane" \
+              --output "discovery/$lane.json" -- tests -o "$CI_PYTEST_FILES"
+            history=()
+            if [ -e timing-history/timings.json ] || [ -L timing-history/timings.json ]; then history=(--history timing-history/timings.json); fi
+            "$runtime" -m tools.ci_shard_plan build --inventory "discovery/$lane.json" \
+              --count "$SHARD_COUNT" --target-seconds 1200 --output "planning/$lane.json" "${history[@]}"
+          done
+          if [ -e timing-history/timings-win32.json ] || [ -L timing-history/timings-win32.json ]; then
+            "$REFERENCE_PYTHON" -c 'from pathlib import Path; from tools.pytest_shard_schedule import load_shard_timings; load_shard_timings(Path("timing-history/timings-win32.json"), "3.12")'
+            cp timing-history/timings-win32.json planning/windows-history.json
+          fi
+      - name: Verify the plan and declare its exact shard matrix
+        id: matrix
+        env:
+          REFERENCE_PYTHON: ${{ steps.python312.outputs.python-path }}
+        run: >-
+          "$REFERENCE_PYTHON" -m tools.ci_shard_plan matrix --plans planning
+          --lanes linux-3.11 linux-3.12 linux-3.13 --count "$SHARD_COUNT"
+          --github-output "$GITHUB_OUTPUT"
+
+      - name: Publish the immutable run assignments
+        if: steps.original.outputs.found == 'false'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: pytest-timings-${{ github.sha }}-${{ github.run_id }}
-          path: timing-input/timings.json
+          name: pytest-plan-${{ github.sha }}-${{ github.run_id }}
+          path: planning/
           if-no-files-found: error
-          overwrite: true
 
   test:
     # Pinned to ubuntu-26.04, qualified on the whole matrix by run 41528157721. A manual
@@ -163,7 +213,7 @@ jobs:
       max-parallel: 12
       matrix:
         python-version: ["3.11", "3.12", "3.13"]
-        shard: [0, 1, 2, 3]
+        shard: ${{ fromJSON(needs.test-timings.outputs.indices) }}
     steps:
       - name: Harden the runner (egress audit)
         if: runner.os == 'Linux'
@@ -207,11 +257,11 @@ jobs:
       # capability fail-closed so the real loopback/TLS/mTLS tests cannot silently skip.
       - name: Require the real gRPC test capability
         run: python -c "import grpc; assert grpc.__version__"
-      - name: Restore the common immutable scheduling input
+      - name: Restore the run's immutable assignments
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          name: pytest-timings-${{ github.sha }}-${{ github.run_id }}
-          path: timing-input
+          name: pytest-plan-${{ github.sha }}-${{ github.run_id }}
+          path: planning
       - name: Prepare the native foreign-owner fixture
         uses: ./.github/actions/native-file-owner
       - name: Prepare the published no-receipt hub fixture
@@ -299,17 +349,19 @@ jobs:
         run: >-
           bash tools/run_delegated_tests.sh python -m pytest tests
           -p tools.pytest_shard -p tools.pytest_native_coverage
-          --shard-index=${{ matrix.shard }} --shard-count=4 --shard-output=shard-main.json
-          --shard-timings=timing-input/timings.json
-          -o 'python_files=test_*.py *_test.py protected_paths_linux.py protected_install_artifacts_linux.py protected_installation_set_linux.py protected_sealed_installation_linux.py protected_write_cgroup_controls_linux.py protected_write_cgroup_parsing_linux.py protected_write_kernel_boundary_linux.py protected_write_kernel_capture_races_linux.py protected_write_mount_attributes_linux.py protected_write_mounts_linux.py protected_write_subtree_linux.py protected_write_subtree_membership_linux.py protected_write_subtree_stop_linux.py protected_write_descriptor_filter_linux.py protected_write_sequence_linux.py protected_write_execution_frontier_linux.py protected_write_observation_effect_faults_linux.py protected_write_observation_topology_faults_linux.py protected_write_recovery_admission_inputs_linux.py protected_write_recovery_candidate_linux.py protected_write_recovery_escaped_descriptor_linux.py protected_write_recovery_evidence_linux.py protected_write_recovery_snapshot_linux.py protected_write_recovery_topology_faults_linux.py protected_write_kernel_execution_linux.py protected_write_filtered_status_ipc_linux.py protected_write_prebegin_race_linux.py'
+          --shard-index=${{ matrix.shard }} --shard-count=${{ needs.test-timings.outputs.count }} --shard-output=shard-main.json
+          --shard-lane=linux-${{ matrix.python-version }} --shard-plan=planning/linux-${{ matrix.python-version }}.json
+          --junitxml=worker.xml -o junit_family=xunit1 -o junit_duration_report=total
+          -o "$CI_PYTEST_FILES"
           --cov=synapse_channel --cov-report= --cov-fail-under=0
       - name: Run a complete indexed compatibility shard
         if: matrix.python-version != '3.12'
         run: >-
           bash tools/run_delegated_tests.sh python -m pytest tests -p tools.pytest_shard
-          --shard-index=${{ matrix.shard }} --shard-count=4 --shard-output=shard-main.json
-          --shard-timings=timing-input/timings.json
-          -o 'python_files=test_*.py *_test.py protected_paths_linux.py protected_install_artifacts_linux.py protected_installation_set_linux.py protected_sealed_installation_linux.py protected_write_cgroup_controls_linux.py protected_write_cgroup_parsing_linux.py protected_write_kernel_boundary_linux.py protected_write_kernel_capture_races_linux.py protected_write_mount_attributes_linux.py protected_write_mounts_linux.py protected_write_subtree_linux.py protected_write_subtree_membership_linux.py protected_write_subtree_stop_linux.py protected_write_descriptor_filter_linux.py protected_write_sequence_linux.py protected_write_execution_frontier_linux.py protected_write_observation_effect_faults_linux.py protected_write_observation_topology_faults_linux.py protected_write_recovery_admission_inputs_linux.py protected_write_recovery_candidate_linux.py protected_write_recovery_escaped_descriptor_linux.py protected_write_recovery_evidence_linux.py protected_write_recovery_snapshot_linux.py protected_write_recovery_topology_faults_linux.py protected_write_kernel_execution_linux.py protected_write_filtered_status_ipc_linux.py protected_write_prebegin_race_linux.py'
+          --shard-index=${{ matrix.shard }} --shard-count=${{ needs.test-timings.outputs.count }} --shard-output=shard-main.json
+          --shard-lane=linux-${{ matrix.python-version }} --shard-plan=planning/linux-${{ matrix.python-version }}.json
+          --junitxml=worker.xml -o junit_family=xunit1 -o junit_duration_report=total
+          -o "$CI_PYTEST_FILES"
       - name: Native Linux metadata refusal with accumulated coverage
         if: matrix.python-version == '3.12' && matrix.shard == 0
         run: >-
@@ -328,7 +380,7 @@ jobs:
           SHARD_INDEX: ${{ matrix.shard }}
           PYTHON_PROFILE: ${{ matrix.python-version }}
         run: |
-          args=(--manifest shard-main.json --output ci-shard-artifact)
+          args=(--manifest shard-main.json --output ci-shard-artifact --plan "planning/linux-$PYTHON_PROFILE.json" --junit worker.xml)
           if [ "$SHARD_INDEX" = 0 ]; then args+=(--native-manifest shard-native.json); fi
           if [ "$PYTHON_PROFILE" = 3.12 ]; then
             bash tools/combine_native_coverage.sh
@@ -348,6 +400,7 @@ jobs:
           overwrite: true
 
   test-windows:
+    needs: [test-timings]
     # Lines only Windows runs (Win32 openers, process accounting, the native queue)
     # are measured here and join the complete coverage gate in test-complete (owner
     # decision 2026-11-12); the threshold there is unchanged. The part is the set of
@@ -355,55 +408,11 @@ jobs:
     # not finish on that runner (see cross-os.yml).
     runs-on: windows-latest
     timeout-minutes: 60
-    steps:
-      - name: Harden the runner (egress audit)
-        if: runner.os == 'Linux'
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
-        with:
-          egress-policy: audit
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-        env:
-          GIT_CONFIG_COUNT: "1"
-          GIT_CONFIG_KEY_0: core.autocrlf
-          GIT_CONFIG_VALUE_0: "false"
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: "3.12"
-          cache: pip
-          cache-dependency-path: |
-            .github/requirements/requirements-dev.txt
-            .github/requirements/requirements-legacy-release.txt
-            .github/requirements/requirements-release-admission.txt
-      # The Windows process-accounting tests bind the interpreter a virtual
-      # environment's launcher starts, as on a native Windows host; every later
-      # step's python is that environment's.
-      - name: Create the virtual environment the Windows tests run in
-        shell: pwsh
-        run: |
-          python -m venv "$env:RUNNER_TEMP\windows-venv"
-          "$env:RUNNER_TEMP\windows-venv\Scripts" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
-      - run: python -m pip install --require-hashes -r .github/requirements/requirements-dev.txt
-      - run: python -m pip install -e . --no-deps
-      - name: Prepare the published no-receipt hub fixture
-        run: >-
-          python -m pip download --require-hashes --no-deps --only-binary=:all:
-          -r .github/requirements/requirements-legacy-release.txt
-          --dest .pytest_cache/legacy-release
-      - name: Prepare the published exact-confirmation admission fixture
-        run: >-
-          python -m pip download --require-hashes --no-deps --only-binary=:all:
-          -r .github/requirements/requirements-release-admission.txt
-          --dest .pytest_cache/legacy-release
-      - name: Run the Windows coverage part
-        env:
-          PYTHONUNBUFFERED: "1"
-          COVERAGE_FILE: ${{ runner.temp }}/windows.coverage
-        run: >-
-          python -m pytest -q -p no:cacheprovider -p tools.pytest_shard
-          --shard-index=0 --shard-count=1 --shard-output=shard-windows.json
-          --cov=synapse_channel --cov-report= --cov-fail-under=0
+    permissions:
+      contents: read
+      actions: read
+    env:
+      WINDOWS_PYTEST_FILES: >-
           tests/test_advertise_persistent.py
           tests/test_advisory_lock.py
           tests/test_aef_emission.py
@@ -485,11 +494,119 @@ jobs:
           tests/test_worker_outcome_publication.py
           tests/test_worker_outcome_report_fields.py
           tests/test_worker_outcomes_native.py
-      - name: Bind the successful Windows part into its artifact
+    steps:
+      - name: Harden the runner (egress audit)
+        if: runner.os == 'Linux'
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+        env:
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: core.autocrlf
+          GIT_CONFIG_VALUE_0: "false"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            .github/requirements/requirements-dev.txt
+            .github/requirements/requirements-legacy-release.txt
+            .github/requirements/requirements-release-admission.txt
+      # The Windows process-accounting tests bind the interpreter a virtual
+      # environment's launcher starts, as on a native Windows host; every later
+      # step's python is that environment's.
+      - name: Create the virtual environment the Windows tests run in
+        shell: pwsh
+        run: |
+          python -m venv "$env:RUNNER_TEMP\windows-venv"
+          "$env:RUNNER_TEMP\windows-venv\Scripts" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+      - run: python -m pip install --require-hashes -r .github/requirements/requirements-dev.txt
+      - run: python -m pip install -e . --no-deps
+      - name: Prepare the published no-receipt hub fixture
         run: >-
-          python tools/ci_shard_artifacts.py pack --platform win32
-          --manifest shard-windows.json --coverage-file "${{ runner.temp }}/windows.coverage"
-          --output ci-windows-artifact
+          python -m pip download --require-hashes --no-deps --only-binary=:all:
+          -r .github/requirements/requirements-legacy-release.txt
+          --dest .pytest_cache/legacy-release
+      - name: Prepare the published exact-confirmation admission fixture
+        run: >-
+          python -m pip download --require-hashes --no-deps --only-binary=:all:
+          -r .github/requirements/requirements-release-admission.txt
+          --dest .pytest_cache/legacy-release
+
+      - name: Receive the frozen Windows timing history
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: pytest-plan-${{ github.sha }}-${{ github.run_id }}
+          path: planning
+      - name: Keep this run's original Windows assignment on retry
+        id: windows-original
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLAN_ARTIFACT: pytest-windows-plan-${{ github.sha }}-${{ github.run_id }}
+        run: |
+          $artifacts = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$env:GITHUB_RUN_ID/artifacts?per_page=100" | ConvertFrom-Json
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $count = @($artifacts.artifacts | Where-Object { $_.name -eq $env:PLAN_ARTIFACT -and -not $_.expired }).Count
+          if ($count -eq 1) {
+            gh run download $env:GITHUB_RUN_ID --name $env:PLAN_ARTIFACT --dir planning
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            "found=true" >> $env:GITHUB_OUTPUT
+          } elseif ($count -eq 0) {
+            "found=false" >> $env:GITHUB_OUTPUT
+          } else {
+            throw "Duplicate original Windows plan artifacts"
+          }
+      - name: Plan the real Windows collection once
+        if: steps.windows-original.outputs.found == 'false'
+        shell: pwsh
+        run: |
+          $files = $env:WINDOWS_PYTEST_FILES -split '\s+'
+          python -m tools.ci_shard_plan collect --lane win32-3.12 --output discovery/windows.json -- @files
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $history = @()
+          if (Test-Path -LiteralPath planning/windows-history.json) {
+            $history = @("--history", "planning/windows-history.json")
+          }
+          python -m tools.ci_shard_plan build --inventory discovery/windows.json --count 1 `
+            --target-seconds 1200 --output planning/win32-3.12.json @history
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Verify the Windows assignment
+        id: windows-matrix
+        shell: pwsh
+        run: >-
+          python -m tools.ci_shard_plan matrix --plans planning --lanes win32-3.12
+          --count 1 --github-output $env:GITHUB_OUTPUT
+      - name: Publish the immutable Windows assignment
+        if: steps.windows-original.outputs.found == 'false'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: pytest-windows-plan-${{ github.sha }}-${{ github.run_id }}
+          path: planning/win32-3.12.json
+          if-no-files-found: error
+      - name: Run the Windows coverage part
+        env:
+          PYTHONUNBUFFERED: "1"
+          COVERAGE_FILE: ${{ runner.temp }}/windows.coverage
+          SHARD_COUNT: ${{ steps.windows-matrix.outputs.count }}
+        shell: pwsh
+        run: |
+          $files = $env:WINDOWS_PYTEST_FILES -split '\s+'
+          python -m pytest -q -p no:cacheprovider -p tools.pytest_shard `
+            --shard-index=0 --shard-count=$env:SHARD_COUNT --shard-output=shard-windows.json `
+            --shard-lane=win32-3.12 --shard-plan=planning/win32-3.12.json `
+            --junitxml=worker-windows.xml -o junit_family=xunit1 -o junit_duration_report=total `
+            --cov=synapse_channel --cov-report= --cov-fail-under=0 -- @files
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Bind the successful Windows part into its artifact
+        shell: pwsh
+        run: |
+          $coverage = Join-Path $env:RUNNER_TEMP "windows.coverage"
+          python tools/ci_shard_artifacts.py pack --platform win32 --manifest shard-windows.json --coverage-file $coverage --plan planning/win32-3.12.json --junit worker-windows.xml --output ci-windows-artifact
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
       - name: Publish the Windows part only after its tests and pack succeed
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
@@ -501,7 +618,7 @@ jobs:
 
   test-complete:
     runs-on: ubuntu-latest
-    needs: [test, test-windows]
+    needs: [test-timings, test, test-windows]
     if: always()
     steps:
       - name: Harden the runner (egress audit)
@@ -536,11 +653,16 @@ jobs:
         with:
           name: pytest-windows-${{ github.sha }}
           path: ci-windows
-      - name: Restore the common immutable scheduling input
+      - name: Restore the run's immutable assignments
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          name: pytest-timings-${{ github.sha }}-${{ github.run_id }}
-          path: timing-input
+          name: pytest-plan-${{ github.sha }}-${{ github.run_id }}
+          path: planning
+      - name: Restore the separately published Windows assignment
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: pytest-windows-plan-${{ github.sha }}-${{ github.run_id }}
+          path: planning
       - name: Verify every interpreter inventory and apply the full coverage gate
         env:
           SOURCE_SHA: ${{ github.sha }}
@@ -550,15 +672,19 @@ jobs:
           python tools/ci_shard_artifacts.py verify --root ci-shards
           --source "$SOURCE_SHA" --run-id "$RUN_ID" --attempt "$RUN_ATTEMPT"
           --allow-earlier-attempts
-          --python 3.11 3.12 3.13 --count 4
-          --timings timing-input/timings.json --coverage-python 3.12
+          --python 3.11 3.12 3.13 --count ${{ needs.test-timings.outputs.count }}
+          --plans planning --coverage-python 3.12
           --coverage-config pyproject.toml --fail-under 99.36 --output ci-coverage
           --platform-coverage win32=ci-windows
-      - name: Retain observed timings only after complete successful qualification
+
+      - name: Publish qualified timing data for the main history job
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: pytest-shard-timings
-          path: ci-coverage/timings.json
+          name: qualified-ci-timings-${{ github.sha }}-${{ github.run_id }}
+          path: |
+            ci-coverage/timings.json
+            ci-coverage/timings-win32.json
           if-no-files-found: error
           overwrite: true
       - name: Upload complete coverage to Codecov
@@ -824,3 +950,14 @@ jobs:
             fi
           done
           echo "all required ci jobs succeeded"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          name: qualified-ci-timings-${{ github.sha }}-${{ github.run_id }}
+          path: timing-history
+      - name: Save history after the complete main workflow qualifies
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        with:
+          path: timing-history
+          key: core-ci-junit-v1-main-${{ github.run_id }}-${{ github.run_attempt }}

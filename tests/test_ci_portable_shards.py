@@ -492,7 +492,8 @@ def test_rerun_refuses_invalid_or_future_producer_attempt(
     assert not (root / "complete").exists()
 
 
-def test_workflow_rerun_names_follow_run_identity_and_replace_owned_artifacts() -> None:
+def test_workflow_rerun_reuses_the_plan_and_replaces_only_execution_evidence() -> None:
+    """Keep one run plan while refreshed attempts can publish their receipts."""
     import yaml
 
     workflow = yaml.safe_load((ROOT / ".github/workflows/cross-os.yml").read_text())
@@ -502,11 +503,15 @@ def test_workflow_rerun_names_follow_run_identity_and_replace_owned_artifacts() 
                 continue
             inputs = step.get("with", {})
             identity = inputs.get("name", inputs.get("pattern", ""))
-            if identity.startswith(("macos-timings-", "macos-shard-")):
+            if identity.startswith(("macos-plan-", "macos-shard-")):
                 assert "${{ github.run_id }}" in identity
                 assert "${{ github.run_attempt }}" not in identity
             if step["uses"].startswith("actions/upload-artifact@"):
-                assert inputs["overwrite"] is True
+                if identity.startswith("macos-plan-"):
+                    assert "overwrite" not in inputs
+                    assert step["if"] == "steps.original.outputs.found == 'false'"
+                else:
+                    assert inputs["overwrite"] is True
     aggregate = workflow["jobs"]["macos-complete"]
     command = next(
         step["run"]

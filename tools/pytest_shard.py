@@ -19,6 +19,7 @@ from typing import cast
 
 import pytest
 
+from tools.pytest_shard_plan import PlanIdentity, ShardPlan, load_shard_plan
 from tools.pytest_shard_schedule import load_shard_timings, partition_test_modules
 
 
@@ -29,6 +30,8 @@ def pytest_addoption(parser: pytest.Parser) -> None:
     group.addoption("--shard-count", type=int)
     group.addoption("--shard-output", type=Path)
     group.addoption("--shard-timings", type=Path)
+    group.addoption("--shard-plan", type=Path)
+    group.addoption("--shard-lane")
 
 
 def pytest_configure(config: pytest.Config) -> None:
@@ -37,8 +40,16 @@ def pytest_configure(config: pytest.Config) -> None:
     count = cast("int | None", config.getoption("shard_count"))
     output = cast("Path | None", config.getoption("shard_output"))
     timings = cast("Path | None", config.getoption("shard_timings"))
-    if index is None and count is None and output is None and timings is None:
+    plan_path = cast("Path | None", config.getoption("shard_plan"))
+    lane = cast("str | None", config.getoption("shard_lane"))
+    if all(option is None for option in (index, count, output, timings, plan_path, lane)):
         return
+    if (
+        (plan_path is None) != (lane is None)
+        or (plan_path is not None and timings is not None)
+        or lane == ""
+    ):
+        raise pytest.UsageError("a central shard plan requires its lane and owns selection")
     source = os.environ.get("GITHUB_SHA", "")
     if (
         index is None
@@ -49,15 +60,50 @@ def pytest_configure(config: pytest.Config) -> None:
         or re.fullmatch(r"[0-9a-f]{40}", source) is None
     ):
         raise pytest.UsageError("shards require an index, count, output and exact GITHUB_SHA")
+    schedule = _worker_schedule(timings)
+    plan = _worker_plan(config, plan_path, lane, source)
+    config.pluginmanager.register(
+        ShardRecorder(config, index, count, output, source, schedule, plan)
+    )
+
+
+def _config_digest(config: pytest.Config) -> str:
+    """Bind the receipt to the configuration pytest actually selected."""
+    config_bytes = config.inipath.read_bytes() if config.inipath else b""
+    return hashlib.sha256(config_bytes).hexdigest()
+
+
+def _worker_schedule(timings: Path | None) -> tuple[str, dict[str, float]] | None:
+    """Load the explicit legacy schedule and retain its actionable CLI error."""
+    if timings is None:
+        return None
     try:
-        schedule = (
-            load_shard_timings(timings, f"{sys.version_info.major}.{sys.version_info.minor}")
-            if timings
-            else None
-        )
+        return load_shard_timings(timings, f"{sys.version_info.major}.{sys.version_info.minor}")
     except (OSError, ValueError) as error:
         raise pytest.UsageError(f"invalid shared shard timings: {error}") from error
-    config.pluginmanager.register(ShardRecorder(config, index, count, output, source, schedule))
+
+
+def _worker_plan(
+    config: pytest.Config, path: Path | None, lane: str | None, source: str
+) -> tuple[ShardPlan, str] | None:
+    """Load and bind the plan to this exact run and native collector profile."""
+    if path is None or lane is None:
+        return None
+    identity = PlanIdentity(
+        source,
+        os.environ.get("GITHUB_RUN_ID", "local"),
+        lane,
+        sys.platform,
+        f"{sys.version_info.major}.{sys.version_info.minor}",
+        _config_digest(config),
+    )
+    try:
+        plan, digest = load_shard_plan(path)
+        if plan.identity != identity:
+            raise ValueError("shard plan identity differs from worker")
+    except (OSError, ValueError) as error:
+        raise pytest.UsageError(f"invalid shared shard plan: {error}") from error
+    return plan, digest
 
 
 class ShardRecorder:
@@ -71,7 +117,9 @@ class ShardRecorder:
         output: Path,
         source: str,
         schedule: tuple[str, dict[str, float]] | None = None,
+        plan: tuple[ShardPlan, str] | None = None,
     ) -> None:
+        """Start recording one validated shard coordinate."""
         self.config = config
         self.index = index
         self.count = count
@@ -84,6 +132,7 @@ class ShardRecorder:
         self.called: set[str] = set()
         self.failed = False
         self.schedule = schedule
+        self.plan = plan
         self.module_durations: dict[str, float] = {}
 
     @pytest.hookimpl(trylast=True)
@@ -92,17 +141,26 @@ class ShardRecorder:
         self.inventory = sorted(item.nodeid for item in items)
         if len(set(self.inventory)) != len(self.inventory):
             raise pytest.UsageError("shard inventory contains duplicate node IDs")
-        self.selected = (
-            list(partition_test_modules(self.inventory, self.count, self.schedule[1])[self.index])
-            if self.schedule is not None
-            else self.inventory[self.index :: self.count]
-        )
+        try:
+            self.selected = self._select()
+        except ValueError as error:
+            raise pytest.UsageError(str(error)) from error
         if not self.selected:
             raise pytest.UsageError("shard has no collected tests")
         chosen = set(self.selected)
         removed = [item for item in items if item.nodeid not in chosen]
         items[:] = [item for item in items if item.nodeid in chosen]
         self.config.hook.pytest_deselected(items=removed)
+
+    def _select(self) -> list[str]:
+        """Apply the central assignment or the explicit legacy scheduling mode."""
+        if self.plan is not None:
+            return self.plan[0].select(self.inventory, self.index, self.count)
+        if self.schedule is not None:
+            return list(
+                partition_test_modules(self.inventory, self.count, self.schedule[1])[self.index]
+            )
+        return self.inventory[self.index :: self.count]
 
     def pytest_runtest_logreport(self, report: pytest.TestReport) -> None:
         """Observe actual pytest outcomes, including setup and teardown failures."""
@@ -126,7 +184,6 @@ class ShardRecorder:
         )
         if exitstatus == 0 and not success:
             session.exitstatus = pytest.ExitCode.TESTS_FAILED
-        config_bytes = self.config.inipath.read_bytes() if self.config.inipath else b""
         record = {
             "schema": 1,
             "source": self.source,
@@ -134,7 +191,7 @@ class ShardRecorder:
             "attempt": os.environ.get("GITHUB_RUN_ATTEMPT", "1"),
             "python": f"{sys.version_info.major}.{sys.version_info.minor}",
             "platform": sys.platform,
-            "config_sha256": hashlib.sha256(config_bytes).hexdigest(),
+            "config_sha256": _config_digest(self.config),
             "index": self.index,
             "count": self.count,
             "inventory": self.inventory,
@@ -152,5 +209,8 @@ class ShardRecorder:
                 "timings_sha256": self.schedule[0],
                 "weights": self.schedule[1],
             }
+        if self.plan is not None:
+            record["plan_sha256"] = self.plan[1]
+            record["lane"] = self.plan[0].identity.lane
         self.output.parent.mkdir(parents=True, exist_ok=True)
         self.output.write_text(json.dumps(record, sort_keys=True) + "\n", encoding="utf-8")
