@@ -66,6 +66,9 @@ MCP_TOOL_LIST_MAX_PAGES = 32
 A server that needs more pages is refused, never truncated.
 """
 
+_METHOD_NOT_FOUND = -32601
+"""JSON-RPC code for a server that does not offer protocol discovery."""
+
 
 class McpAccessError(SynapseError, PermissionError):
     """Raised when a server or tool is not permitted by the config allowlist."""
@@ -81,6 +84,15 @@ class McpToolDescriptorError(McpAccessError):
     """
 
     code = "mcp_tool_descriptor"
+
+
+class McpInputRequiredError(McpAccessError):
+    """Raised when a server asks for input this client cannot supply.
+
+    The refusal keeps the access-refusal exit code. A question is not a result.
+    """
+
+    code = "mcp_input_required"
 
 
 CHANGED_DESCRIPTION = "<descriptor changed; not shown>"
@@ -187,7 +199,7 @@ async def default_session_opener(spec: McpServerSpec) -> AsyncIterator[McpSessio
         )
         async with client_stdio.stdio_client(params, errlog=sys.stderr) as (read, write):
             async with mcp_root.ClientSession(read, write) as session:
-                await session.initialize()
+                await negotiate_session(session)
                 yield session
 
 
@@ -210,7 +222,66 @@ def _paginated_params(cursor: str) -> Any:
     return types.PaginatedRequestParams(cursor=cursor)
 
 
-async def _list_all_tools(session: McpSession, server: str) -> list[Any]:
+def _require_complete(result: Any, *, where: str) -> None:
+    """Refuse a result that is not complete.
+
+    An absent kind is an older server. ``complete`` is a result. A request for
+    input is its own refusal. Every other kind, including a non-string, is a
+    tool error.
+    """
+    kind = getattr(result, "result_type", None)
+    if kind is None or kind == "complete":
+        return
+    if kind == "input_required":
+        raise McpInputRequiredError(f"{where} needs input this client cannot supply")
+    raise McpToolError(f"{where} returned a result this client cannot accept")
+
+
+def _named_protocol(result: Any, session: Any) -> str:
+    """Return the protocol named by the session or the negotiation result."""
+    for source in (session, result):
+        version = getattr(source, "protocol_version", None)
+        if isinstance(version, str) and version:
+            return version
+    supported = getattr(result, "supported_versions", None)
+    if isinstance(supported, list | tuple) and supported and isinstance(supported[-1], str):
+        return supported[-1]
+    return ""
+
+
+async def _discover_report(session: Any) -> Any | None:
+    """Return a discovery report, or None when the server has no such method."""
+    discover = getattr(session, "discover", None)
+    if not callable(discover):
+        return None
+    try:
+        return await discover()
+    except Exception as exc:
+        if getattr(exc, "code", None) != _METHOD_NOT_FOUND:
+            raise
+        return None
+
+
+async def negotiate_session(session: Any) -> str:
+    """Ask the server which protocol it speaks, then fall back to the greeting.
+
+    Discovery is preferred. The older greeting runs only when the server does
+    not offer discovery. An empty string means the greeting named no protocol.
+    """
+    found = await _discover_report(session)
+    if found is not None:
+        version = _named_protocol(found, session)
+        if not version:
+            raise McpToolError("the server did not name a protocol")
+        return version
+    initialize = getattr(session, "initialize", None)
+    if not callable(initialize):
+        raise McpToolError("the server did not negotiate a protocol")
+    started = await initialize()
+    return _named_protocol(started, session)
+
+
+async def _list_all_tools(session: McpSession, server: str) -> tuple[list[Any], tuple[Any, ...]]:
     """Read every page of a server's ``tools/list``, following its cursor.
 
     Parameters
@@ -222,8 +293,8 @@ async def _list_all_tools(session: McpSession, server: str) -> list[Any]:
 
     Returns
     -------
-    list[Any]
-        Every advertised tool, in page order.
+    tuple[list[Any], tuple[Any, ...]]
+        Every advertised tool, in page order, and the pages themselves.
 
     Raises
     ------
@@ -232,6 +303,7 @@ async def _list_all_tools(session: McpSession, server: str) -> list[Any]:
         :data:`MCP_TOOL_LIST_MAX_PAGES` pages. The listing is refused, never truncated.
     """
     tools: list[Any] = []
+    pages: list[Any] = []
     seen: set[str] = set()
     cursor: str | None = None
     for _page in range(MCP_TOOL_LIST_MAX_PAGES):
@@ -239,10 +311,12 @@ async def _list_all_tools(session: McpSession, server: str) -> list[Any]:
             listed = await session.list_tools()
         else:
             listed = await session.list_tools(params=_paginated_params(cursor))
+        _require_complete(listed, where=f"tool discovery on server '{server}'")
+        pages.append(listed)
         tools.extend(listed.tools)
         following = getattr(listed, "next_cursor", None)
         if following is None:
-            return tools
+            return tools, tuple(pages)
         cursor = str(following)
         if cursor in seen:
             raise McpToolError(
@@ -306,6 +380,7 @@ class OutboundMcpClient:
     ) -> None:
         self._servers = dict(servers)
         self._opener = session_opener
+        self._call_evidence: dict[str, str] = {}
 
     def server_names(self) -> list[str]:
         """Return the sorted names of allowlisted servers."""
@@ -321,12 +396,25 @@ class OutboundMcpClient:
         """Return whether ``server``'s tools are pinned by descriptor digest."""
         return bool(self._spec(server).tool_pins)
 
+    def last_call_evidence(self) -> dict[str, str]:
+        """Return the protocol recorded for the latest completed call."""
+        return dict(self._call_evidence)
+
+    def _remember(self, session: Any, server: str, tool: str) -> None:
+        """Store the protocol of a completed call when the session names one."""
+        version = getattr(session, "protocol_version", None)
+        if isinstance(version, str) and version:
+            self._call_evidence = {"protocol_version": version, "server": server, "tool": tool}
+            return
+        self._call_evidence = {}
+
     async def _discover(self, spec: McpServerSpec, server: str) -> list[Any]:
         """Return every tool the server advertises, under the server's deadline."""
 
         async def discover() -> list[Any]:
             async with self._opener(spec) as session:
-                return await _list_all_tools(session, server)
+                tools, _pages = await _list_all_tools(session, server)
+                return tools
 
         try:
             return await asyncio.wait_for(discover(), timeout=spec.timeout_seconds)
@@ -429,11 +517,16 @@ class OutboundMcpClient:
                 if spec.tool_pins:
                     # List and verify in the same session, so the SDK checks the result
                     # against the pinned output schema, not a listing made after the call.
-                    _verify_pinned_tool(spec, server, tool, await _list_all_tools(session, server))
-                return await session.call_tool(tool, arguments or {})
+                    tools, _pages = await _list_all_tools(session, server)
+                    _verify_pinned_tool(spec, server, tool, tools)
+                result = await session.call_tool(tool, arguments or {})
+                _require_complete(result, where=f"tool '{tool}' on '{server}'")
+                _require_tool_flag(result, server, tool)
+                self._remember(session, server, tool)
+                return result_text(result)
 
         try:
-            result = await asyncio.wait_for(call(), timeout=spec.timeout_seconds)
+            return await asyncio.wait_for(call(), timeout=spec.timeout_seconds)
         except TimeoutError as exc:
             raise McpToolError(
                 f"tool '{tool}' on server '{server}' timed out after "
@@ -445,16 +538,19 @@ class OutboundMcpClient:
             raise
         except Exception as exc:
             raise _transport_error(f"tool {tool!r}", server) from exc
-        # SDK 2 names the flag ``is_error``. A result without a boolean flag is
-        # refused rather than read as success, so a renamed field cannot fail open.
-        is_error = getattr(result, "is_error", None)
-        if not isinstance(is_error, bool):
-            raise McpToolError(f"tool '{tool}' on '{server}' returned a malformed result")
-        if is_error:
-            raise McpToolError(
-                f"tool '{tool}' on '{server}' returned an error: {result_text(result)}"
-            )
-        return result_text(result)
+
+
+def _require_tool_flag(result: Any, server: str, tool: str) -> None:
+    """Refuse a tool result whose error flag is missing or true.
+
+    SDK 2 names the flag ``is_error``. A result without a boolean flag is
+    refused rather than read as success, so a renamed field cannot fail open.
+    """
+    is_error = getattr(result, "is_error", None)
+    if not isinstance(is_error, bool):
+        raise McpToolError(f"tool '{tool}' on '{server}' returned a malformed result")
+    if is_error:
+        raise McpToolError(f"tool '{tool}' on '{server}' returned an error: {result_text(result)}")
 
 
 def _description(tool: Any) -> str:

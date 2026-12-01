@@ -37,7 +37,12 @@ from synapse_channel.core.error_boundaries import (
     http_error_boundary,
     http_status_for_error,
 )
-from synapse_channel.core.mcp_outbound import McpAccessError, McpConfigError, McpToolError
+from synapse_channel.core.mcp_outbound import (
+    McpAccessError,
+    McpConfigError,
+    McpInputRequiredError,
+    McpToolError,
+)
 from synapse_channel.hub_writer_lock import HubWriterLockError
 
 
@@ -85,6 +90,7 @@ def test_http_boundary_redacts_internal_error_detail() -> None:
     [
         (McpConfigError("config"), CLI_USAGE_ERROR),
         (McpAccessError("denied"), CLI_ACCESS_DENIED),
+        (McpInputRequiredError("input"), CLI_ACCESS_DENIED),
         (McpToolError("failed"), CLI_OPERATIONAL_FAILURE),
     ],
 )

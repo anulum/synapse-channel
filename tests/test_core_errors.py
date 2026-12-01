@@ -517,6 +517,11 @@ FROZEN_ERROR_CODES: dict[str, tuple[str, str, type[BaseException]]] = {
         "mcp_tool_descriptor",
         PermissionError,
     ),
+    "McpInputRequiredError": (
+        "synapse_channel.core.mcp_outbound",
+        "mcp_input_required",
+        PermissionError,
+    ),
     "AttemptMarkerError": (
         "synapse_channel.core.attempt_markers",
         "attempt_marker",

@@ -20,6 +20,14 @@ execution evidence when carrying a release claim forward.
 
 ### Added
 
+- **Outbound tool results.** A tool result is accepted when it is complete, or
+  when an older server omits the result kind. A result that asks for more
+  input is refused. Any other kind is refused as a tool error. The same check
+  applies to each page of the tool list. A cache lifetime on that list does
+  not skip the descriptor check. The client asks which protocol the server
+  speaks, and uses the older greeting only when the server does not offer
+  that question. A completed call records the agreed protocol.
+
 - **Seat provenance.** An offline statement lists each commit's tree, author,
   seat and hook stamp. A commit without a seat is unattributed. A review is
   recorded only as a digest. An underscore does not hide a vendor name.

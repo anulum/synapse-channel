@@ -698,6 +698,14 @@ description. `mcp-tools` marks each pinned tool `ok`, `changed` or `missing`, wi
 changed description, and exits `3` after the whole table when any tool drifted. A server
 without pins works as before, and both commands print one notice on standard error.
 
+A tool result is accepted when it is complete, or when an older server omits the result
+kind. A result that asks for more input is refused with the code `mcp_input_required`
+(exit `3`, HTTP 403). Any other result kind is refused with the code `mcp_tool`. The same
+check applies to each page of the tool list. A cache lifetime on that list does not skip
+the descriptor check in the same session. The client asks the server which protocol it
+speaks, and uses the older greeting only when the server does not offer that question. A
+completed call records the agreed protocol.
+
 What a pin does not cover: the server's behaviour (a server may advertise the pinned
 descriptor and do anything; for a stdio server, `command_sha256` bounds the executable),
 the moment between the listing and the call inside one session, and the arguments, which
