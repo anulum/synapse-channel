@@ -72,6 +72,11 @@ execution evidence when carrying a release claim forward.
     download lures, so a reviewer reads them as untrusted data. An unreviewed host name still never enters the
     public baseline.
 
+### Repository hygiene
+
+- The structure budget checker decodes Git output as UTF-8 in the calling thread on every platform.
+  An undecodable stream produces a named `baseline_unavailable` refusal, including during a history walk.
+
 ## [0.99.70] - 2026-12-01
 
 Core 0.99.70 adds the coordination evidence the group's projects build on next. A claim set is

@@ -43,7 +43,7 @@ from typing import Any
 from tools.structure_measures import MEASURES, Figures, measure_roots
 from tools.structure_revision import measure_revision
 
-__all__ = ["Ledger", "LedgerError", "Violation", "check_baseline", "check_tree", "main"]
+__all__ = ["Ledger", "LedgerError", "Violation", "check_baseline", "check_tree", "main", "read_git"]
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_LEDGER = "tools/structure_budget.toml"
@@ -536,29 +536,48 @@ def check_baseline(ledger: Ledger, baseline: Ledger) -> list[Violation]:
     return found
 
 
-def _git(root: Path, *arguments: str) -> subprocess.CompletedProcess[str]:
-    """Run one read-only ``git`` command, decoding its UTF-8 output on every platform."""
+def read_git(root: Path, *arguments: str) -> subprocess.CompletedProcess[str]:
+    """Run a read-only Git command and decode its output in the calling thread.
+
+    Capturing bytes keeps an invalid UTF-8 stream from crashing a subprocess
+    reader thread on Windows. Normalise newlines as for a text-mode pipe.
+
+    Parameters
+    ----------
+    root : Path
+        Repository in which to run Git.
+    *arguments : str
+        Git subcommand and its arguments.
+
+    Returns
+    -------
+    subprocess.CompletedProcess[str]
+        Exit status and decoded, newline-normalised standard output and error.
+
+    Raises
+    ------
+    LedgerError
+        If Git cannot be started or either of its output streams is not UTF-8.
+    """
     try:
         done = subprocess.run(
             ["git", "-C", str(root), *arguments],
             capture_output=True,
-            text=True,
-            encoding="utf-8",
+            text=False,
             check=False,
         )
     except OSError as error:
         raise LedgerError(f"baseline_unavailable: cannot run git: {error}") from error
+    try:
+        stdout = done.stdout.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
+        stderr = done.stderr.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
     except UnicodeDecodeError:
-        # POSIX decodes in this thread and raises; Windows decodes in a reader thread
-        # and leaves the output ``None``. Both are the same refusal.
         raise LedgerError(f"baseline_unavailable: git {arguments[0]} output is not UTF-8") from None
-    if done.stdout is None or done.stderr is None:
-        raise LedgerError(f"baseline_unavailable: git {arguments[0]} output is not UTF-8")
-    return done
+    return subprocess.CompletedProcess(done.args, done.returncode, stdout, stderr)
 
 
 def _git_output(root: Path, *arguments: str) -> str:
-    done = _git(root, *arguments)
+    done = read_git(root, *arguments)
     if done.returncode != 0:
         reason = done.stderr.strip() or f"exit {done.returncode}"
         raise LedgerError(f"baseline_unavailable: git {arguments[0]} failed: {reason}")
@@ -588,7 +607,7 @@ def load_baseline(root: Path, revision: str, ledger_path: str) -> Ledger | None:
     LedgerError
         When ``git`` cannot run, the revision is unknown, or its ledger is malformed.
     """
-    known = _git(root, "rev-parse", "--verify", "--quiet", f"{revision}^{{commit}}")
+    known = read_git(root, "rev-parse", "--verify", "--quiet", f"{revision}^{{commit}}")
     if known.returncode != 0:
         raise LedgerError(f"baseline_unavailable: unknown revision {revision!r}")
     commit = known.stdout.strip()

@@ -45,7 +45,6 @@ Nothing in the working tree or the index is read or written.
 from __future__ import annotations
 
 import datetime
-import subprocess
 from pathlib import Path
 
 from tools.check_structure_budget import (
@@ -55,6 +54,7 @@ from tools.check_structure_budget import (
     check_tree,
     load_baseline,
     parse_ledger,
+    read_git,
 )
 from tools.structure_revision import measure_revision
 
@@ -69,27 +69,8 @@ above any push the group makes in practice.
 
 
 def _git(root: Path, *arguments: str) -> tuple[int, str]:
-    """Run one read-only ``git`` command and return its status and output.
-
-    Git writes UTF-8, so the output is decoded as UTF-8 on every platform; the
-    locale's code page (cp1252 on a Windows runner) cannot decode every byte of it.
-    """
-    try:
-        done = subprocess.run(
-            ["git", "-C", str(root), *arguments],
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            check=False,
-        )
-    except OSError as error:
-        raise LedgerError(f"baseline_unavailable: cannot run git: {error}") from error
-    except UnicodeDecodeError:
-        # POSIX decodes in this thread and raises; Windows decodes in a reader thread
-        # and leaves the output ``None``. Both are the same refusal.
-        raise LedgerError(f"baseline_unavailable: git {arguments[0]} output is not UTF-8") from None
-    if done.stdout is None:
-        raise LedgerError(f"baseline_unavailable: git {arguments[0]} output is not UTF-8")
+    """Return the status and trimmed output of one read-only Git command."""
+    done = read_git(root, *arguments)
     return done.returncode, done.stdout.strip()
 
 

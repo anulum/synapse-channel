@@ -16,16 +16,15 @@ non-tip commit, the four per-commit cases, and every refused anchor.
 
 from __future__ import annotations
 
-import importlib
 import os
-import shutil
+import stat
 import subprocess
 import sys
 from pathlib import Path
 from typing import Any
 
 import pytest
-from tools.check_structure_budget import LedgerError
+from tools.check_structure_budget import main, read_git
 from tools.structure_budget_walk import DEFAULT_MAX_COMMITS, walk_range
 
 REPO = Path(__file__).resolve().parents[1]
@@ -250,36 +249,76 @@ def test_an_all_zero_before_with_no_shared_history_is_refused(repo: Repo) -> Non
     assert f"walk_refused: git merge-base {tip} unrelated failed with status 1" in out
 
 
-def test_a_range_git_cannot_list_is_refused_not_judged_as_its_tip(
-    repo: Repo, tmp_path: Path
-) -> None:
+def test_a_range_with_a_missing_ancestor_is_refused(repo: Repo) -> None:
+    """Refuse an unreadable first-parent range even when the base is an ancestor."""
     before = repo.git("rev-parse", "HEAD")
     repo.write("pkg/long.py", _function("listed", 75))
     ledger = (repo.root / "budget.toml").read_text(encoding="utf-8")
     repo.write("budget.toml", ledger.replace('listed" = 70', 'listed" = 75'))
-    repo.commit("raise the ceiling")
+    missing = repo.commit("raise the ceiling")
     repo.write("pkg/other.py", "VALUE = 1\n")
-    tip = repo.commit("an unrelated tip")
-    # Real git for every call except the listing, which fails as a broken repository would.
-    real = shutil.which("git")
-    assert real is not None
-    planted = tmp_path / "listing-fails"
-    planted.mkdir()
-    script = planted / "git"
-    script.write_text(
-        "#!/bin/sh\n"
-        'for argument in "$@"; do\n'
-        '  if [ "$argument" = rev-list ]; then echo "fatal: planted" >&2; exit 128; fi\n'
-        "done\n"
-        f'exec "{real}" "$@"\n',
-        encoding="utf-8",
+    first_parent = repo.commit("an unrelated change")
+    # The second parent keeps the base an ancestor when the first-parent range breaks.
+    tip = repo.git(
+        "commit-tree", "HEAD^{tree}", "-p", first_parent, "-p", before, "-m", "merge the base"
     )
-    script.chmod(0o755)
-    path = f"{planted}{os.pathsep}{os.environ['PATH']}"
-    code, out = repo.walk(before, env={**os.environ, "PATH": path})
-    # Judged as its tip alone the range would pass; the raise is in the commit before it.
-    assert code == 2, out
-    assert f"walk_refused: git rev-list {before}..{tip} failed with status 128" in out
+    assert repo.budget("--check", "--baseline", first_parent)[0] == 0
+    assert repo.walk(before, tip)[0] == 1
+
+    object_path = repo.root / ".git" / "objects" / missing[:2] / missing[2:]
+    object_path.chmod(stat.S_IREAD | stat.S_IWRITE)
+    object_path.unlink()
+
+    code, output = repo.walk(before, tip)
+    assert code == 2, output
+    assert "structure budget cannot be judged: walk_refused:" in output
+    assert (
+        f"{before} is not an ancestor of {tip}" in output
+        or f"git rev-list {before}..{tip} failed with status 128" in output
+    )
+
+
+def test_a_failed_rev_list_is_refused_not_treated_as_empty(
+    repo: Repo, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Refuse a real Git failure after the ancestry guard succeeds.
+
+    A missing commit can fail the ancestry guard itself (Git for Windows
+    2.56.0 does so in the previous test). Change only the rev-list invocation
+    to use an unknown ref so that Git returns 128 after the real ancestry
+    check on every platform.
+    """
+    before = repo.git("rev-parse", "HEAD")
+    tip = repo.commit("an innocent tip")
+    code, output = repo.walk(before, tip)
+    assert code == 0, output
+
+    run = subprocess.run
+
+    def git_with_unavailable_range(
+        argv: list[str], **options: Any
+    ) -> subprocess.CompletedProcess[bytes]:
+        if argv[3:] == ["rev-list", "--reverse", "--first-parent", f"{before}..{tip}"]:
+            argv = [*argv[:-1], f"{before}..refs/heads/unavailable"]
+        return run(argv, **options)
+
+    monkeypatch.setattr(subprocess, "run", git_with_unavailable_range)
+    code = main(
+        [
+            "--check",
+            "--walk-from",
+            before,
+            "--to",
+            tip,
+            "--root",
+            str(repo.root),
+            "--ledger",
+            "budget.toml",
+        ]
+    )
+    output = capsys.readouterr().out
+    assert code == 2, output
+    assert f"walk_refused: git rev-list {before}..{tip} failed with status 128" in output
 
 
 def test_a_before_that_is_not_an_ancestor_is_refused(repo: Repo) -> None:
@@ -332,27 +371,25 @@ def test_a_walk_without_a_runnable_git_cannot_be_judged(repo: Repo, tmp_path: Pa
 
 
 def test_a_walked_commit_with_a_missing_object_cannot_be_judged(repo: Repo) -> None:
+    """Refuse an unavailable blob from a real walked commit."""
     before = repo.git("rev-parse", "HEAD")
     repo.write("pkg/lost.py", "LOST = 1\n")
     repo.commit()
     blob = repo.git("rev-parse", "HEAD:pkg/lost.py")
-    (repo.root / ".git" / "objects" / blob[:2] / blob[2:]).unlink()
+    object_path = repo.root / ".git" / "objects" / blob[:2] / blob[2:]
+    object_path.chmod(stat.S_IREAD | stat.S_IWRITE)
+    object_path.unlink()
     code, out = repo.walk(before)
     assert code == 2
     assert "structure budget cannot be judged: baseline_unavailable" in out
 
 
-_GIT_HELPERS = ["tools.structure_budget_walk", "tools.check_structure_budget"]
-
-
-@pytest.mark.parametrize("module_name", _GIT_HELPERS)
-def test_git_output_is_decoded_as_utf8_on_every_platform(tmp_path: Path, module_name: str) -> None:
+def test_git_output_is_decoded_as_utf8_on_every_platform(tmp_path: Path) -> None:
     """A commit subject whose UTF-8 bytes the Windows code page cannot decode reads back exactly.
 
     "Ő" is ``C5 90`` in UTF-8, and cp1252 has no character for ``0x90``. Decoded
     with the locale's code page, the hosted Windows runner lost the whole output.
     """
-    module = importlib.import_module(module_name)
     root = tmp_path / "repo"
     root.mkdir()
     for argv in (
@@ -362,50 +399,33 @@ def test_git_output_is_decoded_as_utf8_on_every_platform(tmp_path: Path, module_
         ["commit", "-q", "--allow-empty", "-m", "Ő subject"],
     ):
         subprocess.run(["git", "-C", str(root), *argv], check=True, capture_output=True)
-    done = module._git(root, "log", "-1", "--format=%s")
-    output = done[1] if isinstance(done, tuple) else done.stdout.strip()
-    assert output == "Ő subject"
+    assert read_git(root, "log", "-1", "--format=%s").stdout == "Ő subject\n"
 
 
-@pytest.mark.parametrize("module_name", _GIT_HELPERS)
-def test_undecodable_git_output_is_a_named_refusal(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, module_name: str
+def test_git_output_keeps_text_mode_newline_normalisation(repo: Repo) -> None:
+    """Decode a Git blob with CRLF and CR as the previous text-mode pipe did."""
+    path = repo.root / "newlines.txt"
+    path.write_bytes(b"one\r\ntwo\rthree\n")
+    blob = repo.git("hash-object", "-w", "--no-filters", str(path))
+    assert read_git(repo.root, "cat-file", "blob", blob).stdout == "one\ntwo\nthree\n"
+
+
+@pytest.mark.parametrize("mode", ["baseline", "walk"])
+def test_a_committed_ledger_with_invalid_utf8_is_refused_without_a_traceback(
+    repo: Repo, mode: str
 ) -> None:
-    """A decode that still fails is a named refusal, never an AttributeError."""
-    module = importlib.import_module(module_name)
-    seen: dict[str, Any] = {}
-
-    def lost_output(argv: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
-        seen.update(kwargs)
-        return subprocess.CompletedProcess(argv, 0, stdout=None, stderr=None)
-
-    monkeypatch.setattr(module.subprocess, "run", lost_output)
-    with pytest.raises(LedgerError, match="git rev-parse output is not UTF-8"):
-        module._git(tmp_path, "rev-parse", "HEAD")
-    assert seen["encoding"] == "utf-8"
-    assert seen["text"] is True
-
-
-@pytest.mark.parametrize("module_name", _GIT_HELPERS)
-def test_a_git_output_that_is_not_utf8_is_the_same_refusal(
-    tmp_path: Path, module_name: str
-) -> None:
-    """A committed file holding a raw 0xFF byte, read back through git, is refused by name.
-
-    Git re-encodes a commit message, but ``git show`` prints a blob's bytes as they
-    are, so this output is invalid UTF-8 on every platform.
-    """
-    module = importlib.import_module(module_name)
-    root = tmp_path / "repo"
-    root.mkdir()
-    (root / "raw.bin").write_bytes(b"budget \xff\n")
-    for argv in (
-        ["init", "-q"],
-        ["config", "user.email", "walk@example.test"],
-        ["config", "user.name", "Walk Test"],
-        ["add", "raw.bin"],
-        ["commit", "-q", "-m", "raw bytes"],
-    ):
-        subprocess.run(["git", "-C", str(root), *argv], check=True, capture_output=True)
-    with pytest.raises(LedgerError, match="git show output is not UTF-8"):
-        module._git(root, "show", "HEAD:raw.bin")
+    """Both CLI modes report an undecodable Git blob with exit status 2."""
+    before = repo.git("rev-parse", "HEAD")
+    ledger_path = repo.root / "budget.toml"
+    valid = ledger_path.read_bytes()
+    ledger_path.write_bytes(valid + b"\n# invalid byte: \xff\n")
+    invalid = repo.commit("corrupt ledger encoding")
+    if mode == "walk":
+        verdict = repo.walk(before, invalid)
+    else:
+        ledger_path.write_bytes(valid)
+        verdict = repo.budget("--check", "--baseline", invalid)
+    assert verdict == (
+        2,
+        "structure budget cannot be judged: baseline_unavailable: git show output is not UTF-8\n",
+    )
