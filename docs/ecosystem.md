@@ -81,7 +81,7 @@ declares.
 
 | Project | Visibility | Latest release | Maturity | How far it is proven |
 | --- | --- | --- | --- | --- |
-| SYNAPSE-CHANNEL | Public | 0.99.69 | Beta, before 1.0 | Per capability in the [guarantee register](guarantee-register.md): ten capabilities are wired or implemented; none is yet qualified, because no qualification receipt has been committed. CI runs on Linux, macOS and Windows. |
+| SYNAPSE-CHANNEL | Public | 0.99.70 | Beta, before 1.0 | Per capability in the [guarantee register](guarantee-register.md): ten capabilities are wired or implemented; none is yet qualified, because no qualification receipt has been committed. CI runs on Linux, macOS and Windows. |
 | SYNAPSE-CHANNEL-FLEET | Private delivery | 0.12.0 | Alpha | Tested against one exact SYNAPSE CHANNEL version per release; no external qualification. |
 | SYNAPSE-POLICY-CHECK-ACTION | Public | none; used by commit pin | — | It installs one exact, hash-verified SYNAPSE CHANNEL release; its CI audits every lock. |
 | DIRECTOR-AI | Public | 3.21.0 | Beta | Its validation guide states the benchmark scope; external security testing and live deployments are gated. |
@@ -202,7 +202,7 @@ only through its delivery agreement.
 
 ### SYNAPSE-CHANNEL
 
-**Released** (0.99.46 to 0.99.69):
+**Released** (0.99.46 to 0.99.70):
 
 - **Governed operations.** A claim holder declares an operation and its
   effect before acting. One approval by another identity admits one attempt,
@@ -288,6 +288,25 @@ only through its delivery agreement.
   its abandoned claims are swept, an approval-load rule can keep an emergency
   reserve, the spend ledger uses SQLite WAL with `synchronous=FULL` for local
   durability, and the cockpit meets WCAG 2.2 AA contrast.
+
+**Released in 0.99.70:**
+
+- Claims and progress: a claim set is granted whole or refused whole, a stalled
+  claim is noticed from its execution progress, and a lapsed lease is released
+  in the journal before the claim leaves memory.
+- Settlement: spend reservations bind to an operation attempt and can be
+  released by its seal, result verification v2 is scoped to one attempt and
+  refuses the operation's own actors, and a durable settlement ledger bounds
+  each attempt.
+- Approvals: signed approval and policy-generation envelopes with Python and
+  TypeScript vectors, homogeneous approval batches journalled per item, a
+  by-hand level raise of one level recorded only by a person, and a dashboard
+  scope stop.
+- Evidence and operations: signed forensic evidence bundles and qualification
+  receipts that verify offline, hub backups with a manifest and an external
+  witness, hub cells recorded once in the journal, and a systemd watchdog that
+  vouches only for a healthy hub. A journal written by 0.99.70 moves to store
+  format 2, which 0.99.69 refuses.
 
 **Planned** (roadmap, before 1.0):
 

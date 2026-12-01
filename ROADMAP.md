@@ -394,6 +394,13 @@ interfaces, maturity, and release commitments.
   Release receipts are signed over their whole body and can be bound
   into the coordination log. A hub-lifetime writer lock guards backups
   and rekeys, and identifiers follow a strict ASCII grammar.
+- A claim set is granted whole or refused whole, and a stalled claim is
+  noticed from its execution progress. Spend reservations bind to an
+  operation attempt, result verification v2 is scoped to one attempt, and a
+  durable settlement ledger bounds each attempt. Approvals and policy
+  generations are signed envelopes, forensic evidence bundles verify offline,
+  hub backups carry a manifest and an external witness, and the systemd
+  watchdog vouches only for a healthy hub.
 
 ## Shipped experimental surfaces
 
@@ -426,7 +433,7 @@ contracts and external evidence mature:
 
 Changes that reach the `main` branch after a release are listed here, in no
 release yet, until a release carries them. The "Unreleased" section of the
-[changelog](CHANGELOG.md) records them. At 0.99.69 nothing on `main` is
+[changelog](CHANGELOG.md) records them. At 0.99.70 nothing on `main` is
 outside a release.
 
 ## Active pre-1.0 priorities

@@ -18,6 +18,30 @@ execution evidence when carrying a release claim forward.
 
 ## [Unreleased]
 
+## [0.99.70] - 2026-12-01
+
+Core 0.99.70 adds the coordination evidence the group's projects build on next. A claim set is
+granted whole or refused whole, a stalled claim is noticed from its execution progress, and a lapsed
+lease is released in the journal before the claim leaves memory. Spend reservations bind to an
+operation attempt and can be released by its seal, a reservation can be verified live without a
+write, result verification v2 is scoped to one attempt and refuses the operation's own actors, and a
+durable settlement ledger bounds each attempt. Approvals and policy generations are signed envelopes
+with Python and TypeScript vectors, a homogeneous approval batch is journalled per item, a by-hand
+level raise moves one level and only a person records it, and the dashboard relays a scope stop.
+Forensic evidence bundles and qualification receipts verify offline, hub backups carry a manifest
+and an external witness, a hub cell is recorded once in its journal, and the systemd watchdog vouches
+only for a healthy hub. HTTPS MCP serves revision 2026-07-28, outbound tool results are checked,
+ledger tasks can carry a plan item, planning events have a reference reader, and remote A2A webhooks
+require HTTPS by default. The first 0.99.70 writer moves a journal to store format 2, which 0.99.69
+refuses: keep an offline copy of the log, taken with the hub stopped and before any 0.99.70 command
+opens it. Where an existing setup must act, its entry below says so.
+
+### Security
+
+- **Remote A2A webhooks require HTTPS by default, and `/live.ndjson` stops promptly on server shutdown (`safe_webhook_transport.py`, `a2a_push.py`, `dashboard_http_live.py`, `dashboard.py`, `dashboard_start.py`).**
+  - `build_safe_opener` and `WebhookDeliveryClient` now refuse remote public `http://` targets fail-closed with `INSECURE_WEBHOOK_ERROR` (`"webhook targets must use https"`) inside `_PinnedHTTPConnection.connect` immediately after `resolve_pinned_endpoints` and before any socket is opened, preventing cleartext transmission of bearer credentials or task payloads while keeping loopback/rebinding denials on `LOCAL_TARGET_ERROR` and preserving explicit opt-in via `allow_insecure_http=True` or `allow_local_targets=True`.
+  - `LiveStreamBindings` gains an optional `wait_next` shutdown waiter wired by `DashboardServer` to a server stop event signaled in `close()`, so open `/live.ndjson` streams exit promptly on server shutdown instead of blocking up to the 2-second poll cadence.
+
 ### Added
 
 - **HTTPS MCP serves protocol revision 2026-07-28, and tool lists are
@@ -234,6 +258,18 @@ execution evidence when carrying a release claim forward.
 
 ### Changed
 
+- **Upgrading moves a journal to store format 2, and 0.99.69 then refuses it
+  (`core/persistence_store_format.py`).** The first 0.99.70 writer that opens an
+  event store records format floor 2, because a hub cell is stored in a column
+  that an older reader would not honour. 0.99.69 refuses a store at that floor
+  and changes nothing in it. The only way back to 0.99.69 is an offline copy of
+  the event log, its `-wal` and `-shm` siblings and its keys, taken while the hub
+  is stopped and before any 0.99.70 command opens the log: see "Store format and
+  the way back" and step 3 of "Verifying a local upgrade" in
+  `docs/deployment.md`. `synapse backup create` cannot make that copy, because it
+  opens the log as a 0.99.70 writer and so records floor 2 before it copies.
+  This release still reads a floor-1 store.
+
 - **The Pi 1.7.0 release notes are reviewed for the packaged claim guard
   (`integrations/vendor-watch/compatibility.json`).** The scheduled `vendor-watch` check had refused since
   2026-11-27 because these notes, which carry a breaking change, were unreviewed. The Pi entry records that the
@@ -325,12 +361,6 @@ execution evidence when carrying a release claim forward.
   sender added a `task_id` field, because the hub journals a chat's top-level fields as they arrive. The task is
   now taken only from a claim snapshot or release at that sequence; for any other event the command asks for
   `--task` and exits 2. Forks named with `--task` are unchanged.
-
-### Security
-
-- **Remote A2A webhooks require HTTPS by default, and `/live.ndjson` stops promptly on server shutdown (`safe_webhook_transport.py`, `a2a_push.py`, `dashboard_http_live.py`, `dashboard.py`, `dashboard_start.py`).**
-  - `build_safe_opener` and `WebhookDeliveryClient` now refuse remote public `http://` targets fail-closed with `INSECURE_WEBHOOK_ERROR` (`"webhook targets must use https"`) inside `_PinnedHTTPConnection.connect` immediately after `resolve_pinned_endpoints` and before any socket is opened, preventing cleartext transmission of bearer credentials or task payloads while keeping loopback/rebinding denials on `LOCAL_TARGET_ERROR` and preserving explicit opt-in via `allow_insecure_http=True` or `allow_local_targets=True`.
-  - `LiveStreamBindings` gains an optional `wait_next` shutdown waiter wired by `DashboardServer` to a server stop event signaled in `close()`, so open `/live.ndjson` streams exit promptly on server shutdown instead of blocking up to the 2-second poll cadence.
 
 ## [0.99.69] - 2026-11-29
 
