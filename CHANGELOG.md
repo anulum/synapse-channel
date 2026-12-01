@@ -20,6 +20,11 @@ execution evidence when carrying a release claim forward.
 
 ### Added
 
+- **Seat provenance.** An offline statement lists each commit's tree, author,
+  seat and hook stamp. A commit without a seat is unattributed. A review is
+  recorded only as a digest. An underscore does not hide a vendor name.
+  An Agent-Model trailer is refused.
+
 - **Changed-line mutant gate.** A tooling check runs mutants of changed
   statements in a disposable worktree. A mutant counts as killed only when
   the tests fail. A mutant that does not compile, or a run that does not

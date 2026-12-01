@@ -93,7 +93,18 @@ HISTORY_EXEMPTIONS = {
 SEAT_PREFIX_RE = re.compile(r"^\s*Seat:")
 SEAT_TRAILER_RE = re.compile(r"^Seat:\s+([A-Za-z0-9][A-Za-z0-9_-]{0,63})\s*$")
 # A seat suffix may not be a vendor name or start with one followed by "-".
-FORBIDDEN_SEAT_VENDORS = ("claude", "codex", "gemini", "grok", "kimi")
+FORBIDDEN_SEAT_VENDORS = (
+    "claude",
+    "codex",
+    "gemini",
+    "grok",
+    "kimi",
+    "openai",
+    "anthropic",
+    "google",
+    "qwen",
+    "llama",
+)
 CONFIG_PATH = ".pre-commit-config.yaml"
 STAMP_MARKER = "check_commit_trailers.py --stamp"
 STAMP_PREFIX_RE = re.compile(r"^\s*Hooks-Verified:")
@@ -118,7 +129,7 @@ TOOL_PATH = "tools/check_commit_trailers.py"
 BODY_POLICY_MARKER = "commit-body-policy-v2"
 FIRST_BODY_POLICY_MARKER = "commit-body-policy-v1"
 INJECTED_TRAILER_RE = re.compile(
-    r"^\s*(Co-Authored-By|Claude-Session|Signed-Off-By-Agent|Generated with \[?Claude"
+    r"^\s*(Co-Authored-By|Claude-Session|Signed-Off-By-Agent|Agent-Model|Generated with \[?Claude"
     r"|\N{ROBOT FACE} Generated with)",
     re.IGNORECASE,
 )
@@ -215,10 +226,17 @@ def _message_violations(message: str) -> list[str]:
     return violations
 
 
+_VENDOR_SEAT_RE = re.compile(
+    "(?<![a-z0-9])(?:"
+    + "|".join(re.escape(name) for name in FORBIDDEN_SEAT_VENDORS)
+    + ")(?![a-z0-9])",
+    re.I,
+)
+
+
 def _vendor_seat(seat: str) -> bool:
-    """Return whether a seat suffix is a vendor name or starts with ``<vendor>-``."""
-    name = seat.lower()
-    return any(name == vendor or name.startswith(f"{vendor}-") for vendor in FORBIDDEN_SEAT_VENDORS)
+    """Return whether a seat suffix names a vendor, including after ``_`` or ``-``."""
+    return _VENDOR_SEAT_RE.search(seat) is not None
 
 
 def body_violations(
