@@ -27,6 +27,10 @@ execution evidence when carrying a release claim forward.
 
 ### Changed
 
+- **The host-lure regression test names no reviewed repository.** `tests/test_vendor_host_inspection.py` now builds its
+  lure-shaped hosts from synthetic owner/repository names. It exercises the same refusals and kills the same mutants of the
+  lure inspection as before.
+
 - **The vendor discovery baseline is replaced from the authenticated workflow scan of 2026-12-01
   (`integrations/vendor-discovery/catalog.json`, `integrations/vendor-discovery/sources.json`,
   `docs/vendor-discovery.md`).** The public baseline now holds 913 unreviewed signals, 582 MCP and 331 provider; the

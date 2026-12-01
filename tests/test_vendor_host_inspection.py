@@ -5,7 +5,7 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE CHANNEL — reviewed repository lure regression
-"""Exercise public discovery CLI rejection using the reviewed host identities."""
+"""Exercise public discovery CLI rejection on synthetic hosts shaped like the reviewed lures."""
 
 from __future__ import annotations
 
@@ -21,18 +21,20 @@ import pytest
 from tools import vendor_discovery as discovery
 from tools import vendor_host_inspection as inspection
 
-REVIEWED_HOSTS = (
-    "alucard1718/autonomous-code-sandbox",
-    "daya7781r/miii-cli-offline-coder",
-    "imlalitrajputs2/tankpkg-skill-vault",
-    "joynb/program-surgeon",
-    "khankamraan2006-crypto/fabric-router-core",
-    "labir12/oh-my-pi-ai-toolbelt",
-    "miguel-guimaray/pi-memory-adaptive-log",
-    "minidupabasara2024-ship-it/py-trio-workflow",
-    "mnni43353-hue/pi-model-router-cloudsync",
-    "pepinorancio1/sticky-switcher-funnel-playbook",
-    "ryckycarrizo/pi-memory-retrieval",
+# Synthetic fixture names in the shapes the reviewed lures had: hyphenated owners,
+# digits, and several hyphenated repository words. None is taken from a review.
+LURE_HOSTS = (
+    "lure-owner-01/alpha-download-page",
+    "lureowner02/bravo-download-kit",
+    "lure03/charlie-download",
+    "lure-owner-04-x/delta-download-page",
+    "lure2026-owner/echo-download-kit",
+    "lure06/foxtrot-download",
+    "lure-owner-07/golf-download-page",
+    "lure-2024-owner-kit/hotel-download",
+    "lureowner09-x/india-download-kit",
+    "lure10/juliet-download-page",
+    "lureowner11/kilo-download",
 )
 BLOB = ".github/AbCdEfGhIjKlMn"
 WORKFLOW = ".github/workflows/update.yml"
@@ -82,20 +84,20 @@ def _api(name: str) -> dict[str, Any]:
 
 
 def test_reviewed_hosts_rejected_by_public_cli(tmp_path: Path) -> None:
-    """Each reviewed lure is excluded from host integration by its inspectable structure."""
+    """Each lure-shaped host is excluded from host integration by its inspectable structure."""
     config_path = tmp_path / "review.json"
     config = json.loads(discovery.DEFAULT_CONFIG.read_text(encoding="utf-8"))
     config["review_owner"] = "fixture/reviewer"
     config["reviewed_at"] = datetime.now(UTC).date().isoformat()
     config_path.write_text(json.dumps(config), encoding="utf-8")
     api: dict[str, Any] = {}
-    for name in REVIEWED_HOSTS:
+    for name in LURE_HOSTS:
         api.update(_api(name))
     fixture = {
         "models_dev": {},
         "github_hosts": {
-            "items": [_host(name) for name in REVIEWED_HOSTS],
-            "total_count": len(REVIEWED_HOSTS),
+            "items": [_host(name) for name in LURE_HOSTS],
+            "total_count": len(LURE_HOSTS),
             "incomplete_results": False,
         },
         "mcp_registry": [{"servers": [], "metadata": {"count": 0}}],
@@ -129,7 +131,7 @@ def test_reviewed_hosts_rejected_by_public_cli(tmp_path: Path) -> None:
     )
     assert result.returncode == 0, result.stderr
     rows = json.loads(report.read_text())["review_queue"]
-    assert {row["key"] for row in rows} == {f"host:{name}" for name in REVIEWED_HOSTS}
+    assert {row["key"] for row in rows} == {f"host:{name}" for name in LURE_HOSTS}
     assert all(row["status"] == "rejected" and row["suggested_lane"] is None for row in rows)
     assert all(row["evidence"][0]["claims"]["inspection"] == "rejected_lure" for row in rows)
     repeat = tmp_path / "repeat.json"
@@ -240,9 +242,9 @@ def test_mcp_broken_repository_is_recorded_and_excluded() -> None:
 
 
 def test_missing_or_malformed_lure_evidence_fails_closed() -> None:
-    host = _host(REVIEWED_HOSTS[0])
-    api = _api(REVIEWED_HOSTS[0])
-    api.pop(f"https://api.github.com/repos/{REVIEWED_HOSTS[0]}/contents/{WORKFLOW}")
+    host = _host(LURE_HOSTS[0])
+    api = _api(LURE_HOSTS[0])
+    api.pop(f"https://api.github.com/repos/{LURE_HOSTS[0]}/contents/{WORKFLOW}")
 
     def fetch(url: str) -> dict[str, Any]:
         if url not in api:
