@@ -15,28 +15,36 @@ published contract:
 - a session negotiated at ``2025-11-25`` still accepts a request whose
   ``MCP-Protocol-Version`` header names another supported version.
 
-SDK 2 also serves the stateless ``2026-07-28`` revision to any request whose
-header names a version outside the handshake revisions. The router refuses
-those requests before the SDK sees them, as SDK 1.30 refused an unsupported
-version, so the published contract stays the four handshake revisions.
+The router serves the handshake revisions and exactly ``2026-07-28``. Any
+other ``MCP-Protocol-Version`` header is refused before the SDK sees it, as
+SDK 1.30 refused an unsupported version. A stateless request carries no
+session, so each one repeats the host, bearer and capacity checks.
 """
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any
 
 import httpx2
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from mcp.types.version import HANDSHAKE_PROTOCOL_VERSIONS
 
 from hub_e2e_helpers import running_hub
 from mcp_http_helpers import access_token, https_server, provision
 from synapse_channel.core.hub import SynapseHub
-from synapse_channel.mcp.http_application import build_http_mcp_app
+from synapse_channel.mcp.http_application import SERVED_PROTOCOL_VERSIONS, build_http_mcp_app
 
 LATEST = "2025-11-25"
 STATELESS = "2026-07-28"
 SUPPORTED = ("2024-11-05", "2025-03-26", "2025-06-18", LATEST)
+
+
+def test_served_versions_add_only_the_stateless_revision() -> None:
+    """The served set is the handshake revisions plus exactly one modern revision."""
+    assert HANDSHAKE_PROTOCOL_VERSIONS == SUPPORTED
+    assert SERVED_PROTOCOL_VERSIONS == (*SUPPORTED, STATELESS)
 
 
 def _initialize(version: str) -> dict[str, Any]:
@@ -113,12 +121,14 @@ async def test_versions_and_error_codes_on_the_production_router(tmp_path: Path)
             assert bogus.status_code == 400
             assert bogus.json()["error"]["code"] == -32600
             assert "Unsupported protocol version: bogus" in bogus.json()["error"]["message"]
-            # The stateless revision is refused even with its complete envelope.
+            assert "mcp-session-id" not in {name.lower() for name in bogus.headers}
             envelope = {
                 "io.modelcontextprotocol/protocolVersion": STATELESS,
                 "io.modelcontextprotocol/clientCapabilities": {},
             }
+            listed_names: list[str] = []
             stateless_requests: tuple[tuple[str, dict[str, object], str | None], ...] = (
+                ("tools/list", {"_meta": envelope}, None),
                 ("tools/list", {"_meta": envelope}, None),
                 (
                     "tools/call",
@@ -135,12 +145,50 @@ async def test_versions_and_error_codes_on_the_production_router(tmp_path: Path)
                     headers=stateless_headers,
                     json={"jsonrpc": "2.0", "id": 9, "method": rpc_method, "params": rpc_params},
                 )
-                assert stateless.status_code == 400
-                assert stateless.json()["error"] == {
-                    "code": -32600,
-                    "message": "Bad Request: Unsupported protocol version: 2026-07-28. "
-                    "Supported versions: " + ", ".join(SUPPORTED),
-                }
+                assert stateless.status_code == 200, stateless.text
+                assert "mcp-session-id" not in {name.lower() for name in stateless.headers}
+                if rpc_method == "tools/list":
+                    names = [item["name"] for item in stateless.json()["result"]["tools"]]
+                    assert names == sorted(names)
+                    assert names[0] == "synapse_board"
+                    listed_names.append(str(names))
+                else:
+                    assert stateless.json()["result"]["isError"] is False
+            assert listed_names[0] == listed_names[1]
+            async with httpx2.AsyncClient(verify=tls, timeout=5, trust_env=False) as bare:
+                anonymous = await bare.post(
+                    endpoint,
+                    headers={
+                        "MCP-Protocol-Version": STATELESS,
+                        "Mcp-Method": "tools/list",
+                        "Accept": "application/json, text/event-stream",
+                    },
+                    json={
+                        "jsonrpc": "2.0",
+                        "id": 9,
+                        "method": "tools/list",
+                        "params": {"_meta": envelope},
+                    },
+                )
+            assert anonymous.status_code == 401
+            foreign = await client.post(
+                endpoint,
+                headers={
+                    "Authorization": "Bearer " + access_token(issuer),
+                    "Accept": "application/json, text/event-stream",
+                    "MCP-Protocol-Version": STATELESS,
+                    "Mcp-Method": "tools/list",
+                    "Host": "evil.example",
+                },
+                json={
+                    "jsonrpc": "2.0",
+                    "id": 9,
+                    "method": "tools/list",
+                    "params": {"_meta": envelope},
+                },
+            )
+            assert foreign.status_code == 421
+            assert b"synapse_board" not in foreign.content
             # Known deviation: another supported version in the header is accepted.
             other = await call(listing, **{"MCP-Protocol-Version": "2025-06-18"})
             assert other.status_code == 200
@@ -173,3 +221,88 @@ async def test_versions_and_error_codes_on_the_production_router(tmp_path: Path)
                 ],
                 "isError": True,
             }
+            policy = json.loads(grants.read_text(encoding="utf-8"))
+            policy["revoked_token_ids"] = ["token-1"]
+            grants.write_text(json.dumps(policy), encoding="utf-8")
+            grants.chmod(0o600)
+            revoked = await client.post(
+                endpoint,
+                headers={
+                    "Authorization": "Bearer " + access_token(issuer),
+                    "Accept": "application/json, text/event-stream",
+                    "MCP-Protocol-Version": STATELESS,
+                    "Mcp-Method": "tools/list",
+                },
+                json={
+                    "jsonrpc": "2.0",
+                    "id": 9,
+                    "method": "tools/list",
+                    "params": {"_meta": envelope},
+                },
+            )
+            assert revoked.status_code == 401
+
+
+async def test_a_stateless_request_shares_the_global_cap(tmp_path: Path) -> None:
+    """A held request leaves no room for a stateless call on the same cap."""
+    issuer = Ed25519PrivateKey.generate()
+    grants = tmp_path / "grants.json"
+    trust = provision(grants, issuer)
+    async with running_hub(
+        SynapseHub(identity_trust_bundle=trust, require_identity_binding=True)
+    ) as (_, uri):
+        app = build_http_mcp_app(
+            auth_file=grants,
+            project="ALPHA",
+            hub_uri=uri,
+            allowed_hosts=["127.0.0.1:*"],
+            allowed_origins=[],
+            max_requests=1,
+        )
+        async with (
+            https_server(app, tmp_path) as (url, tls),
+            httpx2.AsyncClient(
+                verify=tls,
+                timeout=5,
+                trust_env=False,
+                headers={
+                    "Authorization": "Bearer " + access_token(issuer),
+                    "Accept": "application/json, text/event-stream",
+                },
+            ) as client,
+        ):
+            endpoint = url + "/mcp"
+            started = await client.post(endpoint, json=_initialize(LATEST))
+            assert started.status_code == 200
+            headers = {
+                "Mcp-Session-Id": started.headers["mcp-session-id"],
+                "MCP-Protocol-Version": LATEST,
+            }
+            ready = await client.post(
+                endpoint,
+                headers=headers,
+                json={"jsonrpc": "2.0", "method": "notifications/initialized"},
+            )
+            assert ready.status_code == 202
+            async with client.stream("GET", endpoint, headers=headers) as stream:
+                assert stream.status_code == 200
+                refused = await client.post(
+                    endpoint,
+                    headers={
+                        "MCP-Protocol-Version": STATELESS,
+                        "Mcp-Method": "tools/list",
+                    },
+                    json={
+                        "jsonrpc": "2.0",
+                        "id": 9,
+                        "method": "tools/list",
+                        "params": {
+                            "_meta": {
+                                "io.modelcontextprotocol/protocolVersion": STATELESS,
+                                "io.modelcontextprotocol/clientCapabilities": {},
+                            }
+                        },
+                    },
+                )
+            assert refused.status_code == 503
+            assert refused.json() == {"error": "request capacity reached"}

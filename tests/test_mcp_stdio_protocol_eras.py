@@ -7,11 +7,11 @@
 # SYNAPSE_CHANNEL — MCP protocol revisions the stdio face serves
 """Which MCP protocol revisions ``synapse mcp`` serves over stdio.
 
-The HTTPS profile refuses MCP SDK 2's stateless ``2026-07-28`` revision at its
-router. The stdio face has no router: it is a local process of the same user,
-with no authentication boundary, so the SDK serves both eras there. A client
-that opens with ``initialize`` negotiates a handshake revision; a client that
-opens with ``server/discover`` gets the stateless revision and the same tools.
+The stdio face is a local process of the same user, with no authentication
+boundary. A client that opens with ``initialize`` negotiates a handshake
+revision; a client that opens with ``server/discover`` gets the stateless
+``2026-07-28`` revision and the same tools. The HTTPS profile serves that
+revision as well and still refuses any other protocol header.
 These tests pin both answers, so an SDK upgrade that changes either fails here
 instead of silently changing what ``docs/mcp.md`` states.
 """

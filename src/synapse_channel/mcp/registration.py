@@ -113,6 +113,30 @@ def _register_work_reads(
     register_owned_work_tool(server, bridge, project=views.project if views is not None else None)
 
 
+def _order_stdio_tools(server: MCPServer) -> MCPServer:
+    """Return a stdio server whose ``tools/list`` answer is ordered by tool name.
+
+    Parameters
+    ----------
+    server : MCPServer
+        Fresh stdio server, before tools are registered. The HTTP server sorts
+        on its own ``list_tools`` path and must not pass through here.
+
+    Returns
+    -------
+    MCPServer
+        The same server, listing tools by name whenever it is asked.
+    """
+    listed = server.list_tools
+
+    async def list_tools() -> list[Any]:
+        tools = await listed()
+        return sorted(tools, key=lambda tool: tool.name)
+
+    object.__setattr__(server, "list_tools", list_tools)
+    return server
+
+
 def build_mcp_server(
     bridge: SynapseHubBridge,
     *,
@@ -145,7 +169,7 @@ def build_mcp_server(
     """
     if server is None:
         server_class = server_loader()
-        server = server_class("synapse", version=__version__)
+        server = _order_stdio_tools(server_class("synapse", version=__version__))
     reader = views if views is not None else bridge
     from synapse_channel.mcp.outcome_tools import register_mutation_tools
 

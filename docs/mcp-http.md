@@ -12,9 +12,13 @@ SYNAPSE CHANNEL — authenticated Streamable HTTP MCP
 
 `synapse mcp --transport streamable-http` exposes the existing coordination
 actions through a private HTTPS listener. The default `synapse mcp` remains
-stdio. The HTTP adapter uses MCP SDK **2.3.0**, with acceptance against protocol
-**2025-11-25**. The SDK's stateless **2026-07-28** revision is refused before
-dispatch, so a client must use the `initialize` handshake and its session. Install the optional runtime with
+stdio. The HTTP adapter uses MCP SDK **2.3.0**. It serves the handshake
+revisions through **2025-11-25** and the stateless revision **2026-07-28**.
+Any other `MCP-Protocol-Version` header is refused before dispatch. A
+stateless request has no session: every request checks the host, the origin,
+the bearer against the current grants, and the global request cap again.
+Tool lists are ordered by tool name. A **2025-11-25** client still connects
+with `initialize`. Install the optional runtime with
 `python -m pip install 'synapse-channel[mcp]'`.
 
 The client profiles below describe specific qualification targets and maintained

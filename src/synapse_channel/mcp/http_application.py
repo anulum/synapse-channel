@@ -36,13 +36,13 @@ from synapse_channel.mcp.http_server import HttpMcpServer
 from synapse_channel.mcp.http_views import ProjectMcpViews
 from synapse_channel.mcp.registration import build_mcp_server
 
-SERVED_PROTOCOL_VERSIONS: tuple[str, ...] = tuple(HANDSHAKE_PROTOCOL_VERSIONS)
-"""MCP versions this profile serves: the ``initialize``-handshake revisions only.
+SERVED_PROTOCOL_VERSIONS: tuple[str, ...] = (*HANDSHAKE_PROTOCOL_VERSIONS, "2026-07-28")
+"""MCP versions this profile serves.
 
-MCP SDK 2 also routes any other ``MCP-Protocol-Version`` header, including an
-unknown one, to its stateless 2026-07-28 entry, which needs no handshake and no
-session. That revision is not part of this profile's reviewed contract, so the
-router refuses it the way SDK 1.30 refused an unsupported version.
+The tuple is the ``initialize`` handshake revisions plus exactly ``2026-07-28``.
+MCP SDK 2 routes any other ``MCP-Protocol-Version`` header to its stateless
+entry, which needs no handshake and no session. This router still refuses
+every header outside :data:`SERVED_PROTOCOL_VERSIONS` before that entry.
 """
 
 

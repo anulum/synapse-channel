@@ -50,9 +50,11 @@ non-zero, so nothing fails silently.
 Over stdio the MCP SDK serves two protocol eras. A host that opens with
 `initialize` negotiates a handshake revision, `2025-11-25` at the newest. A
 host that opens with `server/discover` gets the stateless `2026-07-28`
-revision and the same tools and resources. The stdio face is a local process
-of the same user with no authentication boundary, so it does not refuse that
-revision; the [HTTPS profile](mcp-http.md) does. Both answers are pinned by
+revision and the same tools and resources. Tool lists on stdio and on the
+[HTTPS profile](mcp-http.md) are ordered by tool name. The HTTPS profile
+serves that same stateless revision and still refuses any other
+`MCP-Protocol-Version` header before dispatch. A `2025-11-25` client still
+connects with `initialize`. Stdio answers are pinned by
 `tests/test_mcp_stdio_protocol_eras.py`.
 
 ## Hub connection recovery

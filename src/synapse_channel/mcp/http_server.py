@@ -211,12 +211,13 @@ class HttpMcpServer(MCPServer[None]):
         return True
 
     async def list_tools(self) -> list[Tool]:
-        """Advertise only tools currently permitted to this subject and session."""
-        return [
+        """Advertise permitted tools in tool-name order."""
+        permitted = [
             http_tool_schema(tool)
             for tool in await super().list_tools()
             if await self._allowed(tool.name)
         ]
+        return sorted(permitted, key=lambda tool: tool.name)
 
     async def list_resources(self) -> list[Resource]:
         """Remove fixed resources whose corresponding read permission was revoked."""

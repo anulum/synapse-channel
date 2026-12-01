@@ -20,6 +20,14 @@ execution evidence when carrying a release claim forward.
 
 ### Added
 
+- **HTTPS MCP serves protocol revision 2026-07-28, and tool lists are
+  ordered by name.** The private HTTPS profile accepts that revision beside
+  the handshake revisions. Any other protocol header is still refused before
+  dispatch. A 2025-11-25 client still connects with the handshake. Each HTTPS
+  request checks the host, the bearer and the request cap again, and a
+  stateless call keeps no session. `tools/list` on stdio and on HTTPS returns
+  tools in name order.
+
 - **Outbound tool results.** A tool result is accepted when it is complete, or
   when an older server omits the result kind. A result that asks for more
   input is refused. Any other kind is refused as a tool error. The same check
