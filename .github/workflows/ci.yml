@@ -422,6 +422,7 @@ jobs:
           tests/test_cli_deliberate.py
           tests/test_cli_doctor_mcp_hosts.py
           tests/test_cli_doctor_token_set.py
+          tests/test_cli_e2e_mutation_status.py
           tests/test_cli_encrypt_key.py
           tests/test_cli_fleet_scorecard.py
           tests/test_cli_kimi_claim_hook.py
@@ -435,13 +436,16 @@ jobs:
           tests/test_core_errors.py
           tests/test_dashboard_host_sessions.py
           tests/test_durable_dir.py
+          tests/test_ergonomics.py
           tests/test_host_sessions.py
           tests/test_host_sessions_proc.py
           tests/test_host_sessions_tree.py
           tests/test_identity_keys.py
           tests/test_identity_keys_secret_floor.py
+          tests/test_installed_console_scripts.py
           tests/test_integrator_contract.py
           tests/test_kimi_hook_config_file.py
+          tests/test_kimi_hook_installer.py
           tests/test_launch_record.py
           tests/test_leasing_drafts.py
           tests/test_mailbox_cursor.py
@@ -469,6 +473,7 @@ jobs:
           tests/test_secure_path_reparse.py
           tests/test_secure_read_bounds.py
           tests/test_shared_host_regression.py
+          tests/test_structure_budget.py
           tests/test_token_audit.py
           tests/test_token_sessions.py
           tests/test_token_set.py
