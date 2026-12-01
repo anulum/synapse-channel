@@ -15,6 +15,7 @@ import os
 import stat
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -207,6 +208,106 @@ def test_windows_access_denied_while_pending_is_not_acquired(
     path = tmp_path / "nest" / "lock"
     with locked(path, blocking=False, purpose="advisory lock test", removable=True) as acquired:
         assert acquired is False
+
+
+def test_a_lock_error_other_than_contention_is_raised(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A descriptor the platform cannot lock is an error, never a lock someone else holds.
+
+    The platform's own primitive fails: the C runtime byte lock on Windows,
+    ``flock`` elsewhere.
+    """
+
+    def broken(*args: Any) -> None:
+        del args
+        raise OSError(errno.EBADF, "Bad file descriptor")
+
+    primitive = "msvcrt.locking" if sys.platform == "win32" else "fcntl.flock"
+    monkeypatch.setattr(f"synapse_channel.advisory_lock.{primitive}", broken)
+    with pytest.raises(OSError) as raised:
+        with locked(tmp_path / "nest" / "lock", blocking=False, purpose="advisory lock test"):
+            pass
+    assert raised.value.errno == errno.EBADF
+
+
+def test_a_directory_at_a_removable_lock_name_is_refused(tmp_path: Path) -> None:
+    """A directory is never taken as the lock file.
+
+    On Windows the delete-sharing open of a directory is denied, and a name
+    that can still be stated is no pending deletion, so the denial is raised
+    rather than read as a moved name. Elsewhere the open refuses a directory.
+    """
+    path = tmp_path / "nest" / "lock"
+    # The first lock makes the owner-only parent; then a directory takes the lock's name.
+    with locked(tmp_path / "nest" / "first", blocking=False, purpose="advisory lock test"):
+        pass
+    path.mkdir()
+    expected = PermissionError if sys.platform == "win32" else IsADirectoryError
+    with pytest.raises(expected):
+        with locked(path, blocking=False, purpose="advisory lock test", removable=True):
+            pass
+    assert path.is_dir()
+
+
+def _failing_after_create(path: Path, step: str, monkeypatch: pytest.MonkeyPatch) -> int:
+    """Make the open of a new removable lock fail at ``step``; return the errno to expect.
+
+    On Windows the file is created first, then made owner-only (``mode``),
+    then turned into a C runtime descriptor (``descriptor``); either failure
+    must close the new handle. Elsewhere one ``open`` creates the file with
+    its mode, so that open is what fails.
+    """
+    if sys.platform == "win32":
+        if step == "mode":
+            real_chmod = os.chmod
+
+            def refusing(target: Any, mode: int, *args: Any, **kwargs: Any) -> None:
+                if Path(target) == path:
+                    raise PermissionError(errno.EACCES, "Access is denied", str(target))
+                real_chmod(target, mode, *args, **kwargs)
+
+            monkeypatch.setattr(os, "chmod", refusing)
+            return errno.EACCES
+
+        def full(handle: int, flags: int) -> int:
+            del handle, flags
+            raise OSError(errno.EMFILE, "Too many open files")
+
+        monkeypatch.setattr("msvcrt.open_osfhandle", full)
+        return errno.EMFILE
+    real_open = os.open
+
+    def opening(target: Any, flags: int, *args: Any, **kwargs: Any) -> int:
+        if Path(target) == path:
+            raise OSError(errno.EMFILE, "Too many open files", str(target))
+        return real_open(target, flags, *args, **kwargs)
+
+    monkeypatch.setattr(os, "open", opening)
+    return errno.EMFILE
+
+
+@pytest.mark.parametrize("step", ["mode", "descriptor"])
+def test_a_removable_lock_whose_open_fails_leaves_the_name_usable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, step: str
+) -> None:
+    """The failure is raised, and nothing of the failed open holds the name afterwards.
+
+    A delete-sharing handle left open on Windows would keep the removed name
+    pending, so the lock could not be taken again.
+    """
+    path = tmp_path / "nest" / "lock"
+    with locked(tmp_path / "nest" / "first", blocking=False, purpose="advisory lock test"):
+        pass
+    expected = _failing_after_create(path, step, monkeypatch)
+    with pytest.raises(OSError) as raised:
+        with locked(path, blocking=False, purpose="advisory lock test", removable=True):
+            pass
+    monkeypatch.undo()
+    assert raised.value.errno == expected
+    path.unlink(missing_ok=True)
+    with locked(path, blocking=False, purpose="advisory lock test", removable=True) as again:
+        assert again is True
 
 
 def test_default_private_parent_is_true_and_enforces_owner_only_parent(tmp_path: Path) -> None:
