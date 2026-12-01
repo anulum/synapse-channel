@@ -229,3 +229,55 @@ def test_a_successful_command_keeps_its_descendant_until_explicit_cleanup(tmp_pa
     finally:
         _stop(child)
         assert not _alive(child)
+
+
+_NO_HANDLE = ctypes.c_void_p(-1).value
+"""INVALID_HANDLE_VALUE, which a failed tool-help snapshot returns."""
+
+
+@pytest.mark.parametrize(
+    ("call", "answer"),
+    [
+        ("CreateJobObjectW", 0),
+        ("OpenProcess", 0),
+        ("AssignProcessToJobObject", 0),
+        ("CreateToolhelp32Snapshot", _NO_HANDLE),
+        ("OpenThread", 0),
+        ("ResumeThread", 0xFFFFFFFF),
+    ],
+    ids=[
+        "no-job",
+        "process-not-opened",
+        "not-assigned",
+        "no-snapshot",
+        "thread-not-opened",
+        "thread-not-resumed",
+    ],
+)
+def test_a_command_the_job_cannot_own_is_ended_before_it_ran(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, call: str, answer: object
+) -> None:
+    """Without custody of the whole tree the suspended command is ended, not let run.
+
+    The command writes a marker as its first act. The step that fails is the
+    one named: no job, no process handle to assign, no assignment, no thread
+    snapshot, no thread handle or no resumed thread. The wake is refused, and
+    the marker never appears.
+    """
+    marker = tmp_path / "ran.txt"
+    program = _batch(tmp_path, f'@echo off\r\necho ran> "{marker}"\r\nexit /b 0\r\n')
+    monkeypatch.setattr(
+        f"synapse_channel.wake_adapters.codex_queue._kernel32.{call}", lambda *args: answer
+    )
+    outcome = CodexQueueAdapter(program, host=_HOST, end_wait_seconds=1.0).wake(
+        _TARGET, 1, "fixed", 20.0
+    )
+    monkeypatch.undo()
+
+    assert (outcome.state, outcome.proves, outcome.detail) == (
+        REFUSED,
+        "",
+        "not started: the process tree could not be owned",
+    )
+    time.sleep(0.5)
+    assert not marker.exists()
