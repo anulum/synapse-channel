@@ -66,8 +66,13 @@ response sizes and timeouts are fixed. Only canonical GitHub repository API
 URLs are fetched for candidate inspection; no candidate website is fetched.
 
 The weekly `.github/workflows/vendor-discovery.yml` workflow publishes the
-report and proposed baseline as seven-day artifacts. The Core maintenance
-seat reviews them weekly and before adding a new integration. To promote a
+report and proposed baseline as seven-day artifacts. It keeps them even when
+the strict check refuses, as it does when a review is overdue, and a run that
+wrote neither fails. Both files hold unreviewed candidates: the host candidates
+come from a GitHub search and can include download lures, so a reviewer reads
+them as untrusted data, and an unreviewed host name never enters the public
+baseline. The Core maintenance seat reviews them weekly and before adding a new
+integration. To promote a
 candidate, assign a host-package or provider integration review. Review its
 official documentation, publisher control, licence, security, protocol and
 version pin, privacy/data locality, authentication, entitlement and costs.

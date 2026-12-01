@@ -41,6 +41,21 @@ jobs:
           python tools/vendor_discovery.py --strict \
             --report "$RUNNER_TEMP/vendor-discovery.json" \
             --next-catalog "$RUNNER_TEMP/vendor-catalog-proposal.json"
+      # The report and the proposed catalog are the review's input, so they are kept
+      # even when the strict check refuses (an overdue review still writes both).
+      # Both hold unreviewed candidates, host names included; a reviewer treats them
+      # as untrusted data, and an unreviewed host name never enters the public
+      # baseline (tests/test_vendor_discovery.py pins that).
+      - name: Keep the report and the proposed catalog for the review
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: vendor-discovery-review
+          path: |
+            ${{ runner.temp }}/vendor-discovery.json
+            ${{ runner.temp }}/vendor-catalog-proposal.json
+          if-no-files-found: error
+          retention-days: 7
       - name: Summarize review queue
         if: always()
         env:

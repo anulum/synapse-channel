@@ -18,6 +18,18 @@ execution evidence when carrying a release claim forward.
 
 ## [Unreleased]
 
+### Changed
+
+- **The weekly vendor discovery run keeps its report and proposed catalog as seven-day artifacts again
+  (`.github/workflows/vendor-discovery.yml`).** The upload was removed on 2026-09-23 so that unreviewed host
+  candidates were not published. The owner has reversed that decision, because without the files a review has no
+  authenticated scan to build on, and the documentation still described them.
+  - **Upload.** The step runs even when the strict check refuses and fails when the run wrote neither file. It
+    uses the same pinned upload reference as every other workflow.
+  - **Caution.** The files hold unreviewed candidates, and host candidates from a GitHub search can include
+    download lures, so a reviewer reads them as untrusted data. An unreviewed host name still never enters the
+    public baseline.
+
 ## [0.99.70] - 2026-12-01
 
 Core 0.99.70 adds the coordination evidence the group's projects build on next. A claim set is
