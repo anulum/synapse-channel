@@ -96,7 +96,21 @@ stopped early: 14 hosts inspected and 169 not inspected, none rejected; the
 MCP repository check did not finish and 6 identifiers were quarantined. The
 review queue holds 737 items against the 2026-09-19 baseline: 575 new
 (282 MCP, 183 host, 110 provider), 156 changed (145 provider, 11 MCP) and
-6 withdrawn (5 provider, 1 MCP). No candidate is admitted, no publisher conflict
-was reported, and the public baseline is unchanged. Its replacement waits for
-an authenticated scan from the workflow, so that repository reachability is not
-recorded from a partial inspection.
+6 withdrawn (5 provider, 1 MCP). No candidate was admitted, no publisher
+conflict was reported, and the public baseline was left unchanged that week.
+
+The 2026-12-01 review replaced the public baseline from an authenticated
+scan by the weekly workflow. Models.dev was complete with 323 providers; the
+MCP registry (294 entries, at its three-page bound) and the GitHub host search
+(183 results) were partial. Even with a token, one run inspects at most 40 host
+trees and checks at most 25 new MCP repository URLs, so its inspection is
+partial by design: 40 hosts were inspected and 143 were not, none was rejected,
+1 MCP repository was unreachable and is held, and 6 identifiers were
+quarantined. The baseline records no repository reachability, so a later,
+fuller check shows as a changed entry rather than a lost one. The review queue
+held 763 items against the 2026-09-19 baseline: 572 new (280 MCP, 183 host,
+109 provider), 181 changed (169 provider, 12 MCP), 9 withdrawn (1 MCP and 8
+whose removal the publisher must confirm) and 1 MCP entry held for broken
+provenance. No candidate is admitted and no publisher conflict was reported.
+The public baseline now holds 913 unreviewed signals, 582 MCP and 331
+provider; the 183 host names stay in the owner-private review record.

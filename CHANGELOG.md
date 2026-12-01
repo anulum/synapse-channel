@@ -20,6 +20,16 @@ execution evidence when carrying a release claim forward.
 
 ### Changed
 
+- **The vendor discovery baseline is replaced from the authenticated workflow scan of 2026-12-01
+  (`integrations/vendor-discovery/catalog.json`, `integrations/vendor-discovery/sources.json`,
+  `docs/vendor-discovery.md`).** The public baseline now holds 913 unreviewed signals, 582 MCP and 331 provider; the
+  183 GitHub host candidates stay in the owner-private review record. No candidate is admitted.
+  - **Limits, stated.** One run inspects at most 40 host trees and checks at most 25 new MCP repository URLs, so the
+    inspection is partial by design: 40 of 183 hosts were inspected. The baseline records no repository
+    reachability, so a fuller check later shows as a changed entry.
+  - **Guard.** The policy test now refuses any host row in the public catalogue, and any host candidate key in the
+    discovery guide or this changelog.
+
 - **The weekly vendor discovery run keeps its report and proposed catalog as seven-day artifacts again
   (`.github/workflows/vendor-discovery.yml`).** The upload was removed on 2026-09-23 so that unreviewed host
   candidates were not published. The owner has reversed that decision, because without the files a review has no

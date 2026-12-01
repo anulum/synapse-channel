@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 from datetime import UTC, datetime, timedelta
@@ -720,10 +721,22 @@ def test_query_contract_rejects_broadened_registry_reads() -> None:
 
 
 def test_public_catalog_excludes_unreviewed_host_names() -> None:
-    """Raw search hits cannot become a versioned public host list."""
+    """Raw search hits cannot become a versioned public host list, in any status."""
     _, catalog = discovery.load_inputs(discovery.DEFAULT_CONFIG, discovery.DEFAULT_CATALOG)
     assert not [
         key
         for key, row in catalog["candidates"].items()
-        if row["kind"] == "host" and row["status"] in {"new", "changed", "seen"}
+        if row["kind"] == "host" or key.startswith("host:")
     ]
+
+
+def test_public_prose_names_no_host_candidate() -> None:
+    """The discovery guide and the changelog describe host candidates only by count.
+
+    A host candidate's key is ``host:<owner>/<repository>``; none may appear in
+    the public prose that reports a review.
+    """
+    root = Path(discovery.__file__).resolve().parents[1]
+    host_key = re.compile(r"\bhost:[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9_.-]+")
+    for name in ("docs/vendor-discovery.md", "CHANGELOG.md"):
+        assert not host_key.findall((root / name).read_text(encoding="utf-8")), name
