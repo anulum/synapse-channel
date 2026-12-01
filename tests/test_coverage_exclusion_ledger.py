@@ -51,6 +51,9 @@ Justification classes
 ``optional-dep-guard``
     Tests that run only where their optional dependency is installed; CI
     installs every one of these, so they run and count toward coverage there.
+``collector-fixture``
+    A generated module emits a real pytest collection-skip report to exercise
+    CI receipt validation. Its parent tests run in every test environment.
 ``installed-cli-guard``
     Tests that read an installed provider CLI's own ``--help`` (no session, no
     provider capacity) to prove a fixed command form exists; skipped on a host
@@ -152,6 +155,8 @@ SKIP_LEDGER: dict[str, tuple[int, str]] = {
     "tests/test_restore_plan.py": (1, "installed-cli-guard"),
     "tests/test_path_identity_inode_reuse.py": (3, "platform-guard"),
     "tests/test_token_set.py": (1, "platform-guard"),
+    # The subprocess test writes a collection-skip fixture and checks both packers.
+    "tests/test_ci_shard_plan.py": (1, "collector-fixture"),
     "tests/test_cli_token_set.py": (1, "platform-guard"),
     "tests/test_token_set_hub_status.py": (1, "platform-guard"),
     "tests/test_cli_doctor_token_set.py": (1, "platform-guard"),
@@ -428,11 +433,11 @@ def test_every_conditional_skip_is_ledgered_with_a_justification() -> None:
 def test_the_ledgers_carry_no_unconditional_skips() -> None:
     """The suite tolerates guards, never unconditional exclusions of tests.
 
-    Every ledgered class is conditional (platform, optional dependency,
-    operator opt-in). An unconditional mark would slip through the count
-    gate, so the classes themselves are pinned to the known-conditional set.
+    The classes pin conditional test guards and the generated collector
+    fixture exercised by the CI receipt tests.
     """
     allowed = {
+        "collector-fixture",
         "filesystem-capability",
         "installed-cli-guard",
         "operator-smoke",

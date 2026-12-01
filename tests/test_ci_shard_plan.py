@@ -27,6 +27,7 @@ from tools.pytest_shard_plan import (
 _ROOT = Path(__file__).resolve().parents[1]
 _SOURCE = "b" * 40
 _MODULES = tuple(f"tests/test_{name}.py" for name in "abcd")
+_UNAVAILABLE = "tests/test_unavailable.py"
 
 
 def _identity() -> PlanIdentity:
@@ -99,6 +100,14 @@ def test_invalid_inputs_refuse_to_plan(
         build_shard_plan(_identity(), _MODULES, count, weights, target)
 
 
+def _write_unavailable_module(root: Path) -> None:
+    """Create a fixture that emits a real module-level collection skip."""
+    (root / _UNAVAILABLE).write_text(
+        "import pytest\n\npytest.skip('native prerequisite is absent', allow_module_level=True)\n",
+        encoding="utf-8",
+    )
+
+
 def test_real_workflow_builds_one_cold_plan_and_runs_its_complete_union(tmp_path: Path) -> None:
     """Run the real collector, build one plan, and execute each recorded module once."""
     (tmp_path / "pyproject.toml").write_text('[tool.pytest.ini_options]\ntestpaths = ["tests"]\n')
@@ -111,6 +120,7 @@ def test_real_workflow_builds_one_cold_plan_and_runs_its_complete_union(tmp_path
             "    with Path('executed').open('a', encoding='utf-8') as handle:\n"
             f"        handle.write({(module + chr(10))!r})\n"
         )
+    _write_unavailable_module(tmp_path)
     collect = _command(
         tmp_path,
         ["tools.ci_shard_plan", "collect", "--lane", "package", "--output", "modules.json"],
@@ -180,7 +190,10 @@ def test_real_workflow_builds_one_cold_plan_and_runs_its_complete_union(tmp_path
             planned_selection(receipt, receipt["inventory"], index, 2, tmp_path / "plan.json")
             == receipt["selected"]
         )
-        measured = read_junit_durations(tmp_path / f"worker-{index}.xml", receipt["selected"])
+        assert receipt["collection_skipped"] == [_UNAVAILABLE]
+        measured = read_junit_durations(
+            tmp_path / f"worker-{index}.xml", receipt["selected"], receipt["collection_skipped"]
+        )
         assert set(measured) == set(plan.shards[index])
         assert (
             receipt["selected"]
@@ -284,13 +297,25 @@ def test_real_workflow_builds_one_cold_plan_and_runs_its_complete_union(tmp_path
         ('<!DOCTYPE testsuites SYSTEM "file:///unreadable"><testsuites/>', "document type"),
         ("<testsuites>", "invalid JUnit XML"),
         ("<testsuites/>", "counts disagree"),
+        ("<testsuite/>", "invalid JUnit document"),
         (
-            '<testsuites><testcase file="tests/test_a.py" time="nan"/></testsuites>',
+            '<testsuites><testsuite><testcase file="tests/test_a.py"/></testsuite></testsuites>',
+            "unexpected JUnit testcase",
+        ),
+        (
+            '<testsuites><testsuite><testcase file="tests/test_foreign.py" time="0"/>'
+            "</testsuite></testsuites>",
+            "unexpected JUnit testcase",
+        ),
+        ("<testsuites><testcase/></testsuites>", "invalid JUnit testcase position"),
+        (
+            '<testsuites><testsuite><testcase file="tests/test_a.py" time="nan"/>'
+            "</testsuite></testsuites>",
             "finite duration",
         ),
         (
-            '<testsuites><testcase file="tests/test_a.py" time="0">'
-            "<failure/></testcase></testsuites>",
+            '<testsuites><testsuite><testcase file="tests/test_a.py" time="0">'
+            "<failure/></testcase></testsuite></testsuites>",
             "failed testcase",
         ),
     ],
@@ -303,6 +328,52 @@ def test_bad_junit_cannot_seed_timing_history(tmp_path: Path, document: str, rea
         read_junit_durations(report, ["tests/test_a.py::test_a"])
 
 
+@pytest.mark.parametrize(
+    ("records", "reported", "extra_content", "expected_error"),
+    [
+        ((), [_UNAVAILABLE], "", "collection skips disagree"),
+        ((), [_UNAVAILABLE, _UNAVAILABLE], "", "invalid JUnit collection skips"),
+        (("0",), [], "", "unexpected JUnit collection skip"),
+        (("0", "0"), [_UNAVAILABLE], "", "unexpected JUnit collection skip"),
+        (("0.5",), [_UNAVAILABLE], "", "unexpected JUnit collection skip"),
+        (("0",), [_UNAVAILABLE], "<system-out/>", "unexpected JUnit collection skip"),
+    ],
+)
+def test_junit_collection_skip_must_match_the_receipt(
+    tmp_path: Path,
+    records: tuple[str, ...],
+    reported: list[str],
+    extra_content: str,
+    expected_error: str,
+) -> None:
+    """Reconcile only zero-duration collection skips independently reported by the worker."""
+    path = tmp_path / "report.xml"
+    execution = '<testcase file="tests/test_a.py" time="0.25"/>'
+    collection = "".join(
+        f'<testcase file="{_UNAVAILABLE}" time="{seconds}">'
+        f'<skipped message="collection skipped"/>{extra_content}</testcase>'
+        for seconds in records
+    )
+    path.write_text(
+        f"<testsuites><testsuite>{execution}{collection}</testsuite></testsuites>",
+        encoding="utf-8",
+    )
+    with pytest.raises(ValueError, match=expected_error):
+        read_junit_durations(path, ["tests/test_a.py::test_a"], reported)
+
+
+def test_an_identically_named_execution_skip_still_accounts_for_its_test(tmp_path: Path) -> None:
+    """Distinguish the xunit1 execution skip type from pytest's collection marker."""
+    path = tmp_path / "report.xml"
+    path.write_text(
+        '<testsuites><testsuite><testcase file="tests/test_a.py" time="0.25">'
+        '<skipped message="collection skipped" type="pytest.skip"/>'
+        "</testcase></testsuite></testsuites>",
+        encoding="utf-8",
+    )
+    assert read_junit_durations(path, ["tests/test_a.py::test_a"]) == {"tests/test_a.py": 0.25}
+
+
 def test_single_native_selection_packs_a_real_coverage_artifact(tmp_path: Path) -> None:
     """Qualify a single native lane from collection through JUnit and coverage packing."""
     (tmp_path / "pyproject.toml").write_text('[tool.pytest.ini_options]\ntestpaths = ["tests"]\n')
@@ -311,6 +382,7 @@ def test_single_native_selection_packs_a_real_coverage_artifact(tmp_path: Path) 
     (tmp_path / "tests/test_product.py").write_text(
         "from product import answer\n\ndef test_answer():\n    assert answer() == 7\n"
     )
+    _write_unavailable_module(tmp_path)
     plan = "native.json"
     collected = _command(
         tmp_path,
@@ -323,6 +395,7 @@ def test_single_native_selection_packs_a_real_coverage_artifact(tmp_path: Path) 
             "inventory.json",
             "--",
             "tests/test_product.py",
+            _UNAVAILABLE,
         ],
     )
     assert collected.returncode == 0, collected.stdout + collected.stderr
@@ -362,6 +435,7 @@ def test_single_native_selection_packs_a_real_coverage_artifact(tmp_path: Path) 
             "--cov-fail-under=0",
             "--",
             "tests/test_product.py",
+            _UNAVAILABLE,
         ],
     )
     assert execution.returncode == 0, execution.stdout + execution.stderr
@@ -387,6 +461,7 @@ def test_single_native_selection_packs_a_real_coverage_artifact(tmp_path: Path) 
     assert packed.returncode == 0, packed.stdout + packed.stderr
     record = json.loads((tmp_path / "artifact/artifact.json").read_text())
     assert set(record["main"]["junit_durations"]) == {"tests/test_product.py"}
+    assert record["main"]["collection_skipped"] == [_UNAVAILABLE]
     assert record["main"]["completed"] == ["tests/test_product.py::test_answer"]
     assert (tmp_path / "artifact/coverage.data").is_file()
 
@@ -527,3 +602,20 @@ def test_worker_refuses_a_missing_or_foreign_lane(
     assert result.returncode == pytest.ExitCode.USAGE_ERROR
     assert reason in result.stderr
     assert not (tmp_path / "worker.json").exists()
+
+
+def test_worker_selection_refuses_a_count_different_from_the_plan() -> None:
+    """Require the advertised worker count to equal the published assignment."""
+    plan, _ = build_shard_plan(_identity(), _MODULES, 2, {}, 20)
+    inventory = [f"{module}::test_case" for module in _MODULES]
+    with pytest.raises(ValueError, match="matrix shard count differs from plan"):
+        plan.select(inventory, 0, 1)
+
+
+def test_plan_loader_refuses_a_repeated_json_key(tmp_path: Path) -> None:
+    """Refuse duplicated fields even when the repeated value would be valid."""
+    plan, _ = build_shard_plan(_identity(), _MODULES, 2, {}, 20)
+    path = tmp_path / "published-plan.json"
+    path.write_bytes(b'{"schema": 1,' + plan.json_bytes()[1:])
+    with pytest.raises(ValueError, match="duplicate shard plan field"):
+        load_shard_plan(path)

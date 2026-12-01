@@ -141,7 +141,10 @@ def pack(
     if (plan is None) != (junit is None):
         raise ValueError("a planned portable shard requires its JUnit duration report")
     if junit is not None:
-        record["junit_durations"] = read_junit_durations(junit, _ids(record, "completed"))
+        record.setdefault("collection_skipped", [])
+        record["junit_durations"] = read_junit_durations(
+            junit, _ids(record, "completed"), _ids(record, "collection_skipped")
+        )
     output.mkdir(parents=True, exist_ok=False)
     (output / "artifact.json").write_text(
         json.dumps({"schema": 1, "profile": PROFILE, "main": record}, sort_keys=True) + "\n",

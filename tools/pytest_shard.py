@@ -129,6 +129,7 @@ class ShardRecorder:
         self.selected: list[str] = []
         self.completed: set[str] = set()
         self.skipped: set[str] = set()
+        self.collection_skipped: set[str] = set()
         self.called: set[str] = set()
         self.failed = False
         self.schedule = schedule
@@ -161,6 +162,11 @@ class ShardRecorder:
                 partition_test_modules(self.inventory, self.count, self.schedule[1])[self.index]
             )
         return self.inventory[self.index :: self.count]
+
+    def pytest_collectreport(self, report: pytest.CollectReport) -> None:
+        """Track producer-side discovery skips outside the execution inventory."""
+        if report.skipped:
+            self.collection_skipped.add(report.nodeid)
 
     def pytest_runtest_logreport(self, report: pytest.TestReport) -> None:
         """Observe actual pytest outcomes, including setup and teardown failures."""
@@ -212,5 +218,6 @@ class ShardRecorder:
         if self.plan is not None:
             record["plan_sha256"] = self.plan[1]
             record["lane"] = self.plan[0].identity.lane
+            record["collection_skipped"] = sorted(self.collection_skipped)
         self.output.parent.mkdir(parents=True, exist_ok=True)
         self.output.write_text(json.dumps(record, sort_keys=True) + "\n", encoding="utf-8")

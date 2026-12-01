@@ -108,6 +108,10 @@ planning. The projected slowest shard warns above 20 minutes and reports a fitti
 shard count and the longest module. The observed results include candidate modules
 only for the current collection.
 
+The worker records skipped collectors separately. JUnit must match those
+zero-duration records. Only executed test cases contribute to the timing
+history.
+
 Every runner keeps the same native backends and interpreter-specific host
 prerequisites. Shard zero also executes the explicit Linux metadata-refusal
 follow-up; each interpreter runs it once.

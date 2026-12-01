@@ -190,7 +190,10 @@ def pack(
     if (junit is None) != (plan is None):
         raise ValueError("a planned shard requires its JUnit duration report")
     if junit is not None:
-        main["junit_durations"] = read_junit_durations(junit, _ids(main, "completed"))
+        main.setdefault("collection_skipped", [])
+        main["junit_durations"] = read_junit_durations(
+            junit, _ids(main, "completed"), _ids(main, "collection_skipped")
+        )
     if platform is None:
         _native(main, native)
     else:

@@ -19,7 +19,89 @@ from tools.pytest_shard_schedule import validate_module_durations
 _MAX_BYTES = 64 * 1024 * 1024
 
 
-def read_junit_durations(path: Path, selected: Sequence[str]) -> dict[str, float]:
+class _JUnitDurations:
+    """Accumulate executed timings and reconcile the separate collection reports."""
+
+    def __init__(self, selected: Sequence[str], collection_skipped: Sequence[str]) -> None:
+        """Bind both groups of cases to their independently recorded module counts."""
+        self.expected_tests = _module_counts(selected)
+        self.expected_collection_skips = _module_counts(collection_skipped)
+        self.recorded_tests: Counter[str] = Counter()
+        self.recorded_collection_skips: Counter[str] = Counter()
+        self.durations: dict[str, float] = {}
+        self._elements: list[str] = []
+        self._case: dict[str, str] | None = None
+        self._case_children = 0
+        self._collection_skip = False
+
+    def open_tag(self, tag: str, attributes: dict[str, str]) -> None:
+        """Capture a testcase and recognise pytest's direct collection skip marker."""
+        if not self._elements and tag != "testsuites":
+            raise ValueError("invalid JUnit document")
+        if tag in {"failure", "error"}:
+            raise ValueError("JUnit report contains a failed testcase")
+        if tag == "testcase":
+            if self._elements != ["testsuites", "testsuite"]:
+                raise ValueError("invalid JUnit testcase position")
+            self._case = attributes
+            self._case_children = 0
+            self._collection_skip = False
+        elif self._elements[-1:] == ["testcase"]:
+            self._case_children += 1
+            if tag == "skipped" and attributes == {"message": "collection skipped"}:
+                self._collection_skip = True
+        self._elements.append(tag)
+
+    def close_tag(self, tag: str) -> None:
+        """Count a complete testcase after its outcome is known."""
+        self._elements.pop()
+        if tag == "testcase":
+            assert self._case is not None
+            self._record_case(self._case)
+            self._case = None
+
+    def _record_case(self, attributes: dict[str, str]) -> None:
+        """Reconcile a discovery skip or include a real test's duration."""
+        module = attributes.get("file", "").replace("\\", "/")
+        raw_seconds = attributes.get("time")
+        if not module or raw_seconds is None:
+            raise ValueError("unexpected JUnit testcase")
+        if self._collection_skip:
+            self._record_collection_skip(module, raw_seconds)
+            return
+        if module not in self.expected_tests:
+            raise ValueError("unexpected JUnit testcase")
+        seconds = validate_module_durations({module: float(raw_seconds)})[module]
+        self.recorded_tests[module] += 1
+        self.durations[module] = self.durations.get(module, 0.0) + seconds
+
+    def _record_collection_skip(self, module: str, raw_seconds: str) -> None:
+        """Require each zero-duration collection record to match a skipped collector."""
+        if (
+            self._case_children != 1
+            or float(raw_seconds) != 0
+            or self.recorded_collection_skips[module] >= self.expected_collection_skips[module]
+        ):
+            raise ValueError("unexpected JUnit collection skip")
+        self.recorded_collection_skips[module] += 1
+
+    def verified_durations(self) -> dict[str, float]:
+        """Publish timing only when all independently recorded cases agree."""
+        if self.recorded_collection_skips != self.expected_collection_skips:
+            raise ValueError("JUnit collection skips disagree with the worker receipt")
+        if self.recorded_tests != self.expected_tests:
+            raise ValueError("JUnit module counts disagree with completed tests")
+        return validate_module_durations(self.durations)
+
+
+def _module_counts(nodes: Sequence[str]) -> Counter[str]:
+    """Count pytest node IDs by their POSIX module name."""
+    return Counter(node.split("::", 1)[0] for node in nodes)
+
+
+def read_junit_durations(
+    path: Path, selected: Sequence[str], collection_skipped: Sequence[str] = ()
+) -> dict[str, float]:
     """Match a pytest xunit1 report's case counts to the actual worker receipt.
 
     Parameters
@@ -28,6 +110,9 @@ def read_junit_durations(path: Path, selected: Sequence[str]) -> dict[str, float
         Bounded xunit1 report emitted with total testcase duration.
     selected : sequence of str
         All successfully completed node IDs from an independently checked receipt.
+    collection_skipped : sequence of str, optional
+        Actual skipped collector IDs in the same worker receipt. Pytest emits
+        these as separate zero-duration cases.
 
     Returns
     -------
@@ -50,44 +135,23 @@ def read_junit_durations(path: Path, selected: Sequence[str]) -> dict[str, float
         raise ValueError("JUnit report exceeds its byte budget")
     if not selected or len(set(selected)) != len(selected):
         raise ValueError("invalid JUnit selection")
-    expected = Counter(node.split("::", 1)[0] for node in selected)
-    counted: Counter[str] = Counter()
-    durations: dict[str, float] = {}
-    seen_root = False
-
-    def collect(tag: str, attributes: dict[str, str]) -> None:
-        """Read pytest case attributes and refuse reported failures."""
-        nonlocal seen_root
-        if not seen_root:
-            if tag != "testsuites":
-                raise ValueError("invalid JUnit document")
-            seen_root = True
-        if tag in {"failure", "error"}:
-            raise ValueError("JUnit report contains a failed testcase")
-        if tag != "testcase":
-            return
-        module = attributes.get("file", "").replace("\\", "/")
-        raw_seconds = attributes.get("time")
-        if module not in expected or raw_seconds is None:
-            raise ValueError("unexpected JUnit testcase")
-        seconds = validate_module_durations({module: float(raw_seconds)})[module]
-        counted[module] += 1
-        durations[module] = durations.get(module, 0.0) + seconds
+    if len(set(collection_skipped)) != len(collection_skipped):
+        raise ValueError("invalid JUnit collection skips")
+    report = _JUnitDurations(selected, collection_skipped)
 
     def reject_doctype(*_args: object) -> None:
         """Reject document declarations and their entity definitions."""
         raise ValueError("JUnit documents cannot declare a document type")
 
     parser = ParserCreate(encoding="UTF-8")
-    parser.StartElementHandler = collect
+    parser.StartElementHandler = report.open_tag
+    parser.EndElementHandler = report.close_tag
     parser.StartDoctypeDeclHandler = reject_doctype
     try:
         parser.Parse(payload, True)
     except ExpatError as error:
         raise ValueError("invalid JUnit XML") from error
-    if counted != expected:
-        raise ValueError("JUnit module counts disagree with completed tests")
-    return validate_module_durations(durations)
+    return report.verified_durations()
 
 
 def verified_junit_durations(value: object, selected: Sequence[str]) -> dict[str, float]:
