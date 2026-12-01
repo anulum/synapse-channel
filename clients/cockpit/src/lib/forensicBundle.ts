@@ -353,9 +353,8 @@ export async function verifyForensicBundle(
       if (typeof node !== "string" || !HEX64.test(node)) {
         return { ok: false, reason: "invalid_inclusion_proof" };
       }
-      const decoded = hexToBytes(node);
-      if (!decoded) return { ok: false, reason: "invalid_inclusion_proof" };
-      pathBytes.push(decoded);
+      // A 64-hex node always decodes, as the leaf hash below does.
+      pathBytes.push(hexToBytes(node)!);
     }
     const leafBytes = hexToBytes(leafHex)!;
     const computedRoot = bytesToHex(await rootFromPath(idx, pSize, leafBytes, pathBytes));

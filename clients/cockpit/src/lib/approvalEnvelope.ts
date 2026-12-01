@@ -57,7 +57,10 @@ export interface ApprovalTrustKey {
 
 export interface ApprovalVerifyResult {
   readonly ok: boolean;
+  /** Core's refusal reason; a compatibility refusal uses the document's own invalid reason, as Core does. */
   readonly reason: string;
+  /** For a compatibility refusal, which check failed (``invalid_contract``, ``invalid_critical``, ``unsupported_critical:<field>``). */
+  readonly detail?: string;
   readonly subject?: string;
   readonly keyId?: string;
 }
@@ -216,7 +219,7 @@ export async function verifyApprovalV1(
 ): Promise<ApprovalVerifyResult> {
   if (!isPlainObject(doc)) return { ok: false, reason: "invalid_approval_envelope" };
   const compatErr = checkContractAndCritical(doc, "synapse.approval", 1, APPROVAL_KNOWN_FIELDS);
-  if (compatErr) return { ok: false, reason: compatErr };
+  if (compatErr) return { ok: false, reason: "invalid_approval_envelope", detail: compatErr };
 
   const approver = doc["approver"];
   const subjectDigest = doc["subject_digest"];
@@ -317,7 +320,7 @@ export async function verifyPolicyGenerationV1(
     1,
     POLICY_KNOWN_FIELDS,
   );
-  if (compatErr) return { ok: false, reason: compatErr };
+  if (compatErr) return { ok: false, reason: "invalid_policy_generation", detail: compatErr };
 
   const gen = doc["rule_generation"];
   const digest = doc["rule_set_digest"];

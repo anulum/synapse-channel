@@ -138,4 +138,35 @@ describe("planning event vectors", () => {
     expect(() => canonicalJson(true)).toThrow(PlanningEventRefusal);
     expect(canonicalJson({ z: 1, a: null })).toBe('{"a":null,"z":1}');
   });
+
+  it("refuses a non-text ed25519 signature and a derived state whose body is not an object", async () => {
+    const created = fixture.events[0]?.document;
+    expect(created).toBeDefined();
+    if (created === undefined) {
+      return;
+    }
+    const recorded = created.signature as { suite: string; key_id: string; signature: string };
+    expect(await refusal({ ...created, signature: { ...recorded, signature: 7 } }, null)).toBe(
+      "unsigned event",
+    );
+
+    const pair = (await crypto.subtle.generateKey("Ed25519", true, ["sign", "verify"])) as CryptoKeyPair;
+    const raw = new Uint8Array(await crypto.subtle.exportKey("raw", pair.publicKey));
+    async function signed(document: Record<string, unknown>): Promise<Record<string, unknown>> {
+      const message = canonicalJson(unsignedDocument(document));
+      const bytes = Uint8Array.from(
+        preimageHex(message).match(/../gu) ?? [],
+        (pairHex) => Number.parseInt(pairHex, 16),
+      );
+      const signature = new Uint8Array(await crypto.subtle.sign("Ed25519", pair.privateKey, bytes));
+      const text = btoa(String.fromCharCode(...signature)).replaceAll("+", "-").replaceAll("/", "_");
+      return { ...document, signature: { suite: "ed25519", key_id: "test", signature: text.replace(/=+$/u, "") } };
+    }
+    for (const body of [null, 3, "text", ["derivation"]]) {
+      const document = await signed({ kind: "state_derived", prev: null, body });
+      await expect(readPlanningEvent(document, null, raw)).rejects.toThrow("state without a derivation");
+    }
+    const accepted = await signed({ kind: "state_derived", prev: null, body: { derivation: {} } });
+    await expect(readPlanningEvent(accepted, null, raw)).resolves.toBeUndefined();
+  });
 });

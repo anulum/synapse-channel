@@ -248,6 +248,13 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- **The cockpit's approval verifier names Core's refusal reason for a compatibility
+  refusal (`clients/cockpit/src/lib/approvalEnvelope.ts`).** A wrong contract, a malformed
+  `critical` list or an unsupported critical field returned the cockpit's own codes, while
+  Core refuses all three as `invalid_approval_envelope` (or `invalid_policy_generation`).
+  The golden vector `unknown_critical_extension` disagreed. The cockpit now returns Core's
+  reason and keeps the failed check in a new `detail` field.
+
 - **A by-hand raise moves one level, and only a person records it.**
   With the ladder off, a jump of two or more levels is answered
   `not_one_level` before the ratified cap is read. One level above `A2` stays
