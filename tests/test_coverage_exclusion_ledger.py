@@ -163,8 +163,8 @@ SKIP_LEDGER: dict[str, tuple[int, str]] = {
     "tests/test_native_hook_spool.py": (1, "platform-guard"),
     "tests/test_worker_session_waiter_cleanup.py": (1, "platform-guard"),
     # Includes the real Linux executable-format fallback/process-image regression.
-    # launch_record.py line 261 is the other-platform return. Linux takes the
-    # procfs reader and Windows takes the Win32 reader, so neither host reaches it.
+    # The other-platform return of launch_record.py is reached on every host by a
+    # test that replaces the platform name; it needs no guard.
     "tests/test_launch_record.py": (8, "platform-guard"),
     "tests/test_read_owner_only_file_bytes.py": (3, "platform-guard"),
     # The Windows opener is one CreateFileW; its six cases run on Windows.

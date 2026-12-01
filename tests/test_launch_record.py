@@ -221,6 +221,61 @@ def test_a_process_that_has_gone_is_recorded_as_unavailable() -> None:
     assert gone.unavailable != ""
 
 
+def test_a_platform_without_a_start_reader_says_so(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Outside Linux and Windows the record names the platform instead of an identity."""
+    monkeypatch.setattr(sys, "platform", "freebsd14")
+    other = process_identity(os.getpid())
+    monkeypatch.undo()
+
+    assert (other.pid, other.boot, other.started, other.image) == (os.getpid(), "", "", None)
+    assert other.unavailable == "no start identity is read on freebsd14"
+
+
+def _unreadable(pid: int, step: str, monkeypatch: pytest.MonkeyPatch) -> str:
+    """Make this platform's reader fail at ``step``; return the reason the record must give.
+
+    On Windows one kernel32 query fails, as a denied or lost handle does. On
+    Linux the process's ``stat`` file is unreadable (``state``), or the boot
+    id the start is counted from is missing, as in some sandboxes (``start``).
+    Another platform has no reader, so nothing is made to fail.
+    """
+    if WINDOWS:
+        call, reason = {
+            "state": ("GetExitCodeProcess", "the process state cannot be read"),
+            "start": ("GetProcessTimes", "the start time cannot be read"),
+        }[step]
+        monkeypatch.setattr(f"synapse_channel.launch_record._kernel32.{call}", lambda *args: 0)
+        return reason
+    if LINUX:
+        real_read = Path.read_text
+        failing = Path(
+            f"/proc/{pid}/stat" if step == "state" else "/proc/sys/kernel/random/boot_id"
+        )
+        error = PermissionError if step == "state" else FileNotFoundError
+
+        def read(self: Path, *args: Any, **kwargs: Any) -> str:
+            if self == failing:
+                raise error(13 if step == "state" else 2, "refused", str(self))
+            return real_read(self, *args, **kwargs)
+
+        monkeypatch.setattr(Path, "read_text", read)
+        return f"cannot be read: {error.__name__}"
+    return f"no start identity is read on {sys.platform}"
+
+
+@pytest.mark.parametrize("step", ["state", "start"])
+def test_a_live_process_whose_identity_cannot_be_read_gets_none(
+    sleeper: subprocess.Popen[bytes], monkeypatch: pytest.MonkeyPatch, step: str
+) -> None:
+    """A running process whose state or start cannot be read is recorded, never guessed."""
+    reason = _unreadable(sleeper.pid, step, monkeypatch)
+    unread = process_identity(sleeper.pid)
+    monkeypatch.undo()
+
+    assert (unread.pid, unread.started, unread.image) == (sleeper.pid, "", None)
+    assert unread.unavailable == reason
+
+
 @pytest.mark.skipif(not WINDOWS, reason="OpenProcess refuses a pid that is not open")
 def test_a_process_windows_cannot_open_has_no_identity() -> None:
     """A pid the system will not open is recorded, not given a start identity."""
