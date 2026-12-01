@@ -29,6 +29,10 @@ source.
 | Causal conflict handling | Partial | Content-bound, same-task parent edges suppress proven ancestors; unresolved heads remain payload-free conflicts without automatic resolution. |
 | Evidence completeness | Partial | Defined journal, receipt, AEF, quarantine and scoped execution observations exist; external business effects and universal evidence remain unproven. |
 
+The evidence completeness row maps the [append-only event kind rule]
+(coordination-spec.md#inv-rr-5-durable-event-kinds-are-append-only) to the journal definitions
+and the regression test for recorded event kind names and serialized values.
+
 ## Trusted core and dependency direction
 
 The guarantees above depend on a small trusted core, `synapse_channel.core`: it

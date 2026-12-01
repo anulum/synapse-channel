@@ -50,6 +50,7 @@ def _scratch_root(root: Path, registry: dict[str, Any]) -> None:
 
 
 def test_live_registry_is_valid_and_generated_json_is_current(registry: dict[str, Any]) -> None:
+    """Check the shipped registry and its journal compatibility evidence."""
     rows = conformance.validate_registry(registry)
     conformance.check_registry(registry)
     rendered = json.loads(conformance.render_registry(registry))
@@ -62,6 +63,11 @@ def test_live_registry_is_valid_and_generated_json_is_current(registry: dict[str
         "partial": 4,
         "total": 6,
     }
+
+    evidence = next(row for row in rendered["boundaries"] if row["id"] == "evidence-completeness")
+    assert "INV-RR-5" in evidence["spec_invariants"]
+    assert "src/synapse_channel/core/journal.py" in evidence["sources"]
+    assert "tests/test_event_kind_append_only.py" in evidence["tests"]
 
 
 def test_enforcement_fails_closed_while_any_boundary_is_partial(registry: dict[str, Any]) -> None:

@@ -219,7 +219,7 @@
         "replay",
         "taxonomy-drift"
       ],
-      "guarantee": "Durable journal and receipt surfaces expose bounded evidence for defined coordination, denial, escalation, identity-reclaim, and delivery outcomes without treating transport acknowledgement as model action.",
+      "guarantee": "Durable journal and receipt surfaces expose bounded evidence for defined coordination, denial, escalation, identity-reclaim, and delivery outcomes without treating transport acknowledgement as model action. The release guard checks that recorded event kind names and serialized values remain stable.",
       "id": "evidence-completeness",
       "limitations": [
         "Not every command or external side effect emits a universal receipt.",
@@ -244,7 +244,8 @@
         "INV-DG-1",
         "INV-DG-3",
         "INV-DG-4",
-        "INV-MH-5"
+        "INV-MH-5",
+        "INV-RR-5"
       ],
       "status": "partial",
       "tests": [
@@ -253,6 +254,7 @@
         "tests/test_cli_event_query.py",
         "tests/test_dashboard_store_feeds_activity.py",
         "tests/test_delivery_receipts.py",
+        "tests/test_event_kind_append_only.py",
         "tests/test_multihub_watch.py",
         "tests/test_universal_receipts.py",
         "tests/test_execution_outcomes_native.py",
