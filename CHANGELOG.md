@@ -38,6 +38,18 @@ opens it. Where an existing setup must act, its entry below says so.
 
 ### Security
 
+- **Development tooling moves off cross-spawn 7.0.6 (GHSA-ghv9-86vm-4v8m, critical: command injection on
+  Windows when a batch file is spawned).** The advisory, published 2026-12-01, flags cross-spawn from 7.0.0
+  below 7.1.0. Two locks carried 7.0.6: `clients/interop-mcp-ts`, through the MCP SDK, which accepts the
+  fixed release, and `integrations/pi`, nested under the Pi 0.87.1 shrinkwrap, which pins 7.0.6 exactly.
+  - The interop client's lock moves to 7.1.2.
+  - Pi's shrinkwrap ignores overrides, so its outer lock records 7.1.2 by hand, beside the brace-expansion,
+    minimatch and Undici pins. `tools/sync_pi_dependency_pins.py` gains a digest-verified cross-spawn 7.1.2
+    contract.
+  - The `pi` executable runs Pi's own bundle, which may embed its own copy. No lock or pin changes that
+    compiled code, as `docs/pi.md` says.
+  - Neither package ships in the Python wheel.
+
 - **Remote A2A webhooks require HTTPS by default, and `/live.ndjson` stops promptly on server shutdown (`safe_webhook_transport.py`, `a2a_push.py`, `dashboard_http_live.py`, `dashboard.py`, `dashboard_start.py`).**
   - `build_safe_opener` and `WebhookDeliveryClient` now refuse remote public `http://` targets fail-closed with `INSECURE_WEBHOOK_ERROR` (`"webhook targets must use https"`) inside `_PinnedHTTPConnection.connect` immediately after `resolve_pinned_endpoints` and before any socket is opened, preventing cleartext transmission of bearer credentials or task payloads while keeping loopback/rebinding denials on `LOCAL_TARGET_ERROR` and preserving explicit opt-in via `allow_insecure_http=True` or `allow_local_targets=True`.
   - `LiveStreamBindings` gains an optional `wait_next` shutdown waiter wired by `DashboardServer` to a server stop event signaled in `close()`, so open `/live.ndjson` streams exit promptly on server shutdown instead of blocking up to the 2-second poll cadence.

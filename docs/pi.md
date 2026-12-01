@@ -29,17 +29,19 @@ python ../../tools/sync_pi_dependency_pins.py
 ```
 
 Pi 0.87.1 ships an upstream shrinkwrap that can reinstall brace-expansion 5.0.9,
-minimatch 10.2.6 and Undici 8.10.2 despite newer outer-lock entries. The
-verification command checks the three reviewed registry archives against the
-outer lock's SHA-512 digests, then installs the exact files of brace-expansion
-5.0.12, minimatch 11.0.3 (GHSA-g3hv-75wg-m249) and Undici 8.12.3. minimatch
+cross-spawn 7.0.6, minimatch 10.2.6 and Undici 8.10.2 despite newer outer-lock
+entries. The verification command checks the four reviewed registry archives
+against the outer lock's SHA-512 digests, then installs the exact files of
+brace-expansion 5.0.12, cross-spawn 7.1.2 (GHSA-ghv9-86vm-4v8m, command
+injection on Windows when a batch file is spawned), minimatch 11.0.3
+(GHSA-g3hv-75wg-m249) and Undici 8.12.3. minimatch
 11 needs `@isaacs/nonrecursive-glob-match`, which the shrinkwrap does not
 list; `npm ci` installs it from its own outer-lock entry and digest. It
 preserves the admitted Pi version and unrelated dependencies. The pins
 replace the installed module tree, which Pi's library entry and its external
 imports load. The `pi` executable runs Pi's own bundle, and that bundle
-embeds copies of minimatch and brace-expansion; no lock or pin changes code
-compiled into it. Only an upstream Pi release removes those embedded copies.
+embeds copies of minimatch and brace-expansion, and may embed cross-spawn; no
+lock or pin changes code compiled into it. Only an upstream Pi release removes those embedded copies.
 CI runs this verification after each Pi installation; run it after a fresh
 `npm ci` and before
 starting Pi, with Pi and other installers stopped. A refusal exits nonzero, so
@@ -49,11 +51,11 @@ name is available; a concurrent entry that prevents rollback leaves the original
 in `.synapse-pin-*/original` for recovery and preserves the concurrent entry.
 
 Each compressed archive is limited to 2 MiB and 1,024 members. Unpacked files
-are limited to 2 MiB for brace-expansion and minimatch and 4 MiB for Undici.
+are limited to 2 MiB for brace-expansion, cross-spawn and minimatch and 4 MiB for Undici.
 The latter's actual reviewed package exceeds 2 MiB. Links, escaping paths,
 duplicate files and wrong package identities are refused before installing
-that dependency. Use `--dependency brace-expansion`, `--dependency minimatch`
-or `--dependency undici` to select one contract; `--archive PATH` requires an
+that dependency. Use `--dependency brace-expansion`, `--dependency cross-spawn`,
+`--dependency minimatch` or `--dependency undici` to select one contract; `--archive PATH` requires an
 explicit dependency and verifies the same digest.
 
 Without an explicit claim binding, pi runs with **no tools**. This is useful for

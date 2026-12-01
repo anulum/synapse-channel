@@ -26,8 +26,18 @@ import pytest
 
 SCRIPT = Path(__file__).resolve().parent.parent / "tools/sync_pi_dependency_pins.py"
 RELATIVE = "node_modules/@earendil-works/pi-coding-agent/node_modules/"
-VERSIONS = {"brace-expansion": "5.0.12", "minimatch": "11.0.3", "undici": "8.12.3"}
-SHRINKWRAPPED = {"brace-expansion": "5.0.9", "minimatch": "10.2.6", "undici": "8.10.2"}
+VERSIONS = {
+    "brace-expansion": "5.0.12",
+    "cross-spawn": "7.1.2",
+    "minimatch": "11.0.3",
+    "undici": "8.12.3",
+}
+SHRINKWRAPPED = {
+    "brace-expansion": "5.0.9",
+    "cross-spawn": "7.0.6",
+    "minimatch": "10.2.6",
+    "undici": "8.10.2",
+}
 
 
 def _fixture(
