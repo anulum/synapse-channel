@@ -537,15 +537,24 @@ def check_baseline(ledger: Ledger, baseline: Ledger) -> list[Violation]:
 
 
 def _git(root: Path, *arguments: str) -> subprocess.CompletedProcess[str]:
+    """Run one read-only ``git`` command, decoding its UTF-8 output on every platform."""
     try:
-        return subprocess.run(
+        done = subprocess.run(
             ["git", "-C", str(root), *arguments],
             capture_output=True,
             text=True,
+            encoding="utf-8",
             check=False,
         )
     except OSError as error:
         raise LedgerError(f"baseline_unavailable: cannot run git: {error}") from error
+    except UnicodeDecodeError:
+        # POSIX decodes in this thread and raises; Windows decodes in a reader thread
+        # and leaves the output ``None``. Both are the same refusal.
+        raise LedgerError(f"baseline_unavailable: git {arguments[0]} output is not UTF-8") from None
+    if done.stdout is None or done.stderr is None:
+        raise LedgerError(f"baseline_unavailable: git {arguments[0]} output is not UTF-8")
+    return done
 
 
 def _git_output(root: Path, *arguments: str) -> str:

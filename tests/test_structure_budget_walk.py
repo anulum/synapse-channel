@@ -16,13 +16,16 @@ non-tip commit, the four per-commit cases, and every refused anchor.
 
 from __future__ import annotations
 
+import importlib
 import os
 import shutil
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
+from tools.check_structure_budget import LedgerError
 from tools.structure_budget_walk import DEFAULT_MAX_COMMITS, walk_range
 
 REPO = Path(__file__).resolve().parents[1]
@@ -337,3 +340,72 @@ def test_a_walked_commit_with_a_missing_object_cannot_be_judged(repo: Repo) -> N
     code, out = repo.walk(before)
     assert code == 2
     assert "structure budget cannot be judged: baseline_unavailable" in out
+
+
+_GIT_HELPERS = ["tools.structure_budget_walk", "tools.check_structure_budget"]
+
+
+@pytest.mark.parametrize("module_name", _GIT_HELPERS)
+def test_git_output_is_decoded_as_utf8_on_every_platform(tmp_path: Path, module_name: str) -> None:
+    """A commit subject whose UTF-8 bytes the Windows code page cannot decode reads back exactly.
+
+    "Ő" is ``C5 90`` in UTF-8, and cp1252 has no character for ``0x90``. Decoded
+    with the locale's code page, the hosted Windows runner lost the whole output.
+    """
+    module = importlib.import_module(module_name)
+    root = tmp_path / "repo"
+    root.mkdir()
+    for argv in (
+        ["init", "-q"],
+        ["config", "user.email", "walk@example.test"],
+        ["config", "user.name", "Walk Test"],
+        ["commit", "-q", "--allow-empty", "-m", "Ő subject"],
+    ):
+        subprocess.run(["git", "-C", str(root), *argv], check=True, capture_output=True)
+    done = module._git(root, "log", "-1", "--format=%s")
+    output = done[1] if isinstance(done, tuple) else done.stdout.strip()
+    assert output == "Ő subject"
+
+
+@pytest.mark.parametrize("module_name", _GIT_HELPERS)
+def test_undecodable_git_output_is_a_named_refusal(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, module_name: str
+) -> None:
+    """A decode that still fails is a named refusal, never an AttributeError."""
+    module = importlib.import_module(module_name)
+    seen: dict[str, Any] = {}
+
+    def lost_output(argv: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
+        seen.update(kwargs)
+        return subprocess.CompletedProcess(argv, 0, stdout=None, stderr=None)
+
+    monkeypatch.setattr(module.subprocess, "run", lost_output)
+    with pytest.raises(LedgerError, match="git rev-parse output is not UTF-8"):
+        module._git(tmp_path, "rev-parse", "HEAD")
+    assert seen["encoding"] == "utf-8"
+    assert seen["text"] is True
+
+
+@pytest.mark.parametrize("module_name", _GIT_HELPERS)
+def test_a_git_output_that_is_not_utf8_is_the_same_refusal(
+    tmp_path: Path, module_name: str
+) -> None:
+    """A committed file holding a raw 0xFF byte, read back through git, is refused by name.
+
+    Git re-encodes a commit message, but ``git show`` prints a blob's bytes as they
+    are, so this output is invalid UTF-8 on every platform.
+    """
+    module = importlib.import_module(module_name)
+    root = tmp_path / "repo"
+    root.mkdir()
+    (root / "raw.bin").write_bytes(b"budget \xff\n")
+    for argv in (
+        ["init", "-q"],
+        ["config", "user.email", "walk@example.test"],
+        ["config", "user.name", "Walk Test"],
+        ["add", "raw.bin"],
+        ["commit", "-q", "-m", "raw bytes"],
+    ):
+        subprocess.run(["git", "-C", str(root), *argv], check=True, capture_output=True)
+    with pytest.raises(LedgerError, match="git show output is not UTF-8"):
+        module._git(root, "show", "HEAD:raw.bin")
