@@ -33,10 +33,10 @@ from synapse_channel import federation_api
 # adopted in the fleet retirement units, 142 with the public event view a follower
 # applies before it fingerprints a peer's events, 144 with its version and the
 # withheld-stub test, 147 with the release-receipt body-signature,
-# content-digest and log-binding verifiers, and 150 with the row-MAC key-ring
-# exports); changing the count is a reviewed edit here, in the inventory guard
-# and on the API stability page.
-_SURFACE_SIZE = 150
+# content-digest and log-binding verifiers, 150 with the row-MAC key-ring
+# exports, and 151 with the released public view versions); changing the count is a
+# reviewed edit here, in the inventory guard and on the API stability page.
+_SURFACE_SIZE = 151
 
 
 def test_the_surface_is_sorted_unique_and_of_the_promised_size() -> None:

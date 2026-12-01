@@ -243,6 +243,7 @@ _FLEET_IMPORTS: dict[str, dict[str, str]] = {
     },
     "synapse_channel.core.multihub_public_view": {
         "PUBLIC_VIEW_VERSION": "value",
+        "PUBLIC_VIEW_VERSIONS": "value",
         "is_withheld": "callable",
         "public_event_view": "callable",
     },
@@ -360,7 +361,7 @@ _FLEET_IMPORTS: dict[str, dict[str, str]] = {
     },
 }
 
-_FLEET_SYMBOLS = 150
+_FLEET_SYMBOLS = 151
 _FLEET_MODULES = 47
 
 

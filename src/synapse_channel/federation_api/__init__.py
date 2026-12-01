@@ -125,6 +125,7 @@ if TYPE_CHECKING:
     from synapse_channel.federation_api._peers import (
         PING_INTERVAL,
         PUBLIC_VIEW_VERSION,
+        PUBLIC_VIEW_VERSIONS,
         STORE_VERSION,
         ClockSkew,
         EventFetcher,
@@ -235,6 +236,7 @@ _CAPABILITY_OF: dict[str, str] = {
     "ObservedState": "_peers",
     "PING_INTERVAL": "_peers",
     "PUBLIC_VIEW_VERSION": "_peers",
+    "PUBLIC_VIEW_VERSIONS": "_peers",
     "STORE_VERSION": "_peers",
     "StoredEvent": "_peers",
     "authorise_multihub_peer": "_peers",
@@ -449,6 +451,7 @@ __all__ = [
     "OwnerRevocation",
     "PING_INTERVAL",
     "PUBLIC_VIEW_VERSION",
+    "PUBLIC_VIEW_VERSIONS",
     "PeerRegistrationSigner",
     "PortableUserKey",
     "ProtocolNegotiation",

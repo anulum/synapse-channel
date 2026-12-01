@@ -20,12 +20,28 @@ execution evidence when carrying a release claim forward.
 
 ### Added
 
+- **Every released public multi-hub view stays available, frozen, by version.** `public_event_view(event, *,
+  version=...)` applies any of `PUBLIC_VIEW_VERSIONS` (`public-v2`, `public-v3`), and an unknown version raises
+  `ValueError`. Both names are exported from `synapse_channel.federation_api`, whose surface is now 151.
+  `tests/fixtures/released_public_views.json` records each released table, so a released view is never edited again.
+  `is_withheld` recognises the stub of every released view.
+
 - **The durable event kinds are append-only, and a test guards it** (INV-RR-5 in `docs/coordination-spec.md`).
   `tests/test_event_kind_append_only.py` fails when a recorded `EventKind` is removed, renamed or given another value,
   and when a new kind is not appended to the record (`tests/fixtures/released_event_kinds.json`, complete at 0.99.70).
   The `EventKind` docstring states the rule: a kind that is no longer written is deprecated by keeping it.
 
 ### Changed
+
+- **The public multi-hub view is now `public-v3`: `delivery_receipt_immediate` also serves `dead_lettered`**, so a
+  mirror's fleet health can count dead letters again (`docs/multi-hub-sync.md`, with a table of every served field).
+  - The flag adds one bit to an undelivered receipt: that the message was directed. The target, the recipients and
+    the reason stay in the owner's journal.
+  - Withheld kinds now arrive as `{"_withheld": "public-v3"}`.
+  - **Upgrade note.** A follower that predates `public-v3` applies its own view, so it reads a `public-v3` owner
+    exactly as it read a `public-v2` owner, without the new field. Upgrading followers before owners does not cover a
+    view that grows, though: a follower that keeps rows durably must compare a row it reads again under the view it
+    stored that row under, which `public_event_view(event, version=...)` provides.
 
 - **The host-lure regression test names no reviewed repository.** `tests/test_vendor_host_inspection.py` now builds its
   lure-shaped hosts from synthetic owner/repository names. It exercises the same refusals and kills the same mutants of the

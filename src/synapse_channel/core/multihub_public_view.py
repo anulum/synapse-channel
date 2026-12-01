@@ -35,11 +35,20 @@ before it fingerprints or folds them
 so a raw event from an older owner and the served event from a newer owner give the same
 fingerprint, and an upgrade raises no false equivocation. A new kind is withheld until it is
 listed here with its consumer and its fields, in a reviewed change.
+
+Every released version stays available, frozen, through ``public_event_view(event,
+version=...)`` (:data:`PUBLIC_VIEW_VERSIONS`), because a view that grows is not covered by
+upgrading followers first: a follower that stored a row under an older view must compare a
+row it reads again under that same older view. Version ``public-v3`` adds one field,
+``dead_lettered`` on ``delivery_receipt_immediate``, for the dead-letter count of fleet health.
+An older follower applies its own view to a ``public-v3`` row and gets exactly the row it
+would have read before: the new field is dropped, and every withheld kind is re-stubbed.
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping
+from types import MappingProxyType
 from typing import Any
 
 from synapse_channel.core.journal import EventKind
@@ -49,13 +58,17 @@ from synapse_channel.core.replay import SNAPSHOT_KINDS
 __all__ = [
     "PUBLIC_CLAIM_FIELDS",
     "PUBLIC_VIEW_VERSION",
+    "PUBLIC_VIEW_VERSIONS",
     "SERVED_KINDS",
     "is_withheld",
     "public_event_view",
 ]
 
-PUBLIC_VIEW_VERSION = "public-v2"
-"""The version of the view, recorded in every withheld event's stub."""
+PUBLIC_VIEW_VERSIONS: tuple[str, ...] = ("public-v2", "public-v3")
+"""Every released view, oldest first. A released view is never changed again."""
+
+PUBLIC_VIEW_VERSION = PUBLIC_VIEW_VERSIONS[-1]
+"""The current version of the view, recorded in every withheld event's stub."""
 
 _WITHHELD_FIELD = "_withheld"
 
@@ -82,7 +95,7 @@ PUBLIC_CLAIM_FIELDS: frozenset[str] = frozenset(
 
 _RECEIPT_FIELDS = frozenset({"delivered", "message_seq"})
 
-_FIELD_LISTS: Mapping[str, frozenset[str]] = {
+_V2_FIELD_LISTS: Mapping[str, frozenset[str]] = {
     **dict.fromkeys(SNAPSHOT_KINDS, PUBLIC_CLAIM_FIELDS),
     # The follower fold and Fleet's incident timeline read a release as a claim snapshot
     # plus how it was released.
@@ -120,6 +133,22 @@ _FIELD_LISTS: Mapping[str, frozenset[str]] = {
     EventKind.DELIVERY_RECEIPT_EXPIRED: _RECEIPT_FIELDS,
     EventKind.DELIVERY_RECEIPT_REQUESTED: _RECEIPT_FIELDS,
 }
+"""The field lists of view ``public-v2`` (Core 0.99.66 to 0.99.70), frozen."""
+
+_V3_FIELD_LISTS: Mapping[str, frozenset[str]] = {
+    **_V2_FIELD_LISTS,
+    # Fleet's health view counts a mirrored dead letter. The flag adds one bit to an
+    # undelivered receipt, that the message was directed; its target stays private.
+    EventKind.DELIVERY_RECEIPT_IMMEDIATE: _RECEIPT_FIELDS | {"dead_lettered"},
+}
+"""The field lists of view ``public-v3``."""
+
+_FIELD_LISTS_BY_VERSION: Mapping[str, Mapping[str, frozenset[str]]] = MappingProxyType(
+    {
+        "public-v2": MappingProxyType(dict(_V2_FIELD_LISTS)),
+        "public-v3": MappingProxyType(dict(_V3_FIELD_LISTS)),
+    }
+)
 
 _OPERATION_KINDS: frozenset[str] = frozenset(
     {
@@ -138,13 +167,15 @@ _OPERATION_PRIVATE_FIELDS = frozenset({"request_key"})
 
 _WHOLE_KINDS: frozenset[str] = frozenset({EventKind.LEDGER_TASK})
 
-SERVED_KINDS: frozenset[str] = frozenset(_FIELD_LISTS) | _OPERATION_KINDS | _WHOLE_KINDS
+SERVED_KINDS: frozenset[str] = (
+    frozenset(_FIELD_LISTS_BY_VERSION[PUBLIC_VIEW_VERSION]) | _OPERATION_KINDS | _WHOLE_KINDS
+)
 """The kinds a follower receives with a payload; every other kind is withheld."""
 
 
-def _withheld_payload() -> dict[str, Any]:
-    """Return a fresh copy of the constant stub of a withheld event."""
-    return {_WITHHELD_FIELD: PUBLIC_VIEW_VERSION}
+def _withheld_payload(version: str = PUBLIC_VIEW_VERSION) -> dict[str, Any]:
+    """Return a fresh copy of the constant stub of a withheld event under ``version``."""
+    return {_WITHHELD_FIELD: version}
 
 
 def is_withheld(event: StoredEvent) -> bool:
@@ -158,29 +189,43 @@ def is_withheld(event: StoredEvent) -> bool:
     Returns
     -------
     bool
-        ``True`` when the payload is exactly the withheld stub of this view version.
+        ``True`` when the payload is exactly the withheld stub of a released view version,
+        so a stub a follower stored under an older view stays recognisable.
     """
-    return event.payload == _withheld_payload()
+    return any(event.payload == _withheld_payload(version) for version in PUBLIC_VIEW_VERSIONS)
 
 
-def public_event_view(event: StoredEvent) -> StoredEvent:
+def public_event_view(event: StoredEvent, *, version: str = PUBLIC_VIEW_VERSION) -> StoredEvent:
     """Return ``event`` as a multi-hub follower may see it.
 
     Parameters
     ----------
     event : StoredEvent
         One event read from a hub's journal, raw or already viewed.
+    version : str, optional
+        The released view to apply, one of :data:`PUBLIC_VIEW_VERSIONS`; the current one
+        by default. A follower that stored a row under an older view compares a row it
+        reads again under that view.
 
     Returns
     -------
     StoredEvent
         The event with only its kind's listed fields, without ``request_key`` for an
-        operation record, unchanged for ``ledger_task``, or as the withheld stub for a kind
-        no follower consumes. The same object when nothing changes.
+        operation record, unchanged for ``ledger_task``, or as the withheld stub of
+        ``version`` for a kind no follower consumes. The same object when nothing changes.
+
+    Raises
+    ------
+    ValueError
+        If ``version`` is not a released view.
     """
+    field_lists = _FIELD_LISTS_BY_VERSION.get(version)
+    if field_lists is None:
+        known = ", ".join(PUBLIC_VIEW_VERSIONS)
+        raise ValueError(f"unknown public view version {version!r}; known: {known}")
     if event.kind in _WHOLE_KINDS:
         return event
-    fields = _FIELD_LISTS.get(event.kind)
+    fields = field_lists.get(event.kind)
     if fields is not None:
         payload = {key: value for key, value in event.payload.items() if key in fields}
     elif event.kind in _OPERATION_KINDS:
@@ -190,7 +235,7 @@ def public_event_view(event: StoredEvent) -> StoredEvent:
             if key not in _OPERATION_PRIVATE_FIELDS
         }
     else:
-        payload = _withheld_payload()
+        payload = _withheld_payload(version)
     if payload == event.payload:
         return event
     return StoredEvent(seq=event.seq, ts=event.ts, kind=event.kind, payload=payload)

@@ -563,13 +563,39 @@ conflicting identities fail closed instead of merging, and only namespace-owners
 changes need an explicit, operator-confirmed step.
 
 A peer serves its log through the public view (`core/multihub_public_view.py`, version
-`public-v2`), and a follower applies the same view to everything it fetches. The view
+`public-v3`), and a follower applies the same view to everything it fetches. The view
 denies by default, by kind. A kind with a named follower consumer is served with only the
 fields its consumers read, the operation records lose their request keys, and
 `ledger_task` is served unchanged. Every other kind keeps its sequence, time and kind, and
-arrives as the stub `{"_withheld": "public-v2"}`, so the log stays contiguous while
+arrives as the stub `{"_withheld": "public-v3"}`, so the log stays contiguous while
 principals, session identifiers and token identifiers stay in the owner's own journal. A
 new kind is withheld until it is listed with its consumer.
+
+| Kind | Fields served | View |
+|---|---|---|
+| `claim`, `task_update`, `checkpoint`, `handoff` | the public claim snapshot (`TaskClaim.as_dict`) | public-v2 |
+| `release` | the public claim snapshot and `via` | public-v2 |
+| `ledger_progress` | `author`, `kind`, `posted_at`, `task_id`, `text` | public-v2 |
+| `entitlement_advert` | `advert`, `advertiser`, `advertiser_key_id`, `hub_id` | public-v2 |
+| `multihub_partition` | `contesting_hubs`, `local_hub_id`, `namespace`, `outcome`, `owner_hub_id`, `transition` | public-v2 |
+| `multihub_heal` | `local_hub_id`, `namespace`, `observation_refreshed`, `outcome`, `owner_hub_id`, `previous_contesting_hubs` | public-v2 |
+| `delivery_receipt_immediate` | `delivered`, `message_seq`, and `dead_lettered` | public-v2; `dead_lettered` from public-v3 |
+| `delivery_receipt_deferred`, `delivery_receipt_expired`, `delivery_receipt_requested` | `delivered`, `message_seq` | public-v2 |
+| the operation records (`operation_declared` and the seven others a follower reads) | every field except `request_key` | public-v2 |
+| `ledger_task` | every field | public-v2 |
+| every other kind | none: the stub `{"_withheld": "<view>"}` | public-v2 |
+
+`dead_lettered` is the one field `public-v3` adds, for the dead-letter count of a
+mirror's fleet health. It adds one bit to an undelivered receipt: that the message was
+directed. The receipt's target, recipients and reason stay in the owner's journal.
+
+Every released view stays available, frozen, by version: `public_event_view(event,
+version=...)` for each of `PUBLIC_VIEW_VERSIONS`. Upgrading followers before owners
+covers a view that withholds more; it does not cover a view that grows. A follower that
+predates `public-v3` applies its own view and reads a `public-v3` owner exactly as it read a
+`public-v2` owner, without the new field. A follower that keeps rows durably, and stored a
+row under `public-v2`, must compare a row it reads again under `public-v2`, because the
+`public-v3` row carries the new field.
 
 ## Local-first guarantee
 

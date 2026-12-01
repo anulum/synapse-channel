@@ -160,7 +160,7 @@ _CENSUS: dict[str, frozenset[str]] = {
             "previous_contesting_hubs",
         }
     ),
-    EventKind.DELIVERY_RECEIPT_IMMEDIATE: frozenset({"delivered", "message_seq"}),
+    EventKind.DELIVERY_RECEIPT_IMMEDIATE: frozenset({"dead_lettered", "delivered", "message_seq"}),
     EventKind.DELIVERY_RECEIPT_DEFERRED: frozenset({"delivered", "message_seq"}),
     EventKind.DELIVERY_RECEIPT_EXPIRED: frozenset({"delivered", "message_seq"}),
     EventKind.DELIVERY_RECEIPT_REQUESTED: frozenset({"delivered", "message_seq"}),
@@ -232,7 +232,7 @@ def test_a_kind_no_follower_reads_is_withheld_as_the_stub() -> None:
     view = public_event_view(relay)
     assert (view.seq, view.ts, view.kind) == (9, 9.25, EventKind.OPERATOR_RELAY)
     assert view.payload == {"_withheld": PUBLIC_VIEW_VERSION}
-    assert PUBLIC_VIEW_VERSION == "public-v2"
+    assert PUBLIC_VIEW_VERSION == "public-v3"
     assert is_withheld(view)
     assert not is_withheld(relay)
     assert public_event_view(view) is view

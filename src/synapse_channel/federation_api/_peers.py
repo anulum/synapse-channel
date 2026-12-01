@@ -49,6 +49,7 @@ from synapse_channel.core.multihub_merge import (
 )
 from synapse_channel.core.multihub_public_view import (
     PUBLIC_VIEW_VERSION,
+    PUBLIC_VIEW_VERSIONS,
     is_withheld,
     public_event_view,
 )
@@ -74,6 +75,7 @@ __all__ = [
     "ObservedState",
     "PING_INTERVAL",
     "PUBLIC_VIEW_VERSION",
+    "PUBLIC_VIEW_VERSIONS",
     "STORE_VERSION",
     "StoredEvent",
     "authorise_multihub_peer",

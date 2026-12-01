@@ -1,0 +1,308 @@
+{
+  "schema_version": "synapse-public-views.v1",
+  "views": {
+    "public-v2": {
+      "served_fields": {
+        "checkpoint": [
+          "checkpoint",
+          "claimed_at",
+          "data_ref",
+          "epoch",
+          "git",
+          "lease_expires_at",
+          "note",
+          "owner",
+          "ownership_epoch",
+          "path_identity",
+          "paths",
+          "status",
+          "task_id",
+          "version",
+          "worktree"
+        ],
+        "claim": [
+          "checkpoint",
+          "claimed_at",
+          "data_ref",
+          "epoch",
+          "git",
+          "lease_expires_at",
+          "note",
+          "owner",
+          "ownership_epoch",
+          "path_identity",
+          "paths",
+          "status",
+          "task_id",
+          "version",
+          "worktree"
+        ],
+        "delivery_receipt_deferred": [
+          "delivered",
+          "message_seq"
+        ],
+        "delivery_receipt_expired": [
+          "delivered",
+          "message_seq"
+        ],
+        "delivery_receipt_immediate": [
+          "delivered",
+          "message_seq"
+        ],
+        "delivery_receipt_requested": [
+          "delivered",
+          "message_seq"
+        ],
+        "entitlement_advert": [
+          "advert",
+          "advertiser",
+          "advertiser_key_id",
+          "hub_id"
+        ],
+        "handoff": [
+          "checkpoint",
+          "claimed_at",
+          "data_ref",
+          "epoch",
+          "git",
+          "lease_expires_at",
+          "note",
+          "owner",
+          "ownership_epoch",
+          "path_identity",
+          "paths",
+          "status",
+          "task_id",
+          "version",
+          "worktree"
+        ],
+        "ledger_progress": [
+          "author",
+          "kind",
+          "posted_at",
+          "task_id",
+          "text"
+        ],
+        "multihub_heal": [
+          "local_hub_id",
+          "namespace",
+          "observation_refreshed",
+          "outcome",
+          "owner_hub_id",
+          "previous_contesting_hubs"
+        ],
+        "multihub_partition": [
+          "contesting_hubs",
+          "local_hub_id",
+          "namespace",
+          "outcome",
+          "owner_hub_id",
+          "transition"
+        ],
+        "release": [
+          "checkpoint",
+          "claimed_at",
+          "data_ref",
+          "epoch",
+          "git",
+          "lease_expires_at",
+          "note",
+          "owner",
+          "ownership_epoch",
+          "path_identity",
+          "paths",
+          "status",
+          "task_id",
+          "version",
+          "via",
+          "worktree"
+        ],
+        "task_update": [
+          "checkpoint",
+          "claimed_at",
+          "data_ref",
+          "epoch",
+          "git",
+          "lease_expires_at",
+          "note",
+          "owner",
+          "ownership_epoch",
+          "path_identity",
+          "paths",
+          "status",
+          "task_id",
+          "version",
+          "worktree"
+        ]
+      },
+      "operation_kinds": [
+        "operation_attempt_answered",
+        "operation_declared",
+        "operation_outcome",
+        "operation_resumed",
+        "operation_sealed",
+        "operation_stop_readback",
+        "operation_stopped",
+        "operation_verified"
+      ],
+      "operation_private_fields": [
+        "request_key"
+      ],
+      "whole_kinds": [
+        "ledger_task"
+      ]
+    },
+    "public-v3": {
+      "served_fields": {
+        "checkpoint": [
+          "checkpoint",
+          "claimed_at",
+          "data_ref",
+          "epoch",
+          "git",
+          "lease_expires_at",
+          "note",
+          "owner",
+          "ownership_epoch",
+          "path_identity",
+          "paths",
+          "status",
+          "task_id",
+          "version",
+          "worktree"
+        ],
+        "claim": [
+          "checkpoint",
+          "claimed_at",
+          "data_ref",
+          "epoch",
+          "git",
+          "lease_expires_at",
+          "note",
+          "owner",
+          "ownership_epoch",
+          "path_identity",
+          "paths",
+          "status",
+          "task_id",
+          "version",
+          "worktree"
+        ],
+        "delivery_receipt_deferred": [
+          "delivered",
+          "message_seq"
+        ],
+        "delivery_receipt_expired": [
+          "delivered",
+          "message_seq"
+        ],
+        "delivery_receipt_immediate": [
+          "dead_lettered",
+          "delivered",
+          "message_seq"
+        ],
+        "delivery_receipt_requested": [
+          "delivered",
+          "message_seq"
+        ],
+        "entitlement_advert": [
+          "advert",
+          "advertiser",
+          "advertiser_key_id",
+          "hub_id"
+        ],
+        "handoff": [
+          "checkpoint",
+          "claimed_at",
+          "data_ref",
+          "epoch",
+          "git",
+          "lease_expires_at",
+          "note",
+          "owner",
+          "ownership_epoch",
+          "path_identity",
+          "paths",
+          "status",
+          "task_id",
+          "version",
+          "worktree"
+        ],
+        "ledger_progress": [
+          "author",
+          "kind",
+          "posted_at",
+          "task_id",
+          "text"
+        ],
+        "multihub_heal": [
+          "local_hub_id",
+          "namespace",
+          "observation_refreshed",
+          "outcome",
+          "owner_hub_id",
+          "previous_contesting_hubs"
+        ],
+        "multihub_partition": [
+          "contesting_hubs",
+          "local_hub_id",
+          "namespace",
+          "outcome",
+          "owner_hub_id",
+          "transition"
+        ],
+        "release": [
+          "checkpoint",
+          "claimed_at",
+          "data_ref",
+          "epoch",
+          "git",
+          "lease_expires_at",
+          "note",
+          "owner",
+          "ownership_epoch",
+          "path_identity",
+          "paths",
+          "status",
+          "task_id",
+          "version",
+          "via",
+          "worktree"
+        ],
+        "task_update": [
+          "checkpoint",
+          "claimed_at",
+          "data_ref",
+          "epoch",
+          "git",
+          "lease_expires_at",
+          "note",
+          "owner",
+          "ownership_epoch",
+          "path_identity",
+          "paths",
+          "status",
+          "task_id",
+          "version",
+          "worktree"
+        ]
+      },
+      "operation_kinds": [
+        "operation_attempt_answered",
+        "operation_declared",
+        "operation_outcome",
+        "operation_resumed",
+        "operation_sealed",
+        "operation_stop_readback",
+        "operation_stopped",
+        "operation_verified"
+      ],
+      "operation_private_fields": [
+        "request_key"
+      ],
+      "whole_kinds": [
+        "ledger_task"
+      ]
+    }
+  }
+}
