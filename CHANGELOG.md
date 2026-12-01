@@ -18,6 +18,13 @@ execution evidence when carrying a release claim forward.
 
 ## [Unreleased]
 
+### Added
+
+- **The durable event kinds are append-only, and a test guards it** (INV-RR-5 in `docs/coordination-spec.md`).
+  `tests/test_event_kind_append_only.py` fails when a recorded `EventKind` is removed, renamed or given another value,
+  and when a new kind is not appended to the record (`tests/fixtures/released_event_kinds.json`, complete at 0.99.70).
+  The `EventKind` docstring states the rule: a kind that is no longer written is deprecated by keeping it.
+
 ### Changed
 
 - **The vendor discovery baseline is replaced from the authenticated workflow scan of 2026-12-01

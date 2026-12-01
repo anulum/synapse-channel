@@ -74,7 +74,12 @@ from synapse_channel.core.token_audit import (
 
 
 class EventKind:
-    """Durable event kind tags written to the log."""
+    """Durable event kind tags written to the log.
+
+    The kinds are append-only (INV-RR-5): a released kind is never removed or renamed
+    and its value never changes, because older journals still name it. A kind that is
+    no longer written is deprecated by keeping it.
+    """
 
     CLAIM = "claim"
     CLAIM_DENIAL = "claim_denial"

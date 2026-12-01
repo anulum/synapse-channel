@@ -954,6 +954,19 @@ through `core/operator_relay_approval.py:RelayApprovalLedger.restore_audit`;
 **Pinned by.** `tests/test_operator_relay_approval.py`,
 `tests/test_hub_state_seed.py`, `tests/test_hub_operator_relay.py`.
 
+### INV-RR-5 — durable event kinds are append-only
+
+**Normative.** A released `EventKind` value MUST NOT be removed, renamed or given
+another value. Every journal an older release wrote still names it, and a
+multi-hub follower relies on an older hub sending only kinds every newer Core
+still knows. A kind that is no longer written MUST be deprecated by keeping it.
+A new kind is appended.
+
+**Implementation.** `core/journal.py:EventKind`; the recorded kinds are in
+`tests/fixtures/released_event_kinds.json`, complete at 0.99.70.
+
+**Pinned by.** `tests/test_event_kind_append_only.py`.
+
 ## 6. Crash, reconnect, and partition semantics
 
 ### INV-CR-1 — a retried mutation applies once
