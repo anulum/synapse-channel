@@ -483,6 +483,7 @@ jobs:
           tests/test_secure_read_bounds.py
           tests/test_shared_host_regression.py
           tests/test_structure_budget.py
+          tests/test_structure_budget_walk.py
           tests/test_token_audit.py
           tests/test_token_sessions.py
           tests/test_token_set.py
