@@ -69,7 +69,11 @@ synapse participant ask pi "Reply with one sentence" \
 ```
 
 Configure the chosen pi model and its credentials using pi's own documented
-configuration. Synapse does not supply or infer a provider account. A completed
+configuration. Synapse does not supply or infer a provider account. When a
+`PiParticipant` is configured with a pinned `model`, a turn request carrying a
+different `model` is refused fail-closed, and any `model` starting with `-` or
+containing control characters is rejected before spawning `pi`; bus-mediated
+`TurnResponder` also strips `model` from inbound remote turn requests. A completed
 `participant.turn_result` carries the provider's reported input/output tokens,
 cost, stop reason and an exact UUID resume token. Use `--pi-resume-session UUID`
 for a later CLI turn. Sessions live under the owner's XDG state directory by

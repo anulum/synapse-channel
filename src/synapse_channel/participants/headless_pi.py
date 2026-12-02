@@ -25,6 +25,7 @@ from synapse_channel.participants.envelope import (
     error_turn_result,
     stamp_model,
 )
+from synapse_channel.participants.headless_kernel import validate_cli_flag_value
 from synapse_channel.participants.participant import ParticipantChannel, ParticipantHealth
 from synapse_channel.participants.pi_process import PiRpcProcess
 from synapse_channel.participants.pi_rpc import PI_RPC_VERSION, PiRpcError
@@ -151,6 +152,26 @@ class PiParticipant:
         )
         return ParticipantHealth(self._identity, self.channel, ready, detail)
 
+    def _select_turn_model(self, request: TurnRequest) -> str | TurnResult:
+        """Resolve and validate the model for one turn, refusing pinned-model overrides."""
+        if self._model and request.model and request.model != self._model:
+            return error_turn_result(
+                participant=self._identity,
+                channel=self.channel,
+                request=request,
+                reason="pi model override is not permitted when a model is pinned",
+            )
+        model = self._model or request.model
+        if not model:
+            return error_turn_result(
+                participant=self._identity,
+                channel=self.channel,
+                request=request,
+                reason="pi model must be explicit",
+            )
+        validate_cli_flag_value(model, field="model", allow_spaces=True)
+        return model
+
     async def take_turn(self, request: TurnRequest) -> TurnResult:
         """Run one turn; a response receipt is never treated as completion."""
         health = self.health()
@@ -169,15 +190,11 @@ class PiParticipant:
                 request=request,
                 reason="pi binary disappeared after version check",
             )
-        model = request.model or self._model
-        if not model:
-            return error_turn_result(
-                participant=self._identity,
-                channel=self.channel,
-                request=request,
-                reason="pi model must be explicit",
-            )
         try:
+            selected = self._select_turn_model(request)
+            if not isinstance(selected, str):
+                return selected
+            model = selected
             session_id = (
                 _session_id(request.resume_session) if request.resume_session else str(uuid.uuid4())
             )

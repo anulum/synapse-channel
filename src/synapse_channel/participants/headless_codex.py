@@ -43,6 +43,7 @@ from synapse_channel.participants.envelope import TurnRequest, TurnResult
 from synapse_channel.participants.headless_kernel import (
     CommandRunner,
     HeadlessExecutionKernel,
+    validate_cli_flag_value,
 )
 from synapse_channel.participants.participant import ParticipantChannel, ParticipantHealth
 
@@ -115,12 +116,17 @@ def build_codex_argv(
         The argv, always requesting JSONL output with ``--json`` and skipping the git-repo
         check so a participant can run outside a repository.
     """
+    validate_cli_flag_value(model, field="model", allow_spaces=True)
+    validate_cli_flag_value(resume_session, field="resume_session")
+    validate_cli_flag_value(sandbox, field="sandbox")
     if resume_session:
         argv = [binary, "exec", "resume", "--json", "--skip-git-repo-check"]
         if model:
             argv += ["--model", model]
         if not persist_session:
             argv.append("--ephemeral")
+        if prompt.startswith("-"):
+            argv.append("--")
         argv += [resume_session, prompt]
         return argv
 
@@ -129,6 +135,8 @@ def build_codex_argv(
         argv += ["--model", model]
     if not persist_session:
         argv.append("--ephemeral")
+    if prompt.startswith("-"):
+        argv.append("--")
     argv.append(prompt)
     return argv
 
@@ -210,17 +218,16 @@ class CodexParticipant:
         TurnResult
             The parsed outcome, or an error result when the provider could not be run.
         """
-        argv = build_codex_argv(
-            prompt=compose_codex_prompt(request.context, request.prompt),
-            binary=self._kernel.binary,
-            model=self._kernel.model,
-            resume_session=request.resume_session,
-            sandbox=self._sandbox,
-            persist_session=self._persist_session,
-        )
-        return self._kernel.run_turn(
+        return self._kernel.run_built_turn(
             request=request,
-            argv=argv,
+            build_argv=lambda: build_codex_argv(
+                prompt=compose_codex_prompt(request.context, request.prompt),
+                binary=self._kernel.binary,
+                model=self._kernel.model,
+                resume_session=request.resume_session,
+                sandbox=self._sandbox,
+                persist_session=self._persist_session,
+            ),
             parser=lambda completed: parse_codex_stream((completed.stdout or "").splitlines()),
             empty_stdin=True,
         )

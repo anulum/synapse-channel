@@ -46,6 +46,7 @@ from synapse_channel.participants.envelope import TurnRequest, TurnResult
 from synapse_channel.participants.headless_kernel import (
     CommandRunner,
     HeadlessExecutionKernel,
+    validate_cli_flag_value,
 )
 from synapse_channel.participants.ollama_output import parse_ollama_output
 from synapse_channel.participants.participant import ParticipantChannel, ParticipantHealth
@@ -107,9 +108,12 @@ def build_ollama_argv(
     list[str]
         The argv for ``ollama run <model> [--hidethinking] <prompt>``.
     """
+    validate_cli_flag_value(model, field="model")
     argv = [binary, "run", model]
     if hide_thinking:
         argv.append("--hidethinking")
+    if prompt.startswith("-"):
+        argv.append("--")
     argv.append(prompt)
     return argv
 
@@ -191,15 +195,14 @@ class OllamaParticipant:
         TurnResult
             The parsed outcome, or an error result when the provider could not be run.
         """
-        argv = build_ollama_argv(
-            prompt=compose_ollama_prompt(request.context, request.prompt),
-            model=self._kernel.model,
-            binary=self._kernel.binary,
-            hide_thinking=self._hide_thinking,
-        )
-        return self._kernel.run_turn(
+        return self._kernel.run_built_turn(
             request=request,
-            argv=argv,
+            build_argv=lambda: build_ollama_argv(
+                prompt=compose_ollama_prompt(request.context, request.prompt),
+                model=self._kernel.model,
+                binary=self._kernel.binary,
+                hide_thinking=self._hide_thinking,
+            ),
             parser=lambda completed: parse_ollama_output(completed.stdout or ""),
             empty_stdin=True,
         )

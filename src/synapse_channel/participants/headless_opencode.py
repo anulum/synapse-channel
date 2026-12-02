@@ -24,6 +24,10 @@ from synapse_channel.participants.envelope import (
     error_turn_result,
     stamp_model,
 )
+from synapse_channel.participants.headless_kernel import (
+    CliOptionRefused,
+    validate_cli_flag_value,
+)
 from synapse_channel.participants.opencode_auth import load_password_file, validate_endpoint
 from synapse_channel.participants.opencode_stream import (
     OPENCODE_SCHEMA_VERIFIED,
@@ -74,6 +78,9 @@ def build_opencode_argv(
     thinking: bool = False,
 ) -> list[str]:
     """Build one safe OpenCode JSONL invocation; never enable ``--auto``."""
+    validate_cli_flag_value(model, field="model", allow_spaces=True)
+    validate_cli_flag_value(resume_session, field="resume_session")
+    validate_cli_flag_value(attach, field="attach")
     argv = [binary, "run", "--format", "json", "--dir", str(directory)]
     if model:
         argv.extend(["--model", model])
@@ -83,6 +90,8 @@ def build_opencode_argv(
         argv.extend(["--attach", attach])
     if thinking:
         argv.append("--thinking")
+    if prompt.startswith("-"):
+        argv.append("--")
     argv.append(prompt)
     return argv
 
@@ -170,6 +179,26 @@ class OpenCodeParticipant:
         environment["OPENCODE_SERVER_PASSWORD"] = load_password_file(self._password_file)
         return environment
 
+    def _build_turn_argv(self, request: TurnRequest) -> list[str] | TurnResult:
+        """Build validated OpenCode argv or return a refused error result."""
+        try:
+            return build_opencode_argv(
+                prompt=compose_opencode_prompt(request.context, request.prompt),
+                directory=self._directory,
+                binary=self._binary,
+                model=self._model,
+                resume_session=request.resume_session,
+                attach=self._attach,
+                thinking=self._thinking,
+            )
+        except CliOptionRefused as exc:
+            return error_turn_result(
+                participant=self._identity,
+                channel=self.channel,
+                request=request,
+                reason=str(exc),
+            )
+
     def run_turn(self, request: TurnRequest) -> TurnResult:
         """Run one exact-version JSONL turn and normalize its typed result."""
         try:
@@ -191,15 +220,10 @@ class OpenCodeParticipant:
                     f"{OPENCODE_SCHEMA_VERSION}"
                 ),
             )
-        argv = build_opencode_argv(
-            prompt=compose_opencode_prompt(request.context, request.prompt),
-            directory=self._directory,
-            binary=self._binary,
-            model=self._model,
-            resume_session=request.resume_session,
-            attach=self._attach,
-            thinking=self._thinking,
-        )
+        built = self._build_turn_argv(request)
+        if not isinstance(built, list):
+            return built
+        argv = built
         try:
             completed = self._runner(
                 argv,

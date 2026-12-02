@@ -51,6 +51,7 @@ from synapse_channel.participants.headless_kernel import (
     DEFAULT_COMMAND_RUNNER,
     CommandRunner,
     HeadlessExecutionKernel,
+    validate_cli_flag_value,
 )
 from synapse_channel.participants.participant import ParticipantChannel, ParticipantHealth
 
@@ -99,7 +100,11 @@ def build_agy_argv(
     list[str]
         The argv, requesting ``stream-json`` output and the supplied mode.
     """
-    argv = [binary, "--print", prompt, "--output-format", "stream-json", "--mode", mode]
+    validate_cli_flag_value(model, field="model", allow_spaces=True)
+    validate_cli_flag_value(mode, field="mode")
+    validate_cli_flag_value(conversation, field="conversation", allow_leading_dash=True)
+    prompt_args = [f"--print={prompt}"] if prompt.startswith("-") else ["--print", prompt]
+    argv = [binary, *prompt_args, "--output-format", "stream-json", "--mode", mode]
     if model:
         argv += ["--model", model]
     if conversation:
@@ -185,16 +190,15 @@ class AgyParticipant:
             The parsed outcome, or an error result when the provider could not be run
             or produced no answer.
         """
-        argv = build_agy_argv(
-            prompt=compose_gemini_prompt(request.context, request.prompt),
-            binary=self._kernel.binary,
-            model=self._kernel.model,
-            conversation=request.resume_session,
-            mode=self._mode,
-        )
-        return self._kernel.run_turn(
+        return self._kernel.run_built_turn(
             request=request,
-            argv=argv,
+            build_argv=lambda: build_agy_argv(
+                prompt=compose_gemini_prompt(request.context, request.prompt),
+                binary=self._kernel.binary,
+                model=self._kernel.model,
+                conversation=request.resume_session,
+                mode=self._mode,
+            ),
             parser=lambda completed: parse_agy_stream((completed.stdout or "").splitlines()),
             empty_stdin=True,
         )

@@ -45,6 +45,7 @@ from synapse_channel.participants.envelope import TurnRequest, TurnResult
 from synapse_channel.participants.headless_kernel import (
     CommandRunner,
     HeadlessExecutionKernel,
+    validate_cli_flag_value,
 )
 from synapse_channel.participants.kimi_stream import parse_kimi_stream
 from synapse_channel.participants.participant import ParticipantChannel, ParticipantHealth
@@ -109,6 +110,8 @@ def build_kimi_argv(
     list[str]
         The argv, always requesting JSONL output with ``--print --output-format stream-json``.
     """
+    validate_cli_flag_value(model, field="model", allow_spaces=True)
+    validate_cli_flag_value(resume_session, field="resume_session")
     argv = [binary, "--print", "--output-format", "stream-json"]
     if plan_mode:
         argv.append("--plan")
@@ -116,7 +119,10 @@ def build_kimi_argv(
         argv += ["--model", model]
     if resume_session:
         argv += ["-r", resume_session]
-    argv += ["-p", prompt]
+    if prompt.startswith("-"):
+        argv.append(f"-p{prompt}")
+    else:
+        argv += ["-p", prompt]
     return argv
 
 
@@ -194,16 +200,15 @@ class KimiParticipant:
         TurnResult
             The parsed outcome, or an error result when the provider could not be run.
         """
-        argv = build_kimi_argv(
-            prompt=compose_kimi_prompt(request.context, request.prompt),
-            binary=self._kernel.binary,
-            model=self._kernel.model,
-            resume_session=request.resume_session,
-            plan_mode=self._plan_mode,
-        )
-        return self._kernel.run_turn(
+        return self._kernel.run_built_turn(
             request=request,
-            argv=argv,
+            build_argv=lambda: build_kimi_argv(
+                prompt=compose_kimi_prompt(request.context, request.prompt),
+                binary=self._kernel.binary,
+                model=self._kernel.model,
+                resume_session=request.resume_session,
+                plan_mode=self._plan_mode,
+            ),
             parser=lambda completed: parse_kimi_stream(
                 (completed.stdout or "").splitlines(),
                 stderr=completed.stderr or "",

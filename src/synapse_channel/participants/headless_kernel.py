@@ -48,6 +48,29 @@ CompletedParser = Callable[[subprocess.CompletedProcess[str]], StreamOutcome]
 """Provider-owned adapter from a completed process to one stream outcome."""
 
 
+class CliOptionRefused(ValueError):
+    """A headless CLI option value was refused before subprocess launch."""
+
+
+def validate_cli_flag_value(
+    value: str,
+    *,
+    field: str,
+    allow_spaces: bool = False,
+    allow_leading_dash: bool = False,
+) -> str:
+    """Reject flag-like or control-bearing CLI option values before subprocess launch."""
+    if not value:
+        return ""
+    if not allow_leading_dash and value.startswith("-"):
+        raise CliOptionRefused(f"{field} must not start with '-'")
+    for ch in value:
+        if ord(ch) < 32 or ord(ch) == 127 or (not allow_spaces and ch.isspace()):
+            msg = f"{field} must not contain control or disallowed whitespace characters"
+            raise CliOptionRefused(msg)
+    return value
+
+
 @dataclass(frozen=True)
 class HeadlessExecutionKernel:
     """Provider-neutral process boundary for one headless participant."""
@@ -132,6 +155,26 @@ class HeadlessExecutionKernel:
             request=request,
             outcome=outcome,
         )
+
+    def run_built_turn(
+        self,
+        request: TurnRequest,
+        *,
+        build_argv: Callable[[], Sequence[str]],
+        parser: CompletedParser,
+        empty_stdin: bool,
+    ) -> TurnResult:
+        """Build argv and run one turn, returning an error result on refused CLI options."""
+        try:
+            argv = build_argv()
+        except CliOptionRefused as exc:
+            return error_turn_result(
+                participant=self.identity,
+                channel=self.channel,
+                request=request,
+                reason=str(exc),
+            )
+        return self.run_turn(request=request, argv=argv, parser=parser, empty_stdin=empty_stdin)
 
     async def take_turn(
         self,

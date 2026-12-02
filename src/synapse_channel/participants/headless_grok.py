@@ -46,6 +46,7 @@ from synapse_channel.participants.grok_stream import parse_grok_stream
 from synapse_channel.participants.headless_kernel import (
     CommandRunner,
     HeadlessExecutionKernel,
+    validate_cli_flag_value,
 )
 from synapse_channel.participants.participant import ParticipantChannel, ParticipantHealth
 
@@ -97,10 +98,13 @@ def build_grok_argv(
     list[str]
         The argv, requesting ``streaming-json`` output and the supplied permission mode.
     """
+    validate_cli_flag_value(model, field="model", allow_spaces=True)
+    validate_cli_flag_value(resume_session, field="resume_session")
+    validate_cli_flag_value(permission_mode, field="permission_mode")
+    prompt_args = [f"--single={prompt}"] if prompt.startswith("-") else ["--single", prompt]
     argv = [
         binary,
-        "--single",
-        prompt,
+        *prompt_args,
         "--output-format",
         "streaming-json",
         "--permission-mode",
@@ -109,7 +113,10 @@ def build_grok_argv(
     if model:
         argv += ["--model", model]
     if rules:
-        argv += ["--rules", rules]
+        if rules.startswith("-"):
+            argv.append(f"--rules={rules}")
+        else:
+            argv += ["--rules", rules]
     if resume_session:
         argv += ["--resume", resume_session]
     return argv
@@ -198,17 +205,16 @@ class GrokParticipant:
         TurnResult
             The parsed outcome, or an error result when the provider could not be run.
         """
-        argv = build_grok_argv(
-            prompt=request.prompt,
-            binary=self._kernel.binary,
-            model=self._kernel.model,
-            rules=request.context,
-            resume_session=request.resume_session,
-            permission_mode=self._permission_mode,
-        )
-        return self._kernel.run_turn(
+        return self._kernel.run_built_turn(
             request=request,
-            argv=argv,
+            build_argv=lambda: build_grok_argv(
+                prompt=request.prompt,
+                binary=self._kernel.binary,
+                model=self._kernel.model,
+                rules=request.context,
+                resume_session=request.resume_session,
+                permission_mode=self._permission_mode,
+            ),
             parser=lambda completed: parse_grok_stream((completed.stdout or "").splitlines()),
             empty_stdin=True,
         )

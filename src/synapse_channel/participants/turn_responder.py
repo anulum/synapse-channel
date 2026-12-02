@@ -35,7 +35,7 @@ import math
 import time
 from collections import deque
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any
 
 from synapse_channel.cli_messaging_types import AgentFactory
@@ -202,7 +202,9 @@ class TurnResponder:
             return
         if not self._frame_may_take_turn(msg, sender):
             return
-        result = await self._inner.take_turn(request)
+        # Never let an untrusted remote bus frame steer the local participant's model.
+        sanitised = replace(request, model="") if request.model else request
+        result = await self._inner.take_turn(sanitised)
         # Re-stamp so the envelope records the peer that answered on the bus, not the inner
         # driver, while preserving the answer, rationale, session token, cost, and topic id.
         stamped = result.copy()

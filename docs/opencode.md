@@ -251,7 +251,10 @@ OpenCode's ordinary permission policy still applies after an allowed verdict.
 
 Do not use `opencode run --auto` to compensate for a guard refusal. `--auto`
 changes OpenCode's permission behaviour and is intentionally absent from the
-Synapse participant driver.
+Synapse participant driver. `build_opencode_argv` also refuses flag-like or
+control-bearing `model`, `resume_session`, and `attach` values fail-closed and
+inserts `--` before dash-prefixed prompts so untrusted input cannot inject
+`--auto` or other CLI flags.
 
 The native hook is not an operating-system sandbox. Shell commands, custom
 tools, MCP tools, external programs, and future write-capable OpenCode tools

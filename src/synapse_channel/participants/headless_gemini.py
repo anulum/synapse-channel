@@ -50,6 +50,7 @@ from synapse_channel.participants.gemini_stream import parse_gemini_stream
 from synapse_channel.participants.headless_kernel import (
     CommandRunner,
     HeadlessExecutionKernel,
+    validate_cli_flag_value,
 )
 from synapse_channel.participants.participant import ParticipantChannel, ParticipantHealth
 
@@ -123,10 +124,13 @@ def build_gemini_argv(
     list[str]
         The argv, requesting ``stream-json`` output and the supplied approval mode.
     """
+    validate_cli_flag_value(model, field="model", allow_spaces=True)
+    validate_cli_flag_value(resume_session, field="resume_session")
+    validate_cli_flag_value(approval_mode, field="approval_mode")
+    prompt_args = [f"--prompt={prompt}"] if prompt.startswith("-") else ["--prompt", prompt]
     argv = [
         binary,
-        "--prompt",
-        prompt,
+        *prompt_args,
         "--output-format",
         "stream-json",
         "--approval-mode",
@@ -223,16 +227,15 @@ class GeminiParticipant:
         TurnResult
             The parsed outcome, or an error result when the provider could not be run.
         """
-        argv = build_gemini_argv(
-            prompt=compose_gemini_prompt(request.context, request.prompt),
-            binary=self._kernel.binary,
-            model=self._kernel.model,
-            resume_session=request.resume_session,
-            approval_mode=self._approval_mode,
-        )
-        return self._kernel.run_turn(
+        return self._kernel.run_built_turn(
             request=request,
-            argv=argv,
+            build_argv=lambda: build_gemini_argv(
+                prompt=compose_gemini_prompt(request.context, request.prompt),
+                binary=self._kernel.binary,
+                model=self._kernel.model,
+                resume_session=request.resume_session,
+                approval_mode=self._approval_mode,
+            ),
             parser=lambda completed: parse_gemini_stream((completed.stdout or "").splitlines()),
             empty_stdin=True,
         )

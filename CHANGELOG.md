@@ -81,6 +81,13 @@ execution evidence when carrying a release claim forward.
   - A non-UTF-8 binary wire frame now maps to `MultiHubFetchError`, and `decode_stored_event` refuses empty `kind`, lone UTF-16 surrogates in `kind` or payload keys/strings, and non-finite floats as `MultiHubWireError`; `MultiHubFollower.poll` maps `validate_content_bound_batch` `ValueError` rejections to `MultiHubIntegrityError`.
   - Each malformed poll fails closed with the peer's cursor unadvanced and the last successful observation preserved, while `MultiHubWatch` keeps polling and quarantines a peer only when equivocation is proven.
 
+### Security
+
+- **Headless participants reject CLI option injection and prevent untrusted remote model overrides (`participants/headless_*.py`, `participants/turn_responder.py`, `docs/pi.md`, `docs/opencode.md`).**
+  - Added `CliOptionRefused`, `validate_cli_flag_value`, and `HeadlessExecutionKernel.run_built_turn` to reject leading `-`, control characters, and disallowed whitespace in CLI option values (`model`, `resume_session`, `attach`, and mode/sandbox flags) across all headless drivers, catching only `CliOptionRefused` so unrelated internal `ValueError` messages never leak to remote callers and returning a typed error `TurnResult` without spawning a subprocess.
+  - Positional prompt drivers (`headless_codex`, `headless_opencode`, `headless_ollama`) now insert `--` before dash-prefixed prompts; flag-bound prompt drivers (`headless_claude`, `headless_agy`, `headless_gemini`, `headless_grok`, `headless_kimi`) bind dash-prefixed prompts with `--` or `=` / attached short-option syntax, and `headless_claude` (`--append-system-prompt`) and `headless_grok` (`--rules`) bind dash-prefixed bus context with `=` so neither prompts nor context can be parsed as CLI flags.
+  - `PiParticipant` now refuses remote `request.model` overrides when a model is pinned and validates `model` before launching `pi`; `TurnResponder` strips `request.model` from untrusted remote bus frames before calling its inner participant.
+
 ### Changed
 
 - **The public multi-hub view is now `public-v3`: `delivery_receipt_immediate` also serves `dead_lettered`**, so a

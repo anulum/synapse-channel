@@ -36,6 +36,7 @@ from synapse_channel.participants.envelope import TurnRequest, TurnResult
 from synapse_channel.participants.headless_kernel import (
     CommandRunner,
     HeadlessExecutionKernel,
+    validate_cli_flag_value,
 )
 from synapse_channel.participants.participant import ParticipantChannel, ParticipantHealth
 from synapse_channel.participants.stream_json import parse_claude_stream
@@ -84,10 +85,13 @@ def build_claude_argv(
         an older CLI that cannot enforce those flags fails instead of running a
         weaker headless turn.
     """
+    validate_cli_flag_value(model, field="model", allow_spaces=True)
+    validate_cli_flag_value(resume_session, field="resume_session")
+    dash_prompt = prompt.startswith("-")
     argv = [
         binary,
         "-p",
-        prompt,
+        *([] if dash_prompt else [prompt]),
         "--output-format",
         "stream-json",
         "--verbose",
@@ -105,11 +109,16 @@ def build_claude_argv(
     if model:
         argv += ["--model", model]
     if append_system_prompt:
-        argv += ["--append-system-prompt", append_system_prompt]
+        if append_system_prompt.startswith("-"):
+            argv.append(f"--append-system-prompt={append_system_prompt}")
+        else:
+            argv += ["--append-system-prompt", append_system_prompt]
     if resume_session:
         argv += ["--resume", resume_session]
     elif not persist_session:
         argv += ["--no-session-persistence"]
+    if dash_prompt:
+        argv += ["--", prompt]
     return argv
 
 
@@ -191,17 +200,16 @@ class HeadlessClaudeParticipant:
         TurnResult
             The parsed outcome, or an error result when the provider could not be run.
         """
-        argv = build_claude_argv(
-            prompt=request.prompt,
-            binary=self._kernel.binary,
-            model=self._kernel.model,
-            append_system_prompt=request.context,
-            resume_session=request.resume_session,
-            persist_session=self._persist_session,
-        )
-        return self._kernel.run_turn(
+        return self._kernel.run_built_turn(
             request=request,
-            argv=argv,
+            build_argv=lambda: build_claude_argv(
+                prompt=request.prompt,
+                binary=self._kernel.binary,
+                model=self._kernel.model,
+                append_system_prompt=request.context,
+                resume_session=request.resume_session,
+                persist_session=self._persist_session,
+            ),
             parser=lambda completed: parse_claude_stream((completed.stdout or "").splitlines()),
             empty_stdin=False,
         )
