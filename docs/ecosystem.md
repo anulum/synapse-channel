@@ -32,11 +32,28 @@ The group answers three questions:
 SYNAPSE CHANNEL is the coordination layer: the bus the agents meet on. This
 page is the canonical map of the group.
 
-_Last reviewed: 2026-11-28. Status describes each project's documented
+_Last reviewed: 2026-12-02 (previous full review 2026-11-28). Status describes each project's documented
 delivery boundary. It is not a qualification of every feature, platform or
 deployment. What each project has delivered since the previous review
 (2026-11-06), and what its roadmap plans, is in
 [capabilities by project](#capabilities-by-project)._
+
+## What the group is becoming
+
+The group is building a **change-integrity plane around agent work**, not a new
+agent platform. People keep three things: the mission, the right to see the
+evidence, and a stop. One named operation passes eight steps, from the rules
+that apply to a durable record, and every step can stop. Each area keeps its own
+projects and releases. Underneath sit one identifier spine across the projects,
+an executor that holds the access while the agent submits only an intent, and
+evidence that any third party can verify offline without trusting a vendor.
+
+![What the group is becoming: people hold the mission, the evidence and the stop; one named operation passes eight steps of the change-integrity plane; coordination, assurance, continuity and supporting tools keep their projects; one identifier spine, an executor that holds the access, and evidence verifiable offline sit underneath. Target state: architecture documented, not built as one product.](assets/agentic_target_state.png)
+
+This is the target state. It is documented architecture, not a built product;
+[how the projects are meant to work together](#how-the-projects-are-meant-to-work-together)
+and the [development roadmap](#development-roadmap) say what exists and in what
+order the rest is admitted.
 
 ## Where to start
 
@@ -84,7 +101,7 @@ declares.
 | SYNAPSE-CHANNEL | Public | 0.99.70 | Beta, before 1.0 | Per capability in the [guarantee register](guarantee-register.md): ten capabilities are wired or implemented; none is yet qualified, because no qualification receipt has been committed. CI runs on Linux, macOS and Windows. |
 | SYNAPSE-CHANNEL-FLEET | Private delivery | 0.12.0 | Alpha | Tested against one exact SYNAPSE CHANNEL version per release; no external qualification. |
 | SYNAPSE-POLICY-CHECK-ACTION | Public | none; used by commit pin | — | It installs one exact, hash-verified SYNAPSE CHANNEL release; its CI audits every lock. |
-| DIRECTOR-AI | Public | 3.21.0 | Beta | Its validation guide states the benchmark scope; external security testing and live deployments are gated. |
+| DIRECTOR-AI | Public | 3.21.0 (4.0.0 in development) | Beta | Its validation guide states the benchmark scope; external security testing and live deployments are gated. |
 | DIRECTOR-CLASS-AI | Private delivery | 0.1.0 (0.2.0 in development) | Alpha | Local functional evidence; no deployment is claimed. |
 | DIRECTOR-AI-CLOUD | Private | none (0.1.0 in source) | — | No production service, billing or rate enforcement is claimed. |
 | RIGOR-FOUNDRY | Public | 1.0.0 | Pre-alpha declared; 1.0 is the compatibility contract | The CLI, stable imports and schemas have a compatibility contract; detection rules stay in probation. |
@@ -308,6 +325,16 @@ only through its delivery agreement.
   vouches only for a healthy hub. A journal written by 0.99.70 moves to store
   format 2, which 0.99.69 refuses.
 
+**Unreleased** (in source; next release):
+
+- **Per-session MCP bridge names.** `synapse mcp --native-client claude`
+  binds the bridge name and role prefixes to the Claude Code session, and
+  `--name-suffix` names a Codex seat's bridge after its forwarded seat identity,
+  so several sessions of one client on a host no longer share one hub name.
+- **Public federation capability modules.** Twelve scoped modules
+  under `synapse_channel.federation_api` expose the names Fleet consumes; the
+  existing facade keeps every export and object.
+
 **Planned** (roadmap, before 1.0):
 
 - A smaller golden path from install to a verified receipt, a frozen 1.0 wire
@@ -407,6 +434,10 @@ implementation starts.
   [programme connections](#programme-connections)).
 - Hardened loopback services: security headers, CSRF checks, policy reload on
   `SIGHUP` and readiness draining before a stop.
+- Pre-effect attempt markers: approval lookup, a durable POSIX-locked attempt
+  marker and approval consumption run as one review, bound to a seven-coordinate
+  execution authority and a live stop fence; a halted, stale, expired or
+  replayed attempt is refused before any effect.
 
 **Planned** (roadmap):
 
@@ -433,6 +464,10 @@ implementation starts.
 - Online backup with an integrity check, readiness that fails closed when the
   control-plane database is unavailable, and tenant headers validated before
   metering.
+- Ecosystem contract consumer boundaries: a principal claim stays unverified
+  metadata unless a configured verifier and per-request possession evidence
+  confirm it, and AEAD v2 and spend-reservation contracts are checked at the
+  input boundaries with bounded reads.
 
 **Planned** (roadmap): qualification under real deployment failures, and the
 final plan limits, pricing, billing integration, recovery and operational
@@ -563,6 +598,8 @@ memory or coordination product cannot provide alone. The group's audits since
 | Independence as a measured control | Each review and approval records how independent it was (principal, model family, host), so a policy can require a minimum. | **Planned** (RIGOR-FOUNDRY roadmap) |
 | A public effect-safety test set | A denied operation leaves no effect, a changed one is refused, a repeat has one effect, and an unknown outcome stays unknown. It runs today against SYNAPSE CHANNEL's own stack; a public release with RIGOR-FOUNDRY is planned. | **Partly built** |
 | Learning from mistakes | Recorded mistakes and accepted results become reviewed cases that later work reads. | **Planned** (programme stage 6) |
+
+![Status of each advantage in the table above: one built, thirteen partly built and two planned. Generated from this table.](assets/agentic_advantage_status.png)
 
 ## How the projects are meant to work together
 
@@ -701,6 +738,8 @@ evidence exists today.
 | Memory recalls only what it may, with its source. | Lineage completeness and calibrated abstention on a realistic benchmark. | **Partial**: REMANENTIA reports both in its evaluation harness. |
 | Autonomy rises only on judged evidence and falls on a trigger. | Ladder tests in which a raise without a judged record, or above the cap, is refused. | **Partial**: built and tested in SYNAPSE CHANNEL and released since 0.99.55; the cap since 0.99.68. No qualification receipt yet. |
 | The system helps, measured against a simple baseline. | A pre-registered pilot with real tasks, a baseline and stop rules, reported whatever the result. | **None** |
+
+![How much settling evidence exists today for each claim above: eleven partial and two with none; none is qualified yet. Generated from this table.](assets/agentic_proof_status.png)
 
 ## Connections outside the group
 
