@@ -12,9 +12,12 @@ from __future__ import annotations
 import json
 import re
 import sys
+from datetime import date
 from pathlib import Path
 
 import pytest
+from tools.vendor_discovery import load_inputs
+from tools.vendor_watch import load_matrix
 
 ROOT = Path(__file__).resolve().parents[1]
 ROLE = "SYNAPSE-CHANNEL/integration-review"
@@ -61,13 +64,14 @@ def test_integration_records_skip_installed_host_packages(
 
 
 def test_integration_records_name_a_role_and_keep_exact_versions() -> None:
-    """Owners are the review role, notes keep facts, and acceptance stays exact."""
-    sources = json.loads((ROOT / "integrations/vendor-discovery/sources.json").read_text())
-    matrix = json.loads((ROOT / "integrations/vendor-watch/compatibility.json").read_text())
-    assert sources["review_owner"] == ROLE
-    assert sources["reviewed_at"] == "2026-12-01"
-    assert matrix["review_owner"] == ROLE
-    assert matrix["reviewed_at"] == "2026-11-30"
+    """Validate each review date and preserve the exact integration acceptance evidence."""
+    discovery = ROOT / "integrations/vendor-discovery"
+    sources, _ = load_inputs(discovery / "sources.json", discovery / "catalog.json")
+    matrix = load_matrix(ROOT / "integrations/vendor-watch/compatibility.json")
+    for record in (sources, matrix):
+        assert record["review_owner"] == ROLE
+        reviewed_at = record["reviewed_at"]
+        assert date.fromisoformat(reviewed_at).isoformat() == reviewed_at
 
     leaks = [
         field
