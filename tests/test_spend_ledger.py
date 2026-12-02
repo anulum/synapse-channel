@@ -141,7 +141,7 @@ def test_owner_window_caller_and_malformed_requests_are_refused(tmp_path: Path) 
     assert ledger.reserve(PEER, _request(upper_bound="0"), now=T0)["reason"] == NOT_ADMITTED
     ledger.configure(_config(owner_hub_id="hub-new", epoch=2, cause="moved"), now=T0)
     assert ledger.reserve(PEER, _request(key="k3"), now=T0)["reason"] == NOT_ADMITTED
-    assert _reasons(ledger) == ["outside_window", "not_owner"]  # the stranger writes nothing
+    assert _reasons(ledger) == ["outside_window"]  # the stranger and the non-owner write nothing
 
 
 def test_expiry_and_a_new_epoch_never_release_exposure(tmp_path: Path) -> None:

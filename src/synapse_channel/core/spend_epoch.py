@@ -217,7 +217,7 @@ def verify_owner_revocation(document: object, keys: Mapping[str, str]) -> OwnerR
         raise SpendEpochError("a trusted revocation key must be base64 text")
     try:
         signature = base64.b64decode(str(document["signature"]), validate=True)
-        verifier = Ed25519PublicKey.from_public_bytes(base64.b64decode(public))
+        verifier = Ed25519PublicKey.from_public_bytes(base64.b64decode(public, validate=True))
         verifier.verify(signature, _canonical(body))
     except (binascii.Error, ValueError, InvalidSignature) as exc:
         raise SpendEpochError("the revocation signature does not verify") from exc
@@ -242,8 +242,10 @@ def usable_grant(
       ``min_remaining_seconds``, a margin that also covers clock skew between this host
       and the owner. A missing or unreadable expiry fails closed;
     - no verified revocation fences its epoch, or any later one, for the same pool;
-    - when ``owner_hub_id`` (the hub that answered) is given, it is the new owner the
-      latest verified revocation of that pool names, if there is one.
+    - the latest revoked epoch of that pool, if any, hands the pool to exactly one new
+      owner. Two verified revocations of that epoch naming different new owners are an
+      equivocation, and no grant of the pool is usable whatever the iteration order;
+    - when ``owner_hub_id`` (the hub that answered) is given, it is that one new owner.
 
     A grant that fails this check may still be settled, and its exposure stays counted
     until the owner records a final settlement or a reconciliation.
@@ -265,10 +267,24 @@ def usable_grant(
     fences = [revocation for revocation in revocations if revocation.pool_id == pool_id]
     if any(epoch <= revocation.revoked_epoch for revocation in fences):
         return False
-    if owner_hub_id is None or not fences:
+    return _handed_to(fences, owner_hub_id)
+
+
+def _handed_to(fences: list[OwnerRevocation], owner_hub_id: str | None) -> bool:
+    """Return whether one pool's latest ``fences`` name one new owner, ``owner_hub_id`` if given.
+
+    With no fence there is nothing to check. Revocations of the latest revoked epoch that
+    name different new owners fail closed, so the answer never depends on their order.
+    """
+    if not fences:
         return True
-    latest = max(fences, key=lambda revocation: revocation.revoked_epoch)
-    return owner_hub_id == latest.new_owner_hub_id
+    latest = max(revocation.revoked_epoch for revocation in fences)
+    owners = {
+        revocation.new_owner_hub_id for revocation in fences if revocation.revoked_epoch == latest
+    }
+    if len(owners) != 1:
+        return False
+    return owner_hub_id is None or owners == {owner_hub_id}
 
 
 def _grant_target(grant: Mapping[str, Any], expected_pool_id: str | None) -> tuple[str, int] | None:

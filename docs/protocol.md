@@ -648,7 +648,8 @@ does not add agent grades to protocol envelopes.
   - It decides in its owner-only ledger, never in the replicated journal.
   - A `reserve` for an unknown pool or a pool that does not grant the caller,
     and a `settle` of a reservation the caller does not hold, are refused
-    without writing anything to that ledger.
+    without writing anything to that ledger. So are both actions sent to a hub
+    that does not own the pool.
 - **Guard evidence:** `guard_denial` admits one content-minimized native
   file-guard refusal; `guard_denial_recorded` acknowledges its durable sequence.
 - **Native message records:** `native_message_record` stores the record of a

@@ -32,7 +32,11 @@ may share the file, and SQLite serializes them.
   row that only the operator reads. A request for an unknown pool, from a caller the
   pool does not grant, or a settlement of a reservation the caller does not hold
   writes nothing: no event, no stored answer and no cached state, so a peer cannot
-  change another pool's chain digest or grow the ledger with invented pools.
+  change another pool's chain digest or grow the ledger with invented pools. A hub that
+  does not own the pool, such as a standby holding a copy before it fails over, writes
+  nothing for a peer's reservation or settlement either: its copy must keep reproducing
+  the checkpoint a signed revocation names, and no refusal may be stored under a key the
+  peer retries once that hub is the owner.
 - **Operator acts.** Configuring a pool and reconciling a reservation are local
   operations on the owner host. They are never exposed over the wire.
 """
@@ -618,6 +622,8 @@ class SpendLedger:
                 # Nothing is written for a pool the caller may not use (an unknown pool
                 # included): its chain digest and the ledger's size stay out of reach.
                 return _refusal("admitted")
+            if state.config.owner_hub_id != self.owner_hub_id:
+                return _refusal("admitted")  # a non-owner's copy stays the checkpointed one
             reason = self._refusal_reason(state, caller, request, now)
             if reason is not None:
                 self._stage_append(
@@ -638,7 +644,6 @@ class SpendLedger:
     ) -> str | None:
         config = cast("PoolConfig", state.config)  # reserve answered an unknown pool already
         checks = (
-            (config.owner_hub_id != self.owner_hub_id, "not_owner"),
             (config.epoch in state.revoked_epochs, "epoch_revoked"),
             (request.unit != config.unit, "unit_mismatch"),
             (request.tax != config.tax, "tax_basis_mismatch"),
@@ -714,7 +719,8 @@ class SpendLedger:
 
         Only the pool's current owner settles, and not in a revoked epoch: a fenced old
         owner refuses, so settlements cannot diverge from the new owner's ledger. A
-        settlement of a reservation that ``caller`` does not hold writes nothing.
+        settlement of a reservation that ``caller`` does not hold writes nothing, and
+        neither does one sent to a hub that does not own the pool.
         """
         _require_aware(now)
         try:
@@ -738,6 +744,8 @@ class SpendLedger:
             reservation = state.reservations.get(reservation_id)
             if reservation is None or reservation.caller != caller:
                 return _refusal("settled")
+            if cast("PoolConfig", state.config).owner_hub_id != self.owner_hub_id:
+                return _refusal("settled")  # a non-owner's copy stays the checkpointed one
             reason = self._settlement_refusal(state, reservation)
             if reason is not None:
                 self._stage_append(
@@ -770,7 +778,6 @@ class SpendLedger:
         """Return why this hub may not settle ``reservation`` now, or ``None``."""
         config = cast("PoolConfig", state.config)  # a grant follows its configuration
         checks = (
-            (config.owner_hub_id != self.owner_hub_id, "not_owner"),
             (config.epoch in state.revoked_epochs, "epoch_revoked"),
             (reservation.closed, "settlement_not_accepted"),
         )
@@ -834,7 +841,7 @@ class SpendLedger:
                     "SELECT response FROM operations WHERE scope = ?", (scope,)
                 ).fetchone()
             post_stamp = capture_storage_stamp(self.path)
-            if post_stamp is not None:
+            if post_stamp is not None and state.config is not None:
                 self._pool_cache[pool_id] = CachedPool(post_stamp, row_count, max_seq, state)
         if row is None:
             return {"found": False}

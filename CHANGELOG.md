@@ -20,6 +20,20 @@ execution evidence when carrying a release claim forward.
 
 ### Security
 
+- **The shared-spend ledger and its grant check close four further gaps that an independent re-review found.**
+  Spend enforcement stays off.
+  - A hub that does not own a pool, such as a standby holding a copy before it fails over, refuses a peer's
+    reservation or settlement without writing anything. Before, the refusal was recorded: the copy no longer
+    matched the checkpoint the signed revocation names, so the fail-over was refused, and the stored refusal
+    answered every retry with the same usage reference or key after the take-over.
+  - `usable_grant` fails closed when two verified revocations of the latest revoked epoch name different new
+    owners. Before, the first in iteration order decided, so peers holding the same revocations in another
+    order could accept different owners.
+  - `SpendLedger.query` keeps no cached state for a pool that is not configured, as `status`, `reserve` and
+    `settle` already did, so invented pool ids no longer grow the owner's memory.
+  - `verify_owner_revocation` decodes a trusted key as strict base64. Before, characters outside the alphabet
+    were dropped and the key still verified.
+
 - **Development tooling moves off minimatch 11.0.3 and ws below 8.23.0 (`clients/vscode`, `integrations/pi`, `tools/sync_pi_dependency_pins.py`, `docs/pi.md`).**
   - Three minimatch advisories (`GHSA-cf2h-pxjq-68xw` high, `GHSA-c859-jr93-m5j4` moderate, `GHSA-hqmv-qgp3-jx75` moderate; all fixed in 11.0.8) and one ws advisory (`GHSA-37g9-w4hg-h9qr` high, unbounded automatic pong responses; fixed in 8.23.0) flagged both `clients/vscode` and `integrations/pi`.
   - `clients/vscode` moves to `minimatch` 11.0.8 (with `@isaacs/nonrecursive-glob-match` 1.1.0) and `ws` 8.23.0 in `package.json` and `package-lock.json`.

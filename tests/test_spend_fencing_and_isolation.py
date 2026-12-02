@@ -254,7 +254,7 @@ def test_a_seal_never_releases_a_reservation_with_recorded_usage(tmp_path: Path)
 
 
 def test_a_fenced_or_replaced_owner_refuses_settlement(tmp_path: Path) -> None:
-    """After a recorded revocation, or once another hub owns the pool, settling is refused."""
+    """A fenced owner refuses and audits; a hub another hub replaced refuses and writes nothing."""
     old = _old_owner(tmp_path)
     grant = old.reserve(PEER, _request(), now=T0)
     rid = str(grant["reservation_id"])
@@ -273,10 +273,92 @@ def test_a_fenced_or_replaced_owner_refuses_settlement(tmp_path: Path) -> None:
     moved = _ledger(tmp_path)
     held = moved.reserve(PEER, _request(), now=T0)
     moved.configure(_config(owner_hub_id="hub-elsewhere", epoch=2, cause="moved"), now=T0)
+    checkpoint = moved.checkpoint("pool-a")
     assert moved.settle(PEER, _settle(str(held["reservation_id"])), now=T0) == refused
-    assert [e["body"]["reason"] for e in moved.audit("pool-a") if e["kind"] == "refusal"] == [
-        "not_owner"
-    ]
+    assert moved.reserve(PEER, _request(key="k-moved"), now=T0)["reason"] == NOT_ADMITTED
+    assert [e for e in moved.audit("pool-a") if e["kind"] == "refusal"] == []
+    assert moved.checkpoint("pool-a") == checkpoint
+
+
+def test_a_standby_copy_writes_nothing_and_settles_once_it_takes_over(tmp_path: Path) -> None:
+    """Early calls to a standby leave its checkpoint intact, so the signed fail-over still applies.
+
+    The refused settlement and reservation store no answer either: after the fail-over the
+    peer's retry under the same usage ref and key is decided, not replayed as a refusal.
+    """
+    old = _old_owner(tmp_path)
+    grant = old.reserve(PEER, _request(), now=T0)
+    checkpoint = old.checkpoint("pool-a")
+    signed = sign_owner_revocation(_body(checkpoint), OPERATOR_KEY, "operator-1")
+    standby = _copy(old, tmp_path)
+    rows = _rows(standby)
+
+    early = _settle(str(grant["reservation_id"]), usage_ref="u-early", amount="4", final=False)
+    refused = {"settled": False, "reason": NOT_ADMITTED}
+    assert standby.settle(PEER, early, now=T0) == refused
+    assert standby.reserve(PEER, _request(key="k-early"), now=T0)["reason"] == NOT_ADMITTED
+    assert standby.checkpoint("pool-a") == checkpoint
+    assert _rows(standby) == rows
+
+    assert standby.fail_over("pool-a", signed, now=T0)["epoch"] == 2
+    settled = standby.settle(PEER, early, now=T0)
+    assert settled["settled"] is True and settled["usage_ref"] == "u-early"
+    retried = standby.reserve(PEER, _request(key="k-early"), now=T0)
+    assert retried["admitted"] is True and retried["epoch"] == 2
+
+
+def test_a_standby_replays_the_old_owners_stored_answers_unchanged(tmp_path: Path) -> None:
+    """A retry the old owner already answered gets that answer from the standby's copy.
+
+    The stored answer replays before the non-owner refusal, so a peer that lost the old
+    owner's reply recovers it from the standby, and the copy still matches the checkpoint.
+    """
+    old = _old_owner(tmp_path)
+    granted = old.reserve(PEER, _request(key="k-held"), now=T0)
+    usage = _settle(str(granted["reservation_id"]), usage_ref="u-held", amount="3", final=False)
+    settled = old.settle(PEER, usage, now=T0)
+    assert granted["admitted"] is True and settled["settled"] is True
+    checkpoint = old.checkpoint("pool-a")
+    standby = _copy(old, tmp_path)
+
+    assert standby.reserve(PEER, _request(key="k-held"), now=T0) == granted
+    assert standby.settle(PEER, usage, now=T0) == settled
+    assert standby.checkpoint("pool-a") == checkpoint
+
+
+def test_a_query_for_an_invented_pool_caches_nothing(tmp_path: Path) -> None:
+    """``query`` reads, finds nothing and keeps no state for a pool that is not configured."""
+    ledger = _ledger(tmp_path)
+    ledger.query(
+        PEER, {"pool_id": "pool-a", "seat": "PROJ/alice", "task": "t", "operation": "o", "key": "k"}
+    )
+    cached = set(ledger._pool_cache)
+    for index in range(5):
+        document = {
+            "pool_id": f"invented-q-{index}",
+            "seat": "PROJ/alice",
+            "task": "t1",
+            "operation": "call-1",
+            "key": "k1",
+        }
+        assert ledger.query("hub-stranger", document) == {"found": False}
+    assert set(ledger._pool_cache) == cached == {"pool-a"}
+
+
+@pytest.mark.parametrize("owner_hub_id", [None, "hub-A", "hub-B"])
+def test_an_equivocating_latest_revocation_makes_no_grant_usable(owner_hub_id: str | None) -> None:
+    """Two verified revocations of the latest epoch naming different owners fail closed.
+
+    The answer does not depend on their order. A later single revocation settles it.
+    """
+    to_a, to_b = _revocation(1, "hub-A"), _revocation(1, "hub-B")
+    for fences in ([to_a, to_b], [to_b, to_a]):
+        assert usable_grant(_grant(), fences, now=T0, owner_hub_id=owner_hub_id) is False
+    settled = _revocation(2, "hub-C")
+    for fences in ([to_a, to_b, settled], [settled, to_b, to_a]):
+        assert usable_grant(_grant(epoch=3), fences, now=T0, owner_hub_id="hub-C") is True
+        assert usable_grant(_grant(epoch=3), fences, now=T0) is True
+        assert usable_grant(_grant(epoch=3), fences, now=T0, owner_hub_id="hub-A") is False
 
 
 @pytest.mark.parametrize("key_id", ["", "bad id", "x" * 200])
@@ -301,3 +383,21 @@ def test_malformed_trusted_keys_fail_as_a_revocation_error(keys: Any, match: str
     signed = sign_owner_revocation(_body(checkpoint), OPERATOR_KEY, "operator-1")
     with pytest.raises(SpendEpochError, match=match):
         verify_owner_revocation(signed, keys)
+
+
+@pytest.mark.parametrize(
+    "public",
+    [
+        "!" + KEYS[0]["public_key"] + "!",
+        KEYS[0]["public_key"][:20] + "\n" + KEYS[0]["public_key"][20:],
+        KEYS[0]["public_key"][:-1] + " =",
+    ],
+    ids=["stray-marks", "embedded-newline", "embedded-space"],
+)
+def test_a_trusted_key_is_strict_base64(public: str) -> None:
+    """A trusted key with characters outside the base64 alphabet never verifies a revocation."""
+    checkpoint = {"epoch": 1, "sequence": 3, "digest": "0" * 64}
+    signed = sign_owner_revocation(_body(checkpoint), OPERATOR_KEY, "operator-1")
+    assert verify_owner_revocation(signed, TRUSTED).key_id == "operator-1"
+    with pytest.raises(SpendEpochError, match="does not verify"):
+        verify_owner_revocation(signed, {"operator-1": public})

@@ -3261,6 +3261,11 @@ reaches a peer.
     grant, and a settlement of a reservation the caller does not hold write
     nothing: no audit row and no stored answer. A peer therefore cannot change
     another pool's chain digest or grow the ledger.
+  - A hub that does not own the pool, such as a standby holding a copy before
+    it fails over, writes nothing for a peer's reservation or settlement
+    either. Its copy keeps reproducing the checkpoint the signed revocation
+    names, and a retry with the same key or usage reference is decided once
+    that hub owns the pool.
   - The current owner settles only in an unrevoked epoch.
 - **Amounts.** Every amount is a decimal string with at most 30 digits, at most
   18 decimals and a magnitude below 10**19. The ledger computes exactly: an
@@ -3310,7 +3315,9 @@ reaches a peer.
   grants. Peers must not start new consumption on a grant of a revoked epoch, on
   one that expires within their clock-skew margin, on a grant for another pool
   than the one they asked for, or on one from an owner that a later revocation
-  replaced (`usable_grant` with `expected_pool_id` and `owner_hub_id`).
+  replaced (`usable_grant` with `expected_pool_id` and `owner_hub_id`). Two
+  verified revocations of the latest revoked epoch that name different new
+  owners make no grant of the pool usable, whatever their order.
 - **Not yet enforced.** Enforcement is not activated: the ledger bounds
   reservations, but it cannot stop a provider from billing.
 
