@@ -276,6 +276,44 @@ def test_a_live_process_whose_identity_cannot_be_read_gets_none(
     assert unread.unavailable == reason
 
 
+@pytest.mark.parametrize(
+    "fields",
+    ["", "S", "S " + "0 " * 18],
+    ids=["no-state", "state-only", "missing-start-tick"],
+)
+def test_a_truncated_linux_stat_has_no_process_identity(
+    sleeper: subprocess.Popen[bytes],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    fields: str,
+) -> None:
+    """Exercise the Linux reader through the public API with a short stat file.
+
+    A live kernel does not emit truncated stat records. Redirect the one
+    stat path to a real file and use a boot ID file on hosts without procfs.
+    """
+    stat_file = tmp_path / "stat"
+    stat_file.write_text(f"{sleeper.pid} (worker) {fields}\n", encoding="utf-8")
+    boot_file = tmp_path / "boot_id"
+    boot_file.write_text("fixture-boot-id\n", encoding="ascii")
+
+    def path_on_disk(name: str) -> Path:
+        """Resolve the stat and boot paths to readable files."""
+        if name == f"/proc/{sleeper.pid}/stat":
+            return stat_file
+        if not LINUX and name == "/proc/sys/kernel/random/boot_id":
+            return boot_file
+        return Path(name)
+
+    with monkeypatch.context() as patch:
+        patch.setattr("synapse_channel.launch_record.Path", path_on_disk)
+        patch.setattr(sys, "platform", "linux")
+        unread = process_identity(sleeper.pid)
+
+    assert (unread.pid, unread.boot, unread.started, unread.image) == (sleeper.pid, "", "", None)
+    assert unread.unavailable == "cannot be read: IndexError"
+
+
 @pytest.mark.skipif(not WINDOWS, reason="OpenProcess refuses a pid that is not open")
 def test_a_process_windows_cannot_open_has_no_identity() -> None:
     """A pid the system will not open is recorded, not given a start identity."""

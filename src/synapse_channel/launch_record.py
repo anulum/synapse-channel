@@ -262,13 +262,15 @@ def process_identity(pid: int) -> ProcessIdentity:
 
 
 def _linux_process(pid: int) -> ProcessIdentity:
+    """Read a process start and image from Linux procfs."""
     try:
         boot = Path("/proc/sys/kernel/random/boot_id").read_text(encoding="ascii").strip()
         # The command name sits in brackets and may hold spaces and brackets itself.
         fields = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8").rsplit(")", 1)[1].split()
+        state, started = fields[0], fields[19]
     except (OSError, IndexError, UnicodeDecodeError) as exc:
         return ProcessIdentity(pid, unavailable=f"cannot be read: {type(exc).__name__}")
-    if fields[0] in {"Z", "X"}:
+    if state in {"Z", "X"}:
         return ProcessIdentity(pid, unavailable="the process has exited")
     link = f"/proc/{pid}/exe"
     try:
@@ -279,7 +281,7 @@ def _linux_process(pid: int) -> ProcessIdentity:
         # Opening the link opens the running program itself, also when the
         # file at that path was replaced or removed after the start.
         image = file_identity(link, shown=shown)
-    return ProcessIdentity(pid, boot, fields[19], image)
+    return ProcessIdentity(pid, boot, started, image)
 
 
 if sys.platform == "win32":

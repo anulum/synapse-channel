@@ -72,6 +72,11 @@ execution evidence when carrying a release claim forward.
     download lures, so a reviewer reads them as untrusted data. An unreviewed host name still never enters the
     public baseline.
 
+### Fixed
+
+- Linux launch records report an unavailable process identity when the kernel stat record lacks its state
+  or start time.
+
 ### Repository hygiene
 
 - The structure budget checker decodes Git output as UTF-8 in the calling thread on every platform.
