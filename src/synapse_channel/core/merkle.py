@@ -333,7 +333,9 @@ def run_root(
     view : callable or None, optional
         Projection applied to each event before it is hashed, for example
         ``synapse_channel.core.multihub_public_view.public_event_view``. The
-        root then equals :func:`build_root` over the projected events.
+        root then equals :func:`build_root` over the projected events. The view
+        must return each event with its own ``seq``: the commitment and its
+        ``through_seq`` are defined over the log's sequence numbers.
 
     Returns
     -------
@@ -343,7 +345,8 @@ def run_root(
     Raises
     ------
     ValueError
-        If the event store does not exist.
+        If the event store does not exist, or if ``view`` returns an event
+        with a different ``seq`` from the one it was given.
     """
     path = Path(db_path)
     if not path.exists():
@@ -353,7 +356,11 @@ def run_root(
     try:
         running = RunningRoot()
         for event in store.iter_events(through_seq=through_seq):
-            running.add(event if view is None else view(event))
+            projected = event if view is None else view(event)
+            if projected.seq != event.seq:
+                msg = f"a view must keep each event's seq: got {projected.seq} for {event.seq}"
+                raise ValueError(msg)
+            running.add(projected)
         return running.commit(through_seq=through_seq)
     finally:
         store.close()

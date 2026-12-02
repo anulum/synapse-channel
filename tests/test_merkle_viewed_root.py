@@ -9,7 +9,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
+
+import pytest
 
 from synapse_channel.core.journal import EventKind
 from synapse_channel.core.merkle import build_root, run_root
@@ -70,4 +73,33 @@ def test_a_viewed_root_honours_the_sequence_ceiling(tmp_path: Path) -> None:
 
     assert run_root(database, through_seq=3, view=public_event_view) == build_root(
         viewed, through_seq=3
+    )
+
+
+@pytest.mark.parametrize(
+    "renumber",
+    [lambda seq: 1, lambda seq: seq * 2, lambda seq: seq + 100],
+    ids=["descending", "ascending-doubled", "ascending-shifted"],
+)
+def test_a_view_that_changes_the_sequence_is_refused(
+    tmp_path: Path, renumber: Callable[[int], int]
+) -> None:
+    """A view must return each event with its own ``seq``, even when the renumbering ascends.
+
+    A doubled or shifted sequence would still fold in order, but its root and ``through_seq``
+    would no longer describe the log.
+    """
+    database = tmp_path / "hub.db"
+    _seed(database)
+
+    with pytest.raises(ValueError, match="a view must keep each event's seq"):
+        run_root(database, view=lambda event: event._replace(seq=renumber(event.seq)))
+    with pytest.raises(ValueError, match="a view must keep each event's seq"):
+        run_root(
+            database,
+            through_seq=2,
+            view=lambda event: event._replace(seq=renumber(event.seq)),
+        )
+    assert run_root(database, view=public_event_view) == build_root(
+        [public_event_view(event) for event in _events(database)]
     )

@@ -65,9 +65,10 @@ execution evidence when carrying a release claim forward.
 
 ### Added
 
-- `run_root` takes an optional `view`, a projection applied to each event before it is hashed
-  (`core/merkle.py`). With `view=public_event_view` the root over the public multi-hub view is built
-  while the store streams, instead of from the whole log held in memory.
+- **`run_root` commits a projected view of the log while the store streams (`core/merkle.py`).** It takes an
+  optional `view`, a projection applied to each event before it is hashed. With `view=public_event_view` the root
+  over the public multi-hub view is built in bounded memory instead of from the whole log held in memory. The view
+  must return each event with its own `seq`; one that changes it is refused with `ValueError`.
 
 - **Every released public multi-hub view stays available, frozen, by version.** `public_event_view(event, *,
   version=...)` applies any of `PUBLIC_VIEW_VERSIONS` (`public-v2`, `public-v3`), and an unknown version raises

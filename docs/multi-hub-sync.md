@@ -606,7 +606,8 @@ row under `public-v2`, must compare a row it reads again under `public-v2`, beca
 To commit a log as a follower sees it, `run_root(path, view=public_event_view)` (exported from
 `synapse_channel.federation_api`) projects each event before hashing it and streams the store, so
 the root over the public view is built in bounded memory and equals `build_root` over the
-projected events.
+projected events. The view must return each event with its own sequence number; a view that
+changes one is refused with `ValueError`.
 
 ## Local-first guarantee
 
