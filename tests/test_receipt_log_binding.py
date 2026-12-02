@@ -99,6 +99,14 @@ def _run_cli(argv: list[str], capsys: pytest.CaptureFixture[str]) -> tuple[int, 
     return code, captured.out, captured.err
 
 
+async def _until_departed(hub: SynapseHub, name: str, *, limit: float = 10.0) -> None:
+    """Return once the hub holds no live socket for ``name``; fail after ``limit`` seconds."""
+    deadline = asyncio.get_running_loop().time() + limit
+    while name in hub.agent_sockets:
+        assert asyncio.get_running_loop().time() < deadline, f"{name} never left the hub"
+        await asyncio.sleep(0.01)
+
+
 def _seed_store(db_path: Path, count: int = 2) -> None:
     store = EventStore(db_path)
     try:
@@ -918,6 +926,9 @@ async def test_hub_handler_auth_namespace_quota_and_idempotency(
                 task_id="ALPHA/t1",
                 owner="ALPHA/qseat",
             )
+            # One name holds one live socket: the second call must start after the hub
+            # has dropped the first, or it is refused as a name conflict, not by quota.
+            await _until_departed(hub_q, "ALPHA/qseat")
             with pytest.raises(ReceiptLogBindingError, match="ingress limit exceeded"):
                 await record_release_receipt_via_hub(
                     uri=uri_q,

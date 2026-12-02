@@ -52,6 +52,57 @@ class ReleaseReceiptAgent(Protocol):
 ReleaseReceiptAgentFactory = Callable[..., ReleaseReceiptAgent]
 
 
+def _binding_from_reply(
+    reply: Mapping[str, Any] | None,
+    connection_ended: bool,
+    uri: str,
+    name: str,
+    reply_limit: float,
+    receipt_digest: str,
+) -> tuple[dict[str, object], dict[str, object]]:
+    """Turn the collected reply, or its absence, into the binding or a named refusal.
+
+    The reply decides, not which task finished first: the hub may answer and end
+    the connection in one turn of the event loop, before the reply waiter resumes.
+
+    Parameters
+    ----------
+    reply : mapping or None
+        The hub frame the client collected, or ``None`` when none arrived.
+    connection_ended : bool
+        Whether the connection ended before the reply wait did.
+    uri, name : str
+        The hub address and the agent name, for the refusal text.
+    reply_limit : float
+        The reply bound in seconds, for the refusal text.
+    receipt_digest : str
+        The submitted digest that a binding must echo.
+
+    Returns
+    -------
+    tuple of dict
+        The committed Merkle and log-binding objects.
+
+    Raises
+    ------
+    ReceiptLogBindingError
+        When no reply came, the name was refused, or the hub refused the binding.
+    """
+    if reply is None:
+        if connection_ended:
+            raise ReceiptLogBindingError(
+                f"hub {uri} closed the connection before answering release_receipt_record"
+            )
+        raise ReceiptLogBindingError(
+            f"hub {uri} did not answer release_receipt_record within {reply_limit}s"
+        )
+    if reply.get("type") == MessageType.NAME_CONFLICT:
+        raise ReceiptLogBindingError(
+            f"hub {uri} refused the name {name!r}: it is already online from another session"
+        )
+    return _extract_reply_binding(reply, expected_digest=receipt_digest)
+
+
 def _validate_timeout(value: float, *, label: str) -> float:
     seconds = float(value)
     if not math.isfinite(seconds) or seconds <= 0 or seconds > MAX_BINDING_TIMEOUT:
@@ -97,7 +148,9 @@ async def record_release_receipt_via_hub(
 
     Returns ``(merkle_json, log_binding_json)`` committed by the hub. Raises
     :class:`~synapse_channel.core.receipt_log_binding.ReceiptLogBindingError` on
-    connection failure, timeout, hub refusal, or a malformed reply.
+    connection failure, timeout, hub refusal, or a malformed reply. A hub that
+    refuses ``name`` because another session holds it, or that ends the
+    connection without answering, is reported as such rather than as a timeout.
     """
     ready_limit = _validate_timeout(ready_timeout, label="ready_timeout")
     reply_limit = _validate_timeout(reply_timeout, label="reply_timeout")
@@ -109,6 +162,7 @@ async def record_release_receipt_via_hub(
             MessageType.RELEASE_RECEIPT_RECORDED,
             MessageType.ERROR,
             MessageType.AUTH_DENIED,
+            MessageType.NAME_CONFLICT,
         ):
             outcome.update(data)
             completed.set()
@@ -124,6 +178,9 @@ async def record_release_receipt_via_hub(
         done, _ = await asyncio.wait(
             {connection, readiness}, timeout=ready_limit, return_when=asyncio.FIRST_COMPLETED
         )
+        if completed.is_set():  # a refusal while connecting decides, whichever task ended first
+            ended = connection in done
+            return _binding_from_reply(outcome, ended, uri, name, reply_limit, receipt_digest)
         if connection in done or readiness not in done or not readiness.result():
             raise ReceiptLogBindingError(f"could not connect to hub {uri} within {ready_limit}s")
         await agent.send_message(
@@ -142,11 +199,9 @@ async def record_release_receipt_via_hub(
         done, _ = await asyncio.wait(
             {connection, response_wait}, timeout=reply_limit, return_when=asyncio.FIRST_COMPLETED
         )
-        if response_wait not in done or not outcome:
-            raise ReceiptLogBindingError(
-                f"hub {uri} did not answer release_receipt_record within {reply_limit}s"
-            )
-        return _extract_reply_binding(outcome, expected_digest=receipt_digest)
+        reply = outcome if completed.is_set() else None
+        ended = connection in done
+        return _binding_from_reply(reply, ended, uri, name, reply_limit, receipt_digest)
     except OSError as exc:
         raise ReceiptLogBindingError(f"transport error contacting hub {uri}: {exc}") from exc
     finally:

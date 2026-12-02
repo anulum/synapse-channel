@@ -88,6 +88,11 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- The release-receipt binding client (`release_receipt_client.py`) reports a name the hub refuses because
+  another session holds it, an authentication refusal, and a connection that ends without an answer, as
+  such, instead of as a 30-second timeout or a failed connection. A refusal that arrives while the client
+  is still connecting decides the outcome, whichever task finishes first.
+
 - `synapse backup create` opens the hub database read-only (`core/backup_manifest.py`), through the same
   opener as every other reader. It no longer raises a floor-1 log to the current format floor or records
   itself as the last writer before copying. It refuses, before the destination is created or changed, a
