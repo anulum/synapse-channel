@@ -20,6 +20,11 @@ execution evidence when carrying a release claim forward.
 
 ### Security
 
+- **Development tooling moves off minimatch 11.0.3 and ws below 8.23.0 (`clients/vscode`, `integrations/pi`, `tools/sync_pi_dependency_pins.py`, `docs/pi.md`).**
+  - Three minimatch advisories (`GHSA-cf2h-pxjq-68xw` high, `GHSA-c859-jr93-m5j4` moderate, `GHSA-hqmv-qgp3-jx75` moderate; all fixed in 11.0.8) and one ws advisory (`GHSA-37g9-w4hg-h9qr` high, unbounded automatic pong responses; fixed in 8.23.0) flagged both `clients/vscode` and `integrations/pi`.
+  - `clients/vscode` moves to `minimatch` 11.0.8 (with `@isaacs/nonrecursive-glob-match` 1.1.0) and `ws` 8.23.0 in `package.json` and `package-lock.json`.
+  - `integrations/pi` stays on `@earendil-works/pi-coding-agent` 0.87.1 (latest upstream 1.7.0 still pins `minimatch` 11.0.3); its `overrides`, outer lock, and `tools/sync_pi_dependency_pins.py` move `minimatch` to 11.0.8 (`@isaacs/nonrecursive-glob-match` 1.1.0) and add a digest-verified `ws` 8.23.0 pin contract with the 2 MiB bound. Neither package ships in the Python wheel.
+
 - **The shared-spend ledger and its grant check close six holes that an independent review found.** Spend
   enforcement stays off.
   - `usable_grant` refuses a grant without a valid pool id or with an epoch below 1. Two new keyword arguments

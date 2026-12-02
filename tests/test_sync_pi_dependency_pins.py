@@ -29,14 +29,16 @@ RELATIVE = "node_modules/@earendil-works/pi-coding-agent/node_modules/"
 VERSIONS = {
     "brace-expansion": "5.0.12",
     "cross-spawn": "7.1.2",
-    "minimatch": "11.0.3",
+    "minimatch": "11.0.8",
     "undici": "8.12.3",
+    "ws": "8.23.0",
 }
 SHRINKWRAPPED = {
     "brace-expansion": "5.0.9",
     "cross-spawn": "7.0.6",
     "minimatch": "10.2.6",
     "undici": "8.10.2",
+    "ws": "8.21.0",
 }
 
 
