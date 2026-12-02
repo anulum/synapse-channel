@@ -38,12 +38,13 @@ TestMachine.settings = settings(max_examples=2, stateful_step_count=2, deadline=
 '''
 
 
-def test_a_real_stateful_case_counts_for_the_module_that_collected_it(tmp_path: Path) -> None:
-    """Pytest names Hypothesis's own file; the classname still leads to the selected module."""
-    (tmp_path / "pyproject.toml").write_text('[tool.pytest.ini_options]\ntestpaths = ["tests"]\n')
-    (tmp_path / "tests").mkdir()
-    (tmp_path / "tests" / "test_machine.py").write_text(_MACHINE, encoding="utf-8")
-    report = tmp_path / "report.xml"
+def _xunit1_report(project: Path, files: dict[str, str], *paths: str) -> Path:
+    """Write ``files`` into ``project``, run pytest on ``paths`` and return the xunit1 report."""
+    (project / "pyproject.toml").write_text('[tool.pytest.ini_options]\ntestpaths = ["tests"]\n')
+    for name, text in files.items():
+        (project / name).parent.mkdir(parents=True, exist_ok=True)
+        (project / name).write_text(text, encoding="utf-8")
+    report = project / "report.xml"
     environment = {**os.environ, "PYTEST_ADDOPTS": ""}
     environment.pop("COVERAGE_FILE", None)
     completed = subprocess.run(
@@ -57,9 +58,9 @@ def test_a_real_stateful_case_counts_for_the_module_that_collected_it(tmp_path: 
             "-o",
             "junit_family=xunit1",
             f"--junit-xml={report}",
-            "tests/test_machine.py",
+            *paths,
         ],
-        cwd=tmp_path,
+        cwd=project,
         env=environment,
         capture_output=True,
         text=True,
@@ -67,6 +68,12 @@ def test_a_real_stateful_case_counts_for_the_module_that_collected_it(tmp_path: 
         timeout=60,
     )
     assert completed.returncode == 0, completed.stdout + completed.stderr
+    return report
+
+
+def test_a_real_stateful_case_counts_for_the_module_that_collected_it(tmp_path: Path) -> None:
+    """Pytest names Hypothesis's own file; the classname still leads to the selected module."""
+    report = _xunit1_report(tmp_path, {"tests/test_machine.py": _MACHINE}, "tests/test_machine.py")
     (case,) = ElementTree.parse(report).getroot().iter("testcase")
     assert case.get("file", "").replace("\\", "/").endswith("hypothesis/stateful.py")
     assert case.get("classname") == "tests.test_machine.TestMachine"
@@ -119,3 +126,49 @@ def test_the_longest_selected_module_wins_a_shared_dotted_prefix(tmp_path: Path)
         "tests/suite.py": 0.25,
         "tests/suite/test_deep.py": 0.5,
     }
+
+
+def test_a_test_imported_from_a_helper_counts_for_the_importing_module(tmp_path: Path) -> None:
+    """A module-level test defined in a helper has the helper as ``file`` and the module as class.
+
+    Its classname is exactly the importing module's dotted name, with no class after it.
+    """
+    report = _xunit1_report(
+        tmp_path,
+        {
+            "tests/shared_checks.py": 'def test_shared() -> None:\n    """Pass."""\n',
+            "tests/test_reexport.py": (
+                "from shared_checks import test_shared\n\n__all__ = ['test_shared']\n"
+            ),
+        },
+        "tests/test_reexport.py",
+    )
+    (case,) = ElementTree.parse(report).getroot().iter("testcase")
+    assert case.get("file", "").replace("\\", "/") == "tests/shared_checks.py"
+    assert case.get("classname") == "tests.test_reexport"
+
+    durations = read_junit_durations(report, ["tests/test_reexport.py::test_shared"])
+
+    assert set(durations) == {"tests/test_reexport.py"}
+
+
+def test_a_collection_skip_keeps_its_own_file_when_its_classname_names_a_selected_module(
+    tmp_path: Path,
+) -> None:
+    """A skipped collector's own file decides, even when its classname names a selected module.
+
+    Pytest itself leaves a collection skip's classname empty. An emitter that fills it in, for
+    ``tests/suite/test_skip.py`` beside a selected ``tests/suite.py``, still yields
+    ``tests.suite``. The skip must stay with the skipped module, not move to ``tests/suite.py``.
+    """
+    path = _report(
+        tmp_path,
+        '<testcase file="tests/suite.py" classname="tests.suite" time="0.25"/>'
+        '<testcase file="tests/suite/test_skip.py" classname="tests.suite" name="test_skip"'
+        ' time="0.0"><skipped message="collection skipped"/></testcase>',
+    )
+    durations = read_junit_durations(
+        path, ["tests/suite.py::test_one"], ["tests/suite/test_skip.py"]
+    )
+
+    assert durations == {"tests/suite.py": 0.25}
