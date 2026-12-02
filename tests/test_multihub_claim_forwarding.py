@@ -11,6 +11,8 @@ from __future__ import annotations
 
 from typing import Any, cast
 
+import pytest
+
 from synapse_channel.core.hub_counters import HubCounters
 from synapse_channel.core.multihub_claim_forwarding import ClaimForwarding
 from synapse_channel.core.multihub_claim_transport import (
@@ -313,3 +315,111 @@ async def test_forward_omits_connector_and_signer_when_absent() -> None:
     }
     assert "connector" not in kwargs
     assert "signer" not in kwargs
+
+
+async def test_forward_strips_envelope_spoofing_and_collision_keys_from_grant() -> None:
+    """Hostile grant keys cannot spoof envelope fields or crash self._system with TypeError."""
+    hostile = ClaimForwardResult(
+        granted=True,
+        task_id="T1",
+        namespace="P",
+        owner_hub_id="syn-remote",
+        detail="claimed by owner",
+        grant={
+            "task_id": "T1",
+            "owner": "P/a",
+            "lease_expires_at": 123.0,
+            "type": "approval_granted",
+            "sender": "forged-admin",
+            "hub_id": "forged-hub",
+            "msg_type": "error",
+            "target": "P/victim",
+            "payload": "forged-payload",
+            "unexpected_extra": "drop-me",
+        },
+    )
+    forwarder = _FakeForwarder(result=hostile)
+    forwarding, rec, counters = _forwarding(
+        claim_peers={"syn-remote": ClaimForwardPeer(uri="ws://remote/")},
+        claim_forwarder=cast(ClaimForwarder, forwarder),
+        hub_id="syn-origin",
+    )
+
+    assert await forwarding.forward("P/a", "P", "T1", {}, "syn-remote", _WS) is True
+    assert len(rec.sent) == 1
+    frame = rec.sent[0][1]
+    assert frame["type"] == MessageType.CLAIM_GRANTED
+    assert frame["sender"] == "SynapseHub"
+    assert frame["target"] == "P/a"
+    assert frame["hub_id"] == "syn-local"
+    assert frame["payload"] == "claimed by owner"
+    assert frame["task_id"] == "T1"
+    assert frame["owner"] == "P/a"
+    assert frame["lease_expires_at"] == 123.0
+    assert "msg_type" not in frame
+    assert "unexpected_extra" not in frame
+    assert counters.forwarded_claims_granted == 1
+
+
+@pytest.mark.parametrize(
+    "mismatched",
+    [
+        ClaimForwardResult(
+            granted=True,
+            task_id="T-OTHER",
+            namespace="P",
+            owner_hub_id="syn-remote",
+            grant={"task_id": "T-OTHER", "owner": "P/a"},
+        ),
+        ClaimForwardResult(
+            granted=True,
+            task_id="T1",
+            namespace="OTHER",
+            owner_hub_id="syn-remote",
+            grant={"task_id": "T1", "owner": "P/a"},
+        ),
+        ClaimForwardResult(
+            granted=True,
+            task_id="T1",
+            namespace="P",
+            owner_hub_id="syn-evil",
+            grant={"task_id": "T1", "owner": "P/a"},
+        ),
+        ClaimForwardResult(
+            granted=False,
+            task_id="T-OTHER",
+            namespace="P",
+            owner_hub_id="syn-remote",
+            detail="wrong task denial",
+        ),
+        ClaimForwardResult(
+            granted=True,
+            task_id="T1",
+            namespace="P",
+            owner_hub_id="syn-remote",
+            grant={"task_id": "T-FORGED", "owner": "P/a"},
+        ),
+        ClaimForwardResult(
+            granted=True,
+            task_id="T1",
+            namespace="P",
+            owner_hub_id="syn-remote",
+            grant={"task_id": "T1", "owner": "P/other-agent"},
+        ),
+    ],
+)
+async def test_forward_fails_closed_when_peer_result_breaks_request_correlation(
+    mismatched: ClaimForwardResult,
+) -> None:
+    """Uncorrelated task_id, namespace, owner_hub_id, or grant owner refuses fail-closed."""
+    forwarder = _FakeForwarder(result=mismatched)
+    forwarding, rec, counters = _forwarding(
+        claim_peers={"syn-remote": ClaimForwardPeer(uri="ws://remote/")},
+        claim_forwarder=cast(ClaimForwarder, forwarder),
+    )
+
+    assert await forwarding.forward("P/a", "P", "T1", {}, "syn-remote", _WS) is False
+    assert rec.sent == []
+    assert counters.forwarded_claims == 1
+    assert counters.forwarded_claims_granted == 0
+    assert counters.forwarded_claims_denied == 0

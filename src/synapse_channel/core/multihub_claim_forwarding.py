@@ -21,7 +21,7 @@ place on a timeout, and relaying the owner's grant or denial back to the claiman
 from __future__ import annotations
 
 import logging
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from typing import Any
 
 from synapse_channel.core.hub_counters import HubCounters
@@ -35,6 +35,55 @@ from synapse_channel.core.multihub_claim_wire import ClaimForwardRequest, ClaimF
 from synapse_channel.core.protocol import MessageType
 
 logger = logging.getLogger("synapse.hub")
+
+ALLOWED_CLAIM_GRANT_FIELDS: frozenset[str] = frozenset(
+    {
+        "task_id",
+        "owner",
+        "note",
+        "lease_expires_at",
+        "lease_duration_seconds",
+        "status",
+        "worktree",
+        "paths",
+        "path_identity",
+        "epoch",
+        "ownership_epoch",
+        "version",
+        "checkpoint",
+        "git",
+    }
+)
+"""Canonical lease fields relayed from an owning hub's ``CLAIM_GRANTED`` grant map."""
+
+
+def _result_matches_request(
+    result: ClaimForwardResult,
+    *,
+    task_id: str,
+    namespace: str,
+    owner_hub_id: str,
+) -> bool:
+    """Return whether ``result`` correlates with the forwarded claim request."""
+    return (
+        result.task_id == task_id
+        and result.namespace == namespace
+        and result.owner_hub_id == owner_hub_id
+    )
+
+
+def _sanitise_grant(
+    grant: Mapping[str, Any],
+    *,
+    sender: str,
+    task_id: str,
+) -> dict[str, Any] | None:
+    """Return allowlisted grant fields when bound to ``sender`` and ``task_id``, else ``None``."""
+    if "task_id" in grant and grant["task_id"] != task_id:
+        return None
+    if "owner" in grant and grant["owner"] != sender:
+        return None
+    return {key: value for key, value in grant.items() if key in ALLOWED_CLAIM_GRANT_FIELDS}
 
 
 class ClaimForwarding:
@@ -151,7 +200,7 @@ class ClaimForwarding:
                 "Forwarding claim %r for %s to owner %s failed", task_id, sender, owner_hub_id
             )
             return False
-        await self._relay_verdict(
+        return await self._relay_verdict(
             result,
             sender=sender,
             task_id=task_id,
@@ -159,7 +208,6 @@ class ClaimForwarding:
             owner_hub_id=owner_hub_id,
             websocket=websocket,
         )
-        return True
 
     async def _relay_verdict(
         self,
@@ -170,9 +218,22 @@ class ClaimForwarding:
         namespace: str,
         owner_hub_id: str,
         websocket: Any,
-    ) -> None:
-        """Relay the owning hub's grant or denial to the claimant and count the outcome."""
+    ) -> bool:
+        """Validate correlation, allowlist grant fields, and relay the verdict to the claimant."""
+        if not _result_matches_request(
+            result, task_id=task_id, namespace=namespace, owner_hub_id=owner_hub_id
+        ):
+            logger.warning(
+                "Refused uncorrelated claim verdict for %r from %s", task_id, owner_hub_id
+            )
+            return False
         if result.granted and result.grant is not None:
+            safe_grant = _sanitise_grant(result.grant, sender=sender, task_id=task_id)
+            if safe_grant is None:
+                logger.warning(
+                    "Refused mismatched claim grant payload for %r from %s", task_id, owner_hub_id
+                )
+                return False
             self._counters.forwarded_claims_granted += 1
             await self._send_json(
                 websocket,
@@ -180,19 +241,20 @@ class ClaimForwarding:
                     result.detail or f"claim granted by {owner_hub_id}",
                     msg_type=MessageType.CLAIM_GRANTED,
                     target=sender,
-                    **result.grant,
+                    **safe_grant,
                 ),
             )
-        else:
-            self._counters.forwarded_claims_denied += 1
-            await self._send_json(
-                websocket,
-                self._system(
-                    result.detail or "claim refused by the owning hub",
-                    msg_type=MessageType.CLAIM_DENIED,
-                    target=sender,
-                    task_id=task_id,
-                    namespace=namespace,
-                    owner_hub_id=owner_hub_id,
-                ),
-            )
+            return True
+        self._counters.forwarded_claims_denied += 1
+        await self._send_json(
+            websocket,
+            self._system(
+                result.detail or "claim refused by the owning hub",
+                msg_type=MessageType.CLAIM_DENIED,
+                target=sender,
+                task_id=task_id,
+                namespace=namespace,
+                owner_hub_id=owner_hub_id,
+            ),
+        )
+        return True

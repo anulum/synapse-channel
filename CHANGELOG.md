@@ -58,6 +58,11 @@ execution evidence when carrying a release claim forward.
   The `EventKind` docstring states the rule: a kind that is no longer written is deprecated by keeping it.
   The published conformance registry links this guarantee to the journal definitions and regression test.
 
+### Security
+
+- **Cross-hub claim forwarding verifies verdict correlation and allowlists relayed grant fields (`core/multihub_claim_forwarding.py`, `docs/coordination-spec.md`).**
+  - `ClaimForwarding.forward` now checks that the returned `ClaimForwardResult` matches the forwarded `task_id`, `namespace`, and `owner_hub_id`, verifies embedded grant `task_id` and `owner` consistency, and filters relayed grant keys through `ALLOWED_CLAIM_GRANT_FIELDS` before building the local system frame, failing closed instead of relaying spoofed envelope fields or crashing on colliding keyword arguments.
+
 ### Changed
 
 - **The public multi-hub view is now `public-v3`: `delivery_receipt_immediate` also serves `dead_lettered`**, so a

@@ -1282,6 +1282,11 @@ hub, and only that hub grants claims inside it.
 **Normative.** A claim arriving from a peer's log MUST be recorded as observed
 (advisory) state and MUST grant nothing locally. A real claim request MUST be
 routed to the namespace's owning hub, never satisfied from the observed fold.
+When relaying a peer's forwarded-claim verdict back to the local claimant, the
+forwarding hub MUST verify that the verdict's `task_id`, `namespace`, and
+`owner_hub_id` match the forwarded request, verify that any embedded grant
+`task_id` and `owner` match the request and claimant, and filter relayed grant
+fields through `ALLOWED_CLAIM_GRANT_FIELDS`, failing closed on mismatch.
 
 **Implementation.** `core/multihub_fold.py` (`ObservedClaim`, advisory-only),
 `core/hub_frame_gates.py` (fail-closed authorisation by ownership),
