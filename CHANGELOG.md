@@ -65,6 +65,11 @@ execution evidence when carrying a release claim forward.
 
 ### Added
 
+- Universal receipts now cover denied claim sets, refused cell federation,
+  and failed-closed operations. They expose the corresponding SHA-256
+  digests and closed reason codes. Raw members, cell names, operation ids
+  and free-form reasons stay outside the receipt feed.
+
 - **Well-formed spend requests that a hub refuses without writing anything stay observable.** A request for
   an unknown pool, one from a caller the pool does not grant, a settlement of a reservation the caller does not
   hold, and a reservation or settlement sent to a hub that does not own the pool leave no ledger row, so the hub

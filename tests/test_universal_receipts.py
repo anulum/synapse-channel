@@ -8,6 +8,11 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
+
+import pytest
+
 from synapse_channel.core.approvals import format_approval_note
 from synapse_channel.core.delivery_receipts import (
     deferred_receipt_payload,
@@ -474,3 +479,66 @@ def test_non_receipt_events_and_malformed_approval_notes_are_ignored() -> None:
     assert universal_receipt_from_event(chat) is None
     assert universal_receipt_from_event(malformed) is None
     assert universal_receipts_from_events((chat, malformed)) == ()
+
+
+def test_historical_claim_set_refusal_has_digests_and_no_guessed_reason() -> None:
+    """Retain the historical scope without classifying a free-form refusal."""
+    fields = {"task_id": "old-task", "paths": ["old-file"], "worktree": "t", "namespace": "n"}
+    row = _event(
+        21,
+        EventKind.CLAIM_SET_DENIED,
+        {
+            "members": [fields],
+            "reason": "old refusal",
+            "claimant": "old-claimant",
+        },
+    )
+    receipt = universal_receipt_from_event(row)
+    assert receipt is not None
+    member = hashlib.sha256(json.dumps(fields, sort_keys=True, separators=(",", ":")).encode())
+    expected = [member.hexdigest()]
+    assert receipt.payload["reason_code"] == "unclassified"
+    assert receipt.payload["member_sha256s"] == expected
+    assert receipt.subject == hashlib.sha256(json.dumps(expected).encode()).hexdigest()
+    assert "old-" not in json.dumps(receipt.to_dict())
+
+
+@pytest.mark.parametrize(
+    ("kind", "fields"),
+    [
+        (EventKind.CLAIM_SET_DENIED, {"member_sha256s": ["bad"], "scope_sha256": "bad"}),
+        (
+            EventKind.CLAIM_SET_DENIED,
+            {"member_sha256s": ["f" * 64, "a" * 64], "scope_sha256": "bad"},
+        ),
+        (EventKind.CLAIM_SET_DENIED, {"member_sha256s": ["a" * 64], "scope_sha256": "bad"}),
+        (EventKind.CLAIM_SET_DENIED, {"scope_sha256": "bad"}),
+        (EventKind.CLAIM_SET_DENIED, {"members": ["bad"]}),
+        (EventKind.CLAIM_SET_DENIED, {"members": [{"task_id": "bad"}]}),
+        (
+            EventKind.CLAIM_SET_DENIED,
+            {"members": [{"task_id": 1, "paths": [], "worktree": "", "namespace": ""}]},
+        ),
+        (
+            EventKind.CLAIM_SET_DENIED,
+            {"members": [{"task_id": "bad", "paths": "bad", "worktree": "", "namespace": ""}]},
+        ),
+        (
+            EventKind.CLAIM_SET_DENIED,
+            {"members": [{"task_id": "bad", "paths": [1], "worktree": "", "namespace": ""}]},
+        ),
+        (EventKind.CLAIM_SET_DENIED, {"members": None}),
+        (EventKind.CELL_FEDERATION_REFUSED, {"local_cell": "bad", "peer_cell": 16}),
+        (EventKind.CELL_FEDERATION_REFUSED, {"local_cell": "", "peer_cell": "bad"}),
+        (EventKind.CELL_FEDERATION_REFUSED, {"local_cell": "\ud800", "peer_cell": None}),
+        (EventKind.OPERATION_FAIL_CLOSED, {"operation_id": "", "reason": "raw diagnostic"}),
+    ],
+)
+def test_unverifiable_refusal_fields_do_not_escape(kind: str, fields: dict[str, object]) -> None:
+    """The persisted event may still be shown with only verified receipt fields."""
+    row = _event(22, kind, {**fields, "reason_code": "raw diagnostic"})
+    receipt = universal_receipt_from_event(row)
+    assert receipt is not None
+    assert receipt.payload == {"reason_code": "unclassified"}
+    assert "raw diagnostic" not in json.dumps(receipt.to_dict())
+    assert receipt.subject != "bad" and receipt.actor != "bad"

@@ -889,6 +889,28 @@ configured principal grants as protected dashboard data:
 - `/operator-actions.json?since=SEQ&limit=N` — the governed operator-action history reconstructed from `operator_relay` audit events: direction, action, namespace, task, operator, origin/owner hubs, peer or local requester, status, reason, break-glass tag, detail, and real `seq`/`ts` join anchors. Ordinary releases without relay provenance are omitted.
 - `/receipts.json?since=SEQ&limit=N` — the universal receipt feed projected from receipt-bearing durable events: release/claim evidence, content-minimized claim and guard denials, delivery receipts, dead-letter escalations, identity-pin reclaim decisions, sandbox run attestations, approval/policy/verification notes, governed operator relays, cross-hub pointers, A2A validation notes, and postmortem notes in one shape (`seq`, `ts`, `receipt_id`, `kind`, `subject`, `actor`, `status`, `summary`, `source_event_kind`, `payload`). Every declared durable `EventKind` has an explicit receipt/non-receipt disposition; ordinary state, chat, memory, and idempotency events remain intentionally omitted rather than being inferred as receipts.
 
+
+#### Refusal receipt kinds
+
+The refusal receipt kinds use bounded fields and preserve the original event
+sequence and timestamp.
+
+| Receipt kind | Subject and actor | Payload |
+| --- | --- | --- |
+| `claim-set-denial` | Scope digest, with an empty actor | Sorted member SHA-256 digests, scope SHA-256 and a closed reason code |
+| `cell-federation-refusal` | Peer-cell SHA-256 and local-cell SHA-256 | `cell_mismatch`, `service_mismatch` or `unclassified` |
+| `operation-fail-closed` | Operation-id SHA-256, with an empty actor | `policy_invalidated`, `capacity_refusal` or `unclassified` |
+
+A claim-set digest uses compact key-sorted JSON of each member's recorded task,
+paths, worktree and namespace. The digest of the sorted digest list is
+independent of the order in which members were requested. Historical claim-set
+rows use `unclassified` when they lack a code. Current claim-set codes are
+`invalid_attempt`, `invalid_members`, `mixed_owners`, `remote_owner`,
+`duplicate_task`, `overlapping_paths`, `claim_quota`, `task_held`,
+`scope_conflict` and `claim_refused`. An unavailable digest is omitted
+from the payload or shown as an empty subject or actor. The three receipts
+exclude raw member fields, cell names, operation ids and free-form reasons.
+
 Without the flag each endpoint answers 404 naming the remedy; an
 unreadable store answers 503 rather than an empty document pretending the
 log is clean. Its fixed text is

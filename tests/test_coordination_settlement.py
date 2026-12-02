@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from pathlib import Path
 
 import pytest
@@ -44,6 +45,7 @@ from synapse_channel.core.coordination_settlement import (
 from synapse_channel.core.event_description import EventWords, describe_event
 from synapse_channel.core.journal import EventKind
 from synapse_channel.core.persistence import EventStore
+from synapse_channel.dashboard_store_feeds import build_receipts_feed
 
 ATT1 = "a" * 32
 ATT2 = "b" * 32
@@ -1096,3 +1098,39 @@ def test_custody_withdrawal_validation_edge_cases_and_malformed_replay(tmp_path:
         sender="ADM/r",
     )
     store.close()
+
+
+@pytest.mark.parametrize("reason", [REASON_CAPACITY_REFUSAL, REASON_POLICY_INVALIDATED])
+def test_fail_closed_receipt_exposes_only_operation_digest(tmp_path: Path, reason: str) -> None:
+    """Both real fail-closed writers expose a bounded receipt with the same shape."""
+    path = tmp_path / "journal.db"
+    store, ledger, policy, digest = _setup_admitted_retained(path, parent_generation=2)
+    try:
+        if reason == REASON_CAPACITY_REFUSAL:
+            record, created = ledger.record_capacity_refusal(
+                operation_id=OP,
+                attempt_id=ATT1,
+                refused_update_kind="withdrawal",
+                detail="private diagnostic",
+            )
+        else:
+            record, created = ledger.record_policy_invalidation(
+                operation_id=OP,
+                attempt_id=ATT1,
+                sender="ADM/r",
+                admission_sha256=digest,
+                governing_generation=3,
+                acl_policy=policy,
+            )
+        assert created
+    finally:
+        store.close()
+    raw = build_receipts_feed(path, since=record.seq - 1)["receipts"]
+    assert isinstance(raw, list) and len(raw) == 1
+    (receipt,) = raw
+    assert receipt["seq"] == record.seq
+    assert receipt["kind"] == "operation-fail-closed"
+    assert receipt["subject"] == hashlib.sha256(OP.encode()).hexdigest()
+    assert receipt["actor"] == ""
+    assert receipt["payload"] == {"reason_code": reason}
+    assert "private diagnostic" not in str(receipt) and OP not in str(receipt)

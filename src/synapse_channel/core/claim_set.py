@@ -27,6 +27,7 @@ from synapse_channel.core.journal import EventKind
 from synapse_channel.core.namespace_ownership import NamespaceOwnership
 from synapse_channel.core.path_identity import claim_scopes_conflict
 from synapse_channel.core.persistence import EventStore
+from synapse_channel.core.refusal_receipt_fields import ClaimSetRefusalCode, claim_set_digests
 from synapse_channel.core.scoping import DEFAULT_WORKTREE, normalize_paths
 from synapse_channel.core.state import SynapseState
 from synapse_channel.core.state_scopes import find_scope_conflict
@@ -86,6 +87,14 @@ class ClaimSetDecision:
     task_ids: tuple[str, ...]
 
 
+@dataclass(frozen=True)
+class _Refusal:
+    """The stable audit code and existing caller-facing claim-set refusal."""
+
+    code: ClaimSetRefusalCode
+    message: str
+
+
 def grant_claim_set(
     state: SynapseState,
     claimant: str,
@@ -127,10 +136,16 @@ def grant_claim_set(
         task_ids = tuple(member.task_id for member in parsed)
         if reason is not None:
             _journal_denial(journal, claimant, attempt_id, parsed, reason)
-            return ClaimSetDecision(False, reason, task_ids)
+            return ClaimSetDecision(False, reason.message, task_ids)
         granted = _apply(state, claimant, parsed, now)
         if granted is not None:
-            _journal_denial(journal, claimant, attempt_id, parsed, granted)
+            _journal_denial(
+                journal,
+                claimant,
+                attempt_id,
+                parsed,
+                _Refusal(ClaimSetRefusalCode.CLAIM_REFUSED, granted),
+            )
             return ClaimSetDecision(False, granted, task_ids)
         _journal_grant(journal, state, claimant, attempt_id, parsed)
         return ClaimSetDecision(True, "", task_ids)
@@ -153,13 +168,15 @@ def _prepare(
     attempt_id: str,
     ownership: NamespaceOwnership | None,
     now: float | None,
-) -> tuple[tuple[ClaimSetMember, ...], str | None]:
+) -> tuple[tuple[ClaimSetMember, ...], _Refusal | None]:
     """Return the parsed set, or a refusal that has not touched ``state``."""
     if not isinstance(attempt_id, str) or _ATTEMPT.fullmatch(attempt_id) is None:
-        return (), "attempt_id must be 32 hexadecimal characters"
+        return (), _Refusal(
+            ClaimSetRefusalCode.INVALID_ATTEMPT, "attempt_id must be 32 hexadecimal characters"
+        )
     parsed, shape = _shape(state, claimant, members)
     if shape is not None:
-        return parsed, shape
+        return parsed, _Refusal(ClaimSetRefusalCode.INVALID_MEMBERS, shape)
     owners = _owners(claimant, parsed, ownership)
     if owners is not None:
         return parsed, owners
@@ -221,7 +238,7 @@ def _member(
 
 def _owners(
     claimant: str, members: Sequence[ClaimSetMember], ownership: NamespaceOwnership | None
-) -> str | None:
+) -> _Refusal | None:
     """Refuse a set that does not resolve to this hub alone."""
     if ownership is None:
         return None
@@ -233,21 +250,21 @@ def _owners(
         keys.add(decision.owner_hub_id or decision.outcome.value)
         local = local and decision.grants_locally
     if len(keys) != 1:
-        return "mixed_owner_claim_set"
+        return _Refusal(ClaimSetRefusalCode.MIXED_OWNERS, "mixed_owner_claim_set")
     if not local:
-        return "this hub does not own the claim set"
+        return _Refusal(ClaimSetRefusalCode.REMOTE_OWNER, "this hub does not own the claim set")
     return None
 
 
-def _inside(members: Sequence[ClaimSetMember]) -> str | None:
+def _inside(members: Sequence[ClaimSetMember]) -> _Refusal | None:
     """Refuse a repeated task or two members whose paths overlap."""
     seen: set[str] = set()
     for index, member in enumerate(members):
         if member.task_id in seen:
-            return "duplicate task_id"
+            return _Refusal(ClaimSetRefusalCode.DUPLICATE_TASK, "duplicate task_id")
         seen.add(member.task_id)
         if _overlaps_earlier(member, members[:index]):
-            return "overlapping paths"
+            return _Refusal(ClaimSetRefusalCode.OVERLAPPING_PATHS, "overlapping paths")
     return None
 
 
@@ -263,7 +280,7 @@ def _overlaps_earlier(member: ClaimSetMember, earlier: Sequence[ClaimSetMember])
 
 def _against_state(
     state: SynapseState, claimant: str, members: Sequence[ClaimSetMember], now: float
-) -> str | None:
+) -> _Refusal | None:
     """Refuse a set that today's single-claim rules would not grant whole."""
     live = {
         claim.task_id
@@ -272,14 +289,18 @@ def _against_state(
     }
     added = sum(1 for member in members if member.task_id not in live)
     if len(live) + added > state.max_claims_per_agent:
-        return (
+        return _Refusal(
+            ClaimSetRefusalCode.CLAIM_QUOTA,
             f"Agent {claimant} principal claim quota holds the maximum "
-            f"{state.max_claims_per_agent} claims."
+            f"{state.max_claims_per_agent} claims.",
         )
     for member in members:
         held = state.claims.get(member.task_id)
         if held is not None and held.owner != claimant and held.lease_expires_at > now:
-            return f"Task '{member.task_id}' is already claimed by {held.owner}."
+            return _Refusal(
+                ClaimSetRefusalCode.TASK_HELD,
+                f"Task '{member.task_id}' is already claimed by {held.owner}.",
+            )
         conflict = find_scope_conflict(
             state.claims,
             task=member.task_id,
@@ -289,9 +310,10 @@ def _against_state(
         )
         if conflict is not None:
             other_id, other_owner = conflict
-            return (
+            return _Refusal(
+                ClaimSetRefusalCode.SCOPE_CONFLICT,
                 f"Task '{member.task_id}' file scope conflicts with "
-                f"'{other_id}' held by {other_owner}."
+                f"'{other_id}' held by {other_owner}.",
             )
     return None
 
@@ -334,18 +356,23 @@ def _journal_denial(
     claimant: str,
     attempt_id: str,
     members: Sequence[ClaimSetMember],
-    reason: str,
+    reason: _Refusal,
 ) -> None:
-    """Append one denial row naming every parsed member."""
+    """Journal the parsed members and their content-minimised receipt fields."""
     if journal is None:
         return
+    requested = [_requested(member) for member in members]
+    member_digests, scope = claim_set_digests(requested)
     journal.append(
         EventKind.CLAIM_SET_DENIED,
         {
             "attempt_id": attempt_id,
             "claimant": claimant,
-            "reason": reason,
-            "members": [_requested(member) for member in members],
+            "reason": reason.message,
+            "members": requested,
+            "member_sha256s": member_digests,
+            "scope_sha256": scope,
+            "reason_code": reason.code.value,
         },
         durable=True,
     )

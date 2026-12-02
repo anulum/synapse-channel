@@ -1161,6 +1161,9 @@ receipt-bearing or intentionally non-receipt, and the two sets MUST be disjoint.
 claim denial, guard denial, dead-letter escalation, identity-pin reclaim or
 identity-key enrolment MUST project its existing bounded audit payload through
 the universal receipt read side with the original sequence and timestamp.
+A claim-set denial, cell federation refusal or fail-closed operation MUST
+retain those same anchors and project only the fields in the
+[refusal receipt table](cli.md#refusal-receipt-kinds).
 Projection MUST NOT invent
 success, model action, or an undisclosed raw task/path value. Ordinary state,
 chat, memory, and idempotency events remain explicitly non-receipt rather than

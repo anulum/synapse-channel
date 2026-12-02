@@ -9,6 +9,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import threading
 from pathlib import Path
 from typing import Any
@@ -21,6 +23,7 @@ from synapse_channel.core.journal_replay import replay
 from synapse_channel.core.namespace_ownership import NamespaceOwnership
 from synapse_channel.core.persistence import EventStore
 from synapse_channel.core.state import SynapseState
+from synapse_channel.dashboard_store_feeds import build_receipts_feed
 
 ATTEMPT = "ab" * 16
 
@@ -286,3 +289,49 @@ def test_a_boolean_ttl_uses_the_default_duration() -> None:
     )
     assert decision.granted
     assert state.claims["T1"].lease_expires_at == pytest.approx(10.0 + state.default_ttl_seconds)
+
+
+def test_claim_set_denial_receipt_exposes_only_order_independent_digests(tmp_path: Path) -> None:
+    """Read refused claim sets through the dashboard feed on a real journal."""
+    state = SynapseState()
+    assert state.claim("other-owner", "held-task", paths=["private/file.py"], now=10.0)[0]
+    member = _member("held-task", "private/file.py", "private-project")
+    other = _member("free-task", "private/other.py", "private-project")
+    path = tmp_path / "journal.db"
+    with EventStore(path) as store:
+        for members in ([member, other], [other, member]):
+            result = grant_claim_set(
+                state, "private-claimant", members, attempt_id=ATTEMPT, now=10.0, journal=store
+            )
+            assert not result.granted and "other-owner" in result.reason
+        rows = tuple(store.iter_events())
+    raw = build_receipts_feed(path)["receipts"]
+    assert isinstance(raw, list) and len(raw) == 2
+    payload = raw[0]["payload"]
+    expected_members = sorted(
+        hashlib.sha256(json.dumps(item, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+        for item in rows[0].payload["members"]
+    )
+    assert payload == {
+        "member_sha256s": expected_members,
+        "scope_sha256": hashlib.sha256(
+            json.dumps(expected_members, separators=(",", ":")).encode()
+        ).hexdigest(),
+        "reason_code": "task_held",
+    }
+    assert raw[0]["kind"] == "claim-set-denial"
+    assert raw[0]["subject"] == payload["scope_sha256"]
+    assert raw[0]["seq"] == rows[0].seq and raw[0]["ts"] == rows[0].ts
+    assert raw[1]["payload"] == payload == {key: rows[0].payload[key] for key in payload}
+    rendered = json.dumps(raw)
+    assert all(
+        value not in rendered
+        for value in (
+            "held-task",
+            "free-task",
+            "private/",
+            "private-project",
+            "other-owner",
+            ATTEMPT,
+        )
+    )

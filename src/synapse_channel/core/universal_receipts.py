@@ -24,6 +24,7 @@ from synapse_channel.core.approvals import (
     parse_approval_addressing,
     parse_approval_note,
 )
+from synapse_channel.core.coordination_settlement import FAIL_CLOSED_REASONS
 from synapse_channel.core.delivery_receipts import (
     DELIVERY_RECEIPT_EVENT_KINDS,
     receipt_event_to_json,
@@ -31,6 +32,12 @@ from synapse_channel.core.delivery_receipts import (
 from synapse_channel.core.journal import EventKind
 from synapse_channel.core.persistence import StoredEvent
 from synapse_channel.core.receipts import RELEASE_RECEIPT_PREFIX
+from synapse_channel.core.refusal_receipt_fields import (
+    UNCLASSIFIED,
+    allow_reason,
+    claim_set_receipt_fields,
+    refusal_identifier_digest,
+)
 
 RECEIPT_PROGRESS_KINDS = frozenset(
     {
@@ -46,6 +53,9 @@ RECEIPT_PROGRESS_KINDS = frozenset(
 
 UNIVERSAL_RECEIPT_EVENT_KINDS = DELIVERY_RECEIPT_EVENT_KINDS | {
     EventKind.CLAIM_DENIAL,
+    EventKind.CLAIM_SET_DENIED,
+    EventKind.CELL_FEDERATION_REFUSED,
+    EventKind.OPERATION_FAIL_CLOSED,
     EventKind.DEAD_LETTER_FORWARDING,
     EventKind.DEAD_LETTER_ESCALATION,
     EventKind.GUARD_DENIAL,
@@ -130,15 +140,12 @@ NON_RECEIPT_EVENT_KINDS = frozenset(
         EventKind.DARK_SEAT,
         EventKind.OPERATION_ADMISSION,
         EventKind.OPERATION_CUSTODY,
-        EventKind.OPERATION_FAIL_CLOSED,
         EventKind.CLAIM_SET_GRANTED,
-        EventKind.CLAIM_SET_DENIED,
         EventKind.CLAIM_STALLED,
         EventKind.CLAIM_PROGRESS_RESUMED,
         EventKind.BUNDLE_DISCLOSED,
         EventKind.HUB_RESTARTED,
         EventKind.WITNESS_UNREACHABLE,
-        EventKind.CELL_FEDERATION_REFUSED,
     }
 )
 """Event kinds outside the universal receipt projection.
@@ -237,6 +244,8 @@ def universal_receipt_from_event(event: StoredEvent) -> UniversalReceipt | None:
         return _delivery_receipt(event)
     if event.kind in {EventKind.CLAIM_DENIAL, EventKind.GUARD_DENIAL}:
         return _denial_receipt(event)
+    if event.kind in _REFUSAL_KINDS:
+        return _refusal_receipt(event)
     if event.kind == EventKind.RELEASE_RECEIPT_BINDING:
         return _release_receipt_binding_receipt(event)
     if event.kind == EventKind.SANDBOX_RUN:
@@ -413,6 +422,43 @@ def _denial_receipt(event: StoredEvent) -> UniversalReceipt:
         status="denied",
         summary=summary,
         payload=payload,
+    )
+
+
+_REFUSAL_KINDS = {
+    EventKind.CLAIM_SET_DENIED: "claim-set-denial",
+    EventKind.CELL_FEDERATION_REFUSED: "cell-federation-refusal",
+    EventKind.OPERATION_FAIL_CLOSED: "operation-fail-closed",
+}
+
+
+def _refusal_receipt(event: StoredEvent) -> UniversalReceipt:
+    """Project a refusal using only closed reasons and kind-specific digests."""
+    kind = _REFUSAL_KINDS[event.kind]
+    source = event.payload
+    actor = ""
+    if event.kind == EventKind.CLAIM_SET_DENIED:
+        fields = claim_set_receipt_fields(source)
+        subject = _text(fields, "scope_sha256")
+    elif event.kind == EventKind.CELL_FEDERATION_REFUSED:
+        actor = refusal_identifier_digest(source.get("local_cell"))
+        subject = refusal_identifier_digest(source.get("peer_cell"))
+        reason = UNCLASSIFIED
+        if actor and subject:
+            # The writer always checks the declared cell before the peer service.
+            reason = "service_mismatch" if actor == subject else "cell_mismatch"
+        fields = {"reason_code": reason}
+    else:
+        subject = refusal_identifier_digest(source.get("operation_id"))
+        fields = {"reason_code": allow_reason(source.get("reason"), FAIL_CLOSED_REASONS)}
+    return _receipt(
+        event,
+        kind=kind,
+        subject=subject,
+        actor=actor,
+        status="denied",
+        summary=f"{kind.replace('-', ' ')}: {_text(fields, 'reason_code')}",
+        payload=fields,
     )
 
 

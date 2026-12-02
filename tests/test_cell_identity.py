@@ -9,6 +9,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import sqlite3
 from contextlib import ExitStack, closing
 from pathlib import Path
@@ -34,6 +36,7 @@ from synapse_channel.core.message_auth_durable import DurableMessageAuthReplaySt
 from synapse_channel.core.persistence import EventStore
 from synapse_channel.core.persistence_store_format import STORE_FORMAT
 from synapse_channel.core.store_migration import DeclaredMigration, apply_declared_migration
+from synapse_channel.dashboard_store_feeds import build_receipts_feed
 
 
 def _unused(*_args: object, **_kwargs: object) -> None:
@@ -213,3 +216,28 @@ def test_bad_cell_names_and_a_store_that_already_has_rows_are_refused(tmp_path: 
     missing.execute("INSERT INTO store_format VALUES (1, 2, 'x', 'x')")
     assert read_cell_id(missing) == UNASSIGNED_CELL
     missing.close()
+
+
+@pytest.mark.parametrize(
+    ("peer", "reason"), [("other-cell", "cell_mismatch"), ("local-cell", "service_mismatch")]
+)
+def test_cell_refusal_receipt_exposes_only_cell_digests(
+    tmp_path: Path, peer: str, reason: str
+) -> None:
+    """Read an actual federation refusal through the universal receipt feed."""
+    path = tmp_path / "journal.db"
+    with EventStore(path, cell_id="local-cell") as store:
+        with pytest.raises(CellIdentityError):
+            open_cell_peer(store, peer, "private-service")
+        row = next(iter(store.iter_events()))
+    raw = build_receipts_feed(path)["receipts"]
+    assert isinstance(raw, list) and len(raw) == 1
+    (receipt,) = raw
+    assert receipt["kind"] == "cell-federation-refusal"
+    assert receipt["actor"] == hashlib.sha256(b"local-cell").hexdigest()
+    assert receipt["subject"] == hashlib.sha256(peer.encode()).hexdigest()
+    assert receipt["payload"] == {"reason_code": reason}
+    assert receipt["seq"] == row.seq and receipt["ts"] == row.ts
+    assert all(
+        value not in json.dumps(receipt) for value in (peer, "local-cell", "private-service")
+    )
