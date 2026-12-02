@@ -96,14 +96,16 @@ def _presented_key_id(signature: Mapping[str, Any]) -> str:
 
 
 def _safe_key_id_token(raw: str) -> str:
-    """Render an untrusted key id as one bounded, whitespace-free, terminal-safe token.
+    r"""Render an untrusted key id as one bounded, whitespace-free, terminal-safe token.
 
-    Control characters and bidi/format code points are escaped by
+    A literal backslash is doubled first, so the rendering is one-to-one: the
+    text ``\x20`` never reads as an escaped space. Control characters and
+    bidi/format code points are then escaped by
     :func:`~synapse_channel.core.terminal_text.terminal_text`; remaining
     whitespace (including ASCII spaces and Unicode line separators) is escaped
     so structured ``key=value`` hub logs cannot be split or spoofed.
     """
-    sample = raw[: _MAX_REPORTED_KEY_ID_CHARS + 1]
+    sample = raw[: _MAX_REPORTED_KEY_ID_CHARS + 1].replace("\\", "\\\\")
     escaped = "".join(
         f"\\x{ord(ch):02x}"
         if ch.isspace() and ord(ch) <= 0xFF

@@ -20,6 +20,7 @@ from replay_time import SimulatedTime
 from synapse_channel.core.hub_identity_gate import (
     DEFAULT_PINNED_IDENTITY_REPLAY_CAPACITY,
     IDENTITY_BINDING_CLOSE_CODE,
+    IDENTITY_PROOF_REQUIRED,
     HubIdentityGate,
 )
 from synapse_channel.core.identity_binding import DEFAULT_IDENTITY_REPLAY_CAPACITY
@@ -542,3 +543,65 @@ async def test_pin_mismatch_sanitizes_and_bounds_adversarial_presented_key_id(
         f"presented_key={expected_expanded} detail=unknown_key" in caplog.records[-1].getMessage()
     )
     assert f"not presented key {expected_expanded} (unknown_key)." in sent[-1]["message"]
+
+
+@pytest.mark.parametrize("signature", ["not-a-mapping", ["key_id", "k"], 7])
+async def test_an_unpinned_registration_whose_signature_is_not_a_mapping_proves_nothing(
+    signature: object,
+) -> None:
+    """A present but non-mapping signature is no proof: classic admission, or a refusal.
+
+    It never reaches the self-contained verification, so nothing is pinned, and a hub
+    that requires a proof refuses it as unproven rather than failing on its shape.
+    """
+    carol_key = Ed25519PrivateKey.generate()
+    frame = {
+        "sender": "PROJ/carol",
+        "identity_public_key": _public_key_b64(carol_key),
+        "signature": signature,
+    }
+    pins = IdentityPinStore()
+    gate, sent = _gate(require_identity_binding=False, pin_store=pins)
+    ws = _FakeWebSocket()
+    assert await gate.verify_identity("PROJ/carol", frame, ws) is True
+    assert ws.closed is None and sent == []
+    assert pins.pinned("PROJ/carol") is None
+
+    strict, strict_sent = _gate(
+        require_identity_binding=False, pin_store=pins, require_identity_proof=lambda: True
+    )
+    strict_ws = _FakeWebSocket()
+    assert await strict.verify_identity("PROJ/carol", frame, strict_ws) is False
+    assert strict_ws.closed == (IDENTITY_BINDING_CLOSE_CODE, "identity proof required")
+    assert strict_sent[-1]["verification_result"] == IDENTITY_PROOF_REQUIRED
+    assert pins.pinned("PROJ/carol") is None
+
+
+async def test_a_literal_backslash_renders_apart_from_an_escape(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    r"""The rendering is one-to-one: a literal backslash doubles, so ``\x20`` is not a space."""
+    alice_key = Ed25519PrivateKey.generate()
+    other_key = Ed25519PrivateKey.generate()
+    pins = IdentityPinStore()
+    pins.pin("PROJ/alice", key_id="machine-aaa111", public_key=_public_key_b64(alice_key), now=_NOW)
+    gate, sent = _gate(require_identity_binding=False, pin_store=pins)
+
+    rendered: dict[str, str] = {}
+    for index, key_id in enumerate(("k\\x20z", "k z", "a\\b", "\\" * 40)):
+        frame = _tofu_registration(
+            other_key, sender="PROJ/alice", key_id=key_id, nonce=f"backslash-{index}"
+        )
+        caplog.clear()
+        with caplog.at_level(logging.WARNING, logger="synapse.hub"):
+            assert await gate.verify_identity("PROJ/alice", frame, _FakeWebSocket()) is False
+        line = caplog.records[-1].getMessage()
+        token = line.split(" presented_key=", 1)[1].split(" detail=", 1)[0]
+        assert f"not presented key {token} (unknown_key)." in sent[-1]["message"]
+        rendered[key_id] = token
+
+    assert rendered["k\\x20z"] == r"k\\x20z"
+    assert rendered["k z"] == r"k\x20z"
+    assert rendered["k\\x20z"] != rendered["k z"]
+    assert rendered["a\\b"] == r"a\\b"
+    assert rendered["\\" * 40] == "\\" * 64 + "..."  # doubled, then bounded

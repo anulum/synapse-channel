@@ -88,16 +88,18 @@ The ACL model and its evaluation are implemented in
   in the same directory. A pinned
   name refuses a missing signature or any other key with close code `4013`
   (`identity pin mismatch`), logs both the pinned key id and the presented key
-  id (or `none` when absent, bounded and terminal-safe), and names the pinned
-  key id, any mismatched presented key id, the `XDG_DATA_HOME` check, and the
-  governed recovery command. Redirecting `XDG_DATA_HOME` creates a second machine key
+  id (or `none` when absent; bounded and terminal-safe, with a literal backslash
+  doubled so the rendering is one-to-one), and names the pinned key id and the
+  governed recovery command. When the presented key id differs from the pin, the
+  error also names the presented key id and asks to check whether
+  `XDG_DATA_HOME` selects another machine key. Redirecting `XDG_DATA_HOME` creates a second machine key
   under that new data home; the hub then refuses the pinned seat with the same
   close code `4013`. `synapse doctor` names `XDG_DATA_HOME` as the holder.
   Unsigned names keep classic semantics unless the hub runs
   with `--require-identity-proof`, which refuses a registration that proves
   no key (close code `4013`, `identity proof required`, verification result
   `identity_proof_required`), a signature without `identity_public_key`
-  included. Current `synapse` clients prove the machine key on their own;
+  and a `signature` that is not a mapping included. Current `synapse` clients prove the machine key on their own;
   a client built with `machine_identity=False`, or one that does not sign
   its registration, is refused. With the flag a hub that cannot verify
   proofs (no `cryptography`) refuses unpinned names too, and the command

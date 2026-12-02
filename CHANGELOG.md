@@ -100,7 +100,8 @@ execution evidence when carrying a release claim forward.
 
 - Identity-pin refusals (`core/hub_identity_gate.py`) now log both the pinned key id and the
   presented `signature.key_id` (`presented_key=...`, or `none` when absent, bounded to 64
-  characters with terminal controls and whitespace escaped). When the presented key differs
+  characters with terminal controls and whitespace escaped and a literal backslash doubled,
+  so the rendering is one-to-one). When the presented key differs
   from the pin, the refusal error also names the presented key id and points operators to check
   whether `XDG_DATA_HOME` selects another machine key alongside the governed reclaim command.
 
