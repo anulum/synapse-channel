@@ -36,7 +36,8 @@ may share the file, and SQLite serializes them.
   does not own the pool, such as a standby holding a copy before it fails over, writes
   nothing for a peer's reservation or settlement either: its copy must keep reproducing
   the checkpoint a signed revocation names, and no refusal may be stored under a key the
-  peer retries once that hub is the owner.
+  peer retries once that hub is the owner. All these refusals are counted in memory
+  instead (:meth:`SpendLedger.unrecorded_refusals`).
 - **Operator acts.** Configuring a pool and reconciling a reservation are local
   operations on the owner host. They are never exposed over the wire.
 """
@@ -94,6 +95,7 @@ from synapse_channel.core.spend_pool import (
     validate_config,
     validate_request,
 )
+from synapse_channel.core.spend_refusal_counts import UnrecordedRefusals
 from synapse_channel.core.spend_seal_release import (
     find_journal_seal_document,
     parse_seal_release_request,
@@ -324,8 +326,28 @@ class SpendLedger:
         self.owner_hub_id = owner_hub_id
         self._cache_lock = threading.RLock()
         self._pool_cache: dict[str, CachedPool] = {}
+        self._unrecorded = UnrecordedRefusals()
         with closing(self._connect()):
             pass
+
+    def unrecorded_refusals(self) -> dict[str, int]:
+        """Return this process's totals of the requests refused without any ledger write.
+
+        The totals live in memory only: they reset when the process restarts, and another
+        ``SpendLedger`` opened on the same file counts from zero.
+        """
+        return self._unrecorded.totals()
+
+    def _unrecorded_refusal(
+        self, field: str, caller: str, state: PoolState, reason: str
+    ) -> dict[str, object]:
+        """Count a refusal that writes nothing, then return the uniform refusal.
+
+        ``reason`` names it for a configured pool; for an unconfigured one it is
+        ``unknown_pool``.
+        """
+        self._unrecorded.record(reason if state.config is not None else "unknown_pool", caller)
+        return _refusal(field)
 
     def _connect(self) -> sqlite3.Connection:
         """Open the version-checked WAL ledger inside its owner-only directory."""
@@ -621,9 +643,10 @@ class SpendLedger:
             if state.config is None or (caller, request.project) not in state.config.grantees:
                 # Nothing is written for a pool the caller may not use (an unknown pool
                 # included): its chain digest and the ledger's size stay out of reach.
-                return _refusal("admitted")
+                return self._unrecorded_refusal("admitted", caller, state, "caller_not_granted")
             if state.config.owner_hub_id != self.owner_hub_id:
-                return _refusal("admitted")  # a non-owner's copy stays the checkpointed one
+                # A non-owner's copy stays the checkpointed one.
+                return self._unrecorded_refusal("admitted", caller, state, "not_owner")
             reason = self._refusal_reason(state, caller, request, now)
             if reason is not None:
                 self._stage_append(
@@ -743,9 +766,10 @@ class SpendLedger:
             state = self._session_pool(session, pool_id)
             reservation = state.reservations.get(reservation_id)
             if reservation is None or reservation.caller != caller:
-                return _refusal("settled")
+                return self._unrecorded_refusal("settled", caller, state, "foreign_reservation")
             if cast("PoolConfig", state.config).owner_hub_id != self.owner_hub_id:
-                return _refusal("settled")  # a non-owner's copy stays the checkpointed one
+                # A non-owner's copy stays the checkpointed one.
+                return self._unrecorded_refusal("settled", caller, state, "not_owner")
             reason = self._settlement_refusal(state, reservation)
             if reason is not None:
                 self._stage_append(

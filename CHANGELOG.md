@@ -65,6 +65,15 @@ execution evidence when carrying a release claim forward.
 
 ### Added
 
+- **Well-formed spend requests that a hub refuses without writing anything stay observable.** A request for
+  an unknown pool, one from a caller the pool does not grant, a settlement of a reservation the caller does not
+  hold, and a reservation or settlement sent to a hub that does not own the pool leave no ledger row, so the hub
+  counts them in memory, under four fixed reasons and never per pool or caller. A malformed request is refused
+  before any pool is read and is not counted. `/metrics` serves `synapse_spend_unrecorded_<reason>_total`,
+  `/health` serves `spend_unrecorded_refusals`, and `SpendLedger.unrecorded_refusals()` returns the totals. The
+  hub logs at most one warning per reason per minute, with the count since the last line and the latest caller
+  quoted. The counts reset when the hub restarts, and `synapse spend status` does not show them.
+
 - **`run_root` commits a projected view of the log while the store streams (`core/merkle.py`).** It takes an
   optional `view`, a projection applied to each event before it is hashed. With `view=public_event_view` the root
   over the public multi-hub view is built in bounded memory instead of from the whole log held in memory. The view

@@ -361,6 +361,26 @@ def collect_hub_metrics(hub: SynapseHub) -> list[Metric]:
             "gauge",
             hub.counters.operation_outbox_pending,
         ),
+    ] + _spend_metrics(hub)
+
+
+def _spend_metrics(hub: SynapseHub) -> list[Metric]:
+    """Return one counter per reason a spend request was refused without a ledger write.
+
+    The series exist only when the hub owns a spend ledger. They count this hub process
+    only, so they reset on restart, as Prometheus counters may.
+    """
+    ledger = hub.spend_ledger
+    if ledger is None:
+        return []
+    return [
+        Metric(
+            f"synapse_spend_unrecorded_{reason}_total",
+            f"Spend requests refused without a ledger write ({reason}) since start.",
+            "counter",
+            total,
+        )
+        for reason, total in ledger.unrecorded_refusals().items()
     ]
 
 
@@ -386,14 +406,15 @@ def health_snapshot(hub: SynapseHub) -> dict[str, Any]:
         a config drift; ``protocol_version`` changes only on a wire-incompatible one.
         ``message_forward`` maps each peer hub with unanswered forwarded chats to its
         ``pending`` count and ``oldest_pending_seconds``; it is empty when nothing
-        waits.
+        waits. A hub that owns a spend ledger adds ``spend_unrecorded_refusals``:
+        this process's totals of the spend requests refused without a ledger write.
     """
     # Imported lazily: the package __init__ imports this module, so a top-level
     # import would be circular; by call time the package is fully initialised.
     from synapse_channel import __version__
     from synapse_channel.core.protocol import WIRE_PROTOCOL_VERSION
 
-    return {
+    snapshot: dict[str, Any] = {
         "status": "degraded" if hub.journal_corrupt_rows else "ok",
         "journal_corrupt_rows": len(hub.journal_corrupt_rows),
         "version": __version__,
@@ -414,3 +435,6 @@ def health_snapshot(hub: SynapseHub) -> dict[str, Any]:
             )
         },
     }
+    if hub.spend_ledger is not None:
+        snapshot["spend_unrecorded_refusals"] = hub.spend_ledger.unrecorded_refusals()
+    return snapshot

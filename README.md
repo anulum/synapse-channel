@@ -1970,11 +1970,11 @@ an installed protected runtime or revocation fencing.
 |---|---:|
 | Package version | 0.99.70 |
 | Public API exports | 70 |
-| Package modules | 1167 |
-| Classes | 1730 |
+| Package modules | 1168 |
+| Classes | 1731 |
 | Wire message types | 137 |
 | CLI subcommands | 352 |
-| Test functions | 16604 |
+| Test functions | 16609 |
 | Benchmark harnesses | 17 |
 | Documentation pages | 103 |
 | GitHub Actions workflows | 29 |

@@ -102,6 +102,26 @@ happened. The signals that matter operationally:
   for each peer hub (`pending` and `oldest_pending_seconds`), so the operator
   can see which peer it is. Both read the durable outbox and never a message
   body.
+- `synapse_spend_unrecorded_unknown_pool_total`,
+  `synapse_spend_unrecorded_caller_not_granted_total`,
+  `synapse_spend_unrecorded_foreign_reservation_total` and
+  `synapse_spend_unrecorded_not_owner_total` exist only on a hub that holds a
+  spend ledger (`--spend-ledger`).
+  - They count the well-formed spend requests the ledger refused without
+    writing anything: a request for an unknown pool, one from a caller the pool
+    does not grant, a settlement of a reservation the caller does not hold, and
+    a reservation or settlement sent to a hub that does not own the pool. A
+    malformed request is refused before any pool is read and is not counted. A
+    rising value of the first three means a peer is probing pools it may not
+    use; on a standby, `not_owner` counts peers that called it before it took
+    over.
+  - The counts belong to this hub process. They reset when it restarts and never
+    reach the ledger file, so `synapse spend status` and `synapse spend audit`,
+    which open the ledger themselves, do not show them.
+  - The `spend_unrecorded_refusals` field of `/health` gives the same four
+    totals.
+  - The hub logs at most one warning per reason per minute, with the number of
+    refusals since that reason's previous line and the latest caller.
 - `synapse_dead_letters` is a gauge. `SynapseDeadLettersGrowing` pages only
   when the gauge is higher at the end of 15 minutes than at the start, so a
   ledger that drains and refills does not page. A real increase means someone

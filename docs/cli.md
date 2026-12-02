@@ -3266,6 +3266,12 @@ reaches a peer.
     either. Its copy keeps reproducing the checkpoint the signed revocation
     names, and a retry with the same key or usage reference is decided once
     that hub owns the pool.
+  - The hub counts all these refusals of well-formed requests in memory
+    instead; a malformed request is refused before any pool is read and is not
+    counted. It serves the totals in `/metrics` and `/health`, and logs at most
+    one warning per reason per minute (see [Observability](observability.md)). The counts belong to the hub
+    process: they reset on restart, and `status` and `audit`, which open the
+    ledger file themselves, do not show them.
   - The current owner settles only in an unrevoked epoch.
 - **Amounts.** Every amount is a decimal string with at most 30 digits, at most
   18 decimals and a magnitude below 10**19. The ledger computes exactly: an
