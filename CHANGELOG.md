@@ -86,6 +86,12 @@ execution evidence when carrying a release claim forward.
   one host no longer share a fixed name, where the second server was refused with a name conflict and kept
   reconnecting. Each client is read only from its own variable.
 
+- **`synapse mcp --name-suffix <s>` gives each Codex seat its own bridge name.** Codex passes no session
+  identifier to its MCP child and passes `args` verbatim, so a fixed `--name` was shared by every Codex
+  session on a host. With `env_vars = ["SYN_PROJECT", "SYN_IDENTITY"]` forwarded, the bridge registers as
+  `<SYN_IDENTITY>-<s>`. A malformed suffix, a missing or disagreeing pair, `--name`, `--native-client`
+  and the HTTPS transport are refused before any hub connection.
+
 - Universal receipts now cover denied claim sets, refused cell federation,
   and failed-closed operations. They expose the corresponding SHA-256
   digests and closed reason codes. Raw members, cell names, operation ids

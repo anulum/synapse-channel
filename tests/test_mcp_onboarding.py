@@ -8,13 +8,19 @@
 
 from __future__ import annotations
 
+import os
+import subprocess
 import sys
 from typing import Any
 
 import pytest
 
 from synapse_channel import cli, cli_mcp, ergonomics
-from synapse_channel.mcp.onboarding import McpIdentityResolution, resolve_mcp_identity
+from synapse_channel.mcp.onboarding import (
+    McpIdentityResolution,
+    resolve_mcp_identity,
+    suffixed_seat_identity,
+)
 
 
 def test_explicit_name_beats_poisoned_ambient_identity() -> None:
@@ -203,3 +209,169 @@ def test_cmd_surfaces_an_ambient_identity_override_only_on_stderr(
     captured = capsys.readouterr()
     assert captured.out == ""
     assert "explicit --name overrides ambient SYN_IDENTITY=OTHER/foreign" in captured.err
+
+
+_SEAT_ENV = {"SYN_PROJECT": "PROJ", "SYN_IDENTITY": "PROJ/terminal-7", "HOME": "/home/me"}
+
+
+def _seat_identity(env: dict[str, str]) -> McpIdentityResolution:
+    return resolve_mcp_identity(None, env=env, cwd_basename="OTHER", home_basename="me")
+
+
+def test_name_suffix_derives_a_seat_specific_bridge_name() -> None:
+    """An agreeing seat pair gives the bridge ``<SYN_IDENTITY>-<suffix>``."""
+    resolved = suffixed_seat_identity(_seat_identity(_SEAT_ENV), "mcp", env=_SEAT_ENV)
+
+    assert resolved == McpIdentityResolution(
+        name="PROJ/terminal-7-mcp",
+        project="PROJ",
+        source="env",
+        note="name derived from SYN_IDENTITY with suffix mcp",
+    )
+
+
+def test_two_seats_with_one_static_config_get_distinct_names() -> None:
+    """The same configured suffix stays distinct across seats, unlike a static ``--name``."""
+    other = {**_SEAT_ENV, "SYN_IDENTITY": "PROJ/terminal-8"}
+
+    names = {
+        suffixed_seat_identity(_seat_identity(env), "mcp", env=env).name
+        for env in (_SEAT_ENV, other)
+    }
+
+    assert names == {"PROJ/terminal-7-mcp", "PROJ/terminal-8-mcp"}
+
+
+@pytest.mark.parametrize(
+    "suffix",
+    ["", "MCP", "-mcp", "m/cp", "m cp", "m_cp", "a" * 33, "mcp\n"],
+)
+def test_name_suffix_refuses_a_malformed_suffix(suffix: str) -> None:
+    """Only 1-32 lowercase letters, digits or ``-`` with a leading letter or digit pass."""
+    with pytest.raises(ValueError, match="--name-suffix must be 1-32"):
+        suffixed_seat_identity(_seat_identity(_SEAT_ENV), suffix, env=_SEAT_ENV)
+
+
+def test_name_suffix_accepts_the_longest_suffix() -> None:
+    """A 32-character suffix is the upper bound that still resolves."""
+    resolved = suffixed_seat_identity(_seat_identity(_SEAT_ENV), "a" * 32, env=_SEAT_ENV)
+
+    assert resolved.name == "PROJ/terminal-7-" + "a" * 32
+
+
+@pytest.mark.parametrize(
+    "env",
+    [
+        {"SYN_PROJECT": "PROJ", "HOME": "/home/me"},
+        {"SYN_IDENTITY": "PROJ/terminal-7", "HOME": "/home/me"},
+        {"SYN_PROJECT": "OTHER", "SYN_IDENTITY": "PROJ/terminal-7", "HOME": "/home/me"},
+        {"SYN_PROJECT": "PROJ", "SYN_IDENTITY": "PROJ", "HOME": "/home/me"},
+        {"HOME": "/home/me"},
+    ],
+)
+def test_name_suffix_requires_an_agreeing_seat_pair(env: dict[str, str]) -> None:
+    """A project alone, an unpaired identity or the git fallback never gets a suffix."""
+    with pytest.raises(ValueError, match="requires an agreeing SYN_PROJECT and SYN_IDENTITY"):
+        suffixed_seat_identity(_seat_identity(env), "mcp", env=env)
+
+
+def test_name_suffix_refuses_a_flag_resolution() -> None:
+    """An explicit ``--name`` resolution is never suffixed, even with an agreeing pair."""
+    explicit = resolve_mcp_identity("PROJ/terminal-7", env=_SEAT_ENV)
+
+    with pytest.raises(ValueError, match="requires an agreeing"):
+        suffixed_seat_identity(explicit, "mcp", env=_SEAT_ENV)
+
+
+def test_name_suffix_refuses_a_name_beyond_the_identity_limit() -> None:
+    """A seat name near 256 characters cannot grow past the hub's identity limit."""
+    seat = "PROJ/" + "t" * 250
+    env = {**_SEAT_ENV, "SYN_IDENTITY": seat}
+
+    with pytest.raises(ValueError, match="not a valid hub identity"):
+        suffixed_seat_identity(_seat_identity(env), "mcp", env=env)
+
+
+def test_name_suffix_reads_the_process_environment_by_default(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Without ``env`` the suffix is derived from ``os.environ``."""
+    for key, value in _SEAT_ENV.items():
+        monkeypatch.setenv(key, value)
+
+    resolved = suffixed_seat_identity(_seat_identity(_SEAT_ENV), "codex")
+
+    assert resolved.name == "PROJ/terminal-7-codex"
+
+
+def _real_mcp(args: list[str], *, seat: str | None = "PROJ/terminal-7") -> Any:
+    """Run the public ``synapse mcp`` command as a real process with a seat pair or none."""
+    env = {key: value for key, value in os.environ.items() if not key.startswith("SYN_")}
+    if seat is not None:
+        env.update({"SYN_PROJECT": seat.split("/", 1)[0], "SYN_IDENTITY": seat})
+    return subprocess.run(
+        [sys.executable, "-m", "synapse_channel.cli", "mcp", *args],
+        env=env,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+
+
+def test_real_cli_derives_the_suffixed_seat_name_before_connecting() -> None:
+    """The real command names the bridge ``<SYN_IDENTITY>-<suffix>`` and says so on stderr."""
+    result = _real_mcp(
+        ["--uri", os.environ["SYNAPSE_URI"], "--ready-timeout", "1", "--name-suffix", "codex"]
+    )
+
+    assert result.stdout == ""
+    assert "[PROJ/terminal-7-codex] note: name derived from SYN_IDENTITY with suffix codex" in (
+        result.stderr
+    )
+    assert "[PROJ/terminal-7-codex] MCP bridge identity resolved from env" in result.stderr
+
+
+@pytest.mark.parametrize(
+    ("args", "message"),
+    [
+        (["--name", "PROJ/x", "--name-suffix", "mcp"], "cannot be combined with --name"),
+        (["--name", "", "--name-suffix", "mcp"], "cannot be combined with --name"),
+        (
+            ["--native-client", "claude", "--name-suffix", "mcp"],
+            "cannot be combined with --name or --native-client",
+        ),
+        (["--name-suffix", "MCP"], "--name-suffix must be 1-32"),
+        (
+            ["--transport", "streamable-http", "--name-suffix", "mcp"],
+            "--name-suffix requires stdio transport",
+        ),
+    ],
+)
+def test_real_cli_refuses_a_suffix_conflict_before_any_connection(
+    args: list[str], message: str
+) -> None:
+    """Conflicting, blank-name, malformed or HTTPS suffix requests exit 2 from the real command."""
+    result = _real_mcp(["--uri", os.environ["SYNAPSE_URI"], *args])
+
+    assert result.returncode == 2
+    assert result.stdout == ""
+    assert message in result.stderr
+    assert "MCP bridge identity resolved" not in result.stderr
+
+
+def test_real_cli_refuses_a_suffix_without_an_agreeing_seat_pair() -> None:
+    """Without a forwarded seat pair the real command refuses the suffix."""
+    result = _real_mcp(["--uri", os.environ["SYNAPSE_URI"], "--name-suffix", "mcp"], seat=None)
+
+    assert result.returncode == 2
+    assert "requires an agreeing SYN_PROJECT and SYN_IDENTITY" in result.stderr
+
+
+def test_parser_accepts_the_name_suffix_option() -> None:
+    """The real top-level parser exposes ``--name-suffix`` on ``synapse mcp``."""
+    args = cli.build_parser().parse_args(["mcp", "--name-suffix", "codex"])
+
+    assert args.name_suffix == "codex"
+    assert args.name is None

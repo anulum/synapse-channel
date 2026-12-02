@@ -31,7 +31,11 @@ from synapse_channel.mcp.native_session import (
     NativeSessionError,
     native_stdio_session,
 )
-from synapse_channel.mcp.onboarding import McpIdentityResolution, resolve_mcp_identity
+from synapse_channel.mcp.onboarding import (
+    McpIdentityResolution,
+    resolve_mcp_identity,
+    suffixed_seat_identity,
+)
 from synapse_channel.mcp.server import DEFAULT_REQUEST_TIMEOUT, serve_stdio
 
 CliDispatcher = Callable[[list[str] | None], int]
@@ -76,6 +80,28 @@ def _run_stdio(args: argparse.Namespace, identity: McpIdentityResolution) -> int
         return 0
 
 
+def _stdio_identity(args: argparse.Namespace) -> McpIdentityResolution:
+    """Resolve the stdio bridge name from ``--name``, ``--native-client`` and ``--name-suffix``.
+
+    Raises
+    ------
+    ValueError
+        If the options conflict or the name cannot be resolved safely.
+    """
+    name = getattr(args, "name", None)
+    native_client = getattr(args, "native_client", None)
+    suffix = getattr(args, "name_suffix", None)
+    if suffix is not None and (name is not None or native_client is not None):
+        raise ValueError(
+            "synapse mcp: --name-suffix cannot be combined with --name or --native-client"
+        )
+    if native_client and not name:
+        raise ValueError("synapse mcp: --native-client requires an explicit --name prefix")
+    if suffix is None:
+        return resolve_mcp_identity(name)
+    return suffixed_seat_identity(resolve_mcp_identity(None), suffix)
+
+
 def _cmd_mcp(args: argparse.Namespace) -> int:
     """Run the Model Context Protocol server over stdio, bridged to the hub.
 
@@ -84,9 +110,13 @@ def _cmd_mcp(args: argparse.Namespace) -> int:
     ``mcp`` extra; a missing extra is reported with the install hint and exit ``1``.
     """
     if getattr(args, "transport", "stdio") == "streamable-http":
-        if getattr(args, "native_client", None):
-            print("synapse mcp: --native-client requires stdio transport", file=sys.stderr)
-            return 2
+        for option, flag in (
+            ("native_client", "--native-client"),
+            ("name_suffix", "--name-suffix"),
+        ):
+            if getattr(args, option, None) is not None:
+                print(f"synapse mcp: {flag} requires stdio transport", file=sys.stderr)
+                return 2
         return run_http(args)
     if any(
         getattr(args, option, None)
@@ -105,9 +135,7 @@ def _cmd_mcp(args: argparse.Namespace) -> int:
         )
         return 2
     try:
-        if getattr(args, "native_client", None) and not getattr(args, "name", None):
-            raise ValueError("synapse mcp: --native-client requires an explicit --name prefix")
-        identity = resolve_mcp_identity(getattr(args, "name", None))
+        identity = _stdio_identity(args)
     except ValueError as exc:
         print(str(exc), file=sys.stderr)
         return 2
@@ -123,13 +151,8 @@ def _cmd_mcp(args: argparse.Namespace) -> int:
         return 2
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register the ``mcp`` subparser on the top-level CLI."""
-    mcp = subparsers.add_parser(
-        "mcp",
-        help="Run an MCP server over stdio or private HTTPS (needs the [mcp] extra).",
-    )
-    mcp.add_argument("--uri", default=default_hub_uri())
+def _add_identity_options(mcp: argparse.ArgumentParser) -> None:
+    """Register how the bridge chooses its hub name."""
     mcp.add_argument(
         "--name",
         default=None,
@@ -148,6 +171,24 @@ def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser])
             "Claude Code: CLAUDE_CODE_SESSION_ID) and refuses a duplicate local bridge."
         ),
     )
+    mcp.add_argument(
+        "--name-suffix",
+        default=None,
+        help=(
+            "Register as <SYN_IDENTITY>-<suffix>, from an agreeing SYN_PROJECT/SYN_IDENTITY "
+            "that the client forwards (Codex: env_vars); refused with --name or --native-client."
+        ),
+    )
+
+
+def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    """Register the ``mcp`` subparser on the top-level CLI."""
+    mcp = subparsers.add_parser(
+        "mcp",
+        help="Run an MCP server over stdio or private HTTPS (needs the [mcp] extra).",
+    )
+    mcp.add_argument("--uri", default=default_hub_uri())
+    _add_identity_options(mcp)
     mcp.add_argument("--token", default=None, help="Shared-secret token for a secured hub.")
     mcp.add_argument(
         "--token-file",

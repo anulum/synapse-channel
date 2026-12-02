@@ -139,6 +139,31 @@ For a token-gated hub, add `--token-file /path/to/owner-only-token` to the
 `synapse mcp` command; Synapse reads that file before starting the stdio
 server. Use one active bridge process per identity.
 
+Codex gives its MCP child no session identifier, and it passes `args`
+verbatim, so one fixed `--name` is shared by every Codex session that reads the
+same configuration. The second session is then refused with a name conflict. When
+each seat already runs with its own agreeing `SYN_PROJECT` and `SYN_IDENTITY`,
+forward those two variables and let Synapse derive the bridge name from them:
+
+```toml
+[mcp_servers.synapse]
+command = "synapse"
+args = ["mcp", "--name-suffix", "codex"]
+env_vars = ["SYN_PROJECT", "SYN_IDENTITY"]
+```
+
+A seat with `SYN_IDENTITY=my-repo/terminal-7` then registers as
+`my-repo/terminal-7-codex`. The suffix keeps the bridge apart from the seat's
+own name, which its other commands may hold. The suffix is 1 to 32 lowercase
+ASCII letters, digits or hyphens and starts with a letter or digit. The option
+is refused with `--name` or `--native-client`, without an agreeing pair, on
+the HTTPS transport, and when the result is not a valid hub identity. There is
+no fallback to a shared name. Like the native UUID, the derived name is a
+routing identifier, not authentication. Codex CLI 0.173.0 accepts this
+configuration (`codex mcp get synapse --json` lists both forwarded variables).
+A run with Codex itself starting the server is not part of this release's
+evidence.
+
 Connect-token authentication does not configure per-message HMAC signing.
 The stdio CLI has no HMAC-key flags; a hub requiring that optional profile
 refuses its unsigned mutations. Default machine registration signing, when

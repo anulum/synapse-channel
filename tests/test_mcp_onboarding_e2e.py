@@ -124,3 +124,35 @@ async def test_stdio_send_reports_connection_loss_as_an_error(tmp_path: Path) ->
                 )
                 assert refused.is_error is True
                 assert "hub connection unavailable" in _text_payload(refused)
+
+
+def _seat_server(hub_uri: str, seat: str) -> Any:
+    """Return one seat's server launch with the same arguments every seat shares."""
+    env = {key: value for key, value in os.environ.items() if not key.startswith("SYN_")}
+    env.update({"SYN_PROJECT": "PROJ", "SYN_IDENTITY": seat})
+    return mcp.StdioServerParameters(
+        command=sys.executable,
+        args=["-m", "synapse_channel.cli", "mcp", "--uri", hub_uri, "--name-suffix", "codex"],
+        env=env,
+    )
+
+
+async def test_two_seats_sharing_one_suffix_config_register_distinct_names(
+    tmp_path: Path,
+) -> None:
+    """Two concurrent stdio servers with identical arguments each register their own seat name."""
+    with isolated_hub(tmp_path) as hub:
+        async with mcp_stdio.stdio_client(_seat_server(hub.uri, "PROJ/terminal-7")) as first:
+            async with mcp_stdio.stdio_client(_seat_server(hub.uri, "PROJ/terminal-8")) as second:
+                async with mcp.ClientSession(*first) as one, mcp.ClientSession(*second) as two:
+                    await one.initialize()
+                    await two.initialize()
+                    status_one = json.loads(
+                        _text_payload(await one.call_tool("synapse_status", {}))
+                    )
+                    status_two = json.loads(
+                        _text_payload(await two.call_tool("synapse_status", {}))
+                    )
+
+    assert status_one["identity"] == "PROJ/terminal-7-codex"
+    assert status_two["identity"] == "PROJ/terminal-8-codex"

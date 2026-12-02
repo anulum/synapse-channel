@@ -10,9 +10,12 @@
 from __future__ import annotations
 
 import os
+import re
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
+
+from synapse_channel.core.identifiers import is_valid_sender
 
 
 @dataclass(frozen=True)
@@ -120,3 +123,55 @@ def resolve_mcp_identity(
         source=resolved.source,
         note=note,
     )
+
+
+_NAME_SUFFIX = re.compile(r"[a-z0-9][a-z0-9-]{0,31}")
+
+
+def suffixed_seat_identity(
+    identity: McpIdentityResolution,
+    suffix: str,
+    *,
+    env: Mapping[str, str] | None = None,
+) -> McpIdentityResolution:
+    """Return ``<SYN_IDENTITY>-<suffix>`` for a bridge named from the seat environment.
+
+    A client that forwards the seat's ``SYN_PROJECT`` and ``SYN_IDENTITY`` but no
+    session UUID of its own (Codex, through ``env_vars``) can still give each seat
+    its own bridge name. The suffix keeps the bridge apart from the seat's own
+    name, which short-lived commands of the same seat register.
+
+    Parameters
+    ----------
+    identity : McpIdentityResolution
+        The resolution ``resolve_mcp_identity`` returned without ``--name``.
+    suffix : str
+        One to 32 lowercase ASCII letters, digits or ``-``, starting with a
+        letter or digit.
+    env : Mapping[str, str] or None, optional
+        Environment the identity was resolved from. Defaults to ``os.environ``.
+
+    Returns
+    -------
+    McpIdentityResolution
+        The same resolution with the suffixed name and a note naming it.
+
+    Raises
+    ------
+    ValueError
+        If the suffix is malformed, if the name did not come from an agreeing
+        ``SYN_PROJECT``/``SYN_IDENTITY`` pair, or if the result is not a valid
+        hub identity.
+    """
+    values = os.environ if env is None else env
+    if _NAME_SUFFIX.fullmatch(suffix) is None:
+        raise ValueError("synapse mcp: --name-suffix must be 1-32 lowercase letters, digits or '-'")
+    seat = values.get("SYN_IDENTITY", "").strip()
+    if identity.source != "env" or not seat or identity.name != seat:
+        raise ValueError(
+            "synapse mcp: --name-suffix requires an agreeing SYN_PROJECT and SYN_IDENTITY"
+        )
+    name = f"{seat}-{suffix}"
+    if not is_valid_sender(name):
+        raise ValueError("synapse mcp: the suffixed name is not a valid hub identity")
+    return replace(identity, name=name, note=f"name derived from SYN_IDENTITY with suffix {suffix}")
