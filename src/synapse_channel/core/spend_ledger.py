@@ -29,7 +29,10 @@ may share the file, and SQLite serializes them.
   refuses the ledger, and a schema other than the released one is refused unchanged.
 - **Uniform refusal.** A refused requester sees only
   ``{"admitted": false, "reason": "not-admitted"}``. The detailed reason is an audit
-  row that only the operator reads.
+  row that only the operator reads. A request for an unknown pool, from a caller the
+  pool does not grant, or a settlement of a reservation the caller does not hold
+  writes nothing: no event, no stored answer and no cached state, so a peer cannot
+  change another pool's chain digest or grow the ledger with invented pools.
 - **Operator acts.** Configuring a pool and reconciling a reservation are local
   operations on the owner host. They are never exposed over the wire.
 """
@@ -59,6 +62,7 @@ from synapse_channel.core.secure_path import (
 from synapse_channel.core.spend_epoch import (
     OwnerRevocation,
     SpendEpochError,
+    failover_cause,
     pool_ledger_digest,
     verify_owner_revocation,
 )
@@ -76,6 +80,7 @@ from synapse_channel.core.spend_pool import (
     PROVENANCES,
     PoolConfig,
     PoolState,
+    Reservation,
     ReservationRequest,
     SpendPoolError,
     apply_event,
@@ -411,7 +416,7 @@ class SpendLedger:
                 max_seq = seq
             self._pool_cache[pool_id] = CachedPool(post_stamp, row_count, max_seq, state)
         for pool_id, (state, row_count, max_seq) in session.loaded.items():
-            if pool_id not in session.appended:
+            if pool_id not in session.appended and state.config is not None:
                 self._pool_cache[pool_id] = CachedPool(post_stamp, row_count, max_seq, state)
         if session.appended:
             for other_id, entry in list(self._pool_cache.items()):
@@ -492,7 +497,7 @@ class SpendLedger:
                 live_stamp = capture_storage_stamp(self.path)
                 state, row_count, max_seq = self._resolve_pool(connection, pool_id, live_stamp)
             post_stamp = capture_storage_stamp(self.path)
-            if post_stamp is not None:
+            if post_stamp is not None and state.config is not None:
                 self._pool_cache[pool_id] = CachedPool(post_stamp, row_count, max_seq, state)
             return state.clone()
 
@@ -555,10 +560,14 @@ class SpendLedger:
     def configure(self, document: object, *, now: datetime) -> dict[str, object]:
         """Append one operator configuration of a pool; return its pool id and revision.
 
+        The unit, billing surface, account and tax basis are fixed once the pool has
+        granted a reservation, in any window, so the ledger never sums unlike amounts.
+
         Raises
         ------
         SpendLedgerError
-            When the document is invalid or lowers the owner epoch.
+            When the document is invalid, lowers the owner epoch, or changes the pool's
+            unit, billing surface, account or tax basis after a grant.
         """
         _require_aware(now)
         try:
@@ -570,13 +579,13 @@ class SpendLedger:
             state = self._session_pool(session, config.pool_id)
             if state.config is not None and config.epoch < state.config.epoch:
                 raise SpendLedgerError("the owner epoch cannot go backwards")
-            if state.config is not None and state.unresolved():
+            if state.config is not None and state.reservations:
                 previous = state.config
                 identity = ("unit", "billing_surface", "account_ref", "tax")
                 if any(getattr(previous, name) != getattr(config, name) for name in identity):
                     raise SpendLedgerError(
                         "the unit, billing surface, account or tax basis cannot change "
-                        "while reservations are unresolved; settle or reconcile them first"
+                        "once the pool has granted a reservation; configure a new pool instead"
                     )
             revision = state.revision + 1
             self._stage_append(session, config.pool_id, "pool_config", body, now)
@@ -605,6 +614,10 @@ class SpendLedger:
             stored = self._stored(session.connection, scope, digest, "admitted")
             if stored is not None:
                 return stored
+            if state.config is None or (caller, request.project) not in state.config.grantees:
+                # Nothing is written for a pool the caller may not use (an unknown pool
+                # included): its chain digest and the ledger's size stay out of reach.
+                return _refusal("admitted")
             reason = self._refusal_reason(state, caller, request, now)
             if reason is not None:
                 self._stage_append(
@@ -623,13 +636,10 @@ class SpendLedger:
     def _refusal_reason(
         self, state: PoolState, caller: str, request: ReservationRequest, now: datetime
     ) -> str | None:
-        config = state.config
-        if config is None:
-            return "unknown_pool"
+        config = cast("PoolConfig", state.config)  # reserve answered an unknown pool already
         checks = (
             (config.owner_hub_id != self.owner_hub_id, "not_owner"),
             (config.epoch in state.revoked_epochs, "epoch_revoked"),
-            ((caller, request.project) not in config.grantees, "caller_not_granted"),
             (request.unit != config.unit, "unit_mismatch"),
             (request.tax != config.tax, "tax_basis_mismatch"),
             (request.price_revision != config.price_revision, "price_revision_mismatch"),
@@ -701,6 +711,10 @@ class SpendLedger:
         A final settlement closes the reservation and releases its remaining exposure.
         A running total above the reservation's exposure is an overrun, which blocks
         new grants until the operator reconciles it.
+
+        Only the pool's current owner settles, and not in a revoked epoch: a fenced old
+        owner refuses, so settlements cannot diverge from the new owner's ledger. A
+        settlement of a reservation that ``caller`` does not hold writes nothing.
         """
         _require_aware(now)
         try:
@@ -720,17 +734,17 @@ class SpendLedger:
             stored = self._stored(session.connection, scope, digest, "settled")
             if stored is not None:
                 return stored
-            reservation = self._session_pool(session, pool_id).reservations.get(reservation_id)
-            if reservation is None or reservation.caller != caller or reservation.closed:
+            state = self._session_pool(session, pool_id)
+            reservation = state.reservations.get(reservation_id)
+            if reservation is None or reservation.caller != caller:
+                return _refusal("settled")
+            reason = self._settlement_refusal(state, reservation)
+            if reason is not None:
                 self._stage_append(
                     session,
                     pool_id,
                     "refusal",
-                    {
-                        "caller": caller,
-                        "reason": "settlement_not_accepted",
-                        "request": dict(document),
-                    },
+                    {"caller": caller, "reason": reason, "request": dict(document)},
                     now,
                 )
                 response = _refusal("settled")
@@ -751,6 +765,16 @@ class SpendLedger:
                 }
             self._store(session.connection, scope, digest, response)
         return response
+
+    def _settlement_refusal(self, state: PoolState, reservation: Reservation) -> str | None:
+        """Return why this hub may not settle ``reservation`` now, or ``None``."""
+        config = cast("PoolConfig", state.config)  # a grant follows its configuration
+        checks = (
+            (config.owner_hub_id != self.owner_hub_id, "not_owner"),
+            (config.epoch in state.revoked_epochs, "epoch_revoked"),
+            (reservation.closed, "settlement_not_accepted"),
+        )
+        return next((reason for failed, reason in checks if failed), None)
 
     @_exact
     def reconcile(self, document: object, *, now: datetime) -> dict[str, object]:
@@ -896,7 +920,12 @@ class SpendLedger:
 
     @_exact
     def release_by_seal(self, document: object, *, now: datetime) -> dict[str, object]:
-        """Release an unclosed attempt-bound reservation via a verified operation seal."""
+        """Release an unclosed attempt-bound reservation via a verified operation seal.
+
+        A seal proves the attempt can have no further effect, not that it had none: a
+        reservation with recorded usage or an open overrun is settled or reconciled
+        instead, never released.
+        """
         _require_aware(now)
         try:
             req = parse_seal_release_request(document)
@@ -924,6 +953,12 @@ class SpendLedger:
                         "idempotent": True,
                     }
                 raise SpendLedgerError("the reservation is already closed")
+            # Only a settlement raises the settled total or opens an overrun before the
+            # reservation closes, and each one is in ``usage``.
+            if reservation.usage:
+                raise SpendLedgerError(
+                    "the reservation has recorded usage; settle or reconcile it instead"
+                )
             self._stage_append(session, req.pool_id, "release_no_effect", req.event_body(), now)
         return {
             "released": True,
@@ -1159,11 +1194,14 @@ class SpendLedger:
         revoked, and this copy of the ledger must reproduce the revocation's sequence
         and digest exactly. The revocation and a configuration for the next epoch are
         then appended together. Grants of the old epoch remain outstanding exposure.
+        The next configuration is validated before anything is written, so a refused
+        fail-over leaves the ledger as it was.
 
         Raises
         ------
         SpendLedgerError
-            When any of those checks fails.
+            When any of those checks fails, or the next configuration would be invalid
+            (a revocation cause too long to record, for example).
         """
         _require_aware(now)
         with self._transaction() as session:
@@ -1183,8 +1221,15 @@ class SpendLedger:
                 **config,
                 "epoch": revocation.new_epoch,
                 "owner_hub_id": self.owner_hub_id,
-                "cause": f"failover: {revocation.cause}",
+                "cause": failover_cause(revocation.cause),
             }
+            try:
+                validate_config(successor)
+            except SpendPoolError as exc:
+                raise SpendLedgerError(
+                    f"the next epoch's configuration would be invalid ({exc}); "
+                    "sign a revocation with a shorter cause"
+                ) from exc
             revision = state.revision + 1
             self._stage_append(
                 session,

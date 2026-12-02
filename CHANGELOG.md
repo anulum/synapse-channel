@@ -18,6 +18,32 @@ execution evidence when carrying a release claim forward.
 
 ## [Unreleased]
 
+### Security
+
+- **The shared-spend ledger and its grant check close six holes that an independent review found.** Spend
+  enforcement stays off.
+  - `usable_grant` refuses a grant without a valid pool id or with an epoch below 1. Two new keyword arguments
+    bind a grant: `expected_pool_id` refuses another pool, and `owner_hub_id` refuses an answer from an owner
+    that the latest verified revocation of the pool has replaced.
+  - A fail-over validates the next epoch's configuration before it writes anything. A revocation whose cause
+    was too long to record as `failover: <cause>` used to be committed, after which the ledger could not be
+    read. `sign_owner_revocation` now caps the cause at `MAX_SIGNED_CAUSE` (490) characters and requires a
+    plain-token key id.
+  - A reservation for an unknown pool or from a caller the pool does not grant, and a settlement of a
+    reservation the caller does not hold, write nothing: no refusal event, no stored answer and no cached
+    state. Before, a peer could change another pool's chain digest, which invalidated a prepared fail-over
+    checkpoint, and could grow the ledger with invented pools. These refusals no longer appear in `audit`.
+  - The unit, billing surface, account and tax basis cannot change once the pool has granted a reservation,
+    in any window. Before, a change made after the reservations closed summed two currencies in one window.
+  - A seal no longer releases a reservation with recorded usage or an open overrun. A fenced or replaced owner
+    refuses settlements, audited as `epoch_revoked` or `not_owner`; the new owner settles the old epoch's
+    grants.
+  - `verify_owner_revocation` raises `SpendEpochError` for trusted keys that are not a mapping of base64 text,
+    instead of `AttributeError` or `TypeError`.
+  - **Upgrade:** to change a pool's unit, billing surface, account or tax basis after a grant, configure a new
+    pool. A revocation that an older release signed with a cause over 490 characters is refused at fail-over;
+    sign it again with a shorter cause.
+
 ### Added
 
 - **Every released public multi-hub view stays available, frozen, by version.** `public_event_view(event, *,

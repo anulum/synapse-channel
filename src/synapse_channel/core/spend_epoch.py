@@ -63,6 +63,10 @@ _BODY_FIELDS = frozenset(
 )
 _SIGNED_FIELDS = frozenset({"revocation", "key_id", "signature"})
 _DIGEST_HEX = frozenset("0123456789abcdef")
+_MAX_CAUSE = 500
+_FAILOVER_PREFIX = "failover: "
+MAX_SIGNED_CAUSE = _MAX_CAUSE - len(_FAILOVER_PREFIX)
+"""The longest cause a new revocation may carry, so the successor's ``failover: <cause>`` fits."""
 
 
 class SpendEpochError(SynapseError, ValueError):
@@ -133,7 +137,7 @@ def _validate_body(body: object) -> dict[str, Any]:
     if body["attestation"] not in ATTESTATIONS:
         raise SpendEpochError(f"attestation must be one of {', '.join(ATTESTATIONS)}")
     cause = body["cause"]
-    if not isinstance(cause, str) or not cause.strip() or len(cause) > 500:
+    if not isinstance(cause, str) or not cause.strip() or len(cause) > _MAX_CAUSE:
         raise SpendEpochError("a revocation needs a cause")
     try:
         token(body["pool_id"], "pool_id")
@@ -144,17 +148,35 @@ def _validate_body(body: object) -> dict[str, Any]:
     return dict(body)
 
 
+def failover_cause(cause: str) -> str:
+    """Return the cause the new owner's configuration records for a fail-over."""
+    return f"{_FAILOVER_PREFIX}{cause}"
+
+
 def sign_owner_revocation(
     body: Mapping[str, Any], private_key: Ed25519PrivateKey, key_id: str
 ) -> dict[str, object]:
     """Return the operator-signed revocation document for ``body``.
 
+    The cause may be at most :data:`MAX_SIGNED_CAUSE` characters, so the new owner's
+    configuration can record it as ``failover: <cause>`` within its own limit.
+
     Raises
     ------
     SpendEpochError
-        When the body is malformed.
+        When the body is malformed, its cause is too long to fail over with, or the key
+        id is not a valid token.
     """
     checked = _validate_body(body)
+    if len(checked["cause"]) > MAX_SIGNED_CAUSE:
+        raise SpendEpochError(
+            f"a revocation's cause may be at most {MAX_SIGNED_CAUSE} characters, "
+            "so the new owner's configuration can record it"
+        )
+    try:
+        token(key_id, "key_id")
+    except SpendPoolError as exc:
+        raise SpendEpochError(str(exc)) from exc
     signature = private_key.sign(_canonical(checked))
     return {
         "revocation": checked,
@@ -184,11 +206,15 @@ def verify_owner_revocation(document: object, keys: Mapping[str, str]) -> OwnerR
 
     if not isinstance(document, Mapping) or set(document) != _SIGNED_FIELDS:
         raise SpendEpochError("a signed revocation has exactly revocation, key_id and signature")
+    if not isinstance(keys, Mapping):
+        raise SpendEpochError("the trusted revocation keys must map key ids to public keys")
     body = _validate_body(document["revocation"])
     key_id = document["key_id"]
     public = keys.get(key_id) if isinstance(key_id, str) else None
     if public is None:
         raise SpendEpochError("the revocation is signed by a key the pool does not trust")
+    if not isinstance(public, str):
+        raise SpendEpochError("a trusted revocation key must be base64 text")
     try:
         signature = base64.b64decode(str(document["signature"]), validate=True)
         verifier = Ed25519PublicKey.from_public_bytes(base64.b64decode(public))
@@ -204,15 +230,20 @@ def usable_grant(
     *,
     now: datetime,
     min_remaining_seconds: float = 0.0,
+    expected_pool_id: str | None = None,
+    owner_hub_id: str | None = None,
 ) -> bool:
     """Return whether a peer may *start* consumption on ``grant`` at ``now``.
 
     Starting work needs all of:
-    - the owner admitted the grant;
+    - the owner admitted the grant, for a valid pool id and an epoch of at least 1;
+    - when ``expected_pool_id`` is given, the grant is for exactly that pool;
     - it has not expired: ``expires_at`` must be later than ``now`` plus
       ``min_remaining_seconds``, a margin that also covers clock skew between this host
       and the owner. A missing or unreadable expiry fails closed;
-    - no verified revocation fences its epoch, or any later one, for the same pool.
+    - no verified revocation fences its epoch, or any later one, for the same pool;
+    - when ``owner_hub_id`` (the hub that answered) is given, it is the new owner the
+      latest verified revocation of that pool names, if there is one.
 
     A grant that fails this check may still be settled, and its exposure stays counted
     until the owner records a final settlement or a reconciliation.
@@ -221,17 +252,36 @@ def usable_grant(
         raise SpendEpochError("the evaluation time must include a UTC offset")
     if not math.isfinite(min_remaining_seconds) or min_remaining_seconds < 0:
         raise SpendEpochError("min_remaining_seconds must be a non-negative number")
-    pool_id = grant.get("pool_id")
-    epoch = grant.get("epoch")
-    if grant.get("admitted") is not True or isinstance(epoch, bool) or not isinstance(epoch, int):
+    target = _grant_target(grant, expected_pool_id)
+    if target is None:
         return False
+    pool_id, epoch = target
     try:
         expires_at = timestamp(grant.get("expires_at"), "expires_at")
     except SpendPoolError:
         return False
     if expires_at <= now + timedelta(seconds=min_remaining_seconds):
         return False
-    return all(
-        revocation.pool_id != pool_id or epoch > revocation.revoked_epoch
-        for revocation in revocations
-    )
+    fences = [revocation for revocation in revocations if revocation.pool_id == pool_id]
+    if any(epoch <= revocation.revoked_epoch for revocation in fences):
+        return False
+    if owner_hub_id is None or not fences:
+        return True
+    latest = max(fences, key=lambda revocation: revocation.revoked_epoch)
+    return owner_hub_id == latest.new_owner_hub_id
+
+
+def _grant_target(grant: Mapping[str, Any], expected_pool_id: str | None) -> tuple[str, int] | None:
+    """Return the admitted grant's pool and epoch, or ``None`` when either is unusable."""
+    pool_id = grant.get("pool_id")
+    epoch = grant.get("epoch")
+    if grant.get("admitted") is not True or isinstance(epoch, bool) or not isinstance(epoch, int):
+        return None
+    if epoch < 1:
+        return None
+    if expected_pool_id is not None and pool_id != expected_pool_id:
+        return None
+    try:
+        return token(pool_id, "pool_id"), epoch
+    except SpendPoolError:
+        return None

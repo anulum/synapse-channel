@@ -646,6 +646,9 @@ does not add agent grades to protocol envelopes.
   - The owner answers only a peer its multi-hub serving policy authorises, and
     only with `--spend-ledger`.
   - It decides in its owner-only ledger, never in the replicated journal.
+  - A `reserve` for an unknown pool or a pool that does not grant the caller,
+    and a `settle` of a reservation the caller does not hold, are refused
+    without writing anything to that ledger.
 - **Guard evidence:** `guard_denial` admits one content-minimized native
   file-guard refusal; `guard_denial_recorded` acknowledges its durable sequence.
 - **Native message records:** `native_message_record` stores the record of a

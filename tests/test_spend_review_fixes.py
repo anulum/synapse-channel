@@ -190,8 +190,8 @@ def test_a_new_window_has_its_own_bound_keys_and_keeps_old_open_exposure(tmp_pat
     assert ledger.status("pool-a", now=IN_NEXT)["outstanding"] == "71"
 
 
-def test_the_pool_identity_cannot_change_under_unresolved_reservations(tmp_path: Path) -> None:
-    """No silent unit or billing change while old amounts are still open."""
+def test_the_pool_identity_cannot_change_once_a_reservation_was_granted(tmp_path: Path) -> None:
+    """No silent unit or billing change while old amounts are open, nor once they settle."""
     ledger = _ledger(tmp_path)
     grant = ledger.reserve(PEER, _request(), now=T0)
     for change in (
@@ -200,13 +200,15 @@ def test_the_pool_identity_cannot_change_under_unresolved_reservations(tmp_path:
         {"account_ref": "acct-ref-2"},
         {"cost_basis": {"tax": "post_tax", "fixed_fee": "1", "minimum_charge": "2"}},
     ):
-        with pytest.raises(SpendLedgerError, match="unresolved"):
+        with pytest.raises(SpendLedgerError, match="once the pool has granted"):
             ledger.configure(_config(cause="change", **change), now=T0)
     ledger.configure(
         _config(hard_bound="90", cause="lower only"), now=T0
     )  # other fields may change
     ledger.settle(PEER, _settle(str(grant["reservation_id"])), now=T0)
-    assert ledger.configure(_config(unit="EUR", cause="now resolved"), now=T0)["revision"] == 3
+    with pytest.raises(SpendLedgerError, match="configure a new pool instead"):
+        ledger.configure(_config(unit="EUR", cause="now resolved"), now=T0)
+    assert ledger.status("pool-a", now=T0)["revision"] == 2
 
 
 def test_a_legacy_grant_without_a_window_belongs_to_the_window_it_was_decided_in(

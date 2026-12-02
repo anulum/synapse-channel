@@ -3221,7 +3221,9 @@ reaches a peer.
   - `release-by-seal --file SEAL_RELEASE.json` closes an unclosed, attempt-bound
     reservation once and idempotently (`state == "released_no_effect"`) only
     when the supplied operation seal proves that exact `attempt_id` can no
-    longer have an effect; expired unsealed reservations keep counting.
+    longer have an effect; expired unsealed reservations keep counting. A seal
+    never releases a reservation with recorded usage, an overrun included:
+    settle or reconcile it instead.
 - **Peer request.** `synapse spend request reserve|settle|query|status|verify
   --uri OWNER --local-id HUB --file DOC.json` sends one request from a peer hub.
   Sign it with `--peer-identity-key/--peer-identity-key-id` for an identity-key
@@ -3244,14 +3246,20 @@ reaches a peer.
     an unknown pool, unknown id, invalid document, or another hub's reservation
     all return `{"found": false}`.
 - **Refusals.** A refused peer sees only `not-admitted`.
+  - A reservation for an unknown pool, or from a caller the pool does not
+    grant, and a settlement of a reservation the caller does not hold write
+    nothing: no audit row and no stored answer. A peer therefore cannot change
+    another pool's chain digest or grow the ledger.
+  - The current owner settles only in an unrevoked epoch.
 - **Amounts.** Every amount is a decimal string with at most 30 digits, at most
   18 decimals and a magnitude below 10**19. The ledger computes exactly: an
   operation that would have to round is refused instead.
 - **Quota windows.** Idempotency keys and settled usage belong to the configured
   window, so the same key in a new window is a new decision.
   - Open reservations from an earlier window still count against the bound.
-  - The unit, billing surface, account and tax basis cannot change while any
-    reservation is open.
+  - The unit, billing surface, account and tax basis cannot change once the
+    pool has granted a reservation, in any window, so unlike amounts are never
+    summed. Use a new pool for another unit or account.
   - The fixed fee and minimum charge can change, because each grant keeps the
     exposure it was granted with.
 - **Upgrading a 0.99.35 ledger.** The first open applies the declared migration
@@ -3275,17 +3283,23 @@ reaches a peer.
   2. `sign-revocation --key PEM --key-id ID --file BODY.json` signs a revocation
      of the current epoch with an operator key listed in the pool's
      `revocation_keys`. The body names the new owner, that sequence and digest,
-     and an `attestation`: `old_key_revoked` or `host_retired`.
+     and an `attestation`: `old_key_revoked` or `host_retired`. The key id is a
+     plain token, and the `cause` has at most 490 characters, so the new owner
+     can record it as `failover: <cause>`.
   3. On the new owner, `fail-over --pool ID --file SIGNED.json` takes over, but
-     only from a copy of the ledger that reproduces the digest exactly.
+     only from a copy of the ledger that reproduces the digest exactly. A
+     refused fail-over writes nothing.
 
   Validated version-2 ledgers run in SQLite `WAL` mode with
   `PRAGMA synchronous=FULL` and owner-only (`0600`) `-wal` and `-shm` sidecars;
   refused files are rejected before durability pragmas run and remain unchanged.
   Grants of the old epoch still count until they are settled.
-  `record-revocation` makes a recovered old owner refuse its revoked epoch, and
-  peers must not start new consumption on a grant of a revoked epoch, or on one
-  that expires within their clock-skew margin.
+  `record-revocation` makes a recovered old owner refuse its revoked epoch, for
+  reservations and settlements alike; the new owner settles the old epoch's
+  grants. Peers must not start new consumption on a grant of a revoked epoch, on
+  one that expires within their clock-skew margin, on a grant for another pool
+  than the one they asked for, or on one from an owner that a later revocation
+  replaced (`usable_grant` with `expected_pool_id` and `owner_hub_id`).
 - **Not yet enforced.** Enforcement is not activated: the ledger bounds
   reservations, but it cannot stop a provider from billing.
 

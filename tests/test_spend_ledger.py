@@ -115,14 +115,12 @@ def test_a_grant_reserves_fees_and_minimum_and_replays_by_key(tmp_path: Path) ->
 @pytest.mark.parametrize(
     ("change", "reason"),
     [
-        ({"pool_id": "pool-z"}, "unknown_pool"),
         ({"unit": "EUR"}, "unit_mismatch"),
         ({"tax": "post_tax"}, "tax_basis_mismatch"),
         ({"price_revision": "price-2"}, "price_revision_mismatch"),
         ({"depth": 3}, "depth_exceeded"),
         ({"wall_seconds": 3601}, "wall_time_exceeded"),
         ({"upper_bound": "100"}, "bound_exceeded"),
-        ({"project": "OTHER"}, "caller_not_granted"),
     ],
 )
 def test_every_refusal_is_uniform_and_audited_in_detail(
@@ -131,8 +129,7 @@ def test_every_refusal_is_uniform_and_audited_in_detail(
     ledger = _ledger(tmp_path)
     response = ledger.reserve(PEER, _request(**change), now=T0)
     assert response == {"admitted": False, "reason": NOT_ADMITTED}
-    pool = change.get("pool_id", "pool-a")
-    assert [e["body"]["reason"] for e in ledger.audit(pool) if e["kind"] == "refusal"] == [reason]
+    assert _reasons(ledger) == [reason]
 
 
 def test_owner_window_caller_and_malformed_requests_are_refused(tmp_path: Path) -> None:
@@ -144,7 +141,7 @@ def test_owner_window_caller_and_malformed_requests_are_refused(tmp_path: Path) 
     assert ledger.reserve(PEER, _request(upper_bound="0"), now=T0)["reason"] == NOT_ADMITTED
     ledger.configure(_config(owner_hub_id="hub-new", epoch=2, cause="moved"), now=T0)
     assert ledger.reserve(PEER, _request(key="k3"), now=T0)["reason"] == NOT_ADMITTED
-    assert _reasons(ledger) == ["caller_not_granted", "outside_window", "not_owner"]
+    assert _reasons(ledger) == ["outside_window", "not_owner"]  # the stranger writes nothing
 
 
 def test_expiry_and_a_new_epoch_never_release_exposure(tmp_path: Path) -> None:
@@ -223,7 +220,8 @@ def test_settlements_are_idempotent_and_an_overrun_blocks_until_reconciled(
     assert ledger.reserve(PEER, _request(key="k3", upper_bound="1"), now=T0)["admitted"] is True
     with pytest.raises(SpendLedgerError, match="already closed"):
         ledger.reconcile(reconcile, now=T0)
-    assert _reasons(ledger).count("settlement_not_accepted") == 3
+    # Only the closed reservation's own caller is audited; the others write nothing.
+    assert _reasons(ledger).count("settlement_not_accepted") == 1
 
 
 def test_an_expired_unsettled_grant_is_reconciled_by_the_operator(tmp_path: Path) -> None:
