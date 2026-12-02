@@ -65,6 +65,12 @@ execution evidence when carrying a release claim forward.
 
 ### Added
 
+- **`synapse mcp --native-client claude` gives each Claude Code session its own hub name.** Claude Code
+  supplies `CLAUDE_CODE_SESSION_ID` to the MCP child, and Synapse appends that canonical UUID to the explicit
+  `--name` and `--role` prefixes, as it already does for Grok's `GROK_SESSION_ID`. Two Claude Code sessions on
+  one host no longer share a fixed name, where the second server was refused with a name conflict and kept
+  reconnecting. Each client is read only from its own variable.
+
 - Universal receipts now cover denied claim sets, refused cell federation,
   and failed-closed operations. They expose the corresponding SHA-256
   digests and closed reason codes. Raw members, cell names, operation ids

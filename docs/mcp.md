@@ -189,9 +189,13 @@ For a name per native session, use this server command instead:
 
 ```bash
 grok mcp add synapse -- synapse mcp --name my-repo/grok --native-client grok
+claude mcp add synapse -- synapse mcp --name my-repo/claude --native-client claude
 ```
 
-The client supplies `GROK_SESSION_ID` to the MCP child. Synapse appends the
+Grok supplies `GROK_SESSION_ID` and Claude Code supplies `CLAUDE_CODE_SESSION_ID` to the MCP child;
+each client is read only from its own variable. Use this whenever more than one session of the same
+client can run on one host: a fixed `--name` there lets only the first session register, and every
+other session's server is refused with a name conflict. Synapse appends the
 full canonical UUID to the explicit `--name` prefix and to every `--role`
 prefix. Resuming the same session keeps its names and its identity-specific
 inbox cursor; different sessions get different names. A prefix is two

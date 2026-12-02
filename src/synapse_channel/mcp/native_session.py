@@ -21,6 +21,7 @@ import time
 from collections.abc import Iterator
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
+from typing import Final
 from uuid import UUID
 
 from synapse_channel.advisory_lock import locked
@@ -40,20 +41,34 @@ _ABANDONED_LOCK_AGE_SECONDS = 24 * 60 * 60
 _ABANDONED_LOCK_SWEEP_LIMIT = 64
 _LOCK_NAME = re.compile(r"^[0-9a-f]{64}\.lock$")
 
+_NATIVE_PRODUCERS: Final[dict[str, tuple[str, str]]] = {
+    "grok": ("Grok", "GROK_SESSION_ID"),
+    "claude": ("Claude Code", "CLAUDE_CODE_SESSION_ID"),
+}
+"""Each supported native client, its display name and the variable that carries its session UUID."""
+
+NATIVE_CLIENTS: Final[tuple[str, ...]] = tuple(_NATIVE_PRODUCERS)
+"""The ``synapse mcp --native-client`` choices."""
+
 
 def _native_uuid(vendor: str) -> str:
-    """Read the supported producer's canonical UUID without echoing bad input."""
-    if vendor != "grok":
+    """Read the supported producer's canonical UUID without echoing bad input.
+
+    Each client is read only from its own variable, so one vendor's session
+    can never supply another vendor's identity.
+    """
+    producer = _NATIVE_PRODUCERS.get(vendor)
+    if producer is None:
         raise NativeSessionError("synapse mcp: unsupported native client")
-    raw = os.environ.get("GROK_SESSION_ID", "")
+    client, variable = producer
+    refusal = f"synapse mcp: {client} must supply a canonical {variable}"
+    raw = os.environ.get(variable, "")
     try:
         identifier = UUID(raw)
     except ValueError as exc:
-        raise NativeSessionError(
-            "synapse mcp: Grok must supply a canonical GROK_SESSION_ID"
-        ) from exc
+        raise NativeSessionError(refusal) from exc
     if str(identifier) != raw or identifier.int == 0:
-        raise NativeSessionError("synapse mcp: Grok must supply a canonical GROK_SESSION_ID")
+        raise NativeSessionError(refusal)
     return raw
 
 

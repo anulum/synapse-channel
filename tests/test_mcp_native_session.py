@@ -470,3 +470,84 @@ def test_another_value_error_of_the_serving_lifetime_is_not_swallowed(
     arguments = mcp_namespace(name="PROJ/grok", uri=CLOSED_HUB, native_client="grok")
     with pytest.raises(ValueError, match="a defect elsewhere"):
         cli_mcp._cmd_mcp(arguments)
+
+
+CLAUDE_SESSION = "6f1c2b9e-4d7a-4c3e-9b8a-2e5d0c7f1a34"
+
+
+def test_a_claude_session_derives_its_own_name(
+    native_home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Claude Code's session UUID is appended to the prefix, so two sessions never share a name."""
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", CLAUDE_SESSION)
+    with native_stdio_session("PROJ/claude", ("PROJ/reviewer",), "claude") as (primary, roles):
+        assert primary == f"PROJ/claude-{CLAUDE_SESSION}"
+        assert roles == (f"PROJ/reviewer-{CLAUDE_SESSION}",)
+    other = "0b7e5a1d-2c3f-4e8a-9d6b-1f4c7a2e5b90"
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", other)
+    with native_stdio_session("PROJ/claude", (), "claude") as (second, _):
+        assert second == f"PROJ/claude-{other}"
+
+
+@pytest.mark.parametrize(
+    "identifier",
+    [
+        "",
+        "not-a-session",
+        "6F1C2B9E-4D7A-4C3E-9B8A-2E5D0C7F1A34",
+        "00000000-0000-0000-0000-000000000000",
+        "{6f1c2b9e-4d7a-4c3e-9b8a-2e5d0c7f1a34}",
+    ],
+)
+def test_an_invalid_claude_session_is_refused_without_echo(
+    native_home: Path, monkeypatch: pytest.MonkeyPatch, identifier: str
+) -> None:
+    """Only Claude Code's canonical, non-zero UUID is accepted, and bad input is never echoed."""
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", identifier)
+    with pytest.raises(NativeSessionError) as failure:
+        native_stdio_session("PROJ/claude", (), "claude").__enter__()
+    message = "synapse mcp: Claude Code must supply a canonical CLAUDE_CODE_SESSION_ID"
+    assert str(failure.value) == message
+    assert not native_home.exists()
+
+
+def test_a_client_never_reads_another_clients_session_variable(
+    native_home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Grok's variable cannot name a Claude session, and Claude's cannot name a Grok one."""
+    monkeypatch.delenv("CLAUDE_CODE_SESSION_ID", raising=False)
+    with pytest.raises(NativeSessionError, match="canonical CLAUDE_CODE_SESSION_ID"):
+        native_stdio_session("PROJ/claude", (), "claude").__enter__()
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", CLAUDE_SESSION)
+    monkeypatch.delenv("GROK_SESSION_ID")
+    with pytest.raises(NativeSessionError, match="canonical GROK_SESSION_ID"):
+        native_stdio_session("PROJ/grok", (), "grok").__enter__()
+
+
+def test_the_real_cli_refuses_a_second_bridge_for_one_claude_session(
+    native_home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The real CLI accepts ``--native-client claude`` and refuses a duplicate before connecting."""
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", CLAUDE_SESSION)
+    with native_stdio_session("PROJ/claude", (), "claude"):
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "synapse_channel.cli",
+                "mcp",
+                "--uri",
+                CLOSED_HUB,
+                "--name",
+                "PROJ/claude",
+                "--native-client",
+                "claude",
+            ],
+            env=_child_environment(CLAUDE_CODE_SESSION_ID=CLAUDE_SESSION),
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        assert result.returncode == 1
+        assert "already active" in result.stderr
+        assert result.stdout == ""

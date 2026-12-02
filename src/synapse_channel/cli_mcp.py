@@ -26,7 +26,11 @@ from collections.abc import Callable, Sequence
 from synapse_channel.cli_mcp_http import add_http_arguments, run_http
 from synapse_channel.client.agent import default_hub_uri
 from synapse_channel.core.secret_files import SecretFileError, read_secret_file
-from synapse_channel.mcp.native_session import NativeSessionError, native_stdio_session
+from synapse_channel.mcp.native_session import (
+    NATIVE_CLIENTS,
+    NativeSessionError,
+    native_stdio_session,
+)
 from synapse_channel.mcp.onboarding import McpIdentityResolution, resolve_mcp_identity
 from synapse_channel.mcp.server import DEFAULT_REQUEST_TIMEOUT, serve_stdio
 
@@ -136,11 +140,12 @@ def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser])
     )
     mcp.add_argument(
         "--native-client",
-        choices=("grok",),
+        choices=NATIVE_CLIENTS,
         default=None,
         help=(
             "Bind explicit --name and --role prefixes to the native session UUID; "
-            "requires Grok's GROK_SESSION_ID and refuses a duplicate local bridge."
+            "requires the client's own session variable (Grok: GROK_SESSION_ID, "
+            "Claude Code: CLAUDE_CODE_SESSION_ID) and refuses a duplicate local bridge."
         ),
     )
     mcp.add_argument("--token", default=None, help="Shared-secret token for a secured hub.")
