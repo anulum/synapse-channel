@@ -603,6 +603,11 @@ predates `public-v3` applies its own view and reads a `public-v3` owner exactly 
 row under `public-v2`, must compare a row it reads again under `public-v2`, because the
 `public-v3` row carries the new field.
 
+To commit a log as a follower sees it, `run_root(path, view=public_event_view)` (exported from
+`synapse_channel.federation_api`) projects each event before hashing it and streams the store, so
+the root over the public view is built in bounded memory and equals `build_root` over the
+projected events.
+
 ## Local-first guarantee
 
 An uncontested namespace assigned to the local hub can operate without a peer

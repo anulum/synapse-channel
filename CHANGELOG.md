@@ -51,6 +51,10 @@ execution evidence when carrying a release claim forward.
 
 ### Added
 
+- `run_root` takes an optional `view`, a projection applied to each event before it is hashed
+  (`core/merkle.py`). With `view=public_event_view` the root over the public multi-hub view is built
+  while the store streams, instead of from the whole log held in memory.
+
 - **Every released public multi-hub view stays available, frozen, by version.** `public_event_view(event, *,
   version=...)` applies any of `PUBLIC_VIEW_VERSIONS` (`public-v2`, `public-v3`), and an unknown version raises
   `ValueError`. Both names are exported from `synapse_channel.federation_api`, whose surface is now 151.

@@ -39,7 +39,7 @@ import hashlib
 import hmac
 import json
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -312,12 +312,15 @@ def run_root(
     *,
     through_seq: int | None = None,
     key_file: str | Path | None = None,
+    view: Callable[[StoredEvent], StoredEvent] | None = None,
 ) -> MerkleRoot:
     """Build a Merkle root from an existing SQLite event store.
 
     Events stream off the store cursor into a :class:`RunningRoot`, so committing
     a multi-year log holds ``O(log n)`` state — one event and the peak hashes —
-    never the materialised log.
+    never the materialised log. With ``view`` each event is projected before it is
+    hashed, so a projected log, such as the public multi-hub view, is committed
+    in the same bounded state.
 
     Parameters
     ----------
@@ -325,11 +328,17 @@ def run_root(
         Path to a hub event-store database.
     through_seq : int or None, optional
         Inclusive sequence ceiling.
+    key_file : str or pathlib.Path or None, optional
+        Key of an encrypted store.
+    view : callable or None, optional
+        Projection applied to each event before it is hashed, for example
+        ``synapse_channel.core.multihub_public_view.public_event_view``. The
+        root then equals :func:`build_root` over the projected events.
 
     Returns
     -------
     MerkleRoot
-        The commitment built from persisted events.
+        The commitment built from persisted, optionally projected, events.
 
     Raises
     ------
@@ -344,7 +353,7 @@ def run_root(
     try:
         running = RunningRoot()
         for event in store.iter_events(through_seq=through_seq):
-            running.add(event)
+            running.add(event if view is None else view(event))
         return running.commit(through_seq=through_seq)
     finally:
         store.close()
