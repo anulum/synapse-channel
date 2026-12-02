@@ -19,12 +19,14 @@ from synapse_channel.core.mailbox_pending import MailboxPendingTracker
 from synapse_channel.core.persistence import EventStore
 from synapse_channel.core.protocol import is_recipient
 from synapse_channel.core.role_mailbox import (
+    PRESENCE_HOLDER_SUFFIX,
     ROLE_MAILBOX_PREFIX,
     addresses_role,
     is_role_mailbox_key,
     mailbox_project,
     mailbox_role,
     pending_in_mailbox,
+    presence_holder_project,
     role_mailbox_key,
 )
 
@@ -61,6 +63,37 @@ def test_a_mailbox_belongs_to_its_name_or_its_role_project() -> None:
     assert mailbox_project("P/seat") == "P"
     assert mailbox_project("solo") == "solo"
     assert mailbox_project(KEY) == "P"
+    assert mailbox_project("P-presence") == "P"
+    assert mailbox_project("SYNAPSE-CHANNEL-presence") == "SYNAPSE-CHANNEL"
+    assert mailbox_project("P/seat-presence") == "P"
+    assert mailbox_project("role:P-presence") == "P-presence"
+    assert mailbox_project("-presence") == "-presence"
+    assert mailbox_project("P-presence-presence") == "P-presence-presence"
+
+
+@pytest.mark.parametrize(
+    ("name", "expected"),
+    [
+        ("P-presence", "P"),
+        (" SYNAPSE-CHANNEL-presence ", "SYNAPSE-CHANNEL"),
+        ("", None),
+        ("   ", None),
+        ("solo", None),
+        ("P/seat-presence", None),
+        ("role:P-presence", None),
+        ("ROLE:P-presence", None),
+        ("-presence", None),
+        ("P -presence", None),
+        ("*-presence", None),
+        ("P-presence-presence", None),
+        ("P-PRESENCE", None),
+    ],
+)
+def test_presence_holder_project_extracts_bare_project_and_refuses_non_projects(
+    name: str, expected: str | None
+) -> None:
+    assert PRESENCE_HOLDER_SUFFIX == "-presence"
+    assert presence_holder_project(name) == expected
 
 
 @pytest.mark.parametrize(

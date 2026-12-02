@@ -258,3 +258,43 @@ def test_the_access_mapping_names_the_mailbox_and_the_successor() -> None:
     ]
     assert len(handler.handover_access({"from": OLD, "to": " "})) == 1
     assert len(handler.handover_access({})) == 1
+
+
+async def test_a_project_custodian_closes_its_presence_holders_mailbox_and_strangers_are_refused(
+    tmp_path: Path,
+) -> None:
+    store = EventStore(tmp_path / "hub.db")
+    try:
+        store.append(EventKind.CHAT, {"sender": "X/peer", "target": "P-presence", "payload": "hi"})
+        store.append(EventKind.CHAT, {"sender": "X/peer", "target": "Q-presence", "payload": "hi"})
+        async with running_hub(_hub(store)) as (_hub_instance, uri):
+            peer = await connect_agent("X/peer", uri)
+            boss = await connect_agent(BOSS, uri)
+            try:
+                stranger = await _request(peer, **{"from": "P-presence", "reason": "not mine"})
+                assert (stranger["status"], stranger["reason"]) == ("refused", "not_authorised")
+                other_project = await _request(
+                    boss, **{"from": "Q-presence", "reason": "wrong project"}
+                )
+                assert (other_project["status"], other_project["reason"]) == (
+                    "refused",
+                    "not_authorised",
+                )
+                closed = await _request(
+                    boss, **{"from": "P-presence", "reason": "presence backlog cleared"}
+                )
+                assert (closed["status"], closed["forwarded"], closed["mailbox"]) == (
+                    "applied",
+                    0,
+                    "P-presence",
+                )
+            finally:
+                await close_agents(peer, boss)
+        records = store.read_since(0, kinds=(EventKind.MAILBOX_HANDOVER,))
+        marks = store.read_since(0, kinds=(EventKind.MAILBOX_WATERMARK,))
+    finally:
+        store.close()
+    assert len(records) == 1
+    assert (records[0].payload["from"], records[0].payload["actor"]) == ("P-presence", BOSS)
+    assert marks[-1].payload["identity"] == "P-presence"
+    assert marks[-1].payload["source"] == "closed"

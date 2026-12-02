@@ -21,6 +21,7 @@ from synapse_channel.cli import build_parser
 from synapse_channel.cli_hub_auth import load_mailbox_custodians_for_hub
 from synapse_channel.cli_hub_startup import HubStartupRefused
 from synapse_channel.core.hub_config import HubConfig
+from synapse_channel.core.identity_namespace import project_of as identity_project_of
 from synapse_channel.core.mailbox_custodians import (
     MailboxCustodianError,
     MailboxCustodians,
@@ -46,6 +47,41 @@ def test_a_role_mailbox_is_looked_up_under_its_key_then_its_role_project() -> No
     assert custodians.custodian_for("role:P/lead") == "P/boss"
     assert custodians.custodian_for(" role:P/reviewer ") == "P/manager"
     assert custodians.custodian_for("role:Q/reviewer") == "OWNER/owner"
+
+
+def test_a_presence_holder_is_looked_up_under_its_name_then_its_project_then_wildcard() -> None:
+    custodians = MailboxCustodians(
+        {
+            "*": "OWNER/owner",
+            "P": "P/manager",
+            "P/seat": "P/lead",
+            "SYNAPSE-CHANNEL": "SYNAPSE-CHANNEL/manager",
+            "EXACT-presence": "EXACT/ops",
+            "EXACT": "EXACT/manager",
+        }
+    )
+    assert custodians.custodian_for("EXACT-presence") == "EXACT/ops"
+    assert custodians.custodian_for("P-presence") == "P/manager"
+    assert custodians.custodian_for(" P-presence ") == "P/manager"
+    assert custodians.custodian_for("SYNAPSE-CHANNEL-presence") == "SYNAPSE-CHANNEL/manager"
+    assert custodians.custodian_for("Q-presence") == "OWNER/owner"
+    assert custodians.custodian_for("P/seat-presence") == "P/manager"
+
+    project_only = MailboxCustodians(
+        {"P": "P/manager", "P-presence": "P/ops", "SYNAPSE-CHANNEL": "SYNAPSE-CHANNEL/manager"}
+    )
+    assert project_only.custodian_for("Q-presence") is None
+    assert project_only.custodian_for("-presence") is None
+    assert project_only.custodian_for("P -presence") is None
+    assert project_only.custodian_for("*-presence") is None
+    assert project_only.custodian_for("P-presence-presence") is None
+    assert project_only.custodian_for("role:P-presence") is None
+    assert project_only.custodian_for("ROLE:P-presence") is None
+    assert project_only.custodian_for("role:") is None
+    assert project_only.custodian_for("P-PRESENCE") is None
+    # Presence-holder custody never grants the presence connection project ACL identity.
+    assert identity_project_of("P-presence") == ""
+    assert identity_project_of("SYNAPSE-CHANNEL-presence") == ""
 
 
 def test_without_a_matching_entry_there_is_no_custodian() -> None:

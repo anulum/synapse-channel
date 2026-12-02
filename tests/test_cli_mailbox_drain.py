@@ -290,3 +290,35 @@ async def test_a_verdict_without_a_sequence_leaves_the_covered_sequence_unknown(
         _Connection(answer), _standing(), successor=None, reason="r", timeout=1.0
     )
     assert (outcome.status, outcome.through_seq, outcome.forwarded) == ("drained", None, 0)
+
+
+async def test_execute_drains_a_dormant_presence_holder_under_its_project(tmp_path: Path) -> None:
+    db = tmp_path / "hub.db"
+    with EventStore(db) as seed:
+        seed.append(
+            EventKind.CHAT, {"sender": "X/z", "target": "P-presence", "payload": "ping"}, ts=1.0
+        )
+        seed.append(
+            EventKind.CHAT, {"sender": "X/z", "target": "Q-presence", "payload": "other"}, ts=1.0
+        )
+    # While the presence holder is active, it is not orphaned.
+    live_code, live_lines = _run(_args(db, "--name", "P/boss", "--close", "--active", "P-presence"))
+    assert (live_code, live_lines) == (EXIT_APPLIED, ["no orphaned mailboxes in project P"])
+    # Once offline and dormant, the project's drain discovers and closes it through the hub.
+    store = EventStore(db)
+    try:
+        hub = SynapseHub(journal=store, mailbox_custodians={"P": "P/boss"})
+        async with running_hub(hub) as (_hub, uri):
+            args = _args(db, "--name", "P/boss", "--close", "--execute", "--uri", uri, "--json")
+            code, lines = await asyncio.to_thread(_run, args)
+        marks = store.read_since(0, kinds=(EventKind.MAILBOX_WATERMARK,))
+    finally:
+        store.close()
+    document = json.loads(lines[0])
+    assert code == EXIT_APPLIED
+    assert [(item["identity"], item["status"]) for item in document["mailboxes"]] == [
+        ("P-presence", "drained")
+    ]
+    assert {mark.payload["identity"]: mark.payload["source"] for mark in marks} == {
+        "P-presence": "closed"
+    }

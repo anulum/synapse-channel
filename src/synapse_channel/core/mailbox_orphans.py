@@ -60,8 +60,9 @@ class MailboxStanding:
     identity : str
         The mailbox name.
     project : str
-        The part of the name before the first ``/``, or the whole name; for a role
-        mailbox, the role's project.
+        The part of the name before the first ``/`` (or the whole name when there
+        is none, except a bare ``<project>-presence`` presence holder, which
+        belongs to ``<project>``); for a role mailbox, the role's project.
     pending : int
         Directed chats after the watermark that this name has not sent itself.
     watermark : int
@@ -91,7 +92,7 @@ class MailboxStanding:
 
 
 def project_of(identity: str) -> str:
-    """Return the project of a mailbox: a name's prefix, or a role mailbox's role project."""
+    """Return a mailbox's project: name prefix, presence-holder project, or role project."""
     return mailbox_project(identity)
 
 

@@ -98,6 +98,16 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- A bare project presence holder (`<project>-presence`) now resolves to `<project>` in both
+  `MailboxCustodians.custodian_for` (`core/mailbox_custodians.py`) and `mailbox_project`
+  (`core/role_mailbox.py`). An explicit `<project>-presence` entry still takes precedence,
+  followed by the project custodian entry and `*`, so a project custodian can close or hand
+  over its presence holder's mailbox and project-scoped orphan/drain queries include dormant
+  presence holders while leaving live ones active. Malformed `role:<project>-presence` keys,
+  bare `-presence`, whitespace-padded prefixes, wildcard `*-presence`, and chained
+  `-presence-presence` names do not match a project entry, and ACL identity namespace
+  resolution (`core/identity_namespace.project_of`) is unchanged.
+
 - **Grok pane wakes read only the live composer for staging, settle on visible turn start or unobserved idle composer, cap submit retries at one with status visibility and recovery, and record text-free pane classification (`agent_pane_state.py`, `agent_tmux.py`, `agent_tmux_registry.py`, `agent_tmux_types.py`, `cli_agent_tmux.py`, `pane_wake.py`, `docs/api.md`).**
   - `screen_is_safe_for_submit` and `_grok_composer_holds_only` now read only Grok's live composer (after the last `Worked for` turn end), so an earlier finished wake above `Worked for` or a submitted user turn above an empty composer never counts as a staged hint.
   - `staged_wake_was_consumed` settles a Grok wake only when the live region shows either the running-turn footer with the composer no longer holding the hint or the hint rendered as a non-boxed user turn above an empty composer; on a later staged probe where the hint is absent from an idle empty composer with no observable turn start, `pane_wake` clears the stage with closed outcome `unobserved` and zero keystrokes so the seat never blocks permanently.

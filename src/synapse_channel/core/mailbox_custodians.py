@@ -18,10 +18,11 @@ custodian)::
 
 One order decides: the entry for the name, else the entry for its project, else
 the ``*`` entry. A role's mailbox ``role:P/R`` is looked up under that key first
-and then under the role's project ``P``. With none of the three there is no
-custodian, and a custodian action is refused; nothing is guessed. The usual
-configuration maps ``*`` to the owner and each project to its manager, but that
-is the operator's choice, not a default.
+and then under the role's project ``P``; a bare project presence holder
+``P-presence`` is looked up under that name first and then under ``P``. With
+none of the three there is no custodian, and a custodian action is refused;
+nothing is guessed. The usual configuration maps ``*`` to the owner and each
+project to its manager, but that is the operator's choice, not a default.
 
 The file follows the role-grant store's rules: a missing file is an empty map, so
 every custodian action is refused, and a file that is not valid JSON or has the
@@ -37,10 +38,18 @@ from pathlib import Path
 
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.identity_namespace import project_of
-from synapse_channel.core.role_mailbox import mailbox_role
+from synapse_channel.core.role_mailbox import mailbox_role, presence_holder_project
 
 ANY_NAME = "*"
 _GLOB_CHARACTERS = frozenset("*?[]")
+
+
+def _custodian_project(subject: str) -> str:
+    """Return the project key checked after an exact-name miss, or ``""``."""
+    role = mailbox_role(subject)
+    if role is not None:
+        return project_of(role)
+    return project_of(subject) or presence_holder_project(subject) or ""
 
 
 class MailboxCustodianError(SynapseError, ValueError):
@@ -58,14 +67,15 @@ class MailboxCustodians:
     def custodian_for(self, name: str) -> str | None:
         """Return the custodian of ``name`` (name, then project, then ``*``), or ``None``.
 
-        The project of a role mailbox key ``role:P/R`` is the role's project ``P``.
+        The project of a role mailbox key ``role:P/R`` is the role's project ``P``,
+        and the project of a bare presence holder ``P-presence`` is ``P``.
         """
         subject = str(name or "").strip()
         if not subject:
             return None
         if subject in self.entries:
             return self.entries[subject]
-        project = project_of(mailbox_role(subject) or subject)
+        project = _custodian_project(subject)
         if project and project in self.entries:
             return self.entries[project]
         return self.entries.get(ANY_NAME)

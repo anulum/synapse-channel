@@ -31,6 +31,48 @@ from synapse_channel.core.protocol import is_recipient
 ROLE_MAILBOX_PREFIX = "role:"
 """Prefix of a role's mailbox key; reserved, so no connection may use it as a name."""
 
+PRESENCE_HOLDER_SUFFIX = "-presence"
+"""Suffix of a project presence holder's connection name (``<project>-presence``)."""
+
+
+def presence_holder_project(name: str) -> str | None:
+    """Return the project of a bare ``<project>-presence`` name, or ``None``.
+
+    ``synapse-presence@<project>`` connects as ``<project>-presence`` (no ``/``
+    and not a ``role:`` key). A bare ``-presence`` suffix, whitespace against
+    the suffix, a wildcard ``*``, or a chained ``-presence-presence`` suffix
+    returns ``None`` so a non-project name never inherits a project or
+    per-mailbox entry by suffix stripping.
+
+    Parameters
+    ----------
+    name : str
+        A mailbox or connection name.
+
+    Returns
+    -------
+    str or None
+        The project prefix before ``-presence``, or ``None`` when ``name`` is
+        not a bare project presence-holder name.
+    """
+    cleaned = name.strip()
+    if (
+        not cleaned
+        or "/" in cleaned
+        or is_role_mailbox_key(cleaned)
+        or not cleaned.endswith(PRESENCE_HOLDER_SUFFIX)
+    ):
+        return None
+    project = cleaned[: -len(PRESENCE_HOLDER_SUFFIX)]
+    if (
+        not project
+        or project != project.strip()
+        or project == "*"
+        or project.endswith(PRESENCE_HOLDER_SUFFIX)
+    ):
+        return None
+    return project
+
 
 def role_mailbox_key(role: str) -> str:
     """Return the mailbox key of ``role``.
@@ -76,11 +118,19 @@ def mailbox_role(key: str) -> str | None:
 def mailbox_project(key: str) -> str:
     """Return the project a mailbox belongs to.
 
-    A personal mailbox belongs to the part of its name before the first ``/`` (the
-    whole name when there is none); a role mailbox belongs to its role's project.
+    A personal mailbox belongs to the part of its name before the first ``/``
+    (the whole name when there is none, except a bare ``<project>-presence``
+    presence holder, which belongs to ``<project>``); a role mailbox belongs
+    to its role's project.
     """
-    subject = mailbox_role(key) or key.strip()
-    return subject.split("/", 1)[0]
+    role = mailbox_role(key)
+    if role is not None:
+        return role.split("/", 1)[0]
+    cleaned = key.strip()
+    presence_project = presence_holder_project(cleaned)
+    if presence_project is not None:
+        return presence_project
+    return cleaned.split("/", 1)[0]
 
 
 def addresses_role(target: str, role: str) -> bool:

@@ -1760,12 +1760,13 @@ Custodians come from `synapse hub --mailbox-custodians FILE`, a JSON object:
 {"*": "owner/desk", "api": "api/manager", "api/claude-1a2b": "api/lead"}
 ```
 
-The name's own entry wins, then its project's, then `*`. Without a matching
-entry there is no custodian. A custodian may be a role such as `api/manager`:
-whichever connection holds that role acts as the custodian, so custody does not
-change when the manager's session does. A missing file names no custodian; a malformed
-file stops the hub at startup. The usual map sends `*` to the owner and each
-project to its manager.
+The name's own entry wins, then its project's (for `<project>/<name>`,
+`role:<project>/<role>`, and a bare `<project>-presence` presence holder), then
+`*`. Without a matching entry there is no custodian. A custodian may be a role
+such as `api/manager`: whichever connection holds that role acts as the
+custodian, so custody does not change when the manager's session does. A
+missing file names no custodian; a malformed file stops the hub at startup. The
+usual map sends `*` to the owner and each project to its manager.
 
 A handover routes each pending message again, from the requester to the
 successor, with the original sender, target, time and journal sequence

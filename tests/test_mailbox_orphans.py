@@ -333,3 +333,21 @@ def test_the_text_line_names_the_last_roles(tmp_path: Path) -> None:
     assert lines[0] == (
         "      1  P/gone  last active 1970-01-01  oldest pending 1970-01-01  roles P/lead"
     )
+
+
+def test_a_dormant_presence_holder_belongs_to_its_project_unless_live() -> None:
+    events = [
+        _chat(1, NOW - 10 * DAY, "X/z", "P-presence"),
+        _chat(2, NOW - 10 * DAY, "X/z", "Q-presence"),
+    ]
+    standings = mailbox_standings(events)
+    assert {item.identity: item.project for item in standings} == {
+        "P-presence": "P",
+        "Q-presence": "Q",
+    }
+    offline = orphaned_mailboxes(standings, now=NOW, dormant_after_days=7, project="P")
+    assert [item.identity for item in offline] == ["P-presence"]
+    live = orphaned_mailboxes(
+        standings, now=NOW, dormant_after_days=7, active=["P-presence"], project="P"
+    )
+    assert live == []
