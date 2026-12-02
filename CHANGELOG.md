@@ -65,6 +65,16 @@ execution evidence when carrying a release claim forward.
 
 ### Added
 
+- **Native `PreToolUse` live-claim guard for Antigravity CLI (`synapse adapters agy-claim-hook`, `agy_claim_guard.py`, `cli_agy_claim_hook.py`).**
+  Guards `write_file` (`toolCall.args.Path`), `edit_file` (`toolCall.args.Path`, permitting a `.synapse-symbol`
+  claim for its physical source file), and `run_command` (`toolCall.args.CommandLine`, requiring a
+  whole-worktree claim without parsing command text) against live Synapse claims. On guard pass, the hook
+  prints `{"decision": "ask"}` so Antigravity CLI defers to its ordinary permission flow instead of
+  auto-approving with `"allow"` while satisfying the required `PreToolUse` `decision` field; every denial or handled failure emits
+  `{"decision": "deny", "reason": ...}` on exit zero. `--print-config` emits a read-only, token-safe
+  `hooks.json` fragment with timeout in seconds, and `synapse adapters mutation-status` now inspects
+  `~/.gemini/config/hooks.json` and `.agents/hooks.json` for `agy-claim-hook`.
+
 - **Public federation capability modules for Fleet consumers.** Core adds a
   shared models module and 11 capability modules. The federation facade keeps
   every existing export and its object identity. The capability manifest lists

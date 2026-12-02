@@ -15,6 +15,8 @@ from typing import Any
 
 import pytest
 
+from synapse_channel.agy_claim_guard import evaluate_hook_event as evaluate_agy
+from synapse_channel.agy_claim_guard import parse_hook_request as parse_agy
 from synapse_channel.claude_claim_guard import (
     evaluate_hook_event as evaluate_claude,
 )
@@ -41,6 +43,19 @@ def _event(provider: str, root: Path) -> str:
         "session_id": f"{provider}-session",
         "cwd": str(root),
     }
+    if provider == "agy":
+        return json.dumps(
+            {
+                "conversationId": "agy-session",
+                "cwd": str(root),
+                "hookEventName": "PreToolUse",
+                "toolCall": {
+                    "id": "tool",
+                    "name": "run_command",
+                    "args": {"CommandLine": "true"},
+                },
+            }
+        )
     if provider == "claude":
         return json.dumps(
             common
@@ -104,6 +119,7 @@ def _event(provider: str, root: Path) -> str:
 
 
 _PROVIDERS: tuple[tuple[str, Parser, Evaluator], ...] = (
+    ("agy", parse_agy, evaluate_agy),
     ("claude", parse_claude, evaluate_claude),
     ("codex", parse_codex, evaluate_codex),
     ("kimi", parse_kimi, evaluate_kimi),

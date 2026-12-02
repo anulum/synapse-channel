@@ -757,12 +757,13 @@ repeatable paths and the unsupported behaviour that remains outside each demo.
   an idle provider in this adapter; call `synapse_inbox` at turn start and keep
   `synapse arm install --identity NAME --start` active for prompt delivery.
 
-- **Claude Code / Codex / Gemini / Grok / Kimi native file edits:** print a
-  provider-native pre-tool recipe (`PreToolUse` for the Claude family,
+- **Antigravity CLI / Claude Code / Codex / Gemini / Grok / Kimi native file edits:** print a
+  provider-native pre-tool recipe (`PreToolUse` for Antigravity CLI, the Claude family,
   Grok, and Kimi; `BeforeTool` for Gemini CLI) that checks the authoritative live
   claim before a supported file tool runs.
 
   ```bash
+  synapse adapters agy-claim-hook    --identity my-repo/agy    --print-config
   synapse adapters claude-claim-hook --identity my-repo/claude --print-config
   synapse adapters codex-claim-hook  --identity my-repo/codex  --print-config
   synapse adapters gemini-claim-hook --identity my-repo/gemini --print-config
@@ -1970,11 +1971,11 @@ an installed protected runtime or revocation fencing.
 |---|---:|
 | Package version | 0.99.70 |
 | Public API exports | 70 |
-| Package modules | 1182 |
-| Classes | 1733 |
+| Package modules | 1184 |
+| Classes | 1734 |
 | Wire message types | 137 |
-| CLI subcommands | 352 |
-| Test functions | 16645 |
+| CLI subcommands | 353 |
+| Test functions | 16673 |
 | Benchmark harnesses | 17 |
 | Documentation pages | 103 |
 | GitHub Actions workflows | 29 |

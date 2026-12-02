@@ -438,13 +438,20 @@ def _inspect_staged_gate(project: Path) -> StagedGatePosture:
     )
 
 
-def inspect_mutation_governance(
-    *, home: Path, project: Path, opencode_config_root: Path | None = None
-) -> MutationGovernanceReport:
-    """Inspect real provider files and Git metadata without changing either."""
-    home = _lexical_absolute(home)
-    project = _lexical_absolute(project)
-    common_specs = (
+def _common_provider_specs(home: Path, project: Path) -> tuple[_ProviderSpec, ...]:
+    """Return the JSON-configured provider specifications inspected for mutation posture."""
+    return (
+        _ProviderSpec(
+            "agy",
+            "agy",
+            "agy-claim-hook",
+            (home / ".gemini" / "config" / "hooks.json", project / ".agents" / "hooks.json"),
+            ("write_file", "edit_file", "run_command"),
+            (
+                "MCP, workflow, subagent, and future write-capable tools",
+                "behaviour of decision=ask under --dangerously-skip-permissions is host-owned",
+            ),
+        ),
         _ProviderSpec(
             "claude",
             "claude",
@@ -482,8 +489,16 @@ def inspect_mutation_governance(
             ),
         ),
     )
+
+
+def inspect_mutation_governance(
+    *, home: Path, project: Path, opencode_config_root: Path | None = None
+) -> MutationGovernanceReport:
+    """Inspect real provider files and Git metadata without changing either."""
+    home = _lexical_absolute(home)
+    project = _lexical_absolute(project)
     providers: list[ProviderPosture] = []
-    for spec in common_specs:
+    for spec in _common_provider_specs(home, project):
         state, detail = _inspect_json_paths(spec.paths, spec.hook_command)
         providers.append(
             ProviderPosture(

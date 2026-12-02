@@ -180,6 +180,7 @@ def run_claim_hook(
     failure_reason: str,
     async_runner: Callable[[Awaitable[GuardVerdict]], GuardVerdict] = _run_awaitable,
     payload_renderer: Callable[[str], dict[str, object]] | None = None,
+    allow_payload_renderer: Callable[[], dict[str, object]] | None = None,
     timeout_normalizer: Callable[[float], float] = normalise_ready_timeout,
 ) -> int:
     """Evaluate stdin and convert every handled failure to deny JSON on exit zero.
@@ -187,6 +188,9 @@ def run_claim_hook(
     ``payload_renderer`` maps a denial reason to the provider's structured deny object;
     when omitted, the Claude-family ``PreToolUse`` shape shared by Codex and Kimi
     applies. Gemini passes its native top-level ``decision``/``reason`` renderer.
+    ``allow_payload_renderer`` emits a structured JSON pass response when a host
+    requires an explicit decision on stdout (such as Antigravity CLI's ``ask``);
+    when omitted, a passing check prints nothing.
     """
     raw = sys.stdin.read()
     try:
@@ -202,6 +206,8 @@ def run_claim_hook(
     except Exception:
         verdict = GuardVerdict(False, failure_reason)
     if verdict.allowed:
+        if allow_payload_renderer is not None:
+            print(json.dumps(allow_payload_renderer(), ensure_ascii=False))
         return 0
     if payload_renderer is None:
         from synapse_channel.file_claim_guard import denial_payload
@@ -220,6 +226,7 @@ def run_json_claim_hook_command(
     failure_reason: str,
     async_runner: Callable[[Awaitable[GuardVerdict]], GuardVerdict] = _run_awaitable,
     payload_renderer: Callable[[str], dict[str, object]] | None = None,
+    allow_payload_renderer: Callable[[], dict[str, object]] | None = None,
     reject_raw_token: bool = True,
     timeout_normalizer: Callable[[float], float] = normalise_ready_timeout,
 ) -> int:
@@ -247,6 +254,7 @@ def run_json_claim_hook_command(
         failure_reason=failure_reason,
         async_runner=async_runner,
         payload_renderer=payload_renderer,
+        allow_payload_renderer=allow_payload_renderer,
         timeout_normalizer=timeout_normalizer,
     )
 

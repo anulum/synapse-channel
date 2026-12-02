@@ -350,6 +350,11 @@ FROZEN_ERROR_CODES: dict[str, tuple[str, str, type[BaseException]]] = {
         "approval_load_policy",
         ValueError,
     ),
+    "AgyClaimGuardError": (
+        "synapse_channel.agy_claim_guard",
+        "agy_claim_guard",
+        RuntimeError,
+    ),
     "AntiRollbackError": ("synapse_channel.core.merkle_checkpoint", "anti_rollback", Exception),
     "CheckpointAnchorBlockedError": (
         "synapse_channel.core.merkle_checkpoint",

@@ -4400,7 +4400,11 @@ real-emitter capture, and Antigravity CLI (`agy`) turns from captures of real
 future wire change. An `agy` turn runs `agy --print … --output-format
 stream-json --mode plan`, never with `--dangerously-skip-permissions`; headless
 mode cannot ask for a permission, so a turn that ends without an answer after a
-tool was denied is an error that names the denied actions. Grok coordination installs through
+tool was denied is an error that names the denied actions.
+`synapse adapters agy-claim-hook --print-config` emits its native `PreToolUse`
+`hooks.json` claim-guard recipe (emitting `{"decision": "ask"}` on pass so
+Antigravity CLI keeps its ordinary permission flow, and `{"decision": "deny"}`
+on refusal). Grok coordination installs through
 `synapse adapters install grok`, while
 `synapse adapters grok-claim-hook --print-config` emits its native file-edit
 guard recipe.

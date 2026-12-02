@@ -170,6 +170,7 @@ def test_real_cli_reports_absent_guards_without_writing(tmp_path: Path) -> None:
     assert report["read_only"] is True
     assert report["overall_enforcement"] == "not-verified"
     assert _provider_states(report) == {
+        "agy": "not-configured",
         "claude": "not-configured",
         "codex": "not-configured",
         "gemini": "not-configured",
@@ -225,6 +226,7 @@ def test_real_generated_provider_configs_and_precommit_gate_are_detected(
     home.mkdir(mode=0o700)
 
     destinations = {
+        "agy": home / ".gemini" / "config" / "hooks.json",
         "claude": home / ".claude" / "settings.json",
         "codex": home / ".codex" / "hooks.json",
         "gemini": home / ".gemini" / "settings.json",
@@ -327,6 +329,39 @@ def test_real_generated_provider_configs_and_precommit_gate_are_detected(
         path: (path.read_bytes(), path.stat().st_mtime_ns, path.stat().st_mode)
         for path in guarded_files
     }
+
+
+def test_real_cli_detects_agy_workspace_hooks_without_user_config(tmp_path: Path) -> None:
+    """Workspace ``.agents/hooks.json`` configures Antigravity CLI with no user config."""
+    repo = git_repo(tmp_path / "repo")
+    home = tmp_path / "home"
+    home.mkdir(mode=0o700)
+    workspace_hooks = repo / ".agents" / "hooks.json"
+    _private_write(workspace_hooks, _provider_fragment(repo, "agy"))
+    before = (
+        workspace_hooks.read_bytes(),
+        workspace_hooks.stat().st_mtime_ns,
+        workspace_hooks.stat().st_mode,
+    )
+
+    report = _report(home, repo)
+
+    assert not (home / ".gemini" / "config" / "hooks.json").exists()
+    assert _provider_states(report)["agy"] == "configured"
+    providers = report["providers"]
+    assert isinstance(providers, list)
+    agy = next(
+        item for item in providers if isinstance(item, dict) and item.get("provider") == "agy"
+    )
+    assert agy["enforcement_status"] == "not-verified"
+    assert agy["configuration_detail"] == "exact Synapse hook command found"
+    assert str(workspace_hooks) in agy["inspected_paths"]
+    assert list(home.iterdir()) == []
+    assert before == (
+        workspace_hooks.read_bytes(),
+        workspace_hooks.stat().st_mtime_ns,
+        workspace_hooks.stat().st_mode,
+    )
 
 
 def test_real_cli_reports_invalid_and_partial_configuration(tmp_path: Path) -> None:

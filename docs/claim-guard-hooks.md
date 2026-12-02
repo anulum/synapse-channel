@@ -18,6 +18,7 @@ write set. Synapse never guesses write paths by parsing shell text.
 
 | Provider | Covered native tool | Path source | Symbol-claim pre-edit use | Recipe format |
 |---|---|---|---|---|
+| Antigravity CLI (`agy`) | `write_file`, `edit_file`, `run_command` on `PreToolUse` | relative or absolute `toolCall.args.Path`; whole worktree for `run_command` | `edit_file` only | named `hooks.json` fragment (`~/.gemini/config/hooks.json` or `.agents/hooks.json`) |
 | Claude Code | `Edit`, `Write`; `Bash` | absolute `tool_input.file_path`; whole worktree for `Bash` | `Edit` only | `settings.json` fragment |
 | Codex | `apply_patch` (matcher aliases `Edit|Write`); intercepted `Bash` | every add, update, delete, and move path in `tool_input.command`; whole worktree for `Bash` | no; patch payload requires whole-file claims | `hooks.json` fragment |
 | Gemini CLI | `replace`, `write_file`, `run_shell_command` on the native `BeforeTool` event | relative or absolute `tool_input.file_path`; whole worktree for shell | `replace` only | `settings.json` `hooks` fragment |
@@ -28,8 +29,10 @@ write set. Synapse never guesses write paths by parsing shell text.
 The decision requires the exact worktree, branch, path coverage, editable task
 state, and unambiguous owner. A missing claim, competing owner, malformed event,
 invalid Git context, stale state, unavailable hub, or query timeout produces the
-provider's structured deny response. Successful checks print nothing and leave
-the provider's ordinary permission flow unchanged.
+provider's structured deny response. Successful checks print nothing for silent
+hosts and emit `{"decision": "ask"}` for Antigravity CLI (whose `PreToolUse`
+contract requires a `decision` field), leaving each provider's ordinary
+permission flow unchanged without auto-approving tool calls.
 
 A precise edit tool may provisionally use a `.synapse-symbol` claim for its
 physical source file. A whole-file writer or patch tool still requires a literal
@@ -78,6 +81,10 @@ tools with bounded path claims whenever a whole-worktree lease is unnecessary.
 Print the recipe for the provider you run:
 
 ```bash
+synapse adapters agy-claim-hook \
+  --identity my-repo/agy \
+  --print-config
+
 synapse adapters claude-claim-hook \
   --identity my-repo/claude \
   --print-config
@@ -104,12 +111,15 @@ synapse adapters opencode print-config \
 ```
 
 With `--print-config`, these commands only print mergeable fragments and never
-write provider configuration. Merge the Claude fragment into
-`.claude/settings.json`, the Codex fragment into `.codex/hooks.json`, the Gemini
-fragment into the `hooks` key of `.gemini/settings.json`, save the Grok fragment
-as one global `~/.grok/hooks/*.json` file, or merge the Kimi fragment into
+write provider configuration. Merge the Antigravity CLI fragment into
+`~/.gemini/config/hooks.json` or workspace `.agents/hooks.json`, the Claude
+fragment into `.claude/settings.json`, the Codex fragment into `.codex/hooks.json`,
+the Gemini fragment into the `hooks` key of `.gemini/settings.json`, save the Grok
+fragment as one global `~/.grok/hooks/*.json` file, or merge the Kimi fragment into
 `$KIMI_CODE_HOME/config.toml` (default `~/.kimi-code/config.toml`), then use the
-provider's normal hook inspection flow. Codex requires operators to review and
+provider's normal hook inspection flow. Antigravity CLI's `hooks.json` `timeout`
+field is in seconds (default 30), and workspace `.agents/hooks.json` loads only
+for trusted workspaces. Codex requires operators to review and
 trust a new or changed non-managed hook. Gemini's hook `timeout` field is in
 milliseconds, and the printed fragment already uses that unit; Gemini also
 refuses project-scope hooks inside untrusted folders. Grok global hooks are
@@ -244,6 +254,7 @@ or returns non-JSON. That host residual is the fail-open matrix:
 
 | Provider | Synapse handled failure | Host crash / timeout / bad JSON | Residual outside the covered hook path |
 |---|---|---|---|
+| Antigravity CLI (`agy`) | structured `decision=deny` on exit 0 for `write_file`, `edit_file`, and `run_command`; pass emits `{"decision": "ask"}` | `decision` is required by the built-in `hooks.json` reference; crash/timeout, missing-`decision`, and `--dangerously-skip-permissions` handling stay host-owned | `run_command`'s optional `Cwd` argument is not bound (checked against input `cwd` only); MCP, workflow, subagent, and future write-capable tools |
 | Claude Code | deny on exit 0 for file tools and `Bash` | the recipe sets `"onFailure": "block"`, so on Claude Code 2.1.295 or newer a hook that cannot start, times out or exits with an unexpected code refuses the call (**fail-closed**); malformed JSON on exit 0 stays host-dependent | MCP, custom, and future write-capable tools |
 | Codex | deny on exit 0 for `apply_patch`, shell, and unified exec matched as `Bash` | host documents PreToolUse as guardrail | later `write_stdin` calls do not repeat `PreToolUse`; MCP and future tools outside this recipe matcher remain outside |
 | Gemini CLI | structured `decision=deny` on exit 0, including `run_shell_command` | plain non-JSON exit 1 is a warning (**fail-open**) | MCP, custom, and future write-capable tools |
@@ -259,6 +270,19 @@ parse, Git, state, transport, timeout, and unexpected runtime failure. This
 avoids provider conventions in which an ordinary non-zero error means
 "continue." It does not turn a native hook into a filesystem sandbox.
 
+- **Antigravity CLI (`agy`):** the guard speaks the `hooks.json` `PreToolUse`
+  contract from Antigravity CLI's built-in reference (installed 1.5.17) —
+  camelCase `conversationId`, `hookEventName`, `cwd`, and
+  `toolCall.{id, name, args}` for `write_file` (`Path`), `edit_file` (`Path`),
+  and `run_command` (`CommandLine`). Because the `PreToolUse` contract requires
+  a `decision` field (`allow`, `deny`, `ask`, or `force_ask`), a passing guard
+  check emits `{"decision": "ask"}` so Antigravity CLI keeps its ordinary
+  permission flow instead of auto-approving with `"allow"`. Every denial or
+  handled failure emits `{"decision": "deny", "reason": …}` on exit zero.
+  Handling of missing `decision`, crash/timeout, and `decision=ask` under
+  `--dangerously-skip-permissions` is host-owned and not claimed here;
+  `run_command`'s optional `Cwd` argument (checked against input `cwd` only),
+  MCP, workflow, subagent, and other future tools remain outside this matcher.
 - **Claude Code:** the matcher covers `Edit|Write|Bash`; `Bash` requires the
   whole-worktree claim. Custom and future write-capable tools remain outside.
 - **Codex:** the hook validates every path named by `apply_patch`, including both
@@ -327,6 +351,10 @@ agents must claim their scope explicitly.
 
 ## Source references
 
+- Antigravity CLI 1.5.17 — the `hooks.json` `PreToolUse` contract (`toolCall`,
+  camelCase fields, required `decision` values, and timeout in seconds) and
+  configuration roots (`~/.gemini/config/hooks.json` and `.agents/hooks.json`)
+  were read from the built-in hooks and JSON-configuration references
 - [Codex hooks](https://developers.openai.com/codex/hooks)
 - [Ollama CLI](https://docs.ollama.com/cli)
 - [Gemini CLI](https://github.com/google-gemini/gemini-cli) — the `BeforeTool`

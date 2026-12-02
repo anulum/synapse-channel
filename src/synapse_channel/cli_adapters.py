@@ -42,6 +42,7 @@ from synapse_channel.adapters import (
     resolve_target,
     tool_for,
 )
+from synapse_channel.cli_agy_claim_hook import add_parser as add_agy_claim_hook_parser
 from synapse_channel.cli_claude_claim_hook import add_parser as add_claude_claim_hook_parser
 from synapse_channel.cli_claude_plugin import add_parser as add_claude_plugin_parser
 from synapse_channel.cli_codex_claim_hook import add_parser as add_codex_claim_hook_parser
@@ -355,6 +356,7 @@ def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser])
     )
     group = parser.add_subparsers(dest="adapters_command", required=True)
 
+    add_agy_claim_hook_parser(group)
     add_claude_claim_hook_parser(group)
     add_claude_plugin_parser(group)
     add_codex_claim_hook_parser(group)

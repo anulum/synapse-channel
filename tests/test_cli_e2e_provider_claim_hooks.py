@@ -19,6 +19,22 @@ import pytest
 from cli_e2e_helpers import git_repo, isolated_hub, run_cli
 
 
+def _agy_event(repo: Path, path: str) -> str:
+    return json.dumps(
+        {
+            "conversationId": "agy-session",
+            "workspacePaths": [str(repo)],
+            "cwd": str(repo),
+            "hookEventName": "PreToolUse",
+            "toolCall": {
+                "id": f"tool-{Path(path).name}",
+                "name": "write_file",
+                "args": {"Path": path, "Content": "content\n", "Append": False},
+            },
+        }
+    )
+
+
 def _codex_event(repo: Path, path: str) -> str:
     command = f"*** Begin Patch\n*** Update File: {path}\n*** End Patch"
     return json.dumps(
@@ -61,6 +77,10 @@ def _gemini_event(repo: Path, path: str) -> str:
 
 
 def _rendered_command(provider: str, output: str) -> str:
+    if provider == "agy-claim-hook":
+        return str(
+            json.loads(output)["synapse-claim-guard"]["PreToolUse"][0]["hooks"][0]["command"]
+        )
     if provider == "codex-claim-hook":
         return str(json.loads(output)["hooks"]["PreToolUse"][0]["hooks"][0]["command"])
     if provider == "gemini-claim-hook":
@@ -73,7 +93,7 @@ def _rendered_command(provider: str, output: str) -> str:
 def _deny_reason(provider: str, stdout: str) -> str:
     """Return the denial reason from the provider's native structured deny."""
     output = json.loads(stdout)
-    if provider in {"gemini-claim-hook", "grok-claim-hook"}:
+    if provider in {"agy-claim-hook", "gemini-claim-hook", "grok-claim-hook"}:
         assert output["decision"] == "deny"
         return str(output["reason"])
     if provider == "opencode-claim-hook":
@@ -84,6 +104,7 @@ def _deny_reason(provider: str, stdout: str) -> str:
 
 
 _PROVIDER_CASES = [
+    ("agy-claim-hook", _agy_event),
     ("codex-claim-hook", _codex_event),
     ("gemini-claim-hook", _gemini_event),
     ("kimi-claim-hook", _kimi_event),
@@ -91,6 +112,19 @@ _PROVIDER_CASES = [
 
 
 def _shell_event(provider: str, repo: Path) -> str:
+    if provider == "agy-claim-hook":
+        return json.dumps(
+            {
+                "conversationId": "agy-session",
+                "cwd": str(repo),
+                "hookEventName": "PreToolUse",
+                "toolCall": {
+                    "id": "shell-tool",
+                    "name": "run_command",
+                    "args": {"CommandLine": "true"},
+                },
+            }
+        )
     common = {"session_id": f"{provider}-session", "cwd": str(repo)}
     if provider in {"claude-claim-hook", "codex-claim-hook"}:
         return json.dumps(
@@ -145,6 +179,7 @@ def _shell_event(provider: str, repo: Path) -> str:
 
 
 _SHELL_PROVIDERS = (
+    "agy-claim-hook",
     "claude-claim-hook",
     "codex-claim-hook",
     "gemini-claim-hook",
@@ -152,6 +187,15 @@ _SHELL_PROVIDERS = (
     "kimi-claim-hook",
     "opencode-claim-hook",
 )
+
+
+def _assert_allowed_stdout(command: str, stdout: str) -> None:
+    if command == "agy-claim-hook":
+        assert json.loads(stdout) == {"decision": "ask"}
+    elif command == "opencode-claim-hook":
+        assert json.loads(stdout) == {"allowed": True}
+    else:
+        assert stdout == ""
 
 
 @pytest.mark.parametrize(("command", "event"), _PROVIDER_CASES)
@@ -185,7 +229,7 @@ def test_live_claim_allows_owned_and_denies_unclaimed_file(
             cwd=repo,
         )
         assert allowed.ok(), allowed.output
-        assert allowed.stdout == ""
+        _assert_allowed_stdout(command, allowed.stdout)
 
         denied = run_cli(
             "adapters",
@@ -249,7 +293,7 @@ def test_printed_recipe_authenticates_token_secured_hub(
             cwd=repo,
         )
         assert allowed.ok(), allowed.output
-        assert allowed.stdout == ""
+        _assert_allowed_stdout(command, allowed.stdout)
 
 
 @pytest.mark.parametrize("command", _SHELL_PROVIDERS)
@@ -280,10 +324,7 @@ def test_shell_requires_whole_worktree_claim_across_provider_clis(
             cwd=whole_repo,
         )
         assert allowed.ok(), allowed.output
-        if command == "opencode-claim-hook":
-            assert json.loads(allowed.stdout) == {"allowed": True}
-        else:
-            assert allowed.stdout == ""
+        _assert_allowed_stdout(command, allowed.stdout)
 
         bounded = run_cli(
             "git-claim",
