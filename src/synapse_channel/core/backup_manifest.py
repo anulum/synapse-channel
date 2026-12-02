@@ -7,9 +7,11 @@
 # SYNAPSE CHANNEL — consistent hub backup manifest
 """Write and check a consistent hash manifest for one hub database.
 
-The snapshot is taken with the database backup interface, so the copied file
-is one committed view. The manifest records that file's SHA-256, the head
-sequence, the journal instance and a root over those three values.
+The snapshot is taken with the database backup interface from a read-only
+connection, so the copied file is one committed view and the source log is never
+written: a store an older release can still open stays at its own format floor.
+The manifest records the copy's SHA-256, and the head sequence and journal
+instance read from that same copy, plus a root over those three values.
 """
 
 from __future__ import annotations
@@ -23,7 +25,7 @@ from pathlib import Path
 from typing import Any
 
 from synapse_channel.core.errors import SynapseError
-from synapse_channel.core.persistence import EventStore
+from synapse_channel.core.persistence_sqlcipher import connect_event_store
 from synapse_channel.core.persistence_store_format import read_journal_instance
 
 MANIFEST_NAME = "manifest.json"
@@ -66,12 +68,38 @@ def _root(instance: str, head_seq: int, file_sha256: str) -> str:
     return hashlib.sha256(preimage).hexdigest()
 
 
-def _journal_instance(store: EventStore) -> str:
-    """Return the open store's journal instance, or an empty string."""
-    record = read_journal_instance(store.storage.connection)
-    if record is None:
-        return ""
-    return record.instance
+def _store_head(connection: Any) -> tuple[int, str]:
+    """Return a store's head sequence and journal instance.
+
+    A database without an ``events`` table that has a ``seq`` column raises
+    :class:`sqlite3.Error`, so this also refuses a database that is not an
+    event store.
+    """
+    row = connection.execute("SELECT COALESCE(MAX(seq), 0) FROM events").fetchone()
+    record = read_journal_instance(connection)
+    return int(row[0]), "" if record is None else record.instance
+
+
+def _copy_store(source: Any, snapshot: Path) -> tuple[int, str]:
+    """Copy ``source`` to ``snapshot`` and return the copy's head and instance.
+
+    The copy is written beside ``snapshot`` and moved over it only once it is
+    complete, so a copy that fails leaves an earlier backup in place. The head
+    and instance are read through the copy's own read-write connection before it
+    closes; closing it lets SQLite remove the copy's ``-wal`` and ``-shm`` files.
+    """
+    partial = snapshot.with_name(f"{snapshot.name}.partial")
+    partial.unlink(missing_ok=True)
+    try:
+        with closing(sqlite3.connect(partial)) as target:
+            source.backup(target)
+            head = _store_head(target)
+        os.chmod(partial, 0o600)
+        os.replace(partial, snapshot)
+    except BaseException:
+        partial.unlink(missing_ok=True)
+        raise
+    return head
 
 
 def create_backup(database: Path, destination: Path) -> Path:
@@ -94,23 +122,30 @@ def create_backup(database: Path, destination: Path) -> Path:
     ------
     BackupError
         When the destination is not a directory the caller can use.
+    ReadOnlyOpenRefused
+        When ``database`` is missing or is not a regular file, such as a FIFO.
+    SqlCipherKeyError
+        When ``database`` is encrypted or is not an SQLite database.
+    StoreFormatRefused
+        When ``database`` needs a newer store format than this release reads.
+    sqlite3.Error
+        When ``database`` is not an event store.
+
+    Notes
+    -----
+    The source is opened read-only through the same opener as every other
+    reader, and checked before the destination is created or changed, so a
+    refusal writes nothing to either side and keeps an earlier backup.
     """
     if destination.exists() and not destination.is_dir():
         raise BackupError("backup destination is not a directory")
-    destination.mkdir(mode=0o700, parents=True, exist_ok=True)
     snapshot = destination / SNAPSHOT_NAME
     manifest_path = destination / MANIFEST_NAME
-    store = EventStore(database)
-    try:
-        head_seq = int(store.max_seq())
-        instance = _journal_instance(store)
-        if snapshot.exists():
-            snapshot.unlink()
-        with closing(sqlite3.connect(snapshot)) as target:
-            store.storage.connection.backup(target)
-    finally:
-        store.close()
-    os.chmod(snapshot, 0o600)
+    source, _encrypted = connect_event_store(database, read_only=True)
+    with closing(source):
+        _store_head(source)
+        destination.mkdir(mode=0o700, parents=True, exist_ok=True)
+        head_seq, instance = _copy_store(source, snapshot)
     file_sha256 = _sha256(snapshot)
     document = {
         "files": [{"name": SNAPSHOT_NAME, "sha256": file_sha256}],

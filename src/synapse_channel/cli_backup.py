@@ -15,13 +15,15 @@ import sys
 from pathlib import Path
 
 from synapse_channel.core.backup_manifest import BackupError, create_backup, verify_backup
+from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.persistence_store_format import StoreFormatRefused
 
 
 def _create(args: argparse.Namespace) -> int:
     """Write one backup and print the manifest path."""
     try:
         manifest = create_backup(Path(args.db), Path(args.dest))
-    except (BackupError, OSError, sqlite3.Error) as exc:
+    except (SynapseError, StoreFormatRefused, OSError, sqlite3.Error) as exc:
         print(f"synapse backup: {exc}", file=sys.stderr)
         return 1
     print(manifest)

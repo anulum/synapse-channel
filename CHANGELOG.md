@@ -74,6 +74,14 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- `synapse backup create` opens the hub database read-only (`core/backup_manifest.py`), through the same
+  opener as every other reader. It no longer raises a floor-1 log to the current format floor or records
+  itself as the last writer before copying. It refuses, before the destination is created or changed, a
+  missing path, a FIFO or other non-regular file, an encrypted store, a store that needs a newer format,
+  and a database that is not an event store. The copy is written beside the earlier backup and moved
+  over it only when complete, so a failed copy keeps the earlier one. The manifest's head sequence and
+  journal instance are read from the copy, and no `-wal` or `-shm` file is left beside it.
+
 - **Abandoned-claim release rechecks live holder presence under the mutation lock and journals releases in one atomic durable batch (`core/claim_holder_presence.py`, `docs/coordination-spec.md`).**
   - `release_abandoned_claims` now evaluates live `agent_sockets` membership and the monotonic clock inside the serialized mutation callback instead of reusing pre-lock snapshots, preventing eviction of holders who reconnected while waiting on the lock.
   - Multi-claim abandoned releases are now persisted in one `store.append_batch(..., durable=True)` transaction (skipping empty writes), closing journal-vs-memory divergence on mid-batch persistence errors.

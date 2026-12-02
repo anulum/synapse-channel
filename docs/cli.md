@@ -1957,8 +1957,19 @@ synapse backup verify --manifest ./backup/manifest.json
 ```
 
 `create` copies the hub database through the consistent backup interface and
-writes `manifest.json` beside `hub.sqlite3`. The manifest records each file's
-SHA-256, the head sequence, the journal instance and a root over those values.
+writes `manifest.json` beside `hub.sqlite3`. It opens the database read-only,
+through the same opener as every other reader, so the source's bytes are never
+written: a log an older release wrote keeps its format floor. A missing path, a
+FIFO or other non-regular file, an encrypted store, a store that needs a newer
+format and a database that is not an event store are refused before the
+destination is created or changed. The copy is moved over an earlier backup only
+once it is complete, so a failed copy keeps the earlier one. Like other read-only
+readers, reading a WAL-mode store that no process has open leaves SQLite's empty
+`-wal` file and its `-shm` index beside the source; the next writer removes them.
+The manifest records the copy's SHA-256, and the head
+sequence and journal instance read from that copy, with a root over those
+values. The copy holds the log only; keep the keys as described in
+[Store format and the way back](deployment.md#store-format-and-the-way-back).
 `verify` accepts that manifest and rejects one whose recorded hash or root does
 not match the files. A witness directory passed to `synapse hub --witness DIR`
 is separate: a reachable receipt that is strictly newer than the local head
