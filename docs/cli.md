@@ -1032,11 +1032,11 @@ resources.
 ## Identities and groups
 
 An identity is a name; when several agents share a project they use composite
-names `<project>/<agent>`, e.g. `quantum/claude-7f3a` and `quantum/codex-2b40`.
+names `<project>/<agent>`, e.g. `quantum/worker-build` and `quantum/worker-review`.
 A `target` is then a name, a comma list, a **group glob** (`quantum/*` for every
-agent on the project, `quantum/claude-*` for one role), or `all`. `synapse send`
+agent on the project, `quantum/worker-*` for one role), or `all`. `synapse send`
 also accepts `--target` more than once and delivers to every value, so
-`--target quantum/claude-7f3a --target quantum/codex-2b40` reaches both seats.
+`--target quantum/worker-build --target quantum/worker-review` reaches both seats.
 `all` broadcasts only as the whole target; `send` refuses `all` beside any
 other recipient, whether in one comma list or across repeated flags.
 List who is live:
@@ -1046,7 +1046,7 @@ synapse who                       # agents online, with -rx waiter sidecars coun
 synapse who --project quantum     # only quantum/... instances
 synapse who --observed-peer east=ws://127.0.0.1:8877  # add advisory peer owners
 synapse who --hub laptop          # a message peer's roster, seats named seat@laptop
-synapse who --name quantum/codex-2b40 --me  # this identity plus its -rx waiter status
+synapse who --name quantum/worker-review --me  # this identity plus its -rx waiter status
 syn who --me                      # same check using the resolved syn identity
 syn reap                          # list this identity's shell-hook waiter pidfile
 syn reap --pid 1234               # clean up only that verified identity waiter PID
@@ -1770,8 +1770,8 @@ runs the same check for the doctor's project and warns while orphans remain.
 ```bash
 synapse mailbox orphans ~/.synapse/hub.db --project api --live
 synapse doctor --mailbox-orphans --db-path ~/.synapse/hub.db
-synapse mailbox handover api/claude-1a2b --to api/claude-3c4d --name api/manager --reason "session ended"
-synapse mailbox close api/claude-1a2b --name api/manager --reason "superseded plan; nothing to act on"
+synapse mailbox handover api/retired-worker --to api/replacement-worker --name api/manager --reason "session ended"
+synapse mailbox close api/retired-worker --name api/manager --reason "superseded plan; nothing to act on"
 ```
 
 The hub accepts the request from the name itself, from its custodian, or from
@@ -1779,7 +1779,7 @@ an operator that `--acl-policy` grants `mailbox-handover` on the name.
 Custodians come from `synapse hub --mailbox-custodians FILE`, a JSON object:
 
 ```json
-{"*": "owner/desk", "api": "api/manager", "api/claude-1a2b": "api/lead"}
+{"*": "owner/desk", "api": "api/manager", "api/retired-worker": "api/lead"}
 ```
 
 The name's own entry wins, then its project's (for `<project>/<name>`,
@@ -2676,7 +2676,7 @@ $ synapse causality causes ./eu-hub.db us-hub:2 --peer us-hub=./us-hub.db
 # Federated causality (causes): us-hub:2
 
 - Hubs: eu-hub, us-hub
-- Event: us-hub:2 kind=claim task=api-rollout owner=us/codex-2b40 status=claimed
+- Event: us-hub:2 kind=claim task=api-rollout owner=us/worker status=claimed
 - Direct causes: 2
 - Transitive: 5
 
@@ -2686,8 +2686,8 @@ $ synapse causality causes ./eu-hub.db us-hub:2 --peer us-hub=./us-hub.db
 
 ## Transitive
 - eu-hub:1 kind=ledger_task task=schema-migration
-- eu-hub:2 kind=claim task=schema-migration owner=eu/claude-11ab status=claimed
-- eu-hub:3 kind=task_update task=schema-migration owner=eu/claude-11ab status=done
+- eu-hub:2 kind=claim task=schema-migration owner=eu/reviewer status=claimed
+- eu-hub:3 kind=task_update task=schema-migration owner=eu/reviewer status=done
 - eu-hub:4 kind=release task=schema-migration
 - us-hub:1 kind=ledger_task task=api-rollout
 ```
@@ -2849,7 +2849,7 @@ $ synapse causality health ~/synapse/hub.db --max-nodes 0
 # Causal health: 22 anomalies across 341 task(s)
 ...
 ## Orphaned claims (claimed, then silence)
-- seq=4807 task=causality-health owner=SYNAPSE-CHANNEL/claude-2759-work silent 238s
+- seq=4807 task=causality-health owner=SYNAPSE-CHANNEL/worker silent 238s
 ...
 ## Dangling dependencies (declared, never completed)
 - seq=1532 task=director-ai-calib-gateb depends on remanentia-ms1-query-stream, which never completed
@@ -3805,7 +3805,7 @@ version for compare-and-set updates:
 ```bash
 synapse task declare FIX --title "Repair parser" --project SYNAPSE-CHANNEL
 synapse task declare FIX --title "Repair parser" --expected-version 0   # create only if absent
-synapse task update FIX --suggested-owner SYNAPSE-CHANNEL/kimi-3dcd --expected-version 2
+synapse task update FIX --suggested-owner SYNAPSE-CHANNEL/reviewer --expected-version 2
 ```
 
 A re-declaration with a conflicting `--project` is refused.
@@ -3846,7 +3846,7 @@ command needs a journal-backed hub at wire version `7` or newer.
 ```bash
 synapse native-record --channel claude_cross_session --direction sent \
   --phase outcome --outcome queued \
-  --seat PROJECT/claude-aaaa --peer-seat OTHER/claude-bbbb \
+  --seat PROJECT/worker --peer-seat OTHER/reviewer \
   --native-message-id aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee \
   --text-file ./message.txt
 ```

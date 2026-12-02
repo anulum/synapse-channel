@@ -613,9 +613,9 @@ def is_recipient(target: str, name: str, roles: Iterable[str] = ()) -> bool:
     target : str
         The recipient field: the broadcast keyword ``"all"`` (or empty), a single
         name, a comma-separated list, or a glob such as ``"quantum/*"`` (every
-        agent in the ``quantum`` project) or ``"quantum/claude-*"``.
+        agent in the ``quantum`` project) or ``"quantum/worker-*"``.
     name : str
-        The reader's own agent name, e.g. ``"quantum/claude-7f3a"``.
+        The reader's own agent name, e.g. ``"quantum/worker-build"``.
     roles : Iterable[str], optional
         Additional full ``<project>/<role>`` names this identity answers to. Empty
         by default, which preserves plain name/project matching.
@@ -627,7 +627,7 @@ def is_recipient(target: str, name: str, roles: Iterable[str] = ()) -> bool:
         ``roles`` matches one of the target parts (each part is matched as a
         case-sensitive glob, so a plain name is exact). A bare project target also
         reaches that project's ``<project>/...`` agents, so a message to
-        ``"quantum"`` addresses ``"quantum/claude-7f3a"`` — keeping this consistent
+        ``"quantum"`` addresses ``"quantum/worker-build"`` — keeping this consistent
         with :func:`addresses_project`, so a sole agent armed under a
         ``<project>/<id>`` identity still receives project-addressed messages.
     """

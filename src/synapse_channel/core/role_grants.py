@@ -20,7 +20,7 @@ The existing ACL model (:mod:`synapse_channel.core.acl`) is namespace-scoped and
 identity X may claim role Y". Role-claim needs that per-subject grain, so it has
 its own store rather than overloading the ACL policy. Subject matching mirrors the
 ACL's case-sensitive :func:`fnmatch.fnmatchcase`, so a grant names an exact
-identity (``SYNAPSE-CHANNEL/claude-2759``) or a namespace glob
+identity (``SYNAPSE-CHANNEL/worker``) or a namespace glob
 (``SYNAPSE-CHANNEL/*``); the operator chooses the breadth.
 
 Enforcement is opt-in at the hub (``--require-role-claim``): with it off — the

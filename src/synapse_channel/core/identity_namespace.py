@@ -13,7 +13,7 @@ from __future__ import annotations
 def project_of(subject: str) -> str:
     """Return the prefix before an identity's first slash, or an empty string.
 
-    ``SYNAPSE-CHANNEL/claude-e57b`` resolves to ``SYNAPSE-CHANNEL``; a bare
+    ``SYNAPSE-CHANNEL/worker`` resolves to ``SYNAPSE-CHANNEL``; a bare
     name has no namespace. Preserve the ACL helper's coercion and spelling.
     """
     name = str(subject or "")
