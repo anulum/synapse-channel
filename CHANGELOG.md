@@ -69,6 +69,12 @@ execution evidence when carrying a release claim forward.
   - `release_abandoned_claims` now evaluates live `agent_sockets` membership and the monotonic clock inside the serialized mutation callback instead of reusing pre-lock snapshots, preventing eviction of holders who reconnected while waiting on the lock.
   - Multi-claim abandoned releases are now persisted in one `store.append_batch(..., durable=True)` transaction (skipping empty writes), closing journal-vs-memory divergence on mid-batch persistence errors.
 
+### Security
+
+- **Inbound cross-hub message forwarding authorises the peer and target namespace before reading the forward ledger or looking up an operation key (`core/handlers/message_forward.py`, `docs/protocol.md`).**
+  - A revoked or ungranted peer now receives `peer_not_authorised` or `namespace_not_granted` instead of a replayed `duplicate`, `forward_id_conflict`, or `unknown_request`, and pre-auth refusals are not recorded in the forward ledger.
+  - For `delivery_status` and `delivery_cancel`, an operation key whose target namespace is not granted to a connection-authorised peer now returns `unknown_request` with the same detail as a missing key, closing the cross-namespace existence oracle on deterministic operation keys.
+
 ### Changed
 
 - **The public multi-hub view is now `public-v3`: `delivery_receipt_immediate` also serves `dead_lettered`**, so a

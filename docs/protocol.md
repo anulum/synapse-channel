@@ -1446,11 +1446,11 @@ the forward immediately. With a journal its outbox is durable; without one the
 forward ledger is memory-only and cannot survive a hub restart. An unanswered forward
 is retried after 1, 2, 4 … seconds (at most 300) until the peer answers or the
 forward expires after `--message-forward-ttl` seconds (default 86400).
-Delivery is at least once: a retry carries the same `forward_id`, and the peer
-answers a repeat with `duplicate` instead of queueing a second copy. A reused
-`forward_id` with different content is refused (`forward_id_conflict`). Only
-accepted answers are remembered, so a forward refused for a transient reason,
-such as the peer's ingress quota, succeeds on a later retry.
+Delivery is at least once: a retry carries the same `forward_id`, and while the peer
+remains authorised the peer answers a repeat with `duplicate` instead of queueing a second
+copy. For an authorised peer, a reused `forward_id` with different content is refused
+(`forward_id_conflict`). Only accepted answers are remembered, so a forward refused for a
+transient reason, such as the peer's ingress quota, succeeds on a later retry.
 
 The peer routes the chat through its normal router — mailbox, private routing,
 dead letters and its own quota for the forwarding connection. Its recipient sees
@@ -1516,11 +1516,20 @@ A receiving hub refuses with one of these codes:
 `invalid_origin`, `peer_not_authorised`, `namespace_not_granted`,
 `invalid_target`, `invalid_shape`, `chat_refused`, `unknown_request`,
 `journal_recovery_required`, `forward_id_conflict` or a delivery refusal code.
-It answers a frame it cannot decode with a plain `error`. The receiving hub
-applies the one-seat rule itself, so a comma list or glob is refused
-(`invalid_target`) even if a modified peer sends it. While startup replay has
-quarantined corrupt journal rows, it refuses forwarded chats, delivery intents
-and cancellations (`journal_recovery_required`), as it refuses local mutations.
+It answers a frame it cannot decode with a plain `error`. Authorisation runs
+before the inbound forward ledger and before any operation-key lookup, so a
+revoked or ungranted peer always receives `peer_not_authorised` or
+`namespace_not_granted` rather than a replayed `duplicate`, `forward_id_conflict`,
+or `unknown_request`. For an authorised peer, the receiving hub applies the
+one-seat rule itself, so a comma list or glob is refused (`invalid_target`)
+even if a modified peer sends it; an unauthorised peer receives
+`namespace_not_granted`. For `delivery_status` and `delivery_cancel`, an
+operation key whose target namespace is not granted to the connection-authorised
+peer is answered with `unknown_request` — identical to a missing key — so
+deterministic operation keys cannot be probed across namespaces. While startup
+replay has quarantined corrupt journal rows, it refuses forwarded chats,
+delivery intents and cancellations (`journal_recovery_required`), as it refuses
+local mutations.
 Roster and status reads stay available. The origin also refuses a peer's
 `operation_key` that is not 64 lower-case hex digits or that is already routed
 on the origin hub (`peer_invalid_answer`). Otherwise a peer could redirect

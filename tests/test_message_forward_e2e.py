@@ -1066,3 +1066,193 @@ async def test_the_pair_moves_to_new_ports_when_a_chosen_port_is_taken(
             bob = await _agent(pair.lp_uri, pair.material.ca, "PROJ/bob")
             await bob.close()
     assert chosen == []
+
+
+async def test_revoked_peer_cannot_replay_cached_roster_or_probe_forward_id_conflict(
+    tmp_path: Path,
+) -> None:
+    """Serving-policy authorisation runs before inbound ledger replay or conflict checks."""
+    async with _two_hubs(tmp_path) as pair:
+        peer = _workstation_peer(pair)
+        bob = await _agent(pair.lp_uri, pair.material.ca, "PROJ/bob")
+        try:
+            who_req = _forward("who-cache-1", kind="who", target_seat="", body={})
+            first = await forward_message(who_req, peer=peer, local_id="workstation")
+            assert first.disposition == "accepted"
+            assert "PROJ/bob" in first.result["online_agents"]
+
+            chat_req = _forward("chat-cache-1", target_seat="PROJ/bob", body={"payload": "hi"})
+            first_chat = await forward_message(chat_req, peer=peer, local_id="workstation")
+            assert first_chat.disposition == "accepted"
+
+            pair.laptop.multihub_serving_policy = None
+
+            replayed_who = await forward_message(who_req, peer=peer, local_id="workstation")
+            conflict_who = await forward_message(
+                _forward("who-cache-1", kind="chat", target_seat="PROJ/bob", body={"payload": "x"}),
+                peer=peer,
+                local_id="workstation",
+            )
+            replayed_chat = await forward_message(chat_req, peer=peer, local_id="workstation")
+            probe_status = await forward_message(
+                _forward(
+                    "probe-1",
+                    kind="delivery_status",
+                    target_seat="",
+                    body={"operation_key": "a" * 64, "protocol_version": 3},
+                ),
+                peer=peer,
+                local_id="workstation",
+            )
+        finally:
+            await bob.close()
+
+    assert (replayed_who.disposition, replayed_who.reason_code) == (
+        "refused",
+        "peer_not_authorised",
+    )
+    assert replayed_who.result == {}
+    assert (conflict_who.disposition, conflict_who.reason_code) == (
+        "refused",
+        "peer_not_authorised",
+    )
+    assert (replayed_chat.disposition, replayed_chat.reason_code) == (
+        "refused",
+        "peer_not_authorised",
+    )
+    assert (probe_status.disposition, probe_status.reason_code) == (
+        "refused",
+        "peer_not_authorised",
+    )
+
+
+async def test_ungranted_peer_cannot_probe_delivery_status_or_replay_revoked_namespace(
+    tmp_path: Path,
+) -> None:
+    """An unauthorised peer or revoked namespace fails closed before ledger lookups."""
+    async with _two_hubs(tmp_path) as pair:
+        peer = _workstation_peer(pair)
+        chat_req = _forward("ns-cache-1", target_seat="PROJ/bob", body={"payload": "hello"})
+        accepted = await forward_message(chat_req, peer=peer, local_id="workstation")
+        assert accepted.disposition == "accepted"
+
+        stranger_probe = await forward_message(
+            _forward(
+                "stranger-status-1",
+                kind="delivery_status",
+                target_seat="",
+                body={"operation_key": "b" * 64, "protocol_version": 3},
+            ),
+            peer=peer,
+            local_id="stranger",
+        )
+        stranger_glob = await forward_message(
+            _forward("stranger-glob-1", target_seat="PROJ/*", body={"payload": "x"}),
+            peer=peer,
+            local_id="stranger",
+        )
+        other_policy = _policy(
+            "workstation", pair.material.clients["workstation"], frozenset({"OTHER"})
+        )
+        pair.laptop.multihub_serving_policy = other_policy
+        revoked_ns_replay = await forward_message(chat_req, peer=peer, local_id="workstation")
+        revoked_ns_conflict = await forward_message(
+            _forward("ns-cache-1", target_seat="PROJ/bob", body={"payload": "mutated"}),
+            peer=peer,
+            local_id="workstation",
+        )
+
+    assert (stranger_probe.disposition, stranger_probe.reason_code) == (
+        "refused",
+        "peer_not_authorised",
+    )
+    assert (stranger_glob.disposition, stranger_glob.reason_code) == (
+        "refused",
+        "namespace_not_granted",
+    )
+    assert (revoked_ns_replay.disposition, revoked_ns_replay.reason_code) == (
+        "refused",
+        "namespace_not_granted",
+    )
+    assert (revoked_ns_conflict.disposition, revoked_ns_conflict.reason_code) == (
+        "refused",
+        "namespace_not_granted",
+    )
+
+
+async def test_ungranted_namespace_operation_key_probe_returns_unknown_request(
+    tmp_path: Path,
+) -> None:
+    """Probing an existing delivery in an ungranted namespace matches a missing key."""
+    async with _two_hubs(tmp_path) as pair:
+        ca = pair.material.ca
+        bob = await _agent(pair.lp_uri, ca, "PROJ/bob", capabilities={"next_turn": "emulated"})
+        alice = await _agent(pair.ws_uri, ca, "PROJ/alice")
+        try:
+            session = (await _who(alice, "PROJ/alice", "laptop"))["delivery_sessions"][
+                "PROJ/bob@laptop"
+            ]
+            await alice.send(
+                json.dumps(
+                    {
+                        "sender": "PROJ/alice",
+                        "type": MessageType.DELIVERY_REQUEST,
+                        "target": "PROJ/bob@laptop",
+                        "protocol_version": 3,
+                        "request_id": "predictable-req-1",
+                        "idempotency_key": "idem-oracle-1",
+                        "target_incarnation": session["incarnation"],
+                        "mode": "follow_up",
+                        "allowed_fallbacks": ["next_turn"],
+                        "task_id": "T-ORACLE",
+                        "body": "hello",
+                        "deadline": time.time() + 120,
+                    }
+                )
+            )
+            real_key = (
+                await read_until_type(alice, MessageType.DELIVERY_STATUS, limit=_READ_LIMIT)
+            )["operation_key"]
+        finally:
+            await alice.close()
+            await bob.close()
+
+        peer = _workstation_peer(pair)
+        missing_key = "f" * 64
+        other_ns = frozenset({"OTHER"})
+        other_policy = _policy("workstation", pair.material.clients["workstation"], other_ns)
+        pair.laptop.multihub_serving_policy = MultiHubServingPolicy(
+            federation=other_policy.federation,
+            mtls=other_policy.mtls,
+            grants={
+                "workstation": MultiHubServingGrant(
+                    domain_id="workstation.example",
+                    namespace="OTHER",
+                    signing_key_id=_KEY,
+                )
+            },
+            clock=time.time,
+        )
+        results = [
+            await forward_message(
+                _forward(
+                    fid,
+                    kind=kind,
+                    target_seat="",
+                    body={"operation_key": key, "protocol_version": 3, "mutation_id": f"m-{fid}"},
+                ),
+                peer=peer,
+                local_id="workstation",
+            )
+            for fid, kind, key in (
+                ("probe-s-real", "delivery_status", real_key),
+                ("probe-s-miss", "delivery_status", missing_key),
+                ("probe-c-real", "delivery_cancel", real_key),
+                ("probe-c-miss", "delivery_cancel", missing_key),
+            )
+        ]
+
+    for res in results:
+        assert (res.disposition, res.reason_code) == ("refused", "unknown_request")
+    assert results[0].detail == results[1].detail
+    assert results[2].detail == results[3].detail

@@ -122,6 +122,14 @@ async def handle_multihub_message_forward(
             ),
         )
         return
+    try:
+        policy = _authorise_inbound(hub, sender, request, websocket)
+    except _Refused as refusal:
+        encoded = encode_message_forward_result(
+            _refusal(hub, request, refusal.code, refusal.detail)
+        )
+        await _send(hub, websocket, sender, encoded)
+        return
     digest = request_digest(encode_message_forward_request(request))
     ledger = hub.message_forward_ledger
     stored = ledger.inbound(sender, request.forward_id)
@@ -134,7 +142,7 @@ async def handle_multihub_message_forward(
         result = _refusal(hub, request, "forward_id_conflict", "forward id reused with new content")
     else:
         try:
-            payload = await _act(hub, sender, request, websocket)
+            payload = await _act(hub, sender, request, websocket, policy)
             result = MessageForwardResult(
                 forward_id=request.forward_id,
                 disposition="accepted",
@@ -181,11 +189,8 @@ async def _send(
     )
 
 
-def _authorise(hub: MessageForwardContext, peer: str, websocket: Any, namespace: str) -> None:
+def _authorise(policy: MultiHubServingPolicy, peer: str, websocket: Any, namespace: str) -> None:
     """Refuse unless the serving policy lets ``peer`` address ``namespace`` right now."""
-    policy = hub.multihub_serving_policy
-    if policy is None:
-        raise _Refused("peer_not_authorised", "this hub accepts no forwarded messages")
     if not namespace:
         raise _Refused("namespace_not_granted", "target has no project namespace")
     decision = policy.authorise_namespace(sender=peer, websocket=websocket, namespace=namespace)
@@ -195,30 +200,49 @@ def _authorise(hub: MessageForwardContext, peer: str, websocket: Any, namespace:
         )
 
 
-async def _act(
-    hub: MessageForwardContext, peer: str, request: MessageForwardRequest, websocket: Any
-) -> dict[str, Any]:
-    """Perform one authorised forward and return its result payload."""
-    # Checked first: the origin id becomes part of every name built below, and a peer
-    # registered under a seat-shaped or otherwise invalid id is refused, never crashed on.
+def _authorise_inbound(
+    hub: MessageForwardContext,
+    peer: str,
+    request: MessageForwardRequest,
+    websocket: Any,
+) -> MultiHubServingPolicy:
+    """Refuse an invalid or unauthorised peer before any inbound ledger lookup."""
     if not is_valid_hub_id(peer):
         raise _Refused("invalid_origin", "forwarding peer id is not a valid hub id")
+    policy = hub.multihub_serving_policy
+    if policy is None:
+        raise _Refused("peer_not_authorised", "this hub accepts no forwarded messages")
+    if request.kind in ("chat", "delivery_request"):
+        if is_single_seat(request.target_seat):
+            _authorise(policy, peer, websocket, project_of(request.target_seat))
+        elif not policy.authorise(sender=peer, websocket=websocket).allowed:
+            raise _Refused("namespace_not_granted", "this hub does not serve this peer")
+        return policy
+    return _authorise_connection(policy, peer, websocket)
+
+
+async def _act(
+    hub: MessageForwardContext,
+    peer: str,
+    request: MessageForwardRequest,
+    websocket: Any,
+    policy: MultiHubServingPolicy,
+) -> dict[str, Any]:
+    """Perform one authorised forward and return its result payload."""
     if request.kind == "who":
-        return _roster(hub, peer, websocket, _authorise_connection(hub, peer, websocket))
+        return _roster(hub, peer, websocket, policy)
     sender = federated_sender(request.sender_seat, peer)
     if request.kind in ("chat", "delivery_request") and not is_single_seat(request.target_seat):
         # The origin refuses these too; a modified peer must not widen a forward past the
         # namespace it was authorised for, by a comma list or a glob.
         raise _Refused("invalid_target", "a forwarded target must name exactly one seat")
     if request.kind == "chat":
-        _authorise(hub, peer, websocket, project_of(request.target_seat))
         _refuse_while_degraded(hub)
         return await _deliver_chat(hub, peer, sender, request, websocket)
     data = dict(request.body)
     try:
         ledger = require_delivery_profile(hub, data)
         if request.kind == "delivery_request":
-            _authorise(hub, peer, websocket, project_of(request.target_seat))
             _refuse_while_degraded(hub)
             data["target"] = request.target_seat
             admission = await admit_delivery_request(hub, sender=sender, origin_hub=peer, data=data)
@@ -227,9 +251,14 @@ async def _act(
             # requester has no socket on this hub to be told sooner, so no inline sweep runs.
             return {"status": admission.status}
         record = ledger.get(str(data.get("operation_key") or ""))
-        if record is None:
+        if (
+            record is None
+            or not (target_namespace := project_of(str(record.request["target"])))
+            or not policy.authorise_namespace(
+                sender=peer, websocket=websocket, namespace=target_namespace
+            ).allowed
+        ):
             raise _Refused("unknown_request", "delivery request does not exist")
-        _authorise(hub, peer, websocket, project_of(str(record.request["target"])))
         if request.kind == "delivery_status":
             return {"status": await delivery_status_frame(hub, requester=sender, data=data)}
         _refuse_while_degraded(hub)
@@ -249,11 +278,10 @@ def _refuse_while_degraded(hub: MessageForwardContext) -> None:
 
 
 def _authorise_connection(
-    hub: MessageForwardContext, peer: str, websocket: Any
+    policy: MultiHubServingPolicy, peer: str, websocket: Any
 ) -> MultiHubServingPolicy:
-    """Return the serving policy when it authorises ``peer`` at all; refuse otherwise."""
-    policy = hub.multihub_serving_policy
-    if policy is None or not policy.authorise(sender=peer, websocket=websocket).allowed:
+    """Return ``policy`` when it authorises ``peer`` at all; refuse otherwise."""
+    if not policy.authorise(sender=peer, websocket=websocket).allowed:
         raise _Refused("peer_not_authorised", "this hub does not serve this peer")
     return policy
 
