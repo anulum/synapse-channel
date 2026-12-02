@@ -158,18 +158,18 @@ def build_scoped_studio_snapshot(dashboard: Mapping[str, Any]) -> dict[str, Any]
 _SAMPLE_DASHBOARD: dict[str, Any] = {
     "fleet": {
         "agents": {
-            "live": ["SCPN-FUSION-CORE/claude-a1", "REMANENTIA/codex-b2"],
-            "waiters": ["SCPN-FUSION-CORE/claude-a1"],
-            "missing_waiters": ["DIRECTOR-AI/claude-c3"],
+            "live": ["SCPN-FUSION-CORE/worker", "REMANENTIA/reviewer"],
+            "waiters": ["SCPN-FUSION-CORE/worker"],
+            "missing_waiters": ["DIRECTOR-AI/worker"],
         },
         "claims": {
             "active": 2,
             "stale": 1,
             "active_claims": [
-                {"owner": "SCPN-FUSION-CORE/claude-a1", "scope": "src/", "lease_ms": 42000},
-                {"owner": "REMANENTIA/codex-b2", "scope": "docs/", "lease_ms": 18000},
+                {"owner": "SCPN-FUSION-CORE/worker", "scope": "src/", "lease_ms": 42000},
+                {"owner": "REMANENTIA/reviewer", "scope": "docs/", "lease_ms": 18000},
             ],
-            "stale_claims": [{"owner": "DIRECTOR-AI/claude-c3", "scope": "tests/"}],
+            "stale_claims": [{"owner": "DIRECTOR-AI/worker", "scope": "tests/"}],
         },
         "tasks": {
             "ready": ["build-wheel"],
@@ -179,7 +179,7 @@ _SAMPLE_DASHBOARD: dict[str, Any] = {
         "receipts": [
             {
                 "task_id": "build-wheel",
-                "author": "SCPN-FUSION-CORE/claude-a1",
+                "author": "SCPN-FUSION-CORE/worker",
                 "text": "release receipt: evidence=pytest tests/test_studio_snapshot.py -q",
             }
         ],
@@ -208,14 +208,14 @@ _SAMPLE_DASHBOARD: dict[str, Any] = {
         "active_claims": [
             {
                 "task_id": "run-suite",
-                "owner": "SCPN-FUSION-CORE/claude-a1",
+                "owner": "SCPN-FUSION-CORE/worker",
                 "status": "working",
                 "lease_expires_at": 1782760060.0,
                 "paths": ["tests/"],
             },
             {
                 "task_id": "docs-refresh",
-                "owner": "REMANENTIA/codex-b2",
+                "owner": "REMANENTIA/reviewer",
                 "note": "Refresh docs",
                 "status": "claimed",
                 "lease_expires_at": 1782760040.0,
@@ -230,7 +230,7 @@ _SAMPLE_DASHBOARD: dict[str, Any] = {
             {
                 "level": "amber",
                 "category": "waiter",
-                "subject": "DIRECTOR-AI/claude-c3",
+                "subject": "DIRECTOR-AI/worker",
                 "detail": "declared but no live waiter",
             }
         ],
@@ -238,12 +238,12 @@ _SAMPLE_DASHBOARD: dict[str, Any] = {
     },
     "manifest": [
         {
-            "agent": "SCPN-FUSION-CORE/claude-a1",
+            "agent": "SCPN-FUSION-CORE/worker",
             "skills": ["sandbox"],
             "task_classes": ["wasm"],
         }
     ],
-    "agent_roles": {"SCPN-FUSION-CORE/claude-a1": ["SYNAPSE-CHANNEL/operator"]},
+    "agent_roles": {"SCPN-FUSION-CORE/worker": ["SYNAPSE-CHANNEL/operator"]},
     "config_epoch": "sha256:demo",
     "hub_id": "studio-demo",
     "hub_version": "0.98.21",

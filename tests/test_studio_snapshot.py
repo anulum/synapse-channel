@@ -195,6 +195,18 @@ def test_frozen_snapshot_is_a_valid_representative_sample() -> None:
     assert studio["headline"]["peers_reachable"] == 1
     assert studio["tasks"]["columns"]["declared_tasks"] == 3
     assert studio["tasks"]["columns"]["ad_hoc_claims"] == 1
+    assert studio["agents"] == {
+        "live": ["SCPN-FUSION-CORE/worker", "REMANENTIA/reviewer"],
+        "waiters": ["SCPN-FUSION-CORE/worker"],
+        "missing_waiters": ["DIRECTOR-AI/worker"],
+        "seats": [],
+    }
+    assert [claim["owner"] for claim in studio["claims"]["active"]] == [
+        "SCPN-FUSION-CORE/worker",
+        "REMANENTIA/reviewer",
+    ]
+    assert [claim["owner"] for claim in studio["claims"]["stale"]] == ["DIRECTOR-AI/worker"]
+    assert [signal["subject"] for signal in studio["risk"]["signals"]] == ["DIRECTOR-AI/worker"]
     assert frozen_studio_snapshot() == studio  # deterministic
 
 
