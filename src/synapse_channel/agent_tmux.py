@@ -47,10 +47,13 @@ from synapse_channel.agent_tmux_provider import (
     agent_binary,
 )
 from synapse_channel.agent_tmux_registry import (
+    WakeClassification,
+    _last_wake_outcome,
     _pending_since,
     _pending_wake,
     _project_from_identity,
     _safe_key,
+    _submit_retried,
     _wake_prompt_staged,
     _write_registry,
 )
@@ -120,22 +123,6 @@ def _capture_pane(config: AgentTmuxConfig, *, runner: CommandRunner) -> tuple[st
     return proc.stdout, "pane captured"
 
 
-def _observe_staged_wake(
-    config: AgentTmuxConfig,
-    provider: str,
-    prompt: str,
-    *,
-    runner: CommandRunner,
-) -> tuple[bool, str]:
-    """Observe whether the pane consumed a staged wake without exposing text."""
-    screen, detail = _capture_pane(config, runner=runner)
-    if screen is None:
-        return False, detail
-    if bound_staged_wake_was_consumed(config, provider, screen, prompt, runner=runner):
-        return True, "wake prompt consumption observed"
-    return False, "wake prompt remains staged"
-
-
 def _pane_is_safe_for_submit(
     config: AgentTmuxConfig,
     provider: str,
@@ -156,6 +143,104 @@ def _pane_is_safe_for_submit(
     return bound_screen_safety(config, provider, screen, runner=runner, required_text=required_text)
 
 
+def _send_enter(
+    config: AgentTmuxConfig, *, runner: CommandRunner
+) -> subprocess.CompletedProcess[str]:
+    """Send one Enter keystroke to ``config.session``."""
+    return runner(
+        [config.tmux_bin, "send-keys", "-t", config.session, "Enter"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def _observe_submit_capture(
+    config: AgentTmuxConfig,
+    provider: str,
+    prompt: str,
+    *,
+    runner: CommandRunner,
+) -> tuple[str | None, str, bool, str]:
+    """Capture once after Enter and return ``(screen, pane_state, consumed, observation)``."""
+    screen, detail = _capture_pane(config, runner=runner)
+    if screen is None:
+        return None, "capture-failed", False, detail
+    state = bound_pane_state(config, provider, screen, runner=runner)
+    if bound_staged_wake_was_consumed(config, provider, screen, prompt, runner=runner):
+        return screen, state, True, "wake prompt consumption observed"
+    return screen, state, False, "wake prompt remains staged"
+
+
+def _unsettled_outcome(
+    config: AgentTmuxConfig, provider: str, screen: str | None, prompt: str
+) -> str:
+    """Classify an unacknowledged post-submit screen as still-staged or unsettled."""
+    if screen is None or config.opencode_editor_readback:
+        return "unsettled"
+    still_staged = _screen_is_safe_for_submit(provider, screen, required_text=prompt)[0]
+    return "still-staged" if still_staged else "unsettled"
+
+
+def _retry_grok_submit_once(
+    config: AgentTmuxConfig,
+    prompt: str,
+    initial_state: str,
+    *,
+    runner: CommandRunner,
+    sleeper: Sleeper,
+) -> AgentTmuxWakeResult:
+    """Submit a still-staged Grok hint one final time and record the outcome."""
+    _write_registry(
+        config,
+        last_inject_returncode=0,
+        pending_wake=True,
+        wake_prompt_staged=True,
+        submit_retried=True,
+        last_submit_retried=True,
+        classification=WakeClassification(initial_state, "retry-submit", "still-staged"),
+    )
+    retry_proc = _send_enter(config, runner=runner)
+    if retry_proc.returncode != 0:
+        _write_registry(
+            config,
+            last_inject_returncode=retry_proc.returncode,
+            pending_wake=True,
+            wake_prompt_staged=True,
+            submit_retried=True,
+            last_submit_retried=True,
+            classification=WakeClassification("unprobed", "post-retry-submit", "submit-failed"),
+        )
+        return AgentTmuxWakeResult(
+            injected=False,
+            started=False,
+            returncode=retry_proc.returncode,
+            detail=(retry_proc.stderr or retry_proc.stdout).strip() or "submit retry failed",
+        )
+    sleeper(max(config.submit_delay, 0.0))
+    screen, state, consumed, observation = _observe_submit_capture(
+        config, "grok", prompt, runner=runner
+    )
+    outcome = "consumed" if consumed else _unsettled_outcome(config, "grok", screen, prompt)
+    _write_registry(
+        config,
+        last_inject_returncode=0,
+        pending_wake=not consumed,
+        wake_prompt_staged=not consumed,
+        submit_retried=not consumed,
+        last_submit_retried=True,
+        classification=WakeClassification(state, "post-retry-submit", outcome),
+    )
+    return AgentTmuxWakeResult(
+        injected=consumed,
+        started=False,
+        returncode=0,
+        detail="injected and consumption observed after submit retry"
+        if consumed
+        else f"wake submit unacknowledged after retry: {observation}",
+    )
+
+
 def _submit_staged_wake(
     config: AgentTmuxConfig,
     provider: str,
@@ -165,18 +250,14 @@ def _submit_staged_wake(
     sleeper: Sleeper,
 ) -> AgentTmuxWakeResult:
     """Send Enter and require pane evidence before acknowledging delivery."""
-    submit_proc = runner(
-        [config.tmux_bin, "send-keys", "-t", config.session, "Enter"],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    submit_proc = _send_enter(config, runner=runner)
     if submit_proc.returncode != 0:
         _write_registry(
             config,
             last_inject_returncode=submit_proc.returncode,
             pending_wake=True,
             wake_prompt_staged=True,
+            classification=WakeClassification("unprobed", "post-submit", "submit-failed"),
         )
         return AgentTmuxWakeResult(
             injected=False,
@@ -186,25 +267,45 @@ def _submit_staged_wake(
         )
 
     sleeper(max(config.submit_delay, 0.0))
-    consumed, observation = _observe_staged_wake(
-        config,
-        provider,
-        prompt,
-        runner=runner,
+    screen, state, consumed, observation = _observe_submit_capture(
+        config, provider, prompt, runner=runner
     )
+    if consumed:
+        _write_registry(
+            config,
+            last_inject_returncode=0,
+            pending_wake=False,
+            wake_prompt_staged=False,
+            submit_retried=False,
+            last_submit_retried=False,
+            classification=WakeClassification(state, "post-submit", "consumed"),
+        )
+        return AgentTmuxWakeResult(
+            injected=True,
+            started=False,
+            returncode=0,
+            detail="injected and consumption observed",
+        )
+    if (
+        provider == "grok"
+        and screen is not None
+        and not _submit_retried(config)
+        and _screen_is_safe_for_submit("grok", screen, required_text=prompt)[0]
+    ):
+        return _retry_grok_submit_once(config, prompt, state, runner=runner, sleeper=sleeper)
+    outcome = _unsettled_outcome(config, provider, screen, prompt)
     _write_registry(
         config,
         last_inject_returncode=0,
-        pending_wake=not consumed,
-        wake_prompt_staged=not consumed,
+        pending_wake=True,
+        wake_prompt_staged=True,
+        classification=WakeClassification(state, "post-submit", outcome),
     )
     return AgentTmuxWakeResult(
-        injected=consumed,
+        injected=False,
         started=False,
         returncode=0,
-        detail="injected and consumption observed"
-        if consumed
-        else f"wake submit unacknowledged: {observation}",
+        detail=f"wake submit unacknowledged: {observation}",
     )
 
 
@@ -437,10 +538,11 @@ def inject_wake(
         provider=partial(_provider_family, config),
         prompt=partial(build_wake_prompt, config.identity),
         staged=partial(_wake_prompt_staged, config),
+        submit_retried=partial(_submit_retried, config),
         capture=partial(_capture_pane, config, runner=runner),
+        classify=partial(bound_pane_state, config, runner=runner),
         consumed=partial(bound_staged_wake_was_consumed, config, runner=runner),
         screen_safe=partial(bound_screen_safety, config, runner=runner),
-        pane_safe=partial(_pane_is_safe_for_submit, config, runner=runner),
         submit=partial(_submit_staged_wake, config, runner=runner, sleeper=sleeper),
         record=partial(_write_registry, config),
         buffer_key=partial(_safe_key, config.identity),
@@ -460,6 +562,33 @@ def inject_wake(
                 False, False, 0, "wake deferred: native transaction unavailable"
             )
     return inject_pane_wake(config, ports, runner=runner, sleeper=sleeper)
+
+
+def _probe_pane_commands(
+    config: AgentTmuxConfig, *, runner: CommandRunner
+) -> tuple[str | None, str | None, list[str]]:
+    """Query tmux for the active pane's current and start commands."""
+    proc = runner(
+        [
+            config.tmux_bin,
+            "display-message",
+            "-p",
+            "-t",
+            config.session,
+            "#{pane_current_command}\t#{pane_start_command}",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    output = proc.stdout.strip() if proc.returncode == 0 else ""
+    pane_command: str | None = None
+    pane_start_command: str | None = None
+    if output:
+        pane_command, _, pane_start_command = output.partition("\t")
+        pane_start_command = pane_start_command or None
+    start_parts = shlex.split(pane_start_command.strip('"')) if pane_start_command else []
+    return pane_command, pane_start_command, start_parts
 
 
 def status(
@@ -493,28 +622,11 @@ def status(
             binding_valid=False,
             binding_detail=f"tmux session {config.session} is missing",
             pane_state="missing",
+            last_wake_outcome=_last_wake_outcome(config),
+            submit_retried=_submit_retried(config),
         )
     binding_valid, binding_detail = _session_binding(config, runner=runner)
-    proc = runner(
-        [
-            config.tmux_bin,
-            "display-message",
-            "-p",
-            "-t",
-            config.session,
-            "#{pane_current_command}\t#{pane_start_command}",
-        ],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    output = proc.stdout.strip() if proc.returncode == 0 else ""
-    pane_command: str | None = None
-    pane_start_command: str | None = None
-    if output:
-        pane_command, _, pane_start_command = output.partition("\t")
-        pane_start_command = pane_start_command or None
-    start_parts = shlex.split(pane_start_command.strip('"')) if pane_start_command else []
+    pane_command, pane_start_command, start_parts = _probe_pane_commands(config, runner=runner)
     binary = agent_binary(config)
     started_with_agent = bool(binary) and any(
         part == binary or part.endswith(f"/{binary}") for part in start_parts
@@ -527,8 +639,7 @@ def status(
         if agent_active and provider is not None and screen is not None
         else "unknown"
     )
-    start_command = tuple(start_parts)
-    codex_policy_aligned = provider != "codex" or _has_codex_update_override(start_command)
+    codex_policy_aligned = provider != "codex" or _has_codex_update_override(tuple(start_parts))
     compatibility_aligned, compatibility_detail = provider_compatibility(
         provider, pane_state, active=agent_active, codex_policy_aligned=codex_policy_aligned
     )
@@ -546,4 +657,6 @@ def status(
         pending_since=_pending_since(config),
         compatibility_aligned=compatibility_aligned,
         compatibility_detail=compatibility_detail,
+        last_wake_outcome=_last_wake_outcome(config),
+        submit_retried=_submit_retried(config),
     )

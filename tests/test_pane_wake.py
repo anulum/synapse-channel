@@ -165,9 +165,11 @@ import tty
 
 WIDTH = 60
 log_path, mode = sys.argv[1], sys.argv[2]
-drops = 1 if mode == "drop-first-enter" else 0
+drops = 2 if mode == "drop-two-enters" else 1 if mode == "drop-first-enter" else 0
+busy_on_submit = mode == "accept-busy-footer"
 history = []
 composer = ""
+busy = False
 
 
 def log(line):
@@ -175,9 +177,9 @@ def log(line):
         handle.write(line + "\n")
 
 
-def rows():
+def wrap(text):
     wrapped = []
-    for word in composer.split():
+    for word in text.split():
         if wrapped and len(wrapped[-1]) + 1 + len(word) <= WIDTH:
             wrapped[-1] += " " + word
         else:
@@ -187,12 +189,19 @@ def rows():
 
 def draw():
     out = ["\x1b[2J\x1b[H"]
-    out += ["     ❯ " + turn[:40] + "\r\n" for turn in history[-4:]]
+    for turn in history[-2:]:
+        for index, row in enumerate(wrap(turn)):
+            out.append(("     ❯ " if index == 0 else "       ") + row + "\r\n")
     out.append("  ╭" + "─" * (WIDTH + 4) + "╮\r\n")
-    for index, row in enumerate(rows()):
+    for index, row in enumerate(wrap(composer)):
         out.append("  │ " + ("❯ " if index == 0 else "  ") + row.ljust(WIDTH) + " │\r\n")
     out.append("  ╰" + "─" * (WIDTH + 4) + "╯\r\n")
-    out.append("  Enter:send  │  Ctrl+x:quit\r\n")
+    footer = (
+        "Enter:send now  │  Shift+Tab:mode  │  Ctrl+c:cancel  │  Ctrl+;:queue"
+        if busy
+        else "Enter:send  │  Ctrl+x:quit"
+    )
+    out.append("  " + footer + "\r\n")
     os.write(1, "".join(out).encode())
 
 
@@ -219,7 +228,10 @@ while True:
                 drops -= 1
                 log("dropped")
             else:
-                history.append(composer)
+                if not busy_on_submit:
+                    history.append(composer)
+                else:
+                    busy = True
                 log("submit " + composer)
                 composer = ""
         else:
@@ -277,23 +289,70 @@ def _wait_for_screen(config: AgentTmuxConfig, text: str) -> None:
 def test_a_wrapped_grok_hint_whose_first_enter_is_dropped_is_submitted_by_the_retry(
     tmp_path: Path,
 ) -> None:
-    """The wrapped hint stays staged after a dropped Enter, and the retry submits it once."""
+    """When Enter leaves the hint in Grok's composer, one bounded retry submits it once."""
     with grok_pane(tmp_path, "drop-first-enter") as (config, log):
-        first = inject_wake(config)
-        assert not first.injected and first.returncode == 0
-        record = json.loads(registry_path(config).read_text())
-        assert record["pending_wake"] is True and record["wake_prompt_staged"] is True
-
-        second = inject_wake(config)
-        assert second.injected
-        record = json.loads(registry_path(config).read_text())
+        result = inject_wake(config)
+        assert result.injected and result.returncode == 0
+        assert result.detail == "injected and consumption observed after submit retry"
+        raw_registry = registry_path(config).read_text(encoding="utf-8")
+        record = json.loads(raw_registry)
         assert record["pending_wake"] is False and record["wake_prompt_staged"] is False
+        assert record["submit_retried"] is False and record["last_submit_retried"] is True
+        assert record["last_pane_state"] == "idle"
+        assert record["last_wake_step"] == "post-retry-submit"
+        assert record["last_wake_outcome"] == "consumed"
         hint = build_wake_prompt(config.identity)
+        assert hint not in raw_registry
+        assert "Enter:send" not in raw_registry
         assert log.read_text(encoding="utf-8").splitlines() == [
             "paste",
             "dropped",
             f"submit {hint}",
         ]
+
+
+def test_a_grok_composer_that_drops_both_enters_is_never_retried_a_third_time(
+    tmp_path: Path,
+) -> None:
+    """A stuck Grok hint retries Enter once, records that, and never submits a third time."""
+    with grok_pane(tmp_path, "drop-two-enters") as (config, log):
+        first = inject_wake(config)
+        assert not first.injected and first.returncode == 0
+        assert "after retry" in first.detail
+        record = json.loads(registry_path(config).read_text(encoding="utf-8"))
+        assert record["pending_wake"] is True and record["wake_prompt_staged"] is True
+        assert record["submit_retried"] is True and record["last_submit_retried"] is True
+        assert record["last_pane_state"] == "unknown"
+        assert record["last_wake_step"] == "post-retry-submit"
+        assert record["last_wake_outcome"] == "still-staged"
+
+        second = inject_wake(config)
+        assert not second.injected and second.returncode == 0
+        assert second.detail == "wake submit retry already exhausted"
+        record2 = json.loads(registry_path(config).read_text(encoding="utf-8"))
+        assert record2["pending_wake"] is True and record2["wake_prompt_staged"] is True
+        assert record2["submit_retried"] is True
+        assert record2["last_wake_step"] == "retry-exhausted"
+        assert record2["last_wake_outcome"] == "retry-exhausted"
+        assert log.read_text(encoding="utf-8").splitlines() == ["paste", "dropped", "dropped"]
+
+
+def test_a_grok_wake_settles_on_the_running_turn_footer_without_retrying(
+    tmp_path: Path,
+) -> None:
+    """Grok's running-turn footer settles the wake on the first Enter and records state."""
+    with grok_pane(tmp_path, "accept-busy-footer") as (config, log):
+        result = inject_wake(config)
+        assert result.injected and result.returncode == 0
+        assert result.detail == "injected and consumption observed"
+        record = json.loads(registry_path(config).read_text(encoding="utf-8"))
+        assert record["pending_wake"] is False and record["wake_prompt_staged"] is False
+        assert record["submit_retried"] is False and record["last_submit_retried"] is False
+        assert record["last_pane_state"] == "blocked"
+        assert record["last_wake_step"] == "post-submit"
+        assert record["last_wake_outcome"] == "consumed"
+        hint = build_wake_prompt(config.identity)
+        assert log.read_text(encoding="utf-8").splitlines() == ["paste", f"submit {hint}"]
 
 
 def test_a_composer_holding_the_hint_the_registry_lost_is_adopted_without_a_second_paste(
@@ -319,5 +378,8 @@ def test_a_composer_holding_the_hint_the_registry_lost_is_adopted_without_a_seco
         result = inject_wake(config)
         assert result.injected
         assert log.read_text(encoding="utf-8").splitlines() == ["paste", f"submit {hint}"]
-        record = json.loads(registry_path(config).read_text())
+        record = json.loads(registry_path(config).read_text(encoding="utf-8"))
         assert record["pending_wake"] is False
+        assert record["last_pane_state"] == "idle"
+        assert record["last_wake_step"] == "post-submit"
+        assert record["last_wake_outcome"] == "consumed"

@@ -583,6 +583,29 @@ the runs. The harness composer is not Grok, so this measures the cost on the
 default path. Every run, its load and the source digests are in
 `grok_live_region` in `external_surfaces_benchmark.json`.
 
+### Grok wake settlement
+
+The 2026-12-02 comparison measures source `ca033108` against the change that
+settles a Grok wake only on visible turn start, adds one bounded Grok submit
+retry and records closed-vocabulary pane classification fields in the local wake
+registry at each step. The unchanged Python pane harness delivers five wakes per
+run into a new owned tmux session with the same harmless composer, in three
+alternating before/after pairs on the workstation (shared, load about 9.2 to
+9.8, serial). Each row is the median of the three per-run medians, in
+microseconds:
+
+| Operation | Before p50 (us) | After p50 (us) |
+| --- | ---: | ---: |
+| Pane wake | 833127.438 | 827997.657 |
+
+All 30 wakes were injected. The medians differ by -0.62 %, inside the spread of
+the runs, so no regression is shown and no improvement is claimed. The harness
+composer is not Grok, so this measures the registry-classification and capture
+consolidation cost on the default path; Grok settlement and one-time submit
+retry are exercised by the real tmux tests. Every run, its load and the source
+digests are in `grok_wake_settlement` in `external_surfaces_benchmark.json`. The
+terminal transport has no second language implementation.
+
 ### Scoped execution observations
 
 The `execution_outcome_contract` section records a new baseline `06c53087` and

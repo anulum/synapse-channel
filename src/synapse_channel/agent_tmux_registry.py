@@ -18,6 +18,74 @@ from pathlib import Path
 
 from synapse_channel.agent_tmux_types import AgentTmuxConfig
 
+VALID_PANE_STATES = frozenset(
+    {
+        "idle",
+        "blocked",
+        "unknown",
+        "update-required",
+        "readback-required",
+        "readback-unavailable",
+        "capture-failed",
+        "unprobed",
+    }
+)
+"""Closed pane-classification labels allowed in the local wake registry."""
+
+VALID_WAKE_STEPS = frozenset(
+    {
+        "admit",
+        "probe-staged",
+        "adopt-staged",
+        "paste",
+        "post-paste",
+        "post-submit",
+        "retry-submit",
+        "post-retry-submit",
+        "retry-exhausted",
+    }
+)
+"""Closed wake-step labels recorded in the local wake registry."""
+
+VALID_WAKE_OUTCOMES = frozenset(
+    {
+        "binding-refused",
+        "no-profile",
+        "safe",
+        "queued",
+        "consumed",
+        "unobserved",
+        "paste-failed",
+        "submit-failed",
+        "still-staged",
+        "unsettled",
+        "retry-exhausted",
+    }
+)
+"""Closed wake-outcome labels recorded in the local wake registry."""
+
+
+@dataclass(frozen=True)
+class WakeClassification:
+    """Text-free pane classification recorded at one step of a wake attempt.
+
+    Every field is constrained to a closed vocabulary so captured terminal text
+    and wake prompts can never be persisted to the local registry.
+    """
+
+    pane_state: str
+    step: str
+    outcome: str
+
+    def __post_init__(self) -> None:
+        """Refuse any value outside the closed classification vocabularies."""
+        if self.pane_state not in VALID_PANE_STATES:
+            raise ValueError(f"invalid wake registry pane_state: {self.pane_state!r}")
+        if self.step not in VALID_WAKE_STEPS:
+            raise ValueError(f"invalid wake registry step: {self.step!r}")
+        if self.outcome not in VALID_WAKE_OUTCOMES:
+            raise ValueError(f"invalid wake registry outcome: {self.outcome!r}")
+
 
 @dataclass(frozen=True)
 class RegistryRecord:
@@ -33,6 +101,11 @@ class RegistryRecord:
     wake_prompt_staged: bool = False
     pending_since: float | None = None
     wake_launch_nonce: str | None = None
+    last_pane_state: str | None = None
+    last_wake_step: str | None = None
+    last_wake_outcome: str | None = None
+    submit_retried: bool = False
+    last_submit_retried: bool = False
 
 
 def _safe_key(identity: str) -> str:
@@ -105,6 +178,45 @@ def _record_wake_launch(
     return nonce
 
 
+def _optional_token(value: object, allowed: frozenset[str]) -> str | None:
+    """Return a stored closed-vocabulary token, dropping unknown or non-string values."""
+    return value if isinstance(value, str) and value in allowed else None
+
+
+def _resolve_classification_fields(
+    existing: Mapping[str, object],
+    classification: WakeClassification | None,
+) -> tuple[str | None, str | None, str | None]:
+    """Return the pane-classification tokens to persist, preserving valid prior ones."""
+    if classification is not None:
+        return classification.pane_state, classification.step, classification.outcome
+    return (
+        _optional_token(existing.get("last_pane_state"), VALID_PANE_STATES),
+        _optional_token(existing.get("last_wake_step"), VALID_WAKE_STEPS),
+        _optional_token(existing.get("last_wake_outcome"), VALID_WAKE_OUTCOMES),
+    )
+
+
+def _load_existing_registry(path: Path) -> dict[str, object]:
+    """Return the existing registry mapping on disk, or an empty mapping."""
+    try:
+        loaded = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    return loaded if isinstance(loaded, dict) else {}
+
+
+def _resolve_pending_since(existing: Mapping[str, object], resolved_pending: bool) -> float | None:
+    """Preserve the initial pending timestamp while pending, or stamp a new one."""
+    if not resolved_pending:
+        return None
+    existing_pending = existing.get("pending_wake") is True
+    previous = existing.get("pending_since")
+    if existing_pending and isinstance(previous, int | float) and not isinstance(previous, bool):
+        return float(previous)
+    return time.time()
+
+
 def _write_registry(
     config: AgentTmuxConfig,
     *,
@@ -112,30 +224,32 @@ def _write_registry(
     last_inject_returncode: int | None = None,
     pending_wake: bool | None = None,
     wake_prompt_staged: bool | None = None,
+    classification: WakeClassification | None = None,
+    submit_retried: bool | None = None,
+    last_submit_retried: bool | None = None,
 ) -> None:
     """Write the local wake-target registry atomically, preserving prior state."""
     # Parent is already an owner-only directory via :func:`_registry_dir`.
     path = registry_path(config)
-    existing: dict[str, object] = {}
-    try:
-        loaded = json.loads(path.read_text(encoding="utf-8"))
-        if isinstance(loaded, dict):
-            existing = loaded
-    except (OSError, json.JSONDecodeError):
-        pass
-    existing_pending = existing.get("pending_wake") is True
+    existing = _load_existing_registry(path)
     launch_nonce = _record_wake_launch(config, existing, pending_wake, wake_prompt_staged)
-    resolved_pending = pending_wake if pending_wake is not None else existing_pending
-    existing_pending_since = existing.get("pending_since")
-    pending_since = (
-        float(existing_pending_since)
-        if resolved_pending
-        and existing_pending
-        and isinstance(existing_pending_since, int | float)
-        and not isinstance(existing_pending_since, bool)
-        else time.time()
-        if resolved_pending
-        else None
+    resolved_pending = (
+        pending_wake if pending_wake is not None else existing.get("pending_wake") is True
+    )
+    resolved_staged = (
+        wake_prompt_staged
+        if wake_prompt_staged is not None
+        else existing.get("wake_prompt_staged") is True
+    )
+    pane_state_token, wake_step_token, wake_outcome_token = _resolve_classification_fields(
+        existing, classification
+    )
+    resolved_submit_retried = (
+        False
+        if not resolved_pending or not resolved_staged
+        else submit_retried
+        if submit_retried is not None
+        else existing.get("submit_retried") is True
     )
     record = RegistryRecord(
         identity=config.identity,
@@ -152,13 +266,18 @@ def _write_registry(
             else _optional_int(existing.get("last_inject_returncode"))
         ),
         pending_wake=resolved_pending,
-        wake_prompt_staged=(
-            wake_prompt_staged
-            if wake_prompt_staged is not None
-            else existing.get("wake_prompt_staged") is True
-        ),
-        pending_since=pending_since,
+        wake_prompt_staged=resolved_staged,
+        pending_since=_resolve_pending_since(existing, resolved_pending),
         wake_launch_nonce=launch_nonce,
+        last_pane_state=pane_state_token,
+        last_wake_step=wake_step_token,
+        last_wake_outcome=wake_outcome_token,
+        submit_retried=resolved_submit_retried,
+        last_submit_retried=(
+            last_submit_retried
+            if last_submit_retried is not None
+            else existing.get("last_submit_retried") is True
+        ),
     )
     temp = path.with_suffix(".tmp")
     temp.write_text(json.dumps(record.__dict__, sort_keys=True) + "\n", encoding="utf-8")
@@ -229,3 +348,23 @@ def _wake_prompt_staged(config: AgentTmuxConfig) -> bool:
 
         return not launch_has_changed(config, payload.get("wake_launch_nonce"))
     return staged
+
+
+def _submit_retried(config: AgentTmuxConfig) -> bool:
+    """Return whether the currently staged wake has already used its one submit retry."""
+    try:
+        payload = json.loads(registry_path(config).read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return False
+    return (
+        isinstance(payload, dict)
+        and payload.get("pending_wake") is True
+        and payload.get("wake_prompt_staged") is True
+        and payload.get("submit_retried") is True
+    )
+
+
+def _last_wake_outcome(config: AgentTmuxConfig) -> str | None:
+    """Return the validated last wake-outcome token from the local registry."""
+    payload = _load_existing_registry(registry_path(config))
+    return _optional_token(payload.get("last_wake_outcome"), VALID_WAKE_OUTCOMES)

@@ -214,6 +214,27 @@ def test_provider_state_preserves_precedence(provider: str, capture: str, expect
         # A draft on a new composer row under the hint would be sent with it.
         ("grok", _grok_box(_HINT, extra_row="owner's draft"), _HINT, False),
         ("grok", _grok_box(_HINT + " and more"), _HINT, False),
+        # A finished wake in history (above "Worked for") or a submitted user turn
+        # above an empty composer never counts as a staged hint in the live composer.
+        (
+            "grok",
+            "     ❯ " + _HINT + "\n     Reading the inbox.\n     Worked for 9s\n\n" + _grok_box(""),
+            _HINT,
+            False,
+        ),
+        (
+            "grok",
+            "     ❯ " + _HINT + "\n     Worked for 9s\n\nstatus line",
+            _HINT,
+            False,
+        ),
+        ("grok", "     ❯ " + _HINT + "\n" + _grok_box(""), _HINT, False),
+        (
+            "grok",
+            "     ❯ " + _HINT + "\n     Worked for 9s\n\n" + _grok_box(_HINT),
+            _HINT,
+            True,
+        ),
         ("agy", _agy(" " + _HINT), _HINT, True),
         ("agy", _agy(" " + _HINT, history=_AGY_PAST_TURN), _HINT, True),
         ("agy", _agy(" owner's draft"), _HINT, False),
@@ -262,13 +283,45 @@ def test_submit_readiness_preserves_exact_staged_hint(
             True,
         ),
         ("agy", _agy(" " + _HINT, history="> " + _HINT + "\n"), False),
-        # A hint wrapped in Grok's box is still staged, not consumed.
+        # A hint wrapped in Grok's box is still staged, not consumed, even with an
+        # extra blank row inside the box or an earlier blockquote above it.
         ("grok", _grok_box(_HINT), False),
-        # Grok always draws its composer: only an empty one settles a hint it no
-        # longer shows, never a draft or a screen without any composer row.
-        ("grok", _grok_box(""), True),
+        ("grok", _grok_box(_HINT, extra_row="   "), False),
+        ("grok", "> quoted line\n" + _grok_box(_HINT), False),
+        # An empty Grok composer alone — or a past wake above "Worked for" — never
+        # settles a staged wake: a turn must visibly start in the live region.
+        ("grok", _grok_box(""), False),
+        ("grok", "     ❯ " + _HINT + "\n     Worked for 12m9s\n\n" + _grok_box(""), False),
         ("grok", _grok_box("owner's draft"), False),
         ("grok", "working on the task\n", False),
+        # Visible turn start 1: running-turn footer in the live region, as long as
+        # the hint no longer sits unsubmitted in the composer.
+        ("grok", _grok_box("", footer=_GROK_BUSY), True),
+        (
+            "grok",
+            "     Worked for 3s\n     ❯ "
+            + _HINT
+            + "\n   ⠹ Thinking… 1s\n"
+            + _grok_box("", footer=_GROK_BUSY),
+            True,
+        ),
+        ("grok", _grok_box(_HINT, footer=_GROK_BUSY), False),
+        # Visible turn start 2: the hint rendered as a non-boxed user turn above an
+        # empty composer in the live region (single-line or wrapped), never above a draft.
+        ("grok", "     ❯ " + _HINT + "\n" + _grok_box(""), True),
+        (
+            "grok",
+            "     Worked for 5s\n     ❯ " + _HINT.replace(" ", "\n       ") + "\n" + _grok_box(""),
+            True,
+        ),
+        ("grok", "     ❯ " + _HINT + "\n" + _grok_box("owner's draft"), False),
+        ("grok", "> " + _HINT + "\n> ", True),
+        ("grok", "> " + _HINT, False),
+        # A boxed copy of the hint above an empty composer row is not a user turn.
+        ("grok", "  │ ❯ " + _HINT + " │\n  │ ❯      │", False),
+        ("grok", "     ❯ " + _HINT.replace(" ", " │\n  │ ", 1) + "\n" + _grok_box(""), False),
+        # Plain text containing the hint without a user-turn prompt prefix does not settle.
+        ("grok", "scrollback " + _HINT + "\n" + _grok_box(""), False),
     ],
 )
 def test_staged_hint_observation_uses_last_rendered_occurrence(

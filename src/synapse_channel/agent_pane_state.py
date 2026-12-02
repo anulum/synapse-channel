@@ -79,6 +79,9 @@ _GROK_TURN_END = re.compile(r"(?m)^[ \t]*Worked for \d[^\n]*$")
 _GROK_BUSY_FOOTER = re.compile(r"Ctrl\+c:cancel|Enter:send now|Ctrl\+;:queue")
 """Footer keys Grok shows only while a turn runs: Enter then sends at once or queues."""
 
+_GROK_PROMPT_LINE = re.compile(r"(?m)^[ \t│]*[›❯>].*$")
+"""Any prompt-prefixed row on a Grok screen, either a user turn or the live composer."""
+
 
 def _grok_live_region(screen: str) -> str:
     """Return the part of a Grok pane after its last finished turn.
@@ -182,9 +185,11 @@ def _contains_rendered_text(screen: str, required_text: str) -> bool:
 
 
 def _grok_composer_holds_only(screen: str, required_text: str) -> bool:
-    """Return whether the last Grok prompt row holds exactly the staged hint.
+    """Return whether the live Grok composer holds exactly the staged hint.
 
-    The wake hint is a fixed text, so an earlier wake can still be on the
+    Only the live region (after the last ``Worked for`` turn end) is read, so
+    an earlier finished wake in the scrollback never counts as a staged hint.
+    Even without a finished-turn boundary, an earlier wake can still be on the
     screen as a past turn while the owner types a draft in the composer.
     Sending Enter then would submit that draft. The hint therefore counts only
     when the prompt marker is all that precedes it on its row, only the box
@@ -193,18 +198,19 @@ def _grok_composer_holds_only(screen: str, required_text: str) -> bool:
     above the box's bottom edge (``╰``) must be empty, so a draft typed on a
     new composer row is never submitted with the hint.
     """
-    match = _rendered_text_match(screen, required_text)
+    live = _grok_live_region(screen)
+    match = _rendered_text_match(live, required_text)
     if match is None:
         return False
-    line_prefix = screen[: match.start()].rsplit("\n", 1)[-1]
-    row_tail, _newline, below = screen[match.end() :].partition("\n")
+    line_prefix = live[: match.start()].rsplit("\n", 1)[-1]
+    row_tail, _newline, below = live[match.end() :].partition("\n")
     rows = below.split("\n")
     bottom = next((index for index, row in enumerate(rows) if row.lstrip().startswith("╰")), 0)
     return (
-        re.fullmatch(r"[\s│]*(?:›|❯|>)\s*", line_prefix) is not None
-        and re.fullmatch(r"[\s│]*", row_tail) is not None
-        and re.search(r"(?m)^[\s│]*[›❯>]", below) is None
-        and all(re.fullmatch(r"[\s│]*", row) is not None for row in rows[:bottom])
+        re.fullmatch(r"[ \t│]*(?:›|❯|>)[ \t]*", line_prefix) is not None
+        and re.fullmatch(r"[ \t│]*", row_tail) is not None
+        and re.search(r"(?m)^[ \t│]*[›❯>]", below) is None
+        and all(re.fullmatch(r"[ \t│]*", row) is not None for row in rows[:bottom])
     )
 
 
@@ -278,13 +284,45 @@ def screen_is_safe_for_submit(
         ):
             return True, f"{provider} staged composer verified"
         return False, f"{provider} idle composer marker is absent"
-    # An idle Antigravity composer is empty, so a staged hint there was not
-    # accepted, even when an earlier turn above it shows the same hint.
+    # An idle Antigravity or Grok composer is empty, so a staged hint there was
+    # not accepted, even when an earlier turn above it shows the same hint.
     if required_text is not None and (
-        provider == "agy" or not _contains_rendered_text(screen, required_text)
+        provider in ("agy", "grok") or not _contains_rendered_text(screen, required_text)
     ):
         return False, "wake prompt was not accepted by the idle composer"
     return True, f"{provider} idle composer verified"
+
+
+def _grok_user_turn_above_empty_composer(live: str, prompt: str) -> bool:
+    """Return whether ``live`` shows ``prompt`` as a user turn above an empty composer."""
+    prompt_lines = list(_GROK_PROMPT_LINE.finditer(live))
+    if not prompt_lines:
+        return False
+    composer_line = prompt_lines[-1]
+    if PROVIDER_IDLE_PATTERNS["grok"].match(composer_line.group(0)) is None:
+        return False
+    above = live[: composer_line.start()]
+    match = _rendered_text_match(above, prompt)
+    if match is None or "│" in match.group(0):
+        return False
+    line_prefix = above[: match.start()].rsplit("\n", 1)[-1]
+    return re.fullmatch(r"[ \t]*(?:›|❯|>)[ \t]*", line_prefix) is not None
+
+
+def _grok_wake_was_consumed(screen: str, prompt: str) -> bool:
+    """Settle a Grok wake only when a turn has visibly started.
+
+    A Grok wake is never settled while the fixed hint still sits in the
+    composer, nor by an empty composer alone. Only the running-turn footer in
+    the live region (after the last finished turn) or the hint rendered as a
+    non-boxed user turn above an empty composer settles the attempt.
+    """
+    if _grok_composer_holds_only(screen, prompt):
+        return False
+    live = _grok_live_region(screen)
+    if _GROK_BUSY_FOOTER.search(live) is not None:
+        return True
+    return _grok_user_turn_above_empty_composer(live, prompt)
 
 
 def staged_wake_was_consumed(
@@ -296,9 +334,10 @@ def staged_wake_was_consumed(
 
     A disappeared hint cannot safely be replayed. A visible hint is settled
     only by a later idle composer or the existing native streaming markers.
-    Grok always draws its composer: there a hint that cannot be seen settles the
-    attempt only when an empty composer row is visible, so a rendering the match
-    misses never reads as delivery.
+    Grok settles a staged wake only when a turn has visibly started in the
+    live region (after the last finished turn): either the running-turn footer
+    is shown with the composer no longer holding the hint, or the hint is
+    rendered as a user turn above an empty composer.
     This preserves the legacy observation contract; it is not model receipt
     or completion acknowledgement.
 
@@ -321,11 +360,11 @@ def staged_wake_was_consumed(
     KeyError
         An unsupported provider reaches idle-marker lookup.
     """
+    if provider == "grok":
+        return _grok_wake_was_consumed(screen, prompt)
     prompt_match = _rendered_text_match(screen, prompt)
     if prompt_match is None:
-        # Grok always draws its composer, so a hint the match cannot see is
-        # settled only by an empty composer row, never by its absence alone.
-        return provider != "grok" or PROVIDER_IDLE_PATTERNS[provider].search(screen) is not None
+        return True
     if provider == "opencode":
         # Mini renders a submitted user turn with › and an interrupt footer
         # while streaming. The staged input has neither that turn prefix nor

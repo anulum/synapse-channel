@@ -98,6 +98,12 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- **Grok pane wakes read only the live composer for staging, settle on visible turn start or unobserved idle composer, cap submit retries at one with status visibility and recovery, and record text-free pane classification (`agent_pane_state.py`, `agent_tmux.py`, `agent_tmux_registry.py`, `agent_tmux_types.py`, `cli_agent_tmux.py`, `pane_wake.py`, `docs/api.md`).**
+  - `screen_is_safe_for_submit` and `_grok_composer_holds_only` now read only Grok's live composer (after the last `Worked for` turn end), so an earlier finished wake above `Worked for` or a submitted user turn above an empty composer never counts as a staged hint.
+  - `staged_wake_was_consumed` settles a Grok wake only when the live region shows either the running-turn footer with the composer no longer holding the hint or the hint rendered as a non-boxed user turn above an empty composer; on a later staged probe where the hint is absent from an idle empty composer with no observable turn start, `pane_wake` clears the stage with closed outcome `unobserved` and zero keystrokes so the seat never blocks permanently.
+  - When Enter leaves a staged Grok hint alone in the live composer after `submit_delay`, `inject_wake` sends Enter at most once more and persists `submit_retried` so a stuck wake is never submitted a third time (`retry-exhausted`); `synapse agent-tmux status` surfaces `last wake outcome` and `submit retried`, and pressing Enter or clearing the composer in the pane allows the next wake probe to settle (`consumed` or `unobserved`) and clear the retry state.
+  - Each wake step records closed-vocabulary pane classification fields (`last_pane_state`, `last_wake_step`, `last_wake_outcome`, `submit_retried`, `last_submit_retried`) in the local wake registry while refusing arbitrary screen text.
+
 - Identity-pin refusals (`core/hub_identity_gate.py`) now log both the pinned key id and the
   presented `signature.key_id` (`presented_key=...`, or `none` when absent, bounded to 64
   characters with terminal controls and whitespace escaped and a literal backslash doubled,

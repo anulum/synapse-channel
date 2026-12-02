@@ -167,3 +167,5 @@ class AgentTmuxStatus:
     pending_since: float | None = None
     compatibility_aligned: bool = False
     compatibility_detail: str = "provider compatibility was not evaluated"
+    last_wake_outcome: str | None = None
+    submit_retried: bool = False

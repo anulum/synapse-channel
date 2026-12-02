@@ -812,6 +812,172 @@
       }
     ]
   },
+  "grok_wake_settlement": {
+    "before_head": "ca0331089da14d0596abb5a3484887b01b966ee1",
+    "host": {
+      "cores": 12,
+      "cpu": "11th Gen Intel(R) Core(TM) i5-11600K @ 3.90GHz",
+      "isolation": "shared workstation (load about 9.2 to 9.8), serial",
+      "python": "3.12.3"
+    },
+    "median_of_run_medians_us": {
+      "after": 827997.6570047438,
+      "before": 833127.437857911
+    },
+    "note": "Three alternating before/after pairs on the workstation, serial, each five real tmux wakes into a new owned session running the harness's harmless composer (measure_pane). The change tightens Grok wake settlement to visible turn start, adds one bounded Grok submit retry and records closed-vocabulary pane classifications in the wake registry at every step; the harness composer is not Grok, so this measures the registry-classification and capture consolidation cost on the default path. Shared-host regression evidence, not an isolated claim.",
+    "runs": [
+      {
+        "at": "2026-12-02T03:41:09.419354+00:00",
+        "load": [
+          9.2353515625,
+          11.11083984375,
+          10.96875
+        ],
+        "pair": 1,
+        "result": {
+          "injected": 5,
+          "max_us": 934792.4469038844,
+          "measured": true,
+          "min_us": 830237.7571817487,
+          "p50_us": 863079.2039912194,
+          "wakes": 5
+        },
+        "side": "before",
+        "source": {
+          "benchmarks/external_surfaces_benchmark.py": "69081d1f4e1184cf5f8371c93d2291909f77f5095d0d620ad7a0b1f745d2c101",
+          "src/synapse_channel/agent_pane_state.py": "db22fa97ee47011a5b7c5d25ccb12c939554f3afc846de954e77ba5c3c5d9ee9",
+          "src/synapse_channel/agent_tmux.py": "0064b789fe1d376d488809ce50070209ed03fd5ee3265d4a9aa79c88ecd00b46",
+          "src/synapse_channel/agent_tmux_registry.py": "66e2f09f930795ca26d060817461b048e67fe842e01dde8aa68e5abae555b31b",
+          "src/synapse_channel/pane_wake.py": "e9ef84360500de73fc1a184d2e8a82bf6350d3043bb1b650852ebedd2fc84035"
+        }
+      },
+      {
+        "at": "2026-12-02T03:41:16.257859+00:00",
+        "load": [
+          9.83642578125,
+          11.1875,
+          10.99560546875
+        ],
+        "pair": 1,
+        "result": {
+          "injected": 5,
+          "max_us": 849588.3750729263,
+          "measured": true,
+          "min_us": 823430.5258374661,
+          "p50_us": 827997.6570047438,
+          "wakes": 5
+        },
+        "side": "after",
+        "source": {
+          "benchmarks/external_surfaces_benchmark.py": "69081d1f4e1184cf5f8371c93d2291909f77f5095d0d620ad7a0b1f745d2c101",
+          "src/synapse_channel/agent_pane_state.py": "9693e372c8da9493d91be9f8c491250ddbbedb01bee64bb64551c33d4ab0692c",
+          "src/synapse_channel/agent_tmux.py": "2e7b574e55ca4b95ce7ecf59af128e4b40a3f8e989c4dba2b28a3b30e4ad6e2f",
+          "src/synapse_channel/agent_tmux_registry.py": "ec032bbfc126450bced35254f29ee39c6ebfeeaecb169d68f6fbae023e5480f4",
+          "src/synapse_channel/pane_wake.py": "451ae4039ef3ddc36c0f1b14da2b6bbba2ff4c64a7434359874cb3651ea1d87a"
+        }
+      },
+      {
+        "at": "2026-12-02T03:41:22.408988+00:00",
+        "load": [
+          9.52880859375,
+          11.10107421875,
+          10.96875
+        ],
+        "pair": 2,
+        "result": {
+          "injected": 5,
+          "max_us": 860847.492935136,
+          "measured": true,
+          "min_us": 820437.0681196451,
+          "p50_us": 825492.7408415824,
+          "wakes": 5
+        },
+        "side": "before",
+        "source": {
+          "benchmarks/external_surfaces_benchmark.py": "69081d1f4e1184cf5f8371c93d2291909f77f5095d0d620ad7a0b1f745d2c101",
+          "src/synapse_channel/agent_pane_state.py": "db22fa97ee47011a5b7c5d25ccb12c939554f3afc846de954e77ba5c3c5d9ee9",
+          "src/synapse_channel/agent_tmux.py": "0064b789fe1d376d488809ce50070209ed03fd5ee3265d4a9aa79c88ecd00b46",
+          "src/synapse_channel/agent_tmux_registry.py": "66e2f09f930795ca26d060817461b048e67fe842e01dde8aa68e5abae555b31b",
+          "src/synapse_channel/pane_wake.py": "e9ef84360500de73fc1a184d2e8a82bf6350d3043bb1b650852ebedd2fc84035"
+        }
+      },
+      {
+        "at": "2026-12-02T03:41:28.178372+00:00",
+        "load": [
+          9.24609375,
+          11.01611328125,
+          10.94189453125
+        ],
+        "pair": 2,
+        "result": {
+          "injected": 5,
+          "max_us": 826060.5740360916,
+          "measured": true,
+          "min_us": 820260.3170648217,
+          "p50_us": 824301.8230423331,
+          "wakes": 5
+        },
+        "side": "after",
+        "source": {
+          "benchmarks/external_surfaces_benchmark.py": "69081d1f4e1184cf5f8371c93d2291909f77f5095d0d620ad7a0b1f745d2c101",
+          "src/synapse_channel/agent_pane_state.py": "9693e372c8da9493d91be9f8c491250ddbbedb01bee64bb64551c33d4ab0692c",
+          "src/synapse_channel/agent_tmux.py": "2e7b574e55ca4b95ce7ecf59af128e4b40a3f8e989c4dba2b28a3b30e4ad6e2f",
+          "src/synapse_channel/agent_tmux_registry.py": "ec032bbfc126450bced35254f29ee39c6ebfeeaecb169d68f6fbae023e5480f4",
+          "src/synapse_channel/pane_wake.py": "451ae4039ef3ddc36c0f1b14da2b6bbba2ff4c64a7434359874cb3651ea1d87a"
+        }
+      },
+      {
+        "at": "2026-12-02T03:41:34.323701+00:00",
+        "load": [
+          9.306640625,
+          10.9990234375,
+          10.9365234375
+        ],
+        "pair": 3,
+        "result": {
+          "injected": 5,
+          "max_us": 841361.1040450633,
+          "measured": true,
+          "min_us": 822674.7419685125,
+          "p50_us": 833127.437857911,
+          "wakes": 5
+        },
+        "side": "before",
+        "source": {
+          "benchmarks/external_surfaces_benchmark.py": "69081d1f4e1184cf5f8371c93d2291909f77f5095d0d620ad7a0b1f745d2c101",
+          "src/synapse_channel/agent_pane_state.py": "db22fa97ee47011a5b7c5d25ccb12c939554f3afc846de954e77ba5c3c5d9ee9",
+          "src/synapse_channel/agent_tmux.py": "0064b789fe1d376d488809ce50070209ed03fd5ee3265d4a9aa79c88ecd00b46",
+          "src/synapse_channel/agent_tmux_registry.py": "66e2f09f930795ca26d060817461b048e67fe842e01dde8aa68e5abae555b31b",
+          "src/synapse_channel/pane_wake.py": "e9ef84360500de73fc1a184d2e8a82bf6350d3043bb1b650852ebedd2fc84035"
+        }
+      },
+      {
+        "at": "2026-12-02T03:41:42.086786+00:00",
+        "load": [
+          9.24658203125,
+          10.93310546875,
+          10.91552734375
+        ],
+        "pair": 3,
+        "result": {
+          "injected": 5,
+          "max_us": 883283.0369938165,
+          "measured": true,
+          "min_us": 827157.6219704002,
+          "p50_us": 833568.0880118161,
+          "wakes": 5
+        },
+        "side": "after",
+        "source": {
+          "benchmarks/external_surfaces_benchmark.py": "69081d1f4e1184cf5f8371c93d2291909f77f5095d0d620ad7a0b1f745d2c101",
+          "src/synapse_channel/agent_pane_state.py": "9693e372c8da9493d91be9f8c491250ddbbedb01bee64bb64551c33d4ab0692c",
+          "src/synapse_channel/agent_tmux.py": "2e7b574e55ca4b95ce7ecf59af128e4b40a3f8e989c4dba2b28a3b30e4ad6e2f",
+          "src/synapse_channel/agent_tmux_registry.py": "ec032bbfc126450bced35254f29ee39c6ebfeeaecb169d68f6fbae023e5480f4",
+          "src/synapse_channel/pane_wake.py": "451ae4039ef3ddc36c0f1b14da2b6bbba2ff4c64a7434359874cb3651ea1d87a"
+        }
+      }
+    ]
+  },
   "harness_sha256": "d4d06490cb2451d1aff18111a321d9e18fb01cb5b0c53456ebe85e7a159c5730",
   "isolation": "shared workstation; serial nice19; MemoryMax1536M; no reserved CPU/storage",
   "measurement_cpu": "11th Gen Intel(R) Core(TM) i5-11600K @ 3.90GHz",

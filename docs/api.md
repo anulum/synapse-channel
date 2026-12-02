@@ -689,8 +689,34 @@ implementation stages retain the existing response fields and CLI vocabulary.
 Provider marker classification belongs to `agent_pane_state`: it retains the
 existing update/busy/idle precedence, complete staged-hint checks and terminal
 wrapping rules, including the box edges a boxed composer draws where it wraps a
-long hint. Grok always draws its composer, so a hint that is no longer visible
-settles a staged wake there only when an empty composer row is visible. A Grok pane is classified
+long hint. Grok checks staged hints only in its live composer (after the last
+`Worked for <time>` turn end), never in earlier history turns, and settles a
+staged wake only when a turn has visibly started in that live region: either its
+running-turn footer (`Ctrl+c:cancel`, `Enter:send now`, `Ctrl+;:queue`) is shown
+while the composer no longer holds the hint, or the hint is rendered as a
+non-boxed user turn above an empty composer. An empty composer alone or an
+earlier wake above `Worked for` never settles a wake during post-submit
+observation. On a later staged probe, if the hint is no longer in the live
+composer and the pane shows an empty idle composer with no visible turn start
+(for example when a fast turn finished before the post-submit capture),
+`agent_tmux` settles the stage with outcome `unobserved` and zero keystrokes so
+the seat never blocks permanently. Trade-off: settling as `unobserved` prevents
+duplicate prompts and spurious Enter presses into an empty composer after a
+finished turn; if Grok instead dropped Enter and cleared the composer without
+starting a turn, clearing the stage allows the next incoming message (or a
+manual `synapse agent-tmux wake`) to paste a fresh hint cleanly. When Enter
+leaves a staged Grok hint alone in the live composer after `submit_delay`,
+`agent_tmux` submits Enter at most once more and records that retry in the local
+wake registry alongside text-free pane classification tokens
+(`last_pane_state`, `last_wake_step`, `last_wake_outcome`, `submit_retried`,
+`last_submit_retried`) at each step; captured terminal text is never stored. If
+both Enters leave the hint staged, later probes return `retry-exhausted` without
+sending a third Enter. `synapse agent-tmux status` surfaces `last wake outcome`
+and `submit retried` so operators can see a stuck stage; recovery is to attach
+to the tmux pane and either press Enter to start the turn or clear the composer
+to idle, after which the next wake probe observes `consumed` or `unobserved` and
+clears `pending_wake`, `wake_prompt_staged`, and `submit_retried`. A Grok pane
+is classified
 only from its last finished turn on (the line `Worked for <time>`), so a numbered
 line or the word "approve" in an earlier answer is not a chooser, and its
 running-turn footer (`Ctrl+c:cancel`, `Enter:send now`, `Ctrl+;:queue`) is busy

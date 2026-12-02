@@ -416,3 +416,64 @@ def test_a_guarded_wait_joins_an_existing_session_and_never_starts_one(tmp_path:
     )
     assert code == 1 and calls == ["status"] and not captured
     assert cli_agent_tmux._config_from_args(args).first_no_takeover is True
+
+
+def test_cmd_status_prints_last_wake_outcome_and_submit_retried(
+    capsys: Any, tmp_path: Path
+) -> None:
+    def exhausted_status(config: AgentTmuxConfig) -> AgentTmuxStatus:
+        return AgentTmuxStatus(
+            identity=config.identity,
+            session=config.session,
+            session_exists=True,
+            pane_command="grok",
+            pane_start_command="grok",
+            agent_active=True,
+            binding_valid=True,
+            binding_detail="verified test binding",
+            pane_state="unknown",
+            pending_wake=True,
+            pending_since=50.0,
+            compatibility_aligned=True,
+            compatibility_detail="aligned",
+            last_wake_outcome="retry-exhausted",
+            submit_retried=True,
+        )
+
+    ns = argparse.Namespace(
+        agent_tmux_command="status",
+        identity="SYNAPSE-CHANNEL/grok-cli",
+        session="synapse-grok",
+        cwd=tmp_path,
+        agent_command="grok",
+        tmux_bin="tmux",
+        synapse_bin="synapse",
+        uri="ws://localhost:8876",
+        submit_delay=0.4,
+        max_wakes=1,
+        token=None,
+    )
+    assert cli_agent_tmux._cmd_agent_tmux(ns, status_runner=exhausted_status) == 0
+    out = capsys.readouterr().out
+    assert "last wake outcome: retry-exhausted" in out
+    assert "submit retried: yes" in out
+
+    def clean_status(config: AgentTmuxConfig) -> AgentTmuxStatus:
+        return AgentTmuxStatus(
+            identity=config.identity,
+            session=config.session,
+            session_exists=True,
+            pane_command="grok",
+            pane_start_command="grok",
+            agent_active=True,
+            binding_valid=True,
+            binding_detail="verified test binding",
+            pane_state="idle",
+            compatibility_aligned=True,
+            compatibility_detail="aligned",
+        )
+
+    assert cli_agent_tmux._cmd_agent_tmux(ns, status_runner=clean_status) == 0
+    clean_out = capsys.readouterr().out
+    assert "last wake outcome:" not in clean_out
+    assert "submit retried: no" in clean_out

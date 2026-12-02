@@ -36,8 +36,10 @@ from synapse_channel.agent_tmux_provider import (
     provider_family_of,
 )
 from synapse_channel.agent_tmux_registry import (
+    WakeClassification,
     _pending_wake,
     _record_wake_launch,
+    _submit_retried,
     _wake_prompt_staged,
     _write_registry,
     registry_path,
@@ -1865,3 +1867,311 @@ def test_a_timed_out_wait_refuses_an_invalid_binding_at_once(tmp_path: Path) -> 
         ["tmux", "capture-pane"],
     ]
     assert sleeper.delays == []
+
+
+def test_wake_classification_refuses_arbitrary_pane_text() -> None:
+    """Only closed classification tokens may be constructed for the local registry."""
+    valid = WakeClassification("idle", "post-submit", "consumed")
+    assert (valid.pane_state, valid.step, valid.outcome) == ("idle", "post-submit", "consumed")
+    with pytest.raises(ValueError, match="pane_state"):
+        WakeClassification("raw secret pane text", "admit", "queued")
+    with pytest.raises(ValueError, match="step"):
+        WakeClassification("idle", "raw step text", "queued")
+    with pytest.raises(ValueError, match="outcome"):
+        WakeClassification("idle", "admit", "raw outcome text")
+
+
+def test_registry_drops_unknown_classification_tokens_and_tracks_submit_retried(
+    tmp_path: Path,
+) -> None:
+    """Corrupt or free-form tokens on disk are discarded; submit_retried follows staging."""
+    config = _config(tmp_path)
+    assert _submit_retried(config) is False
+    registry_path(config).write_text("not-json", encoding="utf-8")
+    assert _submit_retried(config) is False
+
+    registry_path(config).write_text(
+        json.dumps(
+            {
+                "identity": config.identity,
+                "session": config.session,
+                "cwd": str(config.cwd),
+                "pending_wake": True,
+                "wake_prompt_staged": True,
+                "submit_retried": True,
+                "last_pane_state": "leaked pane text",
+                "last_wake_step": "leaked step",
+                "last_wake_outcome": "leaked outcome",
+            }
+        ),
+        encoding="utf-8",
+    )
+    assert _submit_retried(config) is True
+
+    _write_registry(config, last_inject_returncode=0)
+    payload = json.loads(registry_path(config).read_text(encoding="utf-8"))
+    assert payload["last_pane_state"] is None
+    assert payload["last_wake_step"] is None
+    assert payload["last_wake_outcome"] is None
+    assert payload["submit_retried"] is True
+
+    _write_registry(config, pending_wake=False, wake_prompt_staged=False)
+    cleared = json.loads(registry_path(config).read_text(encoding="utf-8"))
+    assert cleared["submit_retried"] is False
+    assert _submit_retried(config) is False
+
+
+def test_grok_submit_retry_failure_and_unsafe_pane_abort_and_never_leak_pane_text(
+    tmp_path: Path,
+) -> None:
+    """A Grok retry records send failure, skips retry on a draft, and never stores pane text."""
+    config = replace(_config(tmp_path), agent_command=("grok",))
+    prompt = build_wake_prompt(config.identity)
+    secret = "PRIVATE_OWNER_DRAFT_TOKEN_9911"
+    idle_screen = "  ╭────╮\n  │ ❯  │\n  ╰────╯\n  Enter:send"
+    staged_screen = f"  ╭────╮\n  │ ❯ {prompt} │\n  ╰────╯\n  Enter:send"
+
+    runner_fail = RecordingRunner(
+        [
+            _result(["tmux", "capture-pane"], stdout=idle_screen),
+            _result(["tmux", "capture-pane"], stdout=staged_screen),
+            _result(["tmux", "send-keys"], 0),
+            _result(["tmux", "capture-pane"], stdout=staged_screen),
+            _result(["tmux", "send-keys"], 1, stderr="retry send error"),
+        ]
+    )
+    failed = inject_wake(config, runner=runner_fail, sleeper=RecordingSleeper())
+    assert failed.injected is False and failed.returncode == 1
+    assert failed.detail == "retry send error"
+    raw_fail = registry_path(config).read_text(encoding="utf-8")
+    assert prompt not in raw_fail
+    payload_fail = json.loads(raw_fail)
+    assert payload_fail["submit_retried"] is True
+    assert payload_fail["last_submit_retried"] is True
+    assert payload_fail["last_wake_step"] == "post-retry-submit"
+    assert payload_fail["last_wake_outcome"] == "submit-failed"
+
+    busy_screen = f"{secret}\n  ╭────╮\n  │ ❯  │\n  ╰────╯\n  Ctrl+c:cancel"
+    runner_settle = RecordingRunner([_result(["tmux", "capture-pane"], stdout=busy_screen)])
+    settled = inject_wake(config, runner=runner_settle, sleeper=RecordingSleeper())
+    assert settled.injected is True
+    raw_settled = registry_path(config).read_text(encoding="utf-8")
+    assert secret not in raw_settled and prompt not in raw_settled
+    payload_settled = json.loads(raw_settled)
+    assert payload_settled["pending_wake"] is False
+    assert payload_settled["submit_retried"] is False
+    assert payload_settled["last_pane_state"] == "blocked"
+    assert payload_settled["last_wake_step"] == "probe-staged"
+    assert payload_settled["last_wake_outcome"] == "consumed"
+
+    draft_screen = f"  ╭────╮\n  │ ❯ {secret} │\n  ╰────╯\n  Enter:send"
+    runner_draft = RecordingRunner(
+        [
+            _result(["tmux", "capture-pane"], stdout=idle_screen),
+            _result(["tmux", "capture-pane"], stdout=staged_screen),
+            _result(["tmux", "send-keys"], 0),
+            _result(["tmux", "capture-pane"], stdout=draft_screen),
+        ]
+    )
+    unsettled = inject_wake(config, runner=runner_draft, sleeper=RecordingSleeper())
+    assert unsettled.injected is False and unsettled.returncode == 0
+    assert len([call for call in runner_draft.calls if call[1] == "send-keys"]) == 1
+    raw_draft = registry_path(config).read_text(encoding="utf-8")
+    assert secret not in raw_draft and prompt not in raw_draft
+    payload_draft = json.loads(raw_draft)
+    assert payload_draft["submit_retried"] is False
+    assert payload_draft["last_pane_state"] == "unknown"
+    assert payload_draft["last_wake_step"] == "post-submit"
+    assert payload_draft["last_wake_outcome"] == "unsettled"
+
+
+def test_admit_and_post_paste_capture_failures_record_capture_failed_classification(
+    tmp_path: Path,
+) -> None:
+    """Capture failures at admit and post-paste record capture-failed without leaking text."""
+    config = _config(tmp_path)
+    runner_admit = RecordingRunner([_result(["tmux", "capture-pane"], 1, stderr="gone")])
+    admit_fail = inject_wake(config, runner=runner_admit, sleeper=RecordingSleeper())
+    assert admit_fail.injected is False
+    assert admit_fail.detail == "wake queued: pane capture failed"
+    payload_admit = json.loads(registry_path(config).read_text(encoding="utf-8"))
+    assert payload_admit["last_pane_state"] == "capture-failed"
+    assert payload_admit["last_wake_step"] == "admit"
+    assert payload_admit["last_wake_outcome"] == "queued"
+
+    runner_post_paste = RecordingRunner(
+        [
+            _result(["tmux", "capture-pane"], stdout=PROVIDER_SCREENS["codex"]["idle"]),
+            _result(["tmux", "capture-pane"], 1, stderr="lost after paste"),
+        ]
+    )
+    post_paste_fail = inject_wake(config, runner=runner_post_paste, sleeper=RecordingSleeper())
+    assert post_paste_fail.injected is False
+    assert post_paste_fail.detail == "wake queued after paste: pane capture failed"
+    payload_pp = json.loads(registry_path(config).read_text(encoding="utf-8"))
+    assert payload_pp["last_pane_state"] == "capture-failed"
+    assert payload_pp["last_wake_step"] == "post-paste"
+    assert payload_pp["last_wake_outcome"] == "queued"
+
+
+def test_grok_finished_turn_above_empty_composer_settles_unobserved_without_enter_or_blocking(
+    tmp_path: Path,
+) -> None:
+    """A finished Grok turn above an empty composer settles unobserved with no Enter."""
+    config = replace(_config(tmp_path), agent_command=("grok",))
+    prompt = build_wake_prompt(config.identity)
+    idle_box = "  ╭────╮\n  │ ❯  │\n  ╰────╯\n  Enter:send"
+    staged_box = f"  ╭────╮\n  │ ❯ {prompt} │\n  ╰────╯\n  Enter:send"
+    finished_screen = f"     ❯ {prompt}\n     Reading the inbox.\n     Worked for 9s\n\n{idle_box}"
+    busy_screen = "  ╭────╮\n  │ ❯  │\n  ╰────╯\n  Ctrl+c:cancel"
+    _write_registry(config, pending_wake=True, wake_prompt_staged=True)
+
+    runner0 = RecordingRunner([_result(["tmux", "capture-pane"], stdout=finished_screen)])
+    settled = inject_wake(config, runner=runner0, sleeper=RecordingSleeper())
+    assert settled.injected is True and settled.returncode == 0
+    assert "unobserved" in settled.detail
+    assert [call for call in runner0.calls if call[1] == "send-keys"] == []
+    rec0 = json.loads(registry_path(config).read_text(encoding="utf-8"))
+    assert rec0["pending_wake"] is False and rec0["wake_prompt_staged"] is False
+    assert rec0["submit_retried"] is False
+    assert rec0["last_pane_state"] == "idle"
+    assert rec0["last_wake_step"] == "probe-staged"
+    assert rec0["last_wake_outcome"] == "unobserved"
+
+    # Next wake pastes and submits cleanly into the now-idle composer.
+    runner1 = RecordingRunner(
+        [
+            _result(["tmux", "capture-pane"], stdout=finished_screen),
+            _result(["tmux", "capture-pane"], stdout=staged_box),
+            _result(["tmux", "send-keys"], 0),
+            _result(["tmux", "capture-pane"], stdout=busy_screen),
+        ]
+    )
+    next_wake = inject_wake(config, runner=runner1, sleeper=RecordingSleeper())
+    assert next_wake.injected is True and next_wake.returncode == 0
+    assert len([call for call in runner1.calls if call[1] == "send-keys"]) == 1
+
+    # Post-submit capture showing an empty composer never triggers a second Enter.
+    runner2 = RecordingRunner(
+        [
+            _result(["tmux", "capture-pane"], stdout=idle_box),
+            _result(["tmux", "capture-pane"], stdout=staged_box),
+            _result(["tmux", "send-keys"], 0),
+            _result(["tmux", "capture-pane"], stdout=finished_screen),
+        ]
+    )
+    unack = inject_wake(config, runner=runner2, sleeper=RecordingSleeper())
+    assert unack.injected is False and unack.returncode == 0
+    assert len([call for call in runner2.calls if call[1] == "send-keys"]) == 1
+    rec2 = json.loads(registry_path(config).read_text(encoding="utf-8"))
+    assert rec2["submit_retried"] is False and rec2["last_wake_outcome"] == "unsettled"
+
+
+def test_grok_retry_exhausted_visible_in_status_and_clears_on_operator_recovery(
+    tmp_path: Path,
+) -> None:
+    """retry-exhausted surfaces in status() and clears once operator submits or clears pane."""
+    config = replace(_config(tmp_path), agent_command=("grok",))
+    prompt = build_wake_prompt(config.identity)
+    idle_box = "  ╭────╮\n  │ ❯  │\n  ╰────╯\n  Enter:send"
+    staged_box = f"  ╭────╮\n  │ ❯ {prompt} │\n  ╰────╯\n  Enter:send"
+    busy_box = "  ╭────╮\n  │ ❯  │\n  ╰────╯\n  Ctrl+c:cancel"
+
+    def _drive_exhausted() -> None:
+        _write_registry(config, pending_wake=True, wake_prompt_staged=True, submit_retried=True)
+        runner = RecordingRunner([_result(["tmux", "capture-pane"], stdout=staged_box)])
+        exhausted = inject_wake(config, runner=runner, sleeper=RecordingSleeper())
+        assert (
+            exhausted.injected is False
+            and exhausted.detail == "wake submit retry already exhausted"
+        )
+        assert [call for call in runner.calls if call[1] == "send-keys"] == []
+
+    _drive_exhausted()
+    snap = status(
+        config,
+        runner=RecordingRunner(
+            [
+                _result(["tmux", "display-message"], stdout="grok\tgrok"),
+                _result(["tmux", "capture-pane"], stdout=staged_box),
+            ]
+        ),
+    )
+    assert snap.pending_wake is True
+    assert snap.last_wake_outcome == "retry-exhausted"
+    assert snap.submit_retried is True
+
+    missing_snap = status(config, runner=RecordingRunner([_result(["tmux", "has-session"], 1)]))
+    assert missing_snap.last_wake_outcome == "retry-exhausted"
+    assert missing_snap.submit_retried is True
+
+    # Recovery A: operator presses Enter in the pane -> busy footer settles consumed.
+    rec_a = inject_wake(
+        config,
+        runner=RecordingRunner([_result(["tmux", "capture-pane"], stdout=busy_box)]),
+        sleeper=RecordingSleeper(),
+    )
+    assert rec_a.injected is True
+    snap_a = status(
+        config,
+        runner=RecordingRunner(
+            [
+                _result(["tmux", "display-message"], stdout="grok\tgrok"),
+                _result(["tmux", "capture-pane"], stdout=idle_box),
+            ]
+        ),
+    )
+    assert snap_a.pending_wake is False
+    assert snap_a.last_wake_outcome == "consumed"
+    assert snap_a.submit_retried is False
+
+    # Recovery B: finished turn or cleared composer -> idle box settles unobserved.
+    _drive_exhausted()
+    rec_b = inject_wake(
+        config,
+        runner=RecordingRunner([_result(["tmux", "capture-pane"], stdout=idle_box)]),
+        sleeper=RecordingSleeper(),
+    )
+    assert rec_b.injected is True and "unobserved" in rec_b.detail
+    snap_b = status(
+        config,
+        runner=RecordingRunner(
+            [
+                _result(["tmux", "display-message"], stdout="grok\tgrok"),
+                _result(["tmux", "capture-pane"], stdout=idle_box),
+            ]
+        ),
+    )
+    assert snap_b.pending_wake is False
+    assert snap_b.last_wake_outcome == "unobserved"
+    assert snap_b.submit_retried is False
+
+
+def test_grok_staged_wake_does_not_settle_unobserved_on_non_idle_screens(tmp_path: Path) -> None:
+    """Only an idle Grok screen settles unobserved; owner drafts and modals stay queued."""
+    config = replace(_config(tmp_path), agent_command=("grok",))
+    prompt = build_wake_prompt(config.identity)
+    owner_draft_after_hint = (
+        f"  ╭────╮\n  │ ❯ {prompt} │\n  │ owner draft text │\n  ╰────╯\n  Enter:send"
+    )
+    owner_draft_after_turn = (
+        f"     ❯ {prompt}\n     Done.\n     Worked for 4s\n\n"
+        "  ╭────╮\n  │ ❯ my own draft │\n  ╰────╯\n  Enter:send"
+    )
+    modal_after_turn = "     Worked for 2s\nConfirm command execution\n> 1. Continue\n  2. Cancel\n"
+    cases = [
+        (owner_draft_after_hint, "unknown"),
+        (owner_draft_after_turn, "unknown"),
+        (modal_after_turn, "blocked"),
+    ]
+    for screen, expected_state in cases:
+        _write_registry(config, pending_wake=True, wake_prompt_staged=True)
+        runner = RecordingRunner([_result(["tmux", "capture-pane"], stdout=screen)])
+        res = inject_wake(config, runner=runner, sleeper=RecordingSleeper())
+        assert res.injected is False and res.returncode == 0
+        assert [call for call in runner.calls if call[1] in {"send-keys", "paste-buffer"}] == []
+        rec = json.loads(registry_path(config).read_text(encoding="utf-8"))
+        assert rec["pending_wake"] is True and rec["wake_prompt_staged"] is True
+        assert rec["last_pane_state"] == expected_state
+        assert rec["last_wake_step"] == "probe-staged"
+        assert rec["last_wake_outcome"] == "queued"

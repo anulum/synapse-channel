@@ -13,6 +13,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from synapse_channel.agent_tmux_registry import WakeClassification
+
 if TYPE_CHECKING:
     from typing import Protocol
 
@@ -22,13 +24,6 @@ if TYPE_CHECKING:
         CommandRunner,
         Sleeper,
     )
-
-    class PaneSafety(Protocol):
-        """Probe the current pane of an admitted provider, optionally requiring the staged text."""
-
-        def __call__(self, provider: str, *, required_text: str | None = None) -> tuple[bool, str]:
-            """Return the pane safety verdict and its existing local reason."""
-            ...
 
     class ScreenSafety(Protocol):
         """Classify an already captured provider pane."""
@@ -48,6 +43,9 @@ if TYPE_CHECKING:
             last_inject_returncode: int | None = None,
             pending_wake: bool | None = None,
             wake_prompt_staged: bool | None = None,
+            classification: WakeClassification | None = None,
+            submit_retried: bool | None = None,
+            last_submit_retried: bool | None = None,
         ) -> None:
             """Persist the supplied wake fields while retaining omitted fields."""
             ...
@@ -59,9 +57,9 @@ class PaneWakeBindings:
 
     Parameters
     ----------
-    binding, provider, prompt, staged, capture
+    binding, provider, prompt, staged, submit_retried, capture
         Existing owner probes, bound to the exact configuration and runner.
-    consumed, screen_safe, pane_safe
+    classify, consumed, screen_safe
         Existing provider classifiers; captured text remains local.
     submit, record
         Existing submission and durable registry callbacks in their old order.
@@ -79,10 +77,11 @@ class PaneWakeBindings:
     provider: Callable[[], str | None]
     prompt: Callable[[], str]
     staged: Callable[[], bool]
+    submit_retried: Callable[[], bool]
     capture: Callable[[], tuple[str | None, str]]
+    classify: Callable[[str, str], str]
     consumed: Callable[[str, str, str], bool]
     screen_safe: ScreenSafety
-    pane_safe: PaneSafety
     submit: Callable[[str, str], AgentTmuxWakeResult]
     record: WakeRegistryWriter
     buffer_key: Callable[[], str]
@@ -98,41 +97,143 @@ class _ReadyPane:
     provider: str
     prompt: str
     staged: bool
+    pane_state: str
 
 
-def _probe_prompt(
-    ports: PaneWakeBindings, provider: str, prompt: str, staged: bool
-) -> AgentTmuxWakeResult | None:
-    """Refuse an unsafe pane or settle an already consumed staged wake."""
-    if staged:
-        screen, capture_detail = ports.capture()
-        if screen is None:
-            safe, safety_detail = False, capture_detail
-        elif ports.consumed(provider, screen, prompt):
-            ports.record(last_inject_returncode=0, pending_wake=False, wake_prompt_staged=False)
-            return ports.result(
-                injected=True,
-                started=False,
-                returncode=0,
-                detail="staged wake consumption observed; not repasted",
-            )
-        else:
-            safe, safety_detail = ports.screen_safe(provider, screen, required_text=prompt)
-    else:
-        safe, safety_detail = ports.pane_safe(provider)
+def _capture_and_classify(ports: PaneWakeBindings, provider: str) -> tuple[str | None, str, str]:
+    """Capture the pane once and return ``(screen, pane_state_token, capture_detail)``."""
+    screen, capture_detail = ports.capture()
+    if screen is None:
+        return None, "capture-failed", capture_detail
+    return screen, ports.classify(provider, screen), capture_detail
+
+
+def _settle_staged_wake(
+    ports: PaneWakeBindings, state: str, *, outcome: str, detail: str
+) -> AgentTmuxWakeResult:
+    """Clear a staged wake with a text-free terminal outcome and return injected."""
+    ports.record(
+        last_inject_returncode=0,
+        pending_wake=False,
+        wake_prompt_staged=False,
+        submit_retried=False,
+        classification=WakeClassification(state, "probe-staged", outcome),
+    )
+    return ports.result(injected=True, started=False, returncode=0, detail=detail)
+
+
+def _probe_staged(
+    ports: PaneWakeBindings, provider: str, prompt: str
+) -> _ReadyPane | AgentTmuxWakeResult:
+    """Check an already staged wake: settle if consumed/unobserved, cap retries, or queue."""
+    screen, state, capture_detail = _capture_and_classify(ports, provider)
+    if screen is None:
+        ports.record(
+            last_inject_returncode=0,
+            pending_wake=True,
+            wake_prompt_staged=True,
+            classification=WakeClassification(state, "probe-staged", "queued"),
+        )
+        return ports.result(
+            injected=False, started=False, returncode=0, detail=f"wake queued: {capture_detail}"
+        )
+    if ports.consumed(provider, screen, prompt):
+        return _settle_staged_wake(
+            ports,
+            state,
+            outcome="consumed",
+            detail="staged wake consumption observed; not repasted",
+        )
+    safe, safety_detail = ports.screen_safe(provider, screen, required_text=prompt)
     if not safe:
-        ports.record(last_inject_returncode=0, pending_wake=True, wake_prompt_staged=staged)
+        if provider == "grok" and state == "idle":
+            return _settle_staged_wake(
+                ports,
+                state,
+                outcome="unobserved",
+                detail="staged wake absent from idle composer; settled unobserved",
+            )
+        ports.record(
+            last_inject_returncode=0,
+            pending_wake=True,
+            wake_prompt_staged=True,
+            classification=WakeClassification(state, "probe-staged", "queued"),
+        )
         return ports.result(
             injected=False, started=False, returncode=0, detail=f"wake queued: {safety_detail}"
         )
-    return None
+    if provider == "grok" and ports.submit_retried():
+        ports.record(
+            last_inject_returncode=0,
+            pending_wake=True,
+            wake_prompt_staged=True,
+            submit_retried=True,
+            classification=WakeClassification(state, "retry-exhausted", "retry-exhausted"),
+        )
+        return ports.result(
+            injected=False,
+            started=False,
+            returncode=0,
+            detail="wake submit retry already exhausted",
+        )
+    return _ReadyPane(provider, prompt, staged=True, pane_state=state)
+
+
+def _probe_unstaged(
+    ports: PaneWakeBindings, provider: str, prompt: str
+) -> _ReadyPane | AgentTmuxWakeResult:
+    """Admit an idle pane, adopt a visibly staged hint, or queue the wake."""
+    screen, state, capture_detail = _capture_and_classify(ports, provider)
+    if screen is None:
+        ports.record(
+            last_inject_returncode=0,
+            pending_wake=True,
+            wake_prompt_staged=False,
+            classification=WakeClassification(state, "admit", "queued"),
+        )
+        return ports.result(
+            injected=False,
+            started=False,
+            returncode=0,
+            detail=f"wake queued: {capture_detail}",
+        )
+    safe, safety_detail = ports.screen_safe(provider, screen)
+    if safe:
+        return _ReadyPane(provider, prompt, staged=False, pane_state=state)
+    if ports.adopt_visible_stage and ports.screen_safe(provider, screen, required_text=prompt)[0]:
+        # The composer still holds exactly the hint of a paste the registry no
+        # longer records as staged. It is adopted: Enter is retried, and the
+        # hint is never pasted a second time.
+        ports.record(
+            last_inject_returncode=0,
+            pending_wake=True,
+            wake_prompt_staged=True,
+            submit_retried=False,
+            classification=WakeClassification(state, "adopt-staged", "safe"),
+        )
+        return _ReadyPane(provider, prompt, staged=True, pane_state=state)
+    ports.record(
+        last_inject_returncode=0,
+        pending_wake=True,
+        wake_prompt_staged=False,
+        classification=WakeClassification(state, "admit", "queued"),
+    )
+    return ports.result(
+        injected=False,
+        started=False,
+        returncode=0,
+        detail=f"wake queued: {safety_detail}",
+    )
 
 
 def _admit_pane(ports: PaneWakeBindings) -> _ReadyPane | AgentTmuxWakeResult:
     """Prove the exact session and provider before preparing any pane mutation."""
     valid, detail = ports.binding()
     if not valid:
-        ports.record(pending_wake=True)
+        ports.record(
+            pending_wake=True,
+            classification=WakeClassification("unprobed", "admit", "binding-refused"),
+        )
         return ports.result(
             injected=False,
             started=False,
@@ -141,44 +242,43 @@ def _admit_pane(ports: PaneWakeBindings) -> _ReadyPane | AgentTmuxWakeResult:
         )
     provider = ports.provider()
     if provider is None:
-        ports.record(last_inject_returncode=0, pending_wake=True)
+        ports.record(
+            last_inject_returncode=0,
+            pending_wake=True,
+            classification=WakeClassification("unprobed", "admit", "no-profile"),
+        )
         return ports.result(
             injected=False,
             started=False,
             returncode=0,
             detail="wake queued: provider has no fail-closed idle profile",
         )
-    prompt, staged = ports.prompt(), ports.staged()
-    outcome = _probe_prompt(ports, provider, prompt, staged)
-    if outcome is None:
-        return _ReadyPane(provider, prompt, staged)
-    if (
-        not staged
-        and ports.adopt_visible_stage
-        and ports.pane_safe(provider, required_text=prompt)[0]
-    ):
-        # The composer still holds exactly the hint of a paste the registry no
-        # longer records as staged. It is adopted: Enter is retried, and the
-        # hint is never pasted a second time.
-        ports.record(last_inject_returncode=0, pending_wake=True, wake_prompt_staged=True)
-        return _ReadyPane(provider, prompt, staged=True)
-    return outcome
+    prompt = ports.prompt()
+    if ports.staged():
+        return _probe_staged(ports, provider, prompt)
+    return _probe_unstaged(ports, provider, prompt)
 
 
 def _paste_prompt(
-    config: AgentTmuxConfig, ports: PaneWakeBindings, prompt: str, runner: CommandRunner
+    config: AgentTmuxConfig,
+    ports: PaneWakeBindings,
+    ready: _ReadyPane,
+    runner: CommandRunner,
 ) -> AgentTmuxWakeResult | None:
     """Set the fixed buffer and paste it once, retaining exact failure state."""
     buffer_name = f"synapse-wake-{ports.buffer_key()}"
     process = runner(
-        [config.tmux_bin, "set-buffer", "-b", buffer_name, "--", prompt],
+        [config.tmux_bin, "set-buffer", "-b", buffer_name, "--", ready.prompt],
         capture_output=True,
         text=True,
         check=False,
     )
     if process.returncode != 0:
         ports.record(
-            last_inject_returncode=process.returncode, pending_wake=True, wake_prompt_staged=False
+            last_inject_returncode=process.returncode,
+            pending_wake=True,
+            wake_prompt_staged=False,
+            classification=WakeClassification(ready.pane_state, "paste", "paste-failed"),
         )
         return ports.result(
             injected=False,
@@ -186,7 +286,13 @@ def _paste_prompt(
             returncode=process.returncode,
             detail=(process.stderr or process.stdout).strip() or "buffer setup failed",
         )
-    ports.record(last_inject_returncode=0, pending_wake=True, wake_prompt_staged=True)
+    ports.record(
+        last_inject_returncode=0,
+        pending_wake=True,
+        wake_prompt_staged=True,
+        submit_retried=False,
+        classification=WakeClassification(ready.pane_state, "paste", "safe"),
+    )
     process = runner(
         [config.tmux_bin, "paste-buffer", "-b", buffer_name, "-d", "-p", "-t", config.session],
         capture_output=True,
@@ -195,7 +301,11 @@ def _paste_prompt(
     )
     if process.returncode != 0:
         ports.record(
-            last_inject_returncode=process.returncode, pending_wake=True, wake_prompt_staged=True
+            last_inject_returncode=process.returncode,
+            pending_wake=True,
+            wake_prompt_staged=True,
+            submit_retried=False,
+            classification=WakeClassification(ready.pane_state, "paste", "paste-failed"),
         )
         return ports.result(
             injected=False,
@@ -203,7 +313,13 @@ def _paste_prompt(
             returncode=process.returncode,
             detail=(process.stderr or process.stdout).strip() or "paste failed",
         )
-    ports.record(last_inject_returncode=0, pending_wake=True, wake_prompt_staged=True)
+    ports.record(
+        last_inject_returncode=0,
+        pending_wake=True,
+        wake_prompt_staged=True,
+        submit_retried=False,
+        classification=WakeClassification(ready.pane_state, "paste", "safe"),
+    )
     return None
 
 
@@ -236,17 +352,32 @@ def inject_pane_wake(
         return ready
     if ready.staged:
         return ports.submit(ready.provider, ready.prompt)
-    failure = _paste_prompt(config, ports, ready.prompt, runner)
+    failure = _paste_prompt(config, ports, ready, runner)
     if failure is not None:
         return failure
     sleeper(max(config.submit_delay, 0.0))
-    safe, detail = ports.pane_safe(ready.provider, required_text=ready.prompt)
+    screen, state, capture_detail = _capture_and_classify(ports, ready.provider)
+    if screen is None:
+        safe, detail = False, capture_detail
+    else:
+        safe, detail = ports.screen_safe(ready.provider, screen, required_text=ready.prompt)
     if not safe:
-        ports.record(last_inject_returncode=0, pending_wake=True, wake_prompt_staged=True)
+        ports.record(
+            last_inject_returncode=0,
+            pending_wake=True,
+            wake_prompt_staged=True,
+            classification=WakeClassification(state, "post-paste", "queued"),
+        )
         return ports.result(
             injected=False,
             started=False,
             returncode=0,
             detail=f"wake queued after paste: {detail}",
         )
+    ports.record(
+        last_inject_returncode=0,
+        pending_wake=True,
+        wake_prompt_staged=True,
+        classification=WakeClassification(state, "post-paste", "safe"),
+    )
     return ports.submit(ready.provider, ready.prompt)
