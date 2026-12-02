@@ -63,6 +63,12 @@ execution evidence when carrying a release claim forward.
 - **Cross-hub claim forwarding verifies verdict correlation and allowlists relayed grant fields (`core/multihub_claim_forwarding.py`, `docs/coordination-spec.md`).**
   - `ClaimForwarding.forward` now checks that the returned `ClaimForwardResult` matches the forwarded `task_id`, `namespace`, and `owner_hub_id`, verifies embedded grant `task_id` and `owner` consistency, and filters relayed grant keys through `ALLOWED_CLAIM_GRANT_FIELDS` before building the local system frame, failing closed instead of relaying spoofed envelope fields or crashing on colliding keyword arguments.
 
+### Fixed
+
+- **Abandoned-claim release rechecks live holder presence under the mutation lock and journals releases in one atomic durable batch (`core/claim_holder_presence.py`, `docs/coordination-spec.md`).**
+  - `release_abandoned_claims` now evaluates live `agent_sockets` membership and the monotonic clock inside the serialized mutation callback instead of reusing pre-lock snapshots, preventing eviction of holders who reconnected while waiting on the lock.
+  - Multi-claim abandoned releases are now persisted in one `store.append_batch(..., durable=True)` transaction (skipping empty writes), closing journal-vs-memory divergence on mid-batch persistence errors.
+
 ### Changed
 
 - **The public multi-hub view is now `public-v3`: `delivery_receipt_immediate` also serves `dead_lettered`**, so a

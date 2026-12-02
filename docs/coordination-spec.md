@@ -1053,9 +1053,12 @@ been offline for less than the hub's lease window (`lease_offline_ttl`, default
 3600 s, the window name-ownership leases use), a conflicting claim MUST be refused.
 The state snapshot MUST mark the claim with `holder_online: false` and
 `holder_offline_seconds`. Once the holder has been offline for the whole window,
-the next claim attempt on the hub MUST release all of that holder's claims first.
-Each release MUST be journalled as an ordinary release, so replay agrees, and
-MUST be announced with `released_by: "hub:holder-offline"`. A holder that
+the next claim attempt on the hub MUST release all of that holder's claims first,
+evaluating live socket presence and the monotonic clock under the hub's
+serialized state-mutation lock so a holder that reconnected while waiting on
+the lock is not evicted. Each release MUST be journalled as an ordinary release
+in one atomic durable batch transaction, so replay agrees even if persistence
+fails mid-batch, and MUST be announced with `released_by: "hub:holder-offline"`. A holder that
 reconnects inside the window resets it. After a hub restart the window runs from
 hub start. The lease TTL remains the upper bound.
 

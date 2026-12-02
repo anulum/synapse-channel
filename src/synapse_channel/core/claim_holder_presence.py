@@ -36,7 +36,7 @@ from collections.abc import Callable, Collection
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from synapse_channel.core.journal import record_release
+from synapse_channel.core.journal import EventKind
 from synapse_channel.core.protocol import MessageType
 from synapse_channel.core.state import SynapseState
 from synapse_channel.core.state_models import TaskClaim
@@ -239,10 +239,10 @@ async def release_abandoned_claims(
         The claims released by this call.
     """
     presence = hub.claim_holders
-    online = set(hub.clients.agent_sockets)
-    now = presence.clock()
 
     def selected(state: SynapseState) -> list[AbandonedRelease]:
+        online = set(hub.clients.agent_sockets)
+        now = presence.clock()
         found = abandoned_claims(state, presence, online=online, now=now, subject=subject)
         return bounded_abandoned(found, max_releases)
 
@@ -261,8 +261,12 @@ async def release_abandoned_claims(
         store = journal
 
         def persist_releases(released: list[AbandonedRelease]) -> None:
-            for item in released:
-                record_release(store, item.task_id)
+            if not released:
+                return
+            store.append_batch(
+                [(EventKind.RELEASE, {"task_id": item.task_id}) for item in released],
+                durable=True,
+            )
 
         persist = persist_releases
 

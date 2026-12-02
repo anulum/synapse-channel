@@ -15,15 +15,24 @@ through the public claim path, not by calling state methods.
 from __future__ import annotations
 
 import asyncio
+import sqlite3
+import threading
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from hub_e2e_helpers import AgentHandle, close_agents, connect_agent, running_hub
-from synapse_channel.core.claim_holder_presence import HOLDER_OFFLINE_ACTOR
+from synapse_channel.core.claim_holder_presence import (
+    HOLDER_OFFLINE_ACTOR,
+    release_abandoned_claims,
+)
 from synapse_channel.core.hub import SynapseHub
+from synapse_channel.core.journal import EventKind, record_claim
 from synapse_channel.core.metrics import collect_hub_metrics
 from synapse_channel.core.persistence import EventStore
 from synapse_channel.core.protocol import MessageType
+from synapse_channel.core.state_models import TaskClaim
 
 _WINDOW = 0.4
 
@@ -166,3 +175,194 @@ async def test_a_hub_without_a_journal_releases_abandoned_claims_in_memory() -> 
     assert granted["type"] == MessageType.CLAIM_GRANTED
     assert set(hub.state.claims) == {"T-OTHER"}
     assert hub.counters.claims_released_abandoned == 1
+
+
+def _seed_claim(
+    hub: SynapseHub,
+    store: EventStore | None,
+    task_id: str,
+    owner: str,
+    *,
+    offline_since: float,
+) -> TaskClaim:
+    claim = TaskClaim(
+        task_id=task_id,
+        owner=owner,
+        note="",
+        claimed_at=0.0,
+        lease_expires_at=10_000.0,
+    )
+    hub.state.claims[task_id] = claim
+    hub.claim_holders._offline_since[owner] = offline_since
+    if store is not None:
+        record_claim(store, claim)
+    return claim
+
+
+async def _start_blocking_mutation(
+    hub: SynapseHub,
+) -> tuple[asyncio.Task[None], threading.Event]:
+    entered = threading.Event()
+    gate = threading.Event()
+
+    def _hold_persist(_result: None) -> None:
+        entered.set()
+        assert gate.wait(timeout=5.0)
+
+    blocker = asyncio.create_task(
+        hub.state_mutations.run(hub.state, lambda _state: None, persist=_hold_persist)
+    )
+    while not entered.is_set():
+        await asyncio.sleep(0.005)
+    return blocker, gate
+
+
+async def test_release_abandoned_claims_rechecks_live_presence_under_mutation_lock(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A holder reconnecting while the mutation lock is busy must not lose its claim."""
+    clock = [100.0]
+    store = EventStore(tmp_path / "hub.db")
+    try:
+        hub = SynapseHub(hub_id="syn-live", journal=store, lease_offline_ttl=5.0)
+        hub.claim_holders.clock = lambda: clock[0]
+        hub.claim_holders.started_at = 0.0
+        _seed_claim(hub, store, "T-RECONNECT", "P/holder", offline_since=90.0)
+
+        batch_calls = 0
+        real_batch = store.append_batch
+
+        def _spy_batch(
+            events: Any, *, ts: float | None = None, durable: bool = False
+        ) -> tuple[int, ...]:
+            nonlocal batch_calls
+            batch_calls += 1
+            return real_batch(events, ts=ts, durable=durable)
+
+        monkeypatch.setattr(store, "append_batch", _spy_batch)
+        blocker, gate = await _start_blocking_mutation(hub)
+        try:
+            release_task = asyncio.create_task(release_abandoned_claims(hub))
+            await asyncio.sleep(0.01)
+            # Holder reconnects before release_abandoned_claims acquires the mutation lock.
+            hub.clients.agent_sockets["P/holder"] = object()
+            hub.claim_holders.returned("P/holder")
+        finally:
+            gate.set()
+        await blocker
+        released = await release_task
+
+        assert released == []
+        assert batch_calls == 0
+        assert "T-RECONNECT" in hub.state.claims
+        assert hub.counters.claims_released_abandoned == 0
+        release_rows = [e for e in store.read_all() if e.kind == EventKind.RELEASE]
+        assert release_rows == []
+    finally:
+        store.close()
+
+
+async def test_release_abandoned_claims_rechecks_clock_under_mutation_lock(
+    tmp_path: Path,
+) -> None:
+    """Elapsed offline duration is measured under the mutation lock, not before waiting."""
+    clock = [100.0]
+    store = EventStore(tmp_path / "hub.db")
+    try:
+        hub = SynapseHub(hub_id="syn-clock", journal=store, lease_offline_ttl=5.0)
+        hub.claim_holders.clock = lambda: clock[0]
+        hub.claim_holders.started_at = 0.0
+        _seed_claim(hub, store, "T-OLD", "P/old", offline_since=90.0)
+        _seed_claim(hub, store, "T-LATER", "P/later", offline_since=96.0)
+
+        blocker, gate = await _start_blocking_mutation(hub)
+        try:
+            release_task = asyncio.create_task(release_abandoned_claims(hub))
+            await asyncio.sleep(0.01)
+            clock[0] = 103.0
+        finally:
+            gate.set()
+        await blocker
+        released = await release_task
+
+        by_task = {item.task_id: item.offline_seconds for item in released}
+        assert by_task == {"T-LATER": 7.0, "T-OLD": 13.0}
+        assert hub.state.claims == {}
+    finally:
+        store.close()
+
+
+async def test_release_abandoned_claims_rolls_back_journal_on_mid_batch_error(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Mid-batch journal failure leaves zero release rows on disk and all claims intact."""
+    store = EventStore(tmp_path / "rollback.db")
+    try:
+        hub = SynapseHub(hub_id="syn-atomic", journal=store, lease_offline_ttl=5.0)
+        hub.claim_holders.clock = lambda: 100.0
+        hub.claim_holders.started_at = 0.0
+        _seed_claim(hub, store, "T-1", "P/one", offline_since=80.0)
+        _seed_claim(hub, store, "T-2", "P/two", offline_since=80.0)
+
+        real_insert = store.storage.insert_event
+        calls = 0
+
+        def _fail_second(ts: float, kind: str, payload: str) -> int:
+            nonlocal calls
+            calls += 1
+            if calls == 2:
+                raise sqlite3.OperationalError("simulated disk full")
+            return real_insert(ts, kind, payload)
+
+        monkeypatch.setattr(store.storage, "insert_event", _fail_second)
+        with pytest.raises(sqlite3.OperationalError, match="simulated disk full"):
+            await release_abandoned_claims(hub)
+
+        assert set(hub.state.claims) == {"T-1", "T-2"}
+        assert [e for e in store.read_all() if e.kind == EventKind.RELEASE] == []
+    finally:
+        store.close()
+
+
+async def test_release_abandoned_claims_commits_single_durable_batch(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Releasing multiple abandoned claims writes one durable batch with a shared timestamp."""
+    store = EventStore(tmp_path / "batch.db")
+    try:
+        hub = SynapseHub(hub_id="syn-batch", journal=store, lease_offline_ttl=5.0)
+        hub.claim_holders.clock = lambda: 100.0
+        hub.claim_holders.started_at = 0.0
+        _seed_claim(hub, store, "T-1", "P/one", offline_since=80.0)
+        _seed_claim(hub, store, "T-2", "P/two", offline_since=80.0)
+
+        batch_calls: list[tuple[tuple[tuple[str, Any], ...], bool]] = []
+        real_batch = store.append_batch
+
+        def _spy_batch(
+            events: Any, *, ts: float | None = None, durable: bool = False
+        ) -> tuple[int, ...]:
+            materialised = tuple(events)
+            batch_calls.append((materialised, durable))
+            return real_batch(materialised, ts=ts, durable=durable)
+
+        monkeypatch.setattr(store, "append_batch", _spy_batch)
+        released = await release_abandoned_claims(hub)
+        assert [item.task_id for item in released] == ["T-1", "T-2"]
+        assert batch_calls == [
+            (
+                (
+                    (EventKind.RELEASE, {"task_id": "T-1"}),
+                    (EventKind.RELEASE, {"task_id": "T-2"}),
+                ),
+                True,
+            )
+        ]
+        release_rows = [e for e in store.read_all() if e.kind == EventKind.RELEASE]
+        assert len(release_rows) == 2
+        assert release_rows[0].ts == release_rows[1].ts
+    finally:
+        store.close()
