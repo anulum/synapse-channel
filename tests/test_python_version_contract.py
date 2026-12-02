@@ -71,6 +71,12 @@ _STRING_ENUMS = (
     ("synapse_channel.core.message_auth_durable", "SequenceFloorMode", "OFF", "off"),
     ("synapse_channel.core.message_auth_durable", "DurableAdmitResult", "ACCEPTED", "accepted"),
     ("synapse_channel.core.namespace_ownership", "OwnershipOutcome", "LOCAL", "local"),
+    (
+        "synapse_channel.core.refusal_receipt_fields",
+        "ClaimSetRefusalCode",
+        "INVALID_ATTEMPT",
+        "invalid_attempt",
+    ),
     ("synapse_channel.core.tls", "MTLSVerificationResult", "VALID", "valid"),
     ("synapse_channel.participants.modes", "ConversationMode", "COLLOQUY", "colloquy"),
     ("synapse_channel.participants.participant", "ParticipantChannel", "MCP", "mcp"),

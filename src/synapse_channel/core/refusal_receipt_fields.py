@@ -15,13 +15,14 @@ from collections.abc import Mapping, Sequence
 from enum import StrEnum
 from typing import cast
 
+from synapse_channel.core.member_text import MemberText
 from synapse_channel.core.owned_work import is_digest
 
 UNCLASSIFIED = "unclassified"
 _MEMBER_FIELDS = {"task_id", "paths", "worktree", "namespace"}
 
 
-class ClaimSetRefusalCode(StrEnum):
+class ClaimSetRefusalCode(MemberText, StrEnum):
     """Closed reason codes supplied by the claim-set writer."""
 
     INVALID_ATTEMPT = "invalid_attempt"
