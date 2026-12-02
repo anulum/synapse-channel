@@ -36,11 +36,19 @@ The implemented runtime covers these enforceable primitives:
   Synapse frame.
 - `verify_event_signature(...)` verifies the signature, key id, sender binding,
   project scope, timestamp window, sequence shape, nonce replay, expiry, and
-  revocation.
+  revocation. When `required_project` is omitted, namespace-qualified senders
+  (`PROJECT/seat`) derive their effective project from `project_of(required_sender)`
+  without requiring ordinary signed frames (such as chat or claim frames) to
+  repeat `project`: an explicit `frame.project` must match that sender namespace,
+  and a non-empty `key.projects` must include it. For bare senders without a
+  namespace prefix, a project-scoped key requires `frame.project` to be present
+  and allowed, and a sender-only key refuses a non-empty `frame.project`.
 - `SynapseHub(..., require_per_message_auth=True,
   signed_event_trust_bundle=...)` accepts a valid signed event as an alternative
   to the existing HMAC `auth` envelope for the frames per-message authentication
-  covers. HMAC
+  covers. It delegates project-scope verification to `verify_event_signature`
+  from the authenticated sender identity rather than trusting the frame's
+  `project` field. HMAC
   remains supported and unchanged.
 - `build_mutual_tls_server_ssl_context(...)` creates a native WSS server context
   that requires client certificates.

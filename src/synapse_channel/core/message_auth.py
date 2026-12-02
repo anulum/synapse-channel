@@ -24,6 +24,7 @@ from hashlib import sha256
 from typing import Any
 
 from synapse_channel.core.aef_domain import AEF_LEGACY_EVENT_DOMAIN, aef_signature_preimage
+from synapse_channel.core.identity_namespace import project_of
 from synapse_channel.core.member_text import MemberText
 from synapse_channel.core.message_auth_durable import (
     DurableAdmitResult,
@@ -925,6 +926,26 @@ def _event_admission_result(
     return SignedEventVerificationResult.VALID
 
 
+def _project_scope_matches(
+    frame: Mapping[str, Any],
+    required_sender: str,
+    required_project: str,
+    allowed_projects: frozenset[str],
+) -> bool:
+    """Return whether ``frame`` and ``required_sender`` satisfy ``allowed_projects``."""
+    frame_project = str(frame.get("project") or "")
+    if required_project:
+        return frame_project == required_project and required_project in allowed_projects
+    sender_project = project_of(required_sender)
+    if sender_project:
+        if frame_project and frame_project != sender_project:
+            return False
+        return not allowed_projects or sender_project in allowed_projects
+    if allowed_projects or frame_project:
+        return bool(frame_project) and frame_project in allowed_projects
+    return True
+
+
 def verify_event_signature(
     frame: Mapping[str, Any],
     *,
@@ -947,8 +968,10 @@ def verify_event_signature(
         Hub-resolved sender name expected to match ``frame.sender`` and the key
         sender binding.
     required_project : str, optional
-        Project namespace expected to match the frame and key scope. Empty means
-        no project scope check.
+        Explicit project namespace expected to match ``frame.project`` and
+        ``key.projects``. When empty, namespace-qualified senders derive scope
+        from ``project_of(required_sender)`` (allowing omitted ``frame.project``)
+        and bare senders must satisfy ``key.projects`` whenever scoped.
 
     Returns
     -------
@@ -970,8 +993,7 @@ def verify_event_signature(
     sender = str(frame.get("sender") or "")
     if sender != required_sender or not key.senders or required_sender not in key.senders:
         return SignedEventVerificationResult.SENDER_MISMATCH
-    project = str(frame.get("project") or "")
-    if required_project and (project != required_project or required_project not in key.projects):
+    if not _project_scope_matches(frame, required_sender, required_project, key.projects):
         return SignedEventVerificationResult.PROJECT_SCOPE_MISMATCH
     if str(signature.get("algorithm") or "") != EVENT_SIGNATURE_ALGORITHM:
         return SignedEventVerificationResult.BAD_SIGNATURE

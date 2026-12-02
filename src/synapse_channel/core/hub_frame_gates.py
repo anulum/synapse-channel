@@ -171,7 +171,6 @@ class HubFrameGates:
                 trust_bundle=self._signed_event_trust_bundle,
                 now=now,
                 required_sender=sender,
-                required_project=str(data.get("project") or ""),
             )
             if result is SignedEventVerificationResult.VALID:
                 return True

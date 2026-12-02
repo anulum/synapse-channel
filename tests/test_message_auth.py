@@ -643,3 +643,59 @@ def test_event_signature_reports_missing_unknown_expired_and_malformed_metadata(
             )
             == result
         )
+
+
+def test_event_signature_enforces_key_projects_without_required_project() -> None:
+    """Bare and namespaced senders enforce sender-derived and key project scope."""
+    private_key = Ed25519PrivateKey.generate()
+    scoped = EventSignatureKey.from_private_key(
+        key_id="K-SCOPED",
+        private_key=private_key,
+        senders=frozenset({"ALPHA", "PROJ/bob"}),
+        projects=frozenset({"SYNAPSE-CHANNEL", "PROJ"}),
+    )
+    wrong_scoped = EventSignatureKey.from_private_key(
+        key_id="K-WRONG",
+        private_key=private_key,
+        senders=frozenset({"PROJ/bob"}),
+        projects=frozenset({"OTHER"}),
+    )
+    unscoped = EventSignatureKey.from_private_key(
+        key_id="K-UNSCOPED",
+        private_key=private_key,
+        senders=frozenset({"ALPHA", "PROJ/bob"}),
+    )
+    cases = (
+        ("ALPHA", scoped, None, SignedEventVerificationResult.PROJECT_SCOPE_MISMATCH),
+        ("ALPHA", scoped, "OTHER", SignedEventVerificationResult.PROJECT_SCOPE_MISMATCH),
+        ("ALPHA", scoped, "SYNAPSE-CHANNEL", SignedEventVerificationResult.VALID),
+        ("ALPHA", unscoped, "UNGRANTED", SignedEventVerificationResult.PROJECT_SCOPE_MISMATCH),
+        ("ALPHA", unscoped, None, SignedEventVerificationResult.VALID),
+        ("PROJ/bob", scoped, None, SignedEventVerificationResult.VALID),
+        ("PROJ/bob", scoped, "PROJ", SignedEventVerificationResult.VALID),
+        ("PROJ/bob", scoped, "OTHER", SignedEventVerificationResult.PROJECT_SCOPE_MISMATCH),
+        ("PROJ/bob", wrong_scoped, None, SignedEventVerificationResult.PROJECT_SCOPE_MISMATCH),
+        ("PROJ/bob", wrong_scoped, "OTHER", SignedEventVerificationResult.PROJECT_SCOPE_MISMATCH),
+        ("PROJ/bob", wrong_scoped, "PROJ", SignedEventVerificationResult.PROJECT_SCOPE_MISMATCH),
+        ("PROJ/bob", unscoped, None, SignedEventVerificationResult.VALID),
+        ("PROJ/bob", unscoped, "PROJ", SignedEventVerificationResult.VALID),
+        ("PROJ/bob", unscoped, "OTHER", SignedEventVerificationResult.PROJECT_SCOPE_MISMATCH),
+    )
+    for seq, (sender, key, project, expected) in enumerate(cases, start=1):
+        trust = EventSignatureTrustBundle(
+            keys={key.key_id: key},
+            replay_cache=MessageReplayCache(window_seconds=30.0, max_entries=16),
+        )
+        extra: dict[str, str] = {"project": project} if project is not None else {}
+        frame = sign_event_frame(
+            build_envelope(sender, "claim", target="System", task_id="T1", now=12.0, **extra),
+            key_id=key.key_id,
+            private_key=private_key,
+            nonce=f"n-{seq}",
+            sequence=seq,
+            signed_at=100.0,
+        )
+        result = verify_event_signature(
+            frame, trust_bundle=trust, now=100.0, required_sender=sender
+        )
+        assert result is expected

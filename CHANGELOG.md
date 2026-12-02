@@ -88,6 +88,13 @@ execution evidence when carrying a release claim forward.
   - Positional prompt drivers (`headless_codex`, `headless_opencode`, `headless_ollama`) now insert `--` before dash-prefixed prompts; flag-bound prompt drivers (`headless_claude`, `headless_agy`, `headless_gemini`, `headless_grok`, `headless_kimi`) bind dash-prefixed prompts with `--` or `=` / attached short-option syntax, and `headless_claude` (`--append-system-prompt`) and `headless_grok` (`--rules`) bind dash-prefixed bus context with `=` so neither prompts nor context can be parsed as CLI flags.
   - `PiParticipant` now refuses remote `request.model` overrides when a model is pinned and validates `model` before launching `pi`; `TurnResponder` strips `request.model` from untrusted remote bus frames before calling its inner participant.
 
+### Security
+
+- **Signed-event verification enforces sender-derived project scope without breaking ordinary frames or sender-only keys (`core/hub_frame_gates.py`, `core/message_auth.py`, `docs/signed-events-mtls.md`).**
+  - `HubFrameGates.verify_per_message_auth` no longer passes the untrusted caller-supplied `data["project"]` as `required_project`; it delegates to `verify_event_signature`, which derives the effective project from `project_of(required_sender)` for namespace-qualified senders.
+  - For namespace-qualified senders (`PROJECT/seat`), ordinary signed frames without a `project` field remain accepted when `key.projects` is empty or contains the sender's namespace, frames naming the sender's own namespace remain accepted on sender-only keys, and frames naming a foreign `project` or signed with a key whose `projects` excludes the sender's namespace are refused with `project_scope_mismatch`.
+  - For bare senders without a namespace prefix, `verify_event_signature` fails closed with `project_scope_mismatch` whenever `key.projects` is non-empty and `frame["project"]` is omitted or not allowed, or when a sender-only key carries a non-empty `frame["project"]`.
+
 ### Changed
 
 - **The public multi-hub view is now `public-v3`: `delivery_receipt_immediate` also serves `dead_lettered`**, so a

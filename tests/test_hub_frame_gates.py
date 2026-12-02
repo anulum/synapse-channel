@@ -247,6 +247,104 @@ async def test_per_message_auth_refuses_a_frame_with_no_credential() -> None:
     assert rec.sent[0][1]["verification_result"] == "missing"
 
 
+async def test_per_message_auth_refuses_signed_event_omitting_project_for_scoped_key() -> None:
+    """Omitting ``project`` cannot bypass a project-scoped signing key."""
+    private_key = Ed25519PrivateKey.generate()
+    key = EventSignatureKey.from_private_key(
+        key_id="K1",
+        private_key=private_key,
+        senders=frozenset({"ALPHA"}),
+        projects=frozenset({"P"}),
+    )
+    signed = sign_event_frame(
+        build_envelope("ALPHA", "claim", target="System", task_id="T1", now=1.0),
+        key_id=key.key_id,
+        private_key=private_key,
+        nonce="e-omit",
+        sequence=1,
+        signed_at=time.time(),
+    )
+    bundle = EventSignatureTrustBundle(
+        keys={key.key_id: key},
+        replay_cache=MessageReplayCache(window_seconds=30.0, max_entries=16),
+    )
+    gates, rec = _gates(require_per_message_auth=True, signed_event_trust_bundle=bundle)
+
+    assert await gates.verify_per_message_auth("ALPHA", "claim", signed, _WS) is False
+    assert rec.sent[0][1]["verification_result"] == "project_scope_mismatch"
+
+
+async def test_per_message_auth_derives_required_project_from_qualified_sender() -> None:
+    """A qualified sender cannot spoof a foreign project matching its key's project list."""
+    private_key = Ed25519PrivateKey.generate()
+    key_a = EventSignatureKey.from_private_key(
+        key_id="K-A",
+        private_key=private_key,
+        senders=frozenset({"PROJ-B/worker"}),
+        projects=frozenset({"PROJ-A"}),
+    )
+    key_b = EventSignatureKey.from_private_key(
+        key_id="K-B",
+        private_key=private_key,
+        senders=frozenset({"PROJ-B/worker"}),
+        projects=frozenset({"PROJ-B"}),
+    )
+    bundle = EventSignatureTrustBundle(
+        keys={key_a.key_id: key_a, key_b.key_id: key_b},
+        replay_cache=MessageReplayCache(window_seconds=30.0, max_entries=16),
+    )
+    gates, rec = _gates(require_per_message_auth=True, signed_event_trust_bundle=bundle)
+
+    spoofed = sign_event_frame(
+        build_envelope(
+            "PROJ-B/worker", "claim", target="System", task_id="T1", project="PROJ-A", now=1.0
+        ),
+        key_id="K-A",
+        private_key=private_key,
+        nonce="e-spoof",
+        sequence=1,
+        signed_at=time.time(),
+    )
+    assert await gates.verify_per_message_auth("PROJ-B/worker", "claim", spoofed, _WS) is False
+    assert rec.sent[0][1]["verification_result"] == "project_scope_mismatch"
+
+    omitted_wrong_key = sign_event_frame(
+        build_envelope("PROJ-B/worker", "claim", target="System", task_id="T1b", now=1.0),
+        key_id="K-A",
+        private_key=private_key,
+        nonce="e-wrong-key-omit",
+        sequence=2,
+        signed_at=time.time(),
+    )
+    assert (
+        await gates.verify_per_message_auth("PROJ-B/worker", "claim", omitted_wrong_key, _WS)
+        is False
+    )
+    assert rec.sent[1][1]["verification_result"] == "project_scope_mismatch"
+
+    valid_omitted = sign_event_frame(
+        build_envelope("PROJ-B/worker", "claim", target="System", task_id="T2a", now=1.0),
+        key_id="K-B",
+        private_key=private_key,
+        nonce="e-ok-omit",
+        sequence=3,
+        signed_at=time.time(),
+    )
+    assert await gates.verify_per_message_auth("PROJ-B/worker", "claim", valid_omitted, _WS) is True
+
+    valid = sign_event_frame(
+        build_envelope(
+            "PROJ-B/worker", "claim", target="System", task_id="T2", project="PROJ-B", now=1.0
+        ),
+        key_id="K-B",
+        private_key=private_key,
+        nonce="e-ok",
+        sequence=4,
+        signed_at=time.time(),
+    )
+    assert await gates.verify_per_message_auth("PROJ-B/worker", "claim", valid, _WS) is True
+
+
 # -- authorise_acl -----------------------------------------------------------
 
 
