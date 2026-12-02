@@ -26,6 +26,14 @@ class _JUnitDurations:
         """Bind both groups of cases to their independently recorded module counts."""
         self.expected_tests = _module_counts(selected)
         self.expected_collection_skips = _module_counts(collection_skipped)
+        self._dotted_modules = sorted(
+            (
+                (module.removesuffix(".py").replace("/", "."), module)
+                for module in self.expected_tests
+            ),
+            key=lambda pair: len(pair[0]),
+            reverse=True,
+        )
         self.recorded_tests: Counter[str] = Counter()
         self.recorded_collection_skips: Counter[str] = Counter()
         self.durations: dict[str, float] = {}
@@ -60,9 +68,27 @@ class _JUnitDurations:
             self._record_case(self._case)
             self._case = None
 
+    def _case_module(self, attributes: dict[str, str]) -> str:
+        """Name the selected module that collected a testcase.
+
+        The xunit1 ``file`` attribute is where the test function is defined. A
+        test class built elsewhere, such as the ``TestCase`` of a Hypothesis
+        stateful machine, reports that library's file, while ``classname`` still
+        follows the collecting module's node ID. Such a case is attributed to the
+        longest selected module whose dotted name prefixes its ``classname``.
+        """
+        module = attributes.get("file", "").replace("\\", "/")
+        if module in self.expected_tests or module in self.expected_collection_skips:
+            return module
+        classname = attributes.get("classname", "")
+        for dotted, selected in self._dotted_modules:
+            if classname == dotted or classname.startswith(f"{dotted}."):
+                return selected
+        return module
+
     def _record_case(self, attributes: dict[str, str]) -> None:
         """Reconcile a discovery skip or include a real test's duration."""
-        module = attributes.get("file", "").replace("\\", "/")
+        module = self._case_module(attributes)
         raw_seconds = attributes.get("time")
         if not module or raw_seconds is None:
             raise ValueError("unexpected JUnit testcase")

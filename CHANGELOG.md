@@ -155,6 +155,8 @@ execution evidence when carrying a release claim forward.
 
 - The structure budget checker decodes Git output as UTF-8 in the calling thread on every platform.
   An undecodable stream produces a named `baseline_unavailable` refusal, including during a history walk.
+- CI shard packing attributes a JUnit case whose defining file lies outside the selected modules, such as a
+  Hypothesis stateful `TestCase`, to the selected module named by its `classname`, instead of refusing the shard.
 
 ## [0.99.70] - 2026-12-01
 

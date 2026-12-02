@@ -111,6 +111,10 @@ only for the current collection.
 The worker records skipped collectors separately. JUnit must match those
 zero-duration records. Only executed test cases contribute to the timing
 history.
+A JUnit case counts for the module that collected it. When its `file` is
+the defining file of a class built elsewhere, such as a Hypothesis stateful
+`TestCase`, its `classname` names that module; a case that neither places
+fails the shard.
 
 Every runner keeps the same native backends and interpreter-specific host
 prerequisites. Shard zero also executes the explicit Linux metadata-refusal
