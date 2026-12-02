@@ -98,6 +98,12 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- Identity-pin refusals (`core/hub_identity_gate.py`) now log both the pinned key id and the
+  presented `signature.key_id` (`presented_key=...`, or `none` when absent, bounded to 64
+  characters with terminal controls and whitespace escaped). When the presented key differs
+  from the pin, the refusal error also names the presented key id and points operators to check
+  whether `XDG_DATA_HOME` selects another machine key alongside the governed reclaim command.
+
 - The release-receipt binding client (`release_receipt_client.py`) reports a name the hub refuses because
   another session holds it, an authentication refusal, and a connection that ends without an answer, as
   such, instead of as a 30-second timeout or a failed connection. A refusal that arrives while the client

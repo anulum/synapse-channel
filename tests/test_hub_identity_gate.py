@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import base64
+import logging
 from typing import Any
 
 import pytest
@@ -353,3 +354,191 @@ async def test_expired_pinned_replay_caches_are_pruned_without_dropping_live_non
     replay_ws = _FakeWebSocket()
     assert await gate.verify_identity("PROJ/alice", second_alice, replay_ws) is False
     assert sent[-1]["verification_result"] == "replayed"
+
+
+async def test_pin_mismatch_reports_presented_key_id_and_xdg_hint(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A different machine key names both pinned and presented key ids in log and error."""
+    alice_key = Ed25519PrivateKey.generate()
+    other_key = Ed25519PrivateKey.generate()
+    pins = IdentityPinStore()
+    pins.pin("PROJ/alice", key_id="machine-aaa111", public_key=_public_key_b64(alice_key), now=_NOW)
+    gate, sent = _gate(require_identity_binding=False, pin_store=pins)
+
+    frame = _tofu_registration(
+        other_key, sender="PROJ/alice", key_id="machine-bbb222", nonce="mismatch-1"
+    )
+    ws = _FakeWebSocket()
+    with caplog.at_level(logging.WARNING, logger="synapse.hub"):
+        assert await gate.verify_identity("PROJ/alice", frame, ws) is False
+
+    assert ws.closed == (IDENTITY_BINDING_CLOSE_CODE, "identity pin mismatch")
+    assert sent[-1]["verification_result"] == "unknown_key"
+    assert [record.getMessage() for record in caplog.records] == [
+        "identity pin refused name=PROJ/alice pinned_key=machine-aaa111 "
+        "presented_key=machine-bbb222 detail=unknown_key"
+    ]
+    message = sent[-1]["message"]
+    assert "is pinned to key machine-aaa111, not presented key machine-bbb222 (unknown_key)." in (
+        message
+    )
+    assert "Check whether XDG_DATA_HOME selects another machine key" in message
+    assert "synapse identity reclaim" in message
+    assert "--expected-key-id=machine-aaa111" in message
+
+
+async def test_pin_refusal_without_signature_or_blank_key_id_logs_none_and_keeps_wording(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Absent, blank, or non-string key ids log presented_key=none without mismatch wording."""
+    alice_key = Ed25519PrivateKey.generate()
+    pins = IdentityPinStore()
+    pins.pin("PROJ/alice", key_id="machine-aaa111", public_key=_public_key_b64(alice_key), now=_NOW)
+    gate, sent = _gate(require_identity_binding=False, pin_store=pins)
+
+    cases: list[tuple[dict[str, Any], str]] = [
+        ({"sender": "PROJ/alice"}, "signature missing"),
+        ({"sender": "PROJ/alice", "signature": "not-a-dict"}, "signature missing"),
+        ({"sender": "PROJ/alice", "signature": {"key_id": "   \t\n"}}, "unknown_key"),
+        ({"sender": "PROJ/alice", "signature": {"key_id": 12345}}, "unknown_key"),
+    ]
+    for frame, expected_detail in cases:
+        caplog.clear()
+        ws = _FakeWebSocket()
+        with caplog.at_level(logging.WARNING, logger="synapse.hub"):
+            assert await gate.verify_identity("PROJ/alice", frame, ws) is False
+        assert ws.closed == (IDENTITY_BINDING_CLOSE_CODE, "identity pin mismatch")
+        assert sent[-1]["verification_result"] == expected_detail
+        assert [record.getMessage() for record in caplog.records] == [
+            f"identity pin refused name=PROJ/alice pinned_key=machine-aaa111 "
+            f"presented_key=none detail={expected_detail}"
+        ]
+        message = sent[-1]["message"]
+        assert (
+            f"is pinned to key machine-aaa111 ({expected_detail}). "
+            "Connect from the machine holding that key" in message
+        )
+        assert "not presented key" not in message
+        assert "XDG_DATA_HOME" not in message
+
+
+async def test_pin_refusal_same_key_id_and_trailing_space_are_distinguished(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Same-key failures omit mismatch wording; trailing-space keys are flagged as distinct."""
+    alice_key = Ed25519PrivateKey.generate()
+    long_key_id = "k" * 70
+    pins = IdentityPinStore()
+    pins.pin("PROJ/alice", key_id="machine-aaa111", public_key=_public_key_b64(alice_key), now=_NOW)
+    pins.pin("PROJ/long", key_id=long_key_id, public_key=_public_key_b64(alice_key), now=_NOW)
+    gate, sent = _gate(require_identity_binding=False, pin_store=pins)
+
+    expired = _tofu_registration(
+        alice_key,
+        sender="PROJ/alice",
+        key_id="machine-aaa111",
+        nonce="expired-1",
+        signed_at=_NOW - DEFAULT_MESSAGE_AUTH_WINDOW_SECONDS - 5.0,
+        include_public_key=False,
+    )
+    with caplog.at_level(logging.WARNING, logger="synapse.hub"):
+        assert await gate.verify_identity("PROJ/alice", expired, _FakeWebSocket()) is False
+    assert [record.getMessage() for record in caplog.records] == [
+        "identity pin refused name=PROJ/alice pinned_key=machine-aaa111 "
+        "presented_key=machine-aaa111 detail=expired"
+    ]
+    assert "not presented key" not in sent[-1]["message"]
+    assert "XDG_DATA_HOME" not in sent[-1]["message"]
+
+    caplog.clear()
+    long_expired = _tofu_registration(
+        alice_key,
+        sender="PROJ/long",
+        key_id=long_key_id,
+        nonce="long-expired-1",
+        signed_at=_NOW - DEFAULT_MESSAGE_AUTH_WINDOW_SECONDS - 5.0,
+        include_public_key=False,
+    )
+    with caplog.at_level(logging.WARNING, logger="synapse.hub"):
+        assert await gate.verify_identity("PROJ/long", long_expired, _FakeWebSocket()) is False
+    assert [record.getMessage() for record in caplog.records] == [
+        f"identity pin refused name=PROJ/long pinned_key={long_key_id} "
+        f"presented_key={'k' * 64}... detail=expired"
+    ]
+    assert "not presented key" not in sent[-1]["message"]
+
+    caplog.clear()
+    trailing_space = _tofu_registration(
+        alice_key,
+        sender="PROJ/alice",
+        key_id="machine-aaa111 ",
+        nonce="space-1",
+        include_public_key=False,
+    )
+    with caplog.at_level(logging.WARNING, logger="synapse.hub"):
+        assert await gate.verify_identity("PROJ/alice", trailing_space, _FakeWebSocket()) is False
+    assert [record.getMessage() for record in caplog.records] == [
+        r"identity pin refused name=PROJ/alice pinned_key=machine-aaa111 "
+        r"presented_key=machine-aaa111\x20 detail=unknown_key"
+    ]
+    assert r"not presented key machine-aaa111\x20 (unknown_key)." in sent[-1]["message"]
+
+
+async def test_pin_mismatch_sanitizes_and_bounds_adversarial_presented_key_id(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Control characters, whitespace, line separators, and huge key ids stay safe and bounded."""
+    alice_key = Ed25519PrivateKey.generate()
+    other_key = Ed25519PrivateKey.generate()
+    pins = IdentityPinStore()
+    pins.pin("PROJ/alice", key_id="machine-aaa111", public_key=_public_key_b64(alice_key), now=_NOW)
+    gate, sent = _gate(require_identity_binding=False, pin_store=pins)
+
+    adversarial_key_id = "\x1b[31mspoof\nfake detail=valid\u2028next"
+    frame = _tofu_registration(
+        other_key, sender="PROJ/alice", key_id=adversarial_key_id, nonce="adv-1"
+    )
+    with caplog.at_level(logging.WARNING, logger="synapse.hub"):
+        assert await gate.verify_identity("PROJ/alice", frame, _FakeWebSocket()) is False
+    expected_token = r"\x1b[31mspoof\nfake\x20detail=valid\u2028next"
+    log_line = caplog.records[-1].getMessage()
+    assert log_line.split(" ") == [
+        "identity",
+        "pin",
+        "refused",
+        "name=PROJ/alice",
+        "pinned_key=machine-aaa111",
+        f"presented_key={expected_token}",
+        "detail=unknown_key",
+    ]
+    assert "\x1b" not in log_line and "\n" not in log_line and "\u2028" not in log_line
+    assert f"not presented key {expected_token} (unknown_key)." in sent[-1]["message"]
+    assert "\x1b" not in sent[-1]["message"] and "\n" not in sent[-1]["message"]
+
+    caplog.clear()
+    huge_key_id = "m-" + ("a" * 200)
+    huge_frame = _tofu_registration(
+        other_key, sender="PROJ/alice", key_id=huge_key_id, nonce="adv-2"
+    )
+    with caplog.at_level(logging.WARNING, logger="synapse.hub"):
+        assert await gate.verify_identity("PROJ/alice", huge_frame, _FakeWebSocket()) is False
+    expected_huge = "m-" + ("a" * 62) + "..."
+    assert len(expected_huge) == 67
+    assert f"presented_key={expected_huge} detail=unknown_key" in caplog.records[-1].getMessage()
+    assert f"not presented key {expected_huge} (unknown_key)." in sent[-1]["message"]
+    assert ("a" * 65) not in sent[-1]["message"]
+
+    caplog.clear()
+    expanded_key_id = "\x1b" * 20
+    expanded_frame = _tofu_registration(
+        other_key, sender="PROJ/alice", key_id=expanded_key_id, nonce="adv-3"
+    )
+    with caplog.at_level(logging.WARNING, logger="synapse.hub"):
+        assert await gate.verify_identity("PROJ/alice", expanded_frame, _FakeWebSocket()) is False
+    expected_expanded = (r"\x1b" * 16) + "..."
+    assert len(expected_expanded) == 67
+    assert (
+        f"presented_key={expected_expanded} detail=unknown_key" in caplog.records[-1].getMessage()
+    )
+    assert f"not presented key {expected_expanded} (unknown_key)." in sent[-1]["message"]

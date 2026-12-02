@@ -20,6 +20,7 @@ client against a live in-process hub; nothing is stubbed.
 from __future__ import annotations
 
 import asyncio
+import logging
 from pathlib import Path
 from typing import Any
 
@@ -395,3 +396,50 @@ async def test_a_pinned_name_stays_usable_by_default_constructed_agents(
         assert code == IDENTITY_CLOSE
         assert "identity" in reason
         opted_out_task.cancel()
+
+
+async def test_different_machine_key_refusal_names_pinned_and_presented_keys_end_to_end(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Real hub log and error frame name both the pinned key and the presented machine key."""
+    hub = SynapseHub(hub_id="syn-tofu", identity_pin_path=tmp_path / "pins.json")
+    refusals: list[dict[str, Any]] = []
+
+    async def collect(frame: dict[str, Any]) -> None:
+        refusals.append(frame)
+
+    async with running_hub(hub) as (_, uri):
+        kwargs_a = _machine(tmp_path, "machine-a")
+        kwargs_b = _machine(tmp_path, "machine-b")
+        owner = SynapseAgent(NAME, None, uri=uri, verbose=False, **kwargs_a)
+        owner_task = await _run_until_closed_or_ready(owner)
+        await _await_bound(hub, NAME)
+        pin = hub.identity_pins.pinned(NAME)
+        assert pin is not None
+        await _close(owner, owner_task)
+        await _await_unbound(hub, NAME)
+
+        with caplog.at_level(logging.WARNING, logger="synapse.hub"):
+            stranger = SynapseAgent(NAME, collect, uri=uri, verbose=False, **kwargs_b)
+            stranger_task = await _run_until_closed_or_ready(stranger)
+            code, reason = await _await_refused(stranger)
+            stranger_task.cancel()
+
+        presented_id = str(kwargs_b["identity_key_id"])
+        assert code == IDENTITY_CLOSE
+        assert reason == "identity pin mismatch"
+        assert any(
+            record.getMessage()
+            == (
+                f"identity pin refused name={NAME} pinned_key={pin.key_id} "
+                f"presented_key={presented_id} detail=unknown_key"
+            )
+            for record in caplog.records
+        )
+        error = next(frame for frame in refusals if frame.get("type") == "error")
+        assert (
+            f"is pinned to key {pin.key_id}, not presented key {presented_id} (unknown_key)."
+            in error["payload"]
+        )
+        assert "XDG_DATA_HOME" in error["payload"]
+        assert "synapse identity reclaim" in error["payload"]

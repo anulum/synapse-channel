@@ -87,8 +87,10 @@ The ACL model and its evaluation are implemented in
   `<resolved-database-path>.identity-pins.json`, including distinct databases
   in the same directory. A pinned
   name refuses a missing signature or any other key with close code `4013`
-  (`identity pin mismatch`) and names the observed key id plus the governed
-  recovery command. Redirecting `XDG_DATA_HOME` creates a second machine key
+  (`identity pin mismatch`), logs both the pinned key id and the presented key
+  id (or `none` when absent, bounded and terminal-safe), and names the pinned
+  key id, any mismatched presented key id, the `XDG_DATA_HOME` check, and the
+  governed recovery command. Redirecting `XDG_DATA_HOME` creates a second machine key
   under that new data home; the hub then refuses the pinned seat with the same
   close code `4013`. `synapse doctor` names `XDG_DATA_HOME` as the holder.
   Unsigned names keep classic semantics unless the hub runs

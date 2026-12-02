@@ -40,7 +40,7 @@ import base64
 import binascii
 import logging
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import replace
 from typing import Any
 
@@ -49,7 +49,7 @@ from synapse_channel.core.identity_binding import (
     DEFAULT_IDENTITY_REPLAY_CAPACITY,
     verify_registration,
 )
-from synapse_channel.core.identity_pins import IdentityPinStore
+from synapse_channel.core.identity_pins import IdentityPin, IdentityPinStore
 from synapse_channel.core.message_auth import (
     DEFAULT_MESSAGE_AUTH_WINDOW_SECONDS,
     EventSignatureKey,
@@ -60,7 +60,11 @@ from synapse_channel.core.message_auth import (
 )
 from synapse_channel.core.protocol import MessageType
 from synapse_channel.core.release_sidecar import is_release_sidecar, release_owner
-from synapse_channel.core.terminal_text import shell_command_arg, shell_long_option
+from synapse_channel.core.terminal_text import (
+    shell_command_arg,
+    shell_long_option,
+    terminal_text,
+)
 
 logger = logging.getLogger("synapse.hub")
 
@@ -80,6 +84,35 @@ from unpinned first-use floods and keeping per-subject replay state bounded.
 """
 
 _ED25519_RAW_PUBLIC_KEY_BYTES = 32
+_MAX_REPORTED_KEY_ID_CHARS = 64
+
+
+def _presented_key_id(signature: Mapping[str, Any]) -> str:
+    """Return the non-blank ``key_id`` from a registration ``signature``, or ``""``."""
+    raw = signature.get("key_id")
+    if not isinstance(raw, str) or not raw.strip():
+        return ""
+    return raw
+
+
+def _safe_key_id_token(raw: str) -> str:
+    """Render an untrusted key id as one bounded, whitespace-free, terminal-safe token.
+
+    Control characters and bidi/format code points are escaped by
+    :func:`~synapse_channel.core.terminal_text.terminal_text`; remaining
+    whitespace (including ASCII spaces and Unicode line separators) is escaped
+    so structured ``key=value`` hub logs cannot be split or spoofed.
+    """
+    sample = raw[: _MAX_REPORTED_KEY_ID_CHARS + 1]
+    escaped = "".join(
+        f"\\x{ord(ch):02x}"
+        if ch.isspace() and ord(ch) <= 0xFF
+        else (f"\\u{ord(ch):04x}" if ch.isspace() else ch)
+        for ch in terminal_text(sample)
+    )
+    if len(escaped) > _MAX_REPORTED_KEY_ID_CHARS:
+        return f"{escaped[:_MAX_REPORTED_KEY_ID_CHARS]}..."
+    return escaped
 
 
 def _bundle_for_connection(
@@ -310,35 +343,15 @@ class HubIdentityGate:
         assert subject is not None
         now = float(self._clock())
         pin = pin_store.pinned(subject)
-        presented_key = str(data.get("identity_public_key") or "")
-        has_signature = isinstance(data.get("signature"), dict)
         if pin is not None:
-            if not has_signature:
-                await self._refuse_pin_mismatch(
-                    pin_store, subject, websocket, detail="signature missing"
-                )
-                return False
-            replay_cache = self._pinned_replay_cache(subject, now=now)
-            try:
-                result = self._verify_self_contained(
-                    sender,
-                    data,
-                    pin.key_id,
-                    pin.public_key,
-                    replay_cache=replay_cache,
-                    now=now,
-                )
-            except ImportError:
-                await self._refuse_pin_unverifiable(subject, pin.key_id, websocket)
-                return False
-            if result is SignedEventVerificationResult.VALID:
-                self._touch_pinned_replay(subject, signed_at=float(data["signature"]["signed_at"]))
-                return True
-            await self._refuse_pin_mismatch(pin_store, subject, websocket, detail=result.value)
-            return False
-        if not has_signature or not presented_key:
+            return await self._verify_pinned(
+                pin_store, pin, subject, sender, data, websocket, now=now
+            )
+        presented_key = str(data.get("identity_public_key") or "")
+        signature = data.get("signature")
+        if not isinstance(signature, dict) or not presented_key:
             return await self._admit_unproven(sender, websocket)
-        key_id = str(data.get("signature", {}).get("key_id") or "")
+        key_id = str(signature.get("key_id") or "")
         try:
             result = self._verify_self_contained(
                 sender,
@@ -366,6 +379,49 @@ class HubIdentityGate:
         pin_store.pin(sender, key_id=key_id, public_key=presented_key, now=now)
         self._record_first_use_in_pinned_replay(subject, sender, key_id, data, now=now)
         return True
+
+    async def _verify_pinned(
+        self,
+        pin_store: IdentityPinStore,
+        pin: IdentityPin,
+        subject: str,
+        sender: str,
+        data: dict[str, Any],
+        websocket: Any,
+        *,
+        now: float,
+    ) -> bool:
+        """Verify a registration against ``subject``'s existing TOFU pin."""
+        signature = data.get("signature")
+        if not isinstance(signature, dict):
+            await self._refuse_pin_mismatch(
+                pin_store, subject, websocket, detail="signature missing"
+            )
+            return False
+        replay_cache = self._pinned_replay_cache(subject, now=now)
+        try:
+            result = self._verify_self_contained(
+                sender,
+                data,
+                pin.key_id,
+                pin.public_key,
+                replay_cache=replay_cache,
+                now=now,
+            )
+        except ImportError:
+            await self._refuse_pin_unverifiable(subject, pin.key_id, websocket)
+            return False
+        if result is SignedEventVerificationResult.VALID:
+            self._touch_pinned_replay(subject, signed_at=float(signature["signed_at"]))
+            return True
+        await self._refuse_pin_mismatch(
+            pin_store,
+            subject,
+            websocket,
+            detail=result.value,
+            presented_key_id=_presented_key_id(signature),
+        )
+        return False
 
     def _pinned_replay_cache(self, subject: str, *, now: float) -> MessageReplayCache:
         """Return the per-subject replay cache isolating pinned ``subject`` from floods."""
@@ -449,11 +505,19 @@ class HubIdentityGate:
         return verify_event_signature(data, trust_bundle=bundle, now=now, required_sender=sender)
 
     async def _refuse_pin_mismatch(
-        self, pin_store: IdentityPinStore, sender: str, websocket: Any, *, detail: str
+        self,
+        pin_store: IdentityPinStore,
+        sender: str,
+        websocket: Any,
+        *,
+        detail: str,
+        presented_key_id: str = "",
     ) -> None:
         """Refuse a claim on a pinned name with the actionable recovery path."""
         pin = pin_store.pinned(sender)
         pinned_key_id = pin.key_id if pin is not None else "unknown"
+        presented_token = _safe_key_id_token(presented_key_id) if presented_key_id else ""
+        key_mismatch = bool(presented_key_id) and presented_key_id != pinned_key_id
         store_hint = (
             f" after inspecting {pin_store.path}"
             if pin_store.path is not None
@@ -466,15 +530,27 @@ class HubIdentityGate:
             f"{shell_long_option('--reason', 'REASON')} -- {shell_command_arg(sender)}"
         )
         logger.warning(
-            "identity pin refused name=%s pinned_key=%s detail=%s", sender, pinned_key_id, detail
+            "identity pin refused name=%s pinned_key=%s presented_key=%s detail=%s",
+            sender,
+            pinned_key_id,
+            presented_token or "none",
+            detail,
         )
+        if key_mismatch:
+            key_clause = f"is pinned to key {pinned_key_id}, not presented key {presented_token}"
+            action_clause = (
+                "Check whether XDG_DATA_HOME selects another machine key, "
+                "connect from the machine holding that key"
+            )
+        else:
+            key_clause = f"is pinned to key {pinned_key_id}"
+            action_clause = "Connect from the machine holding that key"
         await self._refuse(
             websocket,
             sender,
             message=(
-                f"identity pin: name {sender!r} is pinned to key {pinned_key_id} "
-                f"({detail}). Connect from the machine holding that key, or ask an "
-                "identity-pin-reclaim ACL operator to run "
+                f"identity pin: name {sender!r} {key_clause} ({detail}). "
+                f"{action_clause}, or ask an identity-pin-reclaim ACL operator to run "
                 f"{reclaim_command}{store_hint}; the hub needs --db for the mandatory audit."
             ),
             reason="identity pin mismatch",
