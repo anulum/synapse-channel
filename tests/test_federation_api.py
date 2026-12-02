@@ -161,7 +161,7 @@ def test_type_checking_imports_are_the_runtime_lazy_exports(tmp_path: Path) -> N
     assert sorted(local for _, _, local in surface_bindings) == sorted(federation_api.__all__)
 
     for path in sorted((package_root / "federation_api").glob("*.py")):
-        if path.name == "__init__.py":
+        if path.name == "__init__.py" or not path.name.startswith("_"):
             continue
         assert _type_checking_bindings(path.read_text(encoding="utf-8")) == []
 
@@ -198,3 +198,216 @@ def test_type_checking_imports_are_the_runtime_lazy_exports(tmp_path: Path) -> N
         timeout=180,
     )
     assert probe.returncode == 0, probe.stdout + probe.stderr
+
+
+_PUBLIC_CAPABILITIES = {
+    "attachments": ["AttachmentError", "AttachmentStore", "MAX_CHUNK_BYTES", "request_attachment"],
+    "claims": [
+        "ClaimForwardError",
+        "ClaimForwardRequest",
+        "ClaimForwardResult",
+        "ClaimWireError",
+        "DEFAULT_FORWARD_TIMEOUT",
+        "encode_claim_forward_request",
+        "forward_claim",
+    ],
+    "evidence": [
+        "CONTRACT_RESOURCE_ATTRIBUTE",
+        "CORRELATION_CONTRACT",
+        "CORRELATION_KINDS",
+        "CORRELATION_SCHEMA_URL",
+        "CorrelationPoint",
+        "DEFAULT_EXPORT_TIMEOUT",
+        "DEFAULT_MAX_GRAPH_NODES",
+        "FEDERATION",
+        "FederatedCausalGraph",
+        "FederatedNode",
+        "GRAPH_KINDS",
+        "HubEventRef",
+        "LIFECYCLE",
+        "OtelProjection",
+        "OtelSpanRecord",
+        "SERVICE_NAME",
+        "SPAN_ID_HEX_LENGTH",
+        "SPAN_STATUS_ERROR",
+        "SPAN_STATUS_UNSET",
+        "SpanAttributeValue",
+        "SpanLinkRecord",
+        "TASK_CAUSAL_PARENT_FIELD",
+        "TaskStatus",
+        "build_federated_graph",
+        "correlation_points",
+        "parse_task_causal_parent",
+        "projection_to_json",
+        "push_projection",
+        "span_id_for_root",
+        "trace_id_for_task",
+    ],
+    "health": ["EntitlementAdvertError", "build_local_fleet_health", "validate_advert"],
+    "identity": [
+        "IdentityKeyError",
+        "MTLSPeerTrustBundle",
+        "MTLSTrustedPeer",
+        "PeerRegistrationSigner",
+        "certificate_sha256_pin",
+        "certificate_sha256_pin_from_der",
+        "load_peer_registration_signer",
+        "load_signing_key",
+    ],
+    "peers": [
+        "ClockSkew",
+        "EventFetcher",
+        "FederationBundle",
+        "MultiHubAuthorisation",
+        "MultiHubAuthoriser",
+        "ObservedBoardConflict",
+        "ObservedBoardProvenance",
+        "ObservedState",
+        "PING_INTERVAL",
+        "PUBLIC_VIEW_VERSION",
+        "STORE_VERSION",
+        "authorise_multihub_peer",
+        "fold_observed_state",
+        "load_store",
+        "merge_event_logs",
+        "network_fetcher",
+        "peer_from_dict",
+        "public_event_view",
+        "save_store",
+        "tag_events",
+    ],
+    "protocol": ["MessageType", "ProtocolNegotiation", "SynapseAgent"],
+    "receipts": [
+        "MerkleRoot",
+        "RowMacKey",
+        "RowMacRing",
+        "build_root",
+        "check_receipt_merkle_signature",
+        "load_or_create_row_mac_key",
+        "load_receipt_signing_key",
+        "load_receipt_verification_key",
+        "render_root_markdown",
+        "root_to_json",
+        "row_mac_key_path",
+        "sign_merkle_commitment",
+        "verify_root",
+    ],
+    "records": [
+        "DEFAULT_MAX_EVENTS",
+        "DEFAULT_MAX_PAYLOAD_BYTES",
+        "EventLogReader",
+        "assess_retention",
+        "build_export",
+        "export_to_json",
+        "iter_record_source",
+        "render_human",
+        "render_retention",
+        "retention_to_json",
+        "utc_event_time",
+    ],
+    "security": [
+        "SecurePathError",
+        "WindowsAce",
+        "assert_owner_only_file_path",
+        "current_user_key",
+        "evaluate_windows_owner_only_policy",
+    ],
+    "spend": [
+        "Connector",
+        "DEFAULT_SPEND_TIMEOUT",
+        "OwnerRevocation",
+        "SpendEpochError",
+        "SpendTransportError",
+        "SpendTransportTimeoutError",
+        "request_spend",
+        "usable_grant",
+        "verify_owner_revocation",
+    ],
+    "models": [
+        "EventKind",
+        "FederationPeer",
+        "FederationRecord",
+        "HubEvent",
+        "JournalInstance",
+        "StoredEvent",
+    ],
+}
+
+
+@pytest.mark.parametrize("capability", sorted(_PUBLIC_CAPABILITIES))
+def test_public_capability_keeps_its_exact_exports_and_object_identity(capability: str) -> None:
+    """Check the API by importing each capability as an external consumer."""
+    module = importlib.import_module(f"synapse_channel.federation_api.{capability}")
+    expected = _PUBLIC_CAPABILITIES[capability]
+    assert module.__all__ == expected
+    assert dir(module) == expected
+    module_file = module.__file__
+    assert module_file is not None
+    module_path = Path(module_file)
+    typed = _type_checking_bindings(module_path.read_text(encoding="utf-8"))
+    assert sorted(local for _, _, local in typed) == expected
+
+    namespace: dict[str, object] = {}
+    exec(f"from {module.__name__} import *", namespace)
+    assert set(namespace) - {"__builtins__"} == set(expected)
+    for name in expected:
+        assert namespace[name] is getattr(federation_api, name)
+    with pytest.raises(AttributeError, match="has no attribute 'unknown_export'"):
+        _ = module.unknown_export
+
+
+def test_shared_models_import_without_loading_the_hub_or_optional_dependencies() -> None:
+    """Check module import in a fresh process before resolving any model."""
+    code = (
+        "import sys, synapse_channel, functools\n"
+        "before = set(sys.modules)\n"
+        "from synapse_channel.federation_api import models\n"
+        "loaded = set(sys.modules) - before\n"
+        "print(sorted(name for name in loaded "
+        "if name.split('.')[0] not in sys.stdlib_module_names))\n"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        capture_output=True,
+        check=True,
+        text=True,
+        timeout=60,
+    )
+    assert ast.literal_eval(result.stdout) == [
+        "synapse_channel.federation_api",
+        "synapse_channel.federation_api._public",
+        "synapse_channel.federation_api.models",
+    ]
+
+
+def test_shared_models_preserve_static_consumer_types(tmp_path: Path) -> None:
+    """Type-check a consumer importing the model and a capability operation."""
+    consumer = tmp_path / "consumer.py"
+    consumer.write_text(
+        "from collections.abc import Iterable\n"
+        "from synapse_channel.federation_api.models import EventKind, HubEvent, StoredEvent\n"
+        "from synapse_channel.federation_api.peers import ObservedState, fold_observed_state\n"
+        "from typing import assert_type\n"
+        "def consume(event: StoredEvent) -> str:\n"
+        "    assert_type(event.kind, str)\n"
+        "    assert_type(EventKind.CHAT, str)\n"
+        "    return event.kind\n"
+        "def fold(events: Iterable[HubEvent]) -> ObservedState:\n"
+        "    return assert_type(fold_observed_state(events), ObservedState)\n",
+        encoding="utf-8",
+    )
+    completed = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "mypy",
+            "--strict",
+            "--cache-dir",
+            str(tmp_path / "mypy"),
+            str(consumer),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=90,
+    )
+    assert completed.returncode == 0, completed.stdout + completed.stderr

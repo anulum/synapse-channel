@@ -52,7 +52,7 @@ fails CI rather than reaching a release:
 | Public Python API | the exact package `__all__` export list | `tests/test_public_api.py` |
 | Wire message vocabulary | every `MessageType` name→value pair, the envelope's reserved keys, and the wire-protocol version | `tests/test_wire_surface_freeze.py` |
 | Federation primitives | the deep `core.*` symbols out-of-tree consumers import — the persisted event shape, the multihub follower and its fetcher, claim forwarding, the federation store and its peer records, the TLS pin helper — with their required fields and parameters; and the name and kind (class, callable or value) of every Core symbol in the fleet tier's inventory, including the operation record projector, read-only store reader, Fleet mirror contract, and owner-only path validation names adopted in its retirement units (141 symbols in 44 modules) | `tests/test_federation_consumer_contract.py` |
-| Federation interface | `synapse_channel.federation_api`, the one import surface for out-of-tree federation consumers: the exact sorted list of names, equal to the federation inventory including the operation record projector, read-only store reader, Fleet mirror contract, and owner-only path validation names adopted in the fleet retirement units, the public event view a follower applies before it fingerprints a peer's events with its version, its released versions and withheld-event test, the release-receipt body-signature, content-digest and log-binding verifiers, and the row-MAC key-ring types and loader (109 at its introduction, now 151), each the defining module's own object and loaded on first use, so importing the module loads nothing else | `tests/test_federation_api.py`, `tests/test_federation_consumer_contract.py` |
+| Federation interface | `synapse_channel.federation_api`, the compatibility facade for out-of-tree federation consumers: the exact sorted list of names, equal to the federation inventory including the operation record projector, read-only store reader, Fleet mirror contract, and owner-only path validation names adopted in the fleet retirement units, the public event view a follower applies before it fingerprints a peer's events with its version, its released versions and withheld-event test, the release-receipt body-signature, content-digest and log-binding verifiers, and the row-MAC key-ring types and loader (109 at its introduction, now 151), each the defining module's own object and loaded on first use, so importing the module loads nothing else | `tests/test_federation_api.py`, `tests/test_federation_consumer_contract.py` |
 | Integrator contract | the command options, Python names, wire names and schema identifiers of the six steps in the [integrator contract](integrator-contract.md), and a runnable adapter over them | `tests/test_integrator_contract.py` |
 | CLI surface | every subcommand is classified into a stability tier | `tests/test_surface_taxonomy.py` |
 | First-use and usage profiles | exact concepts, journey, dependency extras, activation/deactivation boundaries, and full-surface preservation | `tests/test_surface_taxonomy.py`, `tests/test_cli_e2e_journey.py` |
@@ -228,3 +228,32 @@ recovery and exit `3` uncertainty when the old hub cannot prove the operation.
 The wire extension remains additive. Low-level Python/JS sends, MCP receipt
 matching, `lock` teardown and non-blocking Git hooks have separate unchanged
 contracts; their successful sends do not prove this manual CLI journey.
+
+
+## Public federation capability modules
+
+Import shared event and peer records from `synapse_channel.federation_api.models`.
+Capability-specific operations and types use the modules below. The existing
+`synapse_channel.federation_api` facade retains all of its exports and their object
+identity. Both import paths resolve to the original Core objects on first access.
+
+| Module under `synapse_channel.federation_api` | Surface |
+| --- | --- |
+| `models` | Event kinds, peer and federation records, journal identity and stored events |
+| `attachments` | Peer object fetch, bounds and storage |
+| `claims` | Claim forwarding, requests and results |
+| `evidence` | Causal graphs and OpenTelemetry evidence |
+| `health` | Fleet health and entitlement advertisement validation |
+| `identity` | Peer registration, identity keys and TLS pins |
+| `peers` | Federation transport, public event views and observed journals |
+| `protocol` | Client and wire negotiation types |
+| `receipts` | Journal authentication, Merkle roots and signed receipts |
+| `records` | Read-only event records and retention |
+| `security` | Owner-only input validation |
+| `spend` | Spend requests, grants and revocation |
+
+The [capability manifest](_generated/capability_manifest.json) lists the exact
+names for each module. Importing the shared models module leaves the owning
+modules unloaded until a model is requested. Existing Fleet pins continue to
+resolve the facade. A Fleet consumer can migrate after it admits a Core release
+that exposes the new capability modules.

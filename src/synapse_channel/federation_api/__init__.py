@@ -4,11 +4,12 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SYNAPSE_CHANNEL — the one stable import surface for out-of-tree federation consumers
-"""Import the Core names an out-of-tree federation consumer may rely on, from one place.
+# SYNAPSE_CHANNEL — stable federation compatibility facade
+"""Stable federation facade for out-of-tree consumers.
 
 A consumer that follows peer hubs, forwards claims, shares spend, transfers attachments
-or exports evidence imports from this package, not from Core's internal modules. Every
+or exports evidence can import from this facade or from a public capability module.
+The six shared models are available from ``federation_api.models``. Every
 name here is the defining module's own object (``federation_api.X is <defining
 module>.X``), so ``isinstance``, ``except`` and equality keep their meaning; Core may
 move a name between internal modules without changing this surface.

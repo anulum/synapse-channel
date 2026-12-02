@@ -98,16 +98,33 @@ def _load_pyproject(root: Path, config: dict[str, Any]) -> dict[str, Any]:
         return tomllib.load(handle)
 
 
-def _count_all_exports(init_path: Path) -> int:
-    """Count the names in the package ``__all__`` list."""
+def _export_nodes(init_path: Path) -> list[ast.expr]:
+    """Read the literal ``__all__`` declaration from a source module."""
     tree = ast.parse(init_path.read_text(encoding="utf-8"))
     for node in tree.body:
         if not isinstance(node, ast.Assign):
             continue
         names = [target for target in node.targets if isinstance(target, ast.Name)]
         if any(name.id == "__all__" for name in names) and isinstance(node.value, ast.List):
-            return len(node.value.elts)
-    return 0
+            return node.value.elts
+    return []
+
+
+def _count_all_exports(init_path: Path) -> int:
+    """Count the names in the package ``__all__`` list."""
+    return len(_export_nodes(init_path))
+
+
+def _federation_exports(package_root: Path) -> dict[str, list[str]]:
+    """List the public federation capability modules and their exports."""
+    return {
+        f"synapse_channel.federation_api.{path.stem}": [
+            node.value
+            for node in _export_nodes(path)
+            if isinstance(node, ast.Constant) and isinstance(node.value, str)
+        ]
+        for path in sorted((package_root / "federation_api").glob("[a-z]*.py"))
+    }
 
 
 def _git_tracked_py_files(root: Path) -> list[Path]:
@@ -313,12 +330,13 @@ def inject(text: str, block: str, start: str, end: str) -> str:
     return text[:start_idx] + block + text[end_idx + len(end) :]
 
 
-def _render_json(config: dict[str, Any], metrics: dict[str, Any]) -> str:
+def _render_json(root: Path, config: dict[str, Any], metrics: dict[str, Any]) -> str:
     """Serialise the versioned inventory identically for generation and checking."""
     payload = {
         "schema_version": config["schema_version"],
         "project": config["project_label"],
         "metrics": {key: metrics[key] for key in METRIC_ORDER},
+        "federation_api_modules": _federation_exports(root / config["paths"]["package_root"]),
     }
     return json.dumps(payload, indent=2, sort_keys=True) + "\n"
 
@@ -327,7 +345,7 @@ def write_json(root: Path, config: dict[str, Any], metrics: dict[str, Any]) -> P
     """Write the machine-readable manifest and return its path."""
     out = root / str(config["paths"]["json_output"])
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(_render_json(config, metrics), encoding="utf-8")
+    out.write_text(_render_json(root, config, metrics), encoding="utf-8")
     return out
 
 
@@ -363,7 +381,7 @@ def check(root: Path, config: dict[str, Any]) -> bool:
         manifest = (root / str(config["paths"]["json_output"])).read_text(encoding="utf-8")
     except (OSError, UnicodeError):
         return False
-    return manifest == _render_json(config, metrics)
+    return manifest == _render_json(root, config, metrics)
 
 
 def main(argv: list[str] | None = None, root: Path = REPO_ROOT) -> int:

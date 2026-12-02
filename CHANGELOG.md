@@ -65,6 +65,11 @@ execution evidence when carrying a release claim forward.
 
 ### Added
 
+- **Public federation capability modules for Fleet consumers.** Core adds a
+  shared models module and 11 capability modules. The federation facade keeps
+  every existing export and its object identity. The capability manifest lists
+  the 119 available capability exports.
+
 - **`synapse mcp --native-client claude` gives each Claude Code session its own hub name.** Claude Code
   supplies `CLAUDE_CODE_SESSION_ID` to the MCP child, and Synapse appends that canonical UUID to the explicit
   `--name` and `--role` prefixes, as it already does for Grok's `GROK_SESSION_ID`. Two Claude Code sessions on

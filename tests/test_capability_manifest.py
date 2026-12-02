@@ -438,3 +438,16 @@ def test_the_script_entry_point_checks_the_checkout() -> None:
 
     assert result.returncode == 0, result.stderr
     assert result.stdout == "capability snapshot is up to date\n"
+
+
+def test_snapshot_lists_the_public_federation_capability_exports() -> None:
+    """Check the generated inventory against the runtime modules it names."""
+    from importlib import import_module
+
+    config = cap.load_config()
+    payload = json.loads((cap.REPO_ROOT / config["paths"]["json_output"]).read_text())
+    packages = payload["federation_api_modules"]
+    assert len(packages) == 12
+    assert sum(map(len, packages.values())) == 119
+    for name, exports in packages.items():
+        assert import_module(name).__all__ == exports
