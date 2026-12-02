@@ -21,12 +21,15 @@ import time
 from collections.abc import Iterator
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
-from typing import Final
-from uuid import UUID
 
 from synapse_channel.advisory_lock import locked
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.durable_dir import sync_directory
+from synapse_channel.native_session_identity import NATIVE_CLIENTS as NATIVE_CLIENTS
+from synapse_channel.native_session_identity import (
+    NATIVE_SESSION_PRODUCERS as _NATIVE_PRODUCERS,
+)
+from synapse_channel.native_session_identity import native_session_name, native_session_uuid
 
 
 class NativeSessionError(SynapseError, ValueError):
@@ -35,20 +38,10 @@ class NativeSessionError(SynapseError, ValueError):
     code = "mcp_native_session"
 
 
-_PREFIX = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,79}/[A-Za-z0-9][A-Za-z0-9_.-]{0,79}")
 _LOCK_PURPOSE = "native MCP session lock directory"
 _ABANDONED_LOCK_AGE_SECONDS = 24 * 60 * 60
 _ABANDONED_LOCK_SWEEP_LIMIT = 64
 _LOCK_NAME = re.compile(r"^[0-9a-f]{64}\.lock$")
-
-_NATIVE_PRODUCERS: Final[dict[str, tuple[str, str]]] = {
-    "grok": ("Grok", "GROK_SESSION_ID"),
-    "claude": ("Claude Code", "CLAUDE_CODE_SESSION_ID"),
-}
-"""Each supported native client, its display name and the variable that carries its session UUID."""
-
-NATIVE_CLIENTS: Final[tuple[str, ...]] = tuple(_NATIVE_PRODUCERS)
-"""The ``synapse mcp --native-client`` choices."""
 
 
 def _native_uuid(vendor: str) -> str:
@@ -58,27 +51,13 @@ def _native_uuid(vendor: str) -> str:
     can never supply another vendor's identity.
     """
     producer = _NATIVE_PRODUCERS.get(vendor)
-    if producer is None:
-        raise NativeSessionError("synapse mcp: unsupported native client")
-    client, variable = producer
-    refusal = f"synapse mcp: {client} must supply a canonical {variable}"
-    raw = os.environ.get(variable, "")
-    try:
-        identifier = UUID(raw)
-    except ValueError as exc:
-        raise NativeSessionError(refusal) from exc
-    if str(identifier) != raw or identifier.int == 0:
-        raise NativeSessionError(refusal)
-    return raw
+    raw = os.environ.get(producer[1], "") if producer is not None else ""
+    return native_session_uuid(vendor, raw, error_type=NativeSessionError)
 
 
 def _session_name(prefix: str, identifier: str) -> str:
     """Append the complete UUID to a bounded explicit project/client prefix."""
-    if _PREFIX.fullmatch(prefix) is None:
-        raise NativeSessionError(
-            "synapse mcp: native client requires a bounded project/client prefix"
-        )
-    return f"{prefix}-{identifier}"
+    return native_session_name(prefix, identifier, error_type=NativeSessionError)
 
 
 def _lock_path(directory: Path, identity: str) -> Path:
