@@ -75,6 +75,12 @@ execution evidence when carrying a release claim forward.
   - A revoked or ungranted peer now receives `peer_not_authorised` or `namespace_not_granted` instead of a replayed `duplicate`, `forward_id_conflict`, or `unknown_request`, and pre-auth refusals are not recorded in the forward ledger.
   - For `delivery_status` and `delivery_cancel`, an operation key whose target namespace is not granted to a connection-authorised peer now returns `unknown_request` with the same detail as a missing key, closing the cross-namespace existence oracle on deterministic operation keys.
 
+### Security
+
+- **Standing multi-hub watch isolates malformed wire frames and events per poll without crashing or false-quarantining (`core/multihub_transport.py`, `core/multihub_wire.py`, `core/multihub_follower.py`, `docs/multi-hub-sync.md`).**
+  - A non-UTF-8 binary wire frame now maps to `MultiHubFetchError`, and `decode_stored_event` refuses empty `kind`, lone UTF-16 surrogates in `kind` or payload keys/strings, and non-finite floats as `MultiHubWireError`; `MultiHubFollower.poll` maps `validate_content_bound_batch` `ValueError` rejections to `MultiHubIntegrityError`.
+  - Each malformed poll fails closed with the peer's cursor unadvanced and the last successful observation preserved, while `MultiHubWatch` keeps polling and quarantines a peer only when equivocation is proven.
+
 ### Changed
 
 - **The public multi-hub view is now `public-v3`: `delivery_receipt_immediate` also serves `dead_lettered`**, so a

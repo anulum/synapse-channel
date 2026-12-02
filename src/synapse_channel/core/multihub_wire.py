@@ -180,12 +180,15 @@ def decode_stored_event(raw: object) -> StoredEvent:
         or ``seq`` is negative.
     """
     body = _require_mapping(raw, "event")
-    return StoredEvent(
-        seq=_require_int(body.get(SEQ_FIELD), SEQ_FIELD),
-        ts=_require_float(body.get(TS_FIELD), TS_FIELD),
-        kind=_require_str(body.get(KIND_FIELD), KIND_FIELD),
-        payload=dict(_require_mapping(body.get(PAYLOAD_FIELD), PAYLOAD_FIELD)),
-    )
+    seq = _require_int(body.get(SEQ_FIELD), SEQ_FIELD)
+    ts = _require_float(body.get(TS_FIELD), TS_FIELD)
+    kind = _require_utf8_str(body.get(KIND_FIELD), KIND_FIELD)
+    if not kind:
+        msg = f"{KIND_FIELD} must be non-empty"
+        raise MultiHubWireError(msg)
+    payload = dict(_require_mapping(body.get(PAYLOAD_FIELD), PAYLOAD_FIELD))
+    _validate_payload_value(payload, PAYLOAD_FIELD)
+    return StoredEvent(seq=seq, ts=ts, kind=kind, payload=payload)
 
 
 def encode_log_request(request: LogRequest) -> dict[str, Any]:
@@ -407,6 +410,37 @@ def _require_str(value: object, name: str) -> str:
         msg = f"{name} must be a string"
         raise MultiHubWireError(msg)
     return value
+
+
+def _require_utf8_str(value: object, name: str) -> str:
+    """Return ``value`` as a valid UTF-8 string without lone surrogates."""
+    text = _require_str(value, name)
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError as exc:
+        msg = f"{name} must be valid UTF-8"
+        raise MultiHubWireError(msg) from exc
+    return text
+
+
+def _validate_payload_value(value: object, name: str) -> None:
+    """Validate that nested payload strings are UTF-8 and floats are finite."""
+    if isinstance(value, str):
+        _require_utf8_str(value, name)
+        return
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            msg = f"{name} floats must be finite"
+            raise MultiHubWireError(msg)
+        return
+    if isinstance(value, list):
+        for item in value:
+            _validate_payload_value(item, name)
+        return
+    if isinstance(value, Mapping):
+        for key, item in value.items():
+            _require_utf8_str(key, name)
+            _validate_payload_value(item, name)
 
 
 def _non_negative(value: int, name: str) -> int:

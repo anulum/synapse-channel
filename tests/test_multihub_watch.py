@@ -587,3 +587,29 @@ class TestWatchPinnedTransport:
 
         assert callable(captured["wss://b:443"]["connector"])
         assert "connector" not in captured["ws://c:8876"]
+
+
+@pytest.mark.parametrize(
+    "bad_event",
+    [
+        StoredEvent(seq=1, ts=1.0, kind="", payload={}),
+        StoredEvent(seq=1, ts=1.0, kind="claim", payload={"task_id": "\ud800"}),
+        StoredEvent(seq=1, ts=1.0, kind="claim", payload={"task_id": float("nan")}),
+    ],
+)
+async def test_malformed_peer_event_isolates_faulty_peer_without_killing_watch(
+    bad_event: StoredEvent,
+) -> None:
+    """One peer yielding un-fingerprintable events fails closed without breaking other peers."""
+    watch = _watch(
+        {
+            "hub-bad": _ScriptedPeer([[bad_event]]),
+            "hub-good": _ScriptedPeer([[_claim(1, "OWNED/alice")]]),
+        }
+    )
+
+    outcomes = await watch.poll_once()
+
+    assert outcomes["hub-bad"] is not None
+    assert outcomes["hub-good"] is None
+    assert watch.observed_asserting_hubs("OWNED") == ("hub-good",)

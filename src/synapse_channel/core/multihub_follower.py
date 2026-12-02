@@ -43,6 +43,7 @@ from synapse_channel.core.multihub_equivocation import (
     JOURNAL_INSTANCE_CHANGED,
     FederationQuarantine,
     MultiHubEquivocationError,
+    MultiHubIntegrityError,
     MultiHubJournalInstanceChangedError,
     MultiHubPeerQuarantinedError,
     journal_instance_fingerprint,
@@ -180,6 +181,9 @@ class MultiHubFollower:
                     # result or allow another automatic poll in this process.
                     raise exc from evidence_error
                 raise
+            except ValueError as exc:
+                msg = f"peer {peer_id!r} sent an invalid event: {exc}"
+                raise MultiHubIntegrityError(msg) from exc
 
             observed = fold_observed_state(merge_event_logs(candidate.values()))
             cursors = hub_cursors(candidate.values())

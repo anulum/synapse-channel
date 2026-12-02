@@ -336,3 +336,40 @@ def test_decode_log_snapshot_rejects_falsy_non_null_journal_instance(
         decode_log_snapshot(
             {EVENTS_FIELD: [], NEXT_CURSOR_FIELD: 0, JOURNAL_INSTANCE_FIELD: raw_instance}
         )
+
+
+@pytest.mark.parametrize(
+    ("raw_event", "match"),
+    [
+        ({"seq": 1, "ts": 1.0, "kind": "", "payload": {}}, "non-empty"),
+        ({"seq": 1, "ts": 1.0, "kind": "claim\ud800", "payload": {}}, "UTF-8"),
+        ({"seq": 1, "ts": 1.0, "kind": "claim", "payload": {"task_id": "\ud800"}}, "UTF-8"),
+        ({"seq": 1, "ts": 1.0, "kind": "claim", "payload": {"\ud800": "v"}}, "UTF-8"),
+        ({"seq": 1, "ts": 1.0, "kind": "claim", "payload": {"items": ["\ud800"]}}, "UTF-8"),
+        ({"seq": 1, "ts": 1.0, "kind": "claim", "payload": {"score": float("nan")}}, "finite"),
+        ({"seq": 1, "ts": 1.0, "kind": "claim", "payload": {"score": float("inf")}}, "finite"),
+    ],
+)
+def test_decode_stored_event_rejects_empty_kind_surrogates_and_non_finite_payload(
+    raw_event: dict[str, object], match: str
+) -> None:
+    """Wire event decoding rejects malformed kinds, UTF-16 surrogates, and non-finite floats."""
+    with pytest.raises(MultiHubWireError, match=match):
+        decode_stored_event(raw_event)
+
+
+def test_parse_frame_rejects_non_utf8_bytes_as_fetch_error() -> None:
+    """Non-UTF-8 binary frames raise MultiHubFetchError instead of raw UnicodeDecodeError."""
+    from synapse_channel.core.multihub_transport import MultiHubFetchError, _parse_frame
+
+    with pytest.raises(MultiHubFetchError, match="UTF-8"):
+        _parse_frame(b"\xff\xfe")
+    decoded = decode_stored_event(
+        {
+            "seq": 1,
+            "ts": 1.0,
+            "kind": "claim",
+            "payload": {"score": 1.5, "tags": ["ok", 2], "meta": None},
+        }
+    )
+    assert decoded.payload == {"score": 1.5, "tags": ["ok", 2], "meta": None}

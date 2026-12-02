@@ -45,7 +45,10 @@ after its lease has passed keeps asserting until it does; a silent or unreachabl
 resolved by the operator re-establishing ownership. Naming a peer is the operator confirmation for the always-on
 outbound connection — nothing is auto-discovered — and a failed poll keeps the last
 successful observation, so an outage never lets a contested namespace silently resume
-granting. When the hub has a durable journal, entering or changing a contested
+granting. A non-UTF-8 wire frame, or an event carrying an empty `kind`, lone UTF-16
+surrogates, or non-finite numbers, fails only that poll closed — leaving the peer's
+cursor unadvanced and the last successful observation intact — while the standing watch
+keeps polling and does not quarantine the peer unless equivocation is proven. When the hub has a durable journal, entering or changing a contested
 namespace appends `multihub_partition` at FULL durability; a successful,
 non-empty history refresh from every persisted contestant that proves the namespace
 uncontested appends `multihub_heal`. An empty or failed refresh is not healing evidence. An
@@ -237,7 +240,10 @@ namespace ownership are authorised again.
   peer over that same pull, folds the observed claims with the gate's namespace
   derivation, and holds the per-namespace asserting-hub view partition detection
   consumes. Opt-in via `--multihub-watch`; fail-closed for authority (a failed poll
-  keeps the last successful observation).
+  keeps the last successful observation; a non-UTF-8 frame or an event with an empty
+  `kind`, lone surrogates, or non-finite numbers fails only that poll closed with the
+  cursor unadvanced while the watch keeps polling and without quarantining the peer
+  unless equivocation is proven).
 - `observed_peers.py` — the operator-surface adapter for the same read-only pull:
   `synapse who`, `synapse status`, `synapse state`, and `synapse dashboard` accept
   repeatable `--observed-peer HUB=URI` flags, fold each peer locally, and render

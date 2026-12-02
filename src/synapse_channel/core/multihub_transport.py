@@ -428,7 +428,14 @@ def _parse_frame(raw: str | bytes) -> dict[str, Any]:
     nested reply raises :class:`json.JSONDecodeError` and fails the poll closed
     (cursor unadvanced) instead of recursing.
     """
-    text = raw.decode("utf-8") if isinstance(raw, bytes) else raw
+    if isinstance(raw, bytes):
+        try:
+            text = raw.decode("utf-8")
+        except UnicodeDecodeError as exc:
+            msg = "peer hub sent a non-UTF-8 frame"
+            raise MultiHubFetchError(msg) from exc
+    else:
+        text = raw
     decoded = loads_bounded(text)
     if not isinstance(decoded, dict):
         msg = "peer hub sent a frame that is not a JSON object"
