@@ -21,7 +21,7 @@ SYNAPSE CHANNEL — Repository-Überblick (deutsche Übersetzung; das englische 
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/anulum/synapse-channel/main/docs/assets/header.png" width="1280" alt="SYNAPSE CHANNEL — local-first multi-agent coordination bus">
+  <img src="https://raw.githubusercontent.com/anulum/synapse-channel/main/docs/assets/synapse_channel_header.png" width="1280" alt="SYNAPSE CHANNEL — local-first multi-agent coordination bus">
 </p>
 
 > This repository is a public mirror of ANULUM's canonical source; development history predating publication is held privately.

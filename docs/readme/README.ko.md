@@ -21,7 +21,7 @@ SYNAPSE CHANNEL — 저장소 개요 (한국어 번역본이며, 영어 원문�
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/anulum/synapse-channel/main/docs/assets/header.png" width="1280" alt="SYNAPSE CHANNEL — local-first multi-agent coordination bus">
+  <img src="https://raw.githubusercontent.com/anulum/synapse-channel/main/docs/assets/synapse_channel_header.png" width="1280" alt="SYNAPSE CHANNEL — local-first multi-agent coordination bus">
 </p>
 
 > This repository is a public mirror of ANULUM's canonical source; development history predating publication is held privately.
