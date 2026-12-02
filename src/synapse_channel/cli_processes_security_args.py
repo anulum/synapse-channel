@@ -496,11 +496,11 @@ def add_hub_security_arguments(hub: argparse.ArgumentParser) -> None:
     hub.add_argument(
         "--private-directed-messages",
         action="store_true",
-        help="Route a directed message only to its recipients (and their -rx waiter "
-        "sidecars) plus any identity granted the 'observe' ACL verb, instead of "
-        "broadcasting it to every socket. Off by default. The relay log and journal still "
-        "retain every message, so a feeds-backed dashboard and the federation follower keep "
-        "full visibility.",
+        help="Narrow live fan-out of a directed message to its recipients, their waiter "
+        "sidecars, and any identity granted the observe verb. This flag does that "
+        "narrowing only. It does not isolate tenants on one hub; separate hubs are "
+        "required for tenant isolation (docs/invariant-conformance.md). The relay "
+        "log and the journal still retain every message.",
     )
     hub.add_argument(
         "--bridge-exposed",

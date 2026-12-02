@@ -97,9 +97,14 @@ def encode_lite(message: dict[str, Any]) -> dict[str, Any]:
     channel = str(message.get("channel") or "").strip()
     if channel:
         lite["c"] = channel
-    extensions = {key: value for key, value in message.items() if key not in LITE_KEYS}
+    extensions = {
+        key: value
+        for key, value in message.items()
+        if key not in LITE_KEYS and key != "confidentiality"
+    }
     if extensions:
         lite[_LITE_EXTENSIONS_KEY] = extensions
+    _copy_confidentiality(lite, message)
     return lite
 
 
@@ -158,4 +163,19 @@ def decode_lite(lite: dict[str, Any]) -> dict[str, Any]:
     channel = str(lite.get("c") or "").strip()
     if channel:
         message["channel"] = channel
+    _restore_confidentiality(message, lite)
     return message
+
+
+def _copy_confidentiality(lite: dict[str, Any], message: dict[str, Any]) -> None:
+    """Keep a confidentiality marker on the compact envelope when one was set."""
+    stamped = message.get("confidentiality")
+    if isinstance(stamped, str) and stamped:
+        lite["cf"] = stamped
+
+
+def _restore_confidentiality(message: dict[str, Any], lite: dict[str, Any]) -> None:
+    """Restore a confidentiality marker when the compact envelope carries one."""
+    restored = lite.get("cf")
+    if isinstance(restored, str) and restored:
+        message["confidentiality"] = restored

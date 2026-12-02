@@ -1975,7 +1975,7 @@ an installed protected runtime or revocation fencing.
 | Classes | 1734 |
 | Wire message types | 137 |
 | CLI subcommands | 353 |
-| Test functions | 16692 |
+| Test functions | 16697 |
 | Benchmark harnesses | 17 |
 | Documentation pages | 103 |
 | GitHub Actions workflows | 29 |

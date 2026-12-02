@@ -23,8 +23,13 @@ import asyncio
 from pathlib import Path
 from typing import Any
 
+from synapse_channel.core.dead_letters import is_directed_target
 from synapse_channel.core.relay import append_jsonl, trim_jsonl_tail
 from synapse_channel.core.relay_codec import encode_lite
+
+_PUBLIC = "public"
+_DIRECTED_PRIVATE = "directed_private"
+_CHANNEL_PRIVATE = "channel_private"
 
 
 class RelayMirror:
@@ -67,7 +72,7 @@ class RelayMirror:
         """
         if self._log_path is None:
             return
-        append_jsonl(self._log_path, encode_lite(data))
+        append_jsonl(self._log_path, encode_lite(_with_confidentiality(data)))
         self._appends += 1
         if self._appends >= self._max_lines:
             trim_jsonl_tail(self._log_path, self._max_lines)
@@ -89,3 +94,35 @@ class RelayMirror:
             except asyncio.CancelledError:
                 await operation
                 raise
+
+
+def confidentiality_of(message: dict[str, Any]) -> str:
+    """Return how a mirrored envelope may be shared.
+
+    A named channel is private to its members. A target that names one
+    recipient is private to that recipient. Every other envelope, including a
+    broadcast and an audience glob, is public.
+
+    Parameters
+    ----------
+    message : dict
+        The envelope about to be written to the lite relay log.
+
+    Returns
+    -------
+    str
+        ``channel_private``, ``directed_private``, or ``public``.
+    """
+    channel = str(message.get("channel") or "").strip()
+    if channel:
+        return _CHANNEL_PRIVATE
+    if is_directed_target(str(message.get("target") or "")):
+        return _DIRECTED_PRIVATE
+    return _PUBLIC
+
+
+def _with_confidentiality(data: dict[str, Any]) -> dict[str, Any]:
+    """Return a copy of ``data`` stamped for the relay log."""
+    marked = dict(data)
+    marked["confidentiality"] = confidentiality_of(data)
+    return marked

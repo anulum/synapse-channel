@@ -2083,6 +2083,8 @@ without provisioned identity: pass `--identity-trust FILE` with
 `--require-identity-binding` after enrolling each seat
 (`synapse identity machine-key --sender NAME --trust FILE`), or accept the risk
 with `--insecure-unbound-identity`, which `--paranoid` and `--secure` refuse.
+`--private-directed-messages` narrows live fan-out only. It does not isolate
+tenants on one hub; separate hubs are required for tenant isolation.
 The durable-ingress quota is on by default. Each quota principal may have at
 most 100 chats and 1 MiB of serialized chat frames accepted per 60-second
 window; a zero `--durable-ingress-events` or `--durable-ingress-bytes` keeps the

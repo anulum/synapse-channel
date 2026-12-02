@@ -260,6 +260,36 @@ def test_key_time_and_sender_policy_are_checked_before_crypto() -> None:
     assert wrong_sender.verdict is AefVerdictCode.SENDER_SCOPE_MISMATCH
 
 
+def test_not_before_and_not_after_watermark_a_key_beside_revocation() -> None:
+    """The time window ends a key; revocation still refuses a receipt inside it."""
+    receipt = _receipt("v01-valid-lease-grant")
+    issued_at = receipt["issued_at"]
+    assert isinstance(issued_at, int)
+    now = issued_at + 1_000
+
+    at_start = verify_aef_receipt(
+        receipt, trust_store=_trust_store(not_before=issued_at, not_after=issued_at), now_ms=now
+    )
+    before_start = verify_aef_receipt(
+        receipt,
+        trust_store=_trust_store(not_before=issued_at + 1, not_after=issued_at + 1),
+        now_ms=now,
+    )
+    after_end = verify_aef_receipt(
+        receipt, trust_store=_trust_store(not_after=issued_at - 1), now_ms=now
+    )
+    revoked_inside = verify_aef_receipt(
+        receipt,
+        trust_store=_trust_store(revoked=True, not_before=issued_at, not_after=issued_at),
+        now_ms=now,
+    )
+
+    assert at_start.verdict is AefVerdictCode.VALID
+    assert before_start.verdict is AefVerdictCode.KEY_WINDOW_INVALID
+    assert after_end.verdict is AefVerdictCode.KEY_WINDOW_INVALID
+    assert revoked_inside.verdict is AefVerdictCode.REVOKED_KEY
+
+
 def test_not_after_keeps_a_receipt_the_revoked_flag_refuses() -> None:
     """``not_after`` is an inclusive end; boolean revocation refuses that receipt."""
     receipt = _receipt("v01-valid-lease-grant")

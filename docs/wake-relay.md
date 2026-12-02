@@ -14,6 +14,23 @@ A message waits in the recipient's mailbox on the hub. A **wake** tells the
 recipient's session that something is there. It carries no message text and
 no authority: the session reads its inbox from the hub.
 
+## Lite relay log
+
+The hub may also mirror a message into a compact relay log. Each new line
+carries `confidentiality`:
+
+| Value | Meaning |
+|---|---|
+| `public` | A broadcast or an audience glob. |
+| `directed_private` | One named recipient. |
+| `channel_private` | A named channel, which is private to its members. |
+
+A reader of that log must honour `confidentiality`. It must not promote a
+`directed_private` or `channel_private` entry into shared or public
+visibility. A line written before this field existed has no marker; leaving
+the field absent is compatible, and absence is not permission to treat the
+line as public.
+
 Relay JSON includes a [scoped execution outcome](execution-outcomes.md) under
 `execution_outcome`. Its operation ID binds the marks directory, exact seat and
 wake sequence. A cached successful wake is historical transport evidence;

@@ -65,6 +65,14 @@ execution evidence when carrying a release claim forward.
 
 ### Added
 
+- **Relay confidentiality marker.** A mirrored relay line names
+  `confidentiality` as `public`, `directed_private`, or `channel_private`.
+  A reader must not promote a non-public line into shared visibility. An
+  older line without the field still decodes. `--private-directed-messages`
+  narrows live fan-out only and does not isolate tenants; separate hubs are
+  required for that. A signing key's `not_before` and `not_after` are a
+  pre-compromise time watermark beside boolean revocation.
+
 - **Native `PreToolUse` live-claim guard for Antigravity CLI (`synapse adapters agy-claim-hook`, `agy_claim_guard.py`, `cli_agy_claim_hook.py`).**
   Guards `write_file` (`toolCall.args.Path`), `edit_file` (`toolCall.args.Path`, permitting a `.synapse-symbol`
   claim for its physical source file), and `run_command` (`toolCall.args.CommandLine`, requiring a
