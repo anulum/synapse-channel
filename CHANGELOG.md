@@ -65,6 +65,12 @@ execution evidence when carrying a release claim forward.
 
 ### Added
 
+- **Workflow pin check (`tools/check_workflow_pins.py`).** A directory of
+  workflow files must pin every remote action and reusable workflow to a
+  40-character commit, and every container and service image to a sha256
+  digest. A checkout step must not persist credentials unless that job is
+  named with a reason. A local `./` reference stays accepted.
+
 - **Relay confidentiality marker.** A mirrored relay line names
   `confidentiality` as `public`, `directed_private`, or `channel_private`.
   A reader must not promote a non-public line into shared visibility. An

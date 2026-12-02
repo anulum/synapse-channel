@@ -362,7 +362,10 @@ declared dev, docs, and benchmark extras:
 The second check is offline. It verifies that local preflight still covers the
 expected tool gates, GitHub Actions are pinned to full commit SHAs, Dependabot
 covers actions/Python/Docker, and the PyPI publish/download metadata surfaces
-remain wired.
+remain wired. `tools/check_workflow_pins.py` reads a workflow directory and
+refuses a remote action or reusable workflow that is not pinned to a commit,
+a container or service image that is not pinned to a digest, and a checkout
+that persists credentials unless that job is named with a reason.
 
 This installs the `synapse` command. To run the hub as an always-on local service
 or a container, see the [deployment guide](docs/deployment.md) (a `systemd` user
@@ -1975,7 +1978,7 @@ an installed protected runtime or revocation fencing.
 | Classes | 1734 |
 | Wire message types | 137 |
 | CLI subcommands | 353 |
-| Test functions | 16697 |
+| Test functions | 16710 |
 | Benchmark harnesses | 17 |
 | Documentation pages | 103 |
 | GitHub Actions workflows | 29 |
