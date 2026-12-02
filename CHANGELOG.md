@@ -95,6 +95,12 @@ execution evidence when carrying a release claim forward.
   - For namespace-qualified senders (`PROJECT/seat`), ordinary signed frames without a `project` field remain accepted when `key.projects` is empty or contains the sender's namespace, frames naming the sender's own namespace remain accepted on sender-only keys, and frames naming a foreign `project` or signed with a key whose `projects` excludes the sender's namespace are refused with `project_scope_mismatch`.
   - For bare senders without a namespace prefix, `verify_event_signature` fails closed with `project_scope_mismatch` whenever `key.projects` is non-empty and `frame["project"]` is omitted or not allowed, or when a sender-only key carries a non-empty `frame["project"]`.
 
+### Fixed
+
+- **A2A bridge releases the correlation lock before publishing task updates and webhook deliveries (`a2a_correlation.py`, `a2a_runtime.py`, `a2a_server.py`, `docs/a2a-deployment-threat-model.md`).**
+  - `A2AFrameCorrelator.handle_frame`, `A2ABridge._fail_stale_open_tasks`, and `A2ABridge.cancel_task` now persist the state transition with `publish=False` inside the correlation lock and invoke task publication and outbound webhook delivery after releasing the lock, preventing a slow or retrying webhook receiver from stalling concurrent A2A transitions.
+  - `A2AFrameCorrelator.forward` now guards its pending fallback queue update under the correlation lock before releasing it prior to forwarding over the hub.
+
 ### Changed
 
 - **The public multi-hub view is now `public-v3`: `delivery_receipt_immediate` also serves `dead_lettered`**, so a

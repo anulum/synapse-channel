@@ -19,7 +19,7 @@ from contextlib import AbstractContextManager
 from typing import Any
 
 from synapse_channel.a2a import JsonMap
-from synapse_channel.a2a_execution import WriteStatus
+from synapse_channel.a2a_execution import PublishTask, WriteStatus
 from synapse_channel.a2a_outcome import (
     OPERATION_KEY,
     bind_reply,
@@ -91,11 +91,13 @@ class A2AFrameCorrelator:
         store: A2ATaskStore,
         run: Any,
         write_status: WriteStatus,
+        publish: PublishTask | None = None,
     ) -> None:
         self.agent = agent
         self._store = store
         self._run = run
         self._write_status = write_status
+        self._publish = publish
         self._pending: dict[str, list[str]] = {}
         self._target_locks = _TargetLocks()
         self._lock = threading.RLock()
@@ -116,9 +118,10 @@ class A2AFrameCorrelator:
     ) -> None:
         """Forward one task-bound message and maintain fallback correlation."""
         with self._target_locks.for_target(target):
-            pending = self._pending.setdefault(target, [])
-            if task_id not in pending:
-                pending.append(task_id)
+            with self._lock:
+                pending = self._pending.setdefault(target, [])
+                if task_id not in pending:
+                    pending.append(task_id)
             text = render_message_text(message)
             if text:
                 self._run(
@@ -213,4 +216,11 @@ class A2AFrameCorrelator:
                 }
             )
             self.remove_pending(task_id)
-            self._write_status(task, state="TASK_STATE_COMPLETED", message=reply_part)
+            stored = self._write_status(
+                task,
+                state="TASK_STATE_COMPLETED",
+                message=reply_part,
+                publish=self._publish is None,
+            )
+        if self._publish is not None:
+            self._publish(stored)

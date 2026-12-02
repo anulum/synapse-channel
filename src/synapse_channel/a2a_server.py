@@ -550,8 +550,12 @@ class A2ABridge:
                 }
                 self._correlator.remove_pending(task_id)
                 failed.append(
-                    self._set_task_status(task, state="TASK_STATE_FAILED", message=message)
+                    self._set_task_status(
+                        task, state="TASK_STATE_FAILED", message=message, publish=False
+                    )
                 )
+        for stored in failed:
+            self._publish_task_update(stored)
         return failed
 
     def list_tasks(
@@ -601,7 +605,9 @@ class A2ABridge:
             if isinstance(status, dict) and status.get("state") in TERMINAL_TASK_STATES:
                 return task
             self._correlator.remove_pending(task_id)
-            return self._set_task_status(task, state="TASK_STATE_CANCELED")
+            stored = self._set_task_status(task, state="TASK_STATE_CANCELED", publish=False)
+        self._publish_task_update(stored)
+        return stored
 
     def subscribe_task(self, task_id: str) -> JsonMap | None:
         """Return a task snapshot for SSE subscription, or ``None`` when unknown."""

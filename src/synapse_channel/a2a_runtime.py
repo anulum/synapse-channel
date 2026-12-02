@@ -39,6 +39,7 @@ def build_a2a_runtime(
         store=store,
         run=run,
         write_status=write_status,
+        publish=publish,
     )
     execution = A2AExecution(
         store,
