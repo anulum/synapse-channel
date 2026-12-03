@@ -143,7 +143,10 @@ def test_the_notice_names_every_bundled_package_and_the_injecting_build_tools(
         "## vite 8.3.6 — MIT",
     ]
     assert "Copyright (c) Meta Platforms, Inc. and affiliates." in notice
-    assert notice.startswith("<!--\nSPDX-License-Identifier: AGPL-3.0-or-later")
+    expected_header = """<!--
+SPDX-License-Identifier: AGPL-3.0-or-later
+"""
+    assert notice.startswith(expected_header)
     assert "licensed AGPL-3.0-or-later" in notice
 
 
