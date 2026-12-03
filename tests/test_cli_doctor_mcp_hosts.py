@@ -205,6 +205,11 @@ def test_doctor_ignores_a_guard_in_the_inactive_claude_profile(
     """Match a project's genuine server only with hooks from its active host scopes."""
     home, project = layout
     selected = home / override.removeprefix("~/")
+    if os.name == "nt" and override.startswith("~synapse-profile-fixture-missing/"):
+        # Windows expands a named home to a sibling of the current user profile.
+        monkeypatch.setenv("USERPROFILE", str(home))
+        monkeypatch.setenv("USERNAME", home.name)
+        selected = home.parent / override.removeprefix("~")
     monkeypatch.chdir(home)
     env = {"CLAUDE_CONFIG_DIR": override}
     _write_json(
