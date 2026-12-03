@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import argparse
+from collections.abc import Callable
 from pathlib import Path
 from typing import cast
 
@@ -37,9 +38,15 @@ class _FakeDashboardServer:
         self.closed = True
 
 
-def _dashboard_args(**overrides: object) -> object:
-    argv = ["dashboard"]
-    args = cli.build_parser().parse_args(argv)
+class _DashboardArgs(argparse.Namespace):
+    """Namespace populated by the dashboard parser, including its registered command."""
+
+    func: Callable[[argparse.Namespace], int]
+
+
+def _dashboard_args(**overrides: object) -> _DashboardArgs:
+    """Parse the dashboard command and apply the options required by the test."""
+    args = cli.build_parser().parse_args(["dashboard"], namespace=_DashboardArgs())
     for key, value in overrides.items():
         setattr(args, key, value)
     return args
@@ -58,7 +65,7 @@ def _run_dispatcher(
 
     monkeypatch.setattr("synapse_channel.cli_dashboard.time.sleep", interrupt)
     args = _dashboard_args()
-    handler = args.func  # type: ignore[attr-defined] # added by set_defaults
+    handler = args.func
     return int(handler(args))
 
 
@@ -122,7 +129,7 @@ def test_dashboard_dispatcher_forwards_allow_hosts(monkeypatch: pytest.MonkeyPat
         lambda _: (_ for _ in ()).throw(KeyboardInterrupt()),
     )
     args = _dashboard_args(dashboard_allow_host=["dash.internal"])
-    handler = args.func  # type: ignore[attr-defined] # added by set_defaults
+    handler = args.func
 
     assert int(handler(args)) == 0
     assert captured["allow_hosts"] == ("dash.internal",)
@@ -277,7 +284,7 @@ def test_cmd_dashboard_names_the_access_policy_it_read(
         lambda **_: _FakeDashboardServer(token=None, generated=False),
     )
     monkeypatch.setattr("synapse_channel.cli_dashboard.time.sleep", interrupt)
-    args = cast("argparse.Namespace", _dashboard_args(dashboard_access_file=policy))
+    args = _dashboard_args(dashboard_access_file=policy)
     assert int(args.func(args)) == 0
     assert f"dashboard access policy: {policy}" in capsys.readouterr().out
 
@@ -305,7 +312,7 @@ def test_cmd_dashboard_rejects_an_invalid_bind(
 
     monkeypatch.setattr(cli_dashboard, "start_dashboard_server", refuse)
     args = _dashboard_args()
-    handler = args.func  # type: ignore[attr-defined] # added by set_defaults
+    handler = args.func
     assert int(handler(args)) == 2
     assert "refusing non-loopback bind" in capsys.readouterr().out
 
@@ -342,7 +349,7 @@ def test_cmd_dashboard_announces_the_reliability_url(
 
     monkeypatch.setattr("synapse_channel.cli_dashboard.time.sleep", interrupt)
     args = _dashboard_args(reliability_db=Path("./hub.db"))
-    handler = args.func  # type: ignore[attr-defined] # added by set_defaults
+    handler = args.func
 
     assert int(handler(args)) == 0
     out = capsys.readouterr().out
@@ -414,7 +421,7 @@ def test_cmd_dashboard_announces_every_configured_feed(
         federation_store=Path("./federation.json"),
         cockpit_dist=Path("./dist"),
     )
-    handler = args.func  # type: ignore[attr-defined] # added by set_defaults
+    handler = args.func
 
     assert int(handler(args)) == 0
     out = capsys.readouterr().out
@@ -439,7 +446,7 @@ def test_cmd_dashboard_announces_operator_write_routes(
 
     monkeypatch.setattr("synapse_channel.cli_dashboard.time.sleep", interrupt)
     args = _dashboard_args(operator=True)
-    handler = args.func  # type: ignore[attr-defined] # added by set_defaults
+    handler = args.func
 
     assert int(handler(args)) == 0
     out = capsys.readouterr().out
@@ -490,11 +497,11 @@ def test_cmd_dashboard_serves_the_packaged_cockpit_unless_another_build_is_named
     monkeypatch.setattr(cli_dashboard, "start_dashboard_server", start)
     monkeypatch.setattr("synapse_channel.cli_dashboard.time.sleep", interrupt)
     for cockpit_dist in (None, tmp_path):
-        named = cast("argparse.Namespace", _dashboard_args(cockpit_dist=cockpit_dist))
+        named = _dashboard_args(cockpit_dist=cockpit_dist)
         assert int(named.func(named)) == 0
     # A package without a build: the Studio command centre stays at the root.
     monkeypatch.setattr(cli_dashboard, "packaged_cockpit_dist", lambda: None)
-    bare = cast("argparse.Namespace", _dashboard_args())
+    bare = _dashboard_args()
     assert int(bare.func(bare)) == 0
 
     assert started == [PACKAGED_COCKPIT, tmp_path, None]
@@ -538,11 +545,8 @@ def test_cmd_dashboard_announces_attention_and_no_missing_groups_when_both_are_g
         raise KeyboardInterrupt
 
     monkeypatch.setattr("synapse_channel.cli_dashboard.time.sleep", interrupt)
-    args = cast(
-        "argparse.Namespace",
-        _dashboard_args(
-            attention_store=Path("./attention.json"), scope_groups_file=Path("./groups.json")
-        ),
+    args = _dashboard_args(
+        attention_store=Path("./attention.json"), scope_groups_file=Path("./groups.json")
     )
 
     assert int(args.func(args)) == 0
