@@ -13,8 +13,9 @@ import contextlib
 import json
 import os
 import time
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Iterator
 from contextlib import contextmanager
+from functools import partial
 from pathlib import Path
 
 import pytest
@@ -29,6 +30,7 @@ from synapse_channel.client.llm_worker import (
     SynapseLLMWorker,
     is_service_message,
 )
+from synapse_channel.client.local_endpoints import LocalEndpointError
 from synapse_channel.client.provider_http import ProviderWorkerBackend
 from synapse_channel.core.hub import SynapseHub
 
@@ -55,10 +57,7 @@ def _env_var(name: str, value: str | None) -> Iterator[None]:
             os.environ[name] = previous
 
 
-def _worker(**kwargs: object) -> SynapseLLMWorker:
-    params: dict[str, object] = {"name": "ALPHA", "provider": "rule"}
-    params.update(kwargs)
-    return SynapseLLMWorker(**params)  # type: ignore[arg-type] # worker fields vary
+_worker = partial(SynapseLLMWorker, name="ALPHA", provider="rule")
 
 
 async def _start_worker_agent(worker: SynapseLLMWorker) -> asyncio.Task[None]:
@@ -78,14 +77,15 @@ async def _stop_worker_agent(worker: SynapseLLMWorker, task: asyncio.Task[None])
         await task
 
 
-async def _worker_and_observer(
-    uri: str, **kwargs: object
-) -> tuple[SynapseLLMWorker, asyncio.Task[None], AgentHandle]:
-    observer = await connect_agent("OBSERVER", uri)
-    kwargs.setdefault("min_reply_interval", 0.0)
-    worker = _worker(uri=uri, **kwargs)
-    task = await _start_worker_agent(worker)
-    return worker, task, observer
+@contextlib.asynccontextmanager
+async def _observe_worker(worker: SynapseLLMWorker) -> AsyncIterator[AgentHandle]:
+    """Connect a peer and a configured worker, then close both in reverse order."""
+    async with contextlib.AsyncExitStack() as connections:
+        observer = await connect_agent("OBSERVER", worker.uri)
+        connections.push_async_callback(observer.close)
+        task = await _start_worker_agent(worker)
+        connections.push_async_callback(_stop_worker_agent, worker, task)
+        yield observer
 
 
 async def _wait_for_worker_chat(observer: AgentHandle, sender: str = "ALPHA") -> dict[str, object]:
@@ -134,7 +134,8 @@ def test_build_client_ollama_redirects_openai_default() -> None:
     assert worker.client.base_url == DEFAULT_OLLAMA_BASE_URL
 
 
-def test_build_client_ollama_keeps_a_listed_custom_base() -> None:
+def test_build_client_ollama_honors_an_explicit_endpoint_list() -> None:
+    """An explicit list selects its own endpoints, including an empty selection."""
     worker = _worker(
         provider="ollama",
         base_url="http://gpu:11434/v1",
@@ -142,6 +143,9 @@ def test_build_client_ollama_keeps_a_listed_custom_base() -> None:
     )
     assert isinstance(worker.client, OpenAIChatClient)
     assert worker.client.base_url == "http://gpu:11434/v1"
+
+    with pytest.raises(LocalEndpointError, match="not a declared local endpoint"):
+        _worker(provider="ollama", base_url=DEFAULT_OLLAMA_BASE_URL, local_endpoints=[])
 
 
 def test_build_client_uses_api_key_from_env(tmp_path: object) -> None:
@@ -261,19 +265,16 @@ async def test_process_item_sends_reply_to_room() -> None:
     payload = {"choices": [{"message": {"content": "  done   now  "}}]}
     with LocalHttpResponder(body=json.dumps(payload).encode("utf-8")) as server:
         async with running_hub(SynapseHub()) as (_hub, uri):
-            worker, task, observer = await _worker_and_observer(
-                uri,
-                name="ALPHA",
+            worker = _worker(
+                uri=uri,
                 provider="ollama",
                 base_url=f"{server.url}/v1",
                 local_endpoints=[f"{server.url}/v1"],
+                min_reply_interval=0.0,
             )
-            try:
+            async with _observe_worker(worker) as observer:
                 await worker._process_item({"sender": "USER", "payload": "go"})
                 message = await _wait_for_worker_chat(observer)
-            finally:
-                await _stop_worker_agent(worker, task)
-                await close_agents(observer)
 
     assert message["target"] == "all"
     assert message["payload"] == "done now"
@@ -285,18 +286,10 @@ async def test_process_item_sends_reply_to_room() -> None:
 
 async def test_process_item_targets_sender_in_private_mode() -> None:
     async with running_hub(SynapseHub()) as (_hub, uri):
-        worker, task, observer = await _worker_and_observer(
-            uri,
-            name="ALPHA",
-            provider="rule",
-            reply_target_mode="sender",
-        )
-        try:
+        worker = _worker(uri=uri, reply_target_mode="sender", min_reply_interval=0.0)
+        async with _observe_worker(worker) as observer:
             await worker._process_item({"sender": "USER", "payload": "go"})
             message = await _wait_for_worker_chat(observer)
-        finally:
-            await _stop_worker_agent(worker, task)
-            await close_agents(observer)
 
     assert message["target"] == "USER"
     assert message["payload"] == "message received via Synapse. I am active on-channel."
@@ -305,19 +298,16 @@ async def test_process_item_targets_sender_in_private_mode() -> None:
 async def test_process_item_reports_backend_error() -> None:
     with LocalHttpResponder(body=b"model down", status=500) as server:
         async with running_hub(SynapseHub()) as (_hub, uri):
-            worker, task, observer = await _worker_and_observer(
-                uri,
-                name="ALPHA",
+            worker = _worker(
+                uri=uri,
                 provider="ollama",
                 base_url=f"{server.url}/v1",
                 local_endpoints=[f"{server.url}/v1"],
+                min_reply_interval=0.0,
             )
-            try:
+            async with _observe_worker(worker) as observer:
                 await worker._process_item({"sender": "USER", "payload": "go"})
                 message = await _wait_for_worker_chat(observer)
-            finally:
-                await _stop_worker_agent(worker, task)
-                await close_agents(observer)
 
     assert message["target"] == "all"
     assert "model error -> chat backend HTTP 500" in str(message["payload"])
@@ -325,20 +315,12 @@ async def test_process_item_reports_backend_error() -> None:
 
 async def test_process_item_throttles() -> None:
     async with running_hub(SynapseHub()) as (_hub, uri):
-        worker, task, observer = await _worker_and_observer(
-            uri,
-            name="ALPHA",
-            provider="rule",
-            min_reply_interval=0.05,
-        )
-        worker.last_reply_ts = time.time()
-        started = time.monotonic()
-        try:
+        worker = _worker(uri=uri, min_reply_interval=0.05)
+        async with _observe_worker(worker) as observer:
+            worker.last_reply_ts = time.time()
+            started = time.monotonic()
             await worker._process_item({"sender": "USER", "payload": "go"})
             await _wait_for_worker_chat(observer)
-        finally:
-            await _stop_worker_agent(worker, task)
-            await close_agents(observer)
 
     assert time.monotonic() - started >= 0.03
 
@@ -348,18 +330,17 @@ async def test_process_item_throttles() -> None:
 
 async def test_worker_loop_processes_queued_message() -> None:
     async with running_hub(SynapseHub()) as (_hub, uri):
-        worker, task, observer = await _worker_and_observer(uri, name="ALPHA", provider="rule")
-        loop_task = asyncio.create_task(worker._worker_loop())
-        try:
-            await worker.inbox.put({"sender": "USER", "payload": "go"})
-            message = await _wait_for_worker_chat(observer)
-        finally:
-            worker.agent.running = False
-            loop_task.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await loop_task
-            await _stop_worker_agent(worker, task)
-            await close_agents(observer)
+        worker = _worker(uri=uri, min_reply_interval=0.0)
+        async with _observe_worker(worker) as observer:
+            loop_task = asyncio.create_task(worker._worker_loop())
+            try:
+                await worker.inbox.put({"sender": "USER", "payload": "go"})
+                message = await _wait_for_worker_chat(observer)
+            finally:
+                worker.agent.running = False
+                loop_task.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await loop_task
 
     assert message["payload"] == "message received via Synapse. I am active on-channel."
 
