@@ -9,12 +9,17 @@
 from __future__ import annotations
 
 import json
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Any
 
 from hub_e2e_helpers import close_agents, running_hub
 from mcp_server_helpers import seed_claim, seed_task, start_bridge, start_manifest_agent
+from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.journal import EventKind
 from synapse_channel.core.persistence import EventStore
+from synapse_channel.core.protocol import MessageType
 from synapse_channel.mcp.server import SynapseHubBridge
 
 
@@ -221,70 +226,99 @@ async def test_resource_bids_timeout() -> None:
 # --- second-reply and local-input failure branches ----------------------------
 
 
-def _scripted_bridge(replies: list[dict[str, object] | None]) -> SynapseHubBridge:
-    """A bridge whose reply transport plays back a fixed sequence.
-
-    Each tool method issues its hub requests in a documented order (board,
-    manifest, state); scripting the sequence reaches the branches where a LATER
-    reply times out after an earlier one succeeded — a real half-answering hub.
-    """
-    bridge = SynapseHubBridge(request_timeout=0.05)
-    queue = list(replies)
-
-    async def playback(match: object, send: object) -> dict[str, object] | None:
-        return queue.pop(0)
-
-    bridge._await_reply = playback  # type: ignore[method-assign] # probe double
-    return bridge
+_TASK_SNAPSHOTS = [
+    MessageType.BOARD_SNAPSHOT,
+    MessageType.MANIFEST_SNAPSHOT,
+    MessageType.STATE_SNAPSHOT,
+]
 
 
-_BOARD_WITH_T1: dict[str, object] = {
-    "board": {"tasks": [{"task_id": "T1", "title": "Build", "status": "open"}]}
-}
+class _SnapshotHub(SynapseHub):
+    """Serve normal snapshot requests and optionally withhold one reply kind."""
+
+    def __init__(self, missing: str | None) -> None:
+        """Track the request sequence independently from delivery of its replies."""
+        super().__init__(hub_id="snapshots")
+        self.missing = missing
+        self.snapshots: list[str] = []
+
+    async def send_json(self, websocket: Any, data: dict[str, Any]) -> None:
+        """Record completed snapshot responses before applying the test's omission."""
+        kind = data["type"]
+        if kind in _TASK_SNAPSHOTS:
+            self.snapshots.append(kind)
+            if kind == self.missing:
+                return
+        await super().send_json(websocket, data)
+
+
+@asynccontextmanager
+async def _query_bridge(
+    *, missing: str | None = None, with_task: bool = False
+) -> AsyncIterator[tuple[SynapseHubBridge, list[str]]]:
+    """Connect the real bridge, optionally posting T1 through a second SDK client."""
+    hub = _SnapshotHub(missing)
+    async with running_hub(hub) as (_, uri):
+        if with_task:
+            await seed_task(uri, "T1", "Build")
+        handle = await start_bridge(uri, request_timeout=0.25)
+        try:
+            hub.snapshots.clear()
+            yield handle.bridge, hub.snapshots
+        finally:
+            await handle.close()
 
 
 async def test_directory_reports_a_state_reply_that_never_arrives() -> None:
-    bridge = _scripted_bridge([{"manifest": []}, None])
-    assert "did not return the capability directory" in await bridge.directory()
+    """The directory times out on state after the manifest was delivered."""
+    async with _query_bridge(missing=MessageType.STATE_SNAPSHOT) as (bridge, snapshots):
+        assert "did not return the capability directory" in await bridge.directory()
+        assert snapshots == _TASK_SNAPSHOTS[1:]
 
 
 async def test_agent_resource_reports_a_state_reply_that_never_arrives() -> None:
-    bridge = _scripted_bridge([{"manifest": []}, None])
-    assert "did not return MCP agent resource snapshots" in await bridge.agent_resource("A")
+    """Agent resources wait for state after receiving the live manifest."""
+    async with _query_bridge(missing=MessageType.STATE_SNAPSHOT) as (bridge, snapshots):
+        assert "did not return MCP agent resource snapshots" in await bridge.agent_resource("A")
+        assert snapshots == _TASK_SNAPSHOTS[1:]
 
 
 async def test_route_task_reports_each_missing_later_reply() -> None:
-    assert "did not return semantic routing snapshots" in await _scripted_bridge(
-        [_BOARD_WITH_T1, None]
-    ).route_task("T1")
-    assert "did not return semantic routing snapshots" in await _scripted_bridge(
-        [_BOARD_WITH_T1, {"manifest": []}, None]
-    ).route_task("T1")
+    """Routing stops at the first missing snapshot after a real task is posted."""
+    for expected in (_TASK_SNAPSHOTS[:2], _TASK_SNAPSHOTS):
+        async with _query_bridge(missing=expected[-1], with_task=True) as (bridge, snapshots):
+            assert "did not return semantic routing snapshots" in await bridge.route_task("T1")
+            assert snapshots == expected
 
 
 async def test_route_task_reports_a_task_absent_from_the_board() -> None:
-    bridge = _scripted_bridge([{"board": {"tasks": []}}, {"manifest": []}, {"snapshot": {}}])
-    assert "task 'T9' is not on the board" in await bridge.route_task("T9")
+    """An empty live board produces the public missing-task result."""
+    async with _query_bridge() as (bridge, snapshots):
+        assert "task 'T9' is not on the board" in await bridge.route_task("T9")
+        assert snapshots == _TASK_SNAPSHOTS
 
 
 async def test_route_task_reports_a_bad_observation_store(tmp_path: Path) -> None:
-    bridge = _scripted_bridge([_BOARD_WITH_T1, {"manifest": []}, {"snapshot": {}}])
-    out = await bridge.route_task("T1", event_store=str(tmp_path / "absent.db"))
-    assert "missing event store" in out
+    """Routing a live task exposes the local observation-store error."""
+    async with _query_bridge(with_task=True) as (bridge, snapshots):
+        out = await bridge.route_task("T1", event_store=str(tmp_path / "absent.db"))
+        assert "missing event store" in out
+        assert snapshots == _TASK_SNAPSHOTS
 
 
 async def test_resource_bids_reports_each_missing_later_reply() -> None:
-    assert "did not return resource bidding snapshots" in await _scripted_bridge(
-        [_BOARD_WITH_T1, None]
-    ).resource_bids("T1")
-    assert "did not return resource bidding snapshots" in await _scripted_bridge(
-        [_BOARD_WITH_T1, {"manifest": []}, None]
-    ).resource_bids("T1")
+    """Bidding stops at a missing manifest or state after the board is delivered."""
+    for expected in (_TASK_SNAPSHOTS[:2], _TASK_SNAPSHOTS):
+        async with _query_bridge(missing=expected[-1], with_task=True) as (bridge, snapshots):
+            assert "did not return resource bidding snapshots" in await bridge.resource_bids("T1")
+            assert snapshots == expected
 
 
 async def test_resource_bids_reports_a_task_absent_from_the_board() -> None:
-    bridge = _scripted_bridge([{"board": {"tasks": []}}, {"manifest": []}, {"snapshot": {}}])
-    assert "task 'T9' is not on the board" in await bridge.resource_bids("T9")
+    """The public bidding query reports a missing task after reading the live board."""
+    async with _query_bridge() as (bridge, snapshots):
+        assert "task 'T9' is not on the board" in await bridge.resource_bids("T9")
+        assert snapshots == _TASK_SNAPSHOTS
 
 
 async def test_memory_recall_reports_a_missing_store(tmp_path: Path) -> None:
