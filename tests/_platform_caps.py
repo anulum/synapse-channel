@@ -13,8 +13,8 @@ cannot authorise different code. Both primitives are Linux-only: macOS has no
 ``os.memfd_create`` and no ``/proc``, Windows has neither. On those platforms the
 launch guard correctly reports "secure executable validation is unavailable on
 this platform", so the tests that exercise the *working* mechanism cannot pass
-there. They skip on any platform without the capability and run in full on Linux
-CI, where the security surface actually lives. This mirrors the source guard in
+there. A Linux interpreter must also expose the file-seal constants in ``fcntl``.
+The tests run when all required capabilities are present, matching the guard in
 :func:`synapse_channel.core.mcp_config_launch.bind_mcp_server_launch`.
 """
 
@@ -30,25 +30,30 @@ import pytest
 try:
     import fcntl
 except ImportError:  # pragma: no cover - non-POSIX platform boundary.
-    fcntl = None  # type: ignore[assignment] # ImportError binds None, not the module
-
-SEALED_LAUNCH_AVAILABLE = (
-    os.name == "posix"
-    and hasattr(os, "O_NOFOLLOW")
-    and hasattr(os, "geteuid")
-    and hasattr(os, "memfd_create")
-    and Path("/proc/self/fd").is_dir()
-    and fcntl is not None
-    and all(
-        hasattr(fcntl, name)
-        for name in ("F_ADD_SEALS", "F_SEAL_WRITE", "F_SEAL_GROW", "F_SEAL_SHRINK", "F_SEAL_SEAL")
+    SEALED_LAUNCH_AVAILABLE = False
+else:
+    SEALED_LAUNCH_AVAILABLE = (
+        os.name == "posix"
+        and hasattr(os, "O_NOFOLLOW")
+        and hasattr(os, "geteuid")
+        and hasattr(os, "memfd_create")
+        and Path("/proc/self/fd").is_dir()
+        and all(
+            hasattr(fcntl, name)
+            for name in (
+                "F_ADD_SEALS",
+                "F_SEAL_WRITE",
+                "F_SEAL_GROW",
+                "F_SEAL_SHRINK",
+                "F_SEAL_SEAL",
+            )
+        )
     )
-)
-"""Whether the MCP sealed-executable launch (Linux ``memfd`` + procfs) works here."""
+"""Whether the interpreter and OS support file seals, ``memfd`` and procfs for MCP launch."""
 
 requires_sealed_launch = pytest.mark.skipif(
     not SEALED_LAUNCH_AVAILABLE,
-    reason="MCP sealed launch needs Linux memfd + /proc/self/fd (absent on macOS/Windows)",
+    reason="MCP sealed launch needs Linux memfd, /proc/self/fd and fcntl file-seal constants",
 )
 """Skip marker for tests that need the sealed-launch mechanism to actually run."""
 
