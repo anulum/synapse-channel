@@ -9,7 +9,6 @@
 
 from __future__ import annotations
 
-import subprocess  # nosec B404 # fixed argument vectors only, never a shell
 import sys
 import time
 from collections.abc import Callable, Sequence
@@ -22,6 +21,8 @@ from synapse_channel.agent_tmux import status
 from synapse_channel.agent_tmux_types import (
     AgentTmuxConfig,
     AgentTmuxStatus,
+    CompletedProcess,
+    TimeoutExpired,
 )
 from synapse_channel.client.agent import DEFAULT_HUB_URI
 from synapse_channel.service_setup import (
@@ -66,7 +67,7 @@ class CommandRunner(Protocol):
         capture_output: bool = False,
         text: bool = False,
         check: bool = False,
-    ) -> subprocess.CompletedProcess[str]:
+    ) -> CompletedProcess[str]:
         """Run ``args`` and return its completed process."""
 
 
@@ -116,11 +117,11 @@ class WakerStatus:
 
 def _run_command(
     command: list[str], *, runner: CommandRunner
-) -> tuple[subprocess.CompletedProcess[str] | None, str]:
+) -> tuple[CompletedProcess[str] | None, str]:
     """Run one fixed command and return a sanitised failure description."""
     try:
         completed = runner(command, capture_output=True, text=True, check=False)
-    except subprocess.TimeoutExpired:
+    except TimeoutExpired:
         return None, f"timed out: {' '.join(command)} — systemd job outcome is unknown"
     except OSError as exc:
         return None, f"failed: {' '.join(command)} — {exc}"
@@ -134,7 +135,7 @@ def _unit(identity: str, *, runner: CommandRunner) -> str:
     """Return the exact escaped systemd unit for ``identity``."""
     try:
         return escaped_instance(identity, template=WAKER_TEMPLATE, runner=runner)
-    except subprocess.TimeoutExpired as exc:
+    except TimeoutExpired as exc:
         raise WakerConfigError("systemd unit name lookup timed out") from exc
 
 

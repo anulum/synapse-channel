@@ -17,6 +17,10 @@ from typing import Protocol
 
 from synapse_channel.client.agent import DEFAULT_HUB_URI
 
+# Command consumers retain the standard result and exception identities.
+CompletedProcess = subprocess.CompletedProcess
+TimeoutExpired = subprocess.TimeoutExpired
+
 DEFAULT_AGENT_PANE_COMMANDS = frozenset(
     {"codex", "node", "kimi", "claude", "grok", "gemini", "agy", "opencode"}
 )
@@ -76,7 +80,7 @@ class CommandRunner(Protocol):
         text: bool = False,
         check: bool = False,
         env: Mapping[str, str] | None = None,
-    ) -> subprocess.CompletedProcess[str]:
+    ) -> CompletedProcess[str]:
         """Run ``args`` and return the completed process."""
 
 

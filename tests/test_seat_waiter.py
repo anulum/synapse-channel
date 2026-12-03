@@ -362,6 +362,9 @@ async def test_a_stop_cancels_the_wait_in_flight_at_once(
     # Once stopped, a further wait never connects.
     again, refused = run(command, env={}, interval=1, probe=lambda: 0)
     assert (again.returncode, refused) == (2, WAITER_STOPPED_REFUSAL)
+    for stopped in (result, again):
+        assert type(stopped) is subprocess.CompletedProcess
+        assert (stopped.args, stopped.stdout, stopped.stderr) == (command, "", "")
     run.cancel()  # nothing in flight: a no-op
 
 

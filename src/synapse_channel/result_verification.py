@@ -71,6 +71,9 @@ from synapse_channel.result_verification_attempt import (
 )
 
 _HEX40 = re.compile(r"[0-9a-f]{40}")
+# The CLI handles the same underlying timeout as the verification runners.
+TimeoutExpired = subprocess.TimeoutExpired
+
 _HEX64 = re.compile(r"[0-9a-f]{64}")
 _BRANCH = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/-]{0,199}")
 _READ_CHUNK = 1 << 20

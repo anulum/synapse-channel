@@ -36,7 +36,6 @@ import functools
 import io
 import logging
 import os
-import subprocess  # nosec B404 # only the CompletedProcess type; nothing is run
 import sys
 import threading
 import traceback
@@ -49,6 +48,7 @@ from synapse_channel.agent_tmux_registry import record_waiter_stop
 from synapse_channel.agent_tmux_types import (
     DEFAULT_PANE_PROBE_INTERVAL,
     AgentTmuxConfig,
+    CompletedProcess,
 )
 from synapse_channel.agent_tmux_wait import wait_and_wake, wait_executor
 from synapse_channel.session_ledger import LauncherRecord
@@ -247,7 +247,7 @@ class InProcessWait:
         interval: float,
         probe: Callable[[], int],
         heartbeat: Callable[[], None] | None = None,
-    ) -> tuple[subprocess.CompletedProcess[str], int]:
+    ) -> tuple[CompletedProcess[str], int]:
         """Run one wait; see :class:`~synapse_channel.agent_tmux_wait.ProbedWait`."""
         del env  # the holder's own environment; a pane-bridge wait never yields
         refusal = [0]
@@ -271,9 +271,7 @@ class InProcessWait:
             traceback.print_exception(crashed)
         if refusal[0]:
             return _timeout_shaped(command), refusal[0]
-        result = subprocess.CompletedProcess(
-            list(command), code, captured.getvalue(), errors.getvalue()
-        )
+        result = CompletedProcess(list(command), code, captured.getvalue(), errors.getvalue())
         return result, 0
 
     def _capture_errors(self) -> contextlib.AbstractContextManager[io.StringIO]:
@@ -311,9 +309,9 @@ class InProcessWait:
             self._running = None
 
 
-def _timeout_shaped(command: Sequence[str]) -> subprocess.CompletedProcess[str]:
+def _timeout_shaped(command: Sequence[str]) -> CompletedProcess[str]:
     """Return the result a stopped wait reports: exit 2 and no output."""
-    return subprocess.CompletedProcess(list(command), 2, "", "")
+    return CompletedProcess(list(command), 2, "", "")
 
 
 class PaneWaiter:

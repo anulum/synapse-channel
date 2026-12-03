@@ -23,13 +23,13 @@ from __future__ import annotations
 import argparse
 import json
 import re
-import subprocess  # nosec B404 # fixed argv only, never a shell
 import sys
 import uuid
 from pathlib import Path
 
 from synapse_channel.result_verification import (
     ResultVerification,
+    TimeoutExpired,
     read_outcome,
     verify_file_change,
     verify_git_publication,
@@ -206,7 +206,7 @@ def _command(args: argparse.Namespace) -> int:
     """Run the selected verifier and map refusals to exit status 2."""
     try:
         return int(args.verify(args))
-    except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
+    except (OSError, ValueError, TimeoutExpired) as exc:
         print(f"verify-result: {exc}", file=sys.stderr)
         return 2
 
