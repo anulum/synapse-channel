@@ -51,42 +51,39 @@ def current_platform() -> PlatformSnapshot:
     )
 
 
-def systemd_user_manager_available(executable: str) -> bool:
-    """Return whether the current user's systemd manager answers read-only."""
+def _systemd_user_query(
+    executable: str, *arguments: str
+) -> subprocess.CompletedProcess[str] | None:
+    """Run a read-only user-manager query with a two-second deadline and captured output."""
     try:
-        # ``executable`` is resolved from PATH and every remaining argv token is fixed.
         completed = subprocess.run(  # nosec B603 # argument vector, never a shell
-            [executable, "--user", "show-environment"],
+            [executable, "--user", *arguments],
             capture_output=True,
             text=True,
             check=False,
             timeout=2.0,
         )
     except (OSError, subprocess.TimeoutExpired):
-        return False
-    return completed.returncode == 0
+        return None
+    return completed
+
+
+def systemd_user_manager_available(executable: str) -> bool:
+    """Return whether the current user's systemd manager answers read-only."""
+    completed = _systemd_user_query(executable, "show-environment")
+    return completed is not None and completed.returncode == 0
 
 
 def systemd_user_hub_pid(executable: str) -> int | None:
     """Return the active user hub PID through one bounded read-only probe."""
     try:
-        completed = subprocess.run(  # nosec B603 # argument vector, never a shell
-            [
-                executable,
-                "--user",
-                "show",
-                "--property=MainPID",
-                "--value",
-                "--",
-                "synapse-hub.service",
-            ],
-            capture_output=True,
-            text=True,
-            check=False,
-            timeout=2.0,
+        completed = _systemd_user_query(
+            executable, "show", "--property=MainPID", "--value", "--", "synapse-hub.service"
         )
+        if completed is None:
+            return None
         value = int(completed.stdout.strip())
-    except (OSError, subprocess.TimeoutExpired, ValueError):
+    except ValueError:
         return None
     return value if completed.returncode == 0 and value > 1 else None
 

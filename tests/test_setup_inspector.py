@@ -43,10 +43,23 @@ async def _healthy_diagnose(**_kwargs: Any) -> tuple[int, list[str], list[Diagno
 
 
 @pytest.mark.asyncio
-async def test_inspection_is_ready_deterministic_and_schema_valid() -> None:
+async def test_inspection_is_ready_deterministic_and_schema_valid(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Both inspections issue the bounded read-only queries and report the same PID."""
     jsonschema = pytest.importorskip("jsonschema")
     profile = get_setup_profile("local-single-user")
     assert profile is not None
+
+    commands: list[list[str]] = []
+
+    def read_service(argv: list[str], **options: object) -> CompletedProcess[str]:
+        """Record the exact query and return a successful systemd response."""
+        assert options == {"capture_output": True, "text": True, "check": False, "timeout": 2.0}
+        commands.append(argv)
+        return CompletedProcess(argv, 0, stdout="4321\n")
+
+    monkeypatch.setattr("synapse_channel.setup_inspector.subprocess.run", read_service)
 
     async def inspect() -> dict[str, object]:
         return await inspect_setup(
@@ -57,14 +70,28 @@ async def test_inspection_is_ready_deterministic_and_schema_valid() -> None:
             env={},
             executable_probe=_which,
             platform_probe=lambda: PlatformSnapshot("Linux", "6.8", "x86_64"),
-            service_manager_probe=lambda _executable: True,
-            hub_service_pid_probe=lambda _executable: 4321,
             diagnose_runner=_healthy_diagnose,
         )
 
     first = await inspect()
     second = await inspect()
 
+    assert (
+        commands
+        == [
+            ["/usr/bin/systemctl", "--user", "show-environment"],
+            [
+                "/usr/bin/systemctl",
+                "--user",
+                "show",
+                "--property=MainPID",
+                "--value",
+                "--",
+                "synapse-hub.service",
+            ],
+        ]
+        * 2
+    )
     assert first == second
     assert first["ready"] is True
     assert first["read_only"] is True
