@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import base64
 import collections
+import contextlib
 import hashlib
 import json
 import os
@@ -117,6 +118,26 @@ def test_round_trip_matches_the_source_with_plain_sqlite(tmp_path: Path) -> None
     assert kinds == dict(collections.Counter(event.kind for event in stored))
     assert aef == 2
     assert timeline == ["legacy-1", "T1", "T2"]
+
+
+def test_cli_exports_a_store_that_predates_the_row_mac_column(tmp_path: Path) -> None:
+    """The original four-column event schema exports in sequence order with absent MACs."""
+    db = tmp_path / "original.db"
+    with contextlib.closing(sqlite3.connect(db)) as connection, connection:
+        connection.execute(
+            "CREATE TABLE events(seq INTEGER PRIMARY KEY, ts REAL, kind TEXT, payload TEXT)"
+        )
+        connection.executemany(
+            "INSERT INTO events(seq, ts, kind, payload) VALUES (?, ?, ?, ?)",
+            [(7, 2.0, "message", '{"text":"later"}'), (2, 1.0, "message", '{"text":"earlier"}')],
+        )
+    out = tmp_path / "export"
+    assert cli.main(["export", "create", str(db), "--out", str(out)]) == 0
+    assert cli.main(["export", "verify", str(out)]) == 0
+    records = [json.loads(line) for line in (out / "events.jsonl").read_text("utf-8").splitlines()]
+    assert [row["seq"] for row in records] == [2, 7]
+    assert [row["payload"] for row in records] == ['{"text":"earlier"}', '{"text":"later"}']
+    assert all(row["mac"] is None and row["row_mac"] == "unchecked" for row in records)
 
 
 def test_a_tampered_row_is_exported_as_failed_and_quarantined(

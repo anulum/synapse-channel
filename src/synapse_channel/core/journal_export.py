@@ -140,11 +140,10 @@ def _read_snapshot(
         columns = {
             bytes(row[1]).decode() for row in connection.execute("PRAGMA table_info(events)")
         }
-        mac_column = "mac" if "mac" in columns else "NULL"
-        statement = (
-            "SELECT seq, ts, kind, payload, "  # nosec B608 # mac or NULL
-            f"{mac_column} FROM events ORDER BY seq"
-        )
+        if "mac" in columns:
+            statement = "SELECT seq, ts, kind, payload, mac FROM events ORDER BY seq"
+        else:
+            statement = "SELECT seq, ts, kind, payload, NULL FROM events ORDER BY seq"
         events = connection.execute(statement).fetchall()
         if between_reads is not None:
             between_reads()
