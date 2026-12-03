@@ -23,7 +23,7 @@ from collections.abc import Callable, Coroutine, Sequence
 from concurrent.futures import CancelledError as FutureCancelledError
 from concurrent.futures import TimeoutError as FutureTimeoutError
 from dataclasses import replace
-from typing import Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar
 
 from synapse_channel import a2a_errors
 from synapse_channel.a2a import JsonMap
@@ -67,6 +67,9 @@ from synapse_channel.a2a_validation import (
 )
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.core.numeric_coercion import safe_float
+
+if TYPE_CHECKING:
+    from websockets.asyncio.client import ClientConnection
 
 
 def _agent_card_http_authorities(agent_card: JsonMap) -> tuple[str, ...]:
@@ -152,17 +155,21 @@ class SynapseAgentRuntime:
         if not self.loop.is_running():
             self.loop.close()
             return
+        connection = self.agent.connection
         drained = asyncio.run_coroutine_threadsafe(self._cancel_pending_tasks(), self.loop)
         try:
             drained.result(timeout=2.0)
         except FutureTimeoutError:
-            # Cancelling the waiter is not enough: the loop must finish that
-            # coroutine before close(), or a later test collects it as unraisable.
+            # A cancelled cross-thread future doesn't join the loop's task.
+            # Settle the transport and cancellations on the owning loop.
             drained.cancel()
+            recovered = asyncio.run_coroutine_threadsafe(
+                self._finish_timed_out_drain(connection), self.loop
+            )
             try:
-                drained.result(timeout=2.0)
+                recovered.result(timeout=2.0)
             except (FutureTimeoutError, FutureCancelledError):
-                pass
+                recovered.cancel()
         if self.loop.is_running():
             self.loop.call_soon_threadsafe(self.loop.stop)
         self._thread.join(timeout=5.0)
@@ -170,6 +177,15 @@ class SynapseAgentRuntime:
             return
         if not self.loop.is_closed():
             self.loop.close()
+
+    async def _finish_timed_out_drain(self, connection: ClientConnection | None) -> None:
+        """Close TCP and give cancelled tasks time to settle before loop shutdown."""
+        if connection is None:
+            connection = self.agent.connection
+        if connection is not None:
+            connection.transport.abort()
+            await connection.wait_closed()
+        await self._cancel_pending_tasks()
 
     @staticmethod
     async def _cancel_pending_tasks() -> None:

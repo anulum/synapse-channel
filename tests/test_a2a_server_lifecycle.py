@@ -373,7 +373,7 @@ def _runtime_with_stop_doubles(
     closed: list[bool],
     alive: bool,
 ) -> tuple[SynapseAgentRuntime, _StopLoop, _StopThread]:
-    runtime = SynapseAgentRuntime(cast("SynapseAgent", RecordingAgent()))
+    runtime = SynapseAgentRuntime(SynapseAgent("A2A-STOP", verbose=False))
     original = runtime.loop
     loop = _StopLoop(running=running, closed=closed)
     thread = _StopThread(alive=alive)
@@ -386,25 +386,29 @@ def _runtime_with_stop_doubles(
 def test_stop_returns_when_the_thread_is_still_alive_after_a_timed_out_drain(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A timed-out cancel is awaited, and a live thread is left for the caller."""
+    """Each drain has a bounded wait, and a live thread is left for the caller."""
     runtime, loop, thread = _runtime_with_stop_doubles(
         monkeypatch,
         running=[True, True],
         closed=[False],
         alive=True,
     )
-    drain = _Drain([TimeoutError(), None])
+    drain = _Drain([TimeoutError()])
+    recovery = _Drain([TimeoutError()])
+    submissions = iter((drain, recovery))
 
     def submit(coro: Any, _loop: Any) -> _Drain:
         coro.close()
-        return drain
+        return next(submissions)
 
     monkeypatch.setattr("synapse_channel.a2a_server.asyncio.run_coroutine_threadsafe", submit)
 
     runtime.stop()
 
     assert drain.cancelled is True
-    assert drain.timeouts == [2.0, 2.0]
+    assert drain.timeouts == [2.0]
+    assert recovery.cancelled is True
+    assert recovery.timeouts == [2.0]
     assert loop.stop_calls == 1
     assert loop.close_calls == 0
     assert thread.join_timeout == 5.0

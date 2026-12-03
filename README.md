@@ -1978,7 +1978,7 @@ an installed protected runtime or revocation fencing.
 | Classes | 1735 |
 | Wire message types | 137 |
 | CLI subcommands | 353 |
-| Test functions | 16733 |
+| Test functions | 16734 |
 | Benchmark harnesses | 17 |
 | Documentation pages | 103 |
 | GitHub Actions workflows | 29 |

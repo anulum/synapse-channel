@@ -11,8 +11,6 @@ from __future__ import annotations
 import asyncio
 import json
 import threading
-from collections.abc import Coroutine
-from concurrent.futures import Future
 from contextlib import AsyncExitStack
 from typing import Any
 from urllib.error import URLError
@@ -25,7 +23,7 @@ from synapse_channel.a2a_http import make_a2a_http_server, parse_push_config_pat
 from synapse_channel.a2a_push import http_push_deliverer
 from synapse_channel.a2a_server import A2ABridge, SynapseAgentRuntime
 from synapse_channel.a2a_store import A2ATaskStore
-from synapse_channel.client.agent import SynapseAgent
+from synapse_channel.client.agent import MessageCallback, SynapseAgent
 
 
 def _bridge(**kwargs: Any) -> A2ABridge:
@@ -109,9 +107,9 @@ def test_create_working_task_rejects_duplicate_direct_task_id() -> None:
 class _ObservedClient(SynapseAgent):
     """Record when the actual SDK connection coroutine leaves the private loop."""
 
-    def __init__(self, name: str, uri: str) -> None:
+    def __init__(self, name: str, uri: str, callback: MessageCallback | None = None) -> None:
         """Create a loopback client with a thread-safe disconnect signal."""
-        super().__init__(name, uri=uri, verbose=False)
+        super().__init__(name, callback, uri=uri, verbose=False)
         self.disconnected = threading.Event()
 
     async def connect(self) -> None:
@@ -225,39 +223,74 @@ def test_synapse_agent_runtime_stop_closes_unstarted_loop() -> None:
     assert runtime.loop.is_closed()
 
 
-async def test_synapse_agent_runtime_stop_bounds_drain_timeout(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A stalled drain is cancelled at the shutdown deadline after the hub disconnects."""
+async def _stall_drain(entered: threading.Event, cancelling: threading.Event) -> None:
+    """Hold a private-loop task through its first cancellation."""
+    entered.set()
+    try:
+        await asyncio.Future[None]()
+    finally:
+        cancelling.set()
+        await asyncio.Future[None]()
 
-    class TimedOutDrain(Future[None]):
-        """Require the runtime's bounded wait and expose real future cancellation."""
 
-        def result(self, timeout: float | None = None) -> None:
-            """Trigger the two-second deadline without delaying the test."""
-            assert timeout == 2.0
-            raise TimeoutError
+async def test_synapse_agent_runtime_stop_bounds_drain_timeout() -> None:
+    """A real stalled task is reaped at the deadline after the hub disconnects."""
+    entered = threading.Event()
+    cancelling = threading.Event()
 
-    drain = TimedOutDrain()
-
-    def submit(coro: Coroutine[Any, Any, None], _loop: asyncio.AbstractEventLoop) -> Future[None]:
-        """Leave this drain pending so shutdown must cancel its future."""
-        coro.close()
-        return drain
-
-    async with AsyncExitStack() as clients:
-        async with running_hub() as (_, uri):
-            agent = _ObservedClient("A2A-DRAIN-TIMEOUT", uri)
-            runtime = SynapseAgentRuntime(agent)
-            clients.push_async_callback(asyncio.to_thread, runtime.stop)
-            assert await asyncio.to_thread(runtime.start, ready_timeout=3.0)
-
+    async with running_hub() as (_, uri), AsyncExitStack() as clients:
+        agent = _ObservedClient("A2A-DRAIN-TIMEOUT", uri)
+        runtime = SynapseAgentRuntime(agent)
+        clients.push_async_callback(asyncio.to_thread, runtime.stop)
+        assert await asyncio.to_thread(runtime.start, ready_timeout=3.0)
+        connection = agent.connection
+        assert connection is not None
+        socket = connection.transport.get_extra_info("socket")
+        assert socket is not None and socket.fileno() >= 0
+        await asyncio.to_thread(runtime.run, connection.close())
         assert await asyncio.to_thread(agent.disconnected.wait, 3.0)
-        with monkeypatch.context() as patch:
-            patch.setattr("synapse_channel.a2a_server.asyncio.run_coroutine_threadsafe", submit)
-            runtime.stop()
+        assert agent.connection is None
+        assert socket.fileno() == -1
+
+        drain = asyncio.run_coroutine_threadsafe(_stall_drain(entered, cancelling), runtime.loop)
+        assert await asyncio.to_thread(entered.wait, 3.0)
+        await asyncio.wait_for(asyncio.to_thread(runtime.stop), timeout=8.0)
+    assert cancelling.is_set()
     assert drain.cancelled()
     assert runtime.loop.is_closed()
+
+
+async def test_synapse_agent_runtime_stop_closes_live_socket_after_drain_timeout() -> None:
+    """Even a stalled chat callback cannot leave its TCP socket on a closed loop."""
+    entered = threading.Event()
+    cancelling = threading.Event()
+
+    async def stall_chat(message: dict[str, Any]) -> None:
+        """Hold the callback during the first cancellation of its task."""
+        if message.get("payload") == "observe shutdown":
+            await _stall_drain(entered, cancelling)
+
+    async with running_hub() as (_, uri), AsyncExitStack() as clients:
+        peer = await connect_agent("A2A-STOP-PEER", uri)
+        clients.push_async_callback(peer.close)
+        agent = _ObservedClient("A2A-STOP-TIMEOUT", uri, stall_chat)
+        runtime = SynapseAgentRuntime(agent)
+        clients.push_async_callback(asyncio.to_thread, runtime.stop)
+        assert await asyncio.to_thread(runtime.start, ready_timeout=3.0)
+        connection = agent.connection
+        assert connection is not None
+        socket = connection.transport.get_extra_info("socket")
+        assert socket is not None and socket.fileno() >= 0
+        await peer.agent.chat("observe shutdown", target=agent.name)
+        assert await asyncio.to_thread(entered.wait, 3.0)
+
+        await asyncio.to_thread(runtime.stop)
+
+        assert cancelling.is_set()
+        assert socket.fileno() == -1, "the live TCP socket survived the cancelled drain"
+        assert agent.disconnected.is_set()
+        assert runtime.loop.is_closed()
+        assert not runtime._thread.is_alive()
 
 
 def test_push_config_path_rejects_empty_task_id() -> None:
