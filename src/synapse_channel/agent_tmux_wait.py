@@ -9,10 +9,9 @@
 
 from __future__ import annotations
 
+import math
 import os
-
-# Jitter spreads fleet-wide retry timing; it is not used for any security purpose.
-import random  # nosec B311 # jitter for retry timing, not a secret
+import random
 import subprocess  # nosec B404 # fixed argument vectors only, never a shell
 import sys
 import time
@@ -161,7 +160,12 @@ def _backoff_delay(
     """
     if failures <= 0:
         return 0.0
-    capped = min(base * (2.0 ** (failures - 1)), cap)
+    try:
+        delay = math.ldexp(base, failures - 1)
+    except OverflowError:
+        # Keep the sign of an unrepresentable scaled value before applying the cap.
+        delay = math.copysign(math.inf, base)
+    capped = min(delay, cap)
     if jitter <= 0.0:
         return capped
     return capped * (1.0 + jitter * rng())

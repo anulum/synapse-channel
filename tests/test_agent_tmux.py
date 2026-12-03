@@ -1340,11 +1340,14 @@ def test_wait_and_wake_resets_failure_counter_after_a_wake(tmp_path: Path) -> No
 
 
 def test_backoff_delay_grows_and_caps() -> None:
+    """Cap retries while retaining representable delays for small or zero bases."""
     assert _backoff_delay(0, base=1.0, cap=30.0) == 0.0
     assert _backoff_delay(1, base=1.0, cap=30.0) == 1.0
     assert _backoff_delay(2, base=1.0, cap=30.0) == 2.0
     assert _backoff_delay(3, base=1.0, cap=30.0) == 4.0
     assert _backoff_delay(10, base=1.0, cap=30.0) == 30.0
+    assert _backoff_delay(1025, base=2.0**-1023, cap=30.0) == 2.0
+    assert _backoff_delay(2000, base=0.0, cap=30.0) == 0.0
 
 
 def test_backoff_delay_adds_bounded_jitter() -> None:
@@ -1356,26 +1359,26 @@ def test_backoff_delay_adds_bounded_jitter() -> None:
 
 
 def test_wait_and_wake_jitters_the_default_backoff(tmp_path: Path) -> None:
+    """A prolonged outage keeps the capped jitter and still delivers the next wake."""
     config = _config(tmp_path)
+    failures = 1025
+    unavailable = _result(["synapse", "wait"], 3)
     runner = RecordingRunner(
-        [
-            _result(["synapse", "wait"], 3),
+        [unavailable] * failures
+        + [
             _result(["synapse", "wait"], 0, "sender: wake\n"),
             _result(["tmux", "send-keys"], 0),
         ]
     )
     sleeper = RecordingSleeper()
 
-    # The default retry_jitter is non-zero; a full-jitter rng inflates the
-    # one backoff delay above the bare base, while both submit probes use the
-    # configured delay.
     result = wait_and_wake(config, runner=runner, max_wakes=1, sleeper=sleeper, rng=lambda: 1.0)
 
     assert result == 0
-    backoff, pre_submit, post_submit = sleeper.delays
-    assert backoff > 1.0
-    assert pre_submit == config.submit_delay
-    assert post_submit == config.submit_delay
+    retries = sleeper.delays[:-2]
+    assert retries[:5] == [1.25, 2.5, 5.0, 10.0, 20.0]
+    assert retries[5:] == [37.5] * (failures - 5)
+    assert sleeper.delays[-2:] == [config.submit_delay, config.submit_delay]
 
 
 def test_wait_command_threads_a_custom_uri_and_token(tmp_path: Path) -> None:
