@@ -218,11 +218,52 @@ export function verifyMarketplaceArchive(archive) {
   };
 }
 
-async function requireLiveLinks(links) {
-  const checks = await Promise.all(links.map(async (url) => {
-    const response = await fetch(url, { method: "HEAD", redirect: "follow" });
-    return { ok: response.ok, status: response.status, url };
-  }));
+const liveLinkAttempts = 4;
+const liveLinkDelayMs = 2_000;
+
+function waitMilliseconds(milliseconds) {
+  return new Promise((resolve) => {
+    setTimeout(resolve, milliseconds);
+  });
+}
+
+function isTransientStatus(status) {
+  return status === 429 || status >= 500;
+}
+
+async function checkLiveLink(url, fetchImpl, sleep) {
+  let last = { ok: false, status: "unreachable", url };
+  for (let attempt = 1; attempt <= liveLinkAttempts; attempt += 1) {
+    try {
+      const response = await fetchImpl(url, { method: "HEAD", redirect: "follow" });
+      last = { ok: response.ok, status: response.status, url };
+      if (response.ok || !isTransientStatus(response.status)) {
+        return last;
+      }
+    } catch (error) {
+      last = { ok: false, status: `unreachable: ${String(error)}`, url };
+    }
+    if (attempt < liveLinkAttempts) {
+      await sleep(liveLinkDelayMs * attempt);
+    }
+  }
+  return last;
+}
+
+/**
+ * Require every registry listing link to answer successfully.
+ *
+ * A 429, a 5xx answer or a network error is retried up to four attempts in
+ * all, waiting 2, 4 and 6 seconds between them. Any other unsuccessful answer
+ * fails at once, so a moved or missing document is never retried into a pass.
+ *
+ * @param {string[]} links Absolute listing URLs taken from the packaged documents.
+ * @param {{ fetchImpl?: typeof fetch, sleep?: (milliseconds: number) => Promise<void> }} [options]
+ *   Injection points for tests; the defaults are the global fetch and a timer.
+ * @returns {Promise<void>} Resolves when every link answered successfully.
+ */
+export async function requireLiveLinks(links, { fetchImpl = fetch, sleep = waitMilliseconds } = {}) {
+  const checks = await Promise.all(links.map((url) => checkLiveLink(url, fetchImpl, sleep)));
   const failed = checks.find((check) => !check.ok);
   requireCondition(failed === undefined, `Registry listing URL is not live (${failed?.status}): ${failed?.url}`);
 }

@@ -14,6 +14,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   readPngDimensions,
+  requireLiveLinks,
   verifyMarketplaceArchive,
 } from "../scripts/verify-marketplace-package.mjs";
 import { repackVsix } from "../scripts/repack-vsix.mjs";
@@ -156,5 +157,71 @@ describe("Marketplace package policy", () => {
     } finally {
       await rm(directory, { recursive: true, force: true });
     }
+  });
+
+  describe("registry listing links", () => {
+    const listing = "https://github.com/anulum/synapse-channel/blob/0123456789abcdef0123456789abcdef01234567/clients/vscode/PRIVACY.md";
+
+    function answers(...steps: Array<number | Error>) {
+      const calls: string[] = [];
+      const fetchImpl = async (url: string | URL | Request): Promise<Response> => {
+        calls.push(String(url));
+        const step = steps.shift();
+        if (step === undefined) {
+          throw new Error("unexpected extra request");
+        }
+        if (step instanceof Error) {
+          throw step;
+        }
+        return new Response(null, { status: step });
+      };
+      const waits: number[] = [];
+      const sleep = async (milliseconds: number): Promise<void> => {
+        waits.push(milliseconds);
+      };
+      return { calls, fetchImpl: fetchImpl as typeof fetch, sleep, waits };
+    }
+
+    it("passes after a transient server answer recovers", async () => {
+      const probe = answers(503, 200);
+      await expect(requireLiveLinks([listing], probe)).resolves.toBeUndefined();
+      expect(probe.calls).toEqual([listing, listing]);
+      expect(probe.waits).toEqual([2_000]);
+    });
+
+    it("retries rate limiting and network errors before passing", async () => {
+      const probe = answers(429, new TypeError("fetch failed"), 200);
+      await expect(requireLiveLinks([listing], probe)).resolves.toBeUndefined();
+      expect(probe.waits).toEqual([2_000, 4_000]);
+    });
+
+    it("fails after four transient answers with the last status", async () => {
+      const probe = answers(503, 502, 500, 503);
+      await expect(requireLiveLinks([listing], probe)).rejects.toThrow(`Registry listing URL is not live (503): ${listing}`);
+      expect(probe.calls).toHaveLength(4);
+      expect(probe.waits).toEqual([2_000, 4_000, 6_000]);
+    });
+
+    it("fails at once on a missing document", async () => {
+      const probe = answers(404);
+      await expect(requireLiveLinks([listing], probe)).rejects.toThrow(`Registry listing URL is not live (404): ${listing}`);
+      expect(probe.calls).toHaveLength(1);
+      expect(probe.waits).toEqual([]);
+    });
+
+    it("reports an unreachable link after repeated network errors", async () => {
+      const failure = new TypeError("fetch failed");
+      const probe = answers(failure, failure, failure, failure);
+      await expect(requireLiveLinks([listing], probe)).rejects.toThrow(`Registry listing URL is not live (unreachable: TypeError: fetch failed): ${listing}`);
+      expect(probe.calls).toHaveLength(4);
+    });
+
+    it("checks every link and names the one that failed", async () => {
+      const other = listing.replace("PRIVACY.md", "SUPPORT.md");
+      const statuses = new Map([[listing, [200]], [other, [404]]]);
+      const fetchImpl = (async (url: string | URL | Request): Promise<Response> =>
+        new Response(null, { status: statuses.get(String(url))?.shift() ?? 599 })) as typeof fetch;
+      await expect(requireLiveLinks([listing, other], { fetchImpl, sleep: async () => {} })).rejects.toThrow(`(404): ${other}`);
+    });
   });
 });

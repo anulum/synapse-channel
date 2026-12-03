@@ -279,6 +279,8 @@ stays available by version. Where an existing setup must act, its entry below sa
 - CI shard packing attributes a JUnit case whose defining file lies outside the selected modules, such as a
   Hypothesis stateful `TestCase`, to the selected module named by its `classname`, instead of refusing the shard.
 
+- **The VS Code client's registry link check retries transient answers** (`clients/vscode/scripts/verify-marketplace-package.mjs`). A 429, a 5xx answer or a network error is retried up to four attempts in all, 2, 4 and 6 seconds apart, and any other unsuccessful answer still fails at once. One transient 503 from the code host had failed the release package check.
+
 - **Suppression markers fall by fixing their causes.** Source scanner markers drop from 121 to 100 and test typing exceptions from 116 to 73. Fixed SQL statements replace an interpolated export query, six headless drivers share the execution kernel's default runner, the seat waiter, the waker service and the verify command reuse existing process result types, and an architecture test pins which source modules may import `subprocess` directly. Test modules that used stand-ins now drive real loopback hubs, SDK clients, child processes and SQLite.
 
 ## [0.99.70] - 2026-12-01
