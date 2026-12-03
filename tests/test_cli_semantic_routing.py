@@ -9,12 +9,12 @@
 from __future__ import annotations
 
 import argparse
-import asyncio
 import json
 from pathlib import Path
 
 import pytest
 
+from cli_query_reply_helpers import query_reply_proxy
 from hub_e2e_helpers import AgentHandle, close_agents, connect_agent, free_port, running_hub
 from synapse_channel import cli, cli_semantic_routing
 from synapse_channel.core.hub import SynapseHub
@@ -290,40 +290,23 @@ async def test_route_task_reports_a_bad_observation_store(
     assert "missing event store" in capsys.readouterr().out
 
 
-class _SilentRoutingAgent:
-    """Connects and reports ready, but never delivers a single snapshot."""
-
-    def __init__(self, *_args: object, **_kwargs: object) -> None:
-        self.running = True
-
-    async def connect(self) -> None:
-        while self.running:
-            await asyncio.sleep(0.01)
-
-    async def wait_until_ready(self, *, timeout: float) -> bool:
-        return True
-
-    async def request_board(self) -> None:
-        return None
-
-    async def request_manifest(self) -> None:
-        return None
-
-    async def request_state(self) -> None:
-        return None
-
-
 async def test_route_task_names_the_snapshots_that_never_arrived(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """A ready hub that answers nothing yields the named missing snapshots."""
-    code = await cli_semantic_routing._route_task(
-        uri="ws://unused",
-        name="ROUTER",
-        task_id="T1",
-        agent_factory=_SilentRoutingAgent,  # type: ignore[arg-type] # probe double
-        response_timeout=0.1,
-    )
+    snapshots = ("board_snapshot", "manifest_snapshot", "state_snapshot")
+    async with (
+        running_hub() as (_, hub_uri),
+        query_reply_proxy(hub_uri, response_type=snapshots, lose_reply=True) as (uri, trace),
+    ):
+        code = await cli_semantic_routing._route_task(
+            uri=uri,
+            name="ROUTER",
+            task_id="T1",
+            response_timeout=0.5,
+        )
+    assert {"board_request", "manifest_request", "state_request"}.issubset(trace.requests)
+    assert set(snapshots).issubset(trace.replies)
     assert code == 1
     out = capsys.readouterr().out
     assert "did not return semantic routing snapshots" in out

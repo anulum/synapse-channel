@@ -9,11 +9,11 @@
 from __future__ import annotations
 
 import argparse
-import asyncio
 import json
 
 import pytest
 
+from cli_query_reply_helpers import query_reply_proxy
 from hub_e2e_helpers import AgentHandle, close_agents, connect_agent, free_port, running_hub
 from synapse_channel import cli, cli_directory
 from synapse_channel.core.hub import SynapseHub
@@ -161,35 +161,21 @@ def test_extractors_drop_malformed_snapshot_shapes() -> None:
     ]
 
 
-class _SilentDirectoryAgent:
-    """Connects and reports ready, but never delivers a single snapshot."""
-
-    def __init__(self, *_args: object, **_kwargs: object) -> None:
-        self.running = True
-
-    async def connect(self) -> None:
-        while self.running:
-            await asyncio.sleep(0.01)
-
-    async def wait_until_ready(self, *, timeout: float) -> bool:
-        return True
-
-    async def request_manifest(self) -> None:
-        return None
-
-    async def request_state(self) -> None:
-        return None
-
-
 async def test_directory_names_the_snapshots_that_never_arrived(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """A ready hub that answers nothing yields the named missing snapshots."""
-    code = await cli_directory._directory(
-        uri="ws://unused",
-        name="DIR",
-        agent_factory=_SilentDirectoryAgent,  # type: ignore[arg-type] # probe
-        response_timeout=0.1,
-    )
+    snapshots = ("manifest_snapshot", "state_snapshot")
+    async with (
+        running_hub() as (_, hub_uri),
+        query_reply_proxy(hub_uri, response_type=snapshots, lose_reply=True) as (uri, trace),
+    ):
+        code = await cli_directory._directory(
+            uri=uri,
+            name="DIR",
+            response_timeout=0.5,
+        )
+    assert {"manifest_request", "state_request"}.issubset(trace.requests)
+    assert set(snapshots).issubset(trace.replies)
     assert code == 1
     assert "did not return capability directory snapshots" in capsys.readouterr().out

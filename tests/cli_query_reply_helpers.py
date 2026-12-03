@@ -31,9 +31,18 @@ class ReplyTrace:
 
 @contextlib.asynccontextmanager
 async def query_reply_proxy(
-    uri: str, *, response_type: str, lose_reply: bool, close_code: int | None = None
+    uri: str,
+    *,
+    response_type: str | tuple[str, ...],
+    lose_reply: bool,
+    close_code: int | None = None,
 ) -> AsyncIterator[tuple[str, ReplyTrace]]:
-    """Pass the real handshake and requests; optionally lose or close on a reply."""
+    """Forward the real handshake and requests, optionally dropping selected replies.
+
+    A string selects a single reply kind. A tuple selects any of its kinds.
+    The trace records every original upstream reply, including dropped replies.
+    """
+    selected = (response_type,) if isinstance(response_type, str) else response_type
     trace = ReplyTrace()
 
     async def bridge(client: ServerConnection) -> None:
@@ -51,7 +60,7 @@ async def query_reply_proxy(
                     frame = json.loads(raw)
                     kind = str(frame.get("type"))
                     trace.replies.append(kind)
-                    if kind == response_type:
+                    if kind in selected:
                         if close_code is not None:
                             await client.close(code=close_code, reason="fixture reply loss")
                             return

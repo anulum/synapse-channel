@@ -17,6 +17,7 @@ from typing import Any, cast
 
 import pytest
 
+from cli_query_reply_helpers import query_reply_proxy
 from hub_e2e_helpers import close_agents, connect_agent, free_port, running_hub
 from synapse_channel import cli, cli_status
 from synapse_channel.cli_status import (
@@ -279,33 +280,19 @@ def test_status_is_documented_and_classified_stable() -> None:
     assert "synapse status" in _repo_text("docs/cli.md")
 
 
-class _SilentStatusAgent:
-    """Connects and reports ready, but neither snapshot ever arrives."""
-
-    def __init__(self, *_args: object, **_kwargs: object) -> None:
-        self.running = True
-
-    async def connect(self) -> None:
-        while self.running:
-            await asyncio.sleep(0.01)
-
-    async def wait_until_ready(self, *, timeout: float) -> bool:
-        return True
-
-    async def request_who(self) -> None:
-        return None
-
-    async def request_state(self) -> None:
-        return None
-
-
 async def test_query_status_marks_unanswered_snapshots_unavailable() -> None:
     """A ready hub that answers nothing never turns missing measurements into zeroes."""
-    status = await query_status(
-        uri="ws://unused",
-        agent_factory=_SilentStatusAgent,  # type: ignore[arg-type] # probe double, not an agent
-        attempts=2,
-    )
+    snapshots = ("who_snapshot", "state_snapshot")
+    async with (
+        running_hub() as (_, hub_uri),
+        query_reply_proxy(hub_uri, response_type=snapshots, lose_reply=True) as (uri, trace),
+    ):
+        status = await query_status(
+            uri=uri,
+            attempts=10,
+        )
+    assert {"who_request", "state_request"}.issubset(trace.requests)
+    assert set(snapshots).issubset(trace.replies)
     assert status.reachable is True
     assert (status.online, status.claims, status.resources) == (0, 0, 0)
     assert status.roster_available is False
