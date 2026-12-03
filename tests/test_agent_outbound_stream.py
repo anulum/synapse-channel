@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import time
 from collections.abc import Iterator
+from contextlib import AsyncExitStack
 from pathlib import Path
 from typing import Any
 
@@ -198,24 +199,49 @@ async def test_journalled_stream_resumes_from_a_midstream_cursor_over_the_real_h
         store.close()
 
 
-async def test_emit_frame_scopes_to_a_channel() -> None:
-    from synapse_channel.client.agent_outbound_stream import _emit_frame
-    from synapse_channel.core.streaming import OPEN, StreamFrame
+async def test_stream_reply_delivers_channel_frames_to_an_invited_member() -> None:
+    """The invited member receives the complete stream with its channel and target."""
+    channel = "ops"
+    async with running_hub() as (_hub, uri), AsyncExitStack() as clients:
+        sender = await connect_agent("TX", uri)
+        clients.push_async_callback(sender.close)
+        receiver = await connect_agent("RX", uri)
+        clients.push_async_callback(receiver.close)
+        await sender.agent.channel_create(channel)
+        await sender.recorder.wait_for(
+            lambda row: (
+                row.get("type") == "channel_result"
+                and row.get("channel") == channel
+                and row.get("members") == ["TX"]
+            )
+        )
+        await sender.agent.channel_invite(channel, "RX")
+        await sender.recorder.wait_for(
+            lambda row: (
+                row.get("type") == "channel_result"
+                and row.get("channel") == channel
+                and row.get("ok") is True
+                and "invited" in row["payload"]
+            )
+        )
+        await receiver.agent.channel_join(channel)
+        await receiver.recorder.wait_for(
+            lambda row: (
+                row.get("type") == "channel_result"
+                and row.get("channel") == channel
+                and row.get("members") == ["RX", "TX"]
+            )
+        )
+        stream_id = await sender.agent.stream_reply(["one ", "two"], target="RX", channel=channel)
+        await receiver.recorder.wait_for(
+            lambda row: row.get("stream_id") == stream_id and row.get("frame_type") == "done"
+        )
+        frames = [row for row in receiver.recorder.messages if row.get("stream_id") == stream_id]
 
-    calls: list[dict[str, Any]] = []
-
-    class _Recorder:
-        async def send_message(
-            self, msg_type: str, *, target: str = "all", payload: str = "", **extra: Any
-        ) -> None:
-            calls.append({"type": msg_type, "target": target, "payload": payload, **extra})
-
-    await _emit_frame(
-        _Recorder(),  # type: ignore[arg-type] # recorder is not the sender
-        StreamFrame("S1", 0, OPEN),
-        target="RX",
-        channel="ops",
+    assert [frame["frame_type"] for frame in frames] == ["open", "chunk", "chunk", "done"]
+    assert all(
+        frame["kind"] == "stream" and frame["target"] == "RX" and frame["channel"] == channel
+        for frame in frames
     )
-    assert calls[0]["channel"] == "ops"
-    assert calls[0]["target"] == "RX"
-    assert calls[0]["kind"] == "stream"
+    reply = _reassemble(frames, stream_id)
+    assert reply.closed and reply.text == "one two"
