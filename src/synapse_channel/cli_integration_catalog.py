@@ -89,7 +89,7 @@ def _version_matches(capability: HostCapability, observed: str | None) -> bool:
 
 
 def _child_adapter(args: argparse.Namespace, capability: HostCapability) -> tuple[int, str]:
-    """Reuse the installed, separately validated Claude/OpenCode entry points."""
+    """Run the installed adapter and return its complete status output."""
     command = [sys.executable, "-m", "synapse_channel.cli", "adapters"]
     profile = str(_profile(args, capability))
     if capability.key == "claude-code":
@@ -115,7 +115,7 @@ def _child_adapter(args: argparse.Namespace, capability: HostCapability) -> tupl
     except (OSError, subprocess.TimeoutExpired):
         return 2, "native adapter command failed"
     output = result.stdout.strip() if result.returncode == 0 else result.stderr.strip()
-    return result.returncode, output[:2_000]
+    return result.returncode, output
 
 
 async def _pi_diagnose(args: argparse.Namespace, binary: Path) -> None:
@@ -199,7 +199,7 @@ def _opencode_state(details: str) -> str:
 def _report_adapter(
     args: argparse.Namespace, capability: HostCapability, row: dict[str, Any]
 ) -> int:
-    """Report an installed child adapter's verdict using the catalog's public state names."""
+    """Read the child verdict in full and bound the diagnostic included in the catalog row."""
     code, details = _child_adapter(args, capability)
     if capability.key == "claude-code" and code == 0:
         try:
@@ -213,7 +213,7 @@ def _report_adapter(
             code = 1
     else:
         row["state"] = "ok" if code == 0 else "error"
-    row["details"] = details
+    row["details"] = details[:2_000]
     print(json.dumps(row, sort_keys=True))
     return code
 

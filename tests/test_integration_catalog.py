@@ -36,6 +36,37 @@ def _exact_pi_host() -> Path | None:
     return host if result.returncode == 0 and result.stdout.strip() == "0.87.1" else None
 
 
+def _long_profile(root: Path) -> Path:
+    """Create a valid path whose JSON spelling exceeds the catalog detail limit."""
+    # JSON escapes each middle dot into six characters. Its UTF-8 path stays
+    # short enough for the host's staging directory on macOS.
+    return root.joinpath(*(["·" * 70] * 5))
+
+
+def test_claude_inspection_bounds_details_after_reading_the_child_state(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Report an absent long profile through the public CLI without creating it."""
+    profile = _long_profile(tmp_path)
+    assert len(json.dumps(str(profile))) > 2_000
+    result = cli.main(
+        [
+            "integrations",
+            "inspect",
+            "claude-code",
+            "--profile-root",
+            str(profile),
+            "--host-bin",
+            str(tmp_path / "unavailable"),
+        ]
+    )
+    report = json.loads(capsys.readouterr().out)
+    assert result == 0, report["state"]
+    assert report["state"] == "absent"
+    assert len(report["details"]) == 2_000
+    assert not profile.exists()
+
+
 def test_public_catalog_lists_each_reviewed_host(capsys: pytest.CaptureFixture[str]) -> None:
     assert cli.main(["integrations", "list"]) == 0
     rows = json.loads(capsys.readouterr().out)
@@ -293,8 +324,9 @@ def test_public_claude_lifecycle_validates_and_removes_an_isolated_plugin(
         pytest.skip("exact Claude Code 2.1.311 host unavailable")
     synapse = Path(sysconfig.get_path("scripts")) / "synapse"
     assert synapse.is_file()
-    profile = tmp_path / "claude"
-    profile.mkdir()
+    native = mode == ("--native-session",)
+    profile = _long_profile(tmp_path) if native else tmp_path / "claude"
+    profile.mkdir(parents=True)
     unrelated = profile / "keep.txt"
     unrelated.write_text("preserve", encoding="utf-8")
     common = ["--profile-root", str(profile), "--host-bin", str(host)]
@@ -318,13 +350,15 @@ def test_public_claude_lifecycle_validates_and_removes_an_isolated_plugin(
         )
         == 0
     )
-    assert json.loads(capsys.readouterr().out)["state"] == "owned"
+    installed = json.loads(capsys.readouterr().out)
+    assert installed["state"] == "owned"
+    if native:
+        assert len(installed["details"]) == 2_000
     plugin = profile / "skills/synapse-channel"
     bridge = json.loads((plugin / ".mcp.json").read_bytes())["mcpServers"]["synapse"]["args"]
     hook = json.loads((plugin / "hooks/hooks.json").read_bytes())["hooks"]["PreToolUse"][0][
         "hooks"
     ][0]
-    native = mode == ("--native-session",)
     assert (bridge[-2:] == ["--native-client", "claude"]) == native
     assert ("--native-session" in hook["args"]) == native
     assert cli.main(["integrations", "diagnose", "claude-code", *common]) == 0
