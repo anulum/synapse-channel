@@ -60,13 +60,16 @@ def _python_command(source: str) -> list[str]:
 
 def _launching_popen_factory(
     commands: list[list[str]],
+    *,
+    process_type: type[subprocess.Popen[str]] = subprocess.Popen,
 ) -> tuple[Callable[..., subprocess.Popen[str]], list[subprocess.Popen[str]]]:
+    """Start a real child for each requested command and retain its process handle."""
     iterator = iter(commands)
     launched: list[subprocess.Popen[str]] = []
 
     def popen(_argv: list[str], **kwargs: Any) -> subprocess.Popen[str]:
         # Honour the launcher's own stream settings, so a pipe it asked for is real.
-        proc: subprocess.Popen[str] = subprocess.Popen(next(iterator), **kwargs)
+        proc = process_type(next(iterator), **kwargs)
         launched.append(proc)
         return proc
 
@@ -392,29 +395,31 @@ def test_hub_is_listening_reports_connect_success_and_failure() -> None:
     assert _hub_is_listening(1234, connect=_refuse) is False
 
 
-def test_shutdown_escalates_to_kill_on_an_unexpected_terminate_error() -> None:
-    """An OS error from terminate is not swallowed silently — the child is killed."""
+def test_run_team_kills_and_reaps_a_child_after_an_unexpected_terminate_error() -> None:
+    """A failed termination still leaves the launcher's actual child reaped on return."""
+    attempts: list[int] = []
 
-    class ExplodingProc:
-        def __init__(self) -> None:
-            self.killed = False
-            self.waits = 0
-
-        def poll(self) -> None:
-            return None
+    class RefusesTerminate(subprocess.Popen[str]):
+        """Keep OS-backed kill and wait operations, forcing only the termination error."""
 
         def terminate(self) -> None:
-            msg = "terminate failed"
-            raise RuntimeError(msg)
+            """Record the launcher's first attempt and raise an unexpected error."""
+            attempts.append(self.pid)
+            raise RuntimeError("terminate failed")
 
-        def kill(self) -> None:
-            self.killed = True
+    def interrupt(_seconds: float) -> None:
+        """Ask the launcher to shut down after its hub is ready."""
+        raise KeyboardInterrupt
 
-        def wait(self, timeout: float) -> int:
-            self.waits += 1
-            return 0
-
-    exploding = ExplodingProc()
-    _shutdown([("x", exploding)], timeout_seconds=0.05)  # type: ignore[list-item] # not a task
-    assert exploding.killed
-    assert exploding.waits == 1
+    popen, launched = _launching_popen_factory(
+        [_python_command("import time; time.sleep(30)")], process_type=RefusesTerminate
+    )
+    try:
+        assert run_team(no_workers=True, popen=popen, sleep=interrupt, is_hub_ready=_ready) == 0
+        (child,) = launched
+        assert attempts == [child.pid]
+        assert child.returncode is not None and child.returncode != 0
+    finally:
+        for child in launched:
+            child.kill()
+            child.wait(timeout=5)
