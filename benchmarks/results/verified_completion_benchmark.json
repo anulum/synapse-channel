@@ -22,8 +22,8 @@
   },
   "host": {
     "cpu": "x86_64",
-    "platform": "Linux-7.0.0-34-generic-x86_64-with-glibc2.39",
-    "python": "3.12.3"
+    "platform": "Linux-7.0.0-42-generic-x86_64-with-glibc2.39",
+    "python": "3.12.14"
   },
   "not_measured": [
     "network faults",
@@ -33,7 +33,7 @@
     "the reproducible public fault-and-effect benchmark (baseline, Core and Core with Fleet)"
   ],
   "schema": "synapse.verified-completion-benchmark.v2",
-  "seconds": 7.849132280796766,
+  "seconds": 7.518509940011427,
   "sidecar": "off",
   "tasks_per_cohort": 4,
   "wrong_content": {

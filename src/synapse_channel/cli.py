@@ -307,9 +307,9 @@ def _requested_command(argv: list[str]) -> str | None:
     ``--`` separator names the command. A token this misjudges simply falls
     back to the full parser, which owns the error message.
     """
-    for token in argv:
-        if token != "--" and not token.startswith("-"):  # nosec B105 # argv separator, not a secret
-            return token
+    for argument in argv:
+        if not argument.startswith("-"):
+            return argument
     return None
 
 
