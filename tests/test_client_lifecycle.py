@@ -12,8 +12,10 @@ import asyncio
 import contextlib
 import errno
 import json
+import signal
+import subprocess
 import sys
-from collections.abc import AsyncIterator, Callable, Coroutine
+from collections.abc import AsyncIterator
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -453,28 +455,24 @@ async def test_verbose_agent_reports_a_closed_connection(
     assert "Connection lost:" in capsys.readouterr().out
 
 
-def test_start_reports_a_keyboard_interrupt(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """The blocking entry point catches Ctrl-C and reports the shutdown."""
-    agent = SynapseAgent("SCRIPT", _noop_handler, uri="ws://unused", verbose=True)
+async def _interrupt_registered_client(*, verbose: bool) -> str:
+    """Interrupt a separate SDK script once the real hub announces its registration."""
+    async with running_hub() as (_, uri):
+        result = await asyncio.to_thread(
+            subprocess.run,
+            [sys.executable, __file__, uri, "verbose" if verbose else "quiet"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=True,
+        )
+    assert result.stderr.splitlines().count("registered") == 1
+    return result.stdout
 
-    def interrupt(_coro: object) -> None:
-        raise KeyboardInterrupt
 
-    monkeypatch.setattr("synapse_channel.client.agent_lifecycle.asyncio.run", _closing(interrupt))
-    agent.start()
-    assert "Shutting down." in capsys.readouterr().out
-
-
-def _closing(runner: Callable[[object], None]) -> Callable[[object], None]:
-    """Wrap a fake asyncio.run so the un-awaited coroutine is closed first."""
-
-    def run(coro: object) -> None:
-        coro.close()  # type: ignore[attr-defined] # close is not on object
-        runner(coro)
-
-    return run
+async def test_start_reports_a_keyboard_interrupt() -> None:
+    """A registered SDK script reports Ctrl-C and exits successfully."""
+    assert "[SCRIPT] Shutting down." in await _interrupt_registered_client(verbose=True)
 
 
 async def _noop_handler(_data: object) -> None:
@@ -532,19 +530,9 @@ async def test_quiet_agent_swallows_a_refusal_shaped_os_error(
     assert capsys.readouterr().out == ""
 
 
-def test_start_quiet_keyboard_interrupt(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """verbose=False keeps the Ctrl-C shutdown note silent."""
-    agent = SynapseAgent("LONELY", _noop_handler, verbose=False)
-
-    def interrupt(coro: Coroutine[Any, Any, None]) -> None:
-        coro.close()
-        raise KeyboardInterrupt
-
-    monkeypatch.setattr("asyncio.run", interrupt)
-    agent.start()
-    assert capsys.readouterr().out == ""
+async def test_start_quiet_keyboard_interrupt() -> None:
+    """A quiet SDK script handles Ctrl-C without printing to stdout."""
+    assert await _interrupt_registered_client(verbose=False) == ""
 
 
 async def _connect_until_ready(agent: SynapseAgent) -> asyncio.Task[None]:
@@ -656,3 +644,16 @@ async def test_mailbox_cursor_and_owner_lease_survive_a_reconnect() -> None:
         assert agent.mailbox_cursor == 7
         assert agent.owner_lease == "persisted-lease-token"
         await _close_and_join(agent, second)
+
+
+async def _interrupt_when_registered(message: dict[str, object]) -> None:
+    """Deliver Ctrl-C to the child once it receives its own presence from the hub."""
+    if message.get("type") == "presence_update" and message.get("agent") == "SCRIPT":
+        print("registered", file=sys.stderr, flush=True)
+        signal.raise_signal(signal.SIGINT)
+
+
+if __name__ == "__main__":
+    SynapseAgent(
+        "SCRIPT", _interrupt_when_registered, uri=sys.argv[1], verbose=sys.argv[2] == "verbose"
+    ).start()
