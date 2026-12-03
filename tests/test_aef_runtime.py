@@ -203,9 +203,10 @@ def test_worker_logs_an_error_when_no_callback_is_supplied(
         ({"max_receipts": True}, "receipt limit"),
     ],
 )
-def test_drain_rejects_invalid_bounds(
-    tmp_path: Path, kwargs: dict[str, object], message: str
-) -> None:
+def test_drain_rejects_invalid_bounds(tmp_path: Path, kwargs: dict[str, int], message: str) -> None:
+    """Reject invalid integer bounds and leave the queued event available for delivery."""
     config = _config(tmp_path)
+    _append_claim(config, "pending")
     with pytest.raises(ValueError, match=message):
-        drain_aef_database(config, **kwargs)  # type: ignore[arg-type] # the drain fields are wrong
+        drain_aef_database(config, **kwargs)
+    assert drain_aef_database(config, batch_size=1, max_receipts=1) == 1

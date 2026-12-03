@@ -226,11 +226,13 @@ def test_maintenance_reopen_without_route_flag_still_protects_pending_source(
 
 
 @pytest.mark.parametrize("limit", [0, True, 10_001])
-def test_pending_limit_is_bounded(tmp_path: Path, limit: object) -> None:
-    store = _store(tmp_path / "hub.db")
-    with pytest.raises(ValueError, match="outbox limit"):
-        store.pending_aef_events(limit=limit)  # type: ignore[arg-type] # limit is not an int
-    store.close()
+def test_pending_limit_is_bounded(tmp_path: Path, limit: int) -> None:
+    """Reject invalid limits and return the queued event on the next bounded read."""
+    with _store(tmp_path / "hub.db") as store:
+        sequence = _append_claim(store, "pending")
+        with pytest.raises(ValueError, match="outbox limit"):
+            store.pending_aef_events(limit=limit)
+        assert [event.seq for event in store.pending_aef_events(limit=1)] == [sequence]
 
 
 def test_disabled_outbox_is_a_noop(tmp_path: Path) -> None:

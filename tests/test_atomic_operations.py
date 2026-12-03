@@ -648,8 +648,16 @@ async def test_actor_cancellation_publishes_uncommitted_persisted_candidate(
 
 
 @pytest.mark.parametrize("limit", [0, True, 10_001])
-def test_pending_operation_intent_limit_is_bounded(tmp_path: Path, limit: object) -> None:
-    store = EventStore(tmp_path / "limit.db")
-    with pytest.raises(ValueError, match="operation outbox limit"):
-        store.pending_operation_intents(limit=limit)  # type: ignore[arg-type] # limit is not an int
-    store.close()
+def test_pending_operation_intent_limit_is_bounded(tmp_path: Path, limit: int) -> None:
+    """Reject invalid limits without consuming the queued operation intent."""
+    with EventStore(tmp_path / "limit.db") as store:
+        store.commit_operation(
+            operation_key="pending",
+            request_digest="a" * 64,
+            response={"status": "completed"},
+            events=(("step", {}),),
+            intent={"task_id": "pending"},
+        )
+        with pytest.raises(ValueError, match="operation outbox limit"):
+            store.pending_operation_intents(limit=limit)
+        assert store.pending_operation_intents(limit=1) == (("pending", {"task_id": "pending"}),)
