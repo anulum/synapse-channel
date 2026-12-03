@@ -10,7 +10,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import sqlite3
 from collections.abc import Callable, Sequence
+from contextlib import closing
 from pathlib import Path
 
 import pytest
@@ -163,42 +165,51 @@ def test_observe_reports_a_corrupt_database(
 def test_observe_handles_a_store_that_fails_to_open(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    import sqlite3
-
+    """An exclusive writer blocks the read-only open until the lock is released."""
     db = tmp_path / "present.db"
-    db.write_text("exists", encoding="utf-8")  # passes the is_file check
+    EventStore(db).close()
+    args = _args("observe", "--peer-db", str(db), "--json")
+    with closing(sqlite3.connect(db)) as writer:
+        assert writer.execute("PRAGMA journal_mode=DELETE").fetchone() == ("delete",)
+        writer.execute("BEGIN EXCLUSIVE")
+        assert _cmd_observe(args) == 2
+        captured = capsys.readouterr()
+        assert captured.out == ""
+        assert "could not read peer event store" in captured.err
+        writer.rollback()
 
-    def _failing_factory(_path: str) -> EventStore:
-        raise sqlite3.OperationalError("database is locked")
-
-    args = _args("observe", "--peer-db", str(db))
-    assert _cmd_observe(args, store_factory=_failing_factory) == 2
-    assert "could not read peer event store" in capsys.readouterr().err
+    assert _cmd_observe(args) == 0
+    assert json.loads(capsys.readouterr().out)["board"] == {}
 
 
 def test_observe_handles_a_read_failure_after_opening(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    import sqlite3
+    """A read-only observer closes its reader when the event query fails."""
+    from synapse_channel.core.persistence_reader import EventLogReader
 
     db = tmp_path / "present.db"
-    db.write_text("exists", encoding="utf-8")
+    with closing(sqlite3.connect(db)) as connection:
+        connection.execute("CREATE TABLE events (seq INTEGER PRIMARY KEY, ts REAL, kind TEXT)")
+        connection.commit()
+    original = db.read_bytes()
+    opened: list[EventLogReader] = []
 
-    class _BadReadStore:
-        def read_since(self, _after_seq: int) -> list[object]:
-            raise sqlite3.DatabaseError("disk I/O error")
+    def open_reader(path: str) -> EventLogReader:
+        """Retain the actual read-only handle so closure can be checked after the command."""
+        reader = EventLogReader(path)
+        opened.append(reader)
+        return reader
 
-        def close(self) -> None:
-            return None
-
-    args = _args("observe", "--peer-db", str(db))
-
-    # opens fine but the read fails — the store is still closed in the finally
-    def factory(_path: str) -> _BadReadStore:
-        return _BadReadStore()
-
-    assert _cmd_observe(args, store_factory=factory) == 2  # type: ignore[arg-type] # bad store
-    assert "could not read peer event store" in capsys.readouterr().err
+    args = _args("observe", "--peer-db", str(db), "--json")
+    assert _cmd_observe(args, store_factory=open_reader) == 2
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "could not read peer event store: no such column: payload" in captured.err
+    assert len(opened) == 1
+    with pytest.raises(sqlite3.ProgrammingError, match="closed database"):
+        opened[0].count()
+    assert db.read_bytes() == original
 
 
 def test_peer_id_defaults_to_the_db_stem() -> None:
