@@ -64,7 +64,7 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 def open_provider_request(request: urllib.request.Request, *, timeout: float) -> Any:
     """Open HTTP without credential-forwarding redirects."""
     opener = urllib.request.build_opener(_NoRedirect())
-    return opener.open(request, timeout=timeout)  # nosec B310 # redirects are refused
+    return opener.open(request, timeout=timeout)
 
 
 @dataclass(frozen=True)
