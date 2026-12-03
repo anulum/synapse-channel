@@ -55,7 +55,7 @@ from synapse_channel.core.receipt_signing import (
 )
 from synapse_channel.core.release_verification import check_receipt_merkle_commitment
 
-_STATUS_GLYPH = {"pass": "✓", "warn": "!", "fail": "✗", "not_applicable": "·"}  # nosec B105 # status names, not secrets
+_STATUS_GLYPH = {PASS: "✓", WARN: "!", FAIL: "✗", NOT_APPLICABLE: "·"}
 
 
 def _load_receipt(path: str | Path) -> dict[str, Any]:
@@ -98,7 +98,7 @@ def _print_text_report(report: dict[str, Any]) -> None:
     for decision in report["decisions"]:
         glyph = _STATUS_GLYPH.get(decision["status"], "?")
         print(f"  {glyph} {decision['rule']}: {decision['reason']}")
-        if decision["next_action"] and decision["status"] in ("warn", "fail"):
+        if decision["next_action"] and decision["status"] in (WARN, FAIL):
             print(f"      next: {decision['next_action']}")
     policy = report["policy"]
     origin = (

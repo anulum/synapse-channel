@@ -55,13 +55,17 @@ def _run(argv: list[str]) -> int:
 def test_text_report_passes_and_returns_zero(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    policy = _policy(tmp_path, {"required_tests": {"commands": ["pytest"]}})
+    """Display each successful or inapplicable rule alongside the overall decision."""
+    policy = _policy(
+        tmp_path, {"required_tests": {"commands": ["pytest"]}, "known_failure_acknowledgement": {}}
+    )
     receipt = _receipt(tmp_path, evidence=["pytest -q passed"])
     code = _run(["policy-check", "T1", "--policy", str(policy), "--receipt-json", str(receipt)])
     out = capsys.readouterr().out
     assert code == 0
     assert "-> pass" in out
-    assert "required_tests" in out
+    assert "  ✓ required_tests:" in out
+    assert "  · known_failure_acknowledgement:" in out
 
 
 def test_json_report_is_structured(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -89,6 +93,7 @@ def test_json_report_is_structured(tmp_path: Path, capsys: pytest.CaptureFixture
 def test_enforce_mode_blocks_and_returns_one(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """Identify the failed rule when enforcement blocks the task."""
     policy = _policy(tmp_path, {"no_merge_without_receipt": {"required": True}}, mode="enforcement")
     receipt = _receipt(tmp_path)
     code = _run(
@@ -96,6 +101,7 @@ def test_enforce_mode_blocks_and_returns_one(
     )
     out = capsys.readouterr().out
     assert code == 1
+    assert "  ✗ no_merge_without_receipt:" in out
     assert "BLOCKED" in out
 
 
@@ -109,10 +115,12 @@ def test_enforce_without_failures_returns_zero(tmp_path: Path) -> None:
 
 
 def test_warn_next_action_is_shown(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Identify the warning and show its suggested action."""
     policy = _policy(tmp_path, {"evidence_freshness": {"max_age_seconds": 10}})
     receipt = _receipt(tmp_path, freshness_seconds=99.0)
     _run(["policy-check", "T1", "--policy", str(policy), "--receipt-json", str(receipt)])
     out = capsys.readouterr().out
+    assert "  ! evidence_freshness:" in out
     assert "next:" in out
 
 
