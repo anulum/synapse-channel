@@ -449,17 +449,41 @@ async def test_resolve_sender_denies_name_switch_and_reports_system_message() ->
     ]
 
 
-async def test_close_socket_waits_when_supported_and_ignores_close_errors() -> None:
+async def test_close_socket_waits_when_supported_and_logs_failures_at_debug(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Both close phases are best effort and only the exception class is logged."""
+
+    class FailedWait(_Socket):
+        """A transport that accepts close and then loses the connection."""
+
+        async def wait_closed(self) -> None:
+            """Report the transport's own failure during close propagation."""
+            raise ConnectionResetError("fixture transport detail")
+
     waitable = _WaitableSocket()
     plain = _Socket()
-
-    await HubClientRegistry.close_socket(waitable, code=4000, reason="done")
-    await HubClientRegistry.close_socket(plain, code=4001, reason="plain")
-    await HubClientRegistry.close_socket(_FailingCloseSocket(), code=4002, reason="already gone")
+    failed_wait = FailedWait()
+    with caplog.at_level(logging.DEBUG, logger="synapse.hub"):
+        await HubClientRegistry.close_socket(waitable, code=4000, reason="done")
+        await HubClientRegistry.close_socket(plain, code=4001, reason="plain")
+        await HubClientRegistry.close_socket(
+            _FailingCloseSocket(), code=4002, reason="already gone"
+        )
+        await HubClientRegistry.close_socket(failed_wait, code=4003, reason="finished")
 
     assert waitable.close_calls == [(4000, "done")]
     assert waitable.wait_closed_calls == 1
     assert plain.close_calls == [(4001, "plain")]
+    assert failed_wait.close_calls == [(4003, "finished")]
+    assert [
+        (record.levelno, record.getMessage(), record.exc_info)
+        for record in caplog.records
+        if record.name == "synapse.hub"
+    ] == [
+        (logging.DEBUG, "WebSocket close failed (RuntimeError)", None),
+        (logging.DEBUG, "WebSocket close failed (ConnectionResetError)", None),
+    ]
 
 
 def test_remote_host_normalises_supported_address_shapes() -> None:

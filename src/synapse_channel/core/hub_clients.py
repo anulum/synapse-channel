@@ -622,15 +622,27 @@ class HubClientRegistry:
 
     @staticmethod
     async def close_socket(websocket: Any, *, code: int, reason: str) -> None:
-        """Close a websocket and wait for close propagation when supported."""
+        """Close the socket and wait for the closing handshake when supported.
+
+        Transport failures end cleanup with a debug message naming the exception class.
+        Task cancellation propagates to the caller.
+
+        Parameters
+        ----------
+        websocket : object
+            Transport with an asynchronous close method and an optional wait_closed method.
+        code : int
+            WebSocket close status sent to the peer.
+        reason : str
+            Explanation sent to the peer in the close frame.
+        """
         try:
             await websocket.close(code=code, reason=reason)
             wait_closed = getattr(websocket, "wait_closed", None)
             if callable(wait_closed):
                 await wait_closed()
-        # Closing is best-effort: the socket may already be gone.
-        except Exception:  # nosec B110 # best-effort close; the socket may be gone
-            pass
+        except Exception as exc:
+            logger.debug("WebSocket close failed (%s)", type(exc).__name__)
 
     @staticmethod
     def remote_host(websocket: Any) -> str:
