@@ -9,7 +9,11 @@
 from __future__ import annotations
 
 import math
+from contextlib import AsyncExitStack
 from pathlib import Path
+from typing import Any
+
+import pytest
 
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from synapse_channel.core.auth import TokenAuthenticator
@@ -232,72 +236,68 @@ async def test_task_update_failure_errors_sender_end_to_end() -> None:
             await close_agents(alpha)
 
 
-async def test_release_receipt_progress_is_not_broadcast_when_the_board_refuses() -> None:
-    """A refused progress append never turns into a broadcast note."""
-    from synapse_channel.core.handlers.leasing import _record_release_receipt_progress
-    from synapse_channel.core.receipts import build_release_receipt
+async def _observe_release_progress(hub: SynapseHub) -> list[dict[str, Any]]:
+    """Collect the peer's progress frames through the next message from the lease owner."""
+    async with running_hub(hub) as (_, uri), AsyncExitStack() as agents:
+        owner = await connect_agent("ALPHA", uri)
+        agents.push_async_callback(owner.close)
+        peer = await connect_agent("BETA", uri)
+        agents.push_async_callback(peer.close)
 
+        await owner.agent.claim("T1")
+        await owner.recorder.wait_for(lambda m: m["type"] == "claim_granted")
+        await owner.agent.release("T1", evidence=["finished check"])
+        granted = await peer.recorder.wait_for(lambda m: m["type"] == "release_granted")
+        assert granted["receipt"]["evidence"] == ["finished check"]
+
+        # The same owner connection sends both messages. Once the peer sees the chat,
+        # it has received every progress frame the hub broadcast while handling release.
+        await owner.agent.chat("release complete", target="BETA")
+        await peer.recorder.wait_for(
+            lambda m: (
+                m["type"] == "chat"
+                and m["sender"] == "ALPHA"
+                and m["payload"] == "release complete"
+            )
+        )
+        return [m["note"] for m in peer.recorder.messages if m["type"] == "ledger_progress_posted"]
+
+
+async def test_release_receipt_progress_is_not_broadcast_when_the_board_refuses(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Releasing succeeds when an unsupported note kind makes the board refuse the append."""
+    from synapse_channel.core.handlers import leasing
+
+    monkeypatch.setattr(leasing, "RELEASE_RECEIPT_NOTE_KIND", "unsupported-receipt-kind")
     hub = SynapseHub(hub_id="syn-test")
-    broadcasts: list[object] = []
-
-    async def record_broadcast(data: object) -> frozenset[str]:
-        """Record the frame without manufacturing completed recipient writes."""
-        broadcasts.append(data)
-        return frozenset()
-
-    hub.broadcast = record_broadcast  # type: ignore[method-assign] # probe double
-    hub.blackboard.post_progress = (  # type: ignore[method-assign] # probe double
-        lambda **_kwargs: (False, "quota exhausted")
-    )
-    receipt = build_release_receipt(task_id="T1", owner="alice")
-    await _record_release_receipt_progress(hub, receipt)
-    assert broadcasts == []
+    assert await _observe_release_progress(hub) == []
+    assert not hub.blackboard.progress
 
 
 async def test_release_receipt_progress_broadcasts_without_a_journal() -> None:
-    """An in-memory hub records the note as a broadcast, skipping the log."""
-    from synapse_channel.core.handlers.leasing import _record_release_receipt_progress
-    from synapse_channel.core.receipts import build_release_receipt
-
-    hub = SynapseHub(hub_id="syn-test")  # journal is None by default
-    broadcasts: list[dict[str, object]] = []
-
-    async def record_broadcast(data: dict[str, object]) -> frozenset[str]:
-        """Record the frame without manufacturing completed recipient writes."""
-        broadcasts.append(data)
-        return frozenset()
-
-    hub.broadcast = record_broadcast  # type: ignore[method-assign] # probe double
-    receipt = build_release_receipt(task_id="T1", owner="alice")
-    await _record_release_receipt_progress(hub, receipt)
-    assert len(broadcasts) == 1
-    assert broadcasts[0]["type"] == "ledger_progress_posted"
+    """The peer sees precisely the assessment stored on the in-memory board."""
+    hub = SynapseHub(hub_id="syn-test")
+    notes = await _observe_release_progress(hub)
+    (note,) = hub.blackboard.progress
+    assert (note.task_id, note.author, note.kind) == ("T1", "ALPHA", "assessment")
+    assert "evidence=finished check" in note.text
+    assert notes == [note.as_dict()]
 
 
 async def test_release_receipt_progress_records_into_a_journal(tmp_path: Path) -> None:
-    """With a durable log the receipt note lands in the journal AND broadcasts."""
-    from synapse_channel.core.handlers.leasing import _record_release_receipt_progress
+    """The peer, the board and the reopened journal agree on the complete release note."""
     from synapse_channel.core.persistence import EventStore
-    from synapse_channel.core.receipts import build_release_receipt
 
-    journal = EventStore(tmp_path / "hub.db")
-    try:
-        hub = SynapseHub(hub_id="syn-test", journal=journal)
-        broadcasts: list[dict[str, object]] = []
+    path = tmp_path / "hub.db"
+    with EventStore(path) as journal:
+        hub = SynapseHub(hub_id="syn-test", journal=journal, anti_rollback_checkpoint=False)
+        notes = await _observe_release_progress(hub)
+        (note,) = hub.blackboard.progress
+        assert notes == [note.as_dict()]
 
-        async def record_broadcast(data: dict[str, object]) -> frozenset[str]:
-            """Record the frame without manufacturing completed recipient writes."""
-            broadcasts.append(data)
-            return frozenset()
-
-        hub.broadcast = record_broadcast  # type: ignore[method-assign] # probe double
-        receipt = build_release_receipt(task_id="T1", owner="alice")
-        await _record_release_receipt_progress(hub, receipt)
-        assert len(broadcasts) == 1
-        kinds = [event.kind for event in journal.read_since(0)]
-        assert "ledger_progress" in kinds
-    finally:
-        journal.close()
+    with EventStore(path) as reopened:
+        assert [e.payload for e in reopened.read_since(0) if e.kind == "ledger_progress"] == notes
 
 
 async def test_a_handoff_to_an_agent_that_is_not_online_is_denied_end_to_end() -> None:
