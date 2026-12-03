@@ -313,39 +313,50 @@ def test_cmd_hub_aef_startup_reconciles_existing_outbox_before_serve(
 
 def test_cmd_hub_aef_startup_failure_closes_the_authoritative_store(
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
+    """A receipt log opened under the wrong hub name closes the journal before retry."""
     import sqlite3
 
-    from synapse_channel import cli_processes_hub
+    from synapse_channel.core.aef_emission import AefReceiptLog
     from synapse_channel.core.persistence import EventStore
-    from synapse_channel.core.receipt_signing import generate_receipt_signing_key
+    from synapse_channel.core.receipt_signing import (
+        generate_receipt_signing_key,
+        load_receipt_signing_key,
+    )
 
     db = tmp_path / "events.db"
     key_path = tmp_path / "receipt-key"
     generate_receipt_signing_key(key_path)
-    opened: list[EventStore] = []
+    key = load_receipt_signing_key(key_path)
+    with AefReceiptLog(db, hub_id="original.example", signing_key=key) as receipts:
+        assert receipts.count() == 0
 
-    def store_factory(path: str, **kwargs: object) -> EventStore:
-        store = EventStore(path, **kwargs)  # type: ignore[arg-type] # store options vary
-        opened.append(store)
-        return store
+    closed: list[EventStore] = []
 
-    def fail_startup(_config: object) -> int:
-        raise RuntimeError("corrupt pending evidence")
+    class ObservedJournal(EventStore):
+        """Keep the authoritative journal available for inspection after close."""
 
-    monkeypatch.setattr(cli_processes_hub, "drain_aef_startup_backlog", fail_startup)
-    ns = _hub_ns(
-        db=str(db),
-        hub_id="hub.example",
-        aef_signing_key=str(key_path),
+        def close(self) -> None:
+            """Close the real SQLite connection and retain a reference to the store."""
+            super().close()
+            closed.append(self)
+
+    ns = _hub_ns(db=str(db), hub_id="other.example", aef_signing_key=str(key_path))
+    assert cli_processes._cmd_hub(ns, runner=_close_runner, store_factory=ObservedJournal) == 2
+    assert (
+        "AEF startup reconciliation failed: AEF log metadata does not match"
+        in capsys.readouterr().err
     )
-    assert cli_processes._cmd_hub(ns, runner=_close_runner, store_factory=store_factory) == 2
-    assert "AEF startup reconciliation failed" in capsys.readouterr().err
-    assert opened
+    assert len(closed) == 1
     with pytest.raises(sqlite3.ProgrammingError, match="closed database"):
-        opened[0].count()
+        closed[0].count()
+
+    ns.hub_id = "original.example"
+    assert cli_processes._cmd_hub(ns, runner=_close_runner) == 0
+    assert "startup_settled=0" in capsys.readouterr().err
+    with AefReceiptLog(db, hub_id=ns.hub_id, signing_key=key) as receipts:
+        assert receipts.count() == 0
 
 
 def test_cmd_hub_aef_worker_reconciles_events_accepted_while_serving(tmp_path: Path) -> None:
