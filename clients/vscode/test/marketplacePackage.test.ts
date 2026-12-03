@@ -6,13 +6,14 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SYNAPSE_CHANNEL — Marketplace/Open VSX package policy tests
 
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { unzipSync, zipSync } from "fflate";
 import { PNG } from "pngjs";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  main,
   readPngDimensions,
   requireLiveLinks,
   verifyMarketplaceArchive,
@@ -222,6 +223,97 @@ describe("Marketplace package policy", () => {
       const fetchImpl = (async (url: string | URL | Request): Promise<Response> =>
         new Response(null, { status: statuses.get(String(url))?.shift() ?? 599 })) as typeof fetch;
       await expect(requireLiveLinks([listing, other], { fetchImpl, sleep: async () => {} })).rejects.toThrow(`(404): ${other}`);
+    });
+  });
+
+  describe("archive and manifest refusals", () => {
+    it("rejects a packaged manifest that is not JSON", () => {
+      expect(() => verifyMarketplaceArchive(archive({ "extension/package.json": text("{not json") }))).toThrow(
+        "Invalid packaged extension manifest",
+      );
+    });
+
+    it("rejects a packaged manifest without a version", () => {
+      const packageJson = text(JSON.stringify({ ...manifest(), version: undefined }));
+      expect(() => verifyMarketplaceArchive(archive({ "extension/package.json": packageJson }))).toThrow("stable SemVer");
+    });
+
+    it("rejects bytes that are not a ZIP archive", () => {
+      expect(() => verifyMarketplaceArchive(text("not a zip archive"))).toThrow("Invalid VSIX ZIP archive");
+    });
+
+    it("accepts a screenshot embedded as an HTML image", () => {
+      const readme = new TextDecoder().decode(unzipSync(archive())["extension/readme.md"]).replace(
+        /!\[board\]\(([^)]+)\)/,
+        '<img src="$1" alt="board">',
+      );
+      expect(readme).toContain("<img src=");
+      expect(verifyMarketplaceArchive(archive({ "extension/readme.md": text(readme) }))).toMatchObject({
+        identity: "anulum.synapse-channel-vscode@0.3.0",
+      });
+    });
+  });
+
+  describe("default retry timer", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("waits two seconds before the second attempt", async () => {
+      vi.useFakeTimers();
+      const statuses = [503, 200];
+      const fetchImpl = (async () => new Response(null, { status: statuses.shift() ?? 599 })) as typeof fetch;
+      const pending = requireLiveLinks(["https://example.invalid/listing"], { fetchImpl });
+      await vi.advanceTimersByTimeAsync(1_999);
+      expect(statuses).toEqual([200]);
+      await vi.advanceTimersByTimeAsync(1);
+      await expect(pending).resolves.toBeUndefined();
+      expect(statuses).toEqual([]);
+    });
+  });
+
+  describe("command line", () => {
+    async function withPackage(run: (path: string) => Promise<void>): Promise<void> {
+      const directory = await mkdtemp(join(tmpdir(), "synapse-vsix-cli-"));
+      const path = join(directory, "package.vsix");
+      try {
+        await writeFile(path, archive());
+        await run(path);
+      } finally {
+        await rm(directory, { recursive: true, force: true });
+      }
+    }
+
+    it("refuses anything but exactly one package path", async () => {
+      await expect(main([], { log: () => {} })).rejects.toThrow("Usage: verify-marketplace-package.mjs");
+      await expect(main(["a.vsix", "b.vsix"], { log: () => {} })).rejects.toThrow("Usage: verify-marketplace-package.mjs");
+    });
+
+    it("prints a pass summary with the live links deferred", async () => {
+      await withPackage(async (path) => {
+        const lines: string[] = [];
+        await main([path], { log: (line) => lines.push(line) });
+        expect(lines).toHaveLength(1);
+        expect(lines[0]).toMatch(/^MARKETPLACE_PACKAGE_PASS /);
+        expect(JSON.parse(lines[0]!.slice("MARKETPLACE_PACKAGE_PASS ".length))).toMatchObject({
+          identity: "anulum.synapse-channel-vscode@0.3.0",
+          liveLinks: "deferred",
+        });
+      });
+    });
+
+    it("verifies the live links when asked", async () => {
+      await withPackage(async (path) => {
+        const checked: string[] = [];
+        const fetchImpl = (async (url: string | URL | Request): Promise<Response> => {
+          checked.push(String(url));
+          return new Response(null, { status: 200 });
+        }) as typeof fetch;
+        const lines: string[] = [];
+        await main(["--require-live-links", path], { log: (line) => lines.push(line), fetchImpl });
+        expect(checked.length).toBeGreaterThan(0);
+        expect(JSON.parse(lines[0]!.slice("MARKETPLACE_PACKAGE_PASS ".length))).toMatchObject({ liveLinks: "verified" });
+      });
     });
   });
 });

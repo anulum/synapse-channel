@@ -29,6 +29,7 @@ export default defineConfig({
         "src/leaseEpochs.ts",
         "src/reconnectPolicy.ts",
         "src/workspaceScope.ts",
+        "scripts/verify-marketplace-package.mjs",
       ],
       reporter: ["text", "json-summary"],
       thresholds: {

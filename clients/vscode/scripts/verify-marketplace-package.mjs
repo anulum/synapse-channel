@@ -268,17 +268,24 @@ export async function requireLiveLinks(links, { fetchImpl = fetch, sleep = waitM
   requireCondition(failed === undefined, `Registry listing URL is not live (${failed?.status}): ${failed?.url}`);
 }
 
-async function main() {
-  const args = process.argv.slice(2);
+/**
+ * Verify one packaged VSIX from the command line and print the pass summary.
+ *
+ * @param {string[]} [args] Command-line arguments after the script path.
+ * @param {{ log?: (line: string) => void, fetchImpl?: typeof fetch, sleep?: (milliseconds: number) => Promise<void> }} [options]
+ *   Injection points for tests; the defaults print to the console and use the live network and timers.
+ * @returns {Promise<void>} Resolves after the summary line is printed.
+ */
+export async function main(args = process.argv.slice(2), { log = console.log, fetchImpl, sleep } = {}) {
   const requireLive = args.includes("--require-live-links");
   const paths = args.filter((argument) => argument !== "--require-live-links");
   requireCondition(paths.length === 1, "Usage: verify-marketplace-package.mjs [--require-live-links] PACKAGE.vsix");
   const result = verifyMarketplaceArchive(new Uint8Array(await readFile(paths[0])));
   if (requireLive) {
-    await requireLiveLinks(result.liveLinks);
+    await requireLiveLinks(result.liveLinks, { fetchImpl, sleep });
   }
   const { liveLinks: _liveLinks, ...summary } = result;
-  console.log(`MARKETPLACE_PACKAGE_PASS ${JSON.stringify({ ...summary, liveLinks: requireLive ? "verified" : "deferred" })}`);
+  log(`MARKETPLACE_PACKAGE_PASS ${JSON.stringify({ ...summary, liveLinks: requireLive ? "verified" : "deferred" })}`);
 }
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
