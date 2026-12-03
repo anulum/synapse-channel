@@ -28,12 +28,9 @@ never a raised exception, so one bad turn cannot strand a conversation.
 
 from __future__ import annotations
 
-# The Claude CLI is this module's controlled subprocess boundary; argv is built from
-# typed fields and never from a shell string.
-import subprocess  # nosec B404 # fixed argument vectors only, never a shell
-
 from synapse_channel.participants.envelope import TurnRequest, TurnResult
 from synapse_channel.participants.headless_kernel import (
+    DEFAULT_COMMAND_RUNNER,
     CommandRunner,
     HeadlessExecutionKernel,
     validate_cli_flag_value,
@@ -148,7 +145,7 @@ class HeadlessClaudeParticipant:
         *,
         model: str = "",
         binary: str = DEFAULT_BINARY,
-        runner: CommandRunner = subprocess.run,
+        runner: CommandRunner = DEFAULT_COMMAND_RUNNER,
         timeout: float = DEFAULT_TIMEOUT,
         persist_session: bool = False,
     ) -> None:

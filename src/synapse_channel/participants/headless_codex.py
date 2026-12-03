@@ -34,13 +34,10 @@ a non-zero exit, or a timeout becomes an error result, never a raised exception.
 
 from __future__ import annotations
 
-# The Codex CLI is this module's controlled subprocess boundary; argv is built from typed
-# fields and never from a shell string.
-import subprocess  # nosec B404 # fixed argument vectors only, never a shell
-
 from synapse_channel.participants.codex_stream import parse_codex_stream
 from synapse_channel.participants.envelope import TurnRequest, TurnResult
 from synapse_channel.participants.headless_kernel import (
+    DEFAULT_COMMAND_RUNNER,
     CommandRunner,
     HeadlessExecutionKernel,
     validate_cli_flag_value,
@@ -168,7 +165,7 @@ class CodexParticipant:
         *,
         model: str = "",
         binary: str = DEFAULT_BINARY,
-        runner: CommandRunner = subprocess.run,
+        runner: CommandRunner = DEFAULT_COMMAND_RUNNER,
         timeout: float = DEFAULT_TIMEOUT,
         sandbox: str = DEFAULT_SANDBOX,
         persist_session: bool = False,
