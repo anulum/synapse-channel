@@ -61,6 +61,11 @@ updates:
       interval: "weekly"
       day: "monday"
     open-pull-requests-limit: 10
+    ignore:
+      # Held below 10.2: 10.2.0 adds lazy-importer, whose package metadata names no
+      # author, maintainer or project URL. The lock header records the hold.
+      - dependency-name: "importlib-metadata"
+        versions: [">=10.2"]
     groups:
       github-app-minor-patch:
         update-types:
