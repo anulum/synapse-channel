@@ -4122,7 +4122,10 @@ gate is likewise `ready-not-exercised` when both its configuration and executabl
 pre-commit hook are present. Use `--json` for the stable
 `synapse.mutation-governance.v1` report. The command writes nothing and always
 lists the unsupported custom, MCP, direct-filesystem, crash/timeout, incomplete
-interception, and external-side-effect residuals.
+interception, and external-side-effect residuals. For Claude, the command reads
+user settings and installed plugin hooks from `CLAUDE_CONFIG_DIR` when set.
+An explicit `--home DIR` selects `DIR/.claude` for these two sources. Project
+hooks come from the inspected project's `.claude` directory.
 
 `arm install` requires an explicit identity and never silently uses ambient
 `SYN_IDENTITY` for a background service. Add `--uri URI` for a remote hub and

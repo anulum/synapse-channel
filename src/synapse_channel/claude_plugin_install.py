@@ -15,7 +15,7 @@ import os
 import re
 import shutil
 import tempfile
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from importlib import resources
 from pathlib import Path
@@ -48,6 +48,30 @@ class PluginInspection:
     state: str
     version: str | None
     path: Path
+
+
+def configured_profile_root(home: Path, env: Mapping[str, str]) -> Path | None:
+    """Read the Claude profile override used for configuration discovery.
+
+    Parameters
+    ----------
+    home : pathlib.Path
+        Home directory being inspected, used for a leading tilde.
+    env : Mapping of str to str
+        Environment supplied by the host or the diagnostic caller.
+
+    Returns
+    -------
+    pathlib.Path or None
+        Selected directory, or None when the supplied home should be used.
+    """
+    value = env.get("CLAUDE_CONFIG_DIR")
+    if not value:
+        return None
+    path = Path(value)
+    if path.parts[:1] == ("~",):
+        path = home.joinpath(*path.parts[1:])
+    return Path(os.path.expanduser(path)).absolute()
 
 
 def plugin_path(config_root: Path) -> Path:

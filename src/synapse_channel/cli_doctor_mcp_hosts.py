@@ -39,7 +39,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
-from synapse_channel.claude_plugin_install import inspect_plugin
+from synapse_channel.claude_plugin_install import configured_profile_root, inspect_plugin
 from synapse_channel.cli_claim_hook_common import resolve_synapse_binary
 from synapse_channel.client.diagnostics import Diagnosis
 from synapse_channel.mutation_governance import inspect_mutation_governance
@@ -111,6 +111,8 @@ class HostSourceScan:
     definitions: tuple[McpServerDefinition, ...]
     problems: tuple[str, ...]
     inspected: tuple[Path, ...]
+    claude_config_root: Path | None = None
+    """Profile override used for this scan and its matching claim-guard diagnosis."""
 
 
 def default_project(cwd: Path, *, search_path: str | None = None) -> Path:
@@ -198,7 +200,7 @@ def scan_host_sources(*, home: Path, project: Path, env: Mapping[str, str]) -> H
     project_key = str(project)
 
     claude_files = [home / ".claude.json"]
-    claude_root = Path(env["CLAUDE_CONFIG_DIR"]) if env.get("CLAUDE_CONFIG_DIR") else None
+    claude_root = configured_profile_root(home, env)
     if claude_root is not None:
         claude_files.append(claude_root / ".claude.json")
     json_sources: list[tuple[str, Path]] = [("claude-user", path) for path in claude_files]
@@ -254,7 +256,7 @@ def scan_host_sources(*, home: Path, project: Path, env: Mapping[str, str]) -> H
             definitions.extend(
                 _entries("codex", "profile", codex_config, parsed.get("mcp_servers"))
             )
-    return HostSourceScan(tuple(definitions), tuple(problems), tuple(inspected))
+    return HostSourceScan(tuple(definitions), tuple(problems), tuple(inspected), claude_root)
 
 
 def classify_definition(
@@ -461,7 +463,9 @@ def diagnose_mcp_hosts(
     )
     guard_states: dict[str, tuple[str, str]] = {}
     if classified:
-        report = inspect_mutation_governance(home=home, project=project)
+        report = inspect_mutation_governance(
+            home=home, project=project, claude_config_root=scan.claude_config_root
+        )
         guard_states = {
             provider.provider: (provider.configuration_state, provider.configuration_detail)
             for provider in report.providers

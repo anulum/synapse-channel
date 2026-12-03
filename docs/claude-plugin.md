@@ -113,10 +113,12 @@ the default. An upgrade preserves the installed mode. Request `--native-session`
 or `--no-native-session` on an upgrade to change it for future sessions. The
 installer refuses an owned plugin whose MCP and hook recipes disagree.
 
-For a relocated profile, MCP doctor discovery honours `CLAUDE_CONFIG_DIR`.
-The mutation-status command currently inspects the plugin under `~/.claude`.
-Its configuration report describes the hook it found. Use a real guarded tool
-call to verify enforcement.
+For a relocated profile, `synapse doctor` and `synapse adapters mutation-status`
+inspect user settings and the installed plugin under `CLAUDE_CONFIG_DIR`.
+Project settings still come from the inspected project. An explicit
+`mutation-status --home DIR` inspects `DIR/.claude` for the user profile.
+The report describes the hook it found. Use a guarded tool call to verify
+enforcement.
 
 ## Upgrade or remove
 

@@ -159,6 +159,56 @@ def _provider_states(report: dict[str, object]) -> dict[str, str]:
     }
 
 
+def test_claude_profile_override_and_explicit_home_select_the_inspected_hooks(
+    tmp_path: Path,
+) -> None:
+    """Read only the selected user's hooks while retaining the project settings scopes."""
+    repo = git_repo(tmp_path / "repo")
+    home = tmp_path / "home"
+    default = home / ".claude"
+    selected = tmp_path / "alternate"
+    fragment = _provider_fragment(repo, "claude")
+    _private_write(default / "settings.json", fragment)
+
+    def posture(*options: str, override: str = str(selected)) -> dict[str, object]:
+        """Read the Claude row through the public command in the disposable home."""
+        result = run_cli(
+            "adapters",
+            "mutation-status",
+            "--project",
+            str(repo),
+            "--json",
+            *options,
+            cwd=repo,
+            env={"HOME": str(home), "USERPROFILE": str(home), "CLAUDE_CONFIG_DIR": override},
+        )
+        assert result.ok(), result.output
+        providers = json.loads(result.stdout)["providers"]
+        claude = next(row for row in providers if row["provider"] == "claude")
+        assert isinstance(claude, dict)
+        assert claude["enforcement_status"] == "not-verified"
+        return claude
+
+    absent = posture()
+    assert absent["configuration_state"] == "not-configured"
+    assert absent["inspected_paths"] == [
+        str(selected / "settings.json"),
+        str(repo / ".claude/settings.json"),
+        str(repo / ".claude/settings.local.json"),
+        str(selected / "skills/synapse-channel/hooks/hooks.json"),
+    ]
+    assert not selected.exists()
+    assert posture("--home", str(home))["configuration_state"] == "configured"
+    assert posture(override="")["configuration_state"] == "configured"
+    _private_write(selected / "settings.json", "{")
+    assert posture()["configuration_state"] == "invalid"
+    _private_write(selected / "settings.json", fragment)
+    assert posture()["configuration_state"] == "configured"
+    (selected / "settings.json").unlink()
+    _private_write(repo / ".claude/settings.local.json", fragment)
+    assert posture()["configuration_state"] == "configured"
+
+
 def test_real_cli_reports_absent_guards_without_writing(tmp_path: Path) -> None:
     repo = git_repo(tmp_path / "repo")
     home = tmp_path / "home"

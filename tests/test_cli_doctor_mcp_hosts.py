@@ -169,27 +169,55 @@ def test_impostor_shaped_definitions_are_named_with_their_source(
     assert checks["mcp-claim-guard"].status == "warn"
 
 
+@pytest.mark.parametrize("relocated", [False, True])
 def test_a_real_plugin_install_is_genuine_and_guarded_and_a_tampered_one_is_not(
     layout: tuple[Path, Path],
+    relocated: bool,
 ) -> None:
     home, project = layout
-    config_root = home / ".claude"
+    config_root = home / ("alternate-profile" if relocated else ".claude")
+    env = {"CLAUDE_CONFIG_DIR": str(config_root)} if relocated else {}
     installed = apply_plugin(
         "install",
         config_root=config_root,
         identity="P/claude",
         uri="ws://localhost:8876",
         synapse_bin=THIS_SYNAPSE,
+        native_session=relocated,
     )
     assert installed.state == "owned"
-    owned = _checks(home, project)
+    owned = _checks(home, project, env=env)
     assert owned["mcp-host-sources"].status == "pass"
     assert owned["mcp-claim-guard"].status == "pass"
 
     (plugin_path(config_root) / "README.md").write_text("changed\n", encoding="utf-8")
-    tampered = _checks(home, project)
+    tampered = _checks(home, project, env=env)
     assert tampered["mcp-host-sources"].status == "warn"
     assert "the Synapse plugin directory is modified" in tampered["mcp-host-sources"].detail
+
+
+@pytest.mark.parametrize(
+    "override", ["selected", "~/selected", "~synapse-profile-fixture-missing/selected"]
+)
+def test_doctor_ignores_a_guard_in_the_inactive_claude_profile(
+    layout: tuple[Path, Path], monkeypatch: pytest.MonkeyPatch, override: str
+) -> None:
+    """Match a project's genuine server only with hooks from its active host scopes."""
+    home, project = layout
+    selected = home / override.removeprefix("~/")
+    monkeypatch.chdir(home)
+    env = {"CLAUDE_CONFIG_DIR": override}
+    _write_json(
+        project / ".mcp.json",
+        {"mcpServers": {"synapse": {"command": THIS_SYNAPSE, "args": ["mcp"]}}},
+    )
+    _claude_guard(home / ".claude/settings.json")
+    missing = _checks(home, project, env=env)
+    assert missing["mcp-host-sources"].status == "pass"
+    assert missing["mcp-claim-guard"].status == "warn"
+    assert not selected.exists()
+    _claude_guard(selected / "settings.json")
+    assert _checks(home, project, env=env)["mcp-claim-guard"].status == "pass"
 
 
 def test_codex_profile_and_relocated_homes_are_read(
@@ -220,7 +248,7 @@ def test_codex_profile_and_relocated_homes_are_read(
     guard = checks["mcp-claim-guard"].detail
     assert "Claude Code (not-configured" in guard and "Codex (not-configured" in guard
 
-    _claude_guard(home / ".claude" / "settings.json")
+    _claude_guard(claude_dir / "settings.json")
     _write_json(
         home / ".codex" / "hooks.json",
         codex_hook(

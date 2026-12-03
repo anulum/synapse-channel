@@ -11,12 +11,15 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
 
+from synapse_channel.claude_plugin_install import configured_profile_root
 from synapse_channel.mutation_governance import inspect_mutation_governance
 
 
 def _command(args: argparse.Namespace) -> int:
+    """Inspect the selected provider profiles and render their static posture."""
     home = Path(args.home).expanduser() if args.home else Path.home()
     project = Path(args.project).expanduser() if args.project else Path.cwd()
     opencode_config_root = home / ".config" if args.home else None
@@ -24,6 +27,7 @@ def _command(args: argparse.Namespace) -> int:
         home=home,
         project=project,
         opencode_config_root=opencode_config_root,
+        claude_config_root=None if args.home else configured_profile_root(home, os.environ),
     )
     if args.json:
         print(json.dumps(report.to_dict(), indent=2, ensure_ascii=False, sort_keys=True))

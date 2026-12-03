@@ -438,8 +438,11 @@ def _inspect_staged_gate(project: Path) -> StagedGatePosture:
     )
 
 
-def _common_provider_specs(home: Path, project: Path) -> tuple[_ProviderSpec, ...]:
-    """Return the JSON-configured provider specifications inspected for mutation posture."""
+def _common_provider_specs(
+    home: Path, project: Path, claude_config_root: Path | None
+) -> tuple[_ProviderSpec, ...]:
+    """Select user and project hook paths for each JSON-configured provider."""
+    claude_root = _lexical_absolute(claude_config_root) if claude_config_root else home / ".claude"
     return (
         _ProviderSpec(
             "agy",
@@ -457,11 +460,11 @@ def _common_provider_specs(home: Path, project: Path) -> tuple[_ProviderSpec, ..
             "claude",
             "claude-claim-hook",
             (
-                home / ".claude" / "settings.json",
+                claude_root / "settings.json",
                 project / ".claude" / "settings.json",
                 project / ".claude" / "settings.local.json",
                 # The Synapse Claude plugin ships the same guard in its own hooks file.
-                plugin_path(home / ".claude") / "hooks" / "hooks.json",
+                plugin_path(claude_root) / "hooks" / "hooks.json",
             ),
             ("Edit", "Write", "Bash"),
             ("MCP, custom, and future write-capable tools", "host-dependent crash or timeout"),
@@ -492,13 +495,35 @@ def _common_provider_specs(home: Path, project: Path) -> tuple[_ProviderSpec, ..
 
 
 def inspect_mutation_governance(
-    *, home: Path, project: Path, opencode_config_root: Path | None = None
+    *,
+    home: Path,
+    project: Path,
+    opencode_config_root: Path | None = None,
+    claude_config_root: Path | None = None,
 ) -> MutationGovernanceReport:
-    """Inspect real provider files and Git metadata without changing either."""
+    """Inspect real provider files and Git metadata without changing either.
+
+    Parameters
+    ----------
+    home : pathlib.Path
+        Home directory used for default user configuration.
+    project : pathlib.Path
+        Project directory used for repository-local hooks and the staged Git gate.
+    opencode_config_root : pathlib.Path or None, optional
+        OpenCode user configuration root, when explicitly selected.
+    claude_config_root : pathlib.Path or None, optional
+        Claude user profile containing settings and installed plugin hooks.
+        The default is the supplied home's ``.claude`` directory.
+
+    Returns
+    -------
+    MutationGovernanceReport
+        Observed provider configuration, staged gate posture and residuals.
+    """
     home = _lexical_absolute(home)
     project = _lexical_absolute(project)
     providers: list[ProviderPosture] = []
-    for spec in _common_provider_specs(home, project):
+    for spec in _common_provider_specs(home, project, claude_config_root):
         state, detail = _inspect_json_paths(spec.paths, spec.hook_command)
         providers.append(
             ProviderPosture(
