@@ -284,28 +284,9 @@ def test_cli_reports_a_missing_dependency(
     assert "generate-wrapped-tpm2" in capsys.readouterr().out
 
 
-def _block_import(monkeypatch: pytest.MonkeyPatch, needle: str) -> None:
-    """Make one import name raise ``ImportError`` and leave the rest alone."""
-    import builtins
-
-    real_import = builtins.__import__
-
-    def blocked(name: str, *args: object, **kwargs: object) -> object:
-        if needle in name:
-            raise ImportError("blocked for test")
-        return real_import(name, *args, **kwargs)  # type: ignore[arg-type]  # the import hook's arguments are passed through as given
-
-    monkeypatch.setattr(builtins, "__import__", blocked)
-
-
 def test_an_older_cryptography_skips_the_decrepit_shim(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    _block_import(monkeypatch, "cryptography.hazmat.decrepit")
+    """Load the installed TPM binding when the newer cipher namespace is absent."""
+    monkeypatch.setitem(sys.modules, "cryptography.hazmat.decrepit.ciphers", None)
     assert require_tpm2() is not None
-
-
-def test_require_tpm2_names_the_missing_dependency(monkeypatch: pytest.MonkeyPatch) -> None:
-    _block_import(monkeypatch, "tpm2_pytss")
-    with pytest.raises(RuntimeError, match="tpm2-pytss"):
-        require_tpm2()

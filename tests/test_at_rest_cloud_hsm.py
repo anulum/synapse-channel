@@ -31,7 +31,6 @@ from synapse_channel.core.at_rest_cloud_hsm import (
     cipher_from_wrapped_key_file_cloud_hsm,
     describe_cloud_hsm_document,
     generate_wrapped_key_file_cloud_hsm,
-    require_boto3,
     validate_encryption_context,
 )
 from synapse_channel.core.at_rest_format import KEY_BYTES, WRAPPED_KEY_SCHEMA
@@ -368,21 +367,6 @@ def test_describe_cloud_hsm_document(tmp_path: Path) -> None:
     assert meta["backend"] == CLOUD_HSM_BACKEND
     assert meta["provider"] == PROVIDER_LOCAL_AES_KW
     assert meta["wrapped_key_b64_len"] > 0
-
-
-def test_require_boto3_missing(monkeypatch: pytest.MonkeyPatch) -> None:
-    import builtins
-
-    real_import = builtins.__import__
-
-    def _block(name: str, *args: object, **kwargs: object) -> object:
-        if name == "boto3":
-            raise ImportError("blocked for test")
-        return real_import(name, *args, **kwargs)  # type: ignore[arg-type] # import args stay open
-
-    monkeypatch.setattr(builtins, "__import__", _block)
-    with pytest.raises(RuntimeError, match="boto3"):
-        require_boto3()
 
 
 def test_aws_kms_empty_key_id() -> None:

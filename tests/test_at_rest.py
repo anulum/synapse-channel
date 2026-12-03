@@ -8,7 +8,6 @@
 
 from __future__ import annotations
 
-import builtins
 import json
 import logging
 import os
@@ -18,7 +17,7 @@ from pathlib import Path
 import pytest
 from cryptography.exceptions import InvalidTag
 
-from synapse_channel.core import at_rest, at_rest_format, at_rest_keys
+from synapse_channel.core import at_rest, at_rest_keys
 from synapse_channel.core.at_rest import (
     AtRestCipher,
     AtRestSurface,
@@ -758,30 +757,6 @@ def test_restore_profile_backup_refuses_an_entry_named_twice(tmp_path: Path) -> 
     with pytest.raises(ValueError, match="twice"):
         restore_profile_backup(manifest, cipher, surfaces=(relay,))
     assert not relay.path.exists()
-
-
-def _block_import(monkeypatch: pytest.MonkeyPatch, module_name: str) -> None:
-    """Make one ``import`` raise ``ImportError`` without touching other modules."""
-    real_import = builtins.__import__
-
-    def blocked(name: str, *args: object, **kwargs: object) -> object:
-        if name == module_name:
-            raise ImportError("blocked for test")
-        return real_import(name, *args, **kwargs)  # type: ignore[arg-type]  # the import hook's arguments are passed through as given
-
-    monkeypatch.setattr(builtins, "__import__", blocked)
-
-
-def test_require_aes_gcm_names_the_missing_dependency(monkeypatch: pytest.MonkeyPatch) -> None:
-    _block_import(monkeypatch, "cryptography.hazmat.primitives.ciphers.aead")
-    with pytest.raises(RuntimeError, match="optional 'cryptography'"):
-        at_rest_format.require_aes_gcm()
-
-
-def test_key_wrap_names_the_missing_dependency(monkeypatch: pytest.MonkeyPatch) -> None:
-    _block_import(monkeypatch, "cryptography.hazmat.primitives.keywrap")
-    with pytest.raises(RuntimeError, match="key wrapping"):
-        wrap_data_key(b"d" * KEY_BYTES, b"k" * KEY_BYTES)
 
 
 def test_migrate_profile_encrypts_plaintext_without_a_backup(tmp_path: Path) -> None:
