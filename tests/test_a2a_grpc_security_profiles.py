@@ -16,6 +16,7 @@ import socket
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import AsyncExitStack
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, cast
@@ -23,6 +24,7 @@ from typing import Any, cast
 import pytest
 
 from a2a_server_helpers import RecordingAgent, free_port
+from hub_e2e_helpers import connect_agent, running_hub
 from synapse_channel.a2a_grpc import (
     METHOD_SEND,
     A2AGrpcClient,
@@ -542,72 +544,95 @@ def test_grpc_admission_recovers_and_internal_errors_are_value_free() -> None:
         server.stop(grace=None)
 
 
-def test_grpc_admission_recovers_after_client_deadline_expiry() -> None:
-    class HangingAgent(RecordingAgent):
-        def __init__(self) -> None:
-            super().__init__()
+@pytest.mark.asyncio
+async def test_grpc_admission_recovers_after_client_deadline_expiry() -> None:
+    """A client deadline frees admission for a later delivery through the hub."""
+
+    class HangingAgent(SynapseAgent):
+        """A connected SDK client that can hold its first outbound chat."""
+
+        def __init__(self, uri: str) -> None:
+            """Set up the real client and observe thread-crossing cancellation."""
+            super().__init__("GRPC-DEADLINE", uri=uri, verbose=False)
             self.entered = threading.Event()
             self.cancelled = threading.Event()
             self.hang = True
 
-        async def chat(
+        async def send_message(
             self,
-            content: str,
-            target: str = "BROADCAST",
+            msg_type: str,
             *,
-            metadata: dict[str, Any] | None = None,
+            target: str = "all",
+            payload: str = "",
+            sign_identity: bool = False,
+            **extra: Any,
         ) -> None:
-            if not self.hang:
-                return
-            self.entered.set()
-            try:
-                await asyncio.Future()
-            finally:
-                self.cancelled.set()
+            """Hold a chat until cancelled while keeping the SDK transport live."""
+            if msg_type == "chat" and self.hang:
+                self.entered.set()
+                try:
+                    await asyncio.Future[None]()
+                finally:
+                    self.cancelled.set()
+            else:
+                await super().send_message(
+                    msg_type, target=target, payload=payload, sign_identity=sign_identity, **extra
+                )
 
-    agent = HangingAgent()
-    runtime = SynapseAgentRuntime(
-        cast(SynapseAgent, agent),
-        operation_timeout_seconds=1.0,
-    )
-    bridge = A2ABridge(
-        agent=agent,
-        agent_card={"name": "grpc-bridge"},
-        target="WORKER",
-        store=A2ATaskStore(),
-        submit=runtime.run,
-    )
-    port = free_port()
-    try:
-        runtime._thread.start()
-        server, _thread = start_grpc_in_background(
+    async with running_hub() as (_, uri), AsyncExitStack() as clients:
+        peer = await connect_agent("WORKER", uri)
+        clients.push_async_callback(peer.close)
+        agent = HangingAgent(uri)
+        runtime = SynapseAgentRuntime(agent, operation_timeout_seconds=1.0)
+        clients.push_async_callback(asyncio.to_thread, runtime.stop)
+        assert await asyncio.to_thread(runtime.start, ready_timeout=3.0)
+        bridge = A2ABridge(
+            agent=agent,
+            agent_card={"name": "grpc-bridge"},
+            target=peer.agent.name,
+            store=A2ATaskStore(),
+            submit=runtime.run,
+        )
+        port = free_port()
+        address = f"127.0.0.1:{port}"
+        server, thread = start_grpc_in_background(
             bridge,
             host="127.0.0.1",
             port=port,
             policy=A2AGrpcPolicy(max_concurrent_rpcs=1, max_rpc_seconds=1.0),
         )
-        time.sleep(0.05)
-        with ThreadPoolExecutor(max_workers=1) as executor:
-            expired = executor.submit(
+        try:
+            expired_error = await asyncio.to_thread(
+                _rpc_error,
                 lambda: _send_with_client(
-                    f"127.0.0.1:{port}",
+                    address,
                     _send_payload("expires"),
                     timeout_seconds=0.05,
-                )
+                ),
             )
-            assert agent.entered.wait(timeout=1.0)
-            expired_error = _rpc_error(lambda: expired.result(timeout=1.0))
+            assert agent.entered.is_set()
             assert expired_error.code().name == "DEADLINE_EXCEEDED"
-            assert agent.cancelled.wait(timeout=1.0)
+            assert await asyncio.to_thread(agent.cancelled.wait, 1.0)
 
             agent.hang = False
-            recovered = _send_with_client(
-                f"127.0.0.1:{port}",
-                _send_payload("after-expiry"),
+            recovered = await asyncio.to_thread(
+                _send_with_client,
+                address,
+                _send_payload("after-expiry", "delivery after deadline"),
                 timeout_seconds=0.5,
             )
             assert recovered["task"]["id"]
-    finally:
-        if "server" in locals():
-            server.stop(grace=None)
-        runtime.stop()
+            frame = await peer.recorder.wait_for(
+                lambda m: m.get("payload") == "delivery after deadline"
+            )
+            assert (frame["type"], frame["sender"], frame["target"]) == (
+                "chat",
+                agent.name,
+                peer.agent.name,
+            )
+        finally:
+            assert await asyncio.to_thread(server.stop(grace=0).wait, timeout=3.0)
+            await asyncio.to_thread(thread.join, 3.0)
+            assert not thread.is_alive()
+
+    assert runtime.loop.is_closed()
