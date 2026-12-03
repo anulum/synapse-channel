@@ -9,12 +9,14 @@
 from __future__ import annotations
 
 import json
+from typing import get_args
 
 import pytest
 
 from synapse_channel.setup_contract import (
     SETUP_SCHEMA_VERSION,
     SetupCheck,
+    SetupCommand,
     SetupRequirement,
     canonical_json,
     setup_error_document,
@@ -54,17 +56,20 @@ def test_packaged_schema_is_a_valid_draft_2020_12_schema() -> None:
     assert schema_id.endswith("synapse-setup-v1.schema.json")
 
 
-@pytest.mark.parametrize("command", ["spec", "inspect", "plan", "authorize", "apply"])
-def test_unknown_profile_error_is_stable_and_schema_valid(command: str) -> None:
+@pytest.mark.parametrize("command", get_args(SetupCommand))
+def test_unknown_profile_error_is_stable_and_schema_valid(command: SetupCommand) -> None:
+    """Preserve the requested command and profile in each schema-valid error."""
     jsonschema = pytest.importorskip("jsonschema")
     document = setup_error_document(
-        command=command,  # type: ignore[arg-type] # command is not in the set
+        command=command,
         profile="future-profile",
         code="unknown_profile",
     )
 
     jsonschema.validate(document, setup_schema())
     assert document["schema_version"] == SETUP_SCHEMA_VERSION
+    assert document["command"] == command
+    assert document["profile"] == "future-profile"
     assert document["code"] == "unknown_profile"
     assert "future-profile" not in str(document["message"])
 
