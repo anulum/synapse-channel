@@ -32,13 +32,13 @@ from synapse_channel.client.provider_http import open_provider_request
 from synapse_channel.core.http_response import read_bounded
 
 
-def sanitize_text(text: str, max_len: int = 400) -> str:
+def sanitize_text(text: object, max_len: int = 400) -> str:
     """Collapse runs of whitespace and truncate to ``max_len`` characters.
 
     Parameters
     ----------
-    text : str
-        Raw text to clean. Non-string input is coerced via ``str``.
+    text : object
+        Input to convert to text with ``str`` before cleaning.
     max_len : int, optional
         Maximum length of the returned string. Defaults to ``400``.
 

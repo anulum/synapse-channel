@@ -9,16 +9,14 @@
 from __future__ import annotations
 
 import json
+from collections import UserString
 
 import pytest
 
 from http_server_helpers import LocalHttpResponder, keep_failure, unclosed_resources
 from hub_e2e_helpers import free_port
-from synapse_channel.client.chat_backends import (
-    OpenAIChatClient,
-    RuleBasedClient,
-    sanitize_text,
-)
+from synapse_channel import sanitize_text
+from synapse_channel.client.chat_backends import OpenAIChatClient, RuleBasedClient
 
 # --- sanitize_text -----------------------------------------------------------
 
@@ -32,7 +30,9 @@ def test_sanitize_truncates_to_max_len() -> None:
 
 
 def test_sanitize_coerces_non_string() -> None:
-    assert sanitize_text(123) == "123"  # type: ignore[arg-type] # stub types this value as str
+    """Coerce non-string values before normalizing whitespace and applying the limit."""
+    assert sanitize_text(123) == "123"
+    assert sanitize_text(UserString("  café\n au lait  "), max_len=7) == "café au"
 
 
 # --- RuleBasedClient ---------------------------------------------------------
