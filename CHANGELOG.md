@@ -18,6 +18,17 @@ execution evidence when carrying a release claim forward.
 
 ## [Unreleased]
 
+## [0.99.71] - 2026-12-03
+
+Core 0.99.71 gives every Claude Code and Codex session its own hub name, and the Claude plugin can bind its bridge and
+claim hook to the session, so several sessions of one client on a host no longer share an identity or a claim. Fleet
+consumes new public federation capability modules, a workflow pin check and a relay confidentiality marker join the
+tooling, and Antigravity CLI gets a native live-claim guard. The shared-spend ledger, cross-hub claim and message
+forwarding, signed-event project scope, headless participant options and the standing multi-hub watch are hardened.
+A locked store now reports a busy error rather than a key hint, long retry sequences no longer overflow, `synapse
+doctor` reads the active Claude profile, and the public multi-hub view moves to `public-v3` while every released view
+stays available by version. Where an existing setup must act, its entry below says so.
+
 ### Security
 
 - **The shared-spend ledger and its grant check close four further gaps that an independent re-review found.**
@@ -62,6 +73,27 @@ execution evidence when carrying a release claim forward.
   - **Upgrade:** to change a pool's unit, billing surface, account or tax basis after a grant, configure a new
     pool. A revocation that an older release signed with a cause over 490 characters is refused at fail-over;
     sign it again with a shorter cause.
+
+- **Cross-hub claim forwarding verifies verdict correlation and allowlists relayed grant fields (`core/multihub_claim_forwarding.py`, `docs/coordination-spec.md`).**
+  - `ClaimForwarding.forward` now checks that the returned `ClaimForwardResult` matches the forwarded `task_id`, `namespace`, and `owner_hub_id`, verifies embedded grant `task_id` and `owner` consistency, and filters relayed grant keys through `ALLOWED_CLAIM_GRANT_FIELDS` before building the local system frame, failing closed instead of relaying spoofed envelope fields or crashing on colliding keyword arguments.
+
+- **Inbound cross-hub message forwarding authorises the peer and target namespace before reading the forward ledger or looking up an operation key (`core/handlers/message_forward.py`, `docs/protocol.md`).**
+  - A revoked or ungranted peer now receives `peer_not_authorised` or `namespace_not_granted` instead of a replayed `duplicate`, `forward_id_conflict`, or `unknown_request`, and pre-auth refusals are not recorded in the forward ledger.
+  - For `delivery_status` and `delivery_cancel`, an operation key whose target namespace is not granted to a connection-authorised peer now returns `unknown_request` with the same detail as a missing key, closing the cross-namespace existence oracle on deterministic operation keys.
+
+- **Standing multi-hub watch isolates malformed wire frames and events per poll without crashing or false-quarantining (`core/multihub_transport.py`, `core/multihub_wire.py`, `core/multihub_follower.py`, `docs/multi-hub-sync.md`).**
+  - A non-UTF-8 binary wire frame now maps to `MultiHubFetchError`, and `decode_stored_event` refuses empty `kind`, lone UTF-16 surrogates in `kind` or payload keys/strings, and non-finite floats as `MultiHubWireError`; `MultiHubFollower.poll` maps `validate_content_bound_batch` `ValueError` rejections to `MultiHubIntegrityError`.
+  - Each malformed poll fails closed with the peer's cursor unadvanced and the last successful observation preserved, while `MultiHubWatch` keeps polling and quarantines a peer only when equivocation is proven.
+
+- **Headless participants reject CLI option injection and prevent untrusted remote model overrides (`participants/headless_*.py`, `participants/turn_responder.py`, `docs/pi.md`, `docs/opencode.md`).**
+  - Added `CliOptionRefused`, `validate_cli_flag_value`, and `HeadlessExecutionKernel.run_built_turn` to reject leading `-`, control characters, and disallowed whitespace in CLI option values (`model`, `resume_session`, `attach`, and mode/sandbox flags) across all headless drivers, catching only `CliOptionRefused` so unrelated internal `ValueError` messages never leak to remote callers and returning a typed error `TurnResult` without spawning a subprocess.
+  - Positional prompt drivers (`headless_codex`, `headless_opencode`, `headless_ollama`) now insert `--` before dash-prefixed prompts; flag-bound prompt drivers (`headless_claude`, `headless_agy`, `headless_gemini`, `headless_grok`, `headless_kimi`) bind dash-prefixed prompts with `--` or `=` / attached short-option syntax, and `headless_claude` (`--append-system-prompt`) and `headless_grok` (`--rules`) bind dash-prefixed bus context with `=` so neither prompts nor context can be parsed as CLI flags.
+  - `PiParticipant` now refuses remote `request.model` overrides when a model is pinned and validates `model` before launching `pi`; `TurnResponder` strips `request.model` from untrusted remote bus frames before calling its inner participant.
+
+- **Signed-event verification enforces sender-derived project scope without breaking ordinary frames or sender-only keys (`core/hub_frame_gates.py`, `core/message_auth.py`, `docs/signed-events-mtls.md`).**
+  - `HubFrameGates.verify_per_message_auth` no longer passes the untrusted caller-supplied `data["project"]` as `required_project`; it delegates to `verify_event_signature`, which derives the effective project from `project_of(required_sender)` for namespace-qualified senders.
+  - For namespace-qualified senders (`PROJECT/seat`), ordinary signed frames without a `project` field remain accepted when `key.projects` is empty or contains the sender's namespace, frames naming the sender's own namespace remain accepted on sender-only keys, and frames naming a foreign `project` or signed with a key whose `projects` excludes the sender's namespace are refused with `project_scope_mismatch`.
+  - For bare senders without a namespace prefix, `verify_event_signature` fails closed with `project_scope_mismatch` whenever `key.projects` is non-empty and `frame["project"]` is omitted or not allowed, or when a sender-only key carries a non-empty `frame["project"]`.
 
 ### Added
 
@@ -137,84 +169,7 @@ execution evidence when carrying a release claim forward.
   The `EventKind` docstring states the rule: a kind that is no longer written is deprecated by keeping it.
   The published conformance registry links this guarantee to the journal definitions and regression test.
 
-### Security
-
-- **Cross-hub claim forwarding verifies verdict correlation and allowlists relayed grant fields (`core/multihub_claim_forwarding.py`, `docs/coordination-spec.md`).**
-  - `ClaimForwarding.forward` now checks that the returned `ClaimForwardResult` matches the forwarded `task_id`, `namespace`, and `owner_hub_id`, verifies embedded grant `task_id` and `owner` consistency, and filters relayed grant keys through `ALLOWED_CLAIM_GRANT_FIELDS` before building the local system frame, failing closed instead of relaying spoofed envelope fields or crashing on colliding keyword arguments.
-
-### Fixed
-
-- A bare project presence holder (`<project>-presence`) now resolves to `<project>` in both
-  `MailboxCustodians.custodian_for` (`core/mailbox_custodians.py`) and `mailbox_project`
-  (`core/role_mailbox.py`). An explicit `<project>-presence` entry still takes precedence,
-  followed by the project custodian entry and `*`, so a project custodian can close or hand
-  over its presence holder's mailbox and project-scoped orphan/drain queries include dormant
-  presence holders while leaving live ones active. Malformed `role:<project>-presence` keys,
-  bare `-presence`, whitespace-padded prefixes, wildcard `*-presence`, and chained
-  `-presence-presence` names do not match a project entry, and ACL identity namespace
-  resolution (`core/identity_namespace.project_of`) is unchanged.
-
-- **Grok pane wakes read only the live composer for staging, settle on visible turn start or unobserved idle composer, cap submit retries at one with status visibility and recovery, and record text-free pane classification (`agent_pane_state.py`, `agent_tmux.py`, `agent_tmux_registry.py`, `agent_tmux_types.py`, `cli_agent_tmux.py`, `pane_wake.py`, `docs/api.md`).**
-  - `screen_is_safe_for_submit` and `_grok_composer_holds_only` now read only Grok's live composer (after the last `Worked for` turn end), so an earlier finished wake above `Worked for` or a submitted user turn above an empty composer never counts as a staged hint.
-  - `staged_wake_was_consumed` settles a Grok wake only when the live region shows either the running-turn footer with the composer no longer holding the hint or the hint rendered as a non-boxed user turn above an empty composer; on a later staged probe where the hint is absent from an idle empty composer with no observable turn start, `pane_wake` clears the stage with closed outcome `unobserved` and zero keystrokes so the seat never blocks permanently.
-  - When Enter leaves a staged Grok hint alone in the live composer after `submit_delay`, `inject_wake` sends Enter at most once more and persists `submit_retried` so a stuck wake is never submitted a third time (`retry-exhausted`); `synapse agent-tmux status` surfaces `last wake outcome` and `submit retried`, and pressing Enter or clearing the composer in the pane allows the next wake probe to settle (`consumed` or `unobserved`) and clear the retry state.
-  - Each wake step records closed-vocabulary pane classification fields (`last_pane_state`, `last_wake_step`, `last_wake_outcome`, `submit_retried`, `last_submit_retried`) in the local wake registry while refusing arbitrary screen text.
-
-- Identity-pin refusals (`core/hub_identity_gate.py`) now log both the pinned key id and the
-  presented `signature.key_id` (`presented_key=...`, or `none` when absent, bounded to 64
-  characters with terminal controls and whitespace escaped and a literal backslash doubled,
-  so the rendering is one-to-one). When the presented key differs
-  from the pin, the refusal error also names the presented key id and points operators to check
-  whether `XDG_DATA_HOME` selects another machine key alongside the governed reclaim command.
-
-- The release-receipt binding client (`release_receipt_client.py`) reports a name the hub refuses because
-  another session holds it, an authentication refusal, and a connection that ends without an answer, as
-  such, instead of as a 30-second timeout or a failed connection. A refusal that arrives while the client
-  is still connecting decides the outcome, whichever task finishes first.
-
-- `synapse backup create` opens the hub database read-only (`core/backup_manifest.py`), through the same
-  opener as every other reader. It no longer raises a floor-1 log to the current format floor or records
-  itself as the last writer before copying. It refuses, before the destination is created or changed, a
-  missing path, a FIFO or other non-regular file, an encrypted store, a store that needs a newer format,
-  and a database that is not an event store. The copy is written beside the earlier backup and moved
-  over it only when complete, so a failed copy keeps the earlier one. The manifest's head sequence and
-  journal instance are read from the copy, and no `-wal` or `-shm` file is left beside it.
-
-- **Abandoned-claim release rechecks live holder presence under the mutation lock and journals releases in one atomic durable batch (`core/claim_holder_presence.py`, `docs/coordination-spec.md`).**
-  - `release_abandoned_claims` now evaluates live `agent_sockets` membership and the monotonic clock inside the serialized mutation callback instead of reusing pre-lock snapshots, preventing eviction of holders who reconnected while waiting on the lock.
-  - Multi-claim abandoned releases are now persisted in one `store.append_batch(..., durable=True)` transaction (skipping empty writes), closing journal-vs-memory divergence on mid-batch persistence errors.
-
-### Security
-
-- **Inbound cross-hub message forwarding authorises the peer and target namespace before reading the forward ledger or looking up an operation key (`core/handlers/message_forward.py`, `docs/protocol.md`).**
-  - A revoked or ungranted peer now receives `peer_not_authorised` or `namespace_not_granted` instead of a replayed `duplicate`, `forward_id_conflict`, or `unknown_request`, and pre-auth refusals are not recorded in the forward ledger.
-  - For `delivery_status` and `delivery_cancel`, an operation key whose target namespace is not granted to a connection-authorised peer now returns `unknown_request` with the same detail as a missing key, closing the cross-namespace existence oracle on deterministic operation keys.
-
-### Security
-
-- **Standing multi-hub watch isolates malformed wire frames and events per poll without crashing or false-quarantining (`core/multihub_transport.py`, `core/multihub_wire.py`, `core/multihub_follower.py`, `docs/multi-hub-sync.md`).**
-  - A non-UTF-8 binary wire frame now maps to `MultiHubFetchError`, and `decode_stored_event` refuses empty `kind`, lone UTF-16 surrogates in `kind` or payload keys/strings, and non-finite floats as `MultiHubWireError`; `MultiHubFollower.poll` maps `validate_content_bound_batch` `ValueError` rejections to `MultiHubIntegrityError`.
-  - Each malformed poll fails closed with the peer's cursor unadvanced and the last successful observation preserved, while `MultiHubWatch` keeps polling and quarantines a peer only when equivocation is proven.
-
-### Security
-
-- **Headless participants reject CLI option injection and prevent untrusted remote model overrides (`participants/headless_*.py`, `participants/turn_responder.py`, `docs/pi.md`, `docs/opencode.md`).**
-  - Added `CliOptionRefused`, `validate_cli_flag_value`, and `HeadlessExecutionKernel.run_built_turn` to reject leading `-`, control characters, and disallowed whitespace in CLI option values (`model`, `resume_session`, `attach`, and mode/sandbox flags) across all headless drivers, catching only `CliOptionRefused` so unrelated internal `ValueError` messages never leak to remote callers and returning a typed error `TurnResult` without spawning a subprocess.
-  - Positional prompt drivers (`headless_codex`, `headless_opencode`, `headless_ollama`) now insert `--` before dash-prefixed prompts; flag-bound prompt drivers (`headless_claude`, `headless_agy`, `headless_gemini`, `headless_grok`, `headless_kimi`) bind dash-prefixed prompts with `--` or `=` / attached short-option syntax, and `headless_claude` (`--append-system-prompt`) and `headless_grok` (`--rules`) bind dash-prefixed bus context with `=` so neither prompts nor context can be parsed as CLI flags.
-  - `PiParticipant` now refuses remote `request.model` overrides when a model is pinned and validates `model` before launching `pi`; `TurnResponder` strips `request.model` from untrusted remote bus frames before calling its inner participant.
-
-### Security
-
-- **Signed-event verification enforces sender-derived project scope without breaking ordinary frames or sender-only keys (`core/hub_frame_gates.py`, `core/message_auth.py`, `docs/signed-events-mtls.md`).**
-  - `HubFrameGates.verify_per_message_auth` no longer passes the untrusted caller-supplied `data["project"]` as `required_project`; it delegates to `verify_event_signature`, which derives the effective project from `project_of(required_sender)` for namespace-qualified senders.
-  - For namespace-qualified senders (`PROJECT/seat`), ordinary signed frames without a `project` field remain accepted when `key.projects` is empty or contains the sender's namespace, frames naming the sender's own namespace remain accepted on sender-only keys, and frames naming a foreign `project` or signed with a key whose `projects` excludes the sender's namespace are refused with `project_scope_mismatch`.
-  - For bare senders without a namespace prefix, `verify_event_signature` fails closed with `project_scope_mismatch` whenever `key.projects` is non-empty and `frame["project"]` is omitted or not allowed, or when a sender-only key carries a non-empty `frame["project"]`.
-
-### Fixed
-
-- **A2A bridge releases the correlation lock before publishing task updates and webhook deliveries (`a2a_correlation.py`, `a2a_runtime.py`, `a2a_server.py`, `docs/a2a-deployment-threat-model.md`).**
-  - `A2AFrameCorrelator.handle_frame`, `A2ABridge._fail_stale_open_tasks`, and `A2ABridge.cancel_task` now persist the state transition with `publish=False` inside the correlation lock and invoke task publication and outbound webhook delivery after releasing the lock, preventing a slow or retrying webhook receiver from stalling concurrent A2A transitions.
-  - `A2AFrameCorrelator.forward` now guards its pending fallback queue update under the correlation lock before releasing it prior to forwarding over the hub.
+- **`synapse claude-plugin install --native-session` binds the MCP bridge and the claim hook to each Claude Code session** (`claude_plugin_install.py`, `claude_plugin_recipe.py`, `cli_claude_plugin.py`, `claude_claim_guard.py`, `cli_claude_claim_hook.py`). Every session gets its own hub identity, inbox cursor and claims; the hook allows a session's own claims and refuses another session's for `Edit`, `Write` and `Bash`. Without the flag a fresh install is byte-identical to the fixed recipe, and an upgrade keeps the recognised mode of an installation the plugin owns.
 
 ### Changed
 
@@ -258,8 +213,64 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- A bare project presence holder (`<project>-presence`) now resolves to `<project>` in both
+  `MailboxCustodians.custodian_for` (`core/mailbox_custodians.py`) and `mailbox_project`
+  (`core/role_mailbox.py`). An explicit `<project>-presence` entry still takes precedence,
+  followed by the project custodian entry and `*`, so a project custodian can close or hand
+  over its presence holder's mailbox and project-scoped orphan/drain queries include dormant
+  presence holders while leaving live ones active. Malformed `role:<project>-presence` keys,
+  bare `-presence`, whitespace-padded prefixes, wildcard `*-presence`, and chained
+  `-presence-presence` names do not match a project entry, and ACL identity namespace
+  resolution (`core/identity_namespace.project_of`) is unchanged.
+
+- **Grok pane wakes read only the live composer for staging, settle on visible turn start or unobserved idle composer, cap submit retries at one with status visibility and recovery, and record text-free pane classification (`agent_pane_state.py`, `agent_tmux.py`, `agent_tmux_registry.py`, `agent_tmux_types.py`, `cli_agent_tmux.py`, `pane_wake.py`, `docs/api.md`).**
+  - `screen_is_safe_for_submit` and `_grok_composer_holds_only` now read only Grok's live composer (after the last `Worked for` turn end), so an earlier finished wake above `Worked for` or a submitted user turn above an empty composer never counts as a staged hint.
+  - `staged_wake_was_consumed` settles a Grok wake only when the live region shows either the running-turn footer with the composer no longer holding the hint or the hint rendered as a non-boxed user turn above an empty composer; on a later staged probe where the hint is absent from an idle empty composer with no observable turn start, `pane_wake` clears the stage with closed outcome `unobserved` and zero keystrokes so the seat never blocks permanently.
+  - When Enter leaves a staged Grok hint alone in the live composer after `submit_delay`, `inject_wake` sends Enter at most once more and persists `submit_retried` so a stuck wake is never submitted a third time (`retry-exhausted`); `synapse agent-tmux status` surfaces `last wake outcome` and `submit retried`, and pressing Enter or clearing the composer in the pane allows the next wake probe to settle (`consumed` or `unobserved`) and clear the retry state.
+  - Each wake step records closed-vocabulary pane classification fields (`last_pane_state`, `last_wake_step`, `last_wake_outcome`, `submit_retried`, `last_submit_retried`) in the local wake registry while refusing arbitrary screen text.
+
+- Identity-pin refusals (`core/hub_identity_gate.py`) now log both the pinned key id and the
+  presented `signature.key_id` (`presented_key=...`, or `none` when absent, bounded to 64
+  characters with terminal controls and whitespace escaped and a literal backslash doubled,
+  so the rendering is one-to-one). When the presented key differs
+  from the pin, the refusal error also names the presented key id and points operators to check
+  whether `XDG_DATA_HOME` selects another machine key alongside the governed reclaim command.
+
+- The release-receipt binding client (`release_receipt_client.py`) reports a name the hub refuses because
+  another session holds it, an authentication refusal, and a connection that ends without an answer, as
+  such, instead of as a 30-second timeout or a failed connection. A refusal that arrives while the client
+  is still connecting decides the outcome, whichever task finishes first.
+
+- `synapse backup create` opens the hub database read-only (`core/backup_manifest.py`), through the same
+  opener as every other reader. It no longer raises a floor-1 log to the current format floor or records
+  itself as the last writer before copying. It refuses, before the destination is created or changed, a
+  missing path, a FIFO or other non-regular file, an encrypted store, a store that needs a newer format,
+  and a database that is not an event store. The copy is written beside the earlier backup and moved
+  over it only when complete, so a failed copy keeps the earlier one. The manifest's head sequence and
+  journal instance are read from the copy, and no `-wal` or `-shm` file is left beside it.
+
+- **Abandoned-claim release rechecks live holder presence under the mutation lock and journals releases in one atomic durable batch (`core/claim_holder_presence.py`, `docs/coordination-spec.md`).**
+  - `release_abandoned_claims` now evaluates live `agent_sockets` membership and the monotonic clock inside the serialized mutation callback instead of reusing pre-lock snapshots, preventing eviction of holders who reconnected while waiting on the lock.
+  - Multi-claim abandoned releases are now persisted in one `store.append_batch(..., durable=True)` transaction (skipping empty writes), closing journal-vs-memory divergence on mid-batch persistence errors.
+
+- **A2A bridge releases the correlation lock before publishing task updates and webhook deliveries (`a2a_correlation.py`, `a2a_runtime.py`, `a2a_server.py`, `docs/a2a-deployment-threat-model.md`).**
+  - `A2AFrameCorrelator.handle_frame`, `A2ABridge._fail_stale_open_tasks`, and `A2ABridge.cancel_task` now persist the state transition with `publish=False` inside the correlation lock and invoke task publication and outbound webhook delivery after releasing the lock, preventing a slow or retrying webhook receiver from stalling concurrent A2A transitions.
+  - `A2AFrameCorrelator.forward` now guards its pending fallback queue update under the correlation lock before releasing it prior to forwarding over the hub.
+
 - Linux launch records report an unavailable process identity when the kernel stat record lacks its state
   or start time.
+
+- **A locked or busy plaintext event store reports `event_store_busy` instead of a SQLCipher key hint** (`core/persistence_sqlcipher.py`, `docs/at-rest-encryption.md`). When SQLite reports a competing transaction during a plaintext open, the error carries `event_store_busy` and the engine's own cause, and Python callers read it with `synapse_channel.core.errors.error_code(exc)`. Only a file SQLite reports as not a database keeps the `--db-key-file` hint, and other SQLite errors keep their type and result code. Retry after the competing transaction finishes.
+
+- **Long retry sequences no longer overflow the waiter's backoff** (`agent_tmux_wait.py`). The delay is scaled with `math.ldexp` and capped before jitter, so the 1,025th consecutive unavailable wait schedules another retry instead of raising.
+
+- **`synapse doctor` and the mutation-governance status read the active Claude profile** (`cli_doctor_mcp_hosts.py`, `mutation_governance.py`, `cli_mutation_governance.py`). Both honour `CLAUDE_CONFIG_DIR` for user hooks and the plugin, while an explicit `--home` stays isolated from it.
+
+- **The integration catalog reads an adapter's whole answer before limiting its details** (`cli_integration_catalog.py`). A valid installation under a long profile path is no longer reported as an error or a partial setup; `details` still carries at most 2,000 characters.
+
+- **Hub socket cleanup failures are logged at debug level with the exception class** instead of being dropped silently; task cancellation still propagates (`core/hub_clients.py`).
+
+- **Two public annotations match their documented inputs:** `sanitize_text` accepts any object it converts with `str`, and `compute_governance_metrics` accepts mixed collector records and counts only the governance event types (`client/chat_backends.py`, `core/governance_metrics.py`).
 
 ### Repository hygiene
 
@@ -267,6 +278,8 @@ execution evidence when carrying a release claim forward.
   An undecodable stream produces a named `baseline_unavailable` refusal, including during a history walk.
 - CI shard packing attributes a JUnit case whose defining file lies outside the selected modules, such as a
   Hypothesis stateful `TestCase`, to the selected module named by its `classname`, instead of refusing the shard.
+
+- **Suppression markers fall by fixing their causes.** Source scanner markers drop from 121 to 100 and test typing exceptions from 116 to 73. Fixed SQL statements replace an interpolated export query, six headless drivers share the execution kernel's default runner, the seat waiter, the waker service and the verify command reuse existing process result types, and an architecture test pins which source modules may import `subprocess` directly. Test modules that used stand-ins now drive real loopback hubs, SDK clients, child processes and SQLite.
 
 ## [0.99.70] - 2026-12-01
 

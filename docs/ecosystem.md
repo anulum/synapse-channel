@@ -98,7 +98,7 @@ declares.
 
 | Project | Visibility | Latest release | Maturity | How far it is proven |
 | --- | --- | --- | --- | --- |
-| SYNAPSE-CHANNEL | Public | 0.99.70 | Beta, before 1.0 | Per capability in the [guarantee register](guarantee-register.md): ten capabilities are wired or implemented; none is yet qualified, because no qualification receipt has been committed. CI runs on Linux, macOS and Windows. |
+| SYNAPSE-CHANNEL | Public | 0.99.71 | Beta, before 1.0 | Per capability in the [guarantee register](guarantee-register.md): ten capabilities are wired or implemented; none is yet qualified, because no qualification receipt has been committed. CI runs on Linux, macOS and Windows. |
 | SYNAPSE-CHANNEL-FLEET | Private delivery | 0.12.0 | Alpha | Tested against one exact SYNAPSE CHANNEL version per release; no external qualification. |
 | SYNAPSE-POLICY-CHECK-ACTION | Public | none; used by commit pin | — | It installs one exact, hash-verified SYNAPSE CHANNEL release; its CI audits every lock. |
 | DIRECTOR-AI | Public | 3.21.0 (4.0.0 in development) | Beta | Its validation guide states the benchmark scope; external security testing and live deployments are gated. |
@@ -219,7 +219,7 @@ only through its delivery agreement.
 
 ### SYNAPSE-CHANNEL
 
-**Released** (0.99.46 to 0.99.70):
+**Released** (0.99.46 to 0.99.71):
 
 - **Governed operations.** A claim holder declares an operation and its
   effect before acting. One approval by another identity admits one attempt,
@@ -325,15 +325,23 @@ only through its delivery agreement.
   vouches only for a healthy hub. A journal written by 0.99.70 moves to store
   format 2, which 0.99.69 refuses.
 
-**Unreleased** (in source; next release):
+**Released in 0.99.71:**
 
-- **Per-session MCP bridge names.** `synapse mcp --native-client claude`
-  binds the bridge name and role prefixes to the Claude Code session, and
-  `--name-suffix` names a Codex seat's bridge after its forwarded seat identity,
-  so several sessions of one client on a host no longer share one hub name.
-- **Public federation capability modules.** Twelve scoped modules
-  under `synapse_channel.federation_api` expose the names Fleet consumes; the
-  existing facade keeps every export and object.
+- Session identity: `synapse mcp --native-client claude` binds the bridge name
+  and role prefixes to the Claude Code session, `--name-suffix` names a Codex
+  seat's bridge after its forwarded seat identity, and `synapse claude-plugin
+  install --native-session` binds the plugin's bridge and claim hook to the
+  session, so several sessions of one client on a host no longer share one hub
+  name or one claim.
+- Federation and tooling: twelve scoped modules under
+  `synapse_channel.federation_api` expose the names Fleet consumes while the
+  existing facade keeps every export and object, a workflow pin check and a
+  relay confidentiality marker join the tools, and Antigravity CLI gets a
+  native live-claim guard.
+- Hardening: the shared-spend ledger and its grant check, cross-hub claim and
+  message forwarding, signed-event project scope, headless participant options
+  and the standing multi-hub watch. The public multi-hub view is now
+  `public-v3`, and every released view stays available by version.
 
 **Planned** (roadmap, before 1.0):
 

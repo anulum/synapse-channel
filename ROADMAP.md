@@ -401,6 +401,11 @@ interfaces, maturity, and release commitments.
   generations are signed envelopes, forensic evidence bundles verify offline,
   hub backups carry a manifest and an external witness, and the systemd
   watchdog vouches only for a healthy hub.
+- Each Claude Code session and each Codex seat gets its own hub name, and the
+  Claude plugin can bind its bridge and claim hook to the session. Fleet
+  consumes typed public federation capability modules, Antigravity CLI gets a
+  native live-claim guard, and the public multi-hub view moves to `public-v3`
+  while every released view stays available by version.
 
 ## Shipped experimental surfaces
 
@@ -433,7 +438,7 @@ contracts and external evidence mature:
 
 Changes that reach the `main` branch after a release are listed here, in no
 release yet, until a release carries them. The "Unreleased" section of the
-[changelog](CHANGELOG.md) records them. At 0.99.70 nothing on `main` is
+[changelog](CHANGELOG.md) records them. At 0.99.71 nothing on `main` is
 outside a release.
 
 ## Active pre-1.0 priorities

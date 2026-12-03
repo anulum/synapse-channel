@@ -277,7 +277,15 @@ def test_roadmap_moves_released_work_out_of_the_unreleased_section() -> None:
     ):
         assert released_in_0_99_70 in shipped, released_in_0_99_70
         assert released_in_0_99_70 not in unreleased, released_in_0_99_70
-    assert "At 0.99.70 nothing on `main` is outside a release." in unreleased
+    for released_in_0_99_71 in (
+        "Each Claude Code session and each Codex seat gets its own hub name",
+        "the Claude plugin can bind its bridge and claim hook to the session",
+        "Antigravity CLI gets a native live-claim guard",
+        "the public multi-hub view moves to `public-v3`",
+    ):
+        assert released_in_0_99_71 in shipped, released_in_0_99_71
+        assert released_in_0_99_71 not in unreleased, released_in_0_99_71
+    assert "At 0.99.71 nothing on `main` is outside a release." in unreleased
 
 
 def test_roadmap_shipped_cli_claims_exist_in_the_production_parser() -> None:
