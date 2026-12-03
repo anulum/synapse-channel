@@ -66,18 +66,31 @@ def exact_inbox_argv(name: str, *, feed: str, cursor: str) -> list[str]:
 
 
 def split_as_names(rest: Sequence[str], env: Mapping[str, str]) -> list[str]:
-    """Extract explicit ``--as NAME`` values or the standing alias set."""
+    """Extract the explicit aliases, falling back to the configured aliases.
+
+    Parameters
+    ----------
+    rest : Sequence[str]
+        Inbox arguments, including separate or inline alias options.
+    env : Mapping[str, str]
+        Environment supplying the comma-separated ``SYN_ALIASES`` fallback.
+
+    Returns
+    -------
+    list[str]
+        Nonblank aliases in their original order.
+    """
     names: list[str] = []
     tokens = list(rest)
     index = 0
     while index < len(tokens):
-        token = tokens[index]
-        if token == "--as" and index + 1 < len(tokens):  # nosec B105 # flag, not a credential
+        argument = tokens[index]
+        if argument == "--as" and index + 1 < len(tokens):
             names.append(tokens[index + 1].strip())
             index += 2
             continue
-        if token.startswith("--as="):
-            names.append(token[len("--as=") :].strip())
+        if argument.startswith("--as="):
+            names.append(argument[len("--as=") :].strip())
         index += 1
     if not names:
         names = [item.strip() for item in env.get("SYN_ALIASES", "").split(",")]
@@ -106,14 +119,19 @@ def _store_source_option(tokens: Sequence[str], index: int, source_options: dict
 def _store_separate_identity(
     tokens: Sequence[str], index: int, aliases: list[str], exact_name: str | None
 ) -> tuple[int, str | None]:
-    """Record ``--as`` or ``--name`` and return the next index and exact name."""
-    token = tokens[index]
+    """Consume an identity option and its separate value.
+
+    Append an alias to ``aliases`` or set the primary exact name. Return the
+    next argument index and the resulting exact name. A missing value or a
+    repeated primary name raises ``ValueError``.
+    """
+    option = tokens[index]
     if index + 1 >= len(tokens) or tokens[index + 1].startswith("--"):
-        raise ValueError(f"{token} requires a nonblank identity")
+        raise ValueError(f"{option} requires a nonblank identity")
     value = tokens[index + 1].strip()
     if not value:
-        raise ValueError(f"{token} requires a nonblank identity")
-    if token == "--as":  # nosec B105 # a command-line flag, not a credential
+        raise ValueError(f"{option} requires a nonblank identity")
+    if option == "--as":
         aliases.append(value)
         return index + 2, exact_name
     if exact_name is not None:
@@ -188,7 +206,25 @@ def _since_option(raw: str | None) -> int | None:
 
 
 def parse_inbox_options(rest: Sequence[str], env: Mapping[str, str]) -> InboxOptions:
-    """Parse inbox-only flags and reject anything that would be silently ignored."""
+    """Parse inbox arguments and validate their scope and source.
+
+    Parameters
+    ----------
+    rest : Sequence[str]
+        Command arguments following ``inbox``.
+    env : Mapping[str, str]
+        Environment providing the default aliases and inbox source.
+
+    Returns
+    -------
+    InboxOptions
+        Validated scope, aliases, source and paging options.
+
+    Raises
+    ------
+    ValueError
+        An option is unknown, malformed or incompatible with the selected scope.
+    """
     tokens = list(rest)
     aliases: list[str] = []
     exact_name: str | None = None
@@ -196,23 +232,23 @@ def parse_inbox_options(rest: Sequence[str], env: Mapping[str, str]) -> InboxOpt
     source_options: dict[str, str] = {}
     index = 0
     while index < len(tokens):
-        token = tokens[index]
-        flag, _, _inline = token.partition("=")
+        argument = tokens[index]
+        flag, _, _inline = argument.partition("=")
         if flag in {"--source", "--uri", "--token-file", "--limit", "--since"}:
             index = _store_source_option(tokens, index, source_options)
             continue
-        if token in {"--as", "--name"}:
+        if argument in {"--as", "--name"}:
             index, exact_name = _store_separate_identity(tokens, index, aliases, exact_name)
             continue
-        if token.startswith("--as=") or token.startswith("--name="):
-            exact_name = _store_inline_identity(token, aliases, exact_name)
+        if argument.startswith("--as=") or argument.startswith("--name="):
+            exact_name = _store_inline_identity(argument, aliases, exact_name)
             index += 1
             continue
-        if token == "--project-wide":  # nosec B105 # a command-line flag, not a credential
+        if argument == "--project-wide":
             project_wide = True
             index += 1
             continue
-        raise ValueError(f"unsupported inbox option: {token}")
+        raise ValueError(f"unsupported inbox option: {argument}")
     return _finish_inbox_options(
         aliases=aliases,
         exact_name=exact_name,
