@@ -175,7 +175,8 @@ def test_observe_handles_a_store_that_fails_to_open(
         assert _cmd_observe(args) == 2
         captured = capsys.readouterr()
         assert captured.out == ""
-        assert "could not read peer event store" in captured.err
+        assert "event_store_busy: database is locked or busy" in captured.err
+        assert "--db-key-file" not in captured.err
         writer.rollback()
 
     assert _cmd_observe(args) == 0

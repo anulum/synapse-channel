@@ -692,6 +692,11 @@ FROZEN_ERROR_CODES: dict[str, tuple[str, str, type[BaseException]]] = {
         "entitlement_advert",
         ValueError,
     ),
+    "EventStoreBusyError": (
+        "synapse_channel.core.persistence_sqlcipher",
+        "event_store_busy",
+        ValueError,
+    ),
     "SpendPoolError": ("synapse_channel.core.spend_pool", "spend_pool", ValueError),
     "SpendLedgerError": ("synapse_channel.core.spend_ledger", "spend_ledger", ValueError),
     "SpendWireError": ("synapse_channel.core.spend_wire", "spend_wire", ValueError),

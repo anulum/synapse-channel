@@ -60,6 +60,12 @@ class SqlCipherKeyError(SynapseError, ValueError):
     code = "sqlcipher_key"
 
 
+class EventStoreBusyError(SynapseError, ValueError):
+    """A competing SQLite transaction prevented a plaintext store from opening."""
+
+    code = "event_store_busy"
+
+
 class ReadOnlyOpenRefused(SynapseError, ValueError):
     """Raised when a read-only open finds no event store to read; nothing is created."""
 
@@ -255,7 +261,9 @@ def connect_event_store(
     SqlCipherUnavailableError
         When a key is supplied but SQLCipher is not installed.
     SqlCipherKeyError
-        When the key cannot open an encrypted store.
+        When the key cannot open an encrypted store or plaintext SQLite reports NOTADB.
+    EventStoreBusyError
+        When a competing transaction prevents a plaintext store from opening.
     StoreFormatRefused
         When the store needs a newer store format than this release reads; the
         connection is closed and the store is left unchanged.
@@ -267,35 +275,41 @@ def connect_event_store(
         material = load_key_file(key_file)
     if material is None:
         target = _read_only_uri(path) if read_only else str(path)
-        conn = sqlite3.connect(target, check_same_thread=check_same_thread, uri=read_only)
         try:
-            # SQLCipher files open under stock sqlite3 but fail on the first real
-            # page read — surface a key-file hint instead of "file is not a database".
-            conn.execute("SELECT count(*) FROM sqlite_master").fetchone()
+            conn = sqlite3.connect(target, check_same_thread=check_same_thread, uri=read_only)
+            _check_store_open(conn, path, probe_plaintext=True)
         except sqlite3.DatabaseError as exc:
-            conn.close()
-            raise SqlCipherKeyError(
-                f"cannot open {path} as a plaintext SQLite database; "
-                "if this is a SQLCipher event store, pass key_file= or "
-                "synapse hub --db-key-file"
-            ) from exc
-        _refuse_unreadable_format(conn, path)
+            # Extended SQLite results carry the primary code in their low byte.
+            primary = getattr(exc, "sqlite_errorcode", 0) & 0xFF
+            if primary in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
+                raise EventStoreBusyError(
+                    f"{EventStoreBusyError.code}: database is locked or busy: {path}. "
+                    "Retry after the competing transaction finishes."
+                ) from exc
+            if primary == sqlite3.SQLITE_NOTADB:
+                raise SqlCipherKeyError(
+                    f"cannot open {path} as a plaintext SQLite database; "
+                    "if this is a SQLCipher event store, pass key_file= or "
+                    "synapse hub --db-key-file"
+                ) from exc
+            raise
         return conn, False
     conn = connect_sqlcipher(
         path, material, check_same_thread=check_same_thread, read_only=read_only
     )
-    _refuse_unreadable_format(conn, path)
+    _check_store_open(conn, path)
     return conn, True
 
 
-def _refuse_unreadable_format(conn: Any, path: str | Path) -> None:
-    """Close and refuse a store whose format floor is above this release's.
+def _check_store_open(conn: Any, path: str | Path, *, probe_plaintext: bool = False) -> None:
+    """Read the schema on a plaintext open and check either driver's format floor.
 
-    Every opener of an event store passes here, readers and the writer alike,
-    so a store written by a newer format is refused before any table is read
-    or created. The check issues reads only.
+    Close the acquired connection if either check fails. SQLite can open an
+    encrypted file descriptor successfully and reject the first schema read.
     """
     try:
+        if probe_plaintext:
+            conn.execute("SELECT count(*) FROM sqlite_master").fetchone()
         refuse_newer_store_format(conn, path=path, reader_release=__version__)
     except BaseException:
         conn.close()

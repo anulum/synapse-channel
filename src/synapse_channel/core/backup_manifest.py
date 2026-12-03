@@ -124,6 +124,8 @@ def create_backup(database: Path, destination: Path) -> Path:
         When the destination is not a directory the caller can use.
     ReadOnlyOpenRefused
         When ``database`` is missing or is not a regular file, such as a FIFO.
+    EventStoreBusyError
+        When a competing transaction prevents a plaintext store from opening.
     SqlCipherKeyError
         When ``database`` is encrypted or is not an SQLite database.
     StoreFormatRefused

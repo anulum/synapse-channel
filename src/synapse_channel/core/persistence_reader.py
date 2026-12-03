@@ -106,6 +106,8 @@ class EventLogReader:
         When the file is missing or holds no event table; nothing is created.
     StoreFormatRefused
         When the store needs a newer store format than this release reads.
+    EventStoreBusyError
+        When a competing transaction prevents a plaintext store from opening.
     SqlCipherKeyError
         When the store cannot be read with the given key, or needs one.
     SqlCipherUnavailableError

@@ -62,6 +62,11 @@ open while it writes pages and WAL frames.
 
 ### Live hub event store (SQLCipher)
 
+When SQLite reports a competing transaction during a plaintext open, the command
+reports `event_store_busy`. Retry after the transaction finishes. Python callers
+can identify this condition with `synapse_channel.core.errors.error_code(exc)`. Opening a
+keyed store through plaintext SQLite still produces the `--db-key-file` hint.
+
 The live `synapse hub --db` store can use **SQLCipher page encryption** so the
 main database, WAL, and indexes stay ciphertext on disk while the hub holds the
 file open:
