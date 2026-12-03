@@ -96,6 +96,9 @@ def _child_adapter(args: argparse.Namespace, capability: HostCapability) -> tupl
         command.extend(["claude-plugin", args.action, "--config-root", profile])
         if args.host_bin:
             command.extend(["--claude-bin", args.host_bin])
+        native = getattr(args, "native_session", None)
+        if native is not None:
+            command.append("--native-session" if native else "--no-native-session")
     else:
         action = "status" if args.action in {"inspect", "diagnose"} else args.action
         command.extend(["opencode", action, "--scope", "global", "--config-root", profile])
@@ -193,8 +196,35 @@ def _opencode_state(details: str) -> str:
     return "partial"
 
 
+def _report_adapter(
+    args: argparse.Namespace, capability: HostCapability, row: dict[str, Any]
+) -> int:
+    """Report an installed child adapter's verdict using the catalog's public state names."""
+    code, details = _child_adapter(args, capability)
+    if capability.key == "claude-code" and code == 0:
+        try:
+            row["state"] = json.loads(details)["state"]
+        except (KeyError, TypeError, ValueError):
+            row["state"] = "error"
+            code = 2
+    elif capability.key == "opencode" and args.action in {"inspect", "diagnose"}:
+        row["state"] = _opencode_state(details)
+        if args.action == "diagnose" and row["state"] != "installed":
+            code = 1
+    else:
+        row["state"] = "ok" if code == 0 else "error"
+    row["details"] = details
+    print(json.dumps(row, sort_keys=True))
+    return code
+
+
 def _command(args: argparse.Namespace) -> int:
     """Execute one read-only inventory or explicit host package operation."""
+    if getattr(args, "native_session", None) is not None and (
+        args.action != "install" or args.host != "claude-code"
+    ):
+        print("the native session option applies only to Claude Code installation", file=sys.stderr)
+        return 2
     if args.action == "list":
         print(json.dumps([_row(item, _host_version(_binary(args, item))) for item in HOSTS]))
         return 0
@@ -241,23 +271,7 @@ def _command(args: argparse.Namespace) -> int:
             return 2
         row["state"] = result.state
     elif capability.key in {"claude-code", "opencode"}:
-        code, details = _child_adapter(args, capability)
-        if capability.key == "claude-code" and code == 0:
-            try:
-                row["state"] = json.loads(details)["state"]
-            except (KeyError, TypeError, ValueError):
-                row["state"] = "error"
-                code = 2
-        elif capability.key == "opencode" and args.action in {"inspect", "diagnose"}:
-            row["state"] = _opencode_state(details)
-            if args.action == "diagnose" and row["state"] != "installed":
-                code = 1
-        else:
-            row["state"] = "ok" if code == 0 else "error"
-        row["details"] = details
-        if code:
-            print(json.dumps(row, sort_keys=True))
-            return code
+        return _report_adapter(args, capability, row)
     elif capability.key == "pi":
         if args.action == "diagnose":
             try:
@@ -289,6 +303,12 @@ def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser])
     parser.add_argument("--profile-root", default=None)
     parser.add_argument("--host-bin", default=None)
     parser.add_argument("--synapse-bin", default=None)
+    parser.add_argument(
+        "--native-session",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="Install the Claude Code plugin with per-session identity.",
+    )
     parser.add_argument("--identity", default="")
     parser.add_argument("--uri", default=default_hub_uri())
     parser.add_argument("--token-file", default=None)

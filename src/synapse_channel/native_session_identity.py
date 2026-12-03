@@ -61,6 +61,25 @@ def native_session_uuid(vendor: str, raw: str, *, error_type: type[ValueError] =
     return raw
 
 
+def validate_native_prefix(prefix: str, *, error_type: type[ValueError] = ValueError) -> None:
+    """Require a bounded two-component route before configuring a native client.
+
+    Parameters
+    ----------
+    prefix : str
+        Project and client components separated by one slash.
+    error_type : type of ValueError, optional
+        Exception class exposed by the calling adapter.
+
+    Raises
+    ------
+    ValueError
+        When either component is invalid or exceeds 80 characters.
+    """
+    if _PREFIX.fullmatch(prefix) is None:
+        raise error_type("synapse mcp: native client requires a bounded project/client prefix")
+
+
 def native_session_name(
     prefix: str, identifier: str, *, error_type: type[ValueError] = ValueError
 ) -> str:
@@ -85,6 +104,5 @@ def native_session_name(
     ValueError
         If the prefix is invalid, using ``error_type`` when supplied.
     """
-    if _PREFIX.fullmatch(prefix) is None:
-        raise error_type("synapse mcp: native client requires a bounded project/client prefix")
+    validate_native_prefix(prefix, error_type=error_type)
     return f"{prefix}-{identifier}"

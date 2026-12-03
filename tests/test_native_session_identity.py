@@ -13,11 +13,16 @@ import json
 import os
 import subprocess
 import sys
+from contextlib import ExitStack
 from pathlib import Path
 
 import pytest
 
-from synapse_channel.native_session_identity import native_session_name, native_session_uuid
+from synapse_channel.native_session_identity import (
+    NATIVE_CLIENTS,
+    native_session_name,
+    native_session_uuid,
+)
 
 SESSION = "01a14c68-36c8-7100-9755-b2f7e673ad78"
 
@@ -131,3 +136,23 @@ print(json.dumps({
         "hook_adapter_loaded": True,
         "optional_modules": [],
     }
+
+
+def test_native_client_choices_keep_the_public_help_order() -> None:
+    """Keep the native client choices in the order displayed by the MCP CLI."""
+    assert NATIVE_CLIENTS == ("grok", "claude")
+
+
+def test_malformed_uuid_keeps_its_cause_in_the_pure_api_and_mcp(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Preserve the parser exception for callers inspecting a malformed native UUID."""
+    from synapse_channel.mcp.native_session import NativeSessionError, native_stdio_session
+
+    with pytest.raises(ValueError) as pure:
+        native_session_uuid("claude", "malformed")
+    assert type(pure.value.__cause__) is ValueError
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", "malformed")
+    with ExitStack() as cleanup, pytest.raises(NativeSessionError) as wrapped:
+        cleanup.enter_context(native_stdio_session("P/claude", (), "claude"))
+    assert type(wrapped.value.__cause__) is ValueError

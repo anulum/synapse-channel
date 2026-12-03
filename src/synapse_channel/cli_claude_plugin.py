@@ -16,15 +16,20 @@ import re
 import shutil
 import subprocess  # nosec B404 # fixed argument vectors only, never a shell
 import sys
+import tempfile
+from functools import partial
 from pathlib import Path
+from typing import BinaryIO
 
 from synapse_channel.claude_plugin_install import (
     MIN_CORE_VERSION,
     PLUGIN_VERSION,
     TESTED_HOST_VERSION,
     ClaudePluginInstallError,
+    PluginInspection,
     apply_plugin,
     inspect_plugin,
+    plugin_naming_mode,
     render_plugin,
 )
 from synapse_channel.client.agent import default_hub_uri
@@ -51,33 +56,99 @@ def _validate(host: str, path: Path) -> bool:
     return result.returncode == 0
 
 
+def _run_probe(argv: list[str], output: BinaryIO) -> int:
+    """Run a fixed argument vector without input and stop at the admission deadline."""
+    result = subprocess.run(  # nosec B603 # argument vector, never a shell
+        argv,
+        stdin=subprocess.DEVNULL,
+        stdout=output,
+        stderr=subprocess.DEVNULL,
+        timeout=10,
+        check=False,
+    )
+    return result.returncode
+
+
+def _command_output(binary: str, *command: str) -> str:
+    """Read at most 64 KiB of probe output from the selected installation."""
+    with tempfile.TemporaryFile() as output:
+        if _run_probe([binary, *command], output):
+            return ""
+        output.seek(0)
+        data = output.read(65_537)
+    return data.decode("utf-8", errors="replace") if len(data) <= 65_536 else ""
+
+
 def _host_version(host: str) -> str:
-    result = subprocess.run(  # nosec B603 # argument vector, never a shell
-        [host, "--version"], capture_output=True, text=True, timeout=10, check=False
-    )
-    if result.returncode != 0:
+    """Read the selected Claude Code host's version."""
+    version = _command_output(host, "--version").strip()
+    if not version:
         raise ClaudePluginInstallError("Claude Code version probe failed")
-    return result.stdout.strip()
+    return version
 
 
-def _token_file_supported(binary: str) -> bool:
-    """Probe the exact installed MCP command before configuring a token file."""
-    result = subprocess.run(  # nosec B603 # argument vector, never a shell
-        [binary, "mcp", "--help"], capture_output=True, text=True, timeout=30, check=False
-    )
-    return result.returncode == 0 and "--token-file" in result.stdout
+def _admit_commands(binary: str, token_file: bool, native: bool) -> None:
+    """Require the installed commands needed by both halves of the proposed recipe."""
+    if not (token_file or native):
+        return
+    mcp = _command_output(binary, "mcp", "--help")
+    if token_file and "--token-file" not in mcp:
+        raise ClaudePluginInstallError("selected Synapse MCP command lacks --token-file support")
+    if native:
+        clients = re.search(r"--native-client\s+\{([^}]+)\}", mcp)
+        if clients is None or "claude" not in clients[1].split(","):
+            raise ClaudePluginInstallError(
+                "selected Synapse MCP command lacks native Claude support"
+            )
+        hook = _command_output(binary, "adapters", "claude-claim-hook", "--help")
+        if not re.search(r"^\s*--native-session(?:\s|$)", hook, re.MULTILINE):
+            raise ClaudePluginInstallError("selected Synapse claim hook lacks --native-session")
 
 
 def _core_supported(binary: str) -> bool:
     """Admit only an installed Synapse command at the plugin's minimum version."""
-    result = subprocess.run(  # nosec B603 # argument vector, never a shell
-        [binary, "--version"], capture_output=True, text=True, timeout=30, check=False
-    )
-    match = re.match(r"synapse-channel (\d+)\.(\d+)\.(\d+)", result.stdout.strip())
+    version = _command_output(binary, "--version").strip()
+    match = re.match(r"synapse-channel (\d+)\.(\d+)\.(\d+)", version)
     minimum = tuple(int(part) for part in MIN_CORE_VERSION.split("."))
-    return (
-        result.returncode == 0 and match is not None and tuple(map(int, match.groups())) >= minimum
-    )
+    return match is not None and tuple(map(int, match.groups())) >= minimum
+
+
+def _admit_install(args: argparse.Namespace) -> tuple[str, str]:
+    """Verify the host and selected Synapse executable before staging an installation."""
+    host = _host_binary(args.claude_bin)
+    observed = _host_version(host)
+    if TESTED_HOST_VERSION not in observed.split():
+        raise ClaudePluginInstallError(
+            f"Claude Code {observed} is unverified; tested host is {TESTED_HOST_VERSION}"
+        )
+    binary = shutil.which(args.synapse_bin or "synapse")
+    if binary is None or not _core_supported(binary):
+        raise ClaudePluginInstallError(
+            f"selected Synapse command must be version {MIN_CORE_VERSION} or newer"
+        )
+    return host, str(Path(binary).resolve())
+
+
+def _preview(args: argparse.Namespace, before: PluginInspection) -> dict[str, object]:
+    """Validate the proposed naming mode and render its files without installing them."""
+    native = plugin_naming_mode(args.operation, args.native_session, before)
+    if args.operation in {"install", "upgrade"}:
+        render_plugin(
+            identity=args.identity,
+            uri=args.uri,
+            token_file=Path(args.token_file) if args.token_file else None,
+            synapse_bin=args.synapse_bin,
+            native_session=native,
+        )
+    return {
+        "operation": args.operation,
+        "state": before.state,
+        "target": str(before.path),
+        "plugin_version": PLUGIN_VERSION,
+        "would_change": (
+            before.state == "absent" if args.operation == "install" else before.state == "owned"
+        ),
+    }
 
 
 def _command(args: argparse.Namespace) -> int:
@@ -86,6 +157,9 @@ def _command(args: argparse.Namespace) -> int:
     action = args.action
     try:
         before = inspect_plugin(root)
+        choice = getattr(args, "native_session", None)
+        if action in {"inspect", "diagnose"}:
+            plugin_naming_mode(action, choice, before)
         verdict: dict[str, object]
         if action == "inspect":
             verdict = {"state": before.state, "version": before.version, "path": str(before.path)}
@@ -104,53 +178,25 @@ def _command(args: argparse.Namespace) -> int:
             print(json.dumps(verdict, sort_keys=True))
             return 0 if valid else 1
         elif action == "dry-run":
-            if args.operation in {"install", "upgrade"}:
-                render_plugin(
-                    identity=args.identity,
-                    uri=args.uri,
-                    token_file=Path(args.token_file) if args.token_file else None,
-                    synapse_bin=args.synapse_bin,
-                )
-            verdict = {
-                "operation": args.operation,
-                "state": before.state,
-                "target": str(before.path),
-                "plugin_version": PLUGIN_VERSION,
-                "would_change": (
-                    before.state == "absent"
-                    if args.operation == "install"
-                    else before.state == "owned"
-                ),
-            }
+            verdict = _preview(args, before)
         else:
+            admit = None
+            validate = None
+            binary = args.synapse_bin
             if action in {"install", "upgrade"}:
-                host = _host_binary(args.claude_bin)
-                observed_host = _host_version(host)
-                if TESTED_HOST_VERSION not in observed_host:
-                    raise ClaudePluginInstallError(
-                        f"Claude Code {observed_host} is unverified; "
-                        f"tested host is {TESTED_HOST_VERSION}"
-                    )
-                binary = shutil.which(args.synapse_bin or "synapse")
-                if binary is None or not _core_supported(binary):
-                    raise ClaudePluginInstallError(
-                        f"selected Synapse command must be version {MIN_CORE_VERSION} or newer"
-                    )
-                if args.token_file:
-                    if not _token_file_supported(binary):
-                        raise ClaudePluginInstallError(
-                            "selected Synapse MCP command lacks --token-file support"
-                        )
+                host, binary = _admit_install(args)
+                admit = partial(_admit_commands, binary, bool(args.token_file))
+                validate = partial(_validate, host)
             result = apply_plugin(
                 action,
                 config_root=root,
                 identity=args.identity,
                 uri=args.uri,
                 token_file=Path(args.token_file) if args.token_file else None,
-                synapse_bin=args.synapse_bin,
-                validate=(lambda path: _validate(host, path))
-                if action in {"install", "upgrade"}
-                else None,
+                synapse_bin=binary,
+                native_session=choice,
+                admit=admit,
+                validate=validate,
             )
             verdict = {
                 "action": action,
@@ -177,6 +223,15 @@ def add_parser(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) 
         "--config-root",
         default=os.environ.get("CLAUDE_CONFIG_DIR", str(Path.home() / ".claude")),
         help="Claude Code profile root; defaults to CLAUDE_CONFIG_DIR or ~/.claude.",
+    )
+    parser.add_argument(
+        "--native-session",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help=(
+            "Bind the installed MCP and claim hook to each Claude session. "
+            "Upgrades preserve the installed mode."
+        ),
     )
     parser.add_argument("--identity", default="", help="Exact project/seat hub identity.")
     parser.add_argument("--uri", default=default_hub_uri(), help="Hub WebSocket URI.")

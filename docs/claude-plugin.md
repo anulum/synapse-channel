@@ -89,6 +89,35 @@ claim is denied; unsupported shell effects fail closed under the existing
 guard policy. This is a cooperative hook, not operating-system-enforced write
 custody. [Git-native claims](git-claims.md) describes scope and release.
 
+## Run multiple Claude sessions
+
+Install the plugin with a project and seat prefix to give each concurrent Claude
+session its own Synapse address and claim owner.
+
+```bash
+synapse adapters claude-plugin install --native-session --identity my-repo/claude
+```
+
+The integration catalog accepts the same option on `synapse integrations install
+claude-code`. The MCP child appends the full canonical UUID supplied by Claude
+Code in `CLAUDE_CODE_SESSION_ID`. Address messages to the resulting name shown
+in `synapse who`, such as `my-repo/claude-<uuid>`. Messages and existing inbox
+cursors for the fixed prefix stay with that prefix. Resuming the same session
+restores its address and cursor. The default inbox reads the local relay feed.
+For durable hub reads select `SYN_INBOX_SOURCE=hub` or use `synapse_inbox_page`.
+
+The generated `PreToolUse` hook derives the same owner from the event's raw
+`session_id`. A disagreement with a present producer variable, an invalid UUID
+or a missing claim denies the tool call. A new fixed-name installation remains
+the default. An upgrade preserves the installed mode. Request `--native-session`
+or `--no-native-session` on an upgrade to change it for future sessions. The
+installer refuses an owned plugin whose MCP and hook recipes disagree.
+
+For a relocated profile, MCP doctor discovery honours `CLAUDE_CONFIG_DIR`.
+The mutation-status command currently inspects the plugin under `~/.claude`.
+Its configuration report describes the hook it found. Use a real guarded tool
+call to verify enforcement.
+
 ## Upgrade or remove
 
 ```bash

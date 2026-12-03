@@ -107,6 +107,10 @@ installer preserves unrelated Claude settings and supports an owner-only
 startup without putting its value in argv. `--token` and `--token-file` are
 mutually exclusive.
 
+The plugin installer accepts `--native-session` to bind both this bridge and its
+claim hook to the same Claude session UUID. Use the exact derived name from
+`synapse who` when addressing a session.
+
 The shortest local-scope registration derives `<git-project>/mcp`:
 
 ```bash

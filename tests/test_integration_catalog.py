@@ -279,8 +279,9 @@ def test_public_pi_diagnosis_loads_the_exact_extension_in_a_real_offline_host(
     assert not (profile / "sessions").exists()
 
 
+@pytest.mark.parametrize("mode", [(), ("--native-session",), ("--no-native-session",)])
 def test_public_claude_lifecycle_validates_and_removes_an_isolated_plugin(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], mode: tuple[str, ...]
 ) -> None:
     """Exercise the accepted host package through its public lifecycle verbs."""
     selected = shutil.which("claude")
@@ -306,6 +307,7 @@ def test_public_claude_lifecycle_validates_and_removes_an_isolated_plugin(
                 "install",
                 "claude-code",
                 *common,
+                *mode,
                 "--synapse-bin",
                 str(synapse),
                 "--identity",
@@ -317,6 +319,14 @@ def test_public_claude_lifecycle_validates_and_removes_an_isolated_plugin(
         == 0
     )
     assert json.loads(capsys.readouterr().out)["state"] == "owned"
+    plugin = profile / "skills/synapse-channel"
+    bridge = json.loads((plugin / ".mcp.json").read_bytes())["mcpServers"]["synapse"]["args"]
+    hook = json.loads((plugin / "hooks/hooks.json").read_bytes())["hooks"]["PreToolUse"][0][
+        "hooks"
+    ][0]
+    native = mode == ("--native-session",)
+    assert (bridge[-2:] == ["--native-client", "claude"]) == native
+    assert ("--native-session" in hook["args"]) == native
     assert cli.main(["integrations", "diagnose", "claude-code", *common]) == 0
     assert json.loads(capsys.readouterr().out)["state"] == "owned"
     assert cli.main(["integrations", "uninstall", "claude-code", *common]) == 0

@@ -19,6 +19,7 @@ import argparse
 import math
 import shutil
 from collections.abc import Awaitable, Callable
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -28,6 +29,7 @@ from synapse_channel.claude_claim_guard import (
     evaluate_hook_event,
 )
 from synapse_channel.claude_claim_state import MAX_CLAUDE_CLAIM_PHASE_TIMEOUT
+from synapse_channel.claude_plugin_recipe import hook_arguments, hook_settings
 from synapse_channel.cli_claim_hook_common import (
     _run_awaitable,
     run_json_claim_hook_command,
@@ -72,6 +74,7 @@ def render_hook_config(
     ready_timeout: float,
     token_file: str | None,
     synapse_bin: str | None,
+    native_session: bool = False,
 ) -> dict[str, Any]:
     """Return a mergeable Claude settings fragment for the claim guard.
 
@@ -84,38 +87,10 @@ def render_hook_config(
     is referenced only through ``--token-file``.
     """
     bounded_timeout = _normalise_ready_timeout(float(ready_timeout))
-    args = [
-        "adapters",
-        "claude-claim-hook",
-        "--identity",
-        identity,
-        "--uri",
-        uri,
-        "--ready-timeout",
-        str(bounded_timeout),
-    ]
-    if token_file:
-        args.extend(["--token-file", str(Path(token_file).expanduser().resolve())])
+    token = str(Path(token_file).expanduser().resolve()) if token_file else None
+    args = hook_arguments(identity, uri, bounded_timeout, token, native_session)
     hook_timeout = max(5, math.ceil(2 * bounded_timeout + 2))
-    return {
-        "hooks": {
-            "PreToolUse": [
-                {
-                    "matcher": "Edit|Write|Bash",
-                    "hooks": [
-                        {
-                            "type": "command",
-                            "command": _resolve_synapse_binary(synapse_bin),
-                            "args": args,
-                            "timeout": hook_timeout,
-                            "onFailure": "block",
-                            "statusMessage": "Verifying Synapse file claim",
-                        }
-                    ],
-                }
-            ]
-        }
-    }
+    return hook_settings(_resolve_synapse_binary(synapse_bin), args, hook_timeout)
 
 
 def _cmd_claude_claim_hook(
@@ -125,11 +100,12 @@ def _cmd_claude_claim_hook(
     async_runner: Callable[[Awaitable[GuardVerdict]], GuardVerdict] = _run_awaitable,
 ) -> int:
     """Print a recipe or evaluate stdin, returning only safe hook outcomes."""
+    native = getattr(args, "native_session", False)
     return run_json_claim_hook_command(
         args,
         provider="Claude",
-        config_renderer=render_hook_config,
-        evaluator=evaluator,
+        config_renderer=partial(render_hook_config, native_session=native),
+        evaluator=partial(evaluator, native_session=True) if native else evaluator,
         failure_reason="Synapse claim verification failed; mutation denied.",
         async_runner=async_runner,
         payload_renderer=denial_payload,
@@ -146,6 +122,11 @@ def add_parser(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) 
     )
     parser.add_argument("--identity", required=True, help="Exact identity that must own the claim.")
     parser.add_argument("--uri", default=default_hub_uri(), help="Authoritative Synapse hub URI.")
+    parser.add_argument(
+        "--native-session",
+        action="store_true",
+        help="Bind the claim owner to the Claude session UUID.",
+    )
     parser.add_argument("--token", default=None, help="Shared-secret token for a secured hub.")
     parser.add_argument(
         "--token-file",

@@ -21,6 +21,7 @@ from importlib import resources
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from synapse_channel.claude_plugin_recipe import mcp_arguments, owned_native_mode
 from synapse_channel.cli_claim_hook_common import resolve_synapse_binary
 from synapse_channel.cli_claude_claim_hook import render_hook_config
 from synapse_channel.core.errors import SynapseError
@@ -66,9 +67,33 @@ def _asset(relative: str) -> bytes:
 
 
 def render_plugin(
-    *, identity: str, uri: str, token_file: Path | None, synapse_bin: str | None
+    *,
+    identity: str,
+    uri: str,
+    token_file: Path | None,
+    synapse_bin: str | None,
+    native_session: bool = False,
 ) -> dict[str, bytes]:
-    """Render fixed plugin files around the existing MCP and claim-hook commands."""
+    """Render matching MCP and claim-hook commands for the chosen naming mode.
+
+    Parameters
+    ----------
+    identity : str
+        Exact fixed address or native project/client prefix.
+    uri : str
+        Hub WebSocket address used by the child.
+    token_file : pathlib.Path or None
+        Owner-only token file whose path is written to the recipes.
+    synapse_bin : str or None
+        Synapse executable to resolve for the two child commands.
+    native_session : bool, optional
+        Render native session arguments on both commands.
+
+    Returns
+    -------
+    dict of str to bytes
+        Relative managed filenames and their serialised contents.
+    """
     if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.-]*", identity) is None:
         raise ClaudePluginInstallError("identity must be an exact project/seat name")
     parsed_uri = urlsplit(uri)
@@ -93,10 +118,9 @@ def render_plugin(
         ready_timeout=2.0,
         token_file=token_path,
         synapse_bin=binary,
+        native_session=native_session,
     )
-    args = ["mcp", "--name", identity, "--uri", uri]
-    if token_path is not None:
-        args.extend(["--token-file", token_path])
+    args = mcp_arguments(identity, uri, token_path, native_session)
     mcp = {"mcpServers": {"synapse": {"command": binary, "args": args}}}
     return {
         ".claude-plugin/plugin.json": _asset(".claude-plugin/plugin.json"),
@@ -145,6 +169,44 @@ def inspect_plugin(config_root: Path) -> PluginInspection:
     return PluginInspection("owned", version, target)
 
 
+def plugin_naming_mode(action: str, requested: bool | None, current: PluginInspection) -> bool:
+    """Select a fresh or upgraded routing mode using only a checksum-owned prior recipe.
+
+    Parameters
+    ----------
+    action : str
+        Requested installer operation.
+    requested : bool or None
+        Explicit native or fixed choice, or the default for this operation.
+    current : PluginInspection
+        Current ownership and location of the managed plugin.
+
+    Returns
+    -------
+    bool
+        Mode to render after validating the owned recipe for an upgrade.
+
+    Raises
+    ------
+    ClaudePluginInstallError
+        If an explicit choice is inapplicable or an owned recipe is unrecognised.
+    """
+    if action not in {"install", "upgrade"} and requested is not None:
+        raise ClaudePluginInstallError(
+            "the native session option applies only to install and upgrade"
+        )
+    if action == "upgrade" and current.state == "owned":
+        try:
+            installed = owned_native_mode(current.path)
+        except (OSError, ValueError) as exc:
+            raise ClaudePluginInstallError(
+                "unrecognised owned plugin recipe; manual review required"
+            ) from exc
+        if requested is None:
+            return installed
+    return bool(requested)
+
+
 def _staging_directory(target: Path, files: dict[str, bytes]) -> Path:
     """Write a complete candidate plugin beside its final path."""
     target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -170,6 +232,23 @@ def _staging_directory(target: Path, files: dict[str, bytes]) -> Path:
     return staged
 
 
+def _remove_plugin(config_root: Path, current: PluginInspection) -> PluginInspection:
+    """Remove only the inspected owned plugin and restore it if removal fails."""
+    if current.state == "absent":
+        return current
+    if current.state != "owned":
+        raise ClaudePluginInstallError("plugin is foreign or modified; manual review required")
+    tombstone = Path(tempfile.mkdtemp(prefix=".synapse-removal-", dir=current.path.parent))
+    tombstone.rmdir()
+    os.replace(current.path, tombstone)
+    try:
+        shutil.rmtree(tombstone)
+    except BaseException:
+        os.replace(tombstone, current.path)
+        raise
+    return inspect_plugin(config_root)
+
+
 def apply_plugin(
     action: str,
     *,
@@ -178,24 +257,42 @@ def apply_plugin(
     uri: str = "",
     token_file: Path | None = None,
     synapse_bin: str | None = None,
+    native_session: bool | None = None,
+    admit: Callable[[bool], None] | None = None,
     validate: Callable[[Path], bool] | None = None,
 ) -> PluginInspection:
-    """Install, upgrade or remove only a proven unmodified Synapse plugin."""
+    """Install, upgrade or remove only a proven unmodified Synapse plugin.
+
+    Parameters
+    ----------
+    action : str
+        Install, upgrade or uninstall the managed plugin.
+    config_root : pathlib.Path
+        Claude profile containing the skills directory.
+    identity : str
+        Exact fixed address or native project/client prefix.
+    uri : str
+        Hub WebSocket address used by the child.
+    token_file : pathlib.Path or None
+        Owner-only token file whose path is written to the recipes.
+    synapse_bin : str or None
+        Synapse executable to resolve for the two child commands.
+    native_session : bool or None, optional
+        Explicit mode, or preserve a recognised mode on upgrade.
+    admit : callable, optional
+        Check the selected binary for the resolved mode before staging.
+    validate : callable, optional
+        Check the completed staged directory before replacing the installed one.
+
+    Returns
+    -------
+    PluginInspection
+        Ownership state observed after the operation.
+    """
     current = inspect_plugin(config_root)
+    native = plugin_naming_mode(action, native_session, current)
     if action == "uninstall":
-        if current.state == "absent":
-            return current
-        if current.state != "owned":
-            raise ClaudePluginInstallError("plugin is foreign or modified; manual review required")
-        tombstone = Path(tempfile.mkdtemp(prefix=".synapse-removal-", dir=current.path.parent))
-        tombstone.rmdir()
-        os.replace(current.path, tombstone)
-        try:
-            shutil.rmtree(tombstone)
-        except BaseException:
-            os.replace(tombstone, current.path)
-            raise
-        return inspect_plugin(config_root)
+        return _remove_plugin(config_root, current)
     if action not in {"install", "upgrade"}:
         raise ClaudePluginInstallError("action must be install, upgrade or uninstall")
     if current.state in {"foreign", "modified"}:
@@ -204,8 +301,14 @@ def apply_plugin(
         raise ClaudePluginInstallError("plugin already installed; use upgrade")
     if action == "upgrade" and current.state == "absent":
         raise ClaudePluginInstallError("plugin is absent; use install")
+    if admit is not None:
+        admit(native)
     files = render_plugin(
-        identity=identity, uri=uri, token_file=token_file, synapse_bin=synapse_bin
+        identity=identity,
+        uri=uri,
+        token_file=token_file,
+        synapse_bin=synapse_bin,
+        native_session=native,
     )
     staged = _staging_directory(current.path, files)
     try:

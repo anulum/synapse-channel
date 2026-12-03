@@ -16,6 +16,7 @@ ownership semantics.
 from __future__ import annotations
 
 import json
+import os
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -35,6 +36,7 @@ from synapse_channel.file_claim_guard import (
 from synapse_channel.git.claim_coverage import EDITABLE_STATUSES as EDITABLE_STATUSES
 from synapse_channel.git.claim_coverage import claim_path_covers as claim_path_covers
 from synapse_channel.git.gitclaim import GitRunner, _default_git_runner
+from synapse_channel.native_session_identity import native_session_name, native_session_uuid
 from synapse_channel.shell_claim_guard import (
     ProviderClaimRequest,
     ShellRequest,
@@ -69,14 +71,24 @@ def _required_string(data: Mapping[str, Any], key: str, *, location: str) -> str
     return value.strip()
 
 
-def parse_hook_request(raw: str) -> HookRequest | ShellRequest:
-    """Parse one Claude Code ``PreToolUse`` file or shell event."""
+def _hook_payload(raw: str) -> dict[str, Any]:
+    """Read the host event without trimming its native session identifier."""
     try:
         decoded = json.loads(raw)
     except (json.JSONDecodeError, TypeError) as exc:
         raise ClaimGuardError("Claude hook input is not valid JSON.") from exc
     if not isinstance(decoded, dict):
         raise ClaimGuardError("Claude hook input must be a JSON object.")
+    return decoded
+
+
+def parse_hook_request(raw: str) -> HookRequest | ShellRequest:
+    """Parse one Claude Code ``PreToolUse`` file or shell event."""
+    return _parse_request(_hook_payload(raw))
+
+
+def _parse_request(decoded: dict[str, Any]) -> HookRequest | ShellRequest:
+    """Validate the file or shell request after selecting the session identity."""
     if _required_string(decoded, "hook_event_name", location="input") != "PreToolUse":
         raise ClaimGuardError("Claude claim guard accepts only PreToolUse events.")
     tool_name = _required_string(decoded, "tool_name", location="input")
@@ -144,13 +156,51 @@ async def evaluate_hook_event(
     uri: str,
     token: str | None,
     timeout: float,
+    native_session: bool = False,
     state_fetcher: StateFetcher = fetch_state_snapshot,
     git_runner: GitRunner = _default_git_runner,
 ) -> GuardVerdict:
-    """Evaluate one raw Claude event against the authoritative live claims."""
+    """Evaluate one raw Claude event against the authoritative live claims.
+
+    Parameters
+    ----------
+    raw : str
+        Unmodified JSON supplied by the host.
+    identity : str
+        Fixed claim owner or native project/client prefix.
+    uri : str
+        Authoritative hub address.
+    token : str or None
+        Hub authentication token when required.
+    timeout : float
+        Deadline in seconds for each connection and state-fetch phase.
+    native_session : bool, optional
+        Compare claims with the address derived from the raw event UUID.
+    state_fetcher : callable, optional
+        Read the authoritative claim snapshot.
+    git_runner : callable, optional
+        Resolve the repository and branch for the operation.
+
+    Returns
+    -------
+    GuardVerdict
+        Permission decision and safe reason for the host.
+    """
     try:
-        request = parse_hook_request(raw)
-    except ClaimGuardError as exc:
+        decoded = _hook_payload(raw)
+        if native_session:
+            raw_id = decoded.get("session_id")
+            if not isinstance(raw_id, str):
+                raise ClaimGuardError("Claude hook input needs a native session_id.")
+            identifier = native_session_uuid("claude", raw_id)
+            producer = os.environ.get("CLAUDE_CODE_SESSION_ID")
+            if producer is not None and producer != identifier:
+                raise ClaimGuardError(
+                    "Claude hook session_id disagrees with CLAUDE_CODE_SESSION_ID."
+                )
+            identity = native_session_name(identity, identifier)
+        request = _parse_request(decoded)
+    except (ClaimGuardError, ValueError) as exc:
         return GuardVerdict(False, str(exc))
     provider_request: ProviderClaimRequest = (
         request if isinstance(request, ShellRequest) else _mutation_request(request)
