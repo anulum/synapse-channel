@@ -117,14 +117,14 @@ def _rate(numerator: int, denominator: int) -> float:
     return numerator / denominator
 
 
-def compute_governance_metrics(events: Sequence[GovernanceEvent]) -> GovernanceMetrics:
+def compute_governance_metrics(events: Sequence[object]) -> GovernanceMetrics:
     """Compute the four governance metrics from a sequence of governance events.
 
     Parameters
     ----------
-    events : Sequence[GovernanceEvent]
-        The observed events, in any order; unknown event types are ignored so a
-        richer collector can pass a superset without breaking this computation.
+    events : Sequence[object]
+        Collector records in any order. Instances of the four GovernanceEvent
+        types contribute to their respective metrics. Other records are ignored.
 
     Returns
     -------

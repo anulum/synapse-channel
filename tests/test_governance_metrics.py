@@ -114,9 +114,10 @@ class TestMixedAndRobustness:
         assert metrics.clean is False
 
     def test_unknown_event_types_are_ignored(self) -> None:
-        # A richer collector may pass a superset; a type this computation does not
-        # recognise must be skipped, not counted or crash.
-        events = [object(), EditEvent("a.py", True)]
-        metrics = compute_governance_metrics(events)  # type: ignore[arg-type] # not an edit
+        """Unrecognised records leave every metric and supporting count unchanged."""
+        edit = EditEvent("a.py", True)
+        events: tuple[object, ...] = (object(), edit, {"kind": "collection_finished"})
+        metrics = compute_governance_metrics(events)
+        assert metrics == compute_governance_metrics([edit])
         assert metrics.total_edits == 1
         assert metrics.clean is True
