@@ -16,6 +16,7 @@ import time
 from pathlib import Path
 
 from synapse_channel.cli_model_budget import add_budget_parser
+from synapse_channel.cli_model_routing import add_parsers as add_routing_parsers
 from synapse_channel.participants.model_catalogue import CatalogueError, ModelCatalogue
 from synapse_channel.participants.model_catalogue_adapters import merge_model_list
 from synapse_channel.participants.model_catalogue_store import (
@@ -81,6 +82,7 @@ def add_parsers(group: argparse._SubParsersAction[argparse.ArgumentParser]) -> N
     models = group.add_parser("models", help="Work with sourced model evidence.")
     model_commands = models.add_subparsers(dest="models_command", required=True)
     add_budget_parser(model_commands)
+    add_routing_parsers(model_commands)
     catalog = model_commands.add_parser("catalog", help="Inspect or install dated model quotes.")
     commands = catalog.add_subparsers(dest="catalog_command", required=True)
     for verb, handler, help_text in (

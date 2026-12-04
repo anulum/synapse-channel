@@ -4567,6 +4567,24 @@ Run any command with `--help` for its full set of options.
 
 A Git claim timeout is an **unknown outcome** (exit `3`), not proof of denial. Use `--confirm-only` with the original identity and scope to verify an exact live lease without replaying a mutation. [Claim recovery](git-claims.md#claim-outcomes-and-recovery).
 
+
+### Model recommendation and escalation
+
+```sh
+synapse models recommend --class plan-review --author-vendor openai --risk high --json
+synapse models escalate --class plan-review --author-vendor openai \
+  --to anthropic/another-eligible-model --reason "Review a second independent option"
+```
+
+The recommendation command reads local owner policy and allowance evidence.
+It returns exit 0 for a model or registered runner, 3 when no model qualifies
+and 2 for invalid inputs. JSON on exit 0 or 3 uses
+`synapse.model-recommendation.v1`. An escalation records one explicit choice
+of another eligible model in the owner-local journal. Neither command
+dispatches a turn or modifies a running task. See
+[task-class routing policy](entitlements.md#task-class-model-recommendation)
+for file formats and hosted-account choices.
+
 ### Sourced model catalogue
 
 Use the catalogue to record dated token rates for participant routing.

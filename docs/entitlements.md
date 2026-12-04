@@ -332,3 +332,68 @@ The advertisement becomes an audit-only journal row with the advertiser and the
 hub id. It is never broadcast to connected seats. Operators and fleet mirrors
 read it from the journal, so a seat without journal access cannot see it.
 Advertising again records a newer row; nothing is removed.
+
+
+## Task-class model recommendation
+
+`synapse models recommend` uses the sourced model catalogue and read-only
+allowance evidence for a task that has yet to start. Model bars are reviewed
+separately from vendor catalogue tags. Put both policy files beside the
+installed catalogue under `$XDG_CONFIG_HOME/synapse/` or `~/.config/synapse/`.
+Use owner-only permissions such as `0600` on POSIX. The command accepts
+`--classes`, `--bars`, `--catalogue` and `--store` for other owner-local inputs.
+
+`model-bars.json` contains exact provider/model bars.
+
+```json
+{
+  "schema": "synapse.model-bars.v1",
+  "rows": [
+    {"provider": "anthropic", "model": "example-model", "bar": "strong"}
+  ]
+}
+```
+
+`task-classes.json` contains classes, current seat references, registered
+runner names and the kinds of the owner's allowance accounts.
+
+```json
+{
+  "schema": "synapse.task-classes.v1",
+  "seat_refs": ["plan-review"],
+  "runners": ["clean-room-replay"],
+  "accounts": {"opaque-subscription-a": "subscription", "opaque-api-a": "hosted_api"},
+  "classes": [
+    {
+      "id": "plan-review",
+      "title": "Plan review",
+      "quality_bar": "strong",
+      "min_headroom_percent": 15,
+      "default_effort": "medium",
+      "review_effort_by_risk": {"low": "low", "medium": "medium", "high": "high"},
+      "vendor_rule": "not_author_vendor",
+      "expected_input_tokens": 4000,
+      "expected_output_tokens": 1000
+    }
+  ]
+}
+```
+
+Bars rise from `economy` through `standard`, `strong` and `frontier`.
+Vendor rules are `any`, `not_author_vendor` or `pinned:<vendor>`. Cross-vendor
+review requires `--author-vendor`. A class with a registered `runner`
+returns its name without launching it. A class with an explicit
+`hosted_api_accounts` array considers those listed hosted accounts only.
+The default account pool contains subscription accounts.
+
+For each model the tightest applicable active allowance bucket determines
+pace. Known headroom below the class minimum excludes the account. An
+expired, missing or inapplicable window gives unknown headroom, ranked
+behind known headroom. Within that order, expected input and output tokens
+weight the sourced prices. Prices in different currencies are marked
+incomparable. The allowance ledger and the model policy stay read-only.
+
+`synapse models escalate` appends a `model_escalation` event to the private
+`model-escalations` journal beside the entitlement state directory. The
+event records the class, the recommended and explicitly selected models,
+the selected opaque account ID, the operator's reason and the time.
