@@ -19,36 +19,36 @@ import argparse
 import asyncio
 import contextlib
 import dataclasses
+import importlib
 import io
 import os
 import re
 import signal
 import stat
-import subprocess
 import sys
+import threading
 import time
 from collections.abc import AsyncIterator, Coroutine, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 from hub_e2e_helpers import close_agents, connect_agent, free_port, running_hub
-from synapse_channel import cli_seat_hold, seat_hold, seat_waiter
+from synapse_channel import cli_seat_hold, seat_fence, seat_hold, seat_waiter
 from synapse_channel.client.agent_dispatch import MessageCallback
 from synapse_channel.core.hub import SynapseHub
+from synapse_channel.seat_fence import FenceOps, SignalHandler
 from synapse_channel.seat_hold import (
     AGENT_START_FAILED_EXIT_CODE,
     HUB_UNAVAILABLE_EXIT_CODE,
     RESTORE_GRACE_SECONDS,
     SEAT_LIVE_EXIT_CODE,
     UNSUPPORTED_PLATFORM_EXIT_CODE,
-    ChildOps,
     ChildSetupError,
     HoldTiming,
     SeatHolder,
-    SignalHandler,
-    child_setup,
     default_marker_dir,
     discard_own_token_file,
     hold_seat,
@@ -153,23 +153,46 @@ def test_a_bad_nonce_is_refused_before_anything_happens(tmp_path: Path) -> None:
 
 
 class _Ops:
-    """Records the child's set-up calls; each step can be made to fail."""
+    """Records the fence's calls; each step can be made to fail."""
 
-    def __init__(self, *, tty: bool, death: int = 0, parent: int = 41, tc_error: bool = False):
+    def __init__(
+        self,
+        *,
+        tty: bool,
+        death: int = 0,
+        parent: int = 41,
+        tc_error: bool = False,
+        exec_error: OSError | None = None,
+    ):
         self.calls: list[str] = []
+        self.written: list[bytes] = []
         self._tty, self._death, self._parent, self._tc_error = tty, death, parent, tc_error
-        self.ops = ChildOps(
-            setpgid=self._setpgid,
+        self._exec_error = exec_error
+        self.ops = FenceOps(
             isatty=self._isatty,
             getpgrp=self._getpgrp,
             tcsetpgrp=self._tcsetpgrp,
             set_sigttou=self._sigttou,
             set_death_signal=self._death_signal,
             getppid=self._getppid,
+            set_inheritable=self._set_inheritable,
+            write=self._write,
+            execvp=self._execvp,
         )
 
-    def _setpgid(self, pid: int, pgid: int) -> None:
-        self.calls.append(f"setpgid {pid} {pgid}")
+    def _set_inheritable(self, fd: int, inheritable: bool) -> None:
+        self.calls.append(f"inheritable {fd} {inheritable}")
+
+    def _write(self, fd: int, data: bytes) -> int:
+        self.calls.append(f"write {fd}")
+        self.written.append(data)
+        return len(data)
+
+    def _execvp(self, file: str, args: list[str]) -> object:
+        self.calls.append(f"exec {file} {' '.join(args)}")
+        if self._exec_error is not None:
+            raise self._exec_error
+        return None
 
     def _isatty(self, fd: int) -> bool:
         return self._tty
@@ -195,36 +218,204 @@ class _Ops:
 
 
 @pytest.mark.parametrize("tc_error", [False, True])
-def test_the_child_takes_its_own_group_the_terminal_and_a_parent_death_signal(
+def test_the_fence_takes_the_terminal_and_a_parent_death_signal_then_becomes_the_agent(
     tc_error: bool,
 ) -> None:
     recorder = _Ops(tty=True, tc_error=tc_error)
-    child_setup(41, recorder.ops)()
+    assert seat_fence.main(["41", "7", "--", "agent", "--flag"], recorder.ops) == 127
     assert recorder.calls == [
-        "setpgid 0 0",
         f"sigttou {signal.SIG_IGN}",
         "tcsetpgrp 0 99",
         f"sigttou {signal.SIG_DFL}",
         f"death {int(signal.SIGTERM)}",
+        "inheritable 7 False",
+        "write 7",
+        "exec agent agent --flag",
     ]
+    assert recorder.written == [seat_fence.STARTED]  # the double returned instead of executing
 
 
 @pytest.mark.parametrize(
     ("death", "parent", "reason"), [(-1, 41, "parent-death"), (0, 1, "holder ended")]
 )
-def test_a_child_whose_holder_is_gone_or_unsignalled_never_runs_the_agent(
+def test_a_fence_whose_holder_is_gone_or_unsignalled_never_runs_the_agent(
     death: int, parent: int, reason: str
 ) -> None:
     recorder = _Ops(tty=False, death=death, parent=parent)
-    with pytest.raises(ChildSetupError, match=reason):
-        child_setup(41, recorder.ops)()
-    assert recorder.calls[0] == "setpgid 0 0"
-    assert not any(call.startswith("tcsetpgrp") for call in recorder.calls)
+    refused = seat_fence.main(["41", "7", "--", "agent"], recorder.ops)
+    assert refused == seat_fence.REFUSED_EXIT_CODE
+    assert len(recorder.written) == 1 and recorder.written[0].startswith(seat_fence.REFUSED)
+    assert reason in recorder.written[0].decode()
+    assert not any(call.startswith(("tcsetpgrp", "exec", "inheritable")) for call in recorder.calls)
+
+
+def test_an_agent_that_cannot_be_executed_is_reported_after_the_start_mark() -> None:
+    recorder = _Ops(tty=False, exec_error=FileNotFoundError(2, "No such file or directory"))
+    assert seat_fence.main(["41", "7", "--", "missing"], recorder.ops) == 127
+    assert recorder.written == [
+        seat_fence.STARTED,
+        seat_fence.REFUSED + b"cannot execute missing: No such file or directory",
+    ]
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        [],
+        ["41", "7", "agent"],
+        ["41", "7", "--"],
+        ["x", "7", "--", "a"],
+        ["0", "7", "--", "a"],
+        ["41", "-1", "--", "a"],
+    ],
+)
+def test_a_malformed_fence_command_line_reports_nothing_and_runs_nothing(
+    argv: list[str],
+) -> None:
+    recorder = _Ops(tty=False)
+    assert seat_fence.main(argv, recorder.ops) == seat_fence.USAGE_EXIT_CODE
+    assert recorder.calls == [] and recorder.written == []
+
+
+def test_the_fence_reads_its_command_line_and_real_operations_when_given_none(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A holder that is not this process's parent: the real fence refuses and execs nothing."""
+    read_end, write_end = os.pipe()
+    monkeypatch.setattr(
+        sys, "argv", ["seat_fence.py", str(2**22 + 1), str(write_end), "--", "true"]
+    )
+    try:
+        assert seat_fence.main() == seat_fence.REFUSED_EXIT_CODE
+        os.close(write_end)
+        assert os.read(read_end, 4096) == (
+            seat_fence.REFUSED + b"the holder ended before the agent could be fenced"
+        )
+    finally:
+        # 0 clears the parent-death signal the real fence set on this process.
+        seat_fence.real_ops().set_death_signal(0)
+        os.close(read_end)
 
 
 async def test_a_real_child_of_another_holder_is_never_executed() -> None:
-    with pytest.raises(subprocess.SubprocessError):
+    with pytest.raises(ChildSetupError, match="holder ended"):
         await spawn_agent(["true"], 1)  # pid 1 is not this test's process: the check refuses
+
+
+async def test_a_real_agent_that_cannot_be_executed_is_a_failed_start(tmp_path: Path) -> None:
+    with pytest.raises(ChildSetupError, match="cannot execute"):
+        await spawn_agent([str(tmp_path / "no-such-agent")], os.getpid())
+
+
+async def test_a_started_agent_leads_its_own_process_group() -> None:
+    child = await spawn_agent(["sleep", "30"], os.getpid())
+    try:
+        assert os.getpgid(child.pid) == child.pid
+    finally:
+        await seat_hold.stop_agent(child, grace=1.0)
+
+
+async def test_a_fence_that_ends_without_a_report_is_a_failed_start(tmp_path: Path) -> None:
+    with pytest.raises(ChildSetupError, match="without a report"):
+        await spawn_agent(["true"], os.getpid(), interpreter="/bin/true")
+    garbage = tmp_path / "garbage_fence.py"
+    garbage.write_text("import os, sys\nos.write(int(sys.argv[2]), b'?')\n", encoding="utf-8")
+    with pytest.raises(ChildSetupError, match="without a report"):
+        await spawn_agent(["true"], os.getpid(), fence_path=str(garbage))
+
+
+async def test_a_long_refusal_is_read_only_up_to_the_report_limit(tmp_path: Path) -> None:
+    loud = tmp_path / "loud_fence.py"
+    loud.write_text(
+        "import os, sys\nos.write(int(sys.argv[2]), b'E' + b'x' * 6000)\n", encoding="utf-8"
+    )
+    with pytest.raises(ChildSetupError) as refusal:
+        await spawn_agent(["true"], os.getpid(), fence_path=str(loud))
+    assert str(refusal.value) == "x" * (seat_hold._REPORT_LIMIT - 1)
+
+
+async def test_a_fence_that_never_reports_is_killed_and_is_a_failed_start(tmp_path: Path) -> None:
+    silent = tmp_path / "silent_fence.py"
+    silent.write_text("import time\ntime.sleep(30)\n", encoding="utf-8")
+    started = time.monotonic()
+    with pytest.raises(ChildSetupError, match="did not report in time"):
+        await spawn_agent(["true"], os.getpid(), fence_path=str(silent), report_timeout=0.5)
+    assert time.monotonic() - started < 10.0
+
+
+async def test_no_interpreter_path_is_a_failed_start() -> None:
+    with pytest.raises(ChildSetupError, match="no interpreter path"):
+        await spawn_agent(["true"], os.getpid(), interpreter="")
+
+
+_AT_FORK_TRAP: list[Path] = []
+_AT_FORK_REGISTERED: list[bool] = []
+
+
+def _at_fork_trap() -> None:
+    """Runs in a forked child only if the parent's fork handlers reach it."""
+    if _AT_FORK_TRAP:
+        _AT_FORK_TRAP[0].write_text("reached", encoding="utf-8")
+
+
+async def test_no_fork_handler_of_the_holder_runs_in_the_agent_child(tmp_path: Path) -> None:
+    """A library's fork handler (gRPC registers some) must never act between fork and exec."""
+    if not _AT_FORK_REGISTERED:  # a fork handler cannot be removed: register it once
+        os.register_at_fork(after_in_child=_at_fork_trap)
+        _AT_FORK_REGISTERED.append(True)
+    marker = tmp_path / "trap.txt"
+    _AT_FORK_TRAP.append(marker)
+    try:
+        child = await spawn_agent(["true"], os.getpid())
+        assert await child.wait() == 0
+    finally:
+        _AT_FORK_TRAP.clear()
+    assert not marker.exists()
+
+
+async def test_a_busy_grpc_client_in_the_holder_never_reaches_the_agent_child(
+    capfd: pytest.CaptureFixture[str],
+) -> None:
+    """gRPC's fork handlers ran in the agent's child and could abort it; they must never run."""
+    grpc: Any = importlib.import_module("grpc")  # the optional gRPC extra ships no type stubs
+
+    def echo(request: bytes, context: object) -> bytes:
+        return request
+
+    server = grpc.server(ThreadPoolExecutor(max_workers=4))
+    server.add_generic_rpc_handlers(
+        (
+            grpc.method_handlers_generic_handler(
+                "t.Echo", {"Echo": grpc.unary_unary_rpc_method_handler(echo)}
+            ),
+        )
+    )
+    port = server.add_insecure_port("127.0.0.1:0")
+    server.start()
+    stop = threading.Event()
+
+    def call_repeatedly() -> None:
+        with grpc.insecure_channel(f"127.0.0.1:{port}") as channel:
+            echo_call = channel.unary_unary("/t.Echo/Echo")
+            while not stop.is_set():
+                echo_call(b"x", timeout=2.0)
+
+    callers = [threading.Thread(target=call_repeatedly, daemon=True) for _ in range(3)]
+    for caller in callers:
+        caller.start()
+    try:
+        await asyncio.sleep(0.3)
+        codes = []
+        for _ in range(10):
+            child = await spawn_agent(["true"], os.getpid())
+            codes.append(await child.wait())
+    finally:
+        stop.set()
+        for caller in callers:
+            caller.join(5.0)
+        server.stop(grace=0).wait(5.0)
+    assert codes == [0] * 10
+    assert "fork" not in capfd.readouterr().err.casefold()
 
 
 async def test_an_agent_that_cannot_start_ends_the_seat_with_a_failed_marker(
@@ -487,10 +678,10 @@ async def _until(predicate: Any, timeout: float = 10.0) -> None:
         await asyncio.sleep(0.05)
 
 
-def test_the_real_child_operations_work_in_this_process() -> None:
-    assert seat_hold.child_ops().set_death_signal(0) == 0  # 0 clears the parent-death signal
-    previous = seat_hold._set_sigttou(signal.SIG_DFL)
-    seat_hold._set_sigttou(previous)
+def test_the_real_fence_operations_work_in_this_process() -> None:
+    assert seat_fence.real_ops().set_death_signal(0) == 0  # 0 clears the parent-death signal
+    previous = seat_fence.set_sigttou(signal.SIG_DFL)
+    seat_fence.set_sigttou(previous)
 
 
 @pytest.mark.parametrize("tty", [True, False])
@@ -556,8 +747,7 @@ class _Libc:
         return 0
 
 
-def test_the_library_is_loaded_in_the_parent_and_never_in_the_child_setup() -> None:
-    """Loading a library between fork and exec could deadlock; the child only calls."""
+def test_the_fence_loads_the_c_library_once_and_asks_for_the_parent_death_signal() -> None:
     loads: list[object] = []
     calls: list[tuple[int, ...]] = []
 
@@ -567,27 +757,12 @@ def test_the_library_is_loaded_in_the_parent_and_never_in_the_child_setup() -> N
 
     recorder = _Ops(tty=False)
     ops = dataclasses.replace(
-        recorder.ops, set_death_signal=seat_hold.child_ops(loader).set_death_signal
+        recorder.ops, set_death_signal=seat_fence.real_ops(loader).set_death_signal
     )
     assert loads == [None]
-    setup = child_setup(41, ops)
-    setup()
+    seat_fence.fence(41, ops)
     assert loads == [None]
-    assert calls == [(seat_hold.PR_SET_PDEATHSIG, int(signal.SIGTERM), 0, 0, 0)]
-
-
-def test_a_set_up_made_without_operations_resolves_them_at_once(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    loads: list[object] = []
-
-    def loader(name: object, use_errno: bool = False) -> _Libc:
-        loads.append(name)
-        return _Libc([])
-
-    monkeypatch.setattr("ctypes.CDLL", loader)
-    child_setup(41)  # made in the parent, as spawn_agent makes it; never run here
-    assert loads == [None]
+    assert calls == [(seat_fence.PR_SET_PDEATHSIG, int(signal.SIGTERM), 0, 0, 0)]
 
 
 def test_an_unreadable_token_file_is_a_named_refusal(

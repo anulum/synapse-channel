@@ -18,6 +18,10 @@ execution evidence when carrying a release claim forward.
 
 ## [Unreleased]
 
+### Fixed
+
+- **`synapse seat-hold` no longer runs the holder's fork handlers in the agent's child (`src/synapse_channel/seat_hold.py`, `src/synapse_channel/seat_fence.py`, `docs/cli.md`).** The agent was started with `preexec_fn`, so the fork ran every fork handler a library had registered in the holder's process; a process that had used gRPC could abort the agent's child before it executed (exit 134 instead of the agent's start). The parent-death signal, the terminal hand-over and the check that the holder is still the parent now run in a short fence step started by path in an isolated interpreter, which then becomes the agent by `exec`; the holder starts it without `preexec_fn` and in its own process group. The fence reports through a pipe that closes on `exec`, so a refusal, an agent command that cannot be executed, a fence that ends without a report or one that does not report within ten seconds is a failed start (exit 70, marker `failed`). The shipped `synapse seat-hold` command does not load gRPC; the change protects holders embedded in a process that does, and the test suite.
+
 ## [0.99.71] - 2026-12-03
 
 Core 0.99.71 gives every Claude Code and Codex session its own hub name, and the Claude plugin can bind its bridge and

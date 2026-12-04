@@ -22,9 +22,12 @@ long as its agent runs:
   as its own child, and writes the final ``ready`` once the agent has started
   (or ``failed`` when it could not). A caller that waits for a final word learns
   the outcome without guessing.
-* **The holder's death ends the agent.** On Linux the agent is started with a
-  parent-death signal, and checks right after setting it that the holder is
-  still its parent. A holder killed outright therefore never leaves an agent
+* **The holder's death ends the agent.** On Linux the agent is started through
+  a short fence process (:mod:`synapse_channel.seat_fence`) that sets a
+  parent-death signal, checks right after setting it that the holder is still
+  its parent, and then becomes the agent by ``exec``. The holder starts it
+  without ``preexec_fn``, so no fork handler of a library loaded in the holder
+  runs in the child. A holder killed outright therefore never leaves an agent
   running without its fence. The agent runs in its own process group, which the
   holder signals when it ends; the agent's own children are covered on a normal
   exit, but may outlive a holder that was killed outright. They hold no seat
@@ -45,7 +48,6 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-import ctypes
 import os
 import re
 import secrets
@@ -57,9 +59,9 @@ import time
 from collections.abc import Awaitable, Callable, Mapping, Sequence, Set
 from dataclasses import dataclass
 from pathlib import Path
-from types import FrameType
-from typing import TYPE_CHECKING, Any, Protocol
+from typing import TYPE_CHECKING, Protocol
 
+from synapse_channel import seat_fence
 from synapse_channel.client.agent_dispatch import MessageCallback
 from synapse_channel.connect_failures import closed_after_ready, is_name_conflict_close
 from synapse_channel.core.errors import SynapseError
@@ -104,14 +106,14 @@ RESTORE_GRACE_SECONDS = RECONNECT_MAX_SECONDS + GHOST_WINDOW_SECONDS
 STOP_GRACE_SECONDS = 10.0
 """How long the agent's process group gets after ``SIGTERM`` before ``SIGKILL``."""
 
-PR_SET_PDEATHSIG = 1
-"""The Linux ``prctl`` option that delivers a signal to a child when its parent dies."""
+FENCE_REPORT_SECONDS = 10.0
+"""How long the holder waits for the agent's fence to report that the agent started."""
+
+_REPORT_LIMIT = 4096
+"""The most bytes read from the fence's report; a reason is one short line."""
 
 NONCE_PATTERN = re.compile(r"[A-Za-z0-9_-]{8,64}\Z")
 """A nonce names the marker file, so it is a short, filename-safe token."""
-
-SignalHandler = Callable[[int, FrameType | None], object] | int | signal.Handlers | None
-"""A signal disposition, as :func:`signal.signal` takes and returns it."""
 
 
 def seat_name(identity: str) -> str:
@@ -309,88 +311,6 @@ class ChildSetupError(SynapseError, RuntimeError):
     code = "seat_child_setup"
 
 
-@dataclass(frozen=True, slots=True)
-class ChildOps:
-    """The process operations the agent's child runs before it executes the agent.
-
-    They are a parameter so the child's set-up can be checked in-process; the
-    real ones come from :func:`child_ops`.
-    """
-
-    setpgid: Callable[[int, int], None]
-    isatty: Callable[[int], bool]
-    getpgrp: Callable[[], int]
-    tcsetpgrp: Callable[[int, int], None]
-    set_sigttou: Callable[[SignalHandler], SignalHandler]
-    set_death_signal: Callable[[int], int]
-    getppid: Callable[[], int]
-
-
-def resolve_death_signal(loader: Callable[..., Any] | None = None) -> Callable[[int], int]:
-    """Resolve ``prctl`` now, in the calling process, and return a setter that only calls it.
-
-    The agent's child runs between fork and exec, where loading a library could
-    deadlock on a lock that another thread of the holder held at the fork (an
-    executor thread resolving the hub's host name, for one). So the library is
-    loaded here, in the parent, and the child only calls the resolved function.
-    """
-    prctl = (loader or ctypes.CDLL)(None, use_errno=True).prctl
-
-    def set_death_signal(signum: int) -> int:
-        """Ask the kernel to send ``signum`` to this process when its parent dies."""
-        return int(prctl(PR_SET_PDEATHSIG, signum, 0, 0, 0))
-
-    return set_death_signal
-
-
-def _set_sigttou(handler: SignalHandler) -> SignalHandler:
-    """Set the ``SIGTTOU`` disposition and return the previous one."""
-    return signal.signal(signal.SIGTTOU, handler)
-
-
-def child_ops(loader: Callable[..., Any] | None = None) -> ChildOps:
-    """Return the real child operations, with ``prctl`` resolved in this (parent) process."""
-    return ChildOps(
-        setpgid=os.setpgid,
-        isatty=os.isatty,
-        getpgrp=os.getpgrp,
-        tcsetpgrp=os.tcsetpgrp,
-        set_sigttou=_set_sigttou,
-        set_death_signal=resolve_death_signal(loader),
-        getppid=os.getppid,
-    )
-
-
-def child_setup(holder_pid: int, ops: ChildOps | None = None) -> Callable[[], None]:
-    """Return the set-up the agent's child runs between fork and exec.
-
-    The child enters a process group of its own and, on a terminal, takes the
-    terminal's foreground so the agent still reads its input. It then asks for
-    ``SIGTERM`` when its parent dies, and checks that its parent is still the
-    holder: a holder that died between the fork and that request would
-    otherwise leave the agent running without a fence. Either failure raises
-    :class:`ChildSetupError`, so the agent is never executed; the holder learns
-    it as a failed start. The operations are made here, in the parent, so the
-    child loads nothing.
-    """
-    real = ops or child_ops()
-
-    def setup() -> None:
-        """Run in the child before it executes the agent."""
-        real.setpgid(0, 0)
-        if real.isatty(0):
-            previous = real.set_sigttou(signal.SIG_IGN)
-            with contextlib.suppress(OSError):
-                real.tcsetpgrp(0, real.getpgrp())
-            real.set_sigttou(previous)
-        if real.set_death_signal(signal.SIGTERM) != 0:
-            raise ChildSetupError("the kernel refused the parent-death signal")
-        if real.getppid() != holder_pid:
-            raise ChildSetupError("the holder ended before the agent could be fenced")
-
-    return setup
-
-
 class _Agent(Protocol):
     """The client surface a holder uses, including what the acceptance check reads."""
 
@@ -495,9 +415,76 @@ Spawner = Callable[[Sequence[str], int], Awaitable[_Child]]
 """Starts the agent as the holder's child; injectable for tests."""
 
 
-async def spawn_agent(argv: Sequence[str], holder_pid: int) -> _Child:
-    """Start ``argv`` as the holder's child, set up by :func:`child_setup`."""
-    return await asyncio.create_subprocess_exec(*argv, preexec_fn=child_setup(holder_pid))
+def _read_report(descriptor: int) -> bytes:
+    """Read the fence's report until the pipe closes, at most a few kilobytes."""
+    chunks: list[bytes] = []
+    size = 0
+    while size < _REPORT_LIMIT:
+        chunk = os.read(descriptor, _REPORT_LIMIT - size)
+        if not chunk:
+            break
+        chunks.append(chunk)
+        size += len(chunk)
+    return b"".join(chunks)
+
+
+async def spawn_agent(
+    argv: Sequence[str],
+    holder_pid: int,
+    *,
+    interpreter: str | None = None,
+    fence_path: str | None = None,
+    report_timeout: float = FENCE_REPORT_SECONDS,
+) -> _Child:
+    """Start ``argv`` as the holder's child, fenced by :mod:`synapse_channel.seat_fence`.
+
+    The child runs the fence file in an isolated interpreter and becomes the
+    agent by ``exec``. No ``preexec_fn`` is passed, so the holder's process is
+    forked without running the fork handlers its libraries registered.
+
+    Raises
+    ------
+    ChildSetupError
+        The fence refused, could not execute the agent, ended without a report,
+        or did not report within ``report_timeout``. The agent is not running.
+    """
+    python = interpreter if interpreter is not None else sys.executable
+    if not python:
+        raise ChildSetupError("no interpreter path is known to run the agent's fence")
+    read_end, write_end = os.pipe()
+    try:
+        try:
+            child = await asyncio.create_subprocess_exec(
+                python,
+                "-I",
+                "-S",
+                fence_path or seat_fence.__file__,
+                str(holder_pid),
+                str(write_end),
+                "--",
+                *argv,
+                pass_fds=(write_end,),
+                process_group=0,
+            )
+        finally:
+            os.close(write_end)
+        try:
+            report = await asyncio.wait_for(
+                asyncio.to_thread(_read_report, read_end), timeout=report_timeout
+            )
+        except TimeoutError:
+            _signal_group(child.pid, signal.SIGKILL)
+            await child.wait()
+            raise ChildSetupError("the agent's fence did not report in time") from None
+    finally:
+        os.close(read_end)
+    if report == seat_fence.STARTED:
+        return child
+    status = await child.wait()
+    head, _, reason = report.partition(seat_fence.REFUSED)
+    if reason and head in (b"", seat_fence.STARTED):
+        raise ChildSetupError(reason.decode("utf-8", "replace"))
+    raise ChildSetupError(f"the agent's fence ended without a report (status {status})")
 
 
 def _signal_group(pid: int, signum: int) -> None:
@@ -612,15 +599,9 @@ async def supervise(
         await asyncio.gather(agent_done, return_exceptions=True)
 
 
-def reclaim_terminal(ops: ChildOps | None = None) -> None:
+def reclaim_terminal(ops: seat_fence.FenceOps | None = None) -> None:
     """Give the terminal's foreground back to the holder after the agent ended."""
-    ops = ops or child_ops()
-    if not ops.isatty(0):
-        return
-    previous = ops.set_sigttou(signal.SIG_IGN)
-    with contextlib.suppress(OSError):
-        ops.tcsetpgrp(0, ops.getpgrp())
-    ops.set_sigttou(previous)
+    seat_fence.take_terminal(ops or seat_fence.real_ops())
 
 
 def _install_router() -> tuple[OutputRouter, OutputRouter]:
@@ -724,7 +705,7 @@ async def _serve_held_seat(
     try:
         try:
             child = await spawner(argv, os.getpid())
-        except (OSError, subprocess.SubprocessError) as exc:
+        except (OSError, subprocess.SubprocessError, ChildSetupError) as exc:
             print(f"synapse seat-hold: the agent could not be started with its fence: {exc}")
             write_marker(marker, f"failed {holder.name} {nonce}")
             return AGENT_START_FAILED_EXIT_CODE

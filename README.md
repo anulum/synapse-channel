@@ -1974,11 +1974,11 @@ an installed protected runtime or revocation fencing.
 |---|---:|
 | Package version | 0.99.71 |
 | Public API exports | 70 |
-| Package modules | 1186 |
-| Classes | 1735 |
+| Package modules | 1187 |
+| Classes | 1736 |
 | Wire message types | 137 |
 | CLI subcommands | 353 |
-| Test functions | 16734 |
+| Test functions | 16744 |
 | Benchmark harnesses | 17 |
 | Documentation pages | 103 |
 | GitHub Actions workflows | 29 |
