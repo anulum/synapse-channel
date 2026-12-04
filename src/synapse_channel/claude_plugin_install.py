@@ -16,8 +16,10 @@ import re
 import shutil
 import tempfile
 from collections.abc import Callable, Mapping
+from contextlib import suppress
 from dataclasses import dataclass
 from importlib import resources
+from itertools import takewhile
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -26,6 +28,7 @@ from synapse_channel.cli_claim_hook_common import resolve_synapse_binary
 from synapse_channel.cli_claude_claim_hook import render_hook_config
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.secret_files import read_secret_file
+from synapse_channel.core.secure_path import apply_owner_only_dir, apply_owner_only_file
 
 PLUGIN_NAME = "synapse-channel"
 PLUGIN_VERSION = "0.1.0"
@@ -231,25 +234,40 @@ def plugin_naming_mode(action: str, requested: bool | None, current: PluginInspe
     return bool(requested)
 
 
+def _make_plugin_parents(path: Path) -> None:
+    """Create each missing profile directory with private permissions."""
+    missing = takewhile(
+        lambda parent: not (parent.exists() or parent.is_symlink()), (path, *path.parents)
+    )
+    for parent in reversed(list(missing)):
+        with suppress(FileExistsError):
+            parent.mkdir(mode=0o700)
+            apply_owner_only_dir(parent)
+
+
 def _staging_directory(target: Path, files: dict[str, bytes]) -> Path:
     """Write a complete candidate plugin beside its final path."""
-    target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    _make_plugin_parents(target.parent)
     if target.parent.is_symlink():
         raise ClaudePluginInstallError("skills directory must not be a symlink")
     staged = Path(tempfile.mkdtemp(prefix=f".{PLUGIN_NAME}-", dir=target.parent))
     digests: dict[str, str] = {}
     try:
+        apply_owner_only_dir(staged)
         for relative, data in files.items():
             path = staged / relative
-            path.parent.mkdir(parents=True, exist_ok=True)
+            _make_plugin_parents(path.parent)
             path.write_bytes(data)
+            apply_owner_only_file(path)
             digests[relative] = _sha256(data)
         marker = {
             "schema": "synapse-claude-plugin-install.v1",
             "version": PLUGIN_VERSION,
             "files": digests,
         }
-        (staged / _MARKER).write_text(json.dumps(marker, indent=2) + "\n", encoding="utf-8")
+        marker_path = staged / _MARKER
+        marker_path.write_text(json.dumps(marker, indent=2) + "\n", encoding="utf-8")
+        apply_owner_only_file(marker_path)
     except BaseException:
         shutil.rmtree(staged)
         raise

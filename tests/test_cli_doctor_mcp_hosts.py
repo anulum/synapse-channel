@@ -37,6 +37,12 @@ from synapse_channel.cli_doctor_mcp_hosts import (
     diagnose_mcp_hosts,
 )
 from synapse_channel.client.diagnostics import Diagnosis
+from synapse_channel.core.secure_path import (
+    apply_owner_only_dir,
+    apply_owner_only_file,
+    assert_owner_only_dir_path,
+    assert_owner_only_file_path,
+)
 
 THIS_SYNAPSE = resolve_synapse_binary(None)
 
@@ -55,8 +61,10 @@ def _executable(directory: Path, name: str, body: str = "#!/bin/sh\nexit 0\n") -
 
 
 def _write_json(path: Path, payload: Any) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    apply_owner_only_dir(path.parent)
     path.write_text(json.dumps(payload), encoding="utf-8")
+    apply_owner_only_file(path)
 
 
 def _checks(home: Path, project: Path, **kwargs: Any) -> dict[str, Diagnosis]:
@@ -84,8 +92,10 @@ def _claude_guard(settings: Path) -> None:
 def layout(tmp_path: Path) -> tuple[Path, Path]:
     home = tmp_path / "home"
     project = tmp_path / "project"
-    home.mkdir()
-    project.mkdir()
+    home.mkdir(mode=0o700)
+    project.mkdir(mode=0o700)
+    apply_owner_only_dir(home)
+    apply_owner_only_dir(project)
     return home, project
 
 
@@ -175,7 +185,7 @@ def test_a_real_plugin_install_is_genuine_and_guarded_and_a_tampered_one_is_not(
     relocated: bool,
 ) -> None:
     home, project = layout
-    config_root = home / ("alternate-profile" if relocated else ".claude")
+    config_root = home / ("profiles/alternate-profile" if relocated else ".claude")
     env = {"CLAUDE_CONFIG_DIR": str(config_root)} if relocated else {}
     installed = apply_plugin(
         "install",
@@ -186,6 +196,12 @@ def test_a_real_plugin_install_is_genuine_and_guarded_and_a_tampered_one_is_not(
         native_session=relocated,
     )
     assert installed.state == "owned"
+    hooks = installed.path / "hooks"
+    for directory in (config_root, installed.path.parent, installed.path, hooks):
+        assert_owner_only_dir_path(directory, purpose="installed plugin directory")
+    assert_owner_only_file_path(
+        hooks / "hooks.json", purpose="installed plugin hooks", require_single_link=True
+    )
     owned = _checks(home, project, env=env)
     assert owned["mcp-host-sources"].status == "pass"
     assert owned["mcp-claim-guard"].status == "pass"
@@ -231,7 +247,8 @@ def test_codex_profile_and_relocated_homes_are_read(
     home, project = layout
     codex_home = tmp_path / "codex-home"
     claude_dir = tmp_path / "claude-dir"
-    codex_home.mkdir()
+    codex_home.mkdir(mode=0o700)
+    apply_owner_only_dir(codex_home)
     (codex_home / "config.toml").write_text(
         "[mcp_servers.synapse]\n"
         f"command = {json.dumps(sys.executable)}\n"
@@ -239,6 +256,7 @@ def test_codex_profile_and_relocated_homes_are_read(
         '[mcp_servers.synapse-remote]\nurl = "https://hub.example/mcp"\n',
         encoding="utf-8",
     )
+    apply_owner_only_file(codex_home / "config.toml")
     _write_json(
         claude_dir / ".claude.json",
         {"mcpServers": {"synapse": {"command": THIS_SYNAPSE, "args": ["mcp"]}}},
@@ -272,7 +290,7 @@ def test_unreadable_sources_are_reported_not_skipped(layout: tuple[Path, Path]) 
     home, project = layout
     (home / ".claude.json").write_text("{not json", encoding="utf-8")
     (project / ".mcp.json").write_text("[1, 2]", encoding="utf-8")
-    (home / ".codex").mkdir()
+    (home / ".codex").mkdir(mode=0o700)
     (home / ".codex" / "config.toml").write_text("[broken", encoding="utf-8")
     sources = _checks(home, project)["mcp-host-sources"]
     assert sources.status == "warn"
@@ -289,8 +307,11 @@ def test_an_unparsable_guard_file_is_reported_as_the_guard_state(
         home / ".claude.json",
         {"mcpServers": {"synapse": {"command": THIS_SYNAPSE, "args": ["mcp"]}}},
     )
-    (home / ".claude").mkdir()
-    (home / ".claude" / "settings.json").write_text("{broken", encoding="utf-8")
+    (home / ".claude").mkdir(mode=0o700)
+    apply_owner_only_dir(home / ".claude")
+    settings = home / ".claude" / "settings.json"
+    settings.write_text("{broken", encoding="utf-8")
+    apply_owner_only_file(settings)
     guard = _checks(home, project)["mcp-claim-guard"]
     assert guard.status == "warn"
     assert "Claude Code (invalid: cannot safely inspect" in guard.detail
@@ -418,7 +439,8 @@ def test_oversized_sources_and_other_projects_are_not_read_as_this_project(
         },
     )
     relocated = tmp_path / "claude-dir"
-    relocated.mkdir()
+    relocated.mkdir(mode=0o700)
+    apply_owner_only_dir(relocated)
     with (relocated / ".claude.json").open("wb") as handle:
         handle.truncate(17 * 1_048_576)
     sources = _checks(home, project, env={"CLAUDE_CONFIG_DIR": str(relocated)})["mcp-host-sources"]
