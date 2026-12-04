@@ -244,6 +244,7 @@ _REGISTRATION_UNITS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("synapse_channel.cli_benchmark:add_parsers", ("benchmark",)),
     ("synapse_channel.cli_accounting:add_parsers", ("accounting",)),
     ("synapse_channel.cli_models:add_parsers", ("models",)),
+    ("synapse_channel.cli_guardrail:add_parsers", ("guardrail",)),
     ("synapse_channel.cli_entitlements:add_parsers", ("entitlements",)),
     ("synapse_channel.cli_spend:add_parsers", ("spend",)),
     ("synapse_channel.cli_app_tasks:add_parsers", ("app-task",)),

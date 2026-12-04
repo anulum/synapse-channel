@@ -42,3 +42,10 @@ extend-exclude = [
     "clients/cockpit/src/lib/i18n/catalogues/slovak.ts",
     "clients/cockpit/src/lib/i18n/catalogues/spanish.ts",
 ]
+
+[type.iban-registry]
+extend-glob = ["guardrail_pii.py"]
+
+[type.iban-registry.extend-identifiers]
+# ISO 3166-1 alpha-2 code for Bosnia and Herzegovina in the SWIFT IBAN Registry.
+BA = "BA"

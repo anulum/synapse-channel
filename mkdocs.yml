@@ -147,6 +147,7 @@ nav:
   - Multi-hub sync (CRDT) research: multi-hub-sync.md
   - Managed GitHub App: managed-github-app.md
   - Recipes: recipes.md
+  - Local guardrails: guardrails.md
   - Examples: examples.md
   - Deployment: deployment.md
   - Observability: observability.md
