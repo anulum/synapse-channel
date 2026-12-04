@@ -38,6 +38,7 @@ from synapse_channel.participants.routing_recommend import (
     ModelChoice,
     Recommendation,
     RoutingAccount,
+    matching_bucket_times,
 )
 
 Refusal = Literal[
@@ -51,7 +52,8 @@ Refusal = Literal[
     "seat_busy",
 ]
 MAX_AGE = timedelta(minutes=10)
-_AUTHORITIES = frozenset({AUTHORITY_OF_EFFECT["execute"], SEAT_MODEL_APPLY_OPERATION})
+SEAT_MODEL_RESOLVE_AUTHORITY = "seat.model.resolve"
+_EXECUTE_AUTHORITY = AUTHORITY_OF_EFFECT["execute"]
 _GRANT_KEYS = {"subject", "permissions", "component", "expires_at"}
 _EVENT_ID = re.compile(r"[0-9a-f]{32}")
 
@@ -128,9 +130,13 @@ def _digest(data: bytes) -> str:
 
 
 def exact_model_grant(
-    path: Path, request: ModelApplyRequest, subject: str, *, now: datetime
+    path: Path, seat_ref: str, subject: str, *, now: datetime, resolving: bool = False
 ) -> str:
     """Require all authorities in one fresh, exact-component grant."""
+    if not isinstance(subject, str) or not subject.strip():
+        raise SeatModelRefusalError("grant")
+    authority = SEAT_MODEL_RESOLVE_AUTHORITY if resolving else SEAT_MODEL_APPLY_OPERATION
+    required = {_EXECUTE_AUTHORITY, authority}
     try:
         grants = load_grants(path, owner_only=True)
         matches = [
@@ -138,11 +144,11 @@ def exact_model_grant(
             for entry in grants
             if entry.keys() == _GRANT_KEYS
             and entry["subject"] == subject
-            and entry["component"] == request.seat_ref
+            and entry["component"] == seat_ref
             and entry["expires_at"] > now.timestamp()
             and isinstance(entry["permissions"], list)
             and all(isinstance(permission, str) for permission in entry["permissions"])
-            and _AUTHORITIES <= set(entry["permissions"])
+            and required <= set(entry["permissions"])
         ]
         if len(matches) != 1:
             raise SeatModelRefusalError("grant")
@@ -208,15 +214,11 @@ def _escalated_choice(
     )
 
 
-def _ledger_epoch(account: RoutingAccount, model: str) -> datetime | None:
-    return max(
-        (
-            bucket.observed_at
-            for bucket in account.allowance.buckets
-            if not bucket.models or model in bucket.models
-        ),
-        default=None,
-    )
+def _fresh_epoch(account: RoutingAccount, model: str, *, now: datetime) -> datetime:
+    stamps = matching_bucket_times(account, model)
+    if not stamps or any(not timedelta(0) <= now - stamp <= MAX_AGE for stamp in stamps):
+        raise SeatModelRefusalError("stale")
+    return min(stamps)
 
 
 def resolve_choice(
@@ -236,12 +238,13 @@ def resolve_choice(
     if chosen is None:
         raise SeatModelRefusalError("stale")
     account = accounts.get(chosen.account_id)
-    stamp = None if account is None else _ledger_epoch(account, chosen.model)
+    if account is None:
+        raise SeatModelRefusalError("stale")
+    stamp = _fresh_epoch(account, chosen.model, now=now)
     verified = decision.catalogue_as_of
     age = now.astimezone(UTC).date() - verified if isinstance(verified, date) else None
     if (
-        stamp is None
-        or not timedelta(0) <= now - stamp <= MAX_AGE
+        decision.ledger_as_of is None
         or not timedelta(0) <= now - decision.ledger_as_of <= MAX_AGE
         or verified is None
         or age is None
@@ -318,15 +321,28 @@ def _bindings(path: Path) -> tuple[tuple[str, str, AllowanceClockSeat], ...]:
     return tuple(items)
 
 
-def require_opaque_ref(path: Path, seat_ref: str, names: Iterable[str]) -> None:
-    """Refuse references containing a known private host or seat identifier."""
-    private = set(names)
-    for _, _, clock in _bindings(path):
-        private.update((clock.host, clock.seat, clock.seat.rsplit("/", 1)[-1]))
-    if SEAT_MODEL_REF.fullmatch(seat_ref) is None or any(
-        name and name.casefold() in seat_ref for name in private
-    ):
+def validate_opaque_ref(seat_ref: str, names: Iterable[str]) -> None:
+    """Reject malformed references or references containing registered identity data."""
+    if not isinstance(seat_ref, str) or SEAT_MODEL_REF.fullmatch(seat_ref) is None:
         raise InvalidSeatReferenceError("invalid opaque seat reference")
+    for name in names:
+        if not isinstance(name, str) or (name and name.casefold() in seat_ref):
+            raise InvalidSeatReferenceError("invalid opaque seat reference")
+
+
+def require_opaque_ref(path: Path, seat_ref: str) -> None:
+    """Refuse account IDs, labels and bound seat names from the authorised ledger."""
+    private: set[str] = set()
+    for account_id, row in bound_allowance_accounts(path, include_unbound=True).items():
+        private.update((account_id, str(row["label"])))
+        if "allowance" not in row:
+            continue
+        account = parse_allowance_account(row["allowance"])
+        private.add(account.label)
+        clock = account.clock_start
+        if clock is not None:
+            private.update((clock.host, clock.seat, clock.seat.rsplit("/", 1)[-1]))
+    validate_opaque_ref(seat_ref, private)
 
 
 def load_bound_seat(path: Path, request: ModelApplyRequest, choice: ApplyChoice) -> BoundSeat:

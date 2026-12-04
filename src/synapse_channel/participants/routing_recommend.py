@@ -97,7 +97,7 @@ class Recommendation:
     ranked: tuple[ModelChoice, ...]
     rejected: tuple[Rejection, ...]
     catalogue_as_of: date | None
-    ledger_as_of: datetime
+    ledger_as_of: datetime | None
 
     def to_payload(self) -> dict[str, object]:
         """Render the identical public schema for a recommendation or refusal."""
@@ -115,7 +115,7 @@ class Recommendation:
             "catalogue_as_of": None
             if self.catalogue_as_of is None
             else self.catalogue_as_of.isoformat(),
-            "ledger_as_of": self.ledger_as_of.isoformat(),
+            "ledger_as_of": None if self.ledger_as_of is None else self.ledger_as_of.isoformat(),
         }
 
 
@@ -230,6 +230,15 @@ def _model_order(choice: ModelChoice) -> tuple[bool, bytes, Decimal, bytes, byte
     )
 
 
+def matching_bucket_times(account: RoutingAccount, model: str) -> tuple[datetime, ...]:
+    """Return observations for every bucket that constrains this model."""
+    return tuple(
+        bucket.observed_at
+        for bucket in account.allowance.buckets
+        if not bucket.models or model in bucket.models
+    )
+
+
 def recommend(
     cls: TaskClass,
     author_vendor: str | None,
@@ -243,7 +252,7 @@ def recommend(
     """Choose a deterministic runner or rank models for a task that has yet to start."""
     validate_request(cls, author_vendor, risk)
     if cls.runner is not None:
-        return Recommendation(cls.id, None, cls.runner, (), (), None, now)
+        return Recommendation(cls.id, None, cls.runner, (), (), None, None)
     if catalogue is None:
         raise RoutingError("a model class needs a catalogue")
     available = _policy_accounts(cls, accounts)
@@ -266,5 +275,9 @@ def recommend(
     ordered = tuple(sorted(ranked, key=_model_order))
     as_of = min((row.verified_at for row in catalogue.rows), default=None)
     if not ordered:
-        return NoCandidate(cls.id, None, None, (), tuple(rejected), as_of, now)
-    return Recommendation(cls.id, ordered[0], None, ordered, tuple(rejected), as_of, now)
+        return NoCandidate(cls.id, None, None, (), tuple(rejected), as_of, None)
+    chosen = ordered[0]
+    ledger_as_of = min(
+        matching_bucket_times(accounts[chosen.account_id], chosen.model), default=None
+    )
+    return Recommendation(cls.id, chosen, None, ordered, tuple(rejected), as_of, ledger_as_of)

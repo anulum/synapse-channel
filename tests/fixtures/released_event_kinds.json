@@ -93,6 +93,7 @@
     "SEAT_MODEL_APPLIED": "seat_model_applied",
     "SEAT_MODEL_APPLY_INTENT": "seat_model_apply_intent",
     "SEAT_MODEL_APPLY_REFUSED": "seat_model_apply_refused",
+    "SEAT_MODEL_APPLY_RESOLVED": "seat_model_apply_resolved",
     "SEAT_MODEL_APPLY_UNKNOWN": "seat_model_apply_unknown",
     "TASK_UPDATE": "task_update",
     "VERDICT_GATE_BYPASS": "verdict_gate_bypass",

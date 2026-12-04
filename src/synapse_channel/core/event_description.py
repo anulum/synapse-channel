@@ -289,6 +289,7 @@ EVENT_WORDS: Mapping[str, Describer] = {
     EventKind.SEAT_MODEL_APPLIED: _fixed(lambda _p: "seat model change result"),
     EventKind.SEAT_MODEL_APPLY_REFUSED: _fixed(lambda _p: "seat model change refused"),
     EventKind.SEAT_MODEL_APPLY_UNKNOWN: _fixed(lambda _p: "seat model change outcome unknown"),
+    EventKind.SEAT_MODEL_APPLY_RESOLVED: _fixed(lambda _p: "seat model change reviewed"),
     EventKind.OPERATION_OUTCOME: _operation("outcome"),
     EventKind.OPERATION_VERIFIED: _operation("verified"),
     EventKind.OPERATION_ADMISSION: lambda p: EventWords(

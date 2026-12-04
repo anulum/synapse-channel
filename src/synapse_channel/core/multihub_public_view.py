@@ -170,6 +170,7 @@ _OWNER_LOCAL_OPERATION_KINDS = frozenset(
         EventKind.SEAT_MODEL_APPLIED,
         EventKind.SEAT_MODEL_APPLY_REFUSED,
         EventKind.SEAT_MODEL_APPLY_UNKNOWN,
+        EventKind.SEAT_MODEL_APPLY_RESOLVED,
     }
 )
 

@@ -120,6 +120,7 @@ class EventKind:
     SEAT_MODEL_APPLIED = "seat_model_applied"
     SEAT_MODEL_APPLY_REFUSED = "seat_model_apply_refused"
     SEAT_MODEL_APPLY_UNKNOWN = "seat_model_apply_unknown"
+    SEAT_MODEL_APPLY_RESOLVED = "seat_model_apply_resolved"
     OPERATION_OUTCOME = "operation_outcome"
     OPERATION_VERIFIED = "operation_verified"
     OPERATION_ADMISSION = "operation_admission"

@@ -1982,8 +1982,8 @@ an installed protected runtime or revocation fencing.
 | Package modules | 1226 |
 | Classes | 1808 |
 | Wire message types | 137 |
-| CLI subcommands | 370 |
-| Test functions | 16963 |
+| CLI subcommands | 371 |
+| Test functions | 16977 |
 | Benchmark harnesses | 17 |
 | Documentation pages | 105 |
 | GitHub Actions workflows | 29 |

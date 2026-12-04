@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
-from synapse_channel.operations.seat_model_journal import ApplyResult, SeatModelJournal
+from synapse_channel.operations.seat_model_journal import ApplyResult, Resolution, SeatModelJournal
 from synapse_channel.operations.seat_model_policy import (
     ApplyChoice,
     BoundSeat,
@@ -28,6 +28,7 @@ from synapse_channel.operations.seat_model_policy import (
     load_bound_seat,
     require_opaque_ref,
     resolve_choice,
+    validate_opaque_ref,
 )
 from synapse_channel.operations.seat_model_transport import SeatModelTransport, SeatState
 from synapse_channel.participants.routing_recommend import Recommendation, RoutingAccount
@@ -69,13 +70,11 @@ def _precheck(
     context: ModelApplyContext,
     *,
     now: datetime,
+    grant: str,
     previous: _Approved | None = None,
 ) -> _Approved | ApplyResult:
     choice = None
     try:
-        grant = exact_model_grant(context.grants, request, context.subject, now=now)
-        if previous is not None and grant != previous.grant_digest:
-            raise SeatModelRefusalError("grant")
         decision, accounts = context.read_decision(now)
         choice = resolve_choice(request, decision, accounts, context.escalations, now=now)
         enforce_pins(context.pins, request.seat_ref, choice.target)
@@ -117,8 +116,16 @@ async def _apply_reserved(
         async with asyncio.timeout(context.timeout):
             async with adapter.reserve(before.binding, state, before.choice.target) as apply:
                 now = context.clock()
-                require_opaque_ref(context.ledger, request.seat_ref, context.registry_names)
-                after = _precheck(request, context, now=now, previous=before)
+                try:
+                    grant = exact_model_grant(
+                        context.grants, request.seat_ref, context.subject, now=now
+                    )
+                except SeatModelRefusalError:
+                    return ApplyResult("refused", digest, "grant")
+                if grant != before.grant_digest:
+                    return ApplyResult("refused", digest, "grant")
+                require_opaque_ref(context.ledger, request.seat_ref)
+                after = _precheck(request, context, now=now, grant=grant, previous=before)
                 if isinstance(after, ApplyResult):
                     return journal.refuse(request.seat_ref, after, now=now)
                 _, observed = _ready(adapter, after.binding)
@@ -149,16 +156,35 @@ async def apply_to_seat(request: ModelApplyRequest, context: ModelApplyContext) 
     """Recompute and apply one granted choice without changing the seat's account."""
     if not 0 < context.timeout <= 60:
         raise ValueError("model apply timeout must be greater than zero and at most 60 seconds")
-    require_opaque_ref(context.ledger, request.seat_ref, context.registry_names)
+    seat = request.seat_ref
+    validate_opaque_ref(seat, context.registry_names)
+    try:
+        initial_grant = exact_model_grant(
+            context.grants, seat, context.subject, now=context.clock()
+        )
+    except SeatModelRefusalError:
+        return ApplyResult("refused", reason="grant")
+    require_opaque_ref(context.ledger, seat)
     journal = context.journal
-    with journal.seat_lock(request.seat_ref) as acquired:
+    with journal.seat_lock(seat) as acquired:
         now = context.clock()
-        recovered = journal.recover(request.seat_ref, now=now) if acquired else None
-        before = _precheck(request, context, now=now)
+        try:
+            grant = exact_model_grant(context.grants, seat, context.subject, now=now)
+        except SeatModelRefusalError:
+            return ApplyResult("refused", reason="grant")
+        if grant != initial_grant:
+            return ApplyResult("refused", reason="grant")
+        require_opaque_ref(context.ledger, seat)
+        if acquired:
+            journal.recover(seat, now=now)
+        halt = journal.unresolved(seat)
+        if halt is not None:
+            return halt
+        before = _precheck(request, context, now=now, grant=grant)
         if isinstance(before, ApplyResult):
-            return journal.refuse(request.seat_ref, before, now=now)
+            return journal.refuse(seat, before, now=now)
         digest = before.choice.digest
-        prior = journal.prior(request.seat_ref, digest) or recovered
+        prior = journal.prior(seat, digest)
         if prior is not None:
             return prior
         try:
@@ -170,3 +196,28 @@ async def apply_to_seat(request: ModelApplyRequest, context: ModelApplyContext) 
                 request.seat_ref, ApplyResult("refused", digest, refusal.reason), now=now
             )
         return await _apply_reserved(request, context, before, adapter, state)
+
+
+def resolve_unknown_apply(
+    seat_ref: str,
+    digest: str,
+    resolution: Resolution,
+    *,
+    subject: str,
+    grants: Path,
+    ledger: Path,
+    journal: SeatModelJournal,
+    registry_names: tuple[str, ...] = (),
+    clock: Callable[[], datetime] = _utc_now,
+) -> bool:
+    """Acknowledge an inspected unknown result with a separate exact operator grant."""
+    validate_opaque_ref(seat_ref, registry_names)
+    first = exact_model_grant(grants, seat_ref, subject, now=clock(), resolving=True)
+    require_opaque_ref(ledger, seat_ref)
+    with journal.seat_lock(seat_ref) as acquired:
+        now = clock()
+        grant = exact_model_grant(grants, seat_ref, subject, now=now, resolving=True)
+        if not acquired or grant != first:
+            return False
+        require_opaque_ref(ledger, seat_ref)
+        return journal.resolve_unknown(seat_ref, digest, resolution, grant, now=now)

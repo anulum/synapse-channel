@@ -55,24 +55,28 @@ _RESETS = """CREATE TABLE IF NOT EXISTS allowance_resets (
 _RESET_REASONS = frozenset({"used_percent_dropped", "window_renewed", "reset_moved_outside_anchor"})
 
 
-def _bound_accounts(connection: sqlite3.Connection) -> dict[str, dict[str, object]]:
+def _active_accounts(connection: sqlite3.Connection) -> dict[str, dict[str, object]]:
     rows = connection.execute("SELECT payload FROM events ORDER BY rowid")
     entries = active_events([json.loads(row[0]) for row in rows])
+    return {str(entry["account_id"]): entry for entry in entries if entry["kind"] == "account"}
+
+
+def _bound_accounts(connection: sqlite3.Connection) -> dict[str, dict[str, object]]:
     return {
-        str(entry["account_id"]): entry
-        for entry in entries
-        if entry["kind"] == "account" and "allowance" in entry
+        key: entry for key, entry in _active_accounts(connection).items() if "allowance" in entry
     }
 
 
-def bound_allowance_accounts(path: Path) -> dict[str, dict[str, object]]:
-    """Read the active owner allowance bindings under one read-only ledger snapshot."""
+def bound_allowance_accounts(
+    path: Path, *, include_unbound: bool = False
+) -> dict[str, dict[str, object]]:
+    """Read active owner account rows under one read-only ledger snapshot."""
     if not path.exists():
         return {}
     try:
         with closing(open_entitlement_store(path, read_only=True)) as connection, connection:
             connection.execute("BEGIN")
-            return _bound_accounts(connection)
+            return _active_accounts(connection) if include_unbound else _bound_accounts(connection)
     except (sqlite3.DatabaseError, ValueError) as error:
         raise EntitlementStoreError("cannot read current allowance bindings") from error
 

@@ -4584,7 +4584,9 @@ and 2 for invalid inputs. JSON on exit 0 or 3 uses
 of another eligible model in the owner-local journal. Neither command
 dispatches a turn or modifies a running task. See
 [task-class routing policy](entitlements.md#task-class-model-recommendation)
-for file formats and hosted-account choices.
+for file formats and hosted-account choices. `ledger_as_of` is the oldest
+observation among the selected model's matching allowance buckets. It is
+null when the result has no model allowance observation.
 
 ### Apply a model choice to one seat
 
@@ -4599,10 +4601,13 @@ independent of hostnames and seat identities. One current grant must name that
 exact reference as its `component` and contain both `operation-execute` and
 `seat.model.apply` in its `permissions` list. The subject defaults to
 `SYN_IDENTITY`. An explicit `--subject` must agree with that identity when set.
-The command reads the grants file through the owner-only file loader.
+The command reads the grants file through the owner-only file loader. An approved
+grant and nonempty subject are required before reading the allowance ledger or
+opening the journal. References also exclude private account IDs and labels.
 
-Apply recomputes the recommendation from current owner policy. It checks the
-account binding and uses allowance observations no more than ten minutes old.
+Apply recomputes the recommendation from current owner policy. Every bucket that
+covers the selected model must have an observation within the previous ten minutes.
+The oldest matching observation is included in the recommendation digest.
 The catalogue date follows its own verification window. `--escalation-ref`
 selects a recent owner-local escalation for the same class and an eligible
 model and account. Both paths respect owner pins. The optional `--pins` file
@@ -4623,8 +4628,20 @@ Apply records an intent in an owner-local journal before dispatch. Exit 0
 means an applied result with verified or unavailable read-back. Exit 2 means
 a refusal or invalid input. Exit 3 means an in-flight or unknown result, or
 a read-back mismatch. A repeated recommendation returns the recorded result.
-An unresolved intent is marked unknown during recovery and requires an owner
-decision before a fresh apply.
+An unresolved intent is marked unknown during authorised recovery. An unknown
+result blocks every new apply on the same seat until an operator inspects the
+seat and resolves the exact outstanding digest.
+
+```sh
+synapse models resolve-unknown --seat slot-alpha --digest "$UNKNOWN_DIGEST" \
+  --resolution not_applied --grants "$HOME/.config/synapse-channel/model-apply-grants.json"
+```
+
+The resolution needs a separate exact operator grant with `operation-execute`
+and `seat.model.resolve` in the same grant entry. Use `applied` or `not_applied`
+according to the observed seat state. Resolution appends an owner-local event.
+A later apply needs a fresh recommendation digest. The earlier digest keeps its
+unknown history and stays ineligible for replay.
 
 ### Sourced model catalogue
 

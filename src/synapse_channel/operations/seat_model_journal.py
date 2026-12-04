@@ -30,10 +30,12 @@ _INTENT = EventKind.SEAT_MODEL_APPLY_INTENT
 _APPLIED = EventKind.SEAT_MODEL_APPLIED
 _REFUSED = EventKind.SEAT_MODEL_APPLY_REFUSED
 _UNKNOWN = EventKind.SEAT_MODEL_APPLY_UNKNOWN
+_RESOLVED = EventKind.SEAT_MODEL_APPLY_RESOLVED
 _OUTCOMES = frozenset({_INTENT, _APPLIED, _UNKNOWN})
 _REFUSAL_SECONDS = 600
 _DIGEST = re.compile(r"sha256:[a-f0-9]{64}")
 State = Literal["refused", "in_flight", "applied", "unknown"]
+Resolution = Literal["applied", "not_applied"]
 
 
 @dataclass(frozen=True)
@@ -145,6 +147,54 @@ class SeatModelJournal:
                 return None
             store.append_batch(events, ts=now.timestamp(), durable=True)
             return ApplyResult("unknown", events[-1][1]["recommendation_digest"])
+
+    def _unresolved(self, store: EventStore, seat_ref: str) -> dict[str, ApplyResult]:
+        blocked: dict[str, ApplyResult] = {}
+        for event in store.iter_events(kinds=(_UNKNOWN, _RESOLVED)):
+            if event.payload.get("seat_ref") != seat_ref:
+                continue
+            digest = event.payload.get("recommendation_digest")
+            if not isinstance(digest, str) or _DIGEST.fullmatch(digest) is None:
+                raise ValueError("invalid model apply history")
+            if event.kind == _UNKNOWN:
+                blocked[digest] = ApplyResult("unknown", digest)
+            else:
+                blocked.pop(digest, None)
+        return blocked
+
+    def unresolved(self, seat_ref: str) -> ApplyResult | None:
+        """Read the oldest outstanding unknown result for a seat."""
+        with self._store() as store:
+            return next(iter(self._unresolved(store, seat_ref).values()), None)
+
+    def resolve_unknown(
+        self,
+        seat_ref: str,
+        digest: str,
+        resolution: Resolution,
+        grant_digest: str,
+        *,
+        now: datetime,
+    ) -> bool:
+        """Record the owner's observed result while the caller holds the seat lock."""
+        if _DIGEST.fullmatch(digest) is None or resolution not in ("applied", "not_applied"):
+            raise ValueError("invalid unknown model apply resolution")
+        with self._store() as store:
+            if digest not in self._unresolved(store, seat_ref):
+                return False
+            store.append(
+                _RESOLVED,
+                {
+                    "seat_ref": seat_ref,
+                    "recommendation_digest": digest,
+                    "grant_digest": grant_digest,
+                    "resolution": resolution,
+                    "at": now.isoformat(),
+                },
+                ts=now.timestamp(),
+                durable=True,
+            )
+            return True
 
     def refuse(self, seat_ref: str, result: ApplyResult, *, now: datetime) -> ApplyResult:
         """Record at most one immutable refusal per reason and ten-minute window."""
