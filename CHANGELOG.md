@@ -18,6 +18,17 @@ execution evidence when carrying a release claim forward.
 
 ## [Unreleased]
 
+## [0.99.72] - 2026-12-04
+
+Core 0.99.72 routes work by model and allowance. A sourced model catalogue, allowance readings that start no turn,
+an owner-local allowance ledger with reset and lapse notices, task-class recommendations and a granted model change
+for an idle seat let an owner choose and apply models against real headroom. Readings now carry a keyed fingerprint of
+the vendor account they were signed in to, so an owner with several accounts per vendor, signed in differently on
+different machines, has each reading counted on the right account. Local guardrails check and sanitise text offline,
+and a recorded passing verdict can gate workflow assignment. Signed MCP registries are inspected with authenticated
+key rotation. Claude Code plugin files are owner-only from creation, operation grants need finite expiries, and
+`synapse label`, the seat holder and the workflow pin check are fixed.
+
 ### Security
 
 - **Claude Code plugin files are private from creation.** Core versions
@@ -115,7 +126,17 @@ execution evidence when carrying a release claim forward.
 
 ### Documentation
 
+- **The README shows the PROTOSCIENCE and ANULUM logos (`README.md`, `docs/assets/`).** The logo block now leads with PROTOSCIENCE and uses the three-"aaa" ANULUM logo at fixed heights, and `docs/assets/brand/` carries the owner brand kit as byte-identical copies.
+
 - **SYNAPSE CHANNEL is presented as mission-critical coordination for AI agent fleets (`README.md`, `docs/index.md`, `docs/mission-critical.md`, `docs/why-synapse.md`, `docs/use-cases.md`, `docs/readme/`, `mkdocs.yml`, `pyproject.toml`, `server.json`).** The new page says what mission-critical means here — work where a wrong, unauthorised or unexplainable agent action is expensive, not uptime — who it is for, the five properties with links to the pages that document them, the strict `--secure` preset, what SYNAPSE CHANNEL does not claim (no failover cluster, no containment of hostile agents, no certification), and when you do not need it. The package and MCP server descriptions and the README headline follow.
+
+### Repository hygiene
+
+- **The coverage gate equals the measured coverage (`pyproject.toml`, `.github/workflows/ci.yml`, `tools/ci_shard_artifacts.py`, `docs/coverage-debt.md`).** The gate moves from 99.36 % to 99.74 %, the complete hosted report of `ci` run 47431986283 rounded down, and only rises from here. `docs/coverage-debt.md` lists the 99 files still below 100 % with their missing lines and branches, and each release updates it.
+
+- **CI runs eight Linux test shards per interpreter (`.github/workflows/ci.yml`).** The four shards took 30 to 33 minutes each and set the critical path; eight duration-balanced shards against a 600-second target replace them.
+
+- **The allowance and guardrail tests close every SQLite connection they open (`tests/test_allowance_alert_receipts.py`, `tests/test_allowance_alerts.py`, `tests/test_allowance_ledger.py`, `tests/test_guardrail_record_hub.py`).** Twelve helpers used `with sqlite3.connect(...)`, which commits but never closes. Python 3.13 reports the unclosed database, and the hosted 3.13 shards failed in these and in later tests that collected the leaked connections.
 
 ## [0.99.71] - 2026-12-03
 

@@ -406,6 +406,13 @@ interfaces, maturity, and release commitments.
   consumes typed public federation capability modules, Antigravity CLI gets a
   native live-claim guard, and the public multi-hub view moves to `public-v3`
   while every released view stays available by version.
+- An owner chooses and applies models against real allowance headroom: a
+  sourced model catalogue, readings that start no turn, an owner-local
+  allowance ledger with reset and lapse notices, task-class recommendations and
+  a granted model change for an idle seat. Readings carry a keyed fingerprint
+  of the signed-in vendor account, so several accounts per vendor across
+  machines stay apart. Local guardrails check text offline, and a recorded
+  passing verdict can gate workflow assignment.
 
 ## Shipped experimental surfaces
 
@@ -438,7 +445,7 @@ contracts and external evidence mature:
 
 Changes that reach the `main` branch after a release are listed here, in no
 release yet, until a release carries them. The "Unreleased" section of the
-[changelog](CHANGELOG.md) records them. At 0.99.71 nothing on `main` is
+[changelog](CHANGELOG.md) records them. At 0.99.72 nothing on `main` is
 outside a release.
 
 ## Active pre-1.0 priorities
