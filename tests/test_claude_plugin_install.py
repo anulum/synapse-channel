@@ -12,6 +12,8 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -22,6 +24,7 @@ from synapse_channel.claude_plugin_install import (
     inspect_plugin,
     plugin_path,
 )
+from synapse_channel.core.secure_path import create_owner_only_file
 
 
 def _binary() -> str:
@@ -303,3 +306,76 @@ def test_upgrade_rolls_back_after_a_failed_promotion(
         )
     assert inspect_plugin(root).state == "owned"
     assert (target / ".mcp.json").read_bytes() == previous
+
+
+def test_new_plugin_files_are_private_before_write_at_umask_0002(tmp_path: Path) -> None:
+    """Install from a fresh process and inspect the real file modes before each write."""
+    script = """
+import os
+import sys
+from pathlib import Path
+
+from synapse_channel.claude_plugin_install import apply_plugin
+from synapse_channel.core.secure_path import assert_owner_only_dir_path, assert_owner_only_file_path
+
+os.umask(0o002)
+profile = Path(sys.argv[1])
+skills = profile / "skills"
+profile.mkdir(mode=0o755)
+skills.mkdir(mode=0o755)
+parent_modes = (profile.stat().st_mode, skills.stat().st_mode)
+filenames = {"hooks.json", ".mcp.json", "plugin.json", "README.md", ".synapse-install.json"}
+seen = set()
+
+def observe(event, args):
+    if event != "open" or not isinstance(args[0], str) or not args[2] & os.O_TRUNC:
+        return
+    path = Path(args[0])
+    if path.name in filenames and path.is_relative_to(skills):
+        assert_owner_only_file_path(path, purpose="new plugin file", require_single_link=True)
+        seen.add(path.name)
+
+sys.addaudithook(observe)
+installed = apply_plugin(
+    "install", config_root=profile, identity="LAB/claude",
+    uri="ws://localhost:8876", synapse_bin=sys.argv[2],
+)
+assert installed.state == "owned"
+assert seen == filenames
+assert (profile.stat().st_mode, skills.stat().st_mode) == parent_modes
+for directory in (installed.path, installed.path / "hooks", installed.path / ".claude-plugin"):
+    assert_owner_only_dir_path(directory, purpose="new plugin directory")
+"""
+    entrypoint = shutil.which("synapse")
+    assert entrypoint is not None
+    result = subprocess.run(
+        [sys.executable, "-c", script, str(tmp_path / "profile"), entrypoint],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=20,
+    )
+    assert result.returncode == 0, result.stderr
+
+
+def test_staging_refuses_an_already_reserved_plugin_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Clean up an incomplete candidate if its private file is already present."""
+    profile = tmp_path / "profile"
+
+    def occupy(path: Path) -> bool:
+        if path.name == ".mcp.json":
+            assert create_owner_only_file(path)
+        return create_owner_only_file(path)
+
+    monkeypatch.setattr("synapse_channel.claude_plugin_install.create_owner_only_file", occupy)
+    with pytest.raises(ClaudePluginInstallError, match="staged plugin file already exists"):
+        apply_plugin(
+            "install",
+            config_root=profile,
+            identity="LAB/claude",
+            uri="ws://localhost:8876",
+            synapse_bin=_binary(),
+        )
+    assert list((profile / "skills").iterdir()) == []

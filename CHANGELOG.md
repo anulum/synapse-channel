@@ -20,6 +20,15 @@ execution evidence when carrying a release claim forward.
 
 ### Security
 
+- **Claude Code plugin files are private from creation.** Core versions
+  `v0.99.27` through `v0.99.71` created `hooks/` with mode `0775` and
+  `hooks/hooks.json` and `.mcp.json` with mode `0664` when the installer
+  ran under umask `0002`. On shared-group hosts, those modes gave group members
+  write access to command configuration. The fix in `6ca50fcd` makes new
+  managed directories `0700` and files `0600`. Upgrade or reinstall plugins
+  installed under umask `0002`. For manual repair, set the managed plugin
+  directories to `0700` and their files to `0600` after verifying their contents.
+
 - **Operation grants require finite numeric expiries.** Core versions
   `v0.99.40` through `v0.99.71` accepted non-finite or boolean expiry values
   in the local operator grants used by catalogue operations. Grant files now

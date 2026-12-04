@@ -28,7 +28,7 @@ from synapse_channel.cli_claim_hook_common import resolve_synapse_binary
 from synapse_channel.cli_claude_claim_hook import render_hook_config
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.secret_files import read_secret_file
-from synapse_channel.core.secure_path import apply_owner_only_dir, apply_owner_only_file
+from synapse_channel.core.secure_path import apply_owner_only_dir, create_owner_only_file
 
 PLUGIN_NAME = "synapse-channel"
 PLUGIN_VERSION = "0.1.0"
@@ -245,6 +245,11 @@ def _make_plugin_parents(path: Path) -> None:
             apply_owner_only_dir(parent)
 
 
+def _reserve_plugin_file(path: Path) -> None:
+    if not create_owner_only_file(path):
+        raise ClaudePluginInstallError("staged plugin file already exists")
+
+
 def _staging_directory(target: Path, files: dict[str, bytes]) -> Path:
     """Write a complete candidate plugin beside its final path."""
     _make_plugin_parents(target.parent)
@@ -257,8 +262,8 @@ def _staging_directory(target: Path, files: dict[str, bytes]) -> Path:
         for relative, data in files.items():
             path = staged / relative
             _make_plugin_parents(path.parent)
+            _reserve_plugin_file(path)
             path.write_bytes(data)
-            apply_owner_only_file(path)
             digests[relative] = _sha256(data)
         marker = {
             "schema": "synapse-claude-plugin-install.v1",
@@ -266,8 +271,8 @@ def _staging_directory(target: Path, files: dict[str, bytes]) -> Path:
             "files": digests,
         }
         marker_path = staged / _MARKER
+        _reserve_plugin_file(marker_path)
         marker_path.write_text(json.dumps(marker, indent=2) + "\n", encoding="utf-8")
-        apply_owner_only_file(marker_path)
     except BaseException:
         shutil.rmtree(staged)
         raise
