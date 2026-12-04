@@ -100,6 +100,7 @@ class AllowanceProjection:
 
     buckets: dict[str, AllowanceHeadroom]
     resets_by_reading: dict[str, dict[str, str]]
+    prior_reset_times: dict[str, dict[str, datetime | None]]
 
 
 def fold_allowance_history(
@@ -108,6 +109,7 @@ def fold_allowance_history(
     """Fold recorded reads, applying only resets that still have a valid basis."""
     result: dict[str, AllowanceHeadroom] = {}
     accepted: dict[str, dict[str, str]] = {}
+    prior_reset_times: dict[str, dict[str, datetime | None]] = {}
     for reading in readings:
         snapshot = reading.snapshot
         at = snapshot.observed_at
@@ -129,9 +131,12 @@ def fold_allowance_history(
                     and reason == _reset_reason(window, prior, at, account)
                 ):
                     accepted.setdefault(reading.reading_id, {})[bucket] = reason
+                    prior_reset_times.setdefault(reading.reading_id, {})[bucket] = (
+                        prior.observation.resets_at
+                    )
                 else:
                     cap = min(prior.remaining_percent, cap)
             result[bucket] = AllowanceHeadroom(
                 snapshot.seat, at, window, cap, reading.bucket_models.get(bucket, ())
             )
-    return AllowanceProjection(result, accepted)
+    return AllowanceProjection(result, accepted, prior_reset_times)

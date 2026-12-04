@@ -180,6 +180,24 @@ def build_ingress(
     )
 
 
+def _set_welcome_fields(
+    connection: HubConnection,
+    frame_signature_gate: FrameSignatureGate,
+    callbacks: HubComponentCallbacks,
+) -> None:
+    """Advertise the hub's current directed-chat privacy setting at registration."""
+
+    def welcome_fields(websocket: Any) -> dict[str, Any]:
+        return {
+            **frame_signature_gate.welcome_fields(websocket),
+            "private_directed_messages": bool(
+                getattr(callbacks.owner, "private_directed_messages", False)
+            ),
+        }
+
+    connection.set_welcome_fields(welcome_fields)
+
+
 def build_gates(
     config: HubConfig,
     clients: HubClientComponents,
@@ -217,7 +235,8 @@ def build_gates(
         close_socket=clients.clients.close_socket,
         count_refusal=count_refusal,
     )
-    connection.set_welcome_fields(frame_signature_gate.welcome_fields)
+
+    _set_welcome_fields(connection, frame_signature_gate, callbacks)
     ingress = build_ingress(
         config,
         clients,

@@ -16,6 +16,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
+from synapse_channel.cli_allowance_alerts import add_allowance_alert_command
 from synapse_channel.core.allowance_ledger import allowance_report, import_allowance
 from synapse_channel.core.allowance_snapshot import (
     ALLOWANCE_SNAPSHOT_MAX_BYTES,
@@ -63,7 +64,8 @@ def _allowances(args: argparse.Namespace) -> int:
 
 
 def add_allowance_commands(commands: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register owner-local collection and inspection entry points."""
+    """Register owner-local collection, inspection and notification entry points."""
+    add_allowance_alert_command(commands)
     importer = commands.add_parser("import-allowance", help="Record a private collector snapshot.")
     importer.add_argument("--file", required=True, help="Owner-only allowance snapshot JSON.")
     importer.add_argument("--account-id", required=True, help="Exact bound entitlement account id.")

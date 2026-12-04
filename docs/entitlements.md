@@ -156,6 +156,57 @@ act only as constraints on routing. They carry no spending authority. The
 export creates a new owner-only file beside the chosen register, with the
 account's observed hosts, seats, bucket/model mappings and reset history.
 
+## Notify owners of resets and approaching lapses
+
+`synapse entitlements notify-allowances` reads the effective allowance
+history. It selects recent out-of-band resets and buckets with positive
+headroom that end within the configured warning period. A routine rollover
+starts a new lapse-alert period. Each notice
+includes the evidence time, current reported headroom, and the ordered
+work plan for its account.
+
+Create a private JSON configuration (mode `0600` on POSIX):
+
+```json
+{
+  "sender": "EXAMPLE/allowance-tool",
+  "recipients": ["EXAMPLE/lead", "EXAMPLE/manager"],
+  "accounts": {
+    "account-opaque-1": [
+      {"task_id": "EXAMPLE:REVIEW-14", "work": "review"},
+      {"task_id": "EXAMPLE:RESEARCH-20", "work": "research"}
+    ]
+  },
+  "reset_lookback_minutes": 60,
+  "lapse_lead_minutes": 60
+}
+```
+
+Use exact seat names and local entitlement account IDs. Plan entries
+reference approved queue items using `implementation`, `review`, or
+`research`. Both time settings default to 60 minutes.
+
+```sh
+synapse entitlements notify-allowances --file allowance-alerts.json
+synapse entitlements notify-allowances --file allowance-alerts.json --send
+```
+
+The first command previews eligible alerts. Use the second in a periodic
+allowance check or after a collector imports a reading. Set a check
+interval shorter than the lapse lead time. Delivery requires a hub that
+advertises private directed chat, enabled by `--private-directed-messages`.
+The receipt file is separate from the allowance ledger, under the
+user-local state directory or at `--receipts PATH`.
+
+The command claims one attempt per reset or lapse window per recipient.
+`delivered` records Synapse transport acceptance. `queued` records a
+durable backlog for the exact recipient. An `attempting` or `unconfirmed`
+record retains the stable message ID for receipt reconciliation. A later
+run can dispatch other eligible alerts without replaying that attempt.
+Exit 0 covers preview, completed deliveries and durable queues. Exit 2
+reports an input, connection or store error. Exit 3 reports partial or
+uncertain delivery.
+
 ## Correct facts without erasing history
 
 To correct a fact, submit another event with a new `event_id`, later

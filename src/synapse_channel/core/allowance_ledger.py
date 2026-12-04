@@ -223,7 +223,11 @@ def _read_report(connection: sqlite3.Connection, as_of: datetime) -> dict[str, A
             "seats": sorted({reading.snapshot.seat for reading in readings}),
             "buckets": _buckets(projection.buckets),
             "history": [
-                _history_entry(reading, projection.resets_by_reading.get(reading.reading_id, {}))
+                _history_entry(
+                    reading,
+                    projection.resets_by_reading.get(reading.reading_id, {}),
+                    projection.prior_reset_times.get(reading.reading_id, {}),
+                )
                 for reading in readings
             ],
         }
@@ -249,7 +253,9 @@ def _time_text(value: datetime | None) -> str | None:
 
 
 def _history_entry(
-    reading: AllowanceReading, effective_resets: Mapping[str, str]
+    reading: AllowanceReading,
+    effective_resets: Mapping[str, str],
+    prior_resets: Mapping[str, datetime | None],
 ) -> dict[str, object]:
     snapshot = reading.snapshot
     entry: dict[str, object] = {
@@ -280,6 +286,8 @@ def _history_entry(
             for window in snapshot.windows
         ],
     }
+    if prior_resets:
+        entry["prior_resets_at"] = {bucket: _time_text(at) for bucket, at in prior_resets.items()}
     if reading.resets != effective_resets:
         entry["recorded_resets"] = reading.resets
     return entry

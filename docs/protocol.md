@@ -1106,6 +1106,11 @@ the frame only to recipients, their `-rx` sidecars, and identities holding the
 ACL `observe` grant. The durable journal and configured relay log still retain
 the message for audit and replay.
 
+The `welcome` frame advertises `private_directed_messages`. A value of
+`true` confirms that the hub restricts live directed fan-out to its
+recipient audience. The allowance notifier requires this field before
+routing private account notices.
+
 **Immediate receipts.** A `chat` sent with `receipt_requested: true` gets a private
 `delivery_receipt` back: `delivered: true` with `recipients` when a consume-live
 recipient or its waiter completed a write, or `delivered: false` when none did. A directed

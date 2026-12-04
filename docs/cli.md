@@ -4678,6 +4678,10 @@ snapshot under an explicitly bound account, `show-allowances` to inspect
 headroom and reset history, and `export-allowances` to create a dated file
 beside a register. [Allowance account bindings and commands](entitlements.md#import-subscription-allowance-observations)
 
+Use `synapse entitlements notify-allowances --file CONFIG` to preview
+reset and lapse notices. Add `--send` to route them to the exact configured
+seats through a private-directed hub. [Allowance alert setup](entitlements.md#notify-owners-of-resets-and-approaching-lapses)
+
 ## Reading an inbox on another machine
 
 The default `syn inbox` reads `$SYN_HOME/feed.ndjson` where the command runs.
