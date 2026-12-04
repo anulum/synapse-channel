@@ -159,11 +159,12 @@ account's observed hosts, seats, bucket/model mappings and reset history.
 ## Notify owners of resets and approaching lapses
 
 `synapse entitlements notify-allowances` reads the effective allowance
-history. It selects recent out-of-band resets and buckets with positive
-headroom that end within the configured warning period. A routine rollover
-starts a new lapse-alert period. Each notice
-includes the evidence time, current reported headroom, and the ordered
-work plan for its account.
+history. Reset notices describe the latest effective early reset of an active
+bucket. The reset notice uses the expiry and headroom recorded for that
+reset. Expired and exhausted buckets are skipped. Lapse warnings use current
+headroom for windows that end within the configured warning period. A routine
+rollover starts a new lapse-alert period. Each notice includes its evidence
+time and the ordered work plan for its account.
 
 Create a private JSON configuration (mode `0600` on POSIX):
 
@@ -195,6 +196,8 @@ The first command previews eligible alerts. Use the second in a periodic
 allowance check or after a collector imports a reading. Set a check
 interval shorter than the lapse lead time. Delivery requires a hub that
 advertises private directed chat, enabled by `--private-directed-messages`.
+For a token-secured hub, supply `--token`, an owner-only `--token-file`, or
+the `SYNAPSE_TOKEN` environment variable.
 The receipt file is separate from the allowance ledger, under the
 user-local state directory or at `--receipts PATH`.
 

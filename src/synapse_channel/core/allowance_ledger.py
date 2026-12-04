@@ -30,6 +30,7 @@ from synapse_channel.core.allowance_history import (
 from synapse_channel.core.allowance_snapshot import (
     AllowanceSnapshotError,
     ReportedAllowance,
+    ReportedAllowanceWindow,
     label,
     parse_reported_allowance,
 )
@@ -227,6 +228,7 @@ def _read_report(connection: sqlite3.Connection, as_of: datetime) -> dict[str, A
                     reading,
                     projection.resets_by_reading.get(reading.reading_id, {}),
                     projection.prior_reset_times.get(reading.reading_id, {}),
+                    projection.early_reset_windows.get(reading.reading_id, {}),
                 )
                 for reading in readings
             ],
@@ -256,6 +258,7 @@ def _history_entry(
     reading: AllowanceReading,
     effective_resets: Mapping[str, str],
     prior_resets: Mapping[str, datetime | None],
+    early_windows: Mapping[str, ReportedAllowanceWindow],
 ) -> dict[str, object]:
     snapshot = reading.snapshot
     entry: dict[str, object] = {
@@ -288,6 +291,14 @@ def _history_entry(
     }
     if prior_resets:
         entry["prior_resets_at"] = {bucket: _time_text(at) for bucket, at in prior_resets.items()}
+    if early_windows:
+        entry["early_reset_windows"] = {
+            bucket: {
+                "resets_at": _time_text(window.resets_at),
+                "headroom_percent": str(window.remaining_percent),
+            }
+            for bucket, window in early_windows.items()
+        }
     if reading.resets != effective_resets:
         entry["recorded_resets"] = reading.resets
     return entry

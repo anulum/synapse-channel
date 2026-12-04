@@ -77,6 +77,26 @@ def _reset_reason(
     return None
 
 
+def _is_early_reset(
+    reason: str, prior: AllowanceHeadroom, at: datetime, account: AllowanceAccount
+) -> bool:
+    """Classify a verified reset using the previous window's clock and schedule."""
+    if reason == "window_renewed":
+        return False
+    before = prior.observation.resets_at
+    if before is None:
+        return True
+    if at + ALLOWANCE_CLOCK_JITTER >= before:
+        return False
+    anchor = account.weekly_anchor if prior.observation.window_minutes == 10080 else None
+    return not (
+        anchor is not None
+        and before - at <= 2 * ALLOWANCE_CLOCK_JITTER
+        and anchor.matches(before)
+        and anchor.matches(at)
+    )
+
+
 def detect_allowance_resets(
     snapshot: ReportedAllowance,
     prior: Mapping[str, AllowanceHeadroom],
@@ -101,6 +121,7 @@ class AllowanceProjection:
     buckets: dict[str, AllowanceHeadroom]
     resets_by_reading: dict[str, dict[str, str]]
     prior_reset_times: dict[str, dict[str, datetime | None]]
+    early_reset_windows: dict[str, dict[str, ReportedAllowanceWindow]]
 
 
 def fold_allowance_history(
@@ -110,6 +131,7 @@ def fold_allowance_history(
     result: dict[str, AllowanceHeadroom] = {}
     accepted: dict[str, dict[str, str]] = {}
     prior_reset_times: dict[str, dict[str, datetime | None]] = {}
+    early_windows: dict[str, dict[str, ReportedAllowanceWindow]] = {}
     for reading in readings:
         snapshot = reading.snapshot
         at = snapshot.observed_at
@@ -134,9 +156,11 @@ def fold_allowance_history(
                     prior_reset_times.setdefault(reading.reading_id, {})[bucket] = (
                         prior.observation.resets_at
                     )
+                    if _is_early_reset(reason, prior, at, account):
+                        early_windows.setdefault(reading.reading_id, {})[bucket] = window
                 else:
                     cap = min(prior.remaining_percent, cap)
             result[bucket] = AllowanceHeadroom(
                 snapshot.seat, at, window, cap, reading.bucket_models.get(bucket, ())
             )
-    return AllowanceProjection(result, accepted, prior_reset_times)
+    return AllowanceProjection(result, accepted, prior_reset_times, early_windows)

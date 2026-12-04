@@ -114,6 +114,7 @@ async def deliver_allowance_alerts(
     config: AllowanceAlertConfig,
     *,
     uri: str,
+    token: str | None = None,
 ) -> dict[str, AlertReceipt]:
     """Dispatch each alert at most once locally, without retrying an uncertain write."""
     pending, outcomes = _pending_alerts(connection, alerts)
@@ -141,7 +142,7 @@ async def deliver_allowance_alerts(
         ):
             future.set_result(_receipt(frame))
 
-    agent = SynapseAgent(config.sender, collect, uri=uri, verbose=False)
+    agent = SynapseAgent(config.sender, collect, uri=uri, token=token, verbose=False)
     connection_task = asyncio.create_task(agent.connect())
     try:
         if not await agent.wait_until_ready(timeout=5) or await closed_after_ready(

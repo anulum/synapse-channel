@@ -94,7 +94,9 @@ def _dispatch(
         raise AllowanceAlertError("invalid Synapse hub URI") from exc
     path = Path(args.receipts).expanduser() if args.receipts else default_alert_receipts()
     with closing(open_alert_receipts(path, allowance_store=store)) as connection:
-        outcomes = asyncio.run(deliver_allowance_alerts(connection, alerts, config, uri=args.uri))
+        outcomes = asyncio.run(
+            deliver_allowance_alerts(connection, alerts, config, uri=args.uri, token=args.token)
+        )
     records = []
     for alert in alerts:
         receipt = outcomes.get(alert.message_id)
@@ -116,6 +118,10 @@ def add_allowance_alert_command(
     command.add_argument("--store", help="Owner-local SQLite allowance ledger.")
     command.add_argument("--receipts", help="Separate owner-local SQLite alert receipts.")
     command.add_argument("--uri", default=default_hub_uri(), help="Synapse hub URI.")
+    command.add_argument("--token", default=None, help="Shared-secret token for a secured hub.")
+    command.add_argument(
+        "--token-file", default=None, help="Read the hub token from this owner-only file."
+    )
     command.add_argument(
         "--send", action="store_true", help="Send to the configured exact recipients."
     )

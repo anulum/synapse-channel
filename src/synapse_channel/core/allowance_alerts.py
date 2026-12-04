@@ -23,7 +23,6 @@ from synapse_channel.core.allowance_snapshot import label
 from synapse_channel.core.entitlements import parse_time
 
 NoticeKind = Literal["allowance_reset", "allowance_lapse"]
-_OUT_OF_BAND = frozenset({"used_percent_dropped", "reset_moved_outside_anchor"})
 _WORK = frozenset({"implementation", "review", "research"})
 _IDENTITY_PART = r"[A-Za-z0-9][A-Za-z0-9._-]{0,79}"
 _IDENTITY = re.compile(rf"{_IDENTITY_PART}/{_IDENTITY_PART}")
@@ -164,30 +163,64 @@ class _Reset:
     observed_at: str
     recorded_at: str
     reason: str
-    scheduled: bool
+    early_window: Mapping[str, Any] | None
 
 
-def _resets(account: Mapping[str, Any]) -> dict[str, list[_Reset]]:
-    """Index effective resets only, preserving the ledger's observation order."""
-    result: dict[str, list[_Reset]] = {}
+def _latest_resets(account: Mapping[str, Any]) -> dict[str, _Reset]:
+    """Select the latest effective reset for each bucket from the ledger report."""
+    result = {}
     for reading in account["history"]:
-        observed = reading["observed_at"]
+        early_windows = reading.get("early_reset_windows", {})
         for bucket, reason in reading["resets"].items():
-            before = reading.get("prior_resets_at", {}).get(bucket)
-            scheduled = before is not None and parse_time(
-                observed, "reset observed_at"
-            ) >= parse_time(before, "prior resets_at")
-            result.setdefault(bucket, []).append(
-                _Reset(reading["reading_id"], observed, reading["recorded_at"], reason, scheduled)
+            result[bucket] = _Reset(
+                reading["reading_id"],
+                reading["observed_at"],
+                reading["recorded_at"],
+                reason,
+                early_windows.get(bucket),
             )
     return result
+
+
+def _reset_notice(
+    reset: _Reset | None,
+    account_id: str,
+    vendor: str,
+    bucket: str,
+    work: tuple[SurplusTask, ...],
+    *,
+    cutoff: datetime,
+    now: datetime,
+) -> AllowanceNotice | None:
+    if reset is None or reset.early_window is None:
+        return None
+    window = reset.early_window
+    expiry = window["resets_at"]
+    if (
+        not cutoff <= parse_time(reset.observed_at, "reset observed_at") <= now
+        or not cutoff <= parse_time(reset.recorded_at, "reset recorded_at") <= now
+        or (expiry is not None and now >= parse_time(expiry, "reset window expiry"))
+    ):
+        return None
+    return AllowanceNotice(
+        "allowance_reset",
+        account_id,
+        vendor,
+        bucket,
+        reset.reading_id,
+        reset.observed_at,
+        expiry,
+        window["headroom_percent"],
+        work,
+        reset.reason,
+    )
 
 
 def _bucket_notices(
     account_id: str,
     account: Mapping[str, Any],
     bucket: str,
-    resets: list[_Reset],
+    reset: _Reset | None,
     config: AllowanceAlertConfig,
     now: datetime,
 ) -> list[AllowanceNotice]:
@@ -196,33 +229,14 @@ def _bucket_notices(
     plan = config.accounts[account_id]
     expiry = current["resets_at"]
     available = current["headroom_percent"]
-    observed = current["observed_at"]
-    cutoff = now - config.reset_lookback
-    notices = [
-        AllowanceNotice(
-            "allowance_reset",
-            account_id,
-            vendor,
-            bucket,
-            reset.reading_id,
-            reset.observed_at,
-            expiry,
-            available,
-            plan,
-            reset.reason,
-        )
-        for reset in resets
-        if reset.reason in _OUT_OF_BAND
-        and not reset.scheduled
-        and cutoff <= parse_time(reset.observed_at, "reset observed_at") <= now
-        and cutoff <= parse_time(reset.recorded_at, "reset recorded_at") <= now
-    ]
-    if (
-        expiry is not None
-        and now < parse_time(expiry, "resets_at") <= now + config.lapse_lead
-        and Decimal(available) > 0
-    ):
-        period = resets[-1].reading_id if resets else f"initial:{account['label']}"
+    if Decimal(available) <= 0 or (expiry is not None and now >= parse_time(expiry, "resets_at")):
+        return []
+    notice = _reset_notice(
+        reset, account_id, vendor, bucket, plan, cutoff=now - config.reset_lookback, now=now
+    )
+    notices = [notice] if notice is not None else []
+    if expiry is not None and parse_time(expiry, "resets_at") <= now + config.lapse_lead:
+        period = reset.reading_id if reset is not None else f"initial:{account['label']}"
         notices.append(
             AllowanceNotice(
                 "allowance_lapse",
@@ -230,7 +244,7 @@ def _bucket_notices(
                 vendor,
                 bucket,
                 period,
-                observed,
+                current["observed_at"],
                 expiry,
                 available,
                 plan,
@@ -251,14 +265,14 @@ def plan_allowance_notices(
             raise AllowanceAlertError("a configured alert account has no allowance binding")
         if not account["account_usable"]:
             continue
-        resets = _resets(account)
+        resets = _latest_resets(account)
         for bucket in account["buckets"]:
             notices.extend(
                 _bucket_notices(
                     account_id,
                     account,
                     bucket,
-                    resets.get(bucket, []),
+                    resets.get(bucket),
                     config,
                     now,
                 )

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import secrets
 import sqlite3
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -27,6 +28,7 @@ from synapse_channel.core.allowance_alerts import (
     plan_allowance_notices,
 )
 from synapse_channel.core.allowance_ledger import allowance_report, import_allowance
+from synapse_channel.core.auth import TokenAuthenticator
 from synapse_channel.core.entitlement_store import append_event
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.journal import EventKind
@@ -109,6 +111,8 @@ def test_effective_reset_and_lapse_have_distinct_stable_identities(tmp_path: Pat
         notice.message_id(_LEAD) for notice in after
     ]
     assert after[1].message_id(_LEAD) != after[1].message_id(_MANAGER)
+    assert after[0].remaining_percent == "70"
+    assert after[0].resets_at == expiry.isoformat()
     assert after[1].remaining_percent == "60"
 
 
@@ -167,6 +171,94 @@ def test_expected_renewal_sets_a_new_lapse_epoch_without_a_reset_alert(
         == ["allowance_lapse"]
     )
     assert first[0].message_id(_LEAD) != second[0].message_id(_LEAD)
+
+
+@pytest.mark.parametrize(
+    ("bucket", "duration", "reading_offset", "clock_offset"),
+    [("five_hour", 300, 10, 45), ("seven_day", 10080, 15, 60), ("seven_day", 10080, -100, 100)],
+)
+def test_jittered_scheduled_rollover_suppresses_reset_alert(
+    tmp_path: Path, bucket: str, duration: int, reading_offset: int, clock_offset: int
+) -> None:
+    """Near a known deadline the effective reset updates the period without alerting."""
+    store = tmp_path / "allowances" / "database.sqlite3"
+    boundary = datetime(2026, 1, 6, 12, tzinfo=UTC)
+    observed = boundary + timedelta(seconds=reading_offset)
+    _account(
+        store,
+        boundary - timedelta(minutes=20),
+        weekly_anchor_utc={"weekday": 1, "hour": 12, "minute": 0},
+    )
+    _reading(
+        store,
+        observed=boundary - timedelta(minutes=10),
+        expiry=boundary + timedelta(seconds=clock_offset),
+        now=observed,
+        used=85,
+        bucket=bucket,
+        duration=duration,
+    )
+    result = _reading(
+        store,
+        observed=observed,
+        expiry=boundary + timedelta(minutes=duration),
+        now=observed,
+        used=0,
+        bucket=bucket,
+        duration=duration,
+    )
+    assert result["resets"] == {bucket: "used_percent_dropped"}
+    report = allowance_report(store, as_of=observed)
+    assert report["accounts"]["primary"]["history"][-1]["resets"] == result["resets"]
+    assert (
+        plan_allowance_notices(report, parse_allowance_alert_config(_config()), now=observed) == ()
+    )
+
+
+@pytest.mark.parametrize(
+    "scenario", ["expired", "revised_expiry", "exhausted", "routine_rollover", "early_rollover"]
+)
+def test_reset_notice_requires_current_usable_window(tmp_path: Path, scenario: str) -> None:
+    """Retire old reset evidence and use the newest reset's own metadata."""
+    store = tmp_path / "allowances" / "database.sqlite3"
+    now = datetime(2026, 1, 2, 10, tzinfo=UTC)
+    expiry = _recent_reset(store, now)
+    if scenario == "exhausted":
+        _reading(store, observed=now, expiry=expiry, now=now, used=100)
+    elif scenario == "routine_rollover":
+        now = expiry + timedelta(minutes=5)
+        _reading(store, observed=now, expiry=now + timedelta(hours=5), now=now, used=98)
+    elif scenario == "early_rollover":
+        _reading(store, observed=now, expiry=expiry, now=now, used=21)
+    elif scenario == "revised_expiry":
+        _reading(store, observed=now, expiry=expiry + timedelta(hours=3), now=now, used=35)
+        now = expiry + timedelta(minutes=1)
+    else:
+        now = expiry + timedelta(minutes=10)
+    cfg = parse_allowance_alert_config(_config())
+    notices = plan_allowance_notices(allowance_report(store, as_of=now), cfg, now=now)
+    resets = [notice for notice in notices if notice.kind == "allowance_reset"]
+    if scenario == "early_rollover":
+        assert len(resets) == 1
+        assert resets[0].remaining_percent == "79"
+        assert resets[0].observed_at == now.isoformat()
+        assert resets[0].resets_at == expiry.isoformat()
+    else:
+        assert resets == []
+
+
+def test_effective_early_reset_can_have_no_reported_deadline(tmp_path: Path) -> None:
+    """Preserve a live reset with known headroom while omitting lapse without a deadline."""
+    store = tmp_path / "allowances" / "database.sqlite3"
+    now = datetime(2026, 1, 2, 10, tzinfo=UTC)
+    _account(store, now - timedelta(minutes=20))
+    _reading(store, observed=now - timedelta(minutes=10), expiry=None, now=now, used=85)
+    _reading(store, observed=now, expiry=None, now=now, used=25)
+    cfg = parse_allowance_alert_config(_config())
+    notices = plan_allowance_notices(allowance_report(store, as_of=now), cfg, now=now)
+    assert [(item.kind, item.resets_at, item.remaining_percent) for item in notices] == [
+        ("allowance_reset", None, "75"),
+    ]
 
 
 def test_archived_false_reset_is_never_planned(tmp_path: Path) -> None:
@@ -446,6 +538,45 @@ def test_inaccessible_hub_does_not_claim_an_unsent_alert(
         assert connection.execute("SELECT COUNT(*) FROM allowance_alert_receipts").fetchone() == (
             0,
         )
+
+
+@pytest.mark.parametrize("token_source", ["env", "file", "flag"])
+async def test_secured_private_hub_uses_standard_client_token_sources(
+    tmp_path: Path,
+    cli_files: tuple[Path, Path, Path],
+    token_source: str,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Authenticate on a token-only private hub through each supported CLI source."""
+    token = secrets.token_urlsafe(24)
+    monkeypatch.setenv("SYNAPSE_TOKEN", token if token_source == "env" else "synthetic-fallback")
+    args: tuple[str, ...] = ()
+    if token_source == "file":
+        path = tmp_path / "token"
+        path.write_text(token, encoding="utf-8")
+        path.chmod(0o600)
+        args = ("--token-file", str(path))
+    elif token_source == "flag":
+        args = ("--token", token)
+    journal = EventStore(tmp_path / "secure-loopback.db")
+    hub = SynapseHub(
+        authenticator=TokenAuthenticator([token]), journal=journal, private_directed_messages=True
+    )
+    async with running_hub(hub) as (_hub, uri):
+        lead = await connect_agent(_LEAD, uri, token=token)
+        manager = await connect_agent(_MANAGER, uri, token=token)
+        try:
+            assert await asyncio.to_thread(_notify, cli_files, "--uri", uri, "--send", *args) == 0
+            captured = capsys.readouterr()
+            assert token not in captured.out and token not in captured.err
+            alerts = json.loads(captured.out)["alerts"]
+            assert len(alerts) == 4 and {row["status"] for row in alerts} == {"delivered"}
+            chats = _chats(journal)
+            assert len(chats) == 4 and {item["target"] for item in chats} == {_LEAD, _MANAGER}
+            assert token not in json.dumps(chats)
+        finally:
+            await close_agents(lead, manager)
 
 
 async def test_hub_without_private_fanout_receives_no_allowance_chat(
