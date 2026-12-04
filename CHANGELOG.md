@@ -41,7 +41,62 @@ execution evidence when carrying a release claim forward.
 
 - Signed MCP registry inspection with authenticated key rotation, retained verified generations and fork detection.
 
+- **A sourced model catalogue for participant routing (`src/synapse_channel/cli_models.py`, `src/synapse_channel/participants/provider_route.py`).** `synapse models catalog verify|import|show` checks dated provider and model price quotes and installs them in the owner's catalogue. Capabilities declared in saved vendor lists are merged, and the participant router applies exact provider and model quotes. An expired quote is refused. The explicit boundary for metered use is unchanged.
+
+- **Subscription allowance readings that start no turn (`src/synapse_channel/participants/allowance.py`, `src/synapse_channel/participants/allowance_read.py`, `src/synapse_channel/cli_model_budget.py`).** `synapse models budget codex|agy|grok|claude-statusline --account LABEL --seat SEAT` reports plan usage through each tool's own read interface, or normalises saved Claude Code status-line and event data with its original observation time. Missing data stays `unknown`. This includes plan output from a tool whose format is not verified.
+
+- **An owner-local allowance ledger that constrains routing (`src/synapse_channel/core/allowance_ledger.py`, `src/synapse_channel/core/allowance_snapshot.py`, `src/synapse_channel/core/allowance_history.py`, `src/synapse_channel/core/allowance_account.py`, `src/synapse_channel/cli_allowances.py`).**
+  - `synapse entitlements import-allowance`, `show-allowances` and `export-allowances` keep collector readings in the owner-only entitlement ledger. Each reading is bound to an account, a seat and a host. Replays are idempotent, and readings keep their bucket-to-model mappings and durable reset evidence.
+  - Account and model ceilings apply after the existing route checks.
+  - The lowest headroom holds until an effective reset is journalled. Reset detection allows 120 seconds of clock skew around the previous reset and around a configured weekly anchor.
+  - Imported percentages only constrain routing and carry no spending authority.
+  - See [the entitlements guide](docs/entitlements.md#import-subscription-allowance-observations).
+
+- **Notices of allowance resets and approaching lapses (`src/synapse_channel/core/allowance_alerts.py`, `src/synapse_channel/allowance_alert_delivery.py`, `src/synapse_channel/cli_allowance_alerts.py`).** `synapse entitlements notify-allowances --file CONFIG` previews the notices for early resets and for windows about to lapse; `--send` delivers them. Each notice carries its evidence time and the account's ordered work plan. Delivery needs a hub that advertises private directed messages and accepts the standard hub token sources. Attempts are kept in a separate owner-only receipt store and are never replayed.
+
+- **Opt-in first-use allowance clock starts (`src/synapse_channel/core/allowance_clock.py`, `src/synapse_channel/operations/allowance_clock.py`, `src/synapse_channel/cli_ops_allowance.py`).** This applies to an account whose allowance window starts with its first request. The owner can bind one exact host, seat and bucket that may start that window. A start requires all of:
+  - an explicit dormant observation;
+  - a current grant for the qualified adapter component;
+  - an idle reservation.
+
+  One attempt is journalled before dispatch, and an uncertain outcome is kept, not replayed. Competing account bindings and newer observations for the seat are refused. The feature is off by default; qualification of the live transport is still pending.
+
+- **Model recommendation and escalation for reviewed task classes (`src/synapse_channel/participants/routing_policy.py`, `src/synapse_channel/participants/routing_pace.py`, `src/synapse_channel/cli_model_routing.py`).**
+  - `synapse models recommend --class CLASS --author-vendor VENDOR --risk LEVEL` reads the local owner policy and allowance evidence. It returns a model or a registered runner (exit 0), or reports that no model qualifies (exit 3). JSON output uses `synapse.model-recommendation.v1`.
+  - `synapse models escalate` records one explicit choice of another eligible model in the owner-local journal.
+  - Neither command dispatches a turn.
+
+- **Applying a granted model choice to one idle seat (`src/synapse_channel/operations/seat_model_apply.py`, `src/synapse_channel/cli_model_apply.py`).**
+  - `synapse models apply --seat REF --class CLASS --author-vendor VENDOR --grants FILE` recomputes the recommendation from current owner policy.
+  - It requires a current grant naming the exact seat reference with the `operation-execute` and `seat.model.apply` permissions. The grant is checked before the ledger or journal is read.
+  - Every allowance bucket covering the chosen model needs an observation from the last ten minutes.
+  - A seat in an unknown state is held until `synapse models resolve-unknown` settles it.
+
+- **Local guardrails (`src/synapse_channel/guardrail_policy.py`, `src/synapse_channel/guardrail_rules.py`, `src/synapse_channel/guardrail_regex.py`, `src/synapse_channel/guardrail_pii.py`, `src/synapse_channel/guardrail_scan.py`, `src/synapse_channel/cli_guardrail.py`, `docs/guardrails.md`).**
+  - `synapse guardrail check|sanitize|explain` evaluates text offline under an owner-only policy.
+  - Policy checks: keywords; regular expressions; URL allowlists; secret shapes; and personal data (e-mail, phone, card with Luhn, IBAN with MOD97-10, IP).
+  - Regular expressions are refused when they contain nested variable repeats, and the rest run in an isolated interpreter with a two-second deadline.
+  - Input is normalised and bounded to 1 MiB. A policy can fail closed on any evaluation error.
+
+- **Recorded guardrail verdicts gate workflow assignment (`src/synapse_channel/core/guardrail_record.py`, `src/synapse_channel/core/handlers/guardrail.py`, `src/synapse_channel/core/workflow_driver.py`, `src/synapse_channel/mcp/guardrail_registration.py`).**
+  - `synapse guardrail check --record --task ID` waits until the hub acknowledges a durable verdict. This uses the new `guardrail_record` and `guardrail_receipt` messages and needs the `evidence` grant for `guardrail`.
+  - A workflow step with `"requires": {"guardrail": "pass"}` is assigned only when the task's latest recorded verdict passes. The verdict must match the artifact digest from the run's evidence file, and the policy digest when the step names one.
+  - The local MCP server offers the same check as `synapse_guardrail_check`. That tool can record a content-free verdict, and the hub does not keep the checked text.
+
+### Changed
+
+- **Cockpit build dependencies and packaged assets are refreshed (`clients/cockpit/`).** The pinned Cockpit toolchain is updated and the shipped bundle regenerated. The TypeScript client and the Python wheel ship the same assets. The accessibility checks run as three bounded browser scenarios.
+
+- **The GitHub App's development lock takes coverage 7.18.0 and cyclonedx-python-lib 11.14.0 and locks Core 0.99.71 (`integrations/github-app/`).** Every other pin is unchanged.
+
 ### Fixed
+
+- **The workflow action-pin check fails closed on forged and unread shapes (`tools/check_workflow_pins.py`).** The following inputs used to pass without a finding, and each is now a finding:
+  - an action named in another letter case, such as `Actions/Checkout`, which GitHub still resolves and which kept its credentials;
+  - a job named `on`, `off`, `yes` or `no`, which YAML 1.1 reads as a boolean;
+  - a reference with two at signs, an empty repository path, or a digest in place of a commit;
+  - a job, container or service whose shape could not be read;
+  - a file that is not UTF-8, which used to stop the check with an exception.
 
 - **`synapse label` labels only its own session (`src/synapse_channel/terminal_label_tmux.py`, `src/synapse_channel/cli_label.py`).** Without an explicit `--session`, the command asked tmux for the session with no target. Run from `run-shell`, a hook or a detached job, tmux answered with its most recently used session, and the command labelled another seat's terminal. The session is now read only through the caller's own pane (`TMUX_PANE`). Inside tmux, a missing, malformed or unknown pane, or a tmux that cannot run, raises the new `OwnSessionError` (`terminal_label_own_session`), and the command exits 1 without labelling anything. Outside tmux the command still does nothing and exits 0.
 - **The seat holder's wait for its agent's fence is bounded and cancellation-safe (`src/synapse_channel/seat_hold.py`, `src/synapse_channel/seat_fence.py`).** The fence's report is read by the event loop from the pipe instead of a worker thread, so a timeout no longer closes a descriptor that a thread may still be reading. A holder cancelled while it waits kills and reaps the fence's process group instead of leaving it running. A fence that reports anything but a start and keeps running is given two seconds to exit and then killed, where the holder used to wait for it without limit. The fence now sets the parent-death signal and checks the holder before it takes the terminal. A holder cancelled during that two-second grace also kills and reaps the fence, and a report pipe the event loop refuses is closed at once.
