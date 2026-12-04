@@ -1086,7 +1086,7 @@ def test_platform_coverage_is_named_once_with_its_directory(
 
 
 def test_ci_joins_the_hosted_windows_part_to_the_unchanged_complete_gate() -> None:
-    """The Windows job packs a win32 part, and test-complete counts it at 99.36 percent."""
+    """The Windows job packs a win32 part, and test-complete counts it at 99.74 percent."""
     import tomllib
 
     import yaml
@@ -1127,13 +1127,13 @@ def test_ci_joins_the_hosted_windows_part_to_the_unchanged_complete_gate() -> No
         for step in complete["steps"]
         if "ci_shard_artifacts.py verify" in step.get("run", "")
     )
-    assert "--fail-under 99.36" in command
+    assert "--fail-under 99.74" in command
     assert "--platform-coverage win32=ci-windows" in command
     listed = windows["env"]["WINDOWS_PYTEST_FILES"].split()
     assert listed and listed == sorted(set(listed))
     assert all((ROOT / token).is_file() for token in listed)
     config = tomllib.loads((ROOT / "pyproject.toml").read_text())
-    assert config["tool"]["coverage"]["report"]["fail_under"] == 99.36
+    assert config["tool"]["coverage"]["report"]["fail_under"] == 99.74
     assert config["tool"]["coverage"]["paths"]["source"] == [
         "src/synapse_channel",
         "*/src/synapse_channel",

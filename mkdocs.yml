@@ -105,6 +105,7 @@ nav:
   - Delivery journal recovery: delivery-journal-recovery.md
   - Delivery matrix: delivery-matrix.md
   - Checking the coverage figure: coverage.md
+  - Files below 100 % coverage: coverage-debt.md
   - Scoped attachments: attachments.md
   - API and wire stability: api-stability.md
   - Migration to 1.0: migration-1.0.md

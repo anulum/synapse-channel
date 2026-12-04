@@ -1985,7 +1985,7 @@ an installed protected runtime or revocation fencing.
 | CLI subcommands | 374 |
 | Test functions | 17105 |
 | Benchmark harnesses | 17 |
-| Documentation pages | 106 |
+| Documentation pages | 107 |
 | GitHub Actions workflows | 29 |
 | Optional-dependency groups | 14 |
 

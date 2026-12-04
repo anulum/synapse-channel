@@ -452,7 +452,7 @@ def verify(
     coverage_python: str,
     config: Path,
     output: Path,
-    fail_under: float = 99.36,
+    fail_under: float = 99.74,
     timings: Path | None = None,
     *,
     allow_earlier_attempts: bool = False,
