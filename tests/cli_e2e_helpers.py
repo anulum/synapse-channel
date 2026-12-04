@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import contextlib
 import os
+import re
 import signal
 import socket
 import subprocess
@@ -197,6 +198,26 @@ class IsolatedHub:
     db_path: Path
 
 
+_LOOPBACK_HUB_READY = re.compile(r"Synapse Hub running on (?:ws|wss)://127[.]0[.]0[.]1:(\d+)")
+
+
+def _published_hub_port(proc: subprocess.Popen[str], output: Path, timeout: float) -> int:
+    """Wait for the child to publish its bound port and retain startup diagnostics."""
+    deadline = time.monotonic() + timeout
+    while proc.poll() is None and time.monotonic() < deadline:
+        match = _LOOPBACK_HUB_READY.search(output.read_text(encoding="utf-8", errors="replace"))
+        if match is not None:
+            return int(match[1])
+        time.sleep(0.05)
+    log = output.read_text(encoding="utf-8", errors="replace")
+    exit_code = proc.poll()
+    if exit_code is not None:
+        raise RuntimeError(
+            f"Hub exited with code {exit_code} before publishing a loopback port:\n{log}"
+        )
+    raise TimeoutError(f"Hub did not publish a loopback port within {timeout:g} seconds:\n{log}")
+
+
 @contextmanager
 def isolated_hub(
     tmp_path: Path,
@@ -204,43 +225,39 @@ def isolated_hub(
     extra_args: Sequence[str] = (),
     ready_timeout: float = 8.0,
 ) -> Iterator[IsolatedHub]:
-    """Start ``synapse hub`` on a free port with a temp DB; stop it on exit.
+    """Start a subprocess hub on a kernel-assigned loopback port and a temporary DB.
 
-    Yields an :class:`IsolatedHub`. The hub is durable (``--db``) so replay,
-    reproduce, merkle, and causality journeys can read the same event log the
-    coordination journey wrote. Its trust-on-first-use pin store is temporary
-    too: signed test clients must never read or mutate the developer's
-    ``~/synapse/identity-pins.json`` across pytest sessions.
+    The hub publishes its actual bound port before subprocess clients query it.
+    Its journal and trust-on-first-use store are task-owned. Startup diagnostics
+    remain in the same temporary directory even if the hub exits early.
     """
-    port = free_port()
     db_path = tmp_path / "e2e-hub.db"
     identity_pins = tmp_path / "e2e-identity-pins.json"
-    proc = subprocess.Popen(  # fixed interpreter, test-only
-        [
-            *_CLI,
-            "hub",
-            "--port",
-            str(port),
-            "--db",
-            str(db_path),
-            "--identity-pins",
-            str(identity_pins),
-            *extra_args,
-        ],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-    )
-    try:
-        _await_listening(port, timeout=ready_timeout)
-        # Hand subprocess clients an explicit loopback address, not "localhost".
-        # macOS resolves "localhost" to ::1 (IPv6) first, and a client that connects
-        # to a hub bound on 127.0.0.1 can hang there; e2e should exercise the
-        # dashboard/A2A behaviour, not host-name resolution. The hub's own
-        # "localhost" default robustness on macOS is tracked separately.
-        yield IsolatedHub(uri=f"ws://127.0.0.1:{port}", port=port, db_path=db_path)
-    finally:
-        _release(proc)
+    startup_log = tmp_path / "e2e-hub.log"
+    with startup_log.open("w", encoding="utf-8") as output:
+        proc = subprocess.Popen(  # fixed interpreter, test-only
+            [
+                *_CLI,
+                "hub",
+                "--host",
+                "127.0.0.1",
+                "--port",
+                "0",
+                "--db",
+                str(db_path),
+                "--identity-pins",
+                str(identity_pins),
+                *extra_args,
+            ],
+            stdout=output,
+            stderr=subprocess.STDOUT,
+            text=True,
+        )
+        try:
+            port = _published_hub_port(proc, startup_log, ready_timeout)
+            yield IsolatedHub(uri=f"ws://127.0.0.1:{port}", port=port, db_path=db_path)
+        finally:
+            _release(proc)
 
 
 def _release(

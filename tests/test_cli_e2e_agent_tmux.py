@@ -26,10 +26,11 @@ import socket
 import sqlite3
 import subprocess
 import sys
+import tempfile
 import time
 import uuid
 from collections.abc import Iterator, Sequence
-from contextlib import closing, contextmanager
+from contextlib import ExitStack, closing, contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -54,6 +55,65 @@ _OPENCODE = shutil.which("opencode")
 pytestmark = pytest.mark.skipif(_TMUX is None, reason="tmux is not installed")
 
 _IDENTITY = "E2EAGENT"
+
+
+@pytest.fixture
+def _tmux_runtime_base(
+    monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest, tmp_path: Path
+) -> str | None:
+    """Return the original runtime root, optionally beside a long temporary root."""
+    runtime_base = os.environ.get("XDG_RUNTIME_DIR") or None
+    if getattr(request, "param", False):
+        runtime_base = runtime_base or tempfile.gettempdir()
+        long_tmpdir = tmp_path / ("tmp-" + "x" * 108)
+        long_tmpdir.mkdir()
+        monkeypatch.setenv("TMPDIR", str(long_tmpdir))
+        monkeypatch.setenv("XDG_RUNTIME_DIR", runtime_base)
+        monkeypatch.setattr(tempfile, "tempdir", None)
+        assert tempfile.gettempdir() == str(long_tmpdir)
+    return runtime_base
+
+
+def _tmux_socket_path(directory: Path) -> Path:
+    """Reject paths that would exceed the Unix-domain socket address budget."""
+    path = directory / "tmux.sock"
+    length = len(os.fsencode(path))
+    if length > 100:
+        raise ValueError(
+            f"Disposable tmux socket path needs {length} bytes (limit 100). "
+            "Set XDG_RUNTIME_DIR to a shorter writable directory."
+        )
+    return path
+
+
+@pytest.fixture(autouse=True)
+def _isolated_pane_runtime(
+    monkeypatch: pytest.MonkeyPatch, _tmux_runtime_base: str | None
+) -> Iterator[None]:
+    """Give each test its own agent registry and tmux server."""
+    assert _TMUX is not None
+    with tempfile.TemporaryDirectory(prefix="syn-tmux-", dir=_tmux_runtime_base) as runtime:
+        directory = Path(runtime)
+        socket_path = _tmux_socket_path(directory)
+        client = directory / "tmux"
+        client.write_text(
+            "#!/bin/sh\n"
+            f"exec env -u TMUX -u TMUX_PANE {shlex.quote(_TMUX)} "
+            f'-S {shlex.quote(str(socket_path))} "$@"\n',
+            encoding="utf-8",
+        )
+        client.chmod(0o700)
+        monkeypatch.setattr(sys.modules[__name__], "_TMUX", str(client))
+        monkeypatch.setenv("PATH", runtime + os.pathsep + os.environ.get("PATH", ""))
+        monkeypatch.setenv("XDG_RUNTIME_DIR", runtime)
+        monkeypatch.delenv("TMUX", raising=False)
+        monkeypatch.delenv("TMUX_PANE", raising=False)
+        try:
+            yield
+        finally:
+            subprocess.run(
+                [str(client), "kill-server"], capture_output=True, check=False, timeout=5
+            )
 
 
 def _harmless_provider(tmp_path: Path) -> Path:
@@ -148,6 +208,11 @@ def _normalise(text: str) -> str:
     return " ".join(text.split())
 
 
+@pytest.mark.parametrize(
+    "_tmux_runtime_base",
+    [pytest.param(False, id="ambient-tmpdir"), pytest.param(True, id="long-tmpdir")],
+    indirect=True,
+)
 def test_agent_tmux_starts_reports_and_injects_the_fixed_prompt(tmp_path: Path) -> None:
     """``agent-tmux`` stands up a pane, reports it live, and wakes it for real."""
     harmless_command = str(_harmless_provider(tmp_path))
@@ -166,6 +231,16 @@ def test_agent_tmux_starts_reports_and_injects_the_fixed_prompt(tmp_path: Path) 
         started = run_cli("agent-tmux", "start", *common)
         assert started.ok(), started.output
         assert "started" in started.stdout
+        assert _TMUX is not None
+        socket_path = subprocess.run(
+            [_TMUX, "display-message", "-p", "-t", session, "#{socket_path}"],
+            env={**os.environ, "TMUX": str(tmp_path / "foreign.sock") + ",1,0"},
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=5,
+        ).stdout.strip()
+        assert Path(socket_path) == Path(os.environ["XDG_RUNTIME_DIR"]) / "tmux.sock"
 
         health = run_cli("agent-tmux", "status", *common)
         assert health.ok(), health.output
@@ -186,6 +261,12 @@ def test_agent_tmux_starts_reports_and_injects_the_fixed_prompt(tmp_path: Path) 
         assert "continue any active user-directed task" in pane
         assert "wait only when otherwise idle" in pane
         assert "; stop and wait." not in pane
+
+
+def test_tmux_socket_path_refuses_an_overlong_address(tmp_path: Path) -> None:
+    """Fail with an actionable diagnostic before starting a tmux client."""
+    with pytest.raises(ValueError, match=r"bytes \(limit 100\).*XDG_RUNTIME_DIR"):
+        _tmux_socket_path(tmp_path / ("é" * 70))
 
 
 def test_agent_tmux_status_reports_a_missing_session() -> None:
@@ -591,6 +672,28 @@ def test_agent_tmux_wait_starts_and_verifies_a_missing_provider(tmp_path: Path) 
         assert health.ok(), health.output
         assert "tmux session: online" in health.stdout
         assert "agent pane: active" in health.stdout
+
+
+def test_isolated_hub_reports_the_actual_startup_refusal(tmp_path: Path) -> None:
+    """Expose the real CLI error if the fixture cannot start a hub."""
+    with (
+        pytest.raises(
+            RuntimeError, match=r"exited with code 2 before publishing[\s\S]+invalid choice"
+        ),
+        ExitStack() as stack,
+    ):
+        stack.enter_context(
+            isolated_hub(tmp_path, extra_args=("--log-format", "invalid-format"), ready_timeout=30)
+        )
+
+
+def test_isolated_hub_reports_a_live_startup_timeout(tmp_path: Path) -> None:
+    """Distinguish an exhausted readiness budget from a process exit."""
+    with (
+        pytest.raises(TimeoutError, match="did not publish a loopback port within 0 seconds"),
+        ExitStack() as stack,
+    ):
+        stack.enter_context(isolated_hub(tmp_path, ready_timeout=0))
 
 
 def test_agent_tmux_wait_ignores_priority_broadcast_before_exact_wake(tmp_path: Path) -> None:
@@ -1138,33 +1241,36 @@ def test_a_wake_for_a_lost_pane_is_not_injected_and_stays_in_the_hub(tmp_path: P
         # one message already addressed to this identity, and waits for live mail.
         home = tmp_path / "reader-home"
         home.mkdir()
-        fresh = subprocess.Popen(
-            [
-                sys.executable,
-                "-u",
-                "-m",
-                "synapse_channel.cli",
-                "arm",
-                "--name",
-                _IDENTITY,
-                "--for",
-                _IDENTITY,
-                "--mailbox",
-                "--max-wakes",
-                "1",
-                "--uri",
-                hub.uri,
-            ],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-            env=_candidate_environment(redirect_home({}, home)),
-        )
+        # Retain the process output for diagnostics if the bounded wait fails.
+        output_path = home / "arm-stdout.txt"
+        with output_path.open("w", encoding="utf-8") as stdout_file:
+            fresh = subprocess.Popen(
+                [
+                    sys.executable,
+                    "-u",
+                    "-m",
+                    "synapse_channel.cli",
+                    "arm",
+                    "--name",
+                    _IDENTITY,
+                    "--for",
+                    _IDENTITY,
+                    "--mailbox",
+                    "--max-wakes",
+                    "1",
+                    "--uri",
+                    hub.uri,
+                ],
+                stdout=stdout_file,
+                stderr=subprocess.PIPE,
+                text=True,
+                env=_candidate_environment(redirect_home({}, home)),
+            )
         try:
             deadline = time.monotonic() + 8
-            while _IDENTITY not in run_cli("who", uri=hub.uri, timeout=2).stdout:
-                assert time.monotonic() < deadline, "the fresh arm did not register"
-                assert fresh.poll() is None, "the fresh arm ended before it registered"
+            while "mailbox cursor starts at" not in output_path.read_text(encoding="utf-8"):
+                assert time.monotonic() < deadline, "the fresh arm did not establish its cursor"
+                assert fresh.poll() is None, "the fresh arm ended before establishing its cursor"
                 time.sleep(0.05)
             live = run_cli(
                 "send",
@@ -1176,15 +1282,12 @@ def test_a_wake_for_a_lost_pane_is_not_injected_and_stays_in_the_hub(tmp_path: P
                 uri=hub.uri,
             )
             assert live.ok(), live.output
-            fresh_out, fresh_err = fresh.communicate(timeout=8)
-        except subprocess.TimeoutExpired:
-            fresh.kill()
-            fresh_out, fresh_err = fresh.communicate()
-            raise AssertionError(f"the fresh arm hung\n{fresh_out}\n{fresh_err}") from None
+            _, fresh_err = fresh.communicate(timeout=8)
         finally:
             if fresh.poll() is None:
                 fresh.kill()
                 fresh.communicate()
+        fresh_out = output_path.read_text(encoding="utf-8")
         assert fresh.returncode == 0, fresh_err
         assert "mailbox cursor starts at" in fresh_out
         assert f"1 earlier message addressed to {_IDENTITY}" in fresh_out
