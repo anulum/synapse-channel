@@ -25,7 +25,9 @@ _URL = re.compile(
     r"[^\s<>\x22\x27,]*",
     re.IGNORECASE,
 )
-_PRIVATE_MARKER = re.compile(r"-----(BEGIN|END) ([A-Z0-9 ]{0,32}PRIVATE KEY)-----")
+_PRIVATE_MARKER = re.compile(
+    r"-----(BEGIN|END) ([A-Z0-9 ]{0,32}PRIVATE KEY|PGP (?:PRIVATE|SECRET) KEY BLOCK)-----"
+)
 _PROVIDER_PATTERNS = (
     re.compile(r"\b(?:AKIA|ASIA)[A-Z0-9]{16}\b"),
     re.compile(r"(?<![\w-])(?:ghp_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{82})(?![\w-])"),
@@ -38,7 +40,9 @@ _PROVIDER_PATTERNS = (
     ),
 )
 _CONTEXT = re.compile(
-    r"\b(api[_ -]?key|access[_ -]?token|key|secret|token|password|credential)\s*[:=]\s*[\x22\x27]?"
+    r"(?<!\w)(?:[A-Za-z0-9]{1,64}_){0,8}?"
+    r"(api[_ -]?key|access[_ -]?token|key|secret|token|password|credential)[\x22\x27]?"
+    r"\s*[:=]\s*[\x22\x27]?"
     r"([A-Za-z0-9_+.=/~-]{12,512})(?![A-Za-z0-9_+.=/~-])",
     re.IGNORECASE,
 )

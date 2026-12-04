@@ -9,29 +9,34 @@
 
 from __future__ import annotations
 
+import asyncio
 import importlib
+import json
 import re
+import sys
 from collections.abc import Iterator
-from multiprocessing import get_context
-from multiprocessing.connection import Connection
-from time import monotonic
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import suppress
+from pathlib import Path
 from typing import Any
 
+from synapse_channel.guardrail_scan import Span
 from synapse_channel.guardrail_text import MAX_FINDINGS, CheckError, GuardrailError
 
 MAX_PATTERN = 512
 _TIMEOUT_SECONDS = 2.0
+_WORKER = Path(__file__).resolve().with_name("guardrail_scan.py")
 _REPEATS = {"MAX_REPEAT", "MIN_REPEAT", "POSSESSIVE_REPEAT"}
 
 
 def _reject_nested_repeats(nodes: Any, repeated: bool = False) -> None:
-    """Refuse an unbounded repeat nested inside a repeat before running it."""
+    """Refuse a variable repeat nested inside a repeat before running it."""
     for opcode, value in nodes:
         operation = str(opcode)
         if operation in _REPEATS:
-            _minimum, maximum, body = value
-            if repeated and str(maximum) == "MAXREPEAT":
-                raise GuardrailError("nested unbounded regex repeat")
+            minimum, maximum, body = value
+            if repeated and minimum != maximum:
+                raise GuardrailError("nested variable regex repeat")
             _reject_nested_repeats(body, True)
         elif operation == "BRANCH":
             for alternative in value[1]:
@@ -61,46 +66,63 @@ def lint_regex(pattern: str, *, sanitize: bool) -> None:
         raise GuardrailError("a sanitizing regex must consume text")
 
 
-def _worker(sender: Connection, pattern: str, regions: tuple[tuple[int, str], ...]) -> None:
-    """Return only bounded integer spans over a private multiprocessing pipe."""
-    with sender:
-        compiled = re.compile(pattern)
-        spans: list[tuple[int, int]] = []
-        for start, text in regions:
-            for match in compiled.finditer(text):
-                if len(spans) >= MAX_FINDINGS:
-                    sender.send(None)
-                    return
-                left, right = match.span()
-                spans.append((left + start, right + start))
-        sender.send(spans)
-
-
-def regex_spans(pattern: str, regions: tuple[tuple[int, str], ...]) -> Iterator[tuple[int, int]]:
-    """Evaluate one pattern in a spawned worker with a fixed deadline."""
-    context = get_context("spawn")
-    receiver, sender = context.Pipe(duplex=False)
-    process = context.Process(target=_worker, args=(sender, pattern, regions), daemon=True)
-    deadline = monotonic() + _TIMEOUT_SECONDS
-    with receiver, sender:
-        try:
-            process.start()
-        except (AssertionError, OSError, RuntimeError):
-            raise CheckError("regex worker is unavailable") from None
-        sender.close()
-        try:
-            if not receiver.poll(max(0.0, deadline - monotonic())):
-                raise CheckError("regex time limit exceeded")
-            spans = receiver.recv()
-        except (EOFError, OSError):
-            raise CheckError("regex worker produced no complete result") from None
-        else:
-            process.join(timeout=0.25)
-        finally:
-            if process.is_alive():
+async def _run_worker(request: bytes) -> bytes:
+    """Run an isolated script under a deadline and reap it even on failure."""
+    process: asyncio.subprocess.Process | None = None
+    try:
+        async with asyncio.timeout(_TIMEOUT_SECONDS):
+            process = await asyncio.create_subprocess_exec(
+                sys.executable,
+                "-I",
+                str(_WORKER),
+                stdin=asyncio.subprocess.PIPE,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.DEVNULL,
+            )
+            output, _ = await process.communicate(request)
+    except TimeoutError:
+        raise CheckError("regex time limit exceeded") from None
+    except (OSError, RuntimeError):
+        raise CheckError("regex worker is unavailable") from None
+    finally:
+        if process is not None and process.returncode is None:
+            with suppress(ProcessLookupError):
                 process.kill()
-            process.join()
-            process.close()
+            await process.communicate()
+    if process is None or process.returncode != 0:
+        raise CheckError("regex worker produced no complete result")
+    return output
+
+
+def _worker_output(request: bytes) -> bytes:
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return asyncio.run(_run_worker(request))
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        return executor.submit(lambda: asyncio.run(_run_worker(request))).result()
+
+
+def regex_spans(
+    pattern: str, text: str, markers: tuple[Span, ...], *, preserve_markers: bool
+) -> Iterator[Span]:
+    """Evaluate a pattern over the input views without invoking the caller's main module."""
+    request = json.dumps((pattern, text, markers, preserve_markers, MAX_FINDINGS)).encode()
+    output = _worker_output(request)
+    try:
+        spans = json.loads(output)
+    except ValueError:
+        raise CheckError("regex worker produced no complete result") from None
     if spans is None:
         raise CheckError("regex finding limit exceeded")
-    yield from spans
+    if not isinstance(spans, list) or len(spans) > MAX_FINDINGS:
+        raise CheckError("regex worker produced no complete result")
+    for span in spans:
+        if (
+            not isinstance(span, list)
+            or len(span) != 2
+            or any(type(bound) is not int for bound in span)
+            or not 0 <= span[0] <= span[1] <= len(text)
+        ):
+            raise CheckError("regex worker produced no complete result")
+        yield span[0], span[1]

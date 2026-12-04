@@ -12,16 +12,15 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import stat
 import sys
 from pathlib import Path
 from time import time_ns
 from uuid import uuid4
 
-from synapse_channel.core.secure_path import (
-    SecurePathError,
-    create_owner_only_file,
-    read_owner_only_file_bytes,
-)
+from synapse_channel.core.mcp_config_trust import discover_repository_root
+from synapse_channel.core.secret_files import SecretFileError, read_secret_file
+from synapse_channel.core.secure_path import SecurePathError, create_owner_only_file
 from synapse_channel.guardrail_policy import MAX_POLICY_BYTES, Check, Policy, SecretRule
 from synapse_channel.guardrail_rules import secret_thresholds
 from synapse_channel.guardrail_text import GuardrailError, utf8
@@ -86,15 +85,28 @@ def _explain(policy: Policy) -> None:
     )
 
 
-def _run(args: argparse.Namespace) -> int:
-    policy = read_policy(
-        read_owner_only_file_bytes(
-            args.policy or _default_policy(),
-            purpose="guardrail policy",
-            max_bytes=MAX_POLICY_BYTES,
+def _load_policy(path: Path) -> Policy:
+    candidate = path.expanduser().absolute()
+    for entry in (*reversed(candidate.parents), candidate):
+        info = entry.lstat()
+        attributes = getattr(info, "st_file_attributes", 0)
+        if stat.S_ISLNK(info.st_mode) or attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+            raise GuardrailError("guardrail policy path is unavailable")
+    parent = Path(os.path.realpath(candidate, strict=True)).parent
+    if discover_repository_root(parent) is not None:
+        raise GuardrailError("guardrail policy must be outside Git repositories")
+    return read_policy(
+        read_secret_file(
+            candidate,
+            flag="guardrail policy",
             require_single_link=True,
+            limit=MAX_POLICY_BYTES,
         )
     )
+
+
+def _run(args: argparse.Namespace) -> int:
+    policy = _load_policy(args.policy or _default_policy())
     if args.guardrail_command == "explain":
         _explain(policy)
         return 0
@@ -122,7 +134,7 @@ def _command(args: argparse.Namespace) -> int:
         return _run(args)
     except GuardrailError as error:
         print(f"synapse guardrail: {error}", file=sys.stderr)
-    except (OSError, SecurePathError, UnicodeError):
+    except (OSError, SecretFileError, SecurePathError, UnicodeError):
         print("synapse guardrail: local policy, input or output is unavailable", file=sys.stderr)
     return 1
 

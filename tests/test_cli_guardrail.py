@@ -19,6 +19,8 @@ from uuid import UUID
 
 import pytest
 
+import synapse_channel
+from _platform_caps import create_link_or_skip
 from synapse_channel.cli import main
 from synapse_channel.core.secure_path import apply_owner_only_file, assert_owner_only_file_path
 
@@ -206,3 +208,65 @@ def test_cli_keeps_an_existing_staging_file(
         ]
     )
     assert result == 1 and staged.read_bytes() == b"owner content" and not output.exists()
+
+
+def test_cli_refuses_a_symlinked_policy_directory(tmp_path: Path) -> None:
+    """Prove the actual command refuses a policy reached through a symlink."""
+    rule = {"id": "word", "kind": "keywords", "terms": ["red"], "action": "fail"}
+    config = _policy(tmp_path / "real" / "policy.json", rule)
+    redirected = tmp_path / "redirected"
+    create_link_or_skip(redirected, config.parent)
+    allowed = _call("explain", "--policy", str(config))
+    refused = _call("explain", "--policy", str(redirected / config.name))
+    assert allowed.returncode == 0
+    assert refused.returncode == 1 and not refused.stdout
+    assert b"unavailable" in refused.stderr
+
+
+@pytest.mark.parametrize("worktree", [False, True])
+def test_cli_refuses_a_repository_local_policy(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, worktree: bool
+) -> None:
+    """Enforce the repository boundary for both explicit and default policy paths."""
+    rule = {"id": "word", "kind": "keywords", "terms": ["red"], "action": "fail"}
+    checkout = tmp_path / "repo"
+    config = _policy(checkout / "synapse-channel" / "guardrails.json", rule)
+    marker = checkout / ".git"
+    if worktree:
+        marker.write_text("gitdir: metadata\n", encoding="utf-8")
+    else:
+        marker.mkdir()
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(checkout))
+    for args in (("--policy", str(config)), ()):
+        refused = _call("explain", *args)
+        assert refused.returncode == 1 and not refused.stdout
+        assert b"must be outside Git repositories" in refused.stderr
+
+
+def test_regex_from_a_script_does_not_reexecute_its_main_module(tmp_path: Path) -> None:
+    """Run an unguarded script entry point and observe one startup marker."""
+    rule = {"id": "record", "kind": "regex", "pattern": "sample", "action": "fail"}
+    config = _policy(tmp_path / "policy.json", rule)
+    startup = tmp_path / "startup"
+    source = tmp_path / "program.py"
+    source.write_text(
+        "from pathlib import Path\n"
+        "from sys import argv\n"
+        "from synapse_channel.guardrails import evaluate, read_policy\n"
+        "with Path(argv[1]).open('a', encoding='utf-8') as marker:\n"
+        "    marker.write('started\\n')\n"
+        "policy = read_policy(Path(argv[2]).read_bytes())\n"
+        "print(evaluate(policy, 'sample').outcome)\n",
+        encoding="utf-8",
+    )
+    package_root = Path(synapse_channel.__file__).parent.parent
+    result = subprocess.run(
+        [sys.executable, str(source), str(startup), str(config)],
+        capture_output=True,
+        check=False,
+        env={**os.environ, "PYTHONPATH": str(package_root)},
+        timeout=20,
+    )
+    assert result.returncode == 0
+    assert result.stdout.splitlines() == [b"fail"]
+    assert startup.read_text(encoding="utf-8").splitlines() == ["started"]

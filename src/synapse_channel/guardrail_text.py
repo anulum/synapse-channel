@@ -21,6 +21,7 @@ from synapse_channel.core.errors import SynapseError
 MAX_INPUT_BYTES = 1_048_576
 MAX_FINDINGS = 4096
 UnicodeForm = Literal["NFKC", "NFC", "none"]
+_IGNORABLE_MARKS = re.compile(r"[\u034f\ufe00-\ufe0f\U000e0100-\U000e01ef]")
 
 
 class GuardrailError(SynapseError, ValueError):
@@ -66,6 +67,7 @@ def normalize(text: str, unicode: UnicodeForm, strip_zero_width: bool) -> str:
     normalized = text if unicode == "none" else unicodedata.normalize(unicode, text)
     if strip_zero_width:
         normalized = "".join(char for char in normalized if unicodedata.category(char) != "Cf")
+        normalized = _IGNORABLE_MARKS.sub("", normalized)
     return normalized.replace("\r\n", "\n").replace("\r", "\n")
 
 

@@ -20,8 +20,10 @@ synapse guardrail explain
 
 The default policy is `$XDG_CONFIG_HOME/synapse-channel/guardrails.json`, or
 `~/.config/synapse-channel/guardrails.json` when XDG configuration is unset.
-Keep it owner-only, with mode `0600` on POSIX. Policy loading refuses symlinks
-and multiply linked files. Input comes from a file or UTF-8 standard input.
+Keep it outside Git repositories and owner-only, with mode `0600` on POSIX.
+Policy loading refuses symlinks in the path and multiply linked files. On
+Windows it also refuses reparse-point parents. Input comes from a file or
+UTF-8 standard input.
 Sanitization writes to standard output or to a new private file.
 
 ```json
@@ -41,15 +43,16 @@ Sanitization writes to standard output or to a new private file.
 Use a distinct identifier for each check. The policy reader accepts only the
 declared fields and local rule kinds. The default Unicode form is NFKC. You can
 select NFC or `none`. With `strip_zero_width` enabled, processing removes Unicode
-format controls. Line endings become LF. `max_bytes` bounds both the original and
+format controls, the combining grapheme joiner and variation selectors.
+Line endings become LF. `max_bytes` bounds both the original and
 normalised UTF-8 text, with a ceiling of 1 MiB.
 
 | Kind | Options and scope |
 | --- | --- |
 | `keywords` | `terms` lists case-folded whole words or phrases. |
-| `regex` | `pattern` uses Python regex syntax. Validation refuses nested unbounded repeats. Evaluation has a two-second worker deadline, and sanitizing patterns must consume text. |
+| `regex` | `pattern` uses Python regex syntax. Validation refuses nested variable repeats. An isolated interpreter evaluates the pattern with a two-second deadline. Sanitizing patterns must consume text. |
 | `url` | `schemes` and `hosts` define the allowlist for URL-shaped tokens. `subdomains` defaults to false and `userinfo` defaults to `deny`. Host checks use IP literals or round-trippable IDNA names. Use explicit schemes on links you want to pass. The check compares host names locally. |
-| `secrets` | `strictness` selects `relaxed`, `balanced` or `strict`. All detect curated token shapes and private-key markers. Contextual values must reach the length and entropy floor for the selected level. Balanced includes plain `key=`, and strict also includes `password=` and `credential=`. |
+| `secrets` | `strictness` selects `relaxed`, `balanced` or `strict`. All detect curated token shapes and PEM or PGP private-key blocks. Contextual values in assignments, including quoted JSON keys and prefixed environment keys, must reach the length and entropy floor for the selected level. Balanced includes plain `key=`, and strict also includes `password=` and `credential=`. |
 | `pii` | `entities` accepts `email`, `phone`, `card`, `iban` and `ip`. Email and phone are shape checks. Cards use length and Luhn, IBANs use registered country lengths and MOD97-10, and IPs use the standard-library parser. |
 
 The IBAN country lengths are pinned to release 101 of the ISO 13616 registry. The checks are
@@ -64,8 +67,9 @@ output error returns 1.
 
 `sanitize` runs the sanitizing rules. Overlapping matches become one typed
 placeholder, such as `[REDACTED_EMAIL]`. Subsequent sanitizing checks treat
-these exact placeholders as opaque. An incomplete sanitization returns 3 and
-withholds the output. Run `check` before releasing text if your policy also
+findings wholly contained within a typed placeholder as already redacted.
+Detectors inspect the full text and also detect findings that join across a
+typed placeholder. An incomplete sanitization returns 3 and withholds the output. Run `check` before releasing text if your policy also
 contains fail-action rules.
 
 A JSON verdict binds the policy and the exact original and normalised UTF-8

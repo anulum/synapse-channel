@@ -9,12 +9,14 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import json
 from collections.abc import Mapping
 from multiprocessing import get_context
 from multiprocessing.connection import Connection
-from time import sleep
+from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from hypothesis import given, settings
@@ -341,48 +343,57 @@ def test_valid_regex_group_shapes_can_run(pattern: str, text: str) -> None:
     assert verdict.checks[0].findings
 
 
-def _slow_regex_worker(
-    sender: Connection, _pattern: str, _regions: tuple[tuple[int, str], ...]
-) -> None:
-    with sender:
-        sleep(10)
-
-
-def _silent_regex_worker(
-    sender: Connection, _pattern: str, _regions: tuple[tuple[int, str], ...]
-) -> None:
-    sender.close()
-
-
 def _evaluate_in_daemon(sender: Connection, rules: Policy) -> None:
     with sender:
         decision = evaluate(rules, "sample")
-        sender.send(decision.checks[0].error)
+        sender.send(decision.outcome)
 
 
-def test_regex_kills_a_worker_over_its_budget(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_regex_kills_a_worker_over_its_budget(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     """Run the real process deadline and discard an incomplete detector result."""
-    monkeypatch.setattr(bounded_regex, "_worker", _slow_regex_worker)
-    monkeypatch.setattr(bounded_regex, "_TIMEOUT_SECONDS", 0.02)
+    worker = tmp_path / "worker.py"
+    worker.write_text("from time import sleep\nsleep(5)\n", encoding="utf-8")
+    monkeypatch.setattr(bounded_regex, "_WORKER", worker)
+    monkeypatch.setattr(bounded_regex, "_TIMEOUT_SECONDS", 0.2)
     rules = policy({"id": "slow", "kind": "regex", "pattern": "x", "action": "fail"})
     verdict = evaluate(rules, "x")
     assert verdict.outcome == "error"
     assert verdict.checks[0].error == "regex time limit exceeded"
 
 
+@pytest.mark.parametrize(
+    "worker_output",
+    ["", "raise SystemExit(1)", "print('{}')", "print('[1]')", "print('[[0, 99]]')"],
+)
 def test_regex_reports_a_worker_that_exits_without_a_result(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, worker_output: str
 ) -> None:
-    """Retain the fail-closed verdict when a worker closes its side of the pipe."""
-    monkeypatch.setattr(bounded_regex, "_worker", _silent_regex_worker)
+    """Discard missing, malformed and out-of-range results from the worker."""
+    worker = tmp_path / "worker.py"
+    worker.write_text(worker_output, encoding="utf-8")
+    monkeypatch.setattr(bounded_regex, "_WORKER", worker)
     rules = policy({"id": "silent", "kind": "regex", "pattern": "x", "action": "fail"})
     verdict = evaluate(rules, "x")
     assert verdict.outcome == "error"
     assert verdict.checks[0].error == "regex worker produced no complete result"
+    assert not verdict.checks[0].findings
 
 
-def test_regex_reports_a_runtime_that_cannot_start_a_worker() -> None:
-    """Detect the operating constraint against a real daemonic process."""
+def test_regex_reports_a_runtime_that_cannot_start_a_worker(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Fail closed when the interpreter is unavailable."""
+    monkeypatch.setattr(bounded_regex, "sys", SimpleNamespace(executable=tmp_path / "absent"))
+    rules = policy({"id": "worker", "kind": "regex", "pattern": "x", "action": "fail"})
+    verdict = evaluate(rules, "x")
+    assert verdict.outcome == "error"
+    assert verdict.checks[0].error == "regex worker is unavailable"
+
+
+def test_regex_supports_daemon_callers() -> None:
+    """Evaluate through a real child process from an already daemonic caller."""
     context = get_context("spawn")
     rules = policy({"id": "needs-worker", "kind": "regex", "pattern": "sample", "action": "fail"})
     receiver, sender = context.Pipe(duplex=False)
@@ -392,13 +403,23 @@ def test_regex_reports_a_runtime_that_cannot_start_a_worker() -> None:
         sender.close()
         try:
             assert receiver.poll(10)
-            assert receiver.recv() == "regex worker is unavailable"
+            assert receiver.recv() == "fail"
         finally:
             process.join(timeout=2)
             if process.is_alive():
                 process.kill()
                 process.join()
             process.close()
+
+
+def test_regex_can_run_from_an_async_caller() -> None:
+    """Support the synchronous evaluation API inside an active event loop."""
+    rules = policy({"id": "worker", "kind": "regex", "pattern": "sample", "action": "fail"})
+
+    async def check() -> None:
+        assert evaluate(rules, "sample").outcome == "fail"
+
+    asyncio.run(check())
 
 
 @pytest.mark.parametrize(
@@ -489,3 +510,112 @@ def test_secret_strictness_changes_context_and_entropy_gates() -> None:
     assert evaluate(rule("balanced"), f"key={sample}").outcome == "fail"
     assert evaluate(rule("relaxed"), f"key={sample}").outcome == "pass"
     assert evaluate(rule("relaxed"), f"token={sample}").outcome == "fail"
+
+
+@pytest.mark.parametrize("action", ["fail", "flag", "sanitize"])
+def test_redaction_markers_do_not_interrupt_detection(action: str) -> None:
+    """Retain the complete source coordinates when a finding crosses markers."""
+    rules = policy(
+        {"id": "term", "kind": "keywords", "terms": ["hello"], "action": action},
+        {"id": "shape", "kind": "regex", "pattern": "hello", "action": action},
+    )
+    text = "say he[REDACTED_EMAIL][REDACTED_IP]llo now"
+    verdict = evaluate(rules, text)
+    assert verdict.outcome == ("fail" if action == "fail" else "pass")
+    assert [[(item.start, item.end) for item in result.findings] for result in verdict.checks] == [
+        [(4, len(text) - 4)],
+        [(4, len(text) - 4)],
+    ]
+    if action == "sanitize":
+        result = sanitize(rules, text)
+        assert result.text == "say [REDACTED_KEYWORD] now"
+        assert sanitize(rules, result.text).text == result.text
+
+
+def test_sanitization_preserves_markers_only_when_they_contain_a_finding() -> None:
+    """Keep a full enclosing match, while ignoring matches wholly inside a marker."""
+    rules = policy(
+        {"id": "record", "kind": "regex", "pattern": "<row>[^<]*</row>", "action": "sanitize"},
+        {"id": "label", "kind": "regex", "pattern": "[A-Z]+", "action": "sanitize"},
+    )
+    text = "start <row>[REDACTED_EMAIL]</row> end"
+    result = sanitize(rules, text)
+    assert result.text == "start [REDACTED_REGEX] end"
+    assert [(item.start, item.end) for item in result.verdict.checks[0].findings] == [
+        (6, len(text) - 4)
+    ]
+    assert not result.verdict.checks[1].findings
+    assert sanitize(rules, result.text).text == result.text
+
+
+def test_regex_marker_filtering_preserves_the_finding_budget() -> None:
+    """Count real source findings after filtering ignored spans."""
+    rules = policy({"id": "field", "kind": "regex", "pattern": "[A-Z]", "action": "sanitize"})
+    text = "[REDACTED_EMAIL] " * 401 + "Q"
+    assert sanitize(rules, text).text == text[:-1] + "[REDACTED_REGEX]"
+    zero_width = policy({"id": "boundary", "kind": "regex", "pattern": "(?=o)", "action": "flag"})
+    verdict = evaluate(zero_width, "g[REDACTED_EMAIL]o")
+    result = verdict.checks[0].findings
+    assert len(result) == 1 and result[0].start == result[0].end == len("g[REDACTED_EMAIL]")
+
+
+def test_policy_rejects_nested_variable_regex_repeats_at_load() -> None:
+    """Check the lint boundary without running a costly pattern."""
+    with pytest.raises(GuardrailError, match="nested variable regex repeat"):
+        policy({"id": "shape", "kind": "regex", "pattern": "(?:x{1,2})+", "action": "flag"})
+    rules = policy({"id": "shape", "kind": "regex", "pattern": "(?:xy{2})+", "action": "flag"})
+    assert evaluate(rules, "xyy").checks[0].findings
+
+
+@pytest.mark.parametrize("opening", ['{"token": "', '"ENV_API_KEY" = "', "ENV_ACCESS_TOKEN="])
+def test_contextual_values_in_json_and_environment_assignments(opening: str) -> None:
+    """Remove only the synthetic value and retain the context and punctuation."""
+    value = "B6aJ2nV7kY0cU4rX"
+    rules = policy({"id": "secret", "kind": "secrets", "action": "sanitize"})
+    assert sanitize(rules, opening + value + '"').text == opening + '[REDACTED_SECRET]"'
+
+
+@pytest.mark.parametrize("kind", ["PRIVATE", "SECRET"])
+def test_pgp_private_material_uses_the_complete_block_span(kind: str) -> None:
+    """Treat the PGP armor around synthetic material as one finding."""
+    start, end = (f"-----{edge} PGP {kind} KEY BLOCK-----" for edge in ("BEGIN", "END"))
+    rules = policy({"id": "secret", "kind": "secrets", "action": "sanitize"})
+    assert sanitize(rules, f"before {start}\nfixture\n{end} after").text == (
+        "before [REDACTED_SECRET] after"
+    )
+
+
+@pytest.mark.parametrize(
+    ("before", "address", "after"),
+    [
+        ("http://", "192.0.2.9", ":8080/a"),
+        ("peer:", "192.0.2.9", "."),
+        ("[", "::ffff:192.0.2.9", "]:443"),
+        ("peer=", "2001:db8::1", ";"),
+    ],
+)
+def test_ip_sanitization_keeps_prefixes_and_ports(before: str, address: str, after: str) -> None:
+    """Redact the address itself, retaining neighboring syntax."""
+    rules = policy({"id": "ip", "kind": "pii", "entities": ["ip"], "action": "sanitize"})
+    result = sanitize(rules, before + address + after)
+    assert result.text == before + "[REDACTED_IP]" + after
+    (finding,) = result.verdict.checks[0].findings
+    assert (finding.start, finding.end) == (len(before), len(before) + len(address))
+    assert evaluate(rules, "999.0.2.9").checks[0].findings == ()
+
+
+def test_phone_sanitization_includes_the_international_prefix() -> None:
+    """Keep no partial international prefix in redacted text."""
+    rules = policy({"id": "phone", "kind": "pii", "entities": ["phone"], "action": "sanitize"})
+    assert sanitize(rules, "sample +1-202-555-0147").text == "sample [REDACTED_PHONE]"
+
+
+@pytest.mark.parametrize("mark", ["\u034f", "\ufe0f", "\U000e0100"])
+def test_zero_width_normalization_strips_selected_ignorable_marks(mark: str) -> None:
+    """Cover three non-format ignorables with the same opt-out as format characters."""
+    check = {"id": "word", "kind": "keywords", "terms": ["hello"], "action": "fail"}
+    word = "hello"
+    text = word[:3] + mark + word[3:]
+    assert evaluate(policy(check), text).outcome == "fail"
+    keep = policy(check, normalize={"strip_zero_width": False})
+    assert evaluate(keep, text).outcome == "pass"

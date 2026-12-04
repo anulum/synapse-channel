@@ -13,6 +13,7 @@ import ipaddress
 import re
 from collections.abc import Iterator
 from functools import lru_cache
+from heapq import merge
 
 from synapse_channel.guardrail_text import Finding, GuardrailError, canonical_host
 
@@ -114,12 +115,13 @@ _EMAIL = re.compile(
     r"@((?:[\w-]{1,63}\.)+[\w-]{1,63})(?![\w-])",
 )
 _PHONE = re.compile(
-    r"(?<!\w)(?:\+[1-9][0-9]{0,2} ?)?(?:\([0-9]{2,5}\)|[0-9]{2,5})"
+    r"(?<!\w)(?:\+[1-9][0-9]{0,2}[- ]?)?(?:\([0-9]{2,5}\)|[0-9]{2,5})"
     r"(?:[- ]?[0-9]{2,5}){1,4}(?!\w)",
 )
 _CARD = re.compile(r"(?<![0-9])(?<![0-9][ -])(?:[0-9][ -]?){12,18}[0-9](?![ -]?[0-9])")
 _IBAN_PREFIX = re.compile(r"(?<![A-Za-z0-9])[A-Z]{2}[0-9]{2}", re.ASCII | re.IGNORECASE)
-_IP = re.compile(
+_IPV4 = re.compile(r"(?<![\w.])(?:[0-9]{1,3}\.){3}[0-9]{1,3}(?!\w|\.[\w.])")
+_IPV6 = re.compile(
     r"(?<![\w:.])[a-fA-F0-9:.]{3,54}(?:%[a-zA-Z0-9_.-]+)?(?![\w:.])",
 )
 
@@ -181,16 +183,33 @@ def _ibans(text: str) -> Iterator[Finding]:
             yield Finding(match.start(), match.end(), "iban")
 
 
-def _ips(text: str) -> Iterator[Finding]:
-    for match in _IP.finditer(text):
+def _ipv4s(text: str) -> Iterator[Finding]:
+    for match in _IPV4.finditer(text):
+        try:
+            ipaddress.IPv4Address(match[0])
+        except ValueError:
+            continue
+        yield Finding(match.start(), match.end(), "ip")
+
+
+def _ipv6s(text: str) -> Iterator[Finding]:
+    for match in _IPV6.finditer(text):
         candidate = match[0].rstrip(".")
-        if "." not in candidate and ":" not in candidate:
+        if ":" not in candidate:
             continue
         try:
-            ipaddress.ip_address(candidate)
+            ipaddress.IPv6Address(candidate)
         except ValueError:
             continue
         yield Finding(match.start(), match.start() + len(candidate), "ip")
+
+
+def _ips(text: str) -> Iterator[Finding]:
+    previous_end = 0
+    for finding in merge(_ipv6s(text), _ipv4s(text)):
+        if finding.start >= previous_end:
+            previous_end = finding.end
+            yield finding
 
 
 _DETECTORS = {"email": _emails, "phone": _phones, "card": _cards, "iban": _ibans, "ip": _ips}

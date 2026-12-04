@@ -12,7 +12,6 @@ from __future__ import annotations
 import re
 from collections.abc import Iterator
 from dataclasses import dataclass
-from itertools import islice
 from typing import Literal
 
 from synapse_channel.guardrail_pii import pii_findings
@@ -30,6 +29,7 @@ from synapse_channel.guardrail_policy import (
 )
 from synapse_channel.guardrail_regex import regex_spans
 from synapse_channel.guardrail_rules import keyword_findings, secret_findings, url_findings
+from synapse_channel.guardrail_scan import Span, scan_views
 from synapse_channel.guardrail_text import (
     MAX_FINDINGS,
     CheckError,
@@ -107,18 +107,6 @@ class Sanitized:
     verdict: Verdict
 
 
-def _regions(text: str) -> tuple[tuple[int, str], ...]:
-    """Keep typed placeholders atomic for sanitizing checks."""
-    regions = []
-    start = 0
-    for marker in _PLACEHOLDER.finditer(text):
-        if start < marker.start():
-            regions.append((start, text[start : marker.start()]))
-        start = marker.end()
-    regions.append((start, text[start:]))
-    return tuple(regions)
-
-
 def _local_findings(
     check: KeywordRule | UrlRule | SecretRule | PiiRule, text: str
 ) -> Iterator[Finding]:
@@ -132,27 +120,34 @@ def _local_findings(
         yield from pii_findings(text, check.entities)
 
 
-def _findings(check: Check, prepared: tuple[tuple[int, str], ...]) -> Iterator[Finding]:
+def _findings(check: Check, text: str, markers: tuple[Span, ...]) -> Iterator[Finding]:
+    preserve = check.action == Action.SANITIZE
     if isinstance(check, RegexRule):
-        yield from (
-            Finding(start, end, "regex") for start, end in regex_spans(check.pattern, prepared)
-        )
+        for start, end in regex_spans(check.pattern, text, markers, preserve_markers=preserve):
+            yield Finding(start, end, "regex")
         return
-    for offset, region in prepared:
-        for finding in _local_findings(check, region):
-            yield Finding(offset + finding.start, offset + finding.end, finding.entity)
+    for view in scan_views(text, markers, preserve_markers=preserve):
+        for finding in _local_findings(check, view.text):
+            span = view.source_span(finding.start, finding.end)
+            if span is not None:
+                yield Finding(*span, finding.entity)
 
 
-def _decide(check: Check, text: str) -> CheckVerdict:
-    regions = _regions(text) if check.action == Action.SANITIZE else ((0, text),)
+def _marker_spans(text: str) -> tuple[Span, ...]:
+    return tuple(match.span() for match in _PLACEHOLDER.finditer(text))
+
+
+def _decide(check: Check, text: str, markers: tuple[Span, ...]) -> CheckVerdict:
+    findings: set[Finding] = set()
     try:
-        findings = tuple(islice(_findings(check, regions), MAX_FINDINGS + 1))
-        if len(findings) > MAX_FINDINGS:
-            raise CheckError("finding limit exceeded")
+        for finding in _findings(check, text, markers):
+            findings.add(finding)
+            if len(findings) > MAX_FINDINGS:
+                raise CheckError("finding limit exceeded")
     except CheckError as error:
         return CheckVerdict(check.id, check.kind, check.action, "error", error=str(error))
     outcome: Outcome = "fail" if findings and check.action == Action.FAIL else "pass"
-    return CheckVerdict(check.id, check.kind, check.action, outcome, tuple(sorted(set(findings))))
+    return CheckVerdict(check.id, check.kind, check.action, outcome, tuple(sorted(findings)))
 
 
 def _prepare(policy: Policy, text: str, at: int) -> tuple[bytes, str]:
@@ -175,7 +170,8 @@ def _outcome(checks: tuple[CheckVerdict, ...], *, fail_closed: bool) -> Outcome:
 def evaluate(policy: Policy, text: str, *, evaluated_at_ms: int = 0) -> Verdict:
     """Evaluate a policy without reading files, making network calls or retaining text."""
     original, normalized = _prepare(policy, text, evaluated_at_ms)
-    checks = tuple(_decide(check, normalized) for check in policy.checks)
+    markers = _marker_spans(normalized)
+    checks = tuple(_decide(check, normalized, markers) for check in policy.checks)
     return Verdict(
         policy.digest,
         digest(original),
@@ -216,8 +212,9 @@ def _sanitized_text(
     if len(utf8(rewritten)) > policy.normalization.max_bytes:
         return None
     if rewritten != normalized:
+        markers = _marker_spans(rewritten)
         for rule in rules:
-            checked = _decide(rule, rewritten)
+            checked = _decide(rule, rewritten, markers)
             if checked.outcome == "error" or checked.findings:
                 return None
     return rewritten
@@ -227,7 +224,8 @@ def sanitize(policy: Policy, text: str, *, evaluated_at_ms: int = 0) -> Sanitize
     """Apply only sanitizing checks and withhold text when checking is incomplete."""
     original, normalized = _prepare(policy, text, evaluated_at_ms)
     rules = tuple(rule for rule in policy.checks if rule.action == Action.SANITIZE)
-    checks = tuple(_decide(rule, normalized) for rule in rules)
+    markers = _marker_spans(normalized)
+    checks = tuple(_decide(rule, normalized, markers) for rule in rules)
     rewritten = _sanitized_text(policy, rules, normalized, checks)
     return Sanitized(
         rewritten,

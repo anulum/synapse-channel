@@ -176,6 +176,6 @@ def create_link_or_skip(link: Path, target: Path) -> None:
         Path the link names.
     """
     try:
-        link.symlink_to(target)
+        link.symlink_to(target, target_is_directory=target.is_dir())
     except OSError as exc:
         pytest.skip(f"this process cannot create a symlink: {exc}")
