@@ -100,7 +100,7 @@ def _observed_account(
     latest = None
     episode = None
     for row in account["history"]:
-        if (row["vendor"], row["account_label"]) != (account["vendor"], account["label"]):
+        if not row["counted"]:
             continue
         at = parse_time(row["observed_at"], "allowance observed_at")
         if at > now or parse_time(row["recorded_at"], "allowance recorded_at") > now:

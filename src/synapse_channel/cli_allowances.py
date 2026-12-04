@@ -17,6 +17,13 @@ from pathlib import Path
 from uuid import uuid4
 
 from synapse_channel.cli_allowance_alerts import add_allowance_alert_command
+from synapse_channel.core.allowance_fingerprint import (
+    AllowanceFingerprintError,
+    create_fingerprint_key,
+    default_fingerprint_key_path,
+    key_digest,
+    read_fingerprint_key,
+)
 from synapse_channel.core.allowance_ledger import allowance_report, import_allowance
 from synapse_channel.core.allowance_snapshot import (
     ALLOWANCE_SNAPSHOT_MAX_BYTES,
@@ -35,6 +42,24 @@ def _export(register: Path, report: str, now: datetime) -> Path:
     output = register.with_name(f"ALLOWANCE_SNAPSHOT_{stamp}_{uuid4().hex[:12]}.json")
     write_new_owner_only_text(output, report + "\n")
     return output
+
+
+def _fingerprint_key(args: argparse.Namespace) -> int:
+    """Create the owner's fingerprint key, or print the digest of the installed one."""
+    path = Path(args.key).expanduser() if args.key else default_fingerprint_key_path()
+    try:
+        if args.action == "init":
+            digest = create_fingerprint_key(path)
+        else:
+            key = read_fingerprint_key(path)
+            if key is None:
+                raise AllowanceFingerprintError(f"no allowance fingerprint key at {path}")
+            digest = key_digest(key)
+    except AllowanceFingerprintError as exc:
+        print(f"entitlements: {exc}", file=sys.stderr)
+        return 2
+    print(json.dumps({"key": str(path), "digest": digest}, indent=2, sort_keys=True))
+    return 0
 
 
 def _allowances(args: argparse.Namespace) -> int:
@@ -68,7 +93,13 @@ def add_allowance_commands(commands: argparse._SubParsersAction[argparse.Argumen
     add_allowance_alert_command(commands)
     importer = commands.add_parser("import-allowance", help="Record a private collector snapshot.")
     importer.add_argument("--file", required=True, help="Owner-only allowance snapshot JSON.")
-    importer.add_argument("--account-id", required=True, help="Exact bound entitlement account id.")
+    target = importer.add_mutually_exclusive_group(required=True)
+    target.add_argument("--account-id", help="Exact bound entitlement account id.")
+    target.add_argument(
+        "--auto",
+        action="store_true",
+        help="Choose the one account whose binding accepts the reading's sign-in fingerprint.",
+    )
     show = commands.add_parser("show-allowances", help="Read allowance headroom and history.")
     export = commands.add_parser(
         "export-allowances", help="Write a new private report beside a register."
@@ -79,3 +110,9 @@ def add_allowance_commands(commands: argparse._SubParsersAction[argparse.Argumen
     for command in (importer, show, export):
         command.add_argument("--store", help="Private SQLite entitlement ledger path.")
         command.set_defaults(func=_allowances)
+    keys = commands.add_parser(
+        "fingerprint-key", help="Create or check the owner key for sign-in fingerprints."
+    )
+    keys.add_argument("action", choices=("init", "digest"))
+    keys.add_argument("--key", help="Key file path (default: the per-user key).")
+    keys.set_defaults(func=_fingerprint_key)

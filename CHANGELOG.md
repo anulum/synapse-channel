@@ -52,6 +52,16 @@ execution evidence when carrying a release claim forward.
   - Imported percentages only constrain routing and carry no spending authority.
   - See [the entitlements guide](docs/entitlements.md#import-subscription-allowance-observations).
 
+- **Allowance readings name the vendor account they were signed in to (`src/synapse_channel/core/allowance_fingerprint.py`, `src/synapse_channel/participants/allowance_identity.py`, `src/synapse_channel/core/allowance_ledger.py`).**
+  - An owner can hold several accounts with one vendor and be signed in to different ones on different machines.
+  - Snapshot schema `synapse.allowance-snapshot.v2` adds `account_fingerprint`: an HMAC-SHA256, under an owner key, of the signed-in account's stable non-secret identifiers. For Claude readers this is the account and organisation UUID from the configuration directory in use; for Codex, the app-server's account read. Otherwise `fingerprint_reason` says why there is none. Agy and Grok report `identity_unsupported`.
+  - `synapse entitlements fingerprint-key init|digest` creates the owner-only key and prints a digest for comparing machines.
+  - An account binding lists the fingerprints it accepts, and can require one. A listed fingerprint places a reading on its account whatever label the collector used; another fingerprint is refused with `allowance_account_mismatch`.
+  - `import-allowance --auto` picks the single account that accepts the reading's fingerprint.
+  - Version 1 snapshots stay valid as unverified readings.
+  - Allowance reports list each fingerprinted account's verified `sign_ins` per host and seat, and mark each history reading as `counted` or not under the current binding. First-use clock starts read only counted readings.
+  - `synapse models apply` to a seat of a fingerprinted account requires a verified sign-in of that seat from the last ten minutes. It refuses a seat with a newer verified sign-in on another account.
+
 - **Notices of allowance resets and approaching lapses (`src/synapse_channel/core/allowance_alerts.py`, `src/synapse_channel/allowance_alert_delivery.py`, `src/synapse_channel/cli_allowance_alerts.py`).** `synapse entitlements notify-allowances --file CONFIG` previews the notices for early resets and for windows about to lapse; `--send` delivers them. Each notice carries its evidence time and the account's ordered work plan. Delivery needs a hub that advertises private directed messages and accepts the standard hub token sources. Attempts are kept in a separate owner-only receipt store and are never replayed.
 
 - **Opt-in first-use allowance clock starts (`src/synapse_channel/core/allowance_clock.py`, `src/synapse_channel/operations/allowance_clock.py`, `src/synapse_channel/cli_ops_allowance.py`).** This applies to an account whose allowance window starts with its first request. The owner can bind one exact host, seat and bucket that may start that window. A start requires all of:

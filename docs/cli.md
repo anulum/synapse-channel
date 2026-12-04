@@ -4608,6 +4608,9 @@ opening the journal. References also exclude private account IDs and labels.
 
 Apply recomputes the recommendation from current owner policy. Every bucket that
 covers the selected model must have an observation within the previous ten minutes.
+When the bound account lists sign-in fingerprints, the bound seat itself must
+have a reading with an accepted fingerprint from the same ten minutes, and no
+newer verified sign-in on another account.
 The oldest matching observation is included in the recommendation digest.
 The catalogue date follows its own verification window. `--escalation-ref`
 selects a recent owner-local escalation for the same class and an eligible
@@ -4750,10 +4753,30 @@ must use ordinary identifier characters and cannot contain an e-mail
 address. An explicit not-started Agy window is separate from an
 unavailable reset time.
 
+When the owner's fingerprint key is installed, the snapshot also carries
+`account_fingerprint`. This keyed fingerprint names the vendor account that the reader's
+configuration is signed in to. Claude readers use the configuration
+directory in `CLAUDE_CONFIG_DIR`, or the home directory. Codex asks its
+app-server for the signed-in account. Agy and Grok report
+`identity_unsupported`. Without a key, `fingerprint_reason` is
+`no_fingerprint_key` and no vendor identity is read. `--fingerprint-key`
+selects another key file.
+
+```console
+synapse entitlements fingerprint-key init
+synapse entitlements fingerprint-key digest
+```
+
+`init` creates a random owner-only key and prints its digest. Copy the
+same key file to each machine that collects readings, and compare the
+`digest` output to confirm that the machines agree.
+
 Use `synapse entitlements import-allowance` to record one owner-only
-snapshot under an explicitly bound account, `show-allowances` to inspect
-headroom and reset history, and `export-allowances` to create a dated file
-beside a register. [Allowance account bindings and commands](entitlements.md#import-subscription-allowance-observations)
+snapshot under an explicitly bound account (`--account-id`), or under the
+one account whose binding accepts its fingerprint (`--auto`). Use
+`show-allowances` to inspect headroom and reset history, and
+`export-allowances` to create a dated file beside a register.
+[Allowance account bindings and commands](entitlements.md#import-subscription-allowance-observations)
 
 Use `synapse entitlements notify-allowances --file CONFIG` to preview
 reset and lapse notices. Add `--send` to route them to the exact configured

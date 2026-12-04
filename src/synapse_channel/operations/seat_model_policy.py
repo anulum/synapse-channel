@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from hashlib import sha256
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from synapse_channel.core.aef_canonical import canonical_json
 from synapse_channel.core.allowance_account import (
@@ -24,7 +24,7 @@ from synapse_channel.core.allowance_account import (
     AllowanceClockSeat,
     parse_allowance_account,
 )
-from synapse_channel.core.allowance_ledger import bound_allowance_accounts
+from synapse_channel.core.allowance_ledger import allowance_report, bound_allowance_accounts
 from synapse_channel.core.entitlements import parse_time
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.frame_canonical import FrameCanonicalError, frame_canonical_json
@@ -343,6 +343,41 @@ def require_opaque_ref(path: Path, seat_ref: str) -> None:
         if clock is not None:
             private.update((clock.host, clock.seat, clock.seat.rsplit("/", 1)[-1]))
     validate_opaque_ref(seat_ref, private)
+
+
+def _seen(account: Mapping[str, Any], place: tuple[str, str]) -> datetime | None:
+    """Return when a seat was last verified as signed in to an account, if ever."""
+    sign_ins: list[dict[str, str]] = account.get("sign_ins", [])
+    times = [
+        parse_time(row["seen_at"], "allowance sign-in")
+        for row in sign_ins
+        if (row["host"], row["seat"]) == place
+    ]
+    return max(times, default=None)
+
+
+def require_signed_in_seat(path: Path, binding: BoundSeat, *, now: datetime) -> None:
+    """Refuse a seat that is not freshly verified as signed in to its bound account.
+
+    This applies only to an account whose binding lists sign-in fingerprints.
+    The seat must have a verified reading from the last ten minutes, and no
+    other account may hold a newer verified sign-in for the same seat.
+    """
+    try:
+        accounts = allowance_report(path, as_of=now)["accounts"]
+        account = accounts[binding.account_id]
+    except (KeyError, OSError, ValueError):
+        raise SeatModelRefusalError("account_mismatch") from None
+    if "sign_ins" not in account:
+        return
+    place = (binding.host, binding.identity)
+    seen = _seen(account, place)
+    if seen is None or not timedelta(0) <= now - seen <= MAX_AGE:
+        raise SeatModelRefusalError("stale")
+    for other_id, other in accounts.items():
+        elsewhere = _seen(other, place) if other_id != binding.account_id else None
+        if elsewhere is not None and elsewhere >= seen:
+            raise SeatModelRefusalError("account_mismatch")
 
 
 def load_bound_seat(path: Path, request: ModelApplyRequest, choice: ApplyChoice) -> BoundSeat:

@@ -25,6 +25,7 @@ import pytest
 
 from synapse_channel.cli import main
 from synapse_channel.cli_model_routing import routing_decision_inputs
+from synapse_channel.core.allowance_fingerprint import account_fingerprint
 from synapse_channel.core.allowance_ledger import allowance_report, import_allowance
 from synapse_channel.core.entitlement_store import EntitlementStoreError, append_event
 from synapse_channel.core.journal import EventKind
@@ -38,6 +39,8 @@ from synapse_channel.operations.seat_model_policy import (
     InvalidSeatReferenceError,
     ModelApplyRequest,
     SeatModel,
+    SeatModelRefusalError,
+    require_signed_in_seat,
 )
 from synapse_channel.operations.seat_model_transport import (
     ApplyModel,
@@ -95,12 +98,14 @@ class Lab:
             "expires_at": self.now.timestamp() + 600.125 if expires is None else expires,
         }
 
-    def binding(self, clock: dict[str, str] | None, *, account: str = _ACCOUNT) -> None:
+    def binding(
+        self, clock: dict[str, str] | None, *, account: str = _ACCOUNT, **extra: object
+    ) -> None:
         """Append an actual account revision to the owner-local ledger."""
 
         self.sequence += 1
         event_id = f"account-binding-{self.sequence}"
-        allowance: dict[str, object] = {"vendor": "openai", "label": _LABEL}
+        allowance: dict[str, object] = {"vendor": "openai", "label": _LABEL, **extra}
         if clock is not None:
             allowance["clock_start"] = clock
         event: dict[str, object] = {
@@ -142,12 +147,19 @@ class Lab:
         """Set a partial owner pin in the closed document format."""
         _write(self.context.pins, {"schema": "synapse.seat-pins.v1", "pins": {_REF: fields}})
 
-    def observation(self, observed: datetime, *, bucket: str = "weekly") -> None:
+    def observation(
+        self,
+        observed: datetime,
+        *,
+        bucket: str = "weekly",
+        fingerprint: str | None = None,
+        account: str = _ACCOUNT,
+    ) -> None:
         """Record one native allowance window against the bound account."""
         window = AllowanceWindow(bucket, 50, 300, self.now + timedelta(hours=2), True)
         identity = AllowanceIdentity(_LABEL, _IDENTITY, _HOST, observed)
-        reading = snapshot("codex", identity, "1.0", (window,))
-        import_allowance(self.context.ledger, _ACCOUNT, json.dumps(reading).encode(), now=self.now)
+        reading = snapshot("codex", identity, "1.0", (window,), fingerprint=fingerprint)
+        import_allowance(self.context.ledger, account, json.dumps(reading).encode(), now=self.now)
 
 
 @pytest.fixture
@@ -1150,4 +1162,75 @@ async def test_apply_refuses_a_choice_without_its_allowance_projection(lab: Lab)
     adapter = Adapter()
     context = replace(lab.context, transport=adapter, read_decision=absent_account)
     assert (await apply_to_seat(_REQUEST, context)).reason == "stale"
+    assert adapter.reserved == adapter.sends == 0
+
+
+_SIGN_IN_KEY = bytes(range(32))
+_SIGNED_IN = account_fingerprint(_SIGN_IN_KEY, "openai", ("type:chatgpt", "email:lab@x.invalid"))
+_ELSEWHERE = account_fingerprint(_SIGN_IN_KEY, "openai", ("type:chatgpt", "email:alt@x.invalid"))
+_BOUND = BoundSeat(_REF, _HOST, _IDENTITY, "openai", _ACCOUNT)
+
+
+def _refusal(lab: Lab) -> str | None:
+    """Return the sign-in refusal for the bound seat, or None when it may proceed."""
+    try:
+        require_signed_in_seat(lab.context.ledger, _BOUND, now=lab.now)
+    except SeatModelRefusalError as refusal:
+        return refusal.reason
+    return None
+
+
+def test_a_binding_without_fingerprints_keeps_the_previous_behaviour(lab: Lab) -> None:
+    """Accounts that list no sign-in fingerprints are not checked for seat sign-ins."""
+    assert _refusal(lab) is None
+
+
+def test_a_freshly_verified_seat_may_proceed(lab: Lab) -> None:
+    """A verified reading from the bound seat within ten minutes admits the seat."""
+    lab.binding(_CLOCK, fingerprints=[_SIGNED_IN])
+    lab.observation(lab.now - timedelta(minutes=2), fingerprint=_SIGNED_IN)
+    assert _refusal(lab) is None
+    sign_ins = allowance_report(lab.context.ledger, as_of=lab.now)["accounts"][_ACCOUNT]["sign_ins"]
+    assert sign_ins == [
+        {"host": _HOST, "seat": _IDENTITY, "seen_at": (lab.now - timedelta(minutes=2)).isoformat()}
+    ]
+
+
+@pytest.mark.parametrize("minutes", [None, 11])
+def test_an_unverified_or_old_sign_in_is_stale(lab: Lab, minutes: int | None) -> None:
+    """Without a verified reading from the last ten minutes the seat is stale."""
+    lab.binding(_CLOCK, fingerprints=[_SIGNED_IN])
+    if minutes is not None:
+        lab.observation(lab.now - timedelta(minutes=minutes), fingerprint=_SIGNED_IN)
+    assert _refusal(lab) == "stale"
+
+
+def test_a_seat_signed_in_to_another_account_since_is_refused(lab: Lab) -> None:
+    """A newer verified sign-in of the same seat on another account wins over an older one."""
+    lab.binding(_CLOCK, fingerprints=[_SIGNED_IN])
+    lab.binding(None, account="opaque-elsewhere", fingerprints=[_ELSEWHERE])
+    lab.observation(lab.now - timedelta(minutes=3), fingerprint=_SIGNED_IN)
+    lab.observation(
+        lab.now - timedelta(minutes=1), fingerprint=_ELSEWHERE, account="opaque-elsewhere"
+    )
+    assert _refusal(lab) == "account_mismatch"
+
+
+def test_a_missing_account_or_ledger_is_an_account_mismatch(lab: Lab, tmp_path: Path) -> None:
+    """A binding whose account is not in the report, or no ledger at all, cannot proceed."""
+    other = replace(_BOUND, account_id="opaque-unknown")
+    with pytest.raises(SeatModelRefusalError) as missing:
+        require_signed_in_seat(lab.context.ledger, other, now=lab.now)
+    assert missing.value.reason == "account_mismatch"
+    with pytest.raises(SeatModelRefusalError) as absent:
+        require_signed_in_seat(tmp_path / "absent.sqlite3", _BOUND, now=lab.now)
+    assert absent.value.reason == "account_mismatch"
+
+
+async def test_apply_refuses_a_seat_without_a_verified_sign_in(lab: Lab) -> None:
+    """The apply precheck enforces the sign-in before any reservation or dispatch."""
+    lab.binding(_CLOCK, fingerprints=[_SIGNED_IN])
+    adapter = Adapter()
+    outcome = await apply_to_seat(_REQUEST, replace(lab.context, transport=adapter))
+    assert outcome.reason == "stale"
     assert adapter.reserved == adapter.sends == 0

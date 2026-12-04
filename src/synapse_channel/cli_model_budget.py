@@ -20,6 +20,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import cast
 
+from synapse_channel.core.allowance_fingerprint import (
+    AllowanceFingerprintError,
+    default_fingerprint_key_path,
+    read_fingerprint_key,
+)
 from synapse_channel.participants.allowance import (
     READERS,
     AllowanceIdentity,
@@ -29,6 +34,7 @@ from synapse_channel.participants.allowance import (
     utc_instant,
 )
 from synapse_channel.participants.allowance_adapters import allowance_windows
+from synapse_channel.participants.allowance_identity import sign_in_fingerprint
 from synapse_channel.participants.allowance_read import ALLOWANCE_INPUT_LIMIT, read_live_allowance
 
 
@@ -74,12 +80,28 @@ def _cmd_budget(args: argparse.Namespace) -> int:
                 raise ValueError("capture requires --cli-version with an exact version token")
             windows = allowance_windows(reader, _captured_bytes(args.input))
             reason = "no_quota_data"
+        key = read_fingerprint_key(Path(args.fingerprint_key))
+        fingerprint, fingerprint_reason = asyncio.run(
+            sign_in_fingerprint(reader, key, timeout=args.timeout)
+        )
+    except AllowanceFingerprintError as error:
+        print(f"synapse models budget: {error}", file=sys.stderr)
+        return 2
     except (OSError, ValueError) as error:
         # Do not print a native exception that can include a private capture path.
         message = str(error) if isinstance(error, ValueError) else "could not read the capture"
         print(f"synapse models budget: {message}", file=sys.stderr)
         return 2
-    print(json.dumps(snapshot(reader, identity, version, windows, reason=reason), indent=2))
+    document = snapshot(
+        reader,
+        identity,
+        version,
+        windows,
+        reason=reason,
+        fingerprint=fingerprint,
+        fingerprint_reason=fingerprint_reason or "identity_unavailable",
+    )
+    print(json.dumps(document, indent=2))
     return 0
 
 
@@ -95,5 +117,10 @@ def add_budget_parser(commands: argparse._SubParsersAction[argparse.ArgumentPars
     command.add_argument("--cli-version", help="Version token recorded with the capture.")
     command.add_argument(
         "--timeout", type=float, default=15.0, help="Live read timeout in seconds."
+    )
+    command.add_argument(
+        "--fingerprint-key",
+        default=str(default_fingerprint_key_path()),
+        help="Owner key that fingerprints the signed-in vendor account (default: per-user key).",
     )
     command.set_defaults(func=_cmd_budget)

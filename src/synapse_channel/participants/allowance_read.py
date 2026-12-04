@@ -117,6 +117,20 @@ async def _response(stream: asyncio.StreamReader, request_id: int) -> dict[str, 
 
 async def _codex_read() -> bytes:
     """Read only the rate limits through a private stdio app-server."""
+    return json.dumps(await _codex_request("account/rateLimits/read")).encode()
+
+
+async def read_codex_account() -> dict[str, object]:
+    """Read the signed-in account description through a private stdio app-server.
+
+    The result can contain the account's e-mail address. Callers keep it in
+    memory and reduce it to a keyed fingerprint.
+    """
+    return await _codex_request("account/read")
+
+
+async def _codex_request(method: str) -> dict[str, object]:
+    """Send one parameterless read request after the app-server handshake."""
     async with _child(("codex", "app-server", "--listen", "stdio://"), interactive=True) as process:
         stream = cast(asyncio.StreamReader, process.stdout)
         writer = cast(asyncio.StreamWriter, process.stdin)  # interactive=True requests stdin=PIPE.
@@ -130,9 +144,8 @@ async def _codex_read() -> bytes:
         )
         await _response(stream, 0)
         await _send(writer, {"method": "initialized"})
-        await _send(writer, {"id": 1, "method": "account/rateLimits/read"})
-        result = await _response(stream, 1)
-        return json.dumps(result).encode()
+        await _send(writer, {"id": 1, "method": method})
+        return await _response(stream, 1)
 
 
 async def _version(reader: Reader, timeout: float) -> str | None:

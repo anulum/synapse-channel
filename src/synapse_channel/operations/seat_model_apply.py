@@ -27,6 +27,7 @@ from synapse_channel.operations.seat_model_policy import (
     exact_model_grant,
     load_bound_seat,
     require_opaque_ref,
+    require_signed_in_seat,
     resolve_choice,
     validate_opaque_ref,
 )
@@ -79,6 +80,7 @@ def _precheck(
         choice = resolve_choice(request, decision, accounts, context.escalations, now=now)
         enforce_pins(context.pins, request.seat_ref, choice.target)
         binding = load_bound_seat(context.ledger, request, choice)
+        require_signed_in_seat(context.ledger, binding, now=now)
         if previous is not None and binding != previous.binding:
             raise SeatModelRefusalError("account_mismatch")
         if previous is not None and choice.digest != previous.choice.digest:

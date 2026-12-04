@@ -168,6 +168,57 @@ The same binding can carry an optional `"seat_ref": "slot-alpha"` for
 [model apply](cli.md#apply-a-model-choice-to-one-seat). Older clock bindings
 remain valid without a model-apply reference.
 
+## Several accounts with one vendor, across machines
+
+An owner can hold several accounts with one vendor. The same Synapse user
+can also be signed in to different vendor accounts on different machines,
+or in different configuration directories on one machine. A label typed on
+each machine cannot prove which account a reading belongs to. Bind each
+account to the sign-in fingerprints it accepts instead:
+
+1. Run `synapse entitlements fingerprint-key init` once. Copy the key file
+   (`~/.config/synapse/allowance-fingerprint.key`, mode `0600`) to every
+   collecting machine. `fingerprint-key digest` must print the same digest
+   everywhere.
+2. Collect a reading on a machine signed in to the account. Its
+   `account_fingerprint` is an HMAC-SHA256 under the owner key. The vendor's
+   account identifier never leaves the collector's memory. The fingerprint
+   is the same on every machine that holds the key.
+3. Add that value to the account's binding:
+
+```json
+{
+  "vendor": "anthropic",
+  "label": "coding-primary",
+  "fingerprints": ["hmac-sha256:3f…"],
+  "require_fingerprint": true
+}
+```
+
+A binding accepts at most eight fingerprints, for example after a
+workspace rename. When a reading carries a listed fingerprint, it belongs
+to the account whatever label the collector used. A reading with another
+fingerprint is refused (`allowance_account_mismatch`), even when its label
+matches. Without a fingerprint on either side, the vendor and label still
+decide. `require_fingerprint` refuses unfingerprinted readings, including
+version 1 snapshots, and stops counting them.
+
+`synapse entitlements import-allowance --auto --file reading.json` picks
+the one bound account that accepts the reading's fingerprint. It refuses a
+reading without a fingerprint, a fingerprint no account accepts, and a
+fingerprint accepted by more than one account. The result names the
+chosen `account_id`. Reports show how many fingerprints a binding accepts
+(`accepted_fingerprints`), never the fingerprints themselves.
+
+For an account with fingerprints, `show-allowances` also lists `sign_ins`.
+Each entry gives a host and seat with the time of its latest reading that
+carried an accepted fingerprint. Each history entry says whether the reading
+`counted` for the account under the current binding; first-use clock
+starts read only counted readings. [Applying a model to a seat](cli.md#apply-a-model-choice-to-one-seat)
+for such an account needs a verified reading from that exact host and seat
+within the previous ten minutes. A newer verified sign-in of the same seat
+on another account refuses the change with `account_mismatch`.
+
 ## Notify owners of resets and approaching lapses
 
 `synapse entitlements notify-allowances` reads the effective allowance

@@ -15,7 +15,13 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Final
 
-from synapse_channel.core.allowance_snapshot import AllowanceSnapshotError, account_label, label
+from synapse_channel.core.allowance_fingerprint import parse_fingerprint
+from synapse_channel.core.allowance_snapshot import (
+    AllowanceSnapshotError,
+    ReportedAllowance,
+    account_label,
+    label,
+)
 
 _RENEWAL: Final = {
     "openai": "on_first_request",
@@ -33,8 +39,11 @@ _OPTIONAL = frozenset(
         "reserve_accounts",
         "bucket_models",
         "clock_start",
+        "fingerprints",
+        "require_fingerprint",
     }
 )
+_MAX_FINGERPRINTS = 8
 _CURRENCY = re.compile(r"[A-Z]{3}")
 _CYCLES = frozenset({"weekly", "monthly", "quarterly", "annual"})
 _WEEK = timedelta(days=7)
@@ -114,6 +123,23 @@ class AllowanceAccount:
     billing_cycle: str | None
     reserve_accounts: tuple[str, ...]
     clock_start: AllowanceClockSeat | None = None
+    fingerprints: tuple[str, ...] = ()
+    require_fingerprint: bool = False
+
+    def owns(self, reading: ReportedAllowance) -> bool:
+        """Decide whether a reading belongs to this account.
+
+        A fingerprint listed in the binding decides on its own, so a reading
+        taken under another machine's label still lands on its real account.
+        Without a fingerprint on either side, the vendor and label must match.
+        """
+        if reading.vendor != self.vendor:
+            return False
+        if self.fingerprints and reading.account_fingerprint is not None:
+            return reading.account_fingerprint in self.fingerprints
+        if self.require_fingerprint:
+            return False
+        return reading.account == self.label
 
     def metadata(self) -> dict[str, object]:
         """Report only the allow-listed configuration fields."""
@@ -130,6 +156,9 @@ class AllowanceAccount:
             "billing_cycle": self.billing_cycle,
             "reserve_accounts": list(self.reserve_accounts),
         }
+        if self.fingerprints:
+            result["accepted_fingerprints"] = len(self.fingerprints)
+            result["require_fingerprint"] = self.require_fingerprint
         if self.clock_start is not None:
             clock_start = {
                 "host": self.clock_start.host,
@@ -212,6 +241,24 @@ def _account_clock_seat(
     return parse_clock_seat(settings["clock_start"])
 
 
+def _fingerprints(settings: dict[str, object]) -> tuple[tuple[str, ...], bool]:
+    """Read the accepted sign-in fingerprints and whether one is required."""
+    raw, required = settings.get("fingerprints", []), settings.get("require_fingerprint", False)
+    if not isinstance(raw, list) or len(raw) > _MAX_FINGERPRINTS:
+        raise AllowanceSnapshotError("fingerprints must be a list of at most 8 fingerprints")
+    result: list[str] = []
+    for item in raw:
+        fingerprint = parse_fingerprint(item)
+        if fingerprint is None or fingerprint in result:
+            raise AllowanceSnapshotError("fingerprints must be distinct hmac-sha256 fingerprints")
+        result.append(fingerprint)
+    if not isinstance(required, bool):
+        raise AllowanceSnapshotError("require_fingerprint must be true or false")
+    if required and not result:
+        raise AllowanceSnapshotError("require_fingerprint needs at least one fingerprint")
+    return tuple(result), required
+
+
 def parse_allowance_account(value: object) -> AllowanceAccount:
     """Parse optional operator metadata without inventing missing subscription terms."""
     if not isinstance(value, dict) or not _REQUIRED <= set(value) <= _REQUIRED | _OPTIONAL:
@@ -238,4 +285,5 @@ def parse_allowance_account(value: object) -> AllowanceAccount:
         cycle,
         _labels(value.get("reserve_accounts", []), "reserve accounts"),
         _account_clock_seat(value, _RENEWAL[vendor]),
+        *_fingerprints(value),
     )

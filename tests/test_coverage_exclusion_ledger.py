@@ -247,6 +247,10 @@ SKIP_LEDGER: dict[str, tuple[int, str]] = {
     "tests/test_pid_monitor_accounting.py": (5, "optional-dep-guard + platform-guard"),
     # The live client name of the native readback is set with Linux prctl.
     "tests/test_agent_pane_state.py": (1, "platform-guard"),
+    # POSIX mode bits prove the owner-only fingerprint key and directory (Windows: NT DACL).
+    "tests/test_allowance_fingerprint.py": (1, "platform-guard"),
+    # The CLI key and capture checks rely on POSIX mode bits for owner-only files.
+    "tests/test_allowance_sign_in_ledger.py": (1, "platform-guard"),
     # The demonstration fleet is stopped by a POSIX signal in four tests.
     "tests/test_cockpit_demo_fleet.py": (4, "platform-guard"),
     "tests/test_host_sessions_tmux.py": (1, "optional-dep-guard"),

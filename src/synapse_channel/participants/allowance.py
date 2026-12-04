@@ -5,7 +5,7 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — read-only provider allowance observations
-"""Normalised quota observations without vendor account identifiers."""
+"""Normalised quota observations that name vendor accounts only by keyed fingerprint."""
 
 from __future__ import annotations
 
@@ -100,8 +100,14 @@ def snapshot(
     windows: tuple[AllowanceWindow, ...],
     *,
     reason: str = "no_quota_data",
+    fingerprint: str | None = None,
+    fingerprint_reason: str = "no_fingerprint_key",
 ) -> dict[str, object]:
-    """Build a dated read-only snapshot without pretending absent data is zero."""
+    """Build a dated read-only snapshot without pretending absent data is zero.
+
+    ``fingerprint`` names the signed-in vendor account under the owner key;
+    without one, ``fingerprint_reason`` says why the reading has none.
+    """
     return {
         "schema": ALLOWANCE_SCHEMA,
         "vendor": VENDORS[reader],
@@ -114,4 +120,6 @@ def snapshot(
         "status": "known" if windows else "unknown",
         "reason": None if windows else reason,
         "windows": [window.to_payload() for window in windows],
+        "account_fingerprint": fingerprint,
+        "fingerprint_reason": None if fingerprint is not None else fingerprint_reason,
     }

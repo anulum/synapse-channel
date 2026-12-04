@@ -55,6 +55,12 @@ _RESETS = """CREATE TABLE IF NOT EXISTS allowance_resets (
 _RESET_REASONS = frozenset({"used_percent_dropped", "window_renewed", "reset_moved_outside_anchor"})
 
 
+class AllowanceAccountMismatchError(EntitlementStoreError):
+    """A reading does not belong to the account it was offered to, or to any account."""
+
+    code = "allowance_account_mismatch"
+
+
 def _active_accounts(connection: sqlite3.Connection) -> dict[str, dict[str, object]]:
     rows = connection.execute("SELECT payload FROM events ORDER BY rowid")
     entries = active_events([json.loads(row[0]) for row in rows])
@@ -150,6 +156,16 @@ def _reading_id(account_id: str, snapshot: ReportedAllowance) -> str:
     return hashlib.sha256(json.dumps(identity).encode("utf-8")).hexdigest()
 
 
+def _mismatch(settings: AllowanceAccount, reading: ReportedAllowance) -> str:
+    """Say why a reading does not belong to an account, without naming either side."""
+    if reading.vendor == settings.vendor and settings.fingerprints:
+        if reading.account_fingerprint is not None:
+            return "the reading was signed in to another vendor account"
+        if settings.require_fingerprint:
+            return "the account accepts only readings with a sign-in fingerprint"
+    return "snapshot does not match the account's vendor and label"
+
+
 def _settings(
     accounts: Mapping[str, dict[str, object]], account_id: str, reading: ReportedAllowance
 ) -> AllowanceAccount:
@@ -157,25 +173,49 @@ def _settings(
     if account is None:
         raise EntitlementStoreError("account has no allowance binding")
     settings = parse_allowance_account(account["allowance"])
-    if (reading.vendor, reading.account) != (settings.vendor, settings.label):
-        raise EntitlementStoreError("snapshot does not match the account's vendor and label")
+    if not settings.owns(reading):
+        raise AllowanceAccountMismatchError(_mismatch(settings, reading))
     return settings
 
 
+def _resolve(
+    accounts: Mapping[str, dict[str, object]], account_id: str | None, reading: ReportedAllowance
+) -> tuple[str, AllowanceAccount]:
+    """Use the named account, or the one account whose binding accepts the fingerprint."""
+    if account_id is not None:
+        return account_id, _settings(accounts, account_id, reading)
+    if reading.account_fingerprint is None:
+        raise AllowanceAccountMismatchError("automatic import needs a fingerprinted reading")
+    matches = [
+        (key, settings)
+        for key, entry in accounts.items()
+        if (settings := parse_allowance_account(entry["allowance"])).fingerprints
+        and settings.owns(reading)
+    ]
+    if len(matches) != 1:
+        problem = "no account accepts" if not matches else "several accounts accept"
+        raise AllowanceAccountMismatchError(f"{problem} the reading's sign-in fingerprint")
+    return matches[0]
+
+
 def import_allowance(
-    path: Path, account_id: str, raw: bytes, *, now: datetime
+    path: Path, account_id: str | None, raw: bytes, *, now: datetime
 ) -> dict[str, object]:
-    """Read one collector snapshot and append its reading and resets atomically."""
+    """Read one collector snapshot and append its reading and resets atomically.
+
+    With ``account_id`` of ``None`` the account is chosen by the reading's
+    sign-in fingerprint, and exactly one bound account must accept it.
+    """
     snapshot = parse_reported_allowance(raw)
     if snapshot.observed_at > now:
         raise AllowanceSnapshotError("allowance observation is in the future")
-    ident = _reading_id(account_id, snapshot)
     if not path.exists():
         raise EntitlementStoreError("create and bind a local entitlement account before import")
     try:
         with closing(open_entitlement_store(path)) as connection, connection:
             connection.execute("BEGIN IMMEDIATE")
-            settings = _settings(_bound_accounts(connection), account_id, snapshot)
+            account_id, settings = _resolve(_bound_accounts(connection), account_id, snapshot)
+            ident = _reading_id(account_id, snapshot)
             prior = _matching_readings(_readings(connection, account_id), settings)
             projection = fold_allowance_history(prior, as_of=now, account=settings)
             for reading in prior:
@@ -183,6 +223,7 @@ def import_allowance(
                     if reading.snapshot != snapshot:
                         raise EntitlementStoreError("conflicting allowance observation identity")
                     return {
+                        "account_id": account_id,
                         "reading_id": ident,
                         "inserted": False,
                         "resets": projection.resets_by_reading.get(ident, {}),
@@ -211,17 +252,36 @@ def import_allowance(
         UnicodeDecodeError,
     ) as exc:
         raise EntitlementStoreError("cannot record allowance evidence") from exc
-    return {"reading_id": ident, "inserted": True, "resets": resets}
+    return {"account_id": account_id, "reading_id": ident, "inserted": True, "resets": resets}
 
 
 def _matching_readings(
     readings: Sequence[AllowanceReading], settings: AllowanceAccount
 ) -> tuple[AllowanceReading, ...]:
-    return tuple(
-        reading
-        for reading in readings
-        if (reading.snapshot.vendor, reading.snapshot.account) == (settings.vendor, settings.label)
-    )
+    return tuple(reading for reading in readings if settings.owns(reading.snapshot))
+
+
+def _verified(settings: AllowanceAccount, reading: AllowanceReading) -> bool:
+    """Whether a reading proves its seat was signed in to this account."""
+    fingerprint = reading.snapshot.account_fingerprint
+    return fingerprint is not None and fingerprint in settings.fingerprints
+
+
+def _sign_ins(
+    settings: AllowanceAccount, readings: Sequence[AllowanceReading]
+) -> list[dict[str, str]]:
+    """Return the latest verified sign-in per host and seat, without the fingerprint."""
+    latest: dict[tuple[str, str], datetime] = {}
+    for reading in readings:
+        if _verified(settings, reading):
+            place = (reading.snapshot.host, reading.snapshot.seat)
+            latest[place] = max(
+                latest.get(place, reading.snapshot.observed_at), reading.snapshot.observed_at
+            )
+    return [
+        {"host": host, "seat": seat, "seen_at": seen.isoformat()}
+        for (host, seat), seen in sorted(latest.items())
+    ]
 
 
 def _read_report(connection: sqlite3.Connection, as_of: datetime) -> dict[str, Any]:
@@ -245,10 +305,13 @@ def _read_report(connection: sqlite3.Connection, as_of: datetime) -> dict[str, A
                     projection.resets_by_reading.get(reading.reading_id, {}),
                     projection.prior_reset_times.get(reading.reading_id, {}),
                     projection.early_reset_windows.get(reading.reading_id, {}),
+                    counted=settings.owns(reading.snapshot),
                 )
                 for reading in readings
             ],
         }
+        if settings.fingerprints:
+            result[account_id]["sign_ins"] = _sign_ins(settings, readings)
     return {"schema": "synapse.allowance-ledger.v1", "as_of": as_of.isoformat(), "accounts": result}
 
 
@@ -275,10 +338,13 @@ def _history_entry(
     effective_resets: Mapping[str, str],
     prior_resets: Mapping[str, datetime | None],
     early_windows: Mapping[str, ReportedAllowanceWindow],
+    *,
+    counted: bool,
 ) -> dict[str, object]:
     snapshot = reading.snapshot
     entry: dict[str, object] = {
         "reading_id": reading.reading_id,
+        "counted": counted,
         "recorded_at": reading.recorded_at.isoformat(),
         "observed_at": snapshot.observed_at.isoformat(),
         "vendor": snapshot.vendor,

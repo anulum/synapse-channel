@@ -25,6 +25,12 @@ _CAPTURE_ARGS = ["--observed-at", _OBSERVED, "--cli-version", "1.2.3"]
 _BASE_ARGS = ["--account", "primary", "--seat", "REPO/worker", "--host", "workstation"]
 
 
+@pytest.fixture(autouse=True)
+def _no_fingerprint_key(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Run every reader without an owner fingerprint key, as on a fresh machine."""
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "no-config"))
+
+
 def _captured(
     reader: str, data: bytes, path: Path, capsys: pytest.CaptureFixture[str]
 ) -> dict[str, Any]:
@@ -53,7 +59,7 @@ def test_statusline_retains_capture_provenance_and_only_documented_fields(
     }
     snap = _captured("claude-statusline", json.dumps(data).encode(), tmp_path / "capture", capsys)
     assert snap == {
-        "schema": "synapse.allowance-snapshot.v1",
+        "schema": "synapse.allowance-snapshot.v2",
         "vendor": "anthropic",
         "account": "primary",
         "seat": "REPO/worker",
@@ -83,6 +89,8 @@ def test_statusline_retains_capture_provenance_and_only_documented_fields(
                 "reserved_percent": None,
             },
         ],
+        "account_fingerprint": None,
+        "fingerprint_reason": "no_fingerprint_key",
     }
 
 

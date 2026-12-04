@@ -16,10 +16,12 @@ from datetime import UTC, datetime
 from decimal import Context, Decimal, localcontext
 from typing import Literal
 
+from synapse_channel.core.allowance_fingerprint import FINGERPRINT_REASONS, parse_fingerprint
 from synapse_channel.core.errors import SynapseError
 
 Reader = Literal["codex", "claude-statusline", "claude-stream", "agy", "grok"]
-ALLOWANCE_SCHEMA = "synapse.allowance-snapshot.v1"
+ALLOWANCE_SCHEMA = "synapse.allowance-snapshot.v2"
+ALLOWANCE_SCHEMA_V1 = "synapse.allowance-snapshot.v1"
 ALLOWANCE_SNAPSHOT_MAX_BYTES = 65_536
 READERS: tuple[Reader, ...] = ("codex", "claude-statusline", "claude-stream", "agy", "grok")
 VENDORS: dict[Reader, str] = {
@@ -111,6 +113,8 @@ _FIELDS = frozenset(
         "windows",
     }
 )
+_FIELDS_V2 = _FIELDS | {"account_fingerprint", "fingerprint_reason"}
+_SCHEMA_FIELDS = {ALLOWANCE_SCHEMA_V1: _FIELDS, ALLOWANCE_SCHEMA: _FIELDS_V2}
 _WINDOW_FIELDS = frozenset(
     {
         "bucket",
@@ -167,6 +171,8 @@ class ReportedAllowance:
     cli_version: str | None
     reason: str | None
     windows: tuple[ReportedAllowanceWindow, ...]
+    account_fingerprint: str | None = None
+    fingerprint_reason: str | None = "schema_v1"
 
 
 def _unique_object(items: list[tuple[str, object]]) -> dict[str, object]:
@@ -276,6 +282,21 @@ def _snapshot_windows(
     return reason, windows
 
 
+def _snapshot_fingerprint(payload: dict[str, object]) -> tuple[str | None, str | None]:
+    """Return the sign-in fingerprint, or the stable reason a reading has none."""
+    if payload["schema"] == ALLOWANCE_SCHEMA_V1:
+        return None, "schema_v1"
+    raw, reason = payload["account_fingerprint"], payload["fingerprint_reason"]
+    fingerprint = parse_fingerprint(raw)
+    if raw is not None and fingerprint is None:
+        raise AllowanceSnapshotError("invalid account fingerprint")
+    if (fingerprint is None) == (reason is None):
+        raise AllowanceSnapshotError("a reading needs a fingerprint or a reason for its absence")
+    if reason is not None and reason not in FINGERPRINT_REASONS:
+        raise AllowanceSnapshotError("invalid account fingerprint reason")
+    return fingerprint, None if reason is None else str(reason)
+
+
 def parse_reported_allowance(raw: bytes) -> ReportedAllowance:
     """Validate one captured snapshot and keep all amounts in percent units."""
     if len(raw) > ALLOWANCE_SNAPSHOT_MAX_BYTES:
@@ -286,11 +307,9 @@ def parse_reported_allowance(raw: bytes) -> ReportedAllowance:
         )
     except (ValueError, ArithmeticError, RecursionError) as exc:
         raise AllowanceSnapshotError("invalid allowance snapshot JSON") from exc
-    if (
-        not isinstance(payload, dict)
-        or set(payload) != _FIELDS
-        or payload["schema"] != ALLOWANCE_SCHEMA
-    ):
+    schema = payload.get("schema") if isinstance(payload, dict) else None
+    expected = _SCHEMA_FIELDS.get(schema) if isinstance(schema, str) else None
+    if not isinstance(payload, dict) or expected is None or set(payload) != expected:
         raise AllowanceSnapshotError("unknown allowance snapshot schema or fields")
     vendor, source, account, seat, host, observed = _snapshot_identity(payload)
     version = payload["cli_version"]
@@ -299,6 +318,17 @@ def parse_reported_allowance(raw: bytes) -> ReportedAllowance:
     ):
         raise AllowanceSnapshotError("invalid allowance CLI version")
     reason, windows = _snapshot_windows(payload, vendor)
+    fingerprint, fingerprint_reason = _snapshot_fingerprint(payload)
     return ReportedAllowance(
-        vendor, account, seat, host, observed, source, version, reason, windows
+        vendor,
+        account,
+        seat,
+        host,
+        observed,
+        source,
+        version,
+        reason,
+        windows,
+        fingerprint,
+        fingerprint_reason,
     )
