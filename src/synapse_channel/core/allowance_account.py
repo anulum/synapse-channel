@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Final
 
@@ -29,6 +29,9 @@ _OPTIONAL = frozenset(
 )
 _CURRENCY = re.compile(r"[A-Z]{3}")
 _CYCLES = frozenset({"weekly", "monthly", "quarterly", "annual"})
+_WEEK = timedelta(days=7)
+ALLOWANCE_CLOCK_JITTER: Final = timedelta(seconds=120)
+"""Clock skew allowed around a previously observed reset or a weekly anchor."""
 
 
 @dataclass(frozen=True)
@@ -40,8 +43,19 @@ class WeeklyAnchor:
     minute: int
 
     def matches(self, when: datetime) -> bool:
-        """Check whether the UTC reset falls on the recorded schedule."""
-        return (when.weekday(), when.hour, when.minute) == (self.weekday, self.hour, self.minute)
+        """Check whether the reset falls within tolerance of a scheduled UTC occurrence."""
+        utc = when.astimezone(UTC)
+        offset = (
+            timedelta(
+                days=utc.weekday() - self.weekday,
+                hours=utc.hour - self.hour,
+                minutes=utc.minute - self.minute,
+                seconds=utc.second,
+                microseconds=utc.microsecond,
+            )
+            % _WEEK
+        )
+        return min(offset, _WEEK - offset) <= ALLOWANCE_CLOCK_JITTER
 
 
 @dataclass(frozen=True)

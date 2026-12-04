@@ -69,7 +69,7 @@ Then create its pool, surfaces and window before adding observations:
 
 | `kind` | Required fields beyond the common fields | Optional fields |
 | --- | --- | --- |
-| `account` | `account_id`, `label`, `status` | `credential_ref`, `expires_at` |
+| `account` | `account_id`, `label`, `status` | `credential_ref`, `expires_at`, `allowance` |
 | `pool` | `pool_id`, `account_id`, `unit` | — |
 | `surface` | `surface_id`, `account_id`, `pool_id`, `product`, `channel` | — |
 | `window` | `window_id`, `pool_id`, `starts_at`, `ends_at`, `grant`, `unit`, `price_revision` | `renewal_at` |
@@ -144,9 +144,14 @@ in one transaction. An exact replay is idempotent. A future observation or
 conflicting replay is refused. Unknown, dormant and late observations stay
 in history without increasing headroom.
 
-The lowest allowance headroom persists until a journalled reset. A newer
-active observation can show a drop in usage, a new window after the previous
-reset, or a reset moving outside its expected anchor. Imported percentages
+The lowest allowance headroom persists until an effective journalled reset.
+A newer active observation can show a drop in usage or a new window after
+the previous reset. A material clock shift can also indicate a reset for a
+weekly bucket with an explicit schedule. The clock checks allow 120 seconds
+of skew around the last reset time and the scheduled time. The report lists
+effective resets under `resets`. If a historical row fails the current
+checks, the original reason remains available under `recorded_resets` for
+audit. Imported percentages
 act only as constraints on routing. They carry no spending authority. The
 export creates a new owner-only file beside the chosen register, with the
 account's observed hosts, seats, bucket/model mappings and reset history.

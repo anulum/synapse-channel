@@ -1980,10 +1980,10 @@ an installed protected runtime or revocation fencing.
 | Package version | 0.99.71 |
 | Public API exports | 70 |
 | Package modules | 1200 |
-| Classes | 1750 |
+| Classes | 1751 |
 | Wire message types | 137 |
 | CLI subcommands | 361 |
-| Test functions | 16799 |
+| Test functions | 16806 |
 | Benchmark harnesses | 17 |
 | Documentation pages | 104 |
 | GitHub Actions workflows | 29 |

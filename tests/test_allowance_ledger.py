@@ -30,6 +30,14 @@ from synapse_channel.core.entitlement_store import EntitlementStoreError, append
 _AT = datetime(2026, 1, 1, tzinfo=UTC)
 _NOW = _AT + timedelta(days=2)
 _RESET = _AT + timedelta(days=5)
+_SHORT_RESET = _AT + timedelta(hours=5)
+_WEEKLY_NOON = _RESET + timedelta(hours=12)
+_NOON_ANCHOR = {"weekday": 1, "hour": 12, "minute": 0}
+_SOURCE = {
+    "anthropic": "claude status line",
+    "openai": "codex app-server account/rateLimits/read",
+    "google": "agy usage --json",
+}
 
 
 def _account(account: str = "primary", **metadata: object) -> dict[str, object]:
@@ -56,6 +64,9 @@ def _reading(
     reset: datetime | None = _RESET,
     started: bool | None = None,
     reserved: float | None = None,
+    vendor: str = "anthropic",
+    bucket: str = "seven_day",
+    duration: int = 10080,
 ) -> bytes:
     """Serialize the actual R-2 wire format with deterministic provenance."""
     windows = (
@@ -63,11 +74,11 @@ def _reading(
         if used is None
         else [
             {
-                "bucket": "seven_day",
+                "bucket": bucket,
                 "used_percent": used,
                 "reserved_percent": reserved,
                 "plan": None,
-                "window_minutes": 10080,
+                "window_minutes": duration,
                 "resets_at": reset.isoformat() if reset else None,
                 "window_started": started,
             }
@@ -76,11 +87,11 @@ def _reading(
     return json.dumps(
         {
             "schema": "synapse.allowance-snapshot.v1",
-            "vendor": "anthropic",
+            "vendor": vendor,
             "account": account,
             "seat": seat,
             "host": "workstation",
-            "source_command": "claude status line",
+            "source_command": _SOURCE[vendor],
             "observed_at": (_AT + timedelta(hours=offset)).isoformat(),
             "cli_version": "1.2.3",
             "status": "known" if windows else "unknown",
@@ -272,3 +283,165 @@ def test_first_failed_import_does_not_create_partial_tables(ledger: Path) -> Non
             == []
         )
     assert not _view(ledger)["history"]
+
+
+@pytest.mark.parametrize(
+    (
+        "vendor",
+        "bucket",
+        "duration",
+        "anchor",
+        "before",
+        "shift",
+        "second_hour",
+        "first_used",
+        "first_reserved",
+        "second_used",
+        "expected",
+    ),
+    [
+        ("openai", "codex:primary", 300, None, _SHORT_RESET, 1, 2, 50, 40, 50, 10),
+        ("google", "gemini-pro:5h", 300, None, _SHORT_RESET, -1, 2, 20, None, 95, 5),
+        ("anthropic", "five_hour", 300, _NOON_ANCHOR, _SHORT_RESET, 1, 2, 80, 20, 80, 0),
+        ("anthropic", "seven_day", 10080, _NOON_ANCHOR, _WEEKLY_NOON, -1, 2, 50, None, 55, 45),
+        ("google", "gemini-pro:5h", 300, None, _SHORT_RESET, 7200, 2, 50, 40, 50, 10),
+        ("openai", "codex:primary", 300, None, _SHORT_RESET, 120, 5, 50, 40, 50, 10),
+    ],
+)
+def test_clock_drift_is_not_a_reset(
+    tmp_path: Path,
+    vendor: str,
+    bucket: str,
+    duration: int,
+    anchor: dict[str, int] | None,
+    before: datetime,
+    shift: int,
+    second_hour: int,
+    first_used: int,
+    first_reserved: int | None,
+    second_used: int,
+    expected: int,
+) -> None:
+    """Hold the current ceiling across clock jitter and unanchored early shifts."""
+    path = tmp_path / "private" / "entitlements.db"
+    assert append_event(path, _account(vendor=vendor, weekly_anchor_utc=anchor))
+    first = _reading(
+        1,
+        first_used,
+        reset=before,
+        reserved=first_reserved,
+        vendor=vendor,
+        bucket=bucket,
+        duration=duration,
+    )
+    second = _reading(
+        second_hour,
+        second_used,
+        reset=before + timedelta(seconds=shift),
+        vendor=vendor,
+        bucket=bucket,
+        duration=duration,
+    )
+    assert import_allowance(path, "primary", first, now=_NOW)["resets"] == {}
+    assert import_allowance(path, "primary", second, now=_NOW)["resets"] == {}
+    assert Decimal(_view(path)["buckets"][bucket]["headroom_percent"]) == expected
+    limits = routing_allowances(path, frozenset({"primary"}), as_of=_NOW)
+    assert limits["primary"].remaining("candidate") == Decimal(expected)
+    with sqlite3.connect(path) as connection:
+        assert connection.execute("SELECT COUNT(*) FROM allowance_resets").fetchone() == (0,)
+
+
+def test_weekly_anchor_allows_clock_skew_when_prior_reset_is_farther_away(ledger: Path) -> None:
+    """Protect the configured anchor independently of the last clock reading."""
+    next_week = _RESET + timedelta(days=7)
+    import_allowance(ledger, "primary", _reading(1, 50, reset=_RESET, reserved=40), now=_NOW)
+    imported = import_allowance(
+        ledger, "primary", _reading(2, 50, reset=next_week - timedelta(seconds=120)), now=_NOW
+    )
+    assert imported["resets"] == {}
+    assert _view(ledger)["buckets"]["seven_day"]["headroom_percent"] == "10"
+
+
+def test_same_instant_preserves_the_binding_observation(ledger: Path) -> None:
+    """Keep the stricter seat and reset basis visible while preserving both reads."""
+    original = _reading(1, 60, reserved=30)
+    weaker = _reading(1, 20, seat="P/other", reset=None)
+    import_allowance(ledger, "primary", original, now=_NOW)
+    import_allowance(ledger, "primary", weaker, now=_NOW)
+    report = _view(ledger)
+    binding = report["buckets"]["seven_day"]
+    assert binding["headroom_percent"] == "10"
+    assert binding["used_percent"] == "60"
+    assert binding["resets_at"] == _RESET.isoformat()
+    assert binding["seat"] == "P/first"
+    assert [entry["seat"] for entry in report["history"]] == ["P/first", "P/other"]
+
+
+def test_legacy_jitter_reset_is_retained_for_audit_but_ignored(ledger: Path) -> None:
+    """Revalidate saved resets before raising a cap or exposing an effective reset."""
+    import_allowance(ledger, "primary", _reading(1, 50, reserved=40), now=_NOW)
+    jitter = _reading(2, 50, reset=_RESET - timedelta(seconds=1))
+    receipt = import_allowance(ledger, "primary", jitter, now=_NOW)
+    legacy = "reset_moved_outside_anchor"
+    row = (receipt["reading_id"], "seven_day", legacy)
+    with sqlite3.connect(ledger) as connection:
+        connection.execute("INSERT OR REPLACE INTO allowance_resets VALUES (?, ?, ?)", row)
+    report = _view(ledger)
+    assert report["buckets"]["seven_day"]["headroom_percent"] == "10"
+    assert report["history"][1]["resets"] == {}
+    assert report["history"][1]["recorded_resets"] == {"seven_day": legacy}
+    assert import_allowance(ledger, "primary", jitter, now=_NOW)["resets"] == {}
+    with sqlite3.connect(ledger) as connection:
+        assert connection.execute(
+            "SELECT reading_id, bucket, reason FROM allowance_resets"
+        ).fetchall() == [row]
+
+
+def test_two_readings_at_opposite_edges_of_one_weekly_anchor_hold_the_cap(ledger: Path) -> None:
+    """Treat both tolerated clocks as one occurrence when the earlier edge has passed."""
+    after_reset = _RESET + timedelta(hours=1)
+    first = _reading(118, 50, reset=_RESET - timedelta(seconds=120), reserved=40)
+    second = _reading(120, 50, reset=_RESET + timedelta(seconds=120))
+    assert import_allowance(ledger, "primary", first, now=after_reset)["resets"] == {}
+    assert import_allowance(ledger, "primary", second, now=after_reset)["resets"] == {}
+    report = allowance_report(ledger, as_of=after_reset)["accounts"]["primary"]
+    assert Decimal(report["buckets"]["seven_day"]["headroom_percent"]) == 10
+
+
+def test_unanchored_five_hour_renews_after_its_previous_reset(tmp_path: Path) -> None:
+    """Permit a distinct rollover for a bucket without a weekly schedule."""
+    path = tmp_path / "private" / "entitlements.db"
+    assert append_event(path, _account(vendor="openai"))
+    first = _reading(
+        1,
+        50,
+        reset=_SHORT_RESET,
+        reserved=40,
+        vendor="openai",
+        bucket="codex:primary",
+        duration=300,
+    )
+    second = _reading(
+        5,
+        50,
+        reset=_SHORT_RESET + timedelta(hours=5),
+        vendor="openai",
+        bucket="codex:primary",
+        duration=300,
+    )
+    import_allowance(path, "primary", first, now=_NOW)
+    assert import_allowance(path, "primary", second, now=_NOW)["resets"] == {
+        "codex:primary": "window_renewed"
+    }
+    assert _view(path)["buckets"]["codex:primary"]["headroom_percent"] == "50"
+
+
+@pytest.mark.parametrize(("first_reset", "second_reset"), [(_RESET, None), (None, _RESET)])
+def test_missing_reset_timestamp_does_not_relax_the_cap(
+    ledger: Path, first_reset: datetime | None, second_reset: datetime | None
+) -> None:
+    """Hold the earlier cap unless both observed clocks can establish a change."""
+    import_allowance(ledger, "primary", _reading(1, 50, reset=first_reset, reserved=40), now=_NOW)
+    result = import_allowance(ledger, "primary", _reading(2, 50, reset=second_reset), now=_NOW)
+    assert result["resets"] == {}
+    assert _view(ledger)["buckets"]["seven_day"]["headroom_percent"] == "10"

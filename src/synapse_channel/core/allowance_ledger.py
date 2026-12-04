@@ -159,16 +159,18 @@ def import_allowance(
         with closing(open_entitlement_store(path)) as connection, connection:
             connection.execute("BEGIN IMMEDIATE")
             settings = _settings(_bound_accounts(connection), account_id, snapshot)
-            prior = _readings(connection, account_id)
+            prior = _matching_readings(_readings(connection, account_id), settings)
+            projection = fold_allowance_history(prior, as_of=now, account=settings)
             for reading in prior:
                 if reading.reading_id == ident:
                     if reading.snapshot != snapshot:
                         raise EntitlementStoreError("conflicting allowance observation identity")
-                    return {"reading_id": ident, "inserted": False, "resets": reading.resets}
-            relevant = _matching_readings(prior, settings)
-            resets = detect_allowance_resets(
-                snapshot, fold_allowance_history(relevant, as_of=now), settings
-            )
+                    return {
+                        "reading_id": ident,
+                        "inserted": False,
+                        "resets": projection.resets_by_reading.get(ident, {}),
+                    }
+            resets = detect_allowance_resets(snapshot, projection.buckets, settings)
             connection.execute(_READINGS)
             connection.execute(_RESETS)
             connection.execute(
@@ -211,15 +213,19 @@ def _read_report(connection: sqlite3.Connection, as_of: datetime) -> dict[str, A
     for account_id, account in current.items():
         settings = parse_allowance_account(account["allowance"])
         readings = _readings(connection, account_id)
+        projection = fold_allowance_history(
+            _matching_readings(readings, settings), as_of=as_of, account=settings
+        )
         result[account_id] = {
             **settings.metadata(),
             "account_usable": _account_usable(account, as_of),
             "hosts": sorted({reading.snapshot.host for reading in readings}),
             "seats": sorted({reading.snapshot.seat for reading in readings}),
-            "buckets": _buckets(
-                fold_allowance_history(_matching_readings(readings, settings), as_of=as_of)
-            ),
-            "history": [_history_entry(reading) for reading in readings],
+            "buckets": _buckets(projection.buckets),
+            "history": [
+                _history_entry(reading, projection.resets_by_reading.get(reading.reading_id, {}))
+                for reading in readings
+            ],
         }
     return {"schema": "synapse.allowance-ledger.v1", "as_of": as_of.isoformat(), "accounts": result}
 
@@ -242,9 +248,11 @@ def _time_text(value: datetime | None) -> str | None:
     return None if value is None else value.isoformat()
 
 
-def _history_entry(reading: AllowanceReading) -> dict[str, object]:
+def _history_entry(
+    reading: AllowanceReading, effective_resets: Mapping[str, str]
+) -> dict[str, object]:
     snapshot = reading.snapshot
-    return {
+    entry: dict[str, object] = {
         "reading_id": reading.reading_id,
         "recorded_at": reading.recorded_at.isoformat(),
         "observed_at": snapshot.observed_at.isoformat(),
@@ -255,7 +263,7 @@ def _history_entry(reading: AllowanceReading) -> dict[str, object]:
         "source_command": snapshot.source_command,
         "cli_version": snapshot.cli_version,
         "reason": snapshot.reason,
-        "resets": reading.resets,
+        "resets": effective_resets,
         "windows": [
             {
                 "bucket": window.bucket,
@@ -272,6 +280,9 @@ def _history_entry(reading: AllowanceReading) -> dict[str, object]:
             for window in snapshot.windows
         ],
     }
+    if reading.resets != effective_resets:
+        entry["recorded_resets"] = reading.resets
+    return entry
 
 
 def allowance_report(path: Path, *, as_of: datetime) -> dict[str, Any]:
@@ -335,11 +346,13 @@ def _routing_account(
     as_of: datetime,
 ) -> RoutingAllowance:
     settings = parse_allowance_account(account["allowance"])
-    buckets = fold_allowance_history(
-        _matching_readings(_readings(connection, account_id), settings), as_of=as_of
+    projection = fold_allowance_history(
+        _matching_readings(_readings(connection, account_id), settings),
+        as_of=as_of,
+        account=settings,
     )
     return RoutingAllowance(
-        settings.vendor, _account_usable(account, as_of), tuple(buckets.values())
+        settings.vendor, _account_usable(account, as_of), tuple(projection.buckets.values())
     )
 
 

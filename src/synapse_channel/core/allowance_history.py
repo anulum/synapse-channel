@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
 
-from synapse_channel.core.allowance_account import AllowanceAccount
+from synapse_channel.core.allowance_account import ALLOWANCE_CLOCK_JITTER, AllowanceAccount
 from synapse_channel.core.allowance_snapshot import ReportedAllowance, ReportedAllowanceWindow
 
 
@@ -57,12 +57,22 @@ def _reset_reason(
     if reading.used_percent < prior.observation.used_percent:
         return "used_percent_dropped"
     before, after = prior.observation.resets_at, reading.resets_at
-    if before is None or after is None or before == after:
+    if before is None or after is None:
+        return None
+    delta = abs(after - before)
+    if delta <= ALLOWANCE_CLOCK_JITTER:
+        return None
+    anchor = account.weekly_anchor if reading.window_minutes == 10080 else None
+    if (
+        anchor is not None
+        and delta <= 2 * ALLOWANCE_CLOCK_JITTER
+        and anchor.matches(before)
+        and anchor.matches(after)
+    ):
         return None
     if before <= at:
         return "window_renewed"
-    anchor = account.weekly_anchor
-    if reading.window_minutes != 10080 or anchor is None or not anchor.matches(after):
+    if anchor is not None and not anchor.matches(after):
         return "reset_moved_outside_anchor"
     return None
 
@@ -84,11 +94,20 @@ def detect_allowance_resets(
     return resets
 
 
+@dataclass(frozen=True)
+class AllowanceProjection:
+    """Advisory limits and journalled resets supported by the observed evidence."""
+
+    buckets: dict[str, AllowanceHeadroom]
+    resets_by_reading: dict[str, dict[str, str]]
+
+
 def fold_allowance_history(
-    readings: Sequence[AllowanceReading], *, as_of: datetime
-) -> dict[str, AllowanceHeadroom]:
-    """Project history without relaxing a bucket unless its reset was recorded."""
+    readings: Sequence[AllowanceReading], *, as_of: datetime, account: AllowanceAccount
+) -> AllowanceProjection:
+    """Fold recorded reads, applying only resets that still have a valid basis."""
     result: dict[str, AllowanceHeadroom] = {}
+    accepted: dict[str, dict[str, str]] = {}
     for reading in readings:
         snapshot = reading.snapshot
         at = snapshot.observed_at
@@ -100,9 +119,19 @@ def fold_allowance_history(
             if not _usable(window, at, prior):
                 continue
             cap = window.remaining_percent
-            if prior is not None and (bucket not in reading.resets or at <= prior.observed_at):
-                cap = min(prior.remaining_percent, cap)
+            if prior is not None:
+                if at == prior.observed_at and cap >= prior.remaining_percent:
+                    continue
+                reason = reading.resets.get(bucket)
+                if (
+                    reason
+                    and at > prior.observed_at
+                    and reason == _reset_reason(window, prior, at, account)
+                ):
+                    accepted.setdefault(reading.reading_id, {})[bucket] = reason
+                else:
+                    cap = min(prior.remaining_percent, cap)
             result[bucket] = AllowanceHeadroom(
                 snapshot.seat, at, window, cap, reading.bucket_models.get(bucket, ())
             )
-    return result
+    return AllowanceProjection(result, accepted)
