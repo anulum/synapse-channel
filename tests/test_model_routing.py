@@ -401,3 +401,28 @@ def test_public_recommend_refuses_unknown_author_and_risk(
     """Apply request validation to package callers as well as the CLI parser."""
     with pytest.raises(RoutingError, match="author vendor|risk"):
         recommend(_CLASS, author, {}, ModelCatalogue(()), {}, _NOW, risk=risk)
+
+
+def test_pinned_vendor_class_rejects_an_equally_eligible_other_vendor() -> None:
+    """Read a valid pinned rule and retain it through account and model selection."""
+    policy = read_task_classes(
+        {
+            "schema": "synapse.task-classes.v1",
+            "classes": [class_payload(vendor_rule="pinned:anthropic")],
+            "seat_refs": ["review"],
+            "runners": [],
+            "accounts": {"anthropic-account": "subscription", "openai-account": "subscription"},
+        }
+    )
+    rows = (quote("pinned", provider="anthropic", input_price=9), quote("cheaper"))
+    accounts = {
+        "anthropic-account": account(bucket("50"), vendor="anthropic"),
+        "openai-account": account(bucket("50")),
+    }
+    result = recommend(
+        policy.classes["review"], None, accounts, ModelCatalogue(rows), bars_for(*rows), _NOW
+    )
+    assert result.chosen is not None and result.chosen.provider == "anthropic"
+    assert [(row.provider, row.reasons) for row in result.rejected] == [
+        ("openai", ("vendor_rule",)),
+    ]

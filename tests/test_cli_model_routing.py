@@ -15,9 +15,10 @@ import importlib
 import inspect
 import json
 import pkgutil
-from dataclasses import dataclass
+from dataclasses import dataclass, fields, is_dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 
@@ -323,20 +324,67 @@ def test_unregistered_class_is_refused_before_evidence(
     assert "requested task class is unregistered" in capsys.readouterr().err
 
 
+def _assert_advisory_class(cls: type, forbidden: frozenset[str]) -> None:
+    declared_fields = set(getattr(cls, "__annotations__", {}))
+    if is_dataclass(cls):
+        declared_fields.update(field.name for field in fields(cls))
+    assert not (declared_fields & forbidden), cls.__qualname__
+    for name, member in vars(cls).items():
+        if name.startswith("_") and name not in {"__init__", "__new__"}:
+            continue
+        assert name not in forbidden, cls.__qualname__
+        methods: tuple[object, ...]
+        if isinstance(member, property):
+            methods = (member.fget, member.fset, member.fdel)
+        elif isinstance(member, (classmethod, staticmethod)):
+            methods = (member.__func__,)
+        else:
+            methods = (member,)
+        for method in methods:
+            if inspect.isfunction(method):
+                assert not (inspect.signature(method).parameters.keys() & forbidden), (
+                    method.__qualname__
+                )
+
+
+def _assert_advisory_module(module: ModuleType, forbidden: frozenset[str]) -> None:
+    for name, member in inspect.getmembers(module):
+        if name.startswith("_") or getattr(member, "__module__", None) != module.__name__:
+            continue
+        if inspect.isfunction(member):
+            assert not (inspect.signature(member).parameters.keys() & forbidden), name
+        elif inspect.isclass(member):
+            _assert_advisory_class(member, forbidden)
+
+
 def test_models_surface_has_no_running_work_identifiers() -> None:
-    """Keep all public routing callables and the entire models command tree advisory."""
-    forbidden = {"task", "task_id", "run", "run_id", "running_task", "session_id"}
-    modules = ["synapse_channel.cli_models", "synapse_channel.cli_model_routing"]
+    """Keep recommendations advisory across public functions, classes and CLI flags."""
+    forbidden = frozenset(
+        {
+            "task",
+            "task_id",
+            "run",
+            "run_id",
+            "running_task",
+            "running_task_id",
+            "session",
+            "session_id",
+            "conversation",
+            "conversation_id",
+        }
+    )
+    modules = [
+        "synapse_channel.cli_models",
+        "synapse_channel.cli_model_routing",
+        "synapse_channel.cli_model_budget",
+    ]
     modules.extend(
         f"synapse_channel.participants.{entry.name}"
         for entry in pkgutil.iter_modules(synapse_channel.participants.__path__)
         if entry.name.startswith("routing")
     )
     for module_name in modules:
-        module = importlib.import_module(module_name)
-        for name, func in inspect.getmembers(module, inspect.isfunction):
-            if not name.startswith("_") and func.__module__ == module.__name__:
-                assert not (inspect.signature(func).parameters.keys() & forbidden)
+        _assert_advisory_module(importlib.import_module(module_name), forbidden)
     parser = argparse.ArgumentParser()
     add_parsers(parser.add_subparsers())
     pending = [parser]
