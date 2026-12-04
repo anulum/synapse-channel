@@ -2630,7 +2630,6 @@ one, the advice names Bob's claim as the lighter one:
 $ synapse causality contention ./synapse.db
 # Contention: 1 overlapping live claim pair(s)
 
-
 ## lint-sweep (bob) should yield to parser-rework (alice)
 - reason: parser-rework blocks 3 downstream task(s) versus 1; the lighter claim yields
 - keeps: parser-rework (alice, seq 7) blocks 3 downstream task(s): docs-refresh, error-recovery, grammar-tests
@@ -4635,6 +4634,44 @@ when the seat name differs from it. A matched quote expires 30 days after
 midnight UTC on its verification date. An expired or future-dated quote
 cannot select that candidate. The existing data-class, quota, currency
 and explicit metered-use requirements still apply.
+
+### Allowance snapshots
+
+``synapse models budget`` emits a read-only JSON snapshot for an existing
+vendor login. Use a local account label and identify the seat. The host
+defaults to the current machine and the seat to ``SYN_IDENTITY``.
+
+```console
+synapse models budget codex --account primary --seat PROJECT/worker
+synapse models budget agy --account primary --seat PROJECT/worker
+synapse models budget grok --account primary --seat PROJECT/worker
+```
+
+Codex reads rate limits through its stdio app-server. [Codex rate-limit protocol](https://learn.chatgpt.com/docs/app-server#6-rate-limits-chatgpt)
+Agy reports plan buckets through its usage command. Grok reports
+``unknown`` pending verification of its plan response with a running
+Grok leader. Reading an allowance leaves model turns and the spend
+ledger untouched.
+
+For Claude, use ``claude-statusline`` with a captured status-line JSON
+record or ``claude-stream`` with an existing stream of rate-limit events.
+Pass the original observation time and CLI version with captured input.
+Use ``--input -`` to receive the capture on stdin.
+[Claude status-line fields](https://code.claude.com/docs/en/statusline#available-data),
+[Claude stream events](https://code.claude.com/docs/en/agent-sdk/typescript#sdkratelimitevent)
+
+```console
+synapse models budget claude-statusline --account primary --seat PROJECT/worker \
+  --input quota.json --observed-at 2026-12-04T03:27:00Z --cli-version 2.1.336
+```
+
+A snapshot reports the source, CLI version, UTC time and known bucket
+values. Codex includes the reported plan type when recognised. Unknown
+plan, duration, reset, and reservation values remain null.
+The reader discards provider identity and payment fields. Account labels
+must use ordinary identifier characters and cannot contain an e-mail
+address. An explicit not-started Agy window is separate from an
+unavailable reset time.
 
 ## Reading an inbox on another machine
 
