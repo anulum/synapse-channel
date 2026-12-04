@@ -16,17 +16,23 @@ import unicodedata
 from dataclasses import dataclass
 from typing import Literal
 
+from synapse_channel.core.errors import SynapseError
+
 MAX_INPUT_BYTES = 1_048_576
 MAX_FINDINGS = 4096
 UnicodeForm = Literal["NFKC", "NFC", "none"]
 
 
-class GuardrailError(ValueError):
+class GuardrailError(SynapseError, ValueError):
     """A policy or local input is invalid."""
 
+    code = "guardrail_input"
 
-class CheckError(ValueError):
+
+class CheckError(SynapseError, ValueError):
     """An individual detector cannot produce a complete verdict."""
+
+    code = "guardrail_check"
 
 
 @dataclass(frozen=True, order=True)

@@ -16,6 +16,8 @@ from datetime import UTC, datetime
 from decimal import Context, Decimal, localcontext
 from typing import Literal
 
+from synapse_channel.core.errors import SynapseError
+
 Reader = Literal["codex", "claude-statusline", "claude-stream", "agy", "grok"]
 ALLOWANCE_SCHEMA = "synapse.allowance-snapshot.v1"
 ALLOWANCE_SNAPSHOT_MAX_BYTES = 65_536
@@ -122,8 +124,10 @@ _WINDOW_FIELDS = frozenset(
 )
 
 
-class AllowanceSnapshotError(ValueError):
+class AllowanceSnapshotError(SynapseError, ValueError):
     """Report a validation error without reproducing a private snapshot."""
+
+    code = "allowance_snapshot"
 
 
 def account_label(value: object) -> str | None:

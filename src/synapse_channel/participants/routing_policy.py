@@ -18,6 +18,7 @@ from types import MappingProxyType
 from typing import cast
 
 from synapse_channel.core.allowance_snapshot import VENDORS
+from synapse_channel.core.errors import SynapseError
 from synapse_channel.participants.model_catalogue import identifier
 
 MODEL_BARS_SCHEMA = "synapse.model-bars.v1"
@@ -40,8 +41,10 @@ _CLASS_FIELDS = frozenset(
 )
 
 
-class RoutingError(ValueError):
+class RoutingError(SynapseError, ValueError):
     """The recommendation inputs or request do not satisfy owner policy."""
+
+    code = "model_routing"
 
 
 class QualityBar(StrEnum):

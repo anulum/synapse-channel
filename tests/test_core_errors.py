@@ -50,6 +50,25 @@ _SRC = Path(__file__).resolve().parent.parent / "src" / "synapse_channel"
 # A row may be ADDED for a new error class; an existing row must never change.
 # ---------------------------------------------------------------------------
 FROZEN_ERROR_CODES: dict[str, tuple[str, str, type[BaseException]]] = {
+    "AllowanceAlertError": ("synapse_channel.core.allowance_alerts", "allowance_alert", ValueError),
+    "AllowanceSnapshotError": (
+        "synapse_channel.core.allowance_snapshot",
+        "allowance_snapshot",
+        ValueError,
+    ),
+    "AllowanceReadError": (
+        "synapse_channel.participants.allowance_read",
+        "allowance_read",
+        RuntimeError,
+    ),
+    "CatalogueError": (
+        "synapse_channel.participants.model_catalogue",
+        "model_catalogue",
+        ValueError,
+    ),
+    "RoutingError": ("synapse_channel.participants.routing_policy", "model_routing", ValueError),
+    "GuardrailError": ("synapse_channel.guardrail_text", "guardrail_input", ValueError),
+    "CheckError": ("synapse_channel.guardrail_text", "guardrail_check", ValueError),
     "AdapterCustodyError": (
         "synapse_channel.adapter_custody_files",
         "adapter_custody",

@@ -93,6 +93,7 @@ everything, since they need the whole command table.
 | `synapse accounting` | Record and report opt-in model cost/token usage from a hub SQLite event store. |
 | `synapse spend` | Operate a shared pool's owner-only spend ledger on the owner hub (`configure`, `status`, `audit`, `reconcile`, `verify`), or send one peer `request reserve\|settle\|query\|status\|verify` to an owner hub. |
 | `synapse entitlements` | Record private account/pool/window facts, inspect quota evidence, match digest-approved compute work through `compute-subjects` and `suggest-compute` in the owner-local ledger, and `advertise` one pool, redacted, to fleet planners; see [entitlements](entitlements.md). |
+| `synapse guardrail` | Check or sanitise text under a local policy, or explain the configured rules. See [local guardrails](guardrails.md). |
 | `synapse app-task` | Offer, accept, start, attach, verify and correct owner-local human app work with a private allowance snapshot; see [Human app tasks](app-tasks.md). |
 | `synapse fleet-scorecard` | Compose causality spans, opt-in accounting, live-claim contention, reliability findings, and optional benchmark history into an owner-only JSON bundle or a two-signal OTLP/HTTP collector push. |
 | `synapse approval` | Request, decide, and replay human-in-the-loop approval gates from a hub SQLite event store. |

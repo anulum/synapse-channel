@@ -19,6 +19,7 @@ from contextlib import asynccontextmanager, suppress
 from typing import Final, cast
 
 from synapse_channel import __version__
+from synapse_channel.core.errors import SynapseError
 from synapse_channel.participants.allowance import AllowanceWindow, Reader, cli_version
 from synapse_channel.participants.allowance_adapters import (
     allowance_windows,
@@ -30,8 +31,10 @@ ALLOWANCE_INPUT_LIMIT: Final = 1_048_576
 _LIVE_ARGUMENTS = {"agy": ("usage", "--json"), "grok": ("usage", "--json")}
 
 
-class AllowanceReadError(RuntimeError):
+class AllowanceReadError(SynapseError, RuntimeError):
     """A bounded failure code that can be reported without vendor diagnostics."""
+
+    code = "allowance_read"
 
 
 @asynccontextmanager

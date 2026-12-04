@@ -21,6 +21,7 @@ from typing import Any, Literal
 from synapse_channel.core.agent_liveness import waiter_owner
 from synapse_channel.core.allowance_snapshot import label
 from synapse_channel.core.entitlements import parse_time
+from synapse_channel.core.errors import SynapseError
 
 NoticeKind = Literal["allowance_reset", "allowance_lapse"]
 _WORK = frozenset({"implementation", "review", "research"})
@@ -30,8 +31,10 @@ _CONFIG_REQUIRED = frozenset({"sender", "recipients", "accounts"})
 _CONFIG_OPTIONAL = frozenset({"reset_lookback_minutes", "lapse_lead_minutes"})
 
 
-class AllowanceAlertError(ValueError):
+class AllowanceAlertError(SynapseError, ValueError):
     """Report invalid alert configuration or an unavailable delivery boundary."""
+
+    code = "allowance_alert"
 
 
 @dataclass(frozen=True)

@@ -19,6 +19,7 @@ from typing import cast
 from urllib.parse import urlsplit
 
 from synapse_channel.core.accounting import ModelPrice
+from synapse_channel.core.errors import SynapseError
 
 MODEL_CATALOGUE_SCHEMA = "synapse.model-catalog.v1"
 MAX_PRICE_AGE_DAYS = 30
@@ -28,8 +29,10 @@ _REQUIRED_ROW_FIELDS = frozenset(
 )
 
 
-class CatalogueError(ValueError):
+class CatalogueError(SynapseError, ValueError):
     """The supplied catalogue or capability document is unusable."""
+
+    code = "model_catalogue"
 
 
 @dataclass(frozen=True)

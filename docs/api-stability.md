@@ -64,6 +64,12 @@ The manifest pins counts, which catches an addition or removal; the freeze tests
 pin identities and values, which catches a rename that keeps a count constant.
 The two together close the gap either leaves open alone.
 
+Local allowance and model inputs use the stable codes `allowance_alert`,
+`allowance_snapshot`, `allowance_read`, `model_catalogue` and `model_routing`.
+Guardrail input validation uses `guardrail_input`, while an incomplete check
+uses `guardrail_check`. These exceptions also retain their original Python
+`ValueError` or `RuntimeError` base.
+
 The handler protocols in `core.handler_context` and individual handler modules
 are internal static contracts, defined only under `TYPE_CHECKING`. They are not
 runtime imports or additions to the package `__all__`. The concrete hub is
