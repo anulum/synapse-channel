@@ -13,6 +13,10 @@ on the command line. Details given once are kept on the session, so a later
 call adds to them; ``SYN_IDENTITY`` is used only until a seat is stored.
 Outside tmux, and without ``--session``, the command does nothing and exits
 0: a terminal that cannot be labelled is not an error.
+Inside tmux, the session is the one owning this process's own pane
+(``TMUX_PANE``). If that pane is unknown, for example under ``run-shell``, the
+command labels nothing and exits 1 instead of guessing a session; pass
+``--session``.
 """
 
 from __future__ import annotations
@@ -33,7 +37,13 @@ from synapse_channel.terminal_label import (
     load_profile,
     tab_label,
 )
-from synapse_channel.terminal_label_tmux import apply, own_session, restore, stored_details
+from synapse_channel.terminal_label_tmux import (
+    OwnSessionError,
+    apply,
+    own_session,
+    restore,
+    stored_details,
+)
 
 
 def _details(args: argparse.Namespace, session: str | None) -> TerminalDetails:
@@ -77,10 +87,17 @@ def _cmd_label(args: argparse.Namespace) -> int:
     """Dispatch ``synapse label``.
 
     Returns 0 when the label was set, shown or restored, or when there is
-    nothing to label; 1 when tmux refused or the named session is missing;
+    nothing to label; 1 when tmux refused, the named session is missing, or the
+    command runs inside tmux but cannot resolve its own pane's session;
     2 when the profile file cannot be used.
     """
-    session = args.session or own_session(args.tmux_bin, runner=subprocess.run, environ=os.environ)
+    try:
+        session = args.session or own_session(
+            args.tmux_bin, runner=subprocess.run, environ=os.environ
+        )
+    except OwnSessionError as exc:
+        print(f"synapse label: {exc}")
+        return 1
     try:
         details = _details(args, session)
     except ProfileError as exc:

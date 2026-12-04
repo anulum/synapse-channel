@@ -142,7 +142,7 @@ def test_label_and_verify_result_handle_only_expected_failures(
         """Raise the selected downstream exception."""
         raise error
 
-    environ = {"TMUX": "fixture"}
+    environ = {"TMUX": "fixture", "TMUX_PANE": "%1"}
     monkeypatch.setattr(cli_verify_result, "verify_file_change", fail)
     argv = [
         "verify-result",
@@ -154,7 +154,8 @@ def test_label_and_verify_result_handle_only_expected_failures(
         "--operation-id",
         "test",
     ]
-    assert terminal_label_tmux.own_session("tmux", runner=fail, environ=environ) is None
+    with pytest.raises(terminal_label_tmux.OwnSessionError):
+        terminal_label_tmux.own_session("tmux", runner=fail, environ=environ)
     assert terminal_label_tmux.stored_details("tmux", "fixture", runner=fail) == TerminalDetails()
     assert cli.main(argv) == 2
     assert "timed out" in capsys.readouterr().err

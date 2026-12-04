@@ -267,6 +267,11 @@ FROZEN_ERROR_CODES: dict[str, tuple[str, str, type[BaseException]]] = {
         "operation_spec",
         ValueError,
     ),
+    "OwnSessionError": (
+        "synapse_channel.terminal_label_tmux",
+        "terminal_label_own_session",
+        RuntimeError,
+    ),
     "ProfileError": (
         "synapse_channel.terminal_label",
         "terminal_label_profile",

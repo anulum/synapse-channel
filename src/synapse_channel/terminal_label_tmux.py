@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shlex
 import subprocess  # nosec B404 # fixed argument vectors only, never a shell
 from collections.abc import Mapping, Sequence
@@ -33,6 +34,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
+from synapse_channel.core.errors import SynapseError
 from synapse_channel.terminal_label import (
     MAX_STATUS_LINES,
     NOT_DECLARED,
@@ -169,21 +171,66 @@ class _Tmux:
         return int(value) if value.isdigit() else DEFAULT_WIDTH
 
 
+class OwnSessionError(SynapseError, RuntimeError):
+    """The process runs inside tmux, but the session owning its own pane cannot be resolved."""
+
+    code = "terminal_label_own_session"
+
+
+_PANE_ID = re.compile(r"%[0-9]+")
+"""The form tmux gives a pane identifier in ``TMUX_PANE``."""
+
+
 def own_session(tmux_bin: str, *, runner: CommandRunner, environ: Mapping[str, str]) -> str | None:
-    """Return the name of the tmux session this process runs in, or None outside tmux."""
+    """Return the name of the tmux session that owns this process's own pane.
+
+    The session is read only through the process's own pane, ``TMUX_PANE``. Asking
+    tmux for the session without a target would let tmux pick the most recently
+    used session, which labels somebody else's terminal when the command runs from
+    ``run-shell``, a hook or a detached job.
+
+    Parameters
+    ----------
+    tmux_bin : str
+        The tmux executable to ask.
+    runner : CommandRunner
+        Runs one tmux command and returns its completed process.
+    environ : Mapping[str, str]
+        The process environment; ``TMUX`` and ``TMUX_PANE`` are read.
+
+    Returns
+    -------
+    str or None
+        The owning session's name, or ``None`` outside tmux (``TMUX`` unset).
+
+    Raises
+    ------
+    OwnSessionError
+        Inside tmux, if ``TMUX_PANE`` is missing or malformed, or tmux cannot run,
+        times out or does not resolve the pane to a session. Nothing is labelled.
+    """
     if not environ.get("TMUX"):
         return None
+    pane = environ.get("TMUX_PANE", "")
+    if not _PANE_ID.fullmatch(pane):
+        raise OwnSessionError(
+            "this process runs inside tmux but its own pane is unknown; pass --session"
+        )
     try:
         completed = runner(
-            [tmux_bin, "display-message", "-p", "#{session_name}"],
+            [tmux_bin, "display-message", "-p", "-t", pane, "#{session_name}"],
             capture_output=True,
             text=True,
             check=False,
         )
-    except (OSError, subprocess.TimeoutExpired):
-        return None
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise OwnSessionError(
+            f"tmux could not resolve this process's own pane {pane}; pass --session"
+        ) from exc
     name = completed.stdout.strip() if completed.returncode == 0 else ""
-    return name or None
+    if not name:
+        raise OwnSessionError(f"tmux does not know this process's own pane {pane}; pass --session")
+    return name
 
 
 def stored_details(tmux_bin: str, session: str, *, runner: CommandRunner) -> TerminalDetails:

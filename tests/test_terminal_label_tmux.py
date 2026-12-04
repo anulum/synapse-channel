@@ -42,6 +42,7 @@ from synapse_channel.terminal_label_tmux import (
     TITLE_OWNER_OPTION,
     TITLE_WRITTEN_OPTION,
     LabelResult,
+    OwnSessionError,
     apply,
     enabled,
     hand_owns_title,
@@ -620,12 +621,63 @@ def test_the_opt_out_leaves_the_session_alone(server: Server) -> None:
     assert enabled({}) and enabled({"SYNAPSE_TERMINAL_LABEL": "on"})
 
 
-def test_the_own_session_is_read_only_inside_tmux(server: Server) -> None:
-    name = server.session("work")
+def test_the_own_session_is_read_through_the_callers_own_pane(server: Server) -> None:
+    """The session comes from the caller's own pane, never from tmux's most recent one."""
+    mine = server.session("mine")
+    server.session("newer")
+    pane = server.tmux("display-message", "-p", "-t", f"={mine}:", "#{pane_id}").strip()
 
     assert own_session(server.tmux_bin, runner=subprocess.run, environ={}) is None
-    assert own_session(server.tmux_bin, runner=subprocess.run, environ={"TMUX": "x"}) == name
-    assert own_session("/nonexistent/tmux", runner=subprocess.run, environ={"TMUX": "x"}) is None
+    assert (
+        own_session(
+            server.tmux_bin, runner=subprocess.run, environ={"TMUX": "x", "TMUX_PANE": pane}
+        )
+        == mine
+    )
+
+
+@pytest.mark.parametrize(
+    "environ",
+    [
+        {"TMUX": "x"},
+        {"TMUX": "x", "TMUX_PANE": "not-a-pane"},
+        {"TMUX": "x", "TMUX_PANE": "%999999"},
+    ],
+)
+def test_an_own_pane_that_cannot_be_resolved_is_refused(
+    server: Server, environ: dict[str, str]
+) -> None:
+    """Inside tmux, a missing, malformed or unknown own pane is refused, not guessed."""
+    server.session("newer")
+    with pytest.raises(OwnSessionError, match="pass --session"):
+        own_session(server.tmux_bin, runner=subprocess.run, environ=environ)
+
+
+def test_a_tmux_that_cannot_run_cannot_resolve_the_own_session() -> None:
+    """A tmux executable that cannot run is refused rather than read as 'outside tmux'."""
+    with pytest.raises(OwnSessionError, match="could not resolve"):
+        own_session(
+            "/nonexistent/tmux", runner=subprocess.run, environ={"TMUX": "x", "TMUX_PANE": "%1"}
+        )
+
+
+def test_the_command_labels_nothing_when_its_own_pane_is_unknown(
+    server: Server,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Inside tmux without its own pane, the command refuses and labels no session."""
+    other = server.session("other")
+    before = server.options(other)
+    monkeypatch.setenv("TMUX", "x")
+    monkeypatch.delenv("TMUX_PANE", raising=False)
+    monkeypatch.setenv("SYN_IDENTITY", "P/seat")
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "no-profile"))
+
+    assert cli_main(["label", f"--tmux-bin={server.tmux_bin}", "--focus=f"]) == 1
+    assert "own pane is unknown; pass --session" in capsys.readouterr().out
+    assert server.options(other) == before
 
 
 def test_a_tmux_that_cannot_run_applies_nothing(tmp_path: Path) -> None:
