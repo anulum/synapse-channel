@@ -224,10 +224,10 @@ def test_the_fence_takes_the_terminal_and_a_parent_death_signal_then_becomes_the
     recorder = _Ops(tty=True, tc_error=tc_error)
     assert seat_fence.main(["41", "7", "--", "agent", "--flag"], recorder.ops) == 127
     assert recorder.calls == [
+        f"death {int(signal.SIGTERM)}",
         f"sigttou {signal.SIG_IGN}",
         "tcsetpgrp 0 99",
         f"sigttou {signal.SIG_DFL}",
-        f"death {int(signal.SIGTERM)}",
         "inheritable 7 False",
         "write 7",
         "exec agent agent --flag",
@@ -334,6 +334,45 @@ async def test_a_long_refusal_is_read_only_up_to_the_report_limit(tmp_path: Path
     assert str(refusal.value) == "x" * (seat_hold._REPORT_LIMIT - 1)
 
 
+def _gone(pid: int) -> bool:
+    """Whether ``pid`` was ended and reaped: a zombie still counts as left behind."""
+    return not Path(f"/proc/{pid}").exists()
+
+
+async def test_a_fence_that_reports_garbage_and_stays_is_killed_after_the_grace(
+    tmp_path: Path,
+) -> None:
+    pid_file = tmp_path / "fence.pid"
+    stuck = tmp_path / "stuck_fence.py"
+    stuck.write_text(
+        "import os, pathlib, sys, time\n"
+        f"pathlib.Path({str(pid_file)!r}).write_text(str(os.getpid()))\n"
+        "fd = int(sys.argv[2])\nos.write(fd, b'?')\nos.close(fd)\ntime.sleep(30)\n",
+        encoding="utf-8",
+    )
+    started = time.monotonic()
+    with pytest.raises(ChildSetupError, match="without a report"):
+        await spawn_agent(["true"], os.getpid(), fence_path=str(stuck), exit_grace=0.3)
+    assert time.monotonic() - started < 10.0
+    assert _gone(int(pid_file.read_text()))
+
+
+async def test_a_cancelled_holder_kills_and_reaps_the_fence(tmp_path: Path) -> None:
+    pid_file = tmp_path / "fence.pid"
+    silent = tmp_path / "silent_fence.py"
+    silent.write_text(
+        f"import os, pathlib, time\npathlib.Path({str(pid_file)!r}).write_text(str(os.getpid()))\n"
+        "time.sleep(30)\n",
+        encoding="utf-8",
+    )
+    spawn = asyncio.ensure_future(spawn_agent(["true"], os.getpid(), fence_path=str(silent)))
+    await _until(lambda: pid_file.exists() and bool(pid_file.read_text().strip()))
+    spawn.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await spawn
+    assert _gone(int(pid_file.read_text()))
+
+
 async def test_a_fence_that_never_reports_is_killed_and_is_a_failed_start(tmp_path: Path) -> None:
     silent = tmp_path / "silent_fence.py"
     silent.write_text("import time\ntime.sleep(30)\n", encoding="utf-8")
@@ -341,6 +380,13 @@ async def test_a_fence_that_never_reports_is_killed_and_is_a_failed_start(tmp_pa
     with pytest.raises(ChildSetupError, match="did not report in time"):
         await spawn_agent(["true"], os.getpid(), fence_path=str(silent), report_timeout=0.5)
     assert time.monotonic() - started < 10.0
+
+
+async def test_an_interpreter_that_cannot_start_leaks_no_descriptor(tmp_path: Path) -> None:
+    before = sorted(os.listdir("/proc/self/fd"))
+    with pytest.raises(FileNotFoundError):
+        await spawn_agent(["true"], os.getpid(), interpreter=str(tmp_path / "no-python"))
+    assert sorted(os.listdir("/proc/self/fd")) == before
 
 
 async def test_no_interpreter_path_is_a_failed_start() -> None:

@@ -127,14 +127,15 @@ def fence(holder_pid: int, ops: FenceOps) -> None:
     """Run the fence steps; raise :class:`FenceRefused` when the agent must not run.
 
     The process group is already this process's own: the holder asked for it at
-    the start. The parent-death signal is set before the parent is checked, so a
-    holder that ends after the check still ends the agent.
+    the start. The parent-death signal is set first and the parent is checked
+    right after, so a holder that ends after the check still ends the agent;
+    the terminal is taken only once the fence holds.
     """
-    take_terminal(ops)
     if ops.set_death_signal(signal.SIGTERM) != 0:
         raise FenceRefused("the kernel refused the parent-death signal")
     if ops.getppid() != holder_pid:
         raise FenceRefused("the holder ended before the agent could be fenced")
+    take_terminal(ops)
 
 
 def _parse(argv: Sequence[str]) -> tuple[int, int, list[str]] | None:

@@ -109,6 +109,9 @@ STOP_GRACE_SECONDS = 10.0
 FENCE_REPORT_SECONDS = 10.0
 """How long the holder waits for the agent's fence to report that the agent started."""
 
+FENCE_EXIT_SECONDS = 2.0
+"""How long a fence that did not start the agent may take to exit before its group is killed."""
+
 _REPORT_LIMIT = 4096
 """The most bytes read from the fence's report; a reason is one short line."""
 
@@ -415,17 +418,45 @@ Spawner = Callable[[Sequence[str], int], Awaitable[_Child]]
 """Starts the agent as the holder's child; injectable for tests."""
 
 
-def _read_report(descriptor: int) -> bytes:
-    """Read the fence's report until the pipe closes, at most a few kilobytes."""
-    chunks: list[bytes] = []
-    size = 0
-    while size < _REPORT_LIMIT:
-        chunk = os.read(descriptor, _REPORT_LIMIT - size)
-        if not chunk:
-            break
-        chunks.append(chunk)
-        size += len(chunk)
-    return b"".join(chunks)
+async def _read_report(descriptor: int, timeout: float) -> bytes:
+    """Read the fence's report until the pipe closes, at most a few kilobytes.
+
+    The descriptor is handed to the event loop's pipe transport, which owns and
+    closes it, so no worker thread can still be reading it when it closes.
+
+    Raises
+    ------
+    TimeoutError
+        The pipe did not close within ``timeout``.
+    """
+    loop = asyncio.get_running_loop()
+    reader = asyncio.StreamReader(limit=_REPORT_LIMIT)
+    transport, _ = await loop.connect_read_pipe(
+        lambda: asyncio.StreamReaderProtocol(reader),
+        os.fdopen(descriptor, "rb", buffering=0),
+    )
+    try:
+        async with asyncio.timeout(timeout):
+            chunks: list[bytes] = []
+            size = 0
+            while size < _REPORT_LIMIT:
+                chunk = await reader.read(_REPORT_LIMIT - size)
+                if not chunk:
+                    break
+                chunks.append(chunk)
+                size += len(chunk)
+            return b"".join(chunks)
+    finally:
+        transport.close()
+
+
+async def _end_fence(child: _Child, grace: float) -> int:
+    """Wait up to ``grace`` for a fence that did not start the agent; then kill its group."""
+    try:
+        return await asyncio.wait_for(child.wait(), timeout=grace)
+    except TimeoutError:
+        _signal_group(child.pid, signal.SIGKILL)
+        return await child.wait()
 
 
 async def spawn_agent(
@@ -435,6 +466,7 @@ async def spawn_agent(
     interpreter: str | None = None,
     fence_path: str | None = None,
     report_timeout: float = FENCE_REPORT_SECONDS,
+    exit_grace: float = FENCE_EXIT_SECONDS,
 ) -> _Child:
     """Start ``argv`` as the holder's child, fenced by :mod:`synapse_channel.seat_fence`.
 
@@ -446,41 +478,47 @@ async def spawn_agent(
     ------
     ChildSetupError
         The fence refused, could not execute the agent, ended without a report,
-        or did not report within ``report_timeout``. The agent is not running.
+        or did not report within ``report_timeout``. The agent is not running:
+        a fence that does not exit within ``exit_grace`` after a failed report,
+        or whose holder is cancelled while waiting, has its process group killed.
     """
     python = interpreter if interpreter is not None else sys.executable
     if not python:
         raise ChildSetupError("no interpreter path is known to run the agent's fence")
     read_end, write_end = os.pipe()
     try:
-        try:
-            child = await asyncio.create_subprocess_exec(
-                python,
-                "-I",
-                "-S",
-                fence_path or seat_fence.__file__,
-                str(holder_pid),
-                str(write_end),
-                "--",
-                *argv,
-                pass_fds=(write_end,),
-                process_group=0,
-            )
-        finally:
-            os.close(write_end)
-        try:
-            report = await asyncio.wait_for(
-                asyncio.to_thread(_read_report, read_end), timeout=report_timeout
-            )
-        except TimeoutError:
-            _signal_group(child.pid, signal.SIGKILL)
-            await child.wait()
-            raise ChildSetupError("the agent's fence did not report in time") from None
-    finally:
+        child = await asyncio.create_subprocess_exec(
+            python,
+            "-I",
+            "-S",
+            fence_path or seat_fence.__file__,
+            str(holder_pid),
+            str(write_end),
+            "--",
+            *argv,
+            pass_fds=(write_end,),
+            process_group=0,
+        )
+    except BaseException:
         os.close(read_end)
+        raise
+    finally:
+        os.close(write_end)
+    try:
+        report = await _read_report(read_end, report_timeout)
+    except TimeoutError:
+        _signal_group(child.pid, signal.SIGKILL)
+        await child.wait()
+        raise ChildSetupError("the agent's fence did not report in time") from None
+    except BaseException:
+        # A cancelled holder must not leave the fence, or the agent it may become, behind.
+        _signal_group(child.pid, signal.SIGKILL)
+        with contextlib.suppress(asyncio.CancelledError):
+            await child.wait()
+        raise
     if report == seat_fence.STARTED:
         return child
-    status = await child.wait()
+    status = await _end_fence(child, exit_grace)
     head, _, reason = report.partition(seat_fence.REFUSED)
     if reason and head in (b"", seat_fence.STARTED):
         raise ChildSetupError(reason.decode("utf-8", "replace"))
