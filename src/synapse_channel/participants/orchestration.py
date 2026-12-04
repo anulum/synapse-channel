@@ -30,6 +30,7 @@ a no-telemetry substrate throughout.
 
 from __future__ import annotations
 
+import shutil
 import time
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field, replace
@@ -42,6 +43,7 @@ from synapse_channel.participants.auto_action import (
 from synapse_channel.participants.channel_select import PathResolver
 from synapse_channel.participants.envelope import TurnRequest, TurnResult
 from synapse_channel.participants.exchange import REACTION_DIRECTIVE
+from synapse_channel.participants.model_catalogue_store import load_configured_catalogue
 from synapse_channel.participants.participant import Participant
 from synapse_channel.participants.peer_boundary import frame_peer_contribution
 from synapse_channel.participants.provider_route import (
@@ -178,7 +180,8 @@ async def orchestrate_session(
 ) -> OrchestrationTranscript:
     """Run up to ``rounds`` routed turns over ``roster``, reacting to telemetry each round.
 
-    Each round routes ``task`` over the roster's candidates — refreshed with the rate-limit
+    Each round routes ``task`` over the roster's candidates using the installed model catalogue
+    when present. Candidates are refreshed with the rate-limit
     utilisation observed so far, so a provider nearing its limit is steered away from — drives the
     chosen participant on ``question`` (the previous turn framed in as peer data), folds the result
     into the running metrics, and assesses them. The advisor is advisory only, with one bounding
@@ -233,6 +236,7 @@ async def orchestrate_session(
             stopped=STOPPED_EMPTY,
         )
 
+    catalogue = load_configured_catalogue()
     seat_by_name = {seat.candidate.name: seat for seat in roster}
     observed_utilisation: dict[str, float] = {}
     records: list[OrchestrationRound] = []
@@ -241,13 +245,10 @@ async def orchestrate_session(
     previous: TurnResult | None = None
     stopped = STOPPED_COMPLETED
 
+    resolver = shutil.which if which is None else which
     for index in range(rounds):
         candidates = _route_candidates(roster, observed_utilisation)
-        decision = (
-            route_candidates(task, candidates, which=which)
-            if which is not None
-            else route_candidates(task, candidates)
-        )
+        decision = route_candidates(task, candidates, which=resolver, catalogue=catalogue)
         route_decisions.append(decision)
         choice = decision.choice
         if choice is None:

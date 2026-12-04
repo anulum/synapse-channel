@@ -22,7 +22,7 @@ from __future__ import annotations
 import math
 import shutil
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Literal
 
 from synapse_channel.core.accounting import ModelPrice
@@ -31,6 +31,7 @@ from synapse_channel.participants.channel_select import (
     ProviderCapabilities,
     select_channel,
 )
+from synapse_channel.participants.model_catalogue import CatalogueRow, ModelCatalogue
 from synapse_channel.participants.participant import ParticipantChannel
 from synapse_channel.participants.provider_route_policy import (
     EvidenceStatus,
@@ -80,6 +81,8 @@ class ModelCandidate:
         Provenance and time limits of the quota observation.
     account_status : {"active", "suspended", "expired"}
         Account eligibility. A suspended or expired account cannot be routed.
+    provider : str
+        Exact catalogue provider identifier. An empty value uses the candidate name.
     locality : {"local", "hosted"}
         Where the model runs, as the roster's author declares it. A ``local``
         candidate ranks before every ``hosted`` one. The default is ``hosted``,
@@ -104,6 +107,7 @@ class ModelCandidate:
     quota_valid_until: float | None = None
     account_status: AccountStatus = "active"
     locality: Locality = "hosted"
+    provider: str = ""
 
     def __post_init__(self) -> None:
         """Reject a locality other than ``local`` or ``hosted``."""
@@ -208,6 +212,7 @@ def route_candidates(
     *,
     which: PathResolver = shutil.which,
     now: float | None = None,
+    catalogue: ModelCatalogue | None = None,
 ) -> RoutingDecision:
     """Evaluate each candidate and return the ranked choice with exclusions.
 
@@ -221,6 +226,8 @@ def route_candidates(
         Binary resolver for headless channels.
     now : float or None, optional
         UNIX time for observation expiry; defaults to current wall time.
+    catalogue : ModelCatalogue or None, optional
+        Exact provider and model quotes to apply. Expired catalogue rows are excluded.
 
     Returns
     -------
@@ -233,6 +240,16 @@ def route_candidates(
     eligible: list[_Eligible] = []
     rejected: list[RouteRejection] = []
     for candidate in candidates:
+        row = (
+            catalogue.find(candidate.provider or candidate.name, candidate.model)
+            if catalogue is not None
+            else None
+        )
+        if row is not None:
+            if observed_now >= row.valid_until:
+                rejected.append(RouteRejection(candidate.name, "stale_catalogue_price"))
+                continue
+            candidate = _apply_quote(candidate, row)
         channel = select_channel(candidate.capabilities, which=which)
         if channel is None:
             rejected.append(RouteRejection(candidate.name, "unreachable"))
@@ -278,9 +295,25 @@ def select_provider(
     candidates: list[ModelCandidate],
     *,
     which: PathResolver = shutil.which,
+    catalogue: ModelCatalogue | None = None,
 ) -> RoutingChoice | None:
     """Return the chosen route, or None; use :func:`route_candidates` for exclusions."""
-    return route_candidates(task, candidates, which=which).choice
+    return route_candidates(task, candidates, which=which, catalogue=catalogue).choice
+
+
+def _apply_quote(candidate: ModelCandidate, row: CatalogueRow) -> ModelCandidate:
+    """Fold in a sourced quote while preserving account and channel evidence."""
+    return replace(
+        candidate,
+        tags=candidate.tags | row.tags,
+        price=row.price,
+        price_kind=PriceKind.PRICED,
+        price_currency=row.currency,
+        price_revision=row.verified_at.isoformat(),
+        price_source=row.source_url,
+        price_observed_at=row.observed_at,
+        price_valid_until=row.valid_until,
+    )
 
 
 def _rank_key(entry: _Eligible) -> tuple[int, int, float, int, float, int]:

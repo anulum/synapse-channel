@@ -1979,11 +1979,11 @@ an installed protected runtime or revocation fencing.
 |---|---:|
 | Package version | 0.99.71 |
 | Public API exports | 70 |
-| Package modules | 1187 |
-| Classes | 1736 |
+| Package modules | 1191 |
+| Classes | 1739 |
 | Wire message types | 137 |
-| CLI subcommands | 353 |
-| Test functions | 16752 |
+| CLI subcommands | 357 |
+| Test functions | 16763 |
 | Benchmark harnesses | 17 |
 | Documentation pages | 104 |
 | GitHub Actions workflows | 29 |

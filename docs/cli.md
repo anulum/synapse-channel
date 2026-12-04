@@ -2630,6 +2630,7 @@ one, the advice names Bob's claim as the lighter one:
 $ synapse causality contention ./synapse.db
 # Contention: 1 overlapping live claim pair(s)
 
+
 ## lint-sweep (bob) should yield to parser-rework (alice)
 - reason: parser-rework blocks 3 downstream task(s) versus 1; the lighter claim yields
 - keeps: parser-rework (alice, seq 7) blocks 3 downstream task(s): docs-refresh, error-recovery, grammar-tests
@@ -4566,6 +4567,74 @@ For a secured hub, pass `--token SECRET` to `worker`, `send`, `listen`, `board`,
 Run any command with `--help` for its full set of options.
 
 A Git claim timeout is an **unknown outcome** (exit `3`), not proof of denial. Use `--confirm-only` with the original identity and scope to verify an exact live lease without replaying a mutation. [Claim recovery](git-claims.md#claim-outcomes-and-recovery).
+
+### Sourced model catalogue
+
+Use the catalogue to record dated token rates for participant routing.
+Import an approved snapshot from a local file. The verifier checks the
+schema, source URL format and UTC dates without contacting a provider.
+
+```console
+synapse models catalog verify prices.json
+synapse models catalog import prices.json
+synapse models catalog show
+```
+
+The installed file is `$XDG_CONFIG_HOME/synapse/model-catalog.json`, with
+`~/.config` as the default configuration root. Provide a file to show or
+verify to inspect a snapshot without installing it. Use `--to` with import
+for a separate destination. An import replaces the entire snapshot
+atomically.
+
+A version-one document has a schema string and a rows array. A row names
+the exact provider and model, the currency, the source URL and the date
+on which the operator verified the quote. Prices are per 1,000 tokens.
+These example records use the publishers' standard uncached API rates
+as verified on 2026-12-04.
+
+```json
+{
+  "schema": "synapse.model-catalog.v1",
+  "rows": [
+    {
+      "provider": "openai",
+      "model": "gpt-5.2",
+      "currency": "USD",
+      "input_per_1k": 0.00175,
+      "output_per_1k": 0.014,
+      "source_url": "https://developers.openai.com/api/docs/pricing",
+      "verified_at": "2026-12-04"
+    },
+    {
+      "provider": "anthropic",
+      "model": "claude-sonnet-5-5",
+      "currency": "USD",
+      "input_per_1k": 0.002,
+      "output_per_1k": 0.010,
+      "source_url": "https://platform.claude.com/docs/en/about-claude/pricing",
+      "verified_at": "2026-12-04"
+    }
+  ]
+}
+```
+
+Use a quote applicable to the metered account and workload you intend to
+route. Recheck its published rates before refreshing its date. The
+catalogue does not substitute standard prices for another context band,
+service tier, or subscription allowance.
+
+Optional tags declare task capabilities. To merge a saved built-in OpenAI
+Codex app-server `model/list` response, add `--model-list codex FILE` to
+import. To merge a saved Claude Models response, use `--model-list anthropic FILE`. The adapters only attach tags to existing, exact
+provider/model rows. The source URL, prices and verification dates remain
+those of the imported quote.
+
+The participant orchestration API reads the installed snapshot once per
+session. Set `ModelCandidate.provider` to the catalogue provider identifier
+when the seat name differs from it. A matched quote expires 30 days after
+midnight UTC on its verification date. An expired or future-dated quote
+cannot select that candidate. The existing data-class, quota, currency
+and explicit metered-use requirements still apply.
 
 ## Reading an inbox on another machine
 
