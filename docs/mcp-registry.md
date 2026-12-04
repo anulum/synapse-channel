@@ -124,6 +124,10 @@ files, missing optional verification dependencies or unavailable state exit `2`.
 A generation fork exits `3`. Refusals never echo input content. JSON output stays
 on stdout; stale notices and refusal diagnostics stay on stderr.
 
+Python callers receive `RegistryForkError` for an authenticated generation fork.
+It retains its `ValueError` base, and `error_code()` classifies it as
+`mcp_registry_fork`.
+
 Signature validity authenticates registry content. It does not establish package
 safety, executable integrity after installation, descriptor equality at runtime,
 or a grant to call a tool. The existing outbound MCP configuration, executable

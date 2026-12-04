@@ -17,8 +17,9 @@ from pathlib import Path
 
 import pytest
 
+from synapse_channel.core.errors import SynapseError, error_code
 from synapse_channel.core.secure_path import apply_owner_only_file
-from synapse_channel.mcp_registry_state import RegistryStore
+from synapse_channel.mcp_registry_state import RegistryForkError, RegistryStore
 
 _FIXTURES = Path(__file__).parent / "fixtures" / "mcp_registry"
 _OBSERVE_PUBLICATION = """
@@ -124,3 +125,20 @@ def test_existing_state_links_and_loose_native_access_are_refused(
         assert not target.exists()
     else:
         assert path.read_bytes() == before
+
+
+def test_generation_fork_preserves_the_public_error_classification(tmp_path: Path) -> None:
+    """A real authenticated fork remains a ValueError with its stable taxonomy code."""
+    path = tmp_path / "private-state" / "registry.json"
+    seed = json.loads((_FIXTURES / "trust.json").read_text())
+    store = RegistryStore(path, seed)
+    store.accept((_FIXTURES / "registry-overlap.json").read_bytes())
+    store.accept((_FIXTURES / "registry-owner.json").read_bytes())
+    before = path.read_bytes()
+    with pytest.raises(ValueError) as caught:
+        store.accept((_FIXTURES / "registry-fork.json").read_bytes())
+    assert isinstance(caught.value, RegistryForkError)
+    assert isinstance(caught.value, SynapseError)
+    assert error_code(caught.value) == "mcp_registry_fork"
+    assert str(caught.value) == "registry generation fork"
+    assert path.read_bytes() == before

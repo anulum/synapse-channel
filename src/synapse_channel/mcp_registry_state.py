@@ -17,6 +17,7 @@ from pathlib import Path
 
 from synapse_channel.advisory_lock import locked
 from synapse_channel.core.aef_canonical import canonical_json, canonicalize_json
+from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.secret_files import read_secret_file
 from synapse_channel.core.secure_path import apply_owner_only_file
 from synapse_channel.durable_dir import sync_directory
@@ -30,8 +31,10 @@ from synapse_channel.mcp_registry_envelope import registry_document
 from synapse_channel.mcp_registry_schema import object_fields
 
 
-class RegistryForkError(ValueError):
+class RegistryForkError(SynapseError, ValueError):
     """Two authenticated documents claim the same generation with different content."""
+
+    code = "mcp_registry_fork"
 
 
 class RegistryStore:

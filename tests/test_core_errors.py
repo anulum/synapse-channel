@@ -84,6 +84,11 @@ FROZEN_ERROR_CODES: dict[str, tuple[str, str, type[BaseException]]] = {
         "seat_model_refusal",
         ValueError,
     ),
+    "RegistryForkError": (
+        "synapse_channel.mcp_registry_state",
+        "mcp_registry_fork",
+        ValueError,
+    ),
     "AdapterCustodyError": (
         "synapse_channel.adapter_custody_files",
         "adapter_custody",
