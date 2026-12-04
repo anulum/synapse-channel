@@ -54,6 +54,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, cast
 
+from synapse_channel.core.allowance_clock import ALLOWANCE_CLOCK_OPERATION, AllowanceClockRequest
 from synapse_channel.operations.catalogue import Catalogue
 from synapse_channel.operations.qualification_bundle import gate
 from synapse_channel.operations.row import OperationRow
@@ -196,7 +197,7 @@ def _gate_basis(row: OperationRow, profile: RunProfile, now: float) -> str:
     return verdict.basis
 
 
-def plan(
+def _plan_cli(
     catalogue: Catalogue,
     target: OperationTarget,
     arguments: Mapping[str, object],
@@ -249,6 +250,58 @@ def plan(
         )
     basis = _gate_basis(admitted, profile, clock())
     return RunPlan(admitted, (executable, *argv[1:]), executable, fingerprint, profile, basis)
+
+
+def plan(
+    catalogue: Catalogue,
+    target: OperationTarget,
+    arguments: Mapping[str, object],
+    *,
+    profile: RunProfile,
+    clock: Callable[[], float] = time.time,
+) -> RunPlan:
+    """Plan a regular CLI operation under its catalogue and qualification checks."""
+    if target.operation == ALLOWANCE_CLOCK_OPERATION:
+        raise OperationRunRefused("use ops start-allowance for an allowance clock operation")
+    return _plan_cli(catalogue, target, arguments, profile=profile, clock=clock)
+
+
+def plan_allowance_clock(
+    catalogue: Catalogue,
+    target: OperationTarget,
+    request: AllowanceClockRequest,
+    *,
+    profile: RunProfile,
+    clock: Callable[[], float],
+) -> RunPlan:
+    """Plan only the exact first-use operation and its bound seat adapter."""
+    if target.operation != ALLOWANCE_CLOCK_OPERATION or (target.host, target.vendor) != (
+        request.binding.host,
+        request.vendor,
+    ):
+        raise OperationRunRefused("the clock operation must target its account's bound host")
+    prepared = _plan_cli(catalogue, target, request.arguments(), profile=profile, clock=clock)
+    row = prepared.row
+    if (
+        row.effects != ("execute",)
+        or row.scope != "session"
+        or row.interactive != "no"
+        or row.disclosures
+        or {argument.name for argument in row.arguments} != request.arguments().keys()
+    ):
+        raise OperationRunRefused(
+            "the clock adapter must be a closed, non-interactive seat operation"
+        )
+    return prepared
+
+
+def recheck_plan(run: RunPlan, now: float) -> str:
+    """Recheck a qualification and the exact program before a component is used."""
+    basis = _gate_basis(run.row, run.profile, now)
+    executable, fingerprint = fingerprint_executable(run.row.binding.executable)
+    if (executable, fingerprint) != (run.executable, run.fingerprint):
+        raise OperationRunRefused("the program was replaced after the run was planned")
+    return basis
 
 
 def load_grants(path: Path) -> list[dict[str, Any]]:
@@ -326,6 +379,8 @@ def execute(
         program was replaced, the id was already used, or the deadline is not
         positive. Nothing was invoked.
     """
+    if run.row.operation == ALLOWANCE_CLOCK_OPERATION:
+        raise OperationRunRefused("an allowance clock operation requires its seat reservation")
     directory = run_directory(journal, operation_id)
     if not 0.0 < timeout < float("inf"):
         raise OperationRunRefused("the deadline is a positive, finite number of seconds")
@@ -333,10 +388,7 @@ def execute(
         raise OperationRunRefused(f"{operation_id} already started; inquire, never re-run")
     if not authorised(load_grants(grants_path), subject=subject, row=run.row, now=clock()):
         raise OperationRunRefused(f"{subject} holds no current grant for {run.row.operation}")
-    basis = _gate_basis(run.row, run.profile, clock())
-    executable, fingerprint = fingerprint_executable(run.row.binding.executable)
-    if (executable, fingerprint) != (run.executable, run.fingerprint):
-        raise OperationRunRefused("the program was replaced after the run was planned")
+    basis = recheck_plan(run, clock())
     authority = f"{AUTHORITY_SOURCE} {grants_path}"
     try:
         write_record(
@@ -348,7 +400,7 @@ def execute(
                 "row": list(run.row.key),
                 "subject": subject,
                 "authority": authority,
-                "fingerprint": fingerprint,
+                "fingerprint": run.fingerprint,
                 "profile": run.profile.name,
                 "basis": basis,
                 "argv_sha256": hashlib.sha256(json.dumps(run.argv).encode()).hexdigest(),

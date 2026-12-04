@@ -262,10 +262,53 @@ Admission does not decide whether a person must be present; a row's
 `interactive` value says so, for whatever runs the operation. Admission is
 also not authority: `synapse ops run` checks the caller's grants itself.
 
+
+## Starting a first-use allowance window
+
+`account.limits.start` is an execution operation for one explicitly enabled
+subscription account. Use `synapse ops start-allowance` with the account ID,
+the exact qualified adapter's component, version and OS, a qualification
+profile and the operator's grants file. The bound seat must hold
+`operation-execute` for the adapter. The owner enables a single observation
+bucket, host and seat on the account through the allowance ledger.
+
+```sh
+synapse ops start-allowance --account example --component seat-adapter \
+  --component-version 1.0 --os linux --profile personal --grants grants.json
+```
+
+The qualified CLI row has `session` scope and the `execute` effect. Its
+arguments are `account`, `seat`, `bucket` and `operation_id`. There is no
+interactive obligation or disclosure.
+
+The command only accepts explicit restored, dormant evidence from the bound
+seat. It passes the account, seat, bucket and stable operation ID to the
+qualified adapter; it does not take a prompt, credential, model override or
+fallback account. The adapter must reserve the exact seat between turns and
+revalidate its live account and idle state together. The qualification covers
+the entry point and the adapter's account and turn-reservation checks.
+
+The adapter uses one line of JSON at each protocol step. It reports
+`{"status":"ready","account":"example","seat":"LAB/owner","bucket":"weekly","operation_id":"..."}`
+while holding the reservation. Any other reply cancels before the attempt.
+Core rechecks the allowance evidence and grant and journals the account and
+attempt, then writes `{"action":"apply"}` once. The adapter submits a single
+minimal request on that seat and returns
+`{"status":"submitted","operation_id":"..."}` only after the provider accepts
+it. A submitted request does not prove a window started. A lost reply stays
+unknown and the same recovery episode is never replayed. The extra
+`allowance-clock-runs` directory beside the owner ledger uses the operations
+run journal format and is readable with `synapse ops inquire --journal PATH`.
+
+No live seat adapter is bound by default. Qualification of the native Codex
+no-window signal and the live seat transport is pending. An unknown clock
+state cannot trigger this operation. Synthetic transports can test it without
+making a vendor request.
+
 ## Running an operation
 
-`synapse ops run` runs one command-line row and nothing else. It is the only
-command here that has an effect, and every run takes the same checked path:
+`synapse ops run` runs a regular command-line row. Each run takes the
+same checked path:
 
 1. **Exact target.** The row for exactly this host, vendor, component,
    component version, operating system, transport and variant. The executable

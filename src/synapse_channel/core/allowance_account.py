@@ -25,11 +25,20 @@ _RENEWAL: Final = {
 }
 _REQUIRED = frozenset({"vendor", "label"})
 _OPTIONAL = frozenset(
-    {"plan", "price", "billing_cycle", "weekly_anchor_utc", "reserve_accounts", "bucket_models"}
+    {
+        "plan",
+        "price",
+        "billing_cycle",
+        "weekly_anchor_utc",
+        "reserve_accounts",
+        "bucket_models",
+        "clock_start",
+    }
 )
 _CURRENCY = re.compile(r"[A-Z]{3}")
 _CYCLES = frozenset({"weekly", "monthly", "quarterly", "annual"})
 _WEEK = timedelta(days=7)
+_SEAT = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,79}/[A-Za-z0-9][A-Za-z0-9._-]{0,79}")
 ALLOWANCE_CLOCK_JITTER: Final = timedelta(seconds=120)
 """Clock skew allowed around a previously observed reset or a weekly anchor."""
 
@@ -59,6 +68,31 @@ class WeeklyAnchor:
 
 
 @dataclass(frozen=True)
+class AllowanceClockSeat:
+    """The one host, seat and bucket explicitly enabled for first-use starts."""
+
+    host: str
+    seat: str
+    bucket: str
+
+
+def parse_clock_seat(value: object) -> AllowanceClockSeat:
+    """Read a closed owner binding for a single exact seat."""
+    if not isinstance(value, dict) or set(value) != {"host", "seat", "bucket"}:
+        raise AllowanceSnapshotError("clock_start needs host, seat and bucket")
+    host, seat, bucket = account_label(value["host"]), value["seat"], label(value["bucket"])
+    if (
+        host is None
+        or not isinstance(seat, str)
+        or _SEAT.fullmatch(seat) is None
+        or seat.endswith("-rx")
+        or bucket is None
+    ):
+        raise AllowanceSnapshotError("clock_start needs exact host, seat and bucket labels")
+    return AllowanceClockSeat(host, seat, bucket)
+
+
+@dataclass(frozen=True)
 class AllowanceAccount:
     """An explicit binding between a private ledger account and one collector label."""
 
@@ -71,11 +105,12 @@ class AllowanceAccount:
     price: dict[str, str] | None
     billing_cycle: str | None
     reserve_accounts: tuple[str, ...]
+    clock_start: AllowanceClockSeat | None = None
 
     def metadata(self) -> dict[str, object]:
         """Report only the allow-listed configuration fields."""
         anchor = self.weekly_anchor
-        return {
+        result: dict[str, object] = {
             "vendor": self.vendor,
             "label": self.label,
             "renewal_rule": self.renewal_rule,
@@ -87,6 +122,13 @@ class AllowanceAccount:
             "billing_cycle": self.billing_cycle,
             "reserve_accounts": list(self.reserve_accounts),
         }
+        if self.clock_start is not None:
+            result["clock_start"] = {
+                "host": self.clock_start.host,
+                "seat": self.clock_start.seat,
+                "bucket": self.clock_start.bucket,
+            }
+        return result
 
 
 def _weekly_anchor(value: object) -> WeeklyAnchor | None:
@@ -149,6 +191,16 @@ def _price(value: object) -> dict[str, str] | None:
     return {"amount": str(Decimal(amount)), "currency": currency}
 
 
+def _account_clock_seat(
+    settings: dict[str, object], renewal_rule: str
+) -> AllowanceClockSeat | None:
+    if "clock_start" not in settings:
+        return None
+    if renewal_rule != "on_first_request":
+        raise AllowanceSnapshotError("clock_start requires first-request renewal")
+    return parse_clock_seat(settings["clock_start"])
+
+
 def parse_allowance_account(value: object) -> AllowanceAccount:
     """Parse optional operator metadata without inventing missing subscription terms."""
     if not isinstance(value, dict) or not _REQUIRED <= set(value) <= _REQUIRED | _OPTIONAL:
@@ -174,4 +226,5 @@ def parse_allowance_account(value: object) -> AllowanceAccount:
         _price(value.get("price")),
         cycle,
         _labels(value.get("reserve_accounts", []), "reserve accounts"),
+        _account_clock_seat(value, _RENEWAL[vendor]),
     )

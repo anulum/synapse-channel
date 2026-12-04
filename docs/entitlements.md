@@ -156,6 +156,14 @@ act only as constraints on routing. They carry no spending authority. The
 export creates a new owner-only file beside the chosen register, with the
 account's observed hosts, seats, bucket/model mappings and reset history.
 
+
+For first-request renewal accounts, an owner may opt in to a clock start
+with `"clock_start": {"host": "lab-host", "seat": "LAB/owner", "bucket": "codex:primary"}`
+inside the account's allowance binding. The default is off. This records the
+seat allowed for the operation and grants no execution permission. See
+[the operations catalogue](operations.md#starting-a-first-use-allowance-window)
+for the grant, reservation and journal requirements.
+
 ## Notify owners of resets and approaching lapses
 
 `synapse entitlements notify-allowances` reads the effective allowance

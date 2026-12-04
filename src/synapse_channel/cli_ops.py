@@ -24,6 +24,7 @@ import os
 import sys
 from pathlib import Path
 
+from synapse_channel.cli_ops_allowance import add_parser as add_allowance_parser
 from synapse_channel.cli_ops_qualification import add_parsers as add_qualification_parsers
 from synapse_channel.cli_ops_run import add_parsers as add_run_parsers
 from synapse_channel.core.protocol import loads_bounded
@@ -210,3 +211,4 @@ def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser])
         command.set_defaults(func=_cmd_ops)
     add_qualification_parsers(commands)
     add_run_parsers(commands)
+    add_allowance_parser(commands)
