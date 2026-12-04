@@ -228,8 +228,8 @@ def validate_entry(value: object) -> dict[str, object]:
     if entry["cwd_policy"] != "empty-dir":
         raise ValueError("registry working-directory policy is invalid")
     env = entry["env"]
-    if not isinstance(env, dict):
-        raise ValueError("registry environment must be an object")
+    if not isinstance(env, dict) or len(env) > 64:
+        raise ValueError("registry environment must contain at most 64 references")
     for name, reference in env.items():
         text(name, identifier=True)
         if (

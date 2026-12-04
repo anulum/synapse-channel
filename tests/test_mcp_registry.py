@@ -21,7 +21,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from synapse_channel.core.aef_canonical import canonical_json
 from synapse_channel.mcp_registry import verify_registry
-from synapse_channel.mcp_registry_state import RegistryStore, registry_diff
+from synapse_channel.mcp_registry_state import RegistryForkError, RegistryStore, registry_diff
 
 _FIXTURES = Path(__file__).parent / "fixtures" / "mcp_registry"
 _DOMAIN = b"SYNAPSE-CHANNEL:MCP-REGISTRY:v1\x00"
@@ -39,10 +39,12 @@ def _trust() -> dict[str, object]:
     return value
 
 
-def _sign(document: dict[str, object], seed: bytes = bytes(range(32))) -> bytes:
+def _sign(
+    document: dict[str, object], seed: bytes = bytes(range(32)), *, key_id: str = "test-interim"
+) -> bytes:
     """Use a disposable known test key to sign the actual canonical bytes."""
     value = copy.deepcopy(document)
-    value["signature"] = {"version": 1, "algorithm": "ed25519", "key_id": "test-interim"}
+    value["signature"] = {"version": 1, "algorithm": "ed25519", "key_id": key_id}
     signature = Ed25519PrivateKey.from_private_bytes(seed).sign(_DOMAIN + canonical_json(value))
     envelope = value["signature"]
     assert isinstance(envelope, dict)
@@ -163,6 +165,15 @@ def test_signature_envelope_is_not_an_ssh_signature(tmp_path: Path) -> None:
     envelope["value"] = base64.b64encode(result.stdout).decode("ascii")
     with pytest.raises(ValueError):
         verify_registry(canonical_json(document), _trust())
+
+    state = tmp_path / "state" / "registry.json"
+    store = RegistryStore(state, _trust())
+    store.accept((_FIXTURES / "signed-registry.json").read_bytes())
+    before = state.read_bytes()
+    document["generation"] = 6
+    with pytest.raises(ValueError):
+        store.accept(canonical_json(document))
+    assert state.read_bytes() == before
 
 
 def _replace(document: dict[str, object], path: tuple[str | int, ...], value: object) -> None:
@@ -424,3 +435,165 @@ def test_diff_exposes_exact_package_and_tool_pin_changes() -> None:
         "removed": ["filesystem"],
         "changed": [],
     }
+
+
+def _two_key_trust() -> dict[str, object]:
+    """Supply the two independently identified disposable public test keys."""
+    return {
+        "version": 1,
+        "keys": [
+            {
+                "key_id": "test-interim",
+                "public_key": "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg=",
+            },
+            {"key_id": "test-owner", "public_key": "cSZR9FC6BbY4mLme9fe6RWMujiUn9/cVzWcexAJMxR4="},
+        ],
+    }
+
+
+@pytest.mark.parametrize("change", ["omitted", "revoked", "replaced"])
+def test_verified_generation_retains_its_signer(change: str) -> None:
+    """An announcement cannot remove, revoke or replace the key authenticating it."""
+    document = _document()
+    document["generation"] = 8
+    bundle = _two_key_trust()
+    keys = bundle["keys"]
+    assert isinstance(keys, list)
+    if change == "omitted":
+        keys.pop(0)
+    elif change == "revoked":
+        keys[0]["revoked"] = True
+    else:
+        keys[0]["public_key"] = keys[1]["public_key"]
+        keys.pop(1)
+    document["next_trust_bundle"] = bundle
+    with pytest.raises(ValueError):
+        verify_registry(_sign(document), _trust())
+
+
+def test_self_signed_root_replacement_never_bootstraps_trust() -> None:
+    """A candidate's own announced public key cannot authorize its signature."""
+    document = _document()
+    document["next_trust_bundle"] = {
+        "version": 1,
+        "keys": [
+            {"key_id": "test-interim", "public_key": "cSZR9FC6BbY4mLme9fe6RWMujiUn9/cVzWcexAJMxR4="}
+        ],
+    }
+    with pytest.raises(ValueError):
+        verify_registry(_sign(document, bytes(reversed(range(32)))), _trust())
+
+
+def test_two_key_rotation_enforces_explicit_revocation_at_announcement_and_later(
+    tmp_path: Path,
+) -> None:
+    """An active owner key succeeds while the explicitly revoked interim key fails."""
+    path = tmp_path / "state" / "registry.json"
+    store = RegistryStore(path, _trust())
+    assert store.accept((_FIXTURES / "registry-overlap.json").read_bytes())[0].generation == 8
+    document = _document()
+    document["generation"] = 9
+    bundle = _two_key_trust()
+    keys = bundle["keys"]
+    assert isinstance(keys, list)
+    keys[0]["revoked"] = True
+    document["next_trust_bundle"] = bundle
+    before = path.read_bytes()
+    with pytest.raises(ValueError):
+        store.accept(_sign(document))
+    assert path.read_bytes() == before
+    owner = bytes(reversed(range(32)))
+    assert store.accept(_sign(document, owner, key_id="test-owner"))[0].generation == 9
+    later = _document()
+    later["generation"] = 10
+    before = path.read_bytes()
+    with pytest.raises(ValueError):
+        store.accept(_sign(later))
+    assert path.read_bytes() == before
+    signed_owner = _sign(later, owner, key_id="test-owner")
+    assert store.accept(signed_owner)[0].generation == 10
+    assert verify_registry(signed_owner, bundle).key_id == "test-owner"
+    with pytest.raises(ValueError):
+        verify_registry(_sign(later), bundle)
+
+
+def test_complete_payload_digest_matches_an_independent_fixed_vector() -> None:
+    """A fixed ASCII canonical payload binds all metadata, not just the entries."""
+    registry = verify_registry((_FIXTURES / "signed-registry.json").read_bytes(), _trust())
+    assert (
+        registry.digest == "sha256:5317e00b50a6170a85203143fe36bd98867c813aeb45e70d99ad297b86cc0568"
+    )
+
+
+@pytest.mark.parametrize("change", ["announcement", "signer"])
+def test_authenticated_metadata_only_equal_generation_is_a_fork(
+    tmp_path: Path, change: str
+) -> None:
+    """A changed root announcement or signer identity has its own fork digest."""
+    store = RegistryStore(tmp_path / "state" / "registry.json", _two_key_trust())
+    store.accept((_FIXTURES / "signed-registry.json").read_bytes())
+    document = _document()
+    if change == "announcement":
+        document["next_trust_bundle"] = _two_key_trust()
+        candidate = _sign(document)
+    else:
+        candidate = _sign(document, bytes(reversed(range(32))), key_id="test-owner")
+    with pytest.raises(RegistryForkError):
+        store.accept(candidate)
+
+
+@pytest.mark.parametrize("domain", [b"SYNAPSE-CHANNEL:MCP-CONFIG:v1\x00", b""])
+def test_raw_64_byte_foreign_domain_signatures_are_refused(domain: bytes) -> None:
+    """A valid-length Ed25519 signature authenticates only the registry domain."""
+    document = _document()
+    metadata = {"version": 1, "algorithm": "ed25519", "key_id": "test-interim"}
+    document["signature"] = metadata
+    payload = json.dumps(
+        document, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    ).encode()
+    signature = Ed25519PrivateKey.from_private_bytes(bytes(range(32))).sign(domain + payload)
+    assert len(signature) == 64
+    metadata["value"] = base64.b64encode(signature).decode("ascii")
+    with pytest.raises(ValueError):
+        verify_registry(json.dumps(document).encode(), _trust())
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("signature", "not-an-envelope"),
+        (
+            "signature",
+            {"version": 1, "algorithm": "sshsig", "key_id": "test-interim", "value": "YQ=="},
+        ),
+        ("next_trust_bundle", "not-a-bundle"),
+    ],
+)
+def test_stale_fallback_still_requires_structured_envelopes(
+    tmp_path: Path, field: str, value: object
+) -> None:
+    """Ignored retired content must retain static signature and trust syntax."""
+    path = tmp_path / "state" / "registry.json"
+    store = RegistryStore(path, _trust())
+    store.accept((_FIXTURES / "signed-registry.json").read_bytes())
+    before = path.read_bytes()
+    document = json.loads(_sign({**_document(), "generation": 6}))
+    document[field] = value
+    with pytest.raises(ValueError):
+        store.accept(json.dumps(document).encode())
+    assert path.read_bytes() == before
+
+
+@pytest.mark.parametrize(("count", "accepted"), [(64, True), (65, False)])
+def test_environment_reference_count_has_an_explicit_bound(count: int, accepted: bool) -> None:
+    """Sixty-four references fit; the next reference is refused without execution."""
+    document = _document()
+    entries = document["entries"]
+    assert isinstance(entries, list)
+    entries[0]["env"] = {f"REF_{index}": f"ref:operator-{index}" for index in range(count)}
+    raw = _sign(document)
+    if accepted:
+        assert verify_registry(raw, _trust()).generation == 7
+    else:
+        with pytest.raises(ValueError):
+            verify_registry(raw, _trust())

@@ -52,7 +52,7 @@ Each entry has:
   hex characters.
 - A `command_sha256` with `sha256:` and 64 lowercase hex characters and
   `cwd_policy: "empty-dir"`.
-- An `env` object whose values are `ref:` references and an empty
+- An `env` object with at most 64 `ref:` references and an empty
   `inherit_env` array. Inspection resolves no references.
 - `parameters` with distinct names, `kind: "absolute-dir"`, a matching
   `arg: "{name}"` placeholder and a boolean `required`.
@@ -89,13 +89,16 @@ An equal generation with the same digest reuses accepted content. An
 authenticated equal generation with another digest triggers a fork alarm
 (exit `3`) and changes nothing. An older input is ignored: the command returns
 the already accepted content, prints a notice on stderr and exits `0`.
-Ignored historical input is not promoted to trusted data or used to change roots.
+Ignored historical input must still have valid static signature encoding and trust
+bundle syntax. It is not authenticated against retired keys, promoted to trusted
+data or used to change roots.
 
 An optional signed `next_trust_bundle` announces the effective keys for the
 same atomic acceptance. For rotation, the current interim key signs a generation
 announcing both interim and owner keys. The next generation uses the owner key
 and announces only the owner key. Later signatures by the interim key fail.
-A generation cannot revoke its own signer. Explicitly revoked keys cannot sign
+A generation cannot revoke, remove or replace its own signing key. The retained
+key identifier must still name the same public key. Explicitly revoked keys cannot sign
 the announcing or later generations. Bootstrap trust remains bound into state;
 changing the seed does not silently reset accepted generations.
 
@@ -104,10 +107,15 @@ counter. Restoring an old state backup can lose that high-water mark. Same-user
 writers with access to owner files are outside the file-permission isolation
 boundary. Retain current state through recovery.
 
-`diff` authenticates its first file against the seed, then its second file
-against the keys announced by the first, or the same seed when no transition is
-announced. Supply adjacent verified rotation documents; an incomplete trust chain
-is refused. It writes no state and is not an acceptance or rollback operation.
+`diff` authenticates its first file against the seed. A strictly newer second
+generation verifies against the keys announced by the first, or the same seed
+when no transition is announced. Older second generations are refused (exit `2`).
+An equal generation verifies against the original seed: a newly announced key
+cannot authenticate it. Equal authenticated content produces an empty diff;
+different authenticated content at the same generation raises a fork alarm
+(exit `3`). Supply adjacent verified rotation documents; an incomplete trust
+chain is refused. Diff writes no state and is not an acceptance or rollback
+operation.
 
 ## Outcomes
 

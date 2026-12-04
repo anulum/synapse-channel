@@ -217,6 +217,7 @@
       "id": "signed-mcp-registry",
       "implemented": [
         "src/synapse_channel/mcp_registry.py",
+        "src/synapse_channel/mcp_registry_envelope.py",
         "src/synapse_channel/mcp_registry_schema.py",
         "src/synapse_channel/mcp_registry_state.py"
       ],

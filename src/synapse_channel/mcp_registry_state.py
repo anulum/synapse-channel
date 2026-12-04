@@ -26,7 +26,8 @@ from synapse_channel.mcp_registry import (
     registry_trust,
     verify_registry,
 )
-from synapse_channel.mcp_registry_schema import object_fields, validate_document
+from synapse_channel.mcp_registry_envelope import registry_document
+from synapse_channel.mcp_registry_schema import object_fields
 
 
 class RegistryForkError(ValueError):
@@ -123,9 +124,7 @@ class RegistryStore:
         OSError
             State cannot be durably read or published.
         """
-        if len(raw) > REGISTRY_LIMIT:
-            raise ValueError("registry exceeds its size limit")
-        incoming = validate_document(json.loads(canonicalize_json(raw)))
+        _, incoming, _, _ = registry_document(raw)
         incoming_generation = incoming["generation"]
         assert isinstance(incoming_generation, int)
         with locked(self.path.with_name(self.path.name + ".lock"), blocking=False) as held:
@@ -141,8 +140,6 @@ class RegistryStore:
                     raise RegistryForkError("registry generation fork")
                 return previous[0], "unchanged"
             announced = registry.document().get("next_trust_bundle", trust)
-            if registry.key_id not in registry_trust(announced):
-                raise ValueError("registry announcement revokes its own signer")
             self._write(registry, announced)
             return registry, "accepted"
 

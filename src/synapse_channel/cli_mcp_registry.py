@@ -19,6 +19,7 @@ from synapse_channel.core.aef_canonical import canonicalize_json
 from synapse_channel.core.mcp_config_trust import discover_repository_root
 from synapse_channel.core.secret_files import read_regular_file_bytes, read_secret_file
 from synapse_channel.mcp_registry import REGISTRY_LIMIT, verify_registry
+from synapse_channel.mcp_registry_envelope import registry_document
 from synapse_channel.mcp_registry_schema import object_fields
 from synapse_channel.mcp_registry_state import RegistryForkError, RegistryStore, registry_diff
 from synapse_channel.terminal_text import terminal_text
@@ -49,8 +50,19 @@ def _command(args: argparse.Namespace) -> int:
         trust = _read_trust(args.trust_bundle)
         if args.action == "diff":
             before = verify_registry(_read_registry(args.from_file), trust)
-            after_trust = before.document().get("next_trust_bundle", trust)
-            after = verify_registry(_read_registry(args.to_file), after_trust)
+            raw_after = _read_registry(args.to_file)
+            after_generation = registry_document(raw_after)[1]["generation"]
+            assert isinstance(after_generation, int)
+            if after_generation < before.generation:
+                raise ValueError("registry diff generations are reversed")
+            after_trust = (
+                before.document().get("next_trust_bundle", trust)
+                if after_generation > before.generation
+                else trust
+            )
+            after = verify_registry(raw_after, after_trust)
+            if after.generation == before.generation and after.digest != before.digest:
+                raise RegistryForkError("registry generation fork")
             result: object = registry_diff(before, after)
         else:
             registry, status = RegistryStore(Path(args.state).expanduser(), trust).accept(

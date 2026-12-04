@@ -9,21 +9,24 @@
 
 from __future__ import annotations
 
-import base64
-import binascii
 import hashlib
 import json
 from dataclasses import dataclass
 
-from synapse_channel.core.aef_canonical import canonical_json, canonicalize_json
-from synapse_channel.core.mcp_config_signing import parse_ed25519_trust_bundle
-from synapse_channel.mcp_registry_schema import object_fields, text, validate_document
+from synapse_channel.core.aef_canonical import canonical_json
+from synapse_channel.mcp_registry_envelope import (
+    REGISTRY_LIMIT as REGISTRY_LIMIT,
+)
+from synapse_channel.mcp_registry_envelope import (
+    registry_document,
+)
+from synapse_channel.mcp_registry_envelope import (
+    registry_trust as registry_trust,
+)
+from synapse_channel.mcp_registry_schema import object_fields
 
 REGISTRY_DOMAIN = b"SYNAPSE-CHANNEL:MCP-REGISTRY:v1\x00"
 """Domain separator for raw Ed25519 registry signatures."""
-
-REGISTRY_LIMIT = 1_048_576
-"""Maximum accepted signed registry JSON size in bytes."""
 
 
 @dataclass(frozen=True)
@@ -59,34 +62,6 @@ class VerifiedRegistry:
         return value
 
 
-def registry_trust(value: object) -> dict[str, bytes]:
-    """Validate explicit owner trust or an authenticated rotation bundle.
-
-    Parameters
-    ----------
-    value : object
-        Versioned bundle with one or two public keys.
-
-    Returns
-    -------
-    dict[str, bytes]
-        Distinct usable Ed25519 public keys by identifier.
-
-    Raises
-    ------
-    ValueError
-        Invalid bundle, duplicate keys or no usable key.
-    """
-    bundle = object_fields(value, {"version", "keys"})
-    keys = bundle["keys"]
-    if not isinstance(keys, list) or not 1 <= len(keys) <= 2:
-        raise ValueError("registry trust requires one or two keys")
-    parsed = parse_ed25519_trust_bundle(bundle, label="registry", error=ValueError)
-    if not parsed:
-        raise ValueError("registry trust must retain a usable key")
-    return parsed
-
-
 def verify_registry(raw: bytes, trust: object) -> VerifiedRegistry:
     """Verify the schema, full canonical payload and raw Ed25519 signature.
 
@@ -109,30 +84,16 @@ def verify_registry(raw: bytes, trust: object) -> VerifiedRegistry:
     ImportError
         The optional cryptography dependency is unavailable.
     """
-    if len(raw) > REGISTRY_LIMIT:
-        raise ValueError("registry exceeds its size limit")
-    canonical = canonicalize_json(raw)
-    document = validate_document(json.loads(canonical))
+    canonical, document, key_id, decoded = registry_document(raw)
     signature = object_fields(document["signature"], {"version", "algorithm", "key_id", "value"})
-    if (
-        type(signature["version"]) is not int
-        or signature["version"] != 1
-        or signature["algorithm"] != "ed25519"
-    ):
-        raise ValueError("registry signature algorithm or version is invalid")
-    key_id = text(signature["key_id"], identifier=True)
     keys = registry_trust(trust)
     if key_id not in keys:
         raise ValueError("registry signer is not trusted")
-    if "next_trust_bundle" in document:
-        registry_trust(document["next_trust_bundle"])
-    value = text(signature["value"])
-    try:
-        decoded = base64.b64decode(value, validate=True)
-    except (ValueError, binascii.Error) as exc:
-        raise ValueError("registry signature encoding is invalid") from exc
-    if len(decoded) != 64 or base64.b64encode(decoded).decode("ascii") != value:
-        raise ValueError("registry signature must be raw Ed25519")
+    if (
+        "next_trust_bundle" in document
+        and registry_trust(document["next_trust_bundle"]).get(key_id) != keys[key_id]
+    ):
+        raise ValueError("registry announcement revokes or replaces its signer")
     payload = dict(document)
     payload["signature"] = {key: item for key, item in signature.items() if key != "value"}
     signed = canonical_json(payload)

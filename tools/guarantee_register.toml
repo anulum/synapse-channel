@@ -110,7 +110,7 @@ released = []
 id = "signed-mcp-registry"
 title = "Signed MCP registry inspection"
 described = ["docs/mcp-registry.md"]
-implemented = ["src/synapse_channel/mcp_registry.py", "src/synapse_channel/mcp_registry_schema.py", "src/synapse_channel/mcp_registry_state.py"]
+implemented = ["src/synapse_channel/mcp_registry.py", "src/synapse_channel/mcp_registry_envelope.py", "src/synapse_channel/mcp_registry_schema.py", "src/synapse_channel/mcp_registry_state.py"]
 wired = [{ kind = "cli", name = "mcp-registry" }]
 qualified = []
 released = []
