@@ -21,7 +21,7 @@ shows how to read the measured figure from CI and how to measure it again.
   `pragma: no cover` is listed with a reason in
   `tests/test_coverage_exclusion_ledger.py`.
 - **Population.** On every push to main and every pull request, the `ci`
-  workflow runs the whole test inventory in four shards on Python 3.11,
+  workflow runs the whole test inventory in eight shards on Python 3.11,
   3.12 and 3.13. The Python 3.12 shards record coverage, including
   subprocesses and the native Linux profiles listed in `CONTRIBUTING.md`.
 - **Gate.** `tools/ci_shard_artifacts.py verify` checks that the shards

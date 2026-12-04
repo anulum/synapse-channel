@@ -96,7 +96,7 @@ The `Makefile` wraps the common tasks (`make help` lists them):
 
 The Linux planning job collects the modules for each interpreter and publishes
 one immutable assignment per lane. It checks the assignment's complete module
-union and emits the matrix indices before the four shards per interpreter can
+union and emits the matrix indices before the eight shards per interpreter can
 start. Each worker checks its own pytest collection against the assigned lane and
 records the plan digest with the results.
 

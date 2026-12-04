@@ -99,7 +99,7 @@ jobs:
       count: ${{ steps.matrix.outputs.count }}
       indices: ${{ steps.matrix.outputs.indices }}
     env:
-      SHARD_COUNT: "4"
+      SHARD_COUNT: "8"
     steps:
       - name: Harden the runner (egress audit)
         if: runner.os == 'Linux'
@@ -177,7 +177,7 @@ jobs:
             history=()
             if [ -e timing-history/timings.json ] || [ -L timing-history/timings.json ]; then history=(--history timing-history/timings.json); fi
             "$runtime" -m tools.ci_shard_plan build --inventory "discovery/$lane.json" \
-              --count "$SHARD_COUNT" --target-seconds 1200 --output "planning/$lane.json" "${history[@]}"
+              --count "$SHARD_COUNT" --target-seconds 600 --output "planning/$lane.json" "${history[@]}"
           done
           if [ -e timing-history/timings-win32.json ] || [ -L timing-history/timings-win32.json ]; then
             "$REFERENCE_PYTHON" -c 'from pathlib import Path; from tools.pytest_shard_schedule import load_shard_timings; load_shard_timings(Path("timing-history/timings-win32.json"), "3.12")'
