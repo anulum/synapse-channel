@@ -23,6 +23,7 @@ from synapse_channel.core.allowance_clock import (
     AllowanceClockRequest,
     allowance_clock_request,
 )
+from synapse_channel.core.allowance_snapshot import label
 from synapse_channel.core.secure_path import assert_owner_only_dir_path
 from synapse_channel.operations.allowance_clock_transport import ClockTransport, reserve_clock_seat
 from synapse_channel.operations.runner import (
@@ -35,7 +36,7 @@ from synapse_channel.operations.runner import (
     load_grants,
     recheck_plan,
 )
-from synapse_channel.operations.runner_journal import run_directory, write_record
+from synapse_channel.operations.runner_journal import read_record, run_directory, write_record
 
 
 @dataclass(frozen=True)
@@ -110,6 +111,38 @@ def _record_start(
         ) from None
 
 
+def _previous_attempt(journal: Path, request: AllowanceClockRequest) -> RunReport | None:
+    """Reconcile an existing start without letting a bucket-key change replay it."""
+    for operation_id in (request.operation_id, request.legacy_operation_id):
+        directory = run_directory(journal, operation_id)
+        if not directory.exists() and not directory.is_symlink():
+            continue
+        assert_owner_only_dir_path(directory, purpose="allowance clock operation")
+        previous = inquire(journal, operation_id)
+        if previous.state == "absent":
+            continue
+        if operation_id == request.operation_id or _legacy_matches(directory, request):
+            return previous
+    return None
+
+
+def _legacy_matches(directory: Path, request: AllowanceClockRequest) -> bool:
+    start = read_record(directory, "start.json")
+    bucket = None if start is None else label(start.get("bucket"))
+    if (
+        start is None
+        or start.get("operation") != ALLOWANCE_CLOCK_OPERATION
+        or start.get("operation_id") != request.legacy_operation_id
+        or start.get("account") != request.account
+        or start.get("episode_id") != request.episode_id
+        or bucket is None
+    ):
+        raise AllowanceClockRefused(
+            "the earlier allowance attempt has no trustworthy bucket binding"
+        )
+    return bucket == request.binding.bucket
+
+
 async def start_allowance_clock(
     run: RunPlan,
     request: AllowanceClockRequest,
@@ -129,11 +162,9 @@ async def start_allowance_clock(
     journal.mkdir(mode=0o700, parents=True, exist_ok=True)
     assert_owner_only_dir_path(journal, purpose="allowance clock journal")
     directory = run_directory(journal, request.operation_id)
-    if directory.exists() or directory.is_symlink():
-        assert_owner_only_dir_path(directory, purpose="allowance clock operation")
-        previous = inquire(journal, request.operation_id)
-        if previous.state != "absent":
-            return previous
+    previous = _previous_attempt(journal, request)
+    if previous is not None:
+        return previous
     authority = f"{AUTHORITY_SOURCE} {execution.grants}"
     started = False
     try:

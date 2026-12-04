@@ -51,12 +51,16 @@ from synapse_channel.operations.runner import (
     fingerprint_executable,
     plan_allowance_clock,
 )
+from synapse_channel.operations.runner_journal import write_record
 from synapse_channel.participants.allowance import AllowanceIdentity, AllowanceWindow, snapshot
+from synapse_channel.participants.allowance_adapters import allowance_windows
 
 _ACCOUNT = "lab-account"
 _HOST = "lab-host"
 _SEAT = "LAB/allowance-seat"
 _BUCKET = "codex:primary"
+_OTHER_ACCOUNT = "lab-other-account"
+_SECONDARY = "codex:secondary"
 
 _ADAPTER = r"""
 import argparse
@@ -133,6 +137,21 @@ class Lab:
             "5",
         ]
 
+    def record_windows(
+        self,
+        minute: int,
+        windows: tuple[AllowanceWindow, ...],
+        *,
+        account: str = _ACCOUNT,
+        seat: str = _SEAT,
+        host: str = _HOST,
+    ) -> None:
+        """Append captured windows to the real R-3a ledger."""
+        when = self.at + timedelta(minutes=minute)
+        identity = AllowanceIdentity(account, seat, host, when)
+        doc = snapshot("codex", identity, "1.0", windows)
+        import_allowance(self.store, account, json.dumps(doc).encode(), now=when)
+
     def observe(
         self,
         minute: int,
@@ -140,10 +159,11 @@ class Lab:
         started: bool | None,
         used: float = 0,
         seat: str = _SEAT,
+        account: str = _ACCOUNT,
+        host: str = _HOST,
     ) -> None:
         """Append a genuine R-3a reading through the public journal function."""
         when = self.at + timedelta(minutes=minute)
-        identity = AllowanceIdentity("lab-login", seat, _HOST, when)
         window = AllowanceWindow(
             _BUCKET,
             used,
@@ -151,26 +171,38 @@ class Lab:
             when + timedelta(days=7) if started else None,
             started,
         )
-        doc = snapshot("codex", identity, "1.0", (window,))
-        import_allowance(self.store, _ACCOUNT, json.dumps(doc).encode(), now=when)
+        self.record_windows(minute, (window,), account=account, seat=seat, host=host)
 
-    def bind(self, *, enabled: bool, vendor: str = "openai") -> None:
+    def bind(
+        self,
+        *,
+        enabled: bool,
+        vendor: str = "openai",
+        account: str = _ACCOUNT,
+        bucket: str = _BUCKET,
+        supersedes: str | None = None,
+        status: str = "active",
+    ) -> str:
         """Apply the owner's current account binding through the entitlement store."""
-        settings: dict[str, object] = {"vendor": vendor, "label": "lab-login"}
+        settings: dict[str, object] = {"vendor": vendor, "label": account}
         if enabled:
-            settings["clock_start"] = {"host": _HOST, "seat": _SEAT, "bucket": _BUCKET}
-        event = {
-            "event_id": f"lab-bind-{vendor}-{enabled}",
+            settings["clock_start"] = {"host": _HOST, "seat": _SEAT, "bucket": bucket}
+        event_id = f"bind-{account}-{bucket.replace(':', '-')}"
+        event: dict[str, object] = {
+            "event_id": event_id,
             "kind": "account",
-            "account_id": _ACCOUNT,
+            "account_id": account,
             "label": "Lab allowance account",
-            "status": "active",
+            "status": status,
             "allowance": settings,
-            "recorded_at": self.at.isoformat(),
+            "recorded_at": (self.at + timedelta(seconds=bool(supersedes))).isoformat(),
             "source": "operator",
             "confidence": "operator",
         }
+        if supersedes is not None:
+            event["supersedes"] = supersedes
         assert append_event(self.store, event)
+        return event_id
 
     def set_transport(self, **changes: object) -> None:
         """Change the lab seat state without changing the executable fingerprint."""
@@ -183,7 +215,9 @@ class Lab:
         }
         self.state.write_text(json.dumps({**state, **changes}))
 
-    def set_grant(self, seat: str = _SEAT, *, expires: float | None = None) -> None:
+    def set_grant(
+        self, seat: str = _SEAT, *, expires: object = None, component: str = "lab-adapter"
+    ) -> None:
         """Write the operator's current grant for just one seat and component."""
         self.grant.write_text(
             json.dumps(
@@ -191,7 +225,7 @@ class Lab:
                     "grants": [
                         {
                             "subject": seat,
-                            "component": "lab-adapter",
+                            "component": component,
                             "permissions": ["operation-execute"],
                             "expires_at": time.time() + 600 if expires is None else expires,
                         }
@@ -540,4 +574,161 @@ async def test_unbound_or_altered_operation_plans_are_refused(lab: Lab) -> None:
             journal=clock_run_journal(lab.store),
             timeout=1,
         )
+    assert not lab.sent()
+
+
+@pytest.mark.parametrize(
+    ("enabled", "status", "minute", "host", "refused"),
+    [
+        (True, "active", None, _HOST, True),
+        (True, "suspended", None, _HOST, False),
+        (False, "active", 2, _HOST, True),
+        (False, "suspended", 1, _HOST, True),
+        (False, "active", 0, _HOST, False),
+        (False, "active", 2, "lab-other-host", False),
+        (False, "active", 45, _HOST, False),
+    ],
+)
+def test_clock_refuses_a_seat_shared_by_accounts(
+    lab: Lab, enabled: bool, status: str, minute: int | None, host: str, refused: bool
+) -> None:
+    """Require one real ledger account for the same host and seat."""
+    lab.bind(enabled=True)
+    lab.bind(enabled=enabled, account=_OTHER_ACCOUNT, status=status)
+    lab.observe(1, started=False)
+    if minute is not None:
+        lab.observe(minute, started=True, used=10, account=_OTHER_ACCOUNT, host=host)
+    assert main(lab.cli()) == (2 if refused else 0)
+    assert len(lab.sent()) == (0 if refused else 1)
+
+
+def test_native_codex_running_window_rearms_a_later_dormant_episode(lab: Lab) -> None:
+    """Use the shipped Codex reader's active fields without treating unknown as dormant."""
+    lab.bind(enabled=True)
+    lab.observe(1, started=False)
+    assert main(lab.cli()) == 0
+    initial = lab.sent()[0]["operation_id"]
+    expires = lab.at + timedelta(days=7)
+    native = {
+        "rateLimits": {
+            "limitId": "codex",
+            "primary": {
+                "usedPercent": 35,
+                "windowDurationMins": 10080,
+                "resetsAt": int(expires.timestamp()),
+            },
+        }
+    }
+    windows = allowance_windows("codex", json.dumps(native).encode())
+    assert len(windows) == 1 and windows[0].window_started is None
+    lab.record_windows(2, windows)
+    assert main(lab.cli()) == 2
+    lab.observe(3, started=False)
+    assert main(lab.cli()) == 0
+    assert len(lab.sent()) == 2 and lab.sent()[1]["operation_id"] != initial
+
+
+def test_bucket_ids_are_distinct_and_legacy_attempts_are_reconciled(
+    lab: Lab, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Keep both per-bucket attempts distinct without replaying the first version's receipt."""
+    old_binding = lab.bind(enabled=True)
+    lab.record_windows(
+        1,
+        (
+            AllowanceWindow(_BUCKET, 0, 10080, window_started=False),
+            AllowanceWindow(_SECONDARY, 0, 10080, window_started=False),
+        ),
+    )
+    first = allowance_clock_request(lab.store, _ACCOUNT, now=datetime.now(UTC))
+    original_key = json.dumps((first.account, first.vendor, first.episode_id)).encode()
+    legacy_id = "allowance-clock-" + hashlib.sha256(original_key).hexdigest()
+    assert first.legacy_operation_id == legacy_id
+    journal = clock_run_journal(lab.store)
+    journal.mkdir(mode=0o700)
+    legacy = journal / legacy_id
+    write_record(
+        legacy,
+        "start.json",
+        {
+            "operation_id": legacy_id,
+            "operation": ALLOWANCE_CLOCK_OPERATION,
+            "account": _ACCOUNT,
+            "bucket": _BUCKET,
+            "episode_id": first.episode_id,
+        },
+    )
+    assert main(lab.cli()) == 3
+    assert json.loads(capsys.readouterr().out)["operation_id"] == legacy_id
+    assert not lab.sent()
+
+    lab.bind(enabled=True, bucket=_SECONDARY, supersedes=old_binding)
+    second = allowance_clock_request(lab.store, _ACCOUNT, now=datetime.now(UTC))
+    assert first.episode_id == second.episode_id
+    assert first.operation_id != second.operation_id
+    lab.set_transport(bucket=_SECONDARY)
+    assert main(lab.cli()) == 0
+    assert len(lab.sent()) == 1 and lab.sent()[0]["operation_id"] == second.operation_id
+
+
+@pytest.mark.parametrize(
+    ("component", "expiry"), [("*", None), ("lab-adapter", True), ("lab-adapter", float("inf"))]
+)
+def test_allowance_adapter_grant_must_name_the_component(
+    lab: Lab, component: str, expiry: object
+) -> None:
+    """Require an exact adapter component and a valid expiry for the clock grant."""
+    lab.bind(enabled=True)
+    lab.observe(1, started=False)
+    lab.set_grant(component=component, expires=expiry)
+    assert main(lab.cli()) == 2
+    assert not lab.sent()
+    lab.set_grant()
+    assert main(lab.cli()) == 0
+    assert len(lab.sent()) == 1
+
+
+async def test_cross_account_observation_before_apply_cancels_the_reservation(lab: Lab) -> None:
+    """Recheck seat ownership under the reservation before the start record."""
+    lab.bind(enabled=True)
+    lab.bind(enabled=False, account=_OTHER_ACCOUNT)
+    lab.observe(1, started=False)
+    _, _, request, run = _prepared_clock(lab)
+
+    @asynccontextmanager
+    async def reserve(
+        _run: RunPlan, _request: AllowanceClockRequest
+    ) -> AsyncIterator[ApplyClockRequest]:
+        lab.observe(2, started=True, used=10, account=_OTHER_ACCOUNT)
+
+        async def apply() -> None:
+            pytest.fail("a seat with newer evidence on another account must not apply")
+
+        yield apply
+
+    with pytest.raises(AllowanceClockRefused, match="observation on another account"):
+        await start_allowance_clock(
+            run, request, ClockExecution(lab.store, lab.grant), transport=reserve
+        )
+    assert not list(clock_run_journal(lab.store).glob("*/start.json"))
+
+
+def test_legacy_attempt_with_no_bucket_cannot_be_replayed(lab: Lab) -> None:
+    """Keep ambiguous legacy journal records from admitting a second attempt."""
+    lab.bind(enabled=True)
+    lab.observe(1, started=False)
+    request = allowance_clock_request(lab.store, _ACCOUNT, now=datetime.now(UTC))
+    journal = clock_run_journal(lab.store)
+    journal.mkdir(mode=0o700)
+    write_record(
+        journal / request.legacy_operation_id,
+        "start.json",
+        {
+            "operation_id": request.legacy_operation_id,
+            "operation": ALLOWANCE_CLOCK_OPERATION,
+            "account": _ACCOUNT,
+            "episode_id": request.episode_id,
+        },
+    )
+    assert main(lab.cli()) == 2
     assert not lab.sent()

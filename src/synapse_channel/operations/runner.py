@@ -43,6 +43,7 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import math
 import os
 import selectors
 import shutil
@@ -52,7 +53,7 @@ import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, NoReturn, TypeGuard, cast
 
 from synapse_channel.core.allowance_clock import ALLOWANCE_CLOCK_OPERATION, AllowanceClockRequest
 from synapse_channel.operations.catalogue import Catalogue
@@ -304,6 +305,19 @@ def recheck_plan(run: RunPlan, now: float) -> str:
     return basis
 
 
+def _reject_grant_constant(_value: str) -> NoReturn:
+    raise ValueError("grant JSON requires finite numbers")
+
+
+def _finite_expiry(value: object) -> TypeGuard[int | float]:
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return False
+    try:
+        return math.isfinite(value)
+    except OverflowError:
+        return False
+
+
 def load_grants(path: Path) -> list[dict[str, Any]]:
     """Read the operator's grants file, refusing one that others may change.
 
@@ -328,11 +342,13 @@ def load_grants(path: Path) -> list[dict[str, Any]]:
     ):
         raise OperationRunRefused("the grants file must be this user's, writable by no one else")
     try:
-        grants = json.loads(text)["grants"]
+        grants = json.loads(text, parse_constant=_reject_grant_constant)["grants"]
     except (ValueError, KeyError, TypeError) as exc:
         raise OperationRunRefused('the grants file is not {"grants": [...]}') from exc
     if not isinstance(grants, list) or not all(isinstance(grant, dict) for grant in grants):
         raise OperationRunRefused('the grants file is not {"grants": [...]}')
+    if any(not _finite_expiry(grant.get("expires_at")) for grant in grants):
+        raise OperationRunRefused("every grant expires_at must be a finite number")
     return grants
 
 
@@ -341,12 +357,15 @@ def authorised(
 ) -> bool:
     """Return whether unexpired grants give ``subject`` every permission ``row`` needs."""
     held: set[str] = set()
+    components = {row.component}
+    if row.operation != ALLOWANCE_CLOCK_OPERATION:
+        components.add("*")
     for grant in grants:
         expires = grant.get("expires_at")
         if (
             grant.get("subject") == subject
-            and grant.get("component") in {row.component, "*"}
-            and isinstance(expires, int | float)
+            and grant.get("component") in components
+            and _finite_expiry(expires)
             and now < expires
             and isinstance(grant.get("permissions"), list)
         ):

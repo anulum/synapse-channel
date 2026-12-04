@@ -1089,3 +1089,43 @@ def test_a_collector_that_fails_after_the_start_never_abandons_the_run(
     assert report["output_error"] == "the output could not be read: PermissionError"
     assert (asked.state, asked.output_error) == ("confirmed_done", report["output_error"])
     assert world.invocations() == ["setting set mode sandboxed"]
+
+
+@pytest.mark.parametrize(
+    ("operation", "arguments"),
+    [
+        ("session.list", {}),
+        ("setting.write", {"key": "mode", "value": "strict"}),
+    ],
+)
+@pytest.mark.parametrize("expiry", [float("inf"), float("nan"), True, "4102444800", None, 10**400])
+def test_local_operations_reject_invalid_grant_expiries(
+    world: World,
+    operation: str,
+    arguments: dict[str, object],
+    expiry: object,
+) -> None:
+    """Apply the shared expiry validation to reads and changes before invocation."""
+    content = json.loads(world.grants.read_text(encoding="utf-8"))
+    content["grants"][0]["expires_at"] = expiry
+    world.grants.write_text(json.dumps(content), encoding="utf-8")
+    with pytest.raises(OperationRunRefused, match="grant"):
+        world.run(operation, arguments)
+    assert world.invocations() == []
+    assert run_state(world.journal, operation.replace(".", "-")) == ("absent", None)
+
+
+@pytest.mark.parametrize("expiry", [float("inf"), float("nan"), True, "4102444800", None])
+def test_authorised_requires_real_finite_timestamp_even_for_parsed_grants(
+    world: World,
+    expiry: object,
+) -> None:
+    """Keep direct authorisation fail-closed independently of file parsing."""
+    row = world.catalogue.rows()[0]
+    grant = {
+        "subject": "PROJECT/seat",
+        "component": row.component,
+        "permissions": list(row.required_authorities),
+        "expires_at": expiry,
+    }
+    assert not authorised([grant], subject="PROJECT/seat", row=row, now=0.0)

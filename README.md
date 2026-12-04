@@ -1983,7 +1983,7 @@ an installed protected runtime or revocation fencing.
 | Classes | 1764 |
 | Wire message types | 137 |
 | CLI subcommands | 363 |
-| Test functions | 16851 |
+| Test functions | 16860 |
 | Benchmark harnesses | 17 |
 | Documentation pages | 104 |
 | GitHub Actions workflows | 29 |

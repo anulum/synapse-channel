@@ -406,3 +406,23 @@ def test_verify_result_component_refuses_a_catalogue_of_the_earlier_schema(
     argv[argv.index(str(world.catalogue_file))] = str(legacy)
     assert main(argv) == 2
     assert "the earlier schema observes nothing" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("expiry", [float("inf"), True])
+def test_approved_hub_apply_still_requires_valid_local_grant_expiry(
+    world: ObservedWorld,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    expiry: object,
+) -> None:
+    """Refuse the approved mutation before asking for a hub attempt."""
+    hub = ScriptedHub(monkeypatch)
+    approved = _digest(world, projection_digest({"mode": "lax"}))
+    content = json.loads(world.grants.read_text(encoding="utf-8"))
+    content["grants"][0]["expires_at"] = expiry
+    world.grants.write_text(json.dumps(content), encoding="utf-8")
+    expect = ("--expect-projection", str(world.expected))
+    assert main(_command(world, *_hub("--intent-sha256", approved, *expect))) == 2
+    assert "grant" in capsys.readouterr().err
+    assert hub.requests == []
+    assert "setting set mode strict" not in world.invocations()

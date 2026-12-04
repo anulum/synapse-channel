@@ -270,7 +270,8 @@ subscription account. Use `synapse ops start-allowance` with the account ID,
 the exact qualified adapter's component, version and OS, a qualification
 profile and the operator's grants file. The bound seat must hold
 `operation-execute` for the adapter. The owner enables a single observation
-bucket, host and seat on the account through the allowance ledger.
+bucket, host and seat on the account through the allowance ledger. The grant
+must name the adapter component explicitly.
 
 ```sh
 synapse ops start-allowance --account example --component seat-adapter \
@@ -282,7 +283,8 @@ arguments are `account`, `seat`, `bucket` and `operation_id`. There is no
 interactive obligation or disclosure.
 
 The command only accepts explicit restored, dormant evidence from the bound
-seat. It passes the account, seat, bucket and stable operation ID to the
+seat. A second active account with the same seat binding or a current
+observation on another account makes the seat ineligible. It passes the account, seat, bucket and stable operation ID to the
 qualified adapter; it does not take a prompt, credential, model override or
 fallback account. The adapter must reserve the exact seat between turns and
 revalidate its live account and idle state together. The qualification covers
@@ -296,7 +298,8 @@ attempt, then writes `{"action":"apply"}` once. The adapter submits a single
 minimal request on that seat and returns
 `{"status":"submitted","operation_id":"..."}` only after the provider accepts
 it. A submitted request does not prove a window started. A lost reply stays
-unknown and the same recovery episode is never replayed. The extra
+unknown and the same recovery episode is never replayed. Attempt IDs are
+scoped to the account, bucket and recovery episode. The extra
 `allowance-clock-runs` directory beside the owner ledger uses the operations
 run journal format and is readable with `synapse ops inquire --journal PATH`.
 
@@ -323,7 +326,8 @@ same checked path:
    before the run. It is `{"grants": [{"subject", "permissions", "component",
    "expires_at"}]}`, owned by this user and writable by no one else. Every
    permission the row's effects need must be held, unexpired, by
-   `--subject` for this component (or `*`). The gate is checked again too,
+   `--subject` for this component (or `*`). Each grant needs a finite numeric
+   `expires_at` in Unix seconds. The gate is checked again too,
    so a bundle that expired since planning refuses the run.
 4. **Qualified invocation.** The executable is fingerprinted again. A program
    replaced since planning refuses the run.
