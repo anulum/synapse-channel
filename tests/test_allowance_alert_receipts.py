@@ -54,7 +54,7 @@ def test_concurrent_claims_and_interrupted_attempt_survive_reopen(tmp_path: Path
 def test_receipt_store_refuses_a_distinct_existing_sqlite_layout(tmp_path: Path) -> None:
     """Never initialise alert receipts on top of an unrelated database."""
     path = tmp_path / "user.db"
-    with sqlite3.connect(path) as connection:
+    with closing(sqlite3.connect(path)) as connection, connection:
         connection.execute("CREATE TABLE archive (content TEXT)")
         connection.execute("INSERT INTO archive VALUES ('prior data')")
         connection.execute("PRAGMA user_version=1")

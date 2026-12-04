@@ -13,6 +13,7 @@ import asyncio
 import json
 import secrets
 import sqlite3
+from contextlib import closing
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -269,7 +270,7 @@ def test_archived_false_reset_is_never_planned(tmp_path: Path) -> None:
     _account(store, now - timedelta(minutes=20))
     _reading(store, observed=now - timedelta(minutes=10), expiry=expiry, now=now, used=50)
     result = _reading(store, observed=now, expiry=expiry + timedelta(seconds=1), now=now, used=55)
-    with sqlite3.connect(store) as connection:
+    with closing(sqlite3.connect(store)) as connection, connection:
         connection.execute(
             "INSERT INTO allowance_resets VALUES (?, ?, ?)",
             (result["reading_id"], "five_hour", "reset_moved_outside_anchor"),
@@ -521,7 +522,7 @@ async def test_concurrent_commands_share_default_receipts(
         finally:
             await close_agents(lead, manager)
     database = state / "synapse-channel" / "allowance-alerts" / "receipts.sqlite3"
-    with sqlite3.connect(database) as connection:
+    with closing(sqlite3.connect(database)) as connection, connection:
         assert connection.execute(
             "SELECT status, COUNT(*) FROM allowance_alert_receipts GROUP BY status"
         ).fetchall() == [("delivered", 4)]
@@ -534,7 +535,7 @@ def test_inaccessible_hub_does_not_claim_an_unsent_alert(
     """Keep all messages eligible after pre-send connection failure."""
     assert _notify(cli_files, "--uri", f"ws://127.0.0.1:{free_port()}", "--send") == 2
     assert "could not register" in capsys.readouterr().err
-    with sqlite3.connect(cli_files[2]) as connection:
+    with closing(sqlite3.connect(cli_files[2])) as connection, connection:
         assert connection.execute("SELECT COUNT(*) FROM allowance_alert_receipts").fetchone() == (
             0,
         )

@@ -14,6 +14,7 @@ import json
 import os
 import sqlite3
 import sys
+from contextlib import closing
 from pathlib import Path
 from typing import Any
 
@@ -303,7 +304,7 @@ async def test_invalid_or_failed_record_writes_leave_no_verdict(tmp_path: Path) 
                     lambda row: row.get("request_id") == "invalid-verdict"
                 )
                 assert receipt["guardrail"]["reason"] == "invalid_verdict"
-                with sqlite3.connect(path) as conn:
+                with closing(sqlite3.connect(path)) as conn, conn:
                     conn.execute(
                         "CREATE TRIGGER refuse_verdict BEFORE INSERT ON events "
                         "WHEN NEW.kind = 'guardrail_verdict' "

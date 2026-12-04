@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -162,7 +163,7 @@ def test_only_recorded_reset_changes_headroom(ledger: Path) -> None:
         ledger, "primary", _reading(5, 50, reset=expected + timedelta(hours=1)), now=_NOW
     )
     assert shifted["resets"] == {"seven_day": "reset_moved_outside_anchor"}
-    with sqlite3.connect(ledger) as connection:
+    with closing(sqlite3.connect(ledger)) as connection, connection:
         stored = connection.execute(
             "SELECT reading_id, reason FROM allowance_resets ORDER BY rowid"
         ).fetchall()
@@ -237,7 +238,7 @@ def test_missing_and_corrupt_journal_do_not_modify_existing_data(
     assert routing_allowances(missing, frozenset({"primary"}), as_of=_NOW) == {}
     assert _view(ledger)["history"] == []
     assert routing_allowances(ledger, frozenset(), as_of=_NOW) == {}
-    with sqlite3.connect(ledger) as connection:
+    with closing(sqlite3.connect(ledger)) as connection, connection:
         connection.execute("CREATE TABLE allowance_readings (reading_id TEXT)")
     with pytest.raises(EntitlementStoreError, match="incomplete"):
         allowance_report(ledger, as_of=_NOW)
@@ -262,7 +263,7 @@ def test_corrupt_recorded_model_bindings_refuse_to_project_allowance(
 ) -> None:
     """Refuse corrupt on-disk model associations rather than unbinding a cap."""
     import_allowance(ledger, "primary", _reading(1, 100), now=_NOW)
-    with sqlite3.connect(ledger) as connection:
+    with closing(sqlite3.connect(ledger)) as connection, connection:
         connection.execute("UPDATE allowance_readings SET bucket_models = ?", (damaged,))
     with pytest.raises(EntitlementStoreError, match="cannot read allowance evidence"):
         allowance_report(ledger, as_of=_NOW)
@@ -275,7 +276,7 @@ def test_first_failed_import_does_not_create_partial_tables(ledger: Path) -> Non
     raw = _reading(1, 50).decode("utf-8").encode("utf-16")
     with pytest.raises(AllowanceSnapshotError, match="snapshot JSON"):
         import_allowance(ledger, "primary", raw, now=_NOW)
-    with sqlite3.connect(ledger) as connection:
+    with closing(sqlite3.connect(ledger)) as connection, connection:
         assert (
             connection.execute(
                 "SELECT name FROM sqlite_master WHERE name LIKE 'allowance_%'"
@@ -347,7 +348,7 @@ def test_clock_drift_is_not_a_reset(
     assert Decimal(_view(path)["buckets"][bucket]["headroom_percent"]) == expected
     limits = routing_allowances(path, frozenset({"primary"}), as_of=_NOW)
     assert limits["primary"].remaining("candidate") == Decimal(expected)
-    with sqlite3.connect(path) as connection:
+    with closing(sqlite3.connect(path)) as connection, connection:
         assert connection.execute("SELECT COUNT(*) FROM allowance_resets").fetchone() == (0,)
 
 
@@ -384,14 +385,14 @@ def test_legacy_jitter_reset_is_retained_for_audit_but_ignored(ledger: Path) -> 
     receipt = import_allowance(ledger, "primary", jitter, now=_NOW)
     legacy = "reset_moved_outside_anchor"
     row = (receipt["reading_id"], "seven_day", legacy)
-    with sqlite3.connect(ledger) as connection:
+    with closing(sqlite3.connect(ledger)) as connection, connection:
         connection.execute("INSERT OR REPLACE INTO allowance_resets VALUES (?, ?, ?)", row)
     report = _view(ledger)
     assert report["buckets"]["seven_day"]["headroom_percent"] == "10"
     assert report["history"][1]["resets"] == {}
     assert report["history"][1]["recorded_resets"] == {"seven_day": legacy}
     assert import_allowance(ledger, "primary", jitter, now=_NOW)["resets"] == {}
-    with sqlite3.connect(ledger) as connection:
+    with closing(sqlite3.connect(ledger)) as connection, connection:
         assert connection.execute(
             "SELECT reading_id, bucket, reason FROM allowance_resets"
         ).fetchall() == [row]
