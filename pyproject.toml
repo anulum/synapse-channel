@@ -13,7 +13,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "synapse-channel"
 version = "0.99.71"
-description = "Local-first coordination bus for AI agents across one repository or a whole ecosystem: work claims, presence, chat, a shared plan, and resource sharing over a WebSocket hub"
+description = "Mission-critical coordination for AI agent fleets: claims before action, operator approvals, an append-only journal and replay, local-first over one WebSocket hub"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "AGPL-3.0-or-later"
@@ -21,7 +21,7 @@ license-files = ["LICENSE", "NOTICE.md", "LICENSES/*"]
 authors = [
   { name = "Miroslav Šotek", email = "protoscience@anulum.li" },
 ]
-keywords = ["multi-agent", "coordination", "websocket", "task-claims", "local-first"]
+keywords = ["multi-agent", "coordination", "websocket", "task-claims", "local-first", "mission-critical", "ai-agents", "approvals", "audit-trail"]
 classifiers = [
   "Development Status :: 4 - Beta",
   "Intended Audience :: Developers",

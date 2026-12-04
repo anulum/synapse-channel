@@ -10,14 +10,14 @@ SYNAPSE CHANNEL — repository overview
 -->
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/anulum/synapse-channel/main/docs/assets/synapse_channel_header.png" width="1280" alt="SYNAPSE CHANNEL — local-first coordination bus for AI agents">
+  <img src="https://raw.githubusercontent.com/anulum/synapse-channel/main/docs/assets/synapse_channel_header.png" width="1280" alt="SYNAPSE CHANNEL — mission-critical coordination for AI agent fleets">
 </p>
 
 > This repository is a public mirror of ANULUM's canonical source; development history predating publication is held privately.
 
 <p align="center">
-  <strong>The local-first coordination bus for fleets of AI agents.</strong><br>
-  One WebSocket hub is the shared source of truth for presence, file-scope claims, a shared plan, task status, and capabilities — for agents working in one repository or across a whole ecosystem of them.
+  <strong>Mission-critical coordination for AI agent fleets.</strong><br>
+  For complex, specialised systems where a wrong agent action is expensive. SYNAPSE CHANNEL has consequential steps claimed before they happen, approved by an authorised operator when policy requires it, recorded in an append-only journal, and reconstructable afterwards — local-first, on infrastructure you control.
 </p>
 
 <p align="center">
@@ -65,6 +65,11 @@ across projects and share one plan, while file-scope claims keep the agents in a
 one repository from receiving overlapping live authority. Documented provider
 hooks and the staged Git gate enforce that authority only on their covered
 mutation surfaces.
+
+It is built for teams whose agents touch things that matter — regulated software
+delivery, platform operations, hardware engineering, laboratories and large
+multi-vendor fleets. [Mission-critical workflows](docs/mission-critical.md)
+explains what that means, what it does not claim, and when you do not need it.
 
 ### See it refuse, crash and recover
 
@@ -1980,7 +1985,7 @@ an installed protected runtime or revocation fencing.
 | CLI subcommands | 353 |
 | Test functions | 16744 |
 | Benchmark harnesses | 17 |
-| Documentation pages | 103 |
+| Documentation pages | 104 |
 | GitHub Actions workflows | 29 |
 | Optional-dependency groups | 14 |
 

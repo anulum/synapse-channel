@@ -21,12 +21,13 @@ SYNAPSE CHANNEL — aperçu du dépôt (traduction française ; l'original angla
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/anulum/synapse-channel/main/docs/assets/synapse_channel_header.png" width="1280" alt="SYNAPSE CHANNEL — local-first multi-agent coordination bus">
+  <img src="https://raw.githubusercontent.com/anulum/synapse-channel/main/docs/assets/synapse_channel_header.png" width="1280" alt="SYNAPSE CHANNEL — mission-critical coordination for AI agent fleets">
 </p>
 
 > This repository is a public mirror of ANULUM's canonical source; development history predating publication is held privately.
 
 <p align="center">
+  <strong>Coordination de flottes d'agents IA pour les workflows critiques.</strong><br>
   <em>Coordonnez les agents IA parallèles par des périmètres de fichiers déclarés ; les hooks et le contrôle Git couvrent uniquement leurs mutations documentées.</em>
 </p>
 

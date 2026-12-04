@@ -1,6 +1,12 @@
 # SYNAPSE CHANNEL
 
-**The local-first coordination bus for fleets of AI agents.**
+**Mission-critical coordination for AI agent fleets.**
+
+For complex, specialised systems where a wrong agent action is expensive.
+SYNAPSE CHANNEL has consequential steps claimed before they happen, approved by
+an authorised operator when policy requires it, recorded in an append-only
+journal, and reconstructable afterwards — local-first, on infrastructure you
+control. [What that means, and what it does not claim.](mission-critical.md)
 
 *Flagship example: coordinate parallel AI coding agents through declared file
 scopes — the hub refuses a second overlapping live claim, while covered provider

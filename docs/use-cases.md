@@ -86,6 +86,10 @@ nonparticipating writers or escaped descendants can affect them.
   and cross-repo task dependencies.
 - A builder of **long-running autonomous agents** who wants event-driven wakeups, durable
   coordination, and a resume-after-restart story rather than a polling loop and lost state.
+- A team running agents against a **specialised, complex system** — regulated software,
+  live infrastructure, hardware flows or laboratory instruments — where every consequential
+  step needs a declared owner, an approval path and a record that can be reviewed later. See
+  [mission-critical workflows](mission-critical.md).
 
 Ready to try one of these? Start with the self-contained installed demo in
 [quick start](quickstart.md), then select the required persistent hub, provider

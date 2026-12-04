@@ -22,6 +22,10 @@ execution evidence when carrying a release claim forward.
 
 - **`synapse seat-hold` no longer runs the holder's fork handlers in the agent's child (`src/synapse_channel/seat_hold.py`, `src/synapse_channel/seat_fence.py`, `docs/cli.md`).** The agent was started with `preexec_fn`, so the fork ran every fork handler a library had registered in the holder's process; a process that had used gRPC could abort the agent's child before it executed (exit 134 instead of the agent's start). The parent-death signal, the terminal hand-over and the check that the holder is still the parent now run in a short fence step started by path in an isolated interpreter, which then becomes the agent by `exec`; the holder starts it without `preexec_fn` and in its own process group. The fence reports through a pipe that closes on `exec`, so a refusal, an agent command that cannot be executed, a fence that ends without a report or one that does not report within ten seconds is a failed start (exit 70, marker `failed`). The shipped `synapse seat-hold` command does not load gRPC; the change protects holders embedded in a process that does, and the test suite.
 
+### Documentation
+
+- **SYNAPSE CHANNEL is presented as mission-critical coordination for AI agent fleets (`README.md`, `docs/index.md`, `docs/mission-critical.md`, `docs/why-synapse.md`, `docs/use-cases.md`, `docs/readme/`, `mkdocs.yml`, `pyproject.toml`, `server.json`).** The new page says what mission-critical means here — work where a wrong, unauthorised or unexplainable agent action is expensive, not uptime — who it is for, the five properties with links to the pages that document them, the strict `--secure` preset, what SYNAPSE CHANNEL does not claim (no failover cluster, no containment of hostile agents, no certification), and when you do not need it. The package and MCP server descriptions and the README headline follow.
+
 ## [0.99.71] - 2026-12-03
 
 Core 0.99.71 gives every Claude Code and Codex session its own hub name, and the Claude plugin can bind its bridge and

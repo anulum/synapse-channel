@@ -33,6 +33,16 @@ adapters, crypto, SQLCipher and WASM have their own declared dependencies.
 The hub runs on one machine, and optional client adapters connect existing
 agents within their documented host/version boundaries.
 
+## Who it is for
+
+Teams whose agents act on complex, specialised systems where a wrong action is
+expensive: regulated software delivery, platform operations, hardware
+engineering, laboratories and large multi-vendor fleets. In that work it matters
+who allowed a step, whether it could overlap with another actor, and whether it
+can be reconstructed afterwards. [Mission-critical workflows](mission-critical.md)
+sets out what SYNAPSE CHANNEL contributes there and what it does not claim. If a
+wrong agent action costs you little, you do not need this layer.
+
 ## The problem it removes
 
 The moment you run more than one autonomous agent against shared work, the agents
