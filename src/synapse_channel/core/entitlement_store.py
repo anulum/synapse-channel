@@ -82,19 +82,33 @@ def _prepare_directory(path: Path) -> None:
         raise EntitlementStoreError(str(exc)) from exc
 
 
-def _open(path: Path) -> sqlite3.Connection:
-    """Open a version-checked SQLite file inside an owner-only directory."""
-    _prepare_directory(path.parent)
+def _validate_open_path(path: Path, *, read_only: bool) -> bool:
+    """Check ownership while permitting directory creation only on the write path."""
+    if read_only:
+        try:
+            assert_owner_only_dir_path(path.parent.parent, purpose="entitlement home")
+            assert_owner_only_dir_path(path.parent, purpose="entitlement directory")
+        except SecurePathError as exc:
+            raise EntitlementStoreError(str(exc)) from exc
+    else:
+        _prepare_directory(path.parent)
     if path.is_symlink():
         raise EntitlementStoreError("entitlement store must not be a symlink")
     existed = path.exists()
-    if existed:
+    if existed or read_only:
         try:
             assert_owner_only_file_path(path, purpose="entitlement store")
         except SecurePathError as exc:
             raise EntitlementStoreError(str(exc)) from exc
+    return existed
+
+
+def open_entitlement_store(path: Path, *, read_only: bool = False) -> sqlite3.Connection:
+    """Open a version-checked SQLite file inside an owner-only directory."""
+    existed = _validate_open_path(path, read_only=read_only)
     try:
-        connection = sqlite3.connect(path, timeout=5.0)
+        database = path.absolute().as_uri() + "?mode=ro" if read_only else path
+        connection = sqlite3.connect(database, timeout=5.0, uri=read_only)
         if not existed:
             apply_owner_only_file(path)
         connection.execute("PRAGMA foreign_keys=ON")
@@ -153,7 +167,7 @@ def append_event(path: Path, event: Mapping[str, object]) -> bool:
         payload = json.dumps(validated, sort_keys=True, separators=(",", ":"), allow_nan=False)
     except (TypeError, ValueError) as exc:
         raise EntitlementStoreError("event is not finite JSON") from exc
-    with closing(_open(path)) as connection, connection:
+    with closing(open_entitlement_store(path)) as connection, connection:
         try:
             connection.execute("BEGIN IMMEDIATE")
             prior = [
@@ -195,7 +209,7 @@ def read_events(path: Path) -> tuple[dict[str, object], ...]:
         raise EntitlementStoreError("entitlement store must not be a symlink")
     if not path.exists():
         return ()
-    with closing(_open(path)) as connection:
+    with closing(open_entitlement_store(path)) as connection:
         try:
             rows = connection.execute("SELECT payload FROM events ORDER BY rowid").fetchall()
             decoded = [json.loads(payload) for (payload,) in rows]

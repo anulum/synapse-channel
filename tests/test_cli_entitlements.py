@@ -17,6 +17,7 @@ from pathlib import Path
 
 import pytest
 
+from synapse_channel.cli import main
 from synapse_channel.core.approvals import APPROVAL_NOTE_KIND, format_approval_note
 from synapse_channel.core.compute_credit import approval_subject
 from synapse_channel.core.journal import EventKind
@@ -618,3 +619,131 @@ def test_real_cli_refuses_partial_or_invalid_ollama_counts(tmp_path: Path) -> No
         )
         assert result.returncode == 2
     assert not store.exists()
+
+
+def _allowance_cli(store: Path, *arguments: str) -> int:
+    """Invoke the registered private entitlement command against a test store."""
+    return main(["entitlements", *arguments, "--store", str(store)])
+
+
+def test_collect_import_and_export_allowance_without_editing_register(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Move real collector output through the CLI, owner ledger and export boundary."""
+    store = tmp_path / "private" / "ledger.db"
+    original = b"# Owner's account register\n"
+    register = tmp_path / "ALLOWANCES_AND_SUBSCRIPTIONS_REGISTER_v0.2.md"
+    register.write_bytes(original)
+    now = datetime.now(UTC)
+    account = tmp_path / "account.json"
+    account.write_text(
+        json.dumps(
+            {
+                "event_id": "account-1",
+                "kind": "account",
+                "recorded_at": now.isoformat(),
+                "source": "operator",
+                "confidence": "operator",
+                "account_id": "primary",
+                "label": "Private account label",
+                "status": "active",
+                "allowance": {"vendor": "anthropic", "label": "work"},
+            }
+        ),
+        encoding="utf-8",
+    )
+    account.chmod(0o600)
+    assert _allowance_cli(store, "record", "--file", str(account)) == 0
+    capsys.readouterr()
+    vendor = tmp_path / "captured.json"
+    vendor.write_text('{"rate_limits":{"five_hour":{"used_percentage":87.5}}}', encoding="utf-8")
+    assert (
+        main(
+            [
+                "models",
+                "budget",
+                "claude-statusline",
+                "--input",
+                str(vendor),
+                "--account",
+                "work",
+                "--seat",
+                "P/worker",
+                "--observed-at",
+                (now - timedelta(seconds=1)).isoformat(),
+                "--cli-version",
+                "2.1.336",
+            ]
+        )
+        == 0
+    )
+    raw = capsys.readouterr().out
+    snapshot = tmp_path / "allowance.json"
+    snapshot.write_text(raw, encoding="utf-8")
+    snapshot.chmod(0o600)
+    assert (
+        _allowance_cli(
+            store, "import-allowance", "--account-id", "primary", "--file", str(snapshot)
+        )
+        == 0
+    )
+    assert json.loads(capsys.readouterr().out)["inserted"] is True
+    assert snapshot.read_text() == raw and register.read_bytes() == original
+    assert _allowance_cli(store, "show-allowances") == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["accounts"]["primary"]["buckets"]["five_hour"]["headroom_percent"] == "12.5"
+    outputs = []
+    for _ in range(2):
+        assert _allowance_cli(store, "export-allowances", "--register", str(register)) == 0
+        outputs.append(Path(capsys.readouterr().out.strip()))
+    assert len(set(outputs)) == 2
+    assert all(path.parent == register.parent for path in outputs)
+    assert all(json.loads(path.read_text())["accounts"] == report["accounts"] for path in outputs)
+    assert register.read_bytes() == original
+
+
+def test_allowance_import_rejects_invalid_or_unsafe_files_and_missing_register(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Reject incomplete operator paths without creating accounting or export state."""
+    store = tmp_path / "private" / "ledger.db"
+    capture = tmp_path / "bad.json"
+    capture.write_text("[]", encoding="utf-8")
+    capture.chmod(0o600)
+    assert (
+        _allowance_cli(store, "import-allowance", "--file", str(capture), "--account-id", "primary")
+        == 2
+    )
+    assert "schema" in capsys.readouterr().err
+    assert (
+        _allowance_cli(store, "export-allowances", "--register", str(tmp_path / "missing.md")) == 2
+    )
+    assert "existing regular file" in capsys.readouterr().err
+    assert not store.exists() and not list(tmp_path.glob("ALLOWANCE_SNAPSHOT*"))
+
+
+def test_allowance_export_refuses_to_overwrite_an_existing_path(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Exercise exclusive file creation when a generated export name is taken."""
+    from uuid import UUID
+
+    from synapse_channel import cli_allowances
+
+    class TestClock:
+        @classmethod
+        def now(cls, tz: object = None) -> datetime:
+            return datetime(2026, 1, 2, tzinfo=UTC)
+
+    monkeypatch.setattr(cli_allowances, "datetime", TestClock)
+    monkeypatch.setattr(cli_allowances, "uuid4", lambda: UUID(int=0))
+    register = tmp_path / "register.md"
+    register.write_text("# Current\n", encoding="utf-8")
+    export = tmp_path / "ALLOWANCE_SNAPSHOT_20260102T000000Z_000000000000.json"
+    export.write_text("previous", encoding="utf-8")
+    assert (
+        _allowance_cli(tmp_path / "ledger.db", "export-allowances", "--register", str(register))
+        == 2
+    )
+    assert "could not read or write allowance evidence" in capsys.readouterr().err
+    assert export.read_text() == "previous"

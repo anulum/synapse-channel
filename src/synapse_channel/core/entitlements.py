@@ -20,6 +20,8 @@ from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Final
 
+from synapse_channel.core.allowance_account import parse_allowance_account
+from synapse_channel.core.allowance_snapshot import AllowanceSnapshotError
 from synapse_channel.core.errors import SynapseError
 
 KINDS: Final = frozenset({"account", "pool", "surface", "window", "usage", "balance"})
@@ -56,7 +58,7 @@ _REQUIRED: Final[dict[str, frozenset[str]]] = {
     ),
 }
 _OPTIONAL: Final[dict[str, frozenset[str]]] = {
-    "account": frozenset({"credential_ref", "expires_at"}),
+    "account": frozenset({"credential_ref", "expires_at", "allowance"}),
     "pool": frozenset(
         {"resource_kind", "capabilities", "data_classes", "eligible_projects", "idle_cost"}
     ),
@@ -162,6 +164,26 @@ def event_target(event: Mapping[str, object]) -> str:
     return f"{event['window_id']}\0{event['source_event_id']}"
 
 
+def _validate_account(event: Mapping[str, object]) -> None:
+    """Validate owner-only account facts and optional allowance binding."""
+    _text(event["label"], "label")
+    if not isinstance(event["status"], str) or event["status"] not in ACCOUNT_STATUS:
+        raise EntitlementError("account status must be active, suspended or expired")
+    if "credential_ref" in event:
+        reference = _text(event["credential_ref"], "credential_ref")
+        if not reference.startswith("ref:"):
+            raise EntitlementError("credential_ref must be an external reference")
+    if "expires_at" in event:
+        parse_time(event["expires_at"], "expires_at")
+    if "allowance" in event:
+        try:
+            settings = parse_allowance_account(event["allowance"])
+            for reserve_account in settings.reserve_accounts:
+                _identifier(reserve_account, "reserve account")
+        except AllowanceSnapshotError as exc:
+            raise EntitlementError(str(exc)) from exc
+
+
 def validate_event(event: Mapping[str, object]) -> dict[str, object]:
     """Return a validated detached event with no unexpected fields.
 
@@ -195,15 +217,7 @@ def validate_event(event: Mapping[str, object]) -> dict[str, object]:
         if field in event:
             _identifier(event[field], field)
     if kind == "account":
-        _text(event["label"], "label")
-        if not isinstance(event["status"], str) or event["status"] not in ACCOUNT_STATUS:
-            raise EntitlementError("account status must be active, suspended or expired")
-        if "credential_ref" in event:
-            reference = _text(event["credential_ref"], "credential_ref")
-            if not reference.startswith("ref:"):
-                raise EntitlementError("credential_ref must be an external reference")
-        if "expires_at" in event:
-            parse_time(event["expires_at"], "expires_at")
+        _validate_account(event)
     if kind in {"pool", "window"}:
         _identifier(event["unit"], "unit")
     if kind == "pool" and "resource_kind" in event:

@@ -22,10 +22,12 @@ from __future__ import annotations
 import math
 import shutil
 import time
+from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from typing import Literal
 
 from synapse_channel.core.accounting import ModelPrice
+from synapse_channel.core.allowance_ledger import RoutingAllowance
 from synapse_channel.participants.channel_select import (
     PathResolver,
     ProviderCapabilities,
@@ -83,6 +85,8 @@ class ModelCandidate:
         Account eligibility. A suspended or expired account cannot be routed.
     provider : str
         Exact catalogue provider identifier. An empty value uses the candidate name.
+    allowance_account_id : str
+        Optional exact owner-local account binding for subscription quota evidence.
     locality : {"local", "hosted"}
         Where the model runs, as the roster's author declares it. A ``local``
         candidate ranks before every ``hosted`` one. The default is ``hosted``,
@@ -108,6 +112,7 @@ class ModelCandidate:
     account_status: AccountStatus = "active"
     locality: Locality = "hosted"
     provider: str = ""
+    allowance_account_id: str = ""
 
     def __post_init__(self) -> None:
         """Reject a locality other than ``local`` or ``hosted``."""
@@ -202,7 +207,9 @@ class RoutingDecision:
     rejected: tuple[RouteRejection, ...]
 
 
-_Eligible = tuple[ModelCandidate, ParticipantChannel, float | None, EvidenceStatus, EvidenceStatus]
+_Eligible = tuple[
+    ModelCandidate, ParticipantChannel, float | None, EvidenceStatus, EvidenceStatus, float
+]
 """An eligible candidate with its channel, estimated cost, and price and quota status."""
 
 
@@ -213,6 +220,7 @@ def route_candidates(
     which: PathResolver = shutil.which,
     now: float | None = None,
     catalogue: ModelCatalogue | None = None,
+    allowance_limits: Mapping[str, RoutingAllowance] | None = None,
 ) -> RoutingDecision:
     """Evaluate each candidate and return the ranked choice with exclusions.
 
@@ -228,6 +236,8 @@ def route_candidates(
         UNIX time for observation expiry; defaults to current wall time.
     catalogue : ModelCatalogue or None, optional
         Exact provider and model quotes to apply. Expired catalogue rows are excluded.
+    allowance_limits : Mapping or None, optional
+        Owner-local quota caps for candidates that declare an exact account binding.
 
     Returns
     -------
@@ -254,35 +264,28 @@ def route_candidates(
         if channel is None:
             rejected.append(RouteRejection(candidate.name, "unreachable"))
             continue
-        price_state = price_status(
-            candidate.effective_price_kind,
-            candidate.price,
-            observed_at=candidate.price_observed_at,
-            valid_until=candidate.price_valid_until,
-            now=observed_now,
-        )
-        quota_state = quota_status(
-            candidate.rate_limit_utilisation,
-            observed_at=candidate.quota_observed_at,
-            valid_until=candidate.quota_valid_until,
-            now=observed_now,
-        )
+        price_state, quota_state = _evidence(candidate, observed_now)
         code = _rejection_code(task, candidate, price_state, quota_state)
         if code is not None:
             rejected.append(RouteRejection(candidate.name, code))
             continue
+        utilisation, code = _allowance_constraint(candidate, allowance_limits or {})
+        if code is not None:
+            rejected.append(RouteRejection(candidate.name, code))
+            continue
         cost = _estimated_cost(candidate, task)
-        eligible.append((candidate, channel, cost, price_state, quota_state))
+        eligible.append((candidate, channel, cost, price_state, quota_state, utilisation))
     if not eligible:
         return RoutingDecision(choice=None, rejected=tuple(rejected))
 
-    candidate, channel, cost, price_state, quota_state = min(eligible, key=_rank_key)
+    candidate, channel, cost, price_state, quota_state, utilisation = min(eligible, key=_rank_key)
     cost_text = "unknown" if cost is None else f"{cost:.4f} {task.currency}"
     reason = (
         f"selected {candidate.name!r} (model {candidate.model!r}) via {channel.value} "
         f"from {len(eligible)} eligible in the {candidate.locality} tier: est_cost={cost_text}, "
         f"price={price_state.value}, quota={quota_state.value}, "
         f"utilisation={candidate.rate_limit_utilisation}"
+        + (f", effective_utilisation={utilisation}" if candidate.allowance_account_id else "")
     )
     return RoutingDecision(
         choice=RoutingChoice(candidate, channel, cost, price_state, quota_state, reason),
@@ -296,9 +299,32 @@ def select_provider(
     *,
     which: PathResolver = shutil.which,
     catalogue: ModelCatalogue | None = None,
+    allowance_limits: Mapping[str, RoutingAllowance] | None = None,
 ) -> RoutingChoice | None:
     """Return the chosen route, or None; use :func:`route_candidates` for exclusions."""
-    return route_candidates(task, candidates, which=which, catalogue=catalogue).choice
+    return route_candidates(
+        task, candidates, which=which, catalogue=catalogue, allowance_limits=allowance_limits
+    ).choice
+
+
+def _evidence(
+    candidate: ModelCandidate, observed_now: float
+) -> tuple[EvidenceStatus, EvidenceStatus]:
+    """Classify the original candidate evidence without importing allowance authority."""
+    price_state = price_status(
+        candidate.effective_price_kind,
+        candidate.price,
+        observed_at=candidate.price_observed_at,
+        valid_until=candidate.price_valid_until,
+        now=observed_now,
+    )
+    quota_state = quota_status(
+        candidate.rate_limit_utilisation,
+        observed_at=candidate.quota_observed_at,
+        valid_until=candidate.quota_valid_until,
+        now=observed_now,
+    )
+    return price_state, quota_state
 
 
 def _apply_quote(candidate: ModelCandidate, row: CatalogueRow) -> ModelCandidate:
@@ -318,15 +344,33 @@ def _apply_quote(candidate: ModelCandidate, row: CatalogueRow) -> ModelCandidate
 
 def _rank_key(entry: _Eligible) -> tuple[int, int, float, int, float, int]:
     """Rank local before hosted, then by today's evidence, utilisation, cost and channel."""
-    candidate, channel, cost, price_state, quota_state = entry
+    candidate, channel, cost, price_state, quota_state, utilisation = entry
     return (
         0 if candidate.locality == "local" else 1,
         0 if quota_state is EvidenceStatus.CURRENT else 1,
-        candidate.rate_limit_utilisation or 0.0,
+        utilisation,
         0 if price_state is EvidenceStatus.CURRENT else 1,
         cost if cost is not None else math.inf,
         _CHANNEL_RANK[channel],
     )
+
+
+def _allowance_constraint(
+    candidate: ModelCandidate, limits: Mapping[str, RoutingAllowance]
+) -> tuple[float, str | None]:
+    """Apply a ceiling only after the candidate passes its existing routing policy."""
+    utilisation = candidate.rate_limit_utilisation or 0.0
+    if not candidate.allowance_account_id:
+        return utilisation, None
+    cap = limits.get(candidate.allowance_account_id)
+    if cap is None or not cap.usable or cap.vendor != (candidate.provider or candidate.name):
+        return utilisation, "allowance_account_unavailable"
+    remaining = cap.remaining(candidate.model)
+    if remaining is None:
+        return utilisation, None
+    if remaining == 0:
+        return utilisation, "allowance_exhausted"
+    return max(utilisation, 1.0 - float(remaining) / 100.0), None
 
 
 def _estimated_cost(candidate: ModelCandidate, task: TaskProfile) -> float | None:

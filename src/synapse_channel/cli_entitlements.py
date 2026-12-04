@@ -20,6 +20,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import cast
 
+from synapse_channel.cli_allowances import add_allowance_commands
 from synapse_channel.cli_messaging_types import AgentFactory
 from synapse_channel.client.agent import SynapseAgent, default_hub_uri
 from synapse_channel.connect_failures import closed_after_ready, describe_connect_failure
@@ -344,12 +345,10 @@ def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser])
         "entitlements", help="Manage the private local account and quota ledger."
     )
     commands = root.add_subparsers(dest="entitlement_command", required=True)
+    add_allowance_commands(commands)
     record = commands.add_parser("record", help="Append one owner-only JSON event file.")
     record.add_argument("--file", required=True, help="Owner-only JSON event path (mode 0600).")
-    record.add_argument(
-        "--store",
-        help="Private SQLite ledger path; default: user-local XDG state directory.",
-    )
+    record.add_argument("--store", help="Private SQLite ledger path (user-local by default).")
     record.set_defaults(func=_record)
     observe = commands.add_parser(
         "observe-ollama", help="Import final Ollama API token counts from an owner-only JSON file."

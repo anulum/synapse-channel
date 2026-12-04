@@ -104,6 +104,53 @@ negative count, invalid timestamp or wrong window is refused. These are local
 model usage counts, not a vendor quota or price; the operator must supply any
 grant and must verify that the source belongs to the chosen pool.
 
+## Import subscription allowance observations
+
+Create or correct the local account with an `allowance` object. The account
+ID is the ledger binding and `allowance.label` must exactly match the
+collector's `--account` label. Use the vendor identifier emitted by
+`synapse models budget`.
+
+```json
+{
+  "vendor": "anthropic",
+  "label": "coding-primary",
+  "billing_cycle": "monthly",
+  "weekly_anchor_utc": {"weekday": 1, "hour": 12, "minute": 0},
+  "bucket_models": {"seven_day": ["model-with-a-specific-limit"]}
+}
+```
+
+The vendor and label are required. An owner may also record `plan`, `price`
+(with a decimal-string `amount` and ISO `currency`), `billing_cycle` and
+`reserve_accounts` (local account IDs). The weekly anchor uses Monday as
+weekday 0, UTC hours and UTC minutes. A model mapping names the exact
+models affected by a bucket. A bucket with no mapping applies to the
+account as a whole. The observed seat and host identify where a reading came
+from. They do not identify which seat or model consumed a shared allowance.
+
+```sh
+umask 077
+synapse models budget claude-statusline --account coding-primary --seat PROJECT/worker \
+  --input claude-status.json --observed-at 2026-12-04T04:00:00Z --cli-version 2.1.336 > allowance.json
+synapse entitlements import-allowance --account-id account-opaque-1 --file allowance.json
+synapse entitlements show-allowances
+synapse entitlements export-allowances --register ALLOWANCES_AND_SUBSCRIPTIONS_REGISTER_v0.2.md
+```
+
+Import reads the owner-only capture,
+matches its vendor and label, and adds the observation and any detected resets
+in one transaction. An exact replay is idempotent. A future observation or
+conflicting replay is refused. Unknown, dormant and late observations stay
+in history without increasing headroom.
+
+The lowest allowance headroom persists until a journalled reset. A newer
+active observation can show a drop in usage, a new window after the previous
+reset, or a reset moving outside its expected anchor. Imported percentages
+act only as constraints on routing. They carry no spending authority. The
+export creates a new owner-only file beside the chosen register, with the
+account's observed hosts, seats, bucket/model mappings and reset history.
+
 ## Correct facts without erasing history
 
 To correct a fact, submit another event with a new `event_id`, later

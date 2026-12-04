@@ -102,10 +102,15 @@ verified cost, set `max_estimated_cost` and populate current price and currency
 evidence. Callers that need rejection diagnostics should migrate from
 `select_provider` to `route_candidates` or read the orchestration transcript.
 
-The [local account and quota ledger](entitlements.md) retains account, pool and
-window evidence separately. This router does not consume that ledger or treat
-its advisory forecast as a spending reservation. Cross-hub hard limits require
-an authoritative Fleet allocation contract.
+A candidate can declare `allowance_account_id` to use the private account's
+subscription allowance caps. The provider and any bucket model mappings must
+match exactly. The orchestrator reads the current caps for bound candidates
+before each choice. The router applies a cap after the candidate passes its
+existing policy. A cap can lower rank or exclude an exhausted model. It
+cannot satisfy a missing or stale quota observation required by the task.
+A bound candidate whose account is unavailable is excluded. Cross-hub spend
+reservations continue to use the authoritative Fleet allocation contract.
+[Local account and quota ledger](entitlements.md)
 
 The [pi participant](pi.md) reports a model's final usage as observation only.
 Selecting a pi model or enabling its claim guard does not turn those figures

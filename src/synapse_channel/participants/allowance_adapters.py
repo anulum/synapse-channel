@@ -13,39 +13,16 @@ import json
 from datetime import UTC, datetime
 from typing import cast
 
+from synapse_channel.core.allowance_snapshot import CODEX_PLANS, label
 from synapse_channel.participants.allowance import (
     AllowanceWindow,
     Reader,
     amount,
     epoch_reset,
-    label,
     minutes,
     utc_instant,
 )
 
-_CODEX_PLANS = frozenset(
-    {
-        "free",
-        "go",
-        "plus",
-        "pro",
-        "prolite",
-        "promax",
-        "team",
-        "self_serve_business_prolite",
-        "self_serve_business_usage_based",
-        "business",
-        "ent26",
-        "enterprise_cbp_automation",
-        "enterprise_cbp_usage_based",
-        "enterprise",
-        "edu",
-        "edu_plus",
-        "edu_pro",
-        "sci",
-        "sci_plus",
-    }
-)
 _CLAUDE_WINDOWS = {"five_hour": 300, "seven_day": 10080}
 _AGY_WINDOWS = {"5h": 300, "weekly": 10080}
 _UNSTARTED = datetime(1970, 1, 1, tzinfo=UTC)
@@ -103,7 +80,7 @@ def _codex_windows(payload: object) -> tuple[AllowanceWindow, ...]:
                 quota.get("usedPercent"),
                 quota.get("windowDurationMins"),
                 quota.get("resetsAt"),
-                plan=plan if isinstance(plan, str) and plan in _CODEX_PLANS else None,
+                plan=plan if isinstance(plan, str) and plan in CODEX_PLANS else None,
             )
             if row is not None:
                 windows.append(row)

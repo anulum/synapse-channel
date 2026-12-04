@@ -4673,6 +4673,11 @@ must use ordinary identifier characters and cannot contain an e-mail
 address. An explicit not-started Agy window is separate from an
 unavailable reset time.
 
+Use `synapse entitlements import-allowance` to record one owner-only
+snapshot under an explicitly bound account, `show-allowances` to inspect
+headroom and reset history, and `export-allowances` to create a dated file
+beside a register. [Allowance account bindings and commands](entitlements.md#import-subscription-allowance-observations)
+
 ## Reading an inbox on another machine
 
 The default `syn inbox` reads `$SYN_HOME/feed.ndjson` where the command runs.

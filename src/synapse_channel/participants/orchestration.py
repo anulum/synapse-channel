@@ -34,7 +34,10 @@ import shutil
 import time
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field, replace
+from datetime import UTC, datetime
 
+from synapse_channel.core.allowance_ledger import RoutingAllowance, routing_allowances
+from synapse_channel.core.entitlement_store import EntitlementStoreError, default_entitlement_store
 from synapse_channel.participants.auto_action import (
     AutoAction,
     AutoActionDispatch,
@@ -43,6 +46,7 @@ from synapse_channel.participants.auto_action import (
 from synapse_channel.participants.channel_select import PathResolver
 from synapse_channel.participants.envelope import TurnRequest, TurnResult
 from synapse_channel.participants.exchange import REACTION_DIRECTIVE
+from synapse_channel.participants.model_catalogue import ModelCatalogue
 from synapse_channel.participants.model_catalogue_store import load_configured_catalogue
 from synapse_channel.participants.participant import Participant
 from synapse_channel.participants.peer_boundary import frame_peer_contribution
@@ -248,7 +252,7 @@ async def orchestrate_session(
     resolver = shutil.which if which is None else which
     for index in range(rounds):
         candidates = _route_candidates(roster, observed_utilisation)
-        decision = route_candidates(task, candidates, which=resolver, catalogue=catalogue)
+        decision = _route_turn(task, candidates, resolver, catalogue)
         route_decisions.append(decision)
         choice = decision.choice
         if choice is None:
@@ -313,6 +317,36 @@ async def orchestrate_session(
         stopped=stopped,
         route_decisions=tuple(route_decisions),
     )
+
+
+def _route_turn(
+    task: TaskProfile,
+    candidates: list[ModelCandidate],
+    resolver: PathResolver,
+    catalogue: ModelCatalogue | None,
+) -> RoutingDecision:
+    """Route using the current private allowance bounds and sourced catalogue."""
+    return route_candidates(
+        task,
+        candidates,
+        which=resolver,
+        catalogue=catalogue,
+        allowance_limits=_load_routing_allowances(candidates),
+    )
+
+
+def _load_routing_allowances(candidates: Sequence[ModelCandidate]) -> dict[str, RoutingAllowance]:
+    """Read caps only when a candidate opts into an exact local account binding."""
+    accounts = frozenset(
+        candidate.allowance_account_id for candidate in candidates if candidate.allowance_account_id
+    )
+    if not accounts:
+        return {}
+    try:
+        return routing_allowances(default_entitlement_store(), accounts, as_of=datetime.now(UTC))
+    except EntitlementStoreError:
+        # The router rejects bound candidates when their account evidence is unavailable.
+        return {}
 
 
 def _route_candidates(

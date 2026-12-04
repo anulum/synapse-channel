@@ -1,0 +1,108 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SYNAPSE CHANNEL — fold subscription readings and their durable resets
+"""Compute advisory headroom from immutable owner-local observation records."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from datetime import datetime
+from decimal import Decimal
+
+from synapse_channel.core.allowance_account import AllowanceAccount
+from synapse_channel.core.allowance_snapshot import ReportedAllowance, ReportedAllowanceWindow
+
+
+@dataclass(frozen=True)
+class AllowanceReading:
+    """A captured observation and the account's model bindings at import time."""
+
+    reading_id: str
+    snapshot: ReportedAllowance
+    bucket_models: Mapping[str, tuple[str, ...]]
+    recorded_at: datetime
+    resets: Mapping[str, str]
+
+
+@dataclass(frozen=True)
+class AllowanceHeadroom:
+    """The tightest reported remaining percentage since the last journalled reset."""
+
+    seat: str
+    observed_at: datetime
+    observation: ReportedAllowanceWindow
+    remaining_percent: Decimal
+    models: tuple[str, ...]
+
+
+def _usable(window: ReportedAllowanceWindow, at: datetime, prior: AllowanceHeadroom | None) -> bool:
+    return (
+        window.window_started is not False
+        and (window.resets_at is None or at < window.resets_at)
+        and (prior is None or prior.observed_at <= at)
+    )
+
+
+def _reset_reason(
+    reading: ReportedAllowanceWindow,
+    prior: AllowanceHeadroom,
+    at: datetime,
+    account: AllowanceAccount,
+) -> str | None:
+    if reading.used_percent < prior.observation.used_percent:
+        return "used_percent_dropped"
+    before, after = prior.observation.resets_at, reading.resets_at
+    if before is None or after is None or before == after:
+        return None
+    if before <= at:
+        return "window_renewed"
+    anchor = account.weekly_anchor
+    if reading.window_minutes != 10080 or anchor is None or not anchor.matches(after):
+        return "reset_moved_outside_anchor"
+    return None
+
+
+def detect_allowance_resets(
+    snapshot: ReportedAllowance,
+    prior: Mapping[str, AllowanceHeadroom],
+    account: AllowanceAccount,
+) -> dict[str, str]:
+    """Identify reset events from newer active evidence only."""
+    resets = {}
+    for window in snapshot.windows:
+        before = prior.get(window.bucket)
+        at = snapshot.observed_at
+        if before is not None and before.observed_at < at and _usable(window, at, before):
+            reason = _reset_reason(window, before, at, account)
+            if reason is not None:
+                resets[window.bucket] = reason
+    return resets
+
+
+def fold_allowance_history(
+    readings: Sequence[AllowanceReading], *, as_of: datetime
+) -> dict[str, AllowanceHeadroom]:
+    """Project history without relaxing a bucket unless its reset was recorded."""
+    result: dict[str, AllowanceHeadroom] = {}
+    for reading in readings:
+        snapshot = reading.snapshot
+        at = snapshot.observed_at
+        if at > as_of or reading.recorded_at > as_of:
+            continue
+        for window in snapshot.windows:
+            bucket = window.bucket
+            prior = result.get(bucket)
+            if not _usable(window, at, prior):
+                continue
+            cap = window.remaining_percent
+            if prior is not None and (bucket not in reading.resets or at <= prior.observed_at):
+                cap = min(prior.remaining_percent, cap)
+            result[bucket] = AllowanceHeadroom(
+                snapshot.seat, at, window, cap, reading.bucket_models.get(bucket, ())
+            )
+    return result

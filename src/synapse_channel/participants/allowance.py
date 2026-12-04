@@ -9,42 +9,21 @@
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Literal
 
-Reader = Literal["codex", "claude-statusline", "claude-stream", "agy", "grok"]
-ALLOWANCE_SCHEMA = "synapse.allowance-snapshot.v1"
-READERS: tuple[Reader, ...] = ("codex", "claude-statusline", "claude-stream", "agy", "grok")
-VENDORS: dict[Reader, str] = {
-    "codex": "openai",
-    "claude-statusline": "anthropic",
-    "claude-stream": "anthropic",
-    "agy": "google",
-    "grok": "xai",
-}
-SOURCE_COMMANDS: dict[Reader, str] = {
-    "codex": "codex app-server account/rateLimits/read",
-    "claude-statusline": "claude status line",
-    "claude-stream": "claude stream-json rate_limit_event",
-    "agy": "agy usage --json",
-    "grok": "grok usage --json",
-}
-_VERSION = re.compile(r"\b[0-9]+(?:\.[0-9]+){1,3}(?:[-+][0-9A-Za-z.-]+)?\b")
-_LABEL = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,159}")
-_ACCOUNT = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
-
-
-def label(value: object) -> str | None:
-    """Return a short non-email identifier or no label."""
-    return value if isinstance(value, str) and _LABEL.fullmatch(value) else None
-
-
-def cli_version(value: str) -> str | None:
-    """Extract only the version token from a CLI version banner."""
-    match = _VERSION.search(value)
-    return match[0] if match is not None else None
+from synapse_channel.core.allowance_snapshot import (
+    ALLOWANCE_SCHEMA,
+    SOURCE_COMMANDS,
+    VENDORS,
+    account_label,
+    label,
+)
+from synapse_channel.core.allowance_snapshot import READERS as READERS
+from synapse_channel.core.allowance_snapshot import Reader as Reader
+from synapse_channel.core.allowance_snapshot import cli_version as cli_version
+from synapse_channel.core.allowance_snapshot import minutes as minutes
+from synapse_channel.core.allowance_snapshot import utc_instant as utc_instant
 
 
 def amount(value: object, *, maximum: float) -> float | None:
@@ -52,24 +31,8 @@ def amount(value: object, *, maximum: float) -> float | None:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
     if 0 <= value <= maximum:
-        return float(value)
+        return float(value) + 0.0
     return None
-
-
-def minutes(value: object) -> int | None:
-    """Normalise the positive integer duration reported by a provider."""
-    return value if type(value) is int and value > 0 else None
-
-
-def utc_instant(value: object) -> datetime | None:
-    """Read a timestamp with an explicit offset and express it in UTC."""
-    if not isinstance(value, str):
-        return None
-    try:
-        parsed = datetime.fromisoformat(value)
-        return parsed.astimezone(UTC) if parsed.utcoffset() is not None else None
-    except (ValueError, OverflowError):
-        return None
 
 
 def epoch_reset(value: object) -> datetime | None:
@@ -122,7 +85,7 @@ class AllowanceIdentity:
 
     def __post_init__(self) -> None:
         """Require local labels and an explicitly UTC observation instant."""
-        if _ACCOUNT.fullmatch(self.account) is None:
+        if account_label(self.account) is None:
             raise ValueError("account must be a local label without an e-mail address")
         if label(self.seat) is None or label(self.host) is None:
             raise ValueError("seat and host must be nonempty identifiers")
