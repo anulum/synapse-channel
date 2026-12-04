@@ -38,7 +38,9 @@ repos:
         stages: [pre-commit]
         # The vendored build's entry script is about 537 KB; its size was agreed
         # with the Core owner (about 1.3 MB for the whole build) and CI checks it.
-        exclude: ^src/synapse_channel/dashboard_assets/cockpit/
+        # The two owner-supplied brand files must stay byte-identical to the owner kit
+        # (owner notice of 2026-12-04), so they cannot be shrunk below the limit.
+        exclude: ^(src/synapse_channel/dashboard_assets/cockpit/|docs/assets/anulum_logo\.png$|docs/assets/brand/anulum_aaa_transparent\.png$)
   - repo: https://github.com/crate-ci/typos
     rev: v1.52.0
     hooks:
