@@ -28,8 +28,14 @@ async def release_reply_proxy(
     drop_confirmation: bool,
     grant_delay: float = 0,
     inject_foreign: bool = False,
+    drop_release: bool = False,
+    release_applied: asyncio.Event | None = None,
 ) -> AsyncIterator[tuple[str, dict[str, bool | int]]]:
-    """Drop selected real hub replies while forwarding actual mutations unchanged."""
+    """Drop selected real hub replies while forwarding actual mutations unchanged.
+
+    ``drop_release`` loses each real release frame on its way to the hub, and
+    ``release_applied`` is set when the hub's release grant passes back through the proxy.
+    """
     fault: dict[str, bool | int] = {
         "active": True,
         "claim_denied": False,
@@ -47,6 +53,8 @@ async def release_reply_proxy(
                     frame = json.loads(raw)
                     if frame.get("type") == MessageType.RELEASE:
                         fault["release_dispatches"] = int(fault["release_dispatches"]) + 1
+                        if drop_release:
+                            continue
                     if "release_confirmation" in frame:
                         fault["confirmation_queries"] = int(fault["confirmation_queries"]) + 1
                     await upstream.send(raw)
@@ -71,6 +79,8 @@ async def release_reply_proxy(
                         fault["claim_denied"] = True
                     if frame.get("type") == MessageType.RELEASE_GRANTED:
                         fault["release_seen"] = True
+                        if release_applied is not None:
+                            release_applied.set()
                         if grant_delay:
                             await asyncio.sleep(grant_delay)
                     if fault["active"] and (

@@ -308,18 +308,32 @@ async def test_refused_cleanup_is_visible_without_losing_child_failure(
 
 @pytest.mark.asyncio
 @pytest.mark.real_hub
-@pytest.mark.parametrize("drop_confirmation", [False, True])
+@pytest.mark.parametrize(
+    ("drop_confirmation", "lose_release"), [(False, False), (True, False), (True, True)]
+)
 @pytest.mark.parametrize("private_uri", [False, True])
 async def test_lost_reply_recovers_only_the_original_durable_operation(
     tmp_path: Path,
     drop_confirmation: bool,
+    lose_release: bool,
     private_uri: bool,
 ) -> None:
-    """Loss either recovers through an exact read or exposes a reusable read-only key."""
+    """Loss either recovers through an exact read or exposes a reusable read-only key.
+
+    An unknown outcome is reported whenever the grant is not seen, whether or not the release
+    reached the hub. When it did not, the claim stays held, nothing is journalled, and the
+    read-only recovery stays unknown without ever sending the release again.
+    """
     journal = EventStore(tmp_path / "hub.db")
+    release_applied = asyncio.Event()
     try:
         async with running_hub(SynapseHub(journal=journal)) as (hub, uri):
-            async with release_reply_proxy(uri, drop_confirmation=drop_confirmation) as (
+            async with release_reply_proxy(
+                uri,
+                drop_confirmation=drop_confirmation,
+                drop_release=lose_release,
+                release_applied=release_applied,
+            ) as (
                 proxy,
                 fault,
             ):
@@ -339,6 +353,24 @@ async def test_lost_reply_recovers_only_the_original_durable_operation(
                     uri=requested_uri,
                 )
                 assert result.returncode == (3 if drop_confirmation else 0), result.output
+                if lose_release:
+                    # The release was lost on its way and never reached the hub.
+                    assert "mutex" in hub.state.claims
+                    assert not [e for e in journal.iter_events() if e.kind == "release"]
+                    recovery = result.stderr.split("Read-only recovery: ", 1)[1].strip()
+                    fault["active"] = False
+                    readback = await asyncio.to_thread(
+                        run_cli, *shlex.split(recovery)[1:], env={"SYNAPSE_URI": requested_uri}
+                    )
+                    assert readback.returncode == 3, readback.output
+                    assert fault["release_dispatches"] == 1
+                    assert "mutex" in hub.state.claims
+                    assert not [e for e in journal.iter_events() if e.kind == "release"]
+                    return
+                if drop_confirmation:
+                    # The reply was lost, so the release may still be on its way; wait for the
+                    # hub's own grant instead of assuming it arrived before the command gave up.
+                    await asyncio.wait_for(release_applied.wait(), timeout=30)
                 assert "mutex" not in hub.state.claims
                 before = [event.seq for event in journal.iter_events() if event.kind == "release"]
                 assert len(before) == 1
