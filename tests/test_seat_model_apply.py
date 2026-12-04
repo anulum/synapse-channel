@@ -25,14 +25,14 @@ import pytest
 
 from synapse_channel.cli import main
 from synapse_channel.cli_model_routing import routing_decision_inputs
-from synapse_channel.core.allowance_ledger import import_allowance
-from synapse_channel.core.entitlement_store import append_event
+from synapse_channel.core.allowance_ledger import allowance_report, import_allowance
+from synapse_channel.core.entitlement_store import EntitlementStoreError, append_event
 from synapse_channel.core.journal import EventKind
 from synapse_channel.core.multihub_public_view import PUBLIC_VIEW_VERSIONS, public_event_view
 from synapse_channel.core.persistence import EventStore, StoredEvent
 from synapse_channel.core.secure_path import apply_owner_only_file
 from synapse_channel.operations.seat_model_apply import ModelApplyContext, apply_to_seat
-from synapse_channel.operations.seat_model_journal import SeatModelJournal
+from synapse_channel.operations.seat_model_journal import ApplyResult, SeatModelJournal
 from synapse_channel.operations.seat_model_policy import (
     BoundSeat,
     InvalidSeatReferenceError,
@@ -92,11 +92,14 @@ class Lab:
             "expires_at": self.now.timestamp() + 600.125 if expires is None else expires,
         }
 
-    def binding(self, clock: dict[str, str], *, account: str = _ACCOUNT) -> None:
+    def binding(self, clock: dict[str, str] | None, *, account: str = _ACCOUNT) -> None:
         """Append an actual account revision to the owner-local ledger."""
 
         self.sequence += 1
         event_id = f"account-binding-{self.sequence}"
+        allowance: dict[str, object] = {"vendor": "openai", "label": _LABEL}
+        if clock is not None:
+            allowance["clock_start"] = clock
         event: dict[str, object] = {
             "event_id": event_id,
             "kind": "account",
@@ -107,11 +110,7 @@ class Lab:
             "status": "active",
             "label": _LABEL,
             "credential_ref": "ref:private-example",
-            "allowance": {
-                "vendor": "openai",
-                "label": _LABEL,
-                "clock_start": clock,
-            },
+            "allowance": allowance,
         }
         if account in self.bindings:
             event["supersedes"] = self.bindings[account]
@@ -305,7 +304,9 @@ async def test_grant_failures_do_not_dispatch(lab: Lab, style: str) -> None:
     assert result.reason == "grant" and adapter.reserved == adapter.sends == 0
 
 
-@pytest.mark.parametrize("change", ["busy", "pin", "grant", "binding"])
+@pytest.mark.parametrize(
+    "change", ["busy", "pin", "grant", "binding", "replacement-grant", "observation", "lifecycle"]
+)
 async def test_reservation_is_rechecked_before_an_intent(lab: Lab, change: str) -> None:
     """Refuse a change made by the owner or the seat between the two inspections."""
     adapter = Adapter()
@@ -314,6 +315,9 @@ async def test_reservation_is_rechecked_before_an_intent(lab: Lab, change: str) 
         "pin": "owner_pin",
         "grant": "grant",
         "binding": "account_mismatch",
+        "replacement-grant": "grant",
+        "observation": "stale",
+        "lifecycle": "seat_busy",
     }[change]
 
     def modify() -> None:
@@ -323,6 +327,12 @@ async def test_reservation_is_rechecked_before_an_intent(lab: Lab, change: str) 
             lab.pin(model="openai/premium")
         elif change == "grant":
             _write(lab.context.grants, {"grants": [lab.grant(expires=lab.now.timestamp())]})
+        elif change == "replacement-grant":
+            _write(lab.context.grants, {"grants": [lab.grant(expires=lab.now.timestamp() + 90)]})
+        elif change == "observation":
+            lab.observation(lab.now)
+        elif change == "lifecycle":
+            adapter.lifecycle = "between-turns"
         else:
             lab.binding({**_CLOCK, "seat": "LOCAL/different-seat"})
 
@@ -399,7 +409,10 @@ async def test_crash_recovery_records_unknown_and_never_resubmits(lab: Lab) -> N
     ]
 
 
-@pytest.mark.parametrize("style", ["invalid-json", "duplicate-keys", "other-seat-invalid", "link"])
+@pytest.mark.parametrize(
+    "style",
+    ["invalid-json", "duplicate-keys", "other-seat-invalid", "schema", "ref", "vendor", "link"],
+)
 async def test_present_pins_fail_closed_for_every_seat(lab: Lab, style: str) -> None:
     """Refuse a malformed pin document even if the requested seat has no pin."""
     pins = lab.context.pins
@@ -412,6 +425,11 @@ async def test_present_pins_fail_closed_for_every_seat(lab: Lab, style: str) -> 
             "invalid-json": "{",
             "duplicate-keys": '{"schema":"synapse.seat-pins.v1","pins":{},"pins":{}}',
             "other-seat-invalid": '{"schema":"synapse.seat-pins.v1","pins":{"slot-other":{}}}',
+            "schema": '{"schema":"pins","pins":{}}',
+            "ref": '{"schema":"synapse.seat-pins.v1","pins":{"bad/ref":{"effort":"high"}}}',
+            "vendor": (
+                '{"schema":"synapse.seat-pins.v1","pins":{"slot-alpha":{"model":"example/model"}}}'
+            ),
         }[style]
         pins.write_text(raw, encoding="utf-8")
         apply_owner_only_file(pins)
@@ -434,7 +452,17 @@ async def test_transport_precedence(lab: Lab, state: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "mode", ["verified", "mismatch", "unverified", "refuse-ready", "broken-reply", "lost"]
+    "mode",
+    [
+        "verified",
+        "mismatch",
+        "unverified",
+        "refuse-ready",
+        "broken-reply",
+        "lost",
+        "nonzero",
+        "readback",
+    ],
 )
 async def test_qualified_adapter_uses_a_real_process_and_durable_intent(
     lab: Lab, caplog: pytest.LogCaptureFixture, mode: str
@@ -458,7 +486,9 @@ async def test_qualified_adapter_uses_a_real_process_and_durable_intent(
         '    observed = request["to"]\n'
         '    if mode == "mismatch":\n        observed["model"] = "different"\n'
         '    if mode == "unverified":\n        observed = None\n'
-        '    print(json.dumps({"status": "applied", "observed": observed}))\n',
+        '    if mode == "readback":\n        observed = {"model": "routine"}\n'
+        '    print(json.dumps({"status": "applied", "observed": observed}))\n'
+        '    if mode == "nonzero":\n        raise SystemExit(3)\n',
         encoding="utf-8",
     )
     prior = SeatModel("openai", "routine", Effort.MEDIUM)
@@ -492,7 +522,7 @@ async def test_qualified_adapter_uses_a_real_process_and_durable_intent(
     assert events[0].payload["from"] == prior.to_payload()
     assert await apply_to_seat(_REQUEST, context) == outcome
     assert lab.events() == events
-    if mode in ("broken-reply", "lost"):
+    if mode in ("broken-reply", "lost", "nonzero", "readback"):
         assert outcome.state == "unknown" and events[-1].kind == EventKind.SEAT_MODEL_APPLY_UNKNOWN
     else:
         assert outcome.state == "applied" and outcome.verification == mode
@@ -501,7 +531,7 @@ async def test_qualified_adapter_uses_a_real_process_and_durable_intent(
 
 
 @pytest.mark.parametrize(
-    "mode", ["eligible", "old", "future", "other-class", "other-account", "pin"]
+    "mode", ["eligible", "old", "future", "other-class", "other-account", "bad-target", "pin"]
 )
 async def test_escalation_uses_the_current_eligible_account_and_a_distinct_digest(
     lab: Lab, mode: str
@@ -519,10 +549,12 @@ async def test_escalation_uses_the_current_eligible_account_and_a_distinct_diges
     event_id = record_escalation(
         context.escalations, advisory, target, "Review another eligible model", now=stamp
     )
-    if mode in ("other-class", "other-account"):
+    if mode in ("other-class", "other-account", "bad-target"):
         path = context.escalations / event_id / "event.json"
         payload = json.loads(path.read_text(encoding="utf-8"))
-        name = "class" if mode == "other-class" else "account_id"
+        name = {"other-class": "class", "other-account": "account_id", "bad-target": "escalated"}[
+            mode
+        ]
         payload[name] = "unmatched"
         _write(path, payload)
     if mode == "pin":
@@ -622,3 +654,194 @@ async def test_refusal_window_is_shared_and_retains_immutable_history(lab: Lab) 
     assert later.ts - earlier.ts == timedelta(minutes=10).total_seconds()
     assert earlier.payload["suppressed_prior"] == 0
     assert later.payload["suppressed_prior"] == 1
+
+
+@pytest.mark.parametrize(
+    ("option", "value", "message"),
+    [
+        ("--subject", "LOCAL/another-caller", "invalid or unavailable owner inputs"),
+        ("--timeout", "0", "invalid or unavailable owner inputs"),
+        ("--seat", "bad/ref", "invalid opaque seat reference"),
+        ("--class", "unknown", "the requested task class is unregistered"),
+        ("--escalation-ref", "short", "invalid or unavailable owner inputs"),
+    ],
+)
+def test_cli_refuses_invalid_owner_requests_without_recording_an_intent(
+    lab: Lab,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    option: str,
+    value: str,
+    message: str,
+) -> None:
+    """Exercise the public command's validation and error reporting."""
+    monkeypatch.setenv("SYN_IDENTITY", _SUBJECT)
+    assert main([*_cli_args(lab), option, value]) == 2
+    captured = capsys.readouterr()
+    assert not captured.out and message in captured.err
+    path = lab.context.journal.directory / "events.sqlite3"
+    if path.exists():
+        assert lab.events() == []
+
+
+@pytest.mark.parametrize(("readback", "code"), [("verified", 0), ("mismatch", 3)])
+def test_cli_replays_a_durable_result_without_an_adapter(
+    lab: Lab,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    readback: Readback,
+    code: int,
+) -> None:
+    """Read a real committed apply result via the installed command path."""
+    monkeypatch.setenv("SYN_IDENTITY", _SUBJECT)
+    context = replace(lab.context, transport=Adapter(readback=readback))
+    result = asyncio.run(apply_to_seat(_REQUEST, context))
+    journal = lab.events()
+    assert result.state == "applied" and result.verification == readback
+    assert main(_cli_args(lab)) == code
+    assert json.loads(capsys.readouterr().out) == result.to_payload()
+    assert lab.events() == journal
+
+
+def test_allowance_ref_round_trips_through_the_owner_report(lab: Lab) -> None:
+    """Expose the optional owner binding in the real allowance projection."""
+    before = allowance_report(lab.context.ledger, as_of=lab.now)
+    assert before["accounts"][_ACCOUNT]["clock_start"] == _CLOCK
+    with pytest.raises(EntitlementStoreError, match="opaque reference"):
+        lab.binding({**_CLOCK, "seat_ref": "bad/ref"})
+    after = allowance_report(lab.context.ledger, as_of=lab.now)
+    assert after["accounts"][_ACCOUNT]["clock_start"] == _CLOCK
+
+
+@pytest.mark.parametrize("state", ["missing", "invalid"])
+async def test_absent_or_unreadable_owner_ledger_refuses_dispatch(lab: Lab, state: str) -> None:
+    """Keep apply offline when the selected ledger is absent or fails SQLite validation."""
+    store = lab.home / "replacement" / "entitlements.sqlite3"
+    if state == "invalid":
+        store.parent.mkdir(mode=0o700)
+        store.write_bytes(b"not a SQLite database")
+        apply_owner_only_file(store)
+    lab.args.store = store
+    adapter = Adapter()
+    context = replace(lab.context, ledger=store, transport=adapter)
+    if state == "missing":
+        assert (await apply_to_seat(_REQUEST, context)).reason == "no_candidate"
+        assert not store.exists()
+    else:
+        with pytest.raises(EntitlementStoreError, match="current allowance bindings"):
+            await apply_to_seat(_REQUEST, context)
+    assert adapter.reserved == adapter.sends == 0
+
+
+@pytest.mark.parametrize(
+    "document",
+    [
+        '{"grants":[],"grants":[]}',
+        '{"grants":[],"unexpected":true}',
+    ],
+)
+async def test_owner_grant_reader_rejects_an_ambiguous_document(lab: Lab, document: str) -> None:
+    """Refuse duplicate fields or an invalid envelope before any reservation."""
+    lab.context.grants.write_text(document, encoding="utf-8")
+    apply_owner_only_file(lab.context.grants)
+    adapter = Adapter()
+    context = replace(lab.context, transport=adapter)
+    assert (await apply_to_seat(_REQUEST, context)).reason == "grant"
+    assert adapter.reserved == adapter.sends == 0
+
+
+async def test_seat_becoming_a_private_reference_during_reservation_aborts(lab: Lab) -> None:
+    """Recheck the current ledger names before committing any intent."""
+    adapter = Adapter(change=lambda: lab.binding({**_CLOCK, "seat": "LOCAL/slot-alpha"}))
+    with pytest.raises(InvalidSeatReferenceError, match="invalid opaque seat reference"):
+        await apply_to_seat(_REQUEST, replace(lab.context, transport=adapter))
+    assert adapter.reserved == 1 and adapter.sends == 0
+    assert lab.events() == []
+
+
+async def test_another_request_cannot_open_a_held_seat_reservation(lab: Lab) -> None:
+    """Refuse a new digest while a different operation owns the seat lock."""
+    adapter = Adapter()
+    context = replace(lab.context, transport=adapter)
+    with context.journal.seat_lock(_REF) as held:
+        assert held
+        result = await apply_to_seat(_REQUEST, context)
+    assert result.reason == "seat_busy" and adapter.reserved == adapter.sends == 0
+    assert [row.kind for row in lab.events()] == [EventKind.SEAT_MODEL_APPLY_REFUSED]
+
+
+@pytest.mark.parametrize("fault", ["digest", "verification"])
+async def test_corrupt_owner_history_blocks_a_fresh_apply(lab: Lab, fault: str) -> None:
+    """Reject invalid historical results in the real local event database."""
+    journal = lab.context.journal
+    journal.refuse(_REF, ApplyResult("refused", reason="grant"), now=lab.now)
+    payload = {
+        "seat_ref": _REF,
+        "recommendation_digest": "sha256:" + "0" * 64,
+        "verification": "verified",
+    }
+    payload["recommendation_digest" if fault == "digest" else "verification"] = "invalid"
+    with closing(EventStore(journal.directory / "events.sqlite3")) as store:
+        store.append(EventKind.SEAT_MODEL_APPLIED, payload, durable=True)
+    adapter = Adapter()
+    with pytest.raises(ValueError, match="invalid model apply history"):
+        await apply_to_seat(_REQUEST, replace(lab.context, transport=adapter))
+    assert adapter.reserved == adapter.sends == 0
+    assert lab.events()[-1].payload == payload
+
+
+async def test_recovery_keeps_other_seats_pending(lab: Lab) -> None:
+    """An apply may only recover durable intents belonging to its own seat."""
+    journal = lab.context.journal
+    journal.refuse(_REF, ApplyResult("refused", reason="grant"), now=lab.now)
+    payload = {"seat_ref": "slot-other", "recommendation_digest": "sha256:" + "0" * 64}
+    with closing(EventStore(journal.directory / "events.sqlite3")) as store:
+        store.append(EventKind.SEAT_MODEL_APPLY_INTENT, payload, durable=True)
+    result = await apply_to_seat(_REQUEST, replace(lab.context, transport=Adapter()))
+    assert result.state == "applied"
+    events = lab.events()
+    assert events[1].payload == payload
+    assert all(row.kind != EventKind.SEAT_MODEL_APPLY_UNKNOWN for row in events)
+
+
+def test_journal_refuses_unusable_reference_and_refusal(lab: Lab) -> None:
+    """Reject invalid inputs at the public journal boundary before changing state."""
+    journal = lab.context.journal
+    with (
+        pytest.raises(ValueError, match="invalid opaque seat reference"),
+        journal.seat_lock("bad/ref"),
+    ):
+        pytest.fail("invalid reference reserved a seat")
+    with pytest.raises(ValueError, match="a refusal needs a reason"):
+        journal.refuse(_REF, ApplyResult("refused"), now=lab.now)
+    assert not journal.directory.exists()
+
+
+async def test_valid_pins_are_scoped_and_allow_the_matching_choice(lab: Lab) -> None:
+    """A valid model and effort on a different seat do not affect the requested seat."""
+    recommendation, _ = lab.context.read_decision(lab.now)
+    chosen = recommendation.chosen
+    assert chosen is not None
+    _write(
+        lab.context.pins,
+        {
+            "schema": "synapse.seat-pins.v1",
+            "pins": {
+                "slot-other": {"model": "openai/premium", "effort": "max"},
+                _REF: {"model": f"{chosen.provider}/{chosen.model}", "effort": chosen.effort.value},
+            },
+        },
+    )
+    adapter = Adapter()
+    outcome = await apply_to_seat(_REQUEST, replace(lab.context, transport=adapter))
+    assert outcome.state == "applied" and adapter.sends == 1
+
+
+async def test_apply_refuses_when_a_different_account_owns_the_reference(lab: Lab) -> None:
+    """Keep the computed model's account binding even if an owner moved the seat reference."""
+    lab.binding(None)
+    lab.binding(_CLOCK, account="opaque-alternative")
+    adapter = Adapter()
+    outcome = await apply_to_seat(_REQUEST, replace(lab.context, transport=adapter))
+    assert outcome.reason == "account_mismatch"
+    assert adapter.reserved == adapter.sends == 0
