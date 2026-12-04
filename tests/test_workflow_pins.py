@@ -11,6 +11,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+import yaml
 from tools.check_workflow_pins import check_directory, main, parse_allow
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -197,6 +199,9 @@ def test_malformed_workflow_shapes_are_reported(tmp_path: Path) -> None:
     assert "odd steps are not a list" in details
     assert "mixed action reference is not text" in details
     assert "mixed step is not a mapping" in details
+    assert "text job is not a mapping" in details
+    assert "odd container image is not text" in details
+    assert "odd service db is not a mapping" in details
 
 
 def test_a_missing_directory_exits_2(tmp_path: Path) -> None:
@@ -215,3 +220,133 @@ def test_main_reports_a_pin_failure(tmp_path: Path) -> None:
         ),
     )
     assert main([str(tmp_path)]) == 1
+
+
+@pytest.mark.parametrize("checkout", ["Actions/Checkout", "ACTIONS/CHECKOUT"])
+def test_a_checkout_in_any_letter_case_must_drop_credentials(tmp_path: Path, checkout: str) -> None:
+    """GitHub resolves the action case-insensitively, so the credential rule does too."""
+    _write(
+        tmp_path,
+        "case.yml",
+        f"jobs:\n  build:\n    steps:\n      - uses: {checkout}@{SHA}\n",
+    )
+    details = [item.detail for item in check_directory(tmp_path)]
+    assert details == ["build checkout persists credentials"]
+
+
+@pytest.mark.parametrize("job", ["on", "off", "yes", "no", "Yes", "ON"])
+def test_a_job_named_like_a_yaml_one_one_boolean_is_still_checked(tmp_path: Path, job: str) -> None:
+    """Workflows use YAML 1.2 booleans: a job named ``on`` is a job, not ``True``."""
+    _write(
+        tmp_path,
+        "named.yml",
+        "\n".join(
+            [
+                "on: push",
+                "jobs:",
+                f"  {job}:",
+                "    steps:",
+                "      - uses: evil/unpinned@main",
+                f"      - uses: actions/checkout@{SHA}",
+                "",
+            ]
+        ),
+    )
+    details = [item.detail for item in check_directory(tmp_path)]
+    assert details == [
+        f"{job} action is not pinned: evil/unpinned@main",
+        f"{job} checkout persists credentials",
+    ]
+    assert main([str(tmp_path), "--allow", f"named.yml:{job}:reviewed release job"]) == 1
+    assert yaml.safe_load("x: yes") == {"x": True}  # the global loader is untouched
+
+
+def test_only_true_and_false_are_booleans_for_the_credential_choice(tmp_path: Path) -> None:
+    """``persist-credentials: no`` is text under YAML 1.2, so it does not drop credentials."""
+    _write(
+        tmp_path,
+        "choice.yml",
+        "\n".join(
+            [
+                "jobs:",
+                "  text:",
+                "    steps:",
+                f"      - uses: actions/checkout@{SHA}",
+                "        with:",
+                "          persist-credentials: no",
+                "  real:",
+                "    steps:",
+                f"      - uses: actions/checkout@{SHA}",
+                "        with:",
+                "          persist-credentials: false",
+                "",
+            ]
+        ),
+    )
+    details = [item.detail for item in check_directory(tmp_path)]
+    assert details == ["text checkout persists credentials"]
+
+
+@pytest.mark.parametrize(
+    "uses",
+    [
+        f"example/action@v4@{SHA}",
+        f"@{SHA}",
+        f"example@{SHA}",
+        f"example//action@{SHA}",
+        f"example/action@sha256:{DIGEST}",
+        f"docker://example/image@v1@sha256:{DIGEST}",
+        f"docker://@sha256:{DIGEST}",
+    ],
+)
+def test_a_reference_must_have_one_at_after_a_repository_path(tmp_path: Path, uses: str) -> None:
+    """Splitting on the last ``@`` alone accepted forged references; each is refused."""
+    _write(tmp_path, "forged.yml", f"jobs:\n  build:\n    steps:\n      - uses: '{uses}'\n")
+    details = [item.detail for item in check_directory(tmp_path)]
+    assert details == [f"build action is not pinned: {uses}"]
+
+
+@pytest.mark.parametrize(
+    "image",
+    [f"example/image@v1@sha256:{DIGEST}", f"@sha256:{DIGEST}", f"example/image@sha256:{DIGEST}x"],
+)
+def test_an_image_must_be_one_name_and_one_digest(tmp_path: Path, image: str) -> None:
+    """Container images follow the same single-``@`` rule."""
+    _write(tmp_path, "image.yml", f"jobs:\n  build:\n    container: '{image}'\n")
+    details = [item.detail for item in check_directory(tmp_path)]
+    assert details == [f"build image is not pinned: {image}"]
+
+
+def test_jobs_containers_and_services_that_cannot_be_read_are_findings(tmp_path: Path) -> None:
+    """Every shape the check cannot read fails closed instead of being skipped."""
+    _write(tmp_path, "jobs.yml", "jobs: [build]\n")
+    _write(
+        tmp_path,
+        "shapes.yml",
+        "\n".join(
+            [
+                "jobs:",
+                "  a:",
+                "    container: 5",
+                "    services: [db]",
+                "  b:",
+                "    services:",
+                "      db:",
+                "        image: 7",
+                "",
+            ]
+        ),
+    )
+    details = [item.detail for item in check_directory(tmp_path)]
+    assert details == [
+        "jobs are not a mapping",
+        "a container is not text or a mapping",
+        "a services are not a mapping",
+        "b service db image is not text",
+    ]
+
+
+def test_a_workflow_that_is_not_utf8_is_a_finding(tmp_path: Path) -> None:
+    """Undecodable bytes are reported, not raised."""
+    (tmp_path / "binary.yml").write_bytes(b"jobs:\n  build: \xff\xfe\n")
+    assert [item.detail for item in check_directory(tmp_path)] == ["workflow file is not UTF-8"]

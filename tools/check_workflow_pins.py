@@ -14,6 +14,12 @@ must name that same commit form. A job container and each service image must
 end in a lowercase sha256 digest. A local ``./`` reference is already pinned
 by the tree. A checkout step must set ``persist-credentials`` to false unless
 that workflow and job are named in an allowlist entry that carries a reason.
+
+The check fails closed: a reference must have exactly one ``@`` after a
+non-empty ``owner/repository`` path, the checkout action is recognised in any
+letter case, as GitHub resolves it, and every job, image and service whose shape
+cannot be read is a finding. Files are read with YAML 1.2 booleans, as GitHub
+reads them, so a job named ``on``, ``off``, ``yes`` or ``no`` stays a job.
 """
 
 from __future__ import annotations
@@ -30,6 +36,25 @@ import yaml
 
 _SHA40 = re.compile(r"[0-9a-f]{40}\Z")
 _SHA256 = re.compile(r"[0-9a-f]{64}\Z")
+_REMOTE_PATH = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*\Z")
+_IMAGE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:/-]*\Z")
+_CHECKOUT = "actions/checkout"
+
+
+_BOOL_TAG = "tag:yaml.org,2002:bool"
+_GITHUB_RESOLVERS: dict[str, list[tuple[str, re.Pattern[str]]]] = {
+    first: [(tag, regexp) for tag, regexp in resolvers if tag != _BOOL_TAG]
+    for first, resolvers in yaml.SafeLoader.yaml_implicit_resolvers.items()
+}
+"""The safe loader's implicit resolvers with YAML 1.2 booleans, as GitHub reads workflows.
+
+YAML 1.1 also reads ``on``, ``off``, ``yes`` and ``no`` as booleans, which would turn a
+job of that name into a key the check could not name.
+"""
+for _first in "tTfF":
+    _GITHUB_RESOLVERS.setdefault(_first, []).insert(
+        0, (_BOOL_TAG, re.compile(r"^(?:true|True|TRUE|false|False|FALSE)$"))
+    )
 
 
 @dataclass(frozen=True)
@@ -40,18 +65,29 @@ class PinFinding:
     detail: str
 
 
+def _commit_pinned(uses: str) -> bool:
+    """Return whether ``uses`` is exactly ``owner/repository[/path]@<40 lowercase hex>``."""
+    path, mark, pin = uses.partition("@")
+    return (
+        bool(mark)
+        and _REMOTE_PATH.fullmatch(path) is not None
+        and _SHA40.fullmatch(pin) is not None
+    )
+
+
 def _reusable_pinned(uses: str) -> bool:
     """Return whether a reusable workflow is local or pinned to a commit."""
-    if uses.startswith("./"):
-        return True
-    reusable_pin = uses.rsplit("@", 1)[-1]
-    return "@" in uses and _SHA40.fullmatch(reusable_pin) is not None
+    return uses.startswith("./") or _commit_pinned(uses)
 
 
 def _image_pinned(image: str) -> bool:
-    """Return whether an image reference ends in a lowercase sha256 digest."""
-    digest = image.rsplit("@sha256:", 1)[-1]
-    return "@sha256:" in image and _SHA256.fullmatch(digest) is not None
+    """Return whether an image is exactly ``<name>@sha256:<64 lowercase hex>``."""
+    name, mark, digest = image.partition("@sha256:")
+    return (
+        bool(mark)
+        and _IMAGE_NAME.fullmatch(name) is not None
+        and _SHA256.fullmatch(digest) is not None
+    )
 
 
 def _action_pinned(uses: str) -> bool:
@@ -60,13 +96,12 @@ def _action_pinned(uses: str) -> bool:
         return True
     if uses.startswith("docker://"):
         return _image_pinned(uses.removeprefix("docker://"))
-    pin = uses.rsplit("@", 1)[-1]
-    return "@" in uses and _SHA40.fullmatch(pin) is not None
+    return _commit_pinned(uses)
 
 
 def _is_checkout(uses: str) -> bool:
-    """Return whether a step reference is the checkout action."""
-    return uses == "actions/checkout" or uses.startswith("actions/checkout@")
+    """Return whether a step reference is the checkout action, in any letter case."""
+    return uses.partition("@")[0].lower() == _CHECKOUT
 
 
 def parse_allow(entries: Sequence[str]) -> tuple[dict[tuple[str, str], str], list[PinFinding]]:
@@ -95,23 +130,23 @@ def parse_allow(entries: Sequence[str]) -> tuple[dict[tuple[str, str], str], lis
     return allowed, findings
 
 
-def _jobs(document: Mapping[str, Any]) -> list[tuple[str, Mapping[str, Any]]]:
-    """Return each job that is a mapping, in file order."""
+def _jobs(
+    name: str, document: Mapping[str, Any]
+) -> tuple[list[tuple[str, Mapping[str, Any]]], list[PinFinding]]:
+    """Return each job in file order, and a finding for each shape that cannot be read."""
     raw = document.get("jobs")
+    if raw is None:
+        return [], []
     if not isinstance(raw, Mapping):
-        return []
+        return [], [PinFinding(name, "jobs are not a mapping")]
     pairs: list[tuple[str, Mapping[str, Any]]] = []
-    for name, job in raw.items():
-        if isinstance(name, str) and isinstance(job, Mapping):
-            pairs.append((name, job))
-    return pairs
-
-
-def _credential_jobs(
-    pairs: Sequence[tuple[str, Mapping[str, Any]]],
-) -> list[tuple[str, Mapping[str, Any]]]:
-    """Return every job whose checkout credentials must be checked."""
-    return list(pairs)
+    findings: list[PinFinding] = []
+    for job_name, job in raw.items():
+        if isinstance(job, Mapping):
+            pairs.append((str(job_name), job))
+        else:
+            findings.append(PinFinding(name, f"{job_name} job is not a mapping"))
+    return pairs, findings
 
 
 def _step_findings(name: str, job_name: str, steps: object) -> list[PinFinding]:
@@ -136,9 +171,10 @@ def _step_findings(name: str, job_name: str, steps: object) -> list[PinFinding]:
     return findings
 
 
-def _images(job: Mapping[str, Any]) -> list[str]:
-    """Return container and service image references declared on one job."""
+def _images(job_name: str, job: Mapping[str, Any]) -> tuple[list[str], list[str]]:
+    """Return the job's container and service images, and problems with their shapes."""
     found: list[str] = []
+    problems: list[str] = []
     container = job.get("container")
     if isinstance(container, str):
         found.append(container)
@@ -146,20 +182,30 @@ def _images(job: Mapping[str, Any]) -> list[str]:
         image = container.get("image")
         if isinstance(image, str):
             found.append(image)
+        elif image is not None:
+            problems.append(f"{job_name} container image is not text")
+    elif container is not None:
+        problems.append(f"{job_name} container is not text or a mapping")
     services = job.get("services")
-    if isinstance(services, Mapping):
-        for spec in services.values():
-            if isinstance(spec, Mapping):
-                image = spec.get("image")
-                if isinstance(image, str):
-                    found.append(image)
-    return found
+    if services is not None and not isinstance(services, Mapping):
+        problems.append(f"{job_name} services are not a mapping")
+    elif isinstance(services, Mapping):
+        for service, spec in services.items():
+            image = spec.get("image") if isinstance(spec, Mapping) else None
+            if isinstance(image, str):
+                found.append(image)
+            elif not isinstance(spec, Mapping):
+                problems.append(f"{job_name} service {service} is not a mapping")
+            elif image is not None:
+                problems.append(f"{job_name} service {service} image is not text")
+    return found, problems
 
 
 def _image_findings(name: str, job_name: str, job: Mapping[str, Any]) -> list[PinFinding]:
-    """Return findings for container and service images that lack a digest."""
-    findings: list[PinFinding] = []
-    for image in _images(job):
+    """Return findings for container and service images that lack a digest or a readable shape."""
+    images, problems = _images(job_name, job)
+    findings = [PinFinding(name, problem) for problem in problems]
+    for image in images:
         if not _image_pinned(image):
             findings.append(PinFinding(name, f"{job_name} image is not pinned: {image}"))
     return findings
@@ -208,14 +254,22 @@ def _credential_findings(
 def _check_file(path: Path, allow: Mapping[tuple[str, str], str]) -> list[PinFinding]:
     """Return every pin and credential finding in one workflow file."""
     try:
-        document = yaml.safe_load(path.read_text(encoding="utf-8"))
+        text = path.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        return [PinFinding(path.name, "workflow file is not UTF-8")]
+    loader = yaml.SafeLoader(text)
+    loader.yaml_implicit_resolvers = _GITHUB_RESOLVERS
+    try:
+        document = loader.get_single_data()
     except yaml.YAMLError:
         return [PinFinding(path.name, "workflow YAML could not be read")]
+    finally:
+        loader.dispose()
     if not isinstance(document, Mapping):
         return [PinFinding(path.name, "workflow file has no mapping")]
-    pairs = _jobs(document)
-    findings = _pin_findings(path.name, pairs)
-    findings.extend(_credential_findings(path.name, _credential_jobs(pairs), allow))
+    pairs, findings = _jobs(path.name, document)
+    findings.extend(_pin_findings(path.name, pairs))
+    findings.extend(_credential_findings(path.name, pairs, allow))
     return findings
 
 
