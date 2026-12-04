@@ -431,10 +431,14 @@ async def _read_report(descriptor: int, timeout: float) -> bytes:
     """
     loop = asyncio.get_running_loop()
     reader = asyncio.StreamReader(limit=_REPORT_LIMIT)
-    transport, _ = await loop.connect_read_pipe(
-        lambda: asyncio.StreamReaderProtocol(reader),
-        os.fdopen(descriptor, "rb", buffering=0),
-    )
+    pipe = os.fdopen(descriptor, "rb", buffering=0)
+    try:
+        transport, _ = await loop.connect_read_pipe(
+            lambda: asyncio.StreamReaderProtocol(reader), pipe
+        )
+    except BaseException:
+        pipe.close()
+        raise
     try:
         async with asyncio.timeout(timeout):
             chunks: list[bytes] = []
@@ -451,12 +455,26 @@ async def _read_report(descriptor: int, timeout: float) -> bytes:
 
 
 async def _end_fence(child: _Child, grace: float) -> int:
-    """Wait up to ``grace`` for a fence that did not start the agent; then kill its group."""
+    """Wait up to ``grace`` for a fence that did not start the agent; then kill its group.
+
+    A holder cancelled during the grace kills and reaps the group before the
+    cancellation propagates, as it does while waiting for the report.
+    """
     try:
         return await asyncio.wait_for(child.wait(), timeout=grace)
     except TimeoutError:
         _signal_group(child.pid, signal.SIGKILL)
         return await child.wait()
+    except BaseException:
+        await _kill_and_reap(child)
+        raise
+
+
+async def _kill_and_reap(child: _Child) -> None:
+    """Kill the fence's process group and reap the fence, even while being cancelled."""
+    _signal_group(child.pid, signal.SIGKILL)
+    with contextlib.suppress(asyncio.CancelledError):
+        await child.wait()
 
 
 async def spawn_agent(
@@ -512,9 +530,7 @@ async def spawn_agent(
         raise ChildSetupError("the agent's fence did not report in time") from None
     except BaseException:
         # A cancelled holder must not leave the fence, or the agent it may become, behind.
-        _signal_group(child.pid, signal.SIGKILL)
-        with contextlib.suppress(asyncio.CancelledError):
-            await child.wait()
+        await _kill_and_reap(child)
         raise
     if report == seat_fence.STARTED:
         return child

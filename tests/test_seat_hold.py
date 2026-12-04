@@ -373,6 +373,44 @@ async def test_a_cancelled_holder_kills_and_reaps_the_fence(tmp_path: Path) -> N
     assert _gone(int(pid_file.read_text()))
 
 
+async def test_a_holder_cancelled_during_the_exit_grace_kills_and_reaps_the_fence(
+    tmp_path: Path,
+) -> None:
+    pid_file = tmp_path / "fence.pid"
+    stuck = tmp_path / "stuck_fence.py"
+    stuck.write_text(
+        "import os, pathlib, sys, time\n"
+        f"pathlib.Path({str(pid_file)!r}).write_text(str(os.getpid()))\n"
+        "fd = int(sys.argv[2])\nos.write(fd, b'?')\nos.close(fd)\ntime.sleep(30)\n",
+        encoding="utf-8",
+    )
+    spawn = asyncio.ensure_future(
+        spawn_agent(["true"], os.getpid(), fence_path=str(stuck), exit_grace=30.0)
+    )
+    await _until(lambda: pid_file.exists() and bool(pid_file.read_text().strip()))
+    await asyncio.sleep(0.3)  # the report has closed; the holder is in the exit grace
+    spawn.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await spawn
+    assert _gone(int(pid_file.read_text()))
+
+
+async def test_a_report_pipe_the_loop_refuses_is_closed_and_the_fence_killed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    loop = asyncio.get_running_loop()
+
+    async def refuse(*_args: object) -> object:
+        raise OSError("pipe refused")
+
+    before = sorted(os.listdir("/proc/self/fd"))
+    monkeypatch.setattr(loop, "connect_read_pipe", refuse)
+    with pytest.raises(OSError, match="pipe refused"):
+        await spawn_agent(["sleep", "30"], os.getpid())
+    monkeypatch.undo()
+    assert sorted(os.listdir("/proc/self/fd")) == before
+
+
 async def test_a_fence_that_never_reports_is_killed_and_is_a_failed_start(tmp_path: Path) -> None:
     silent = tmp_path / "silent_fence.py"
     silent.write_text("import time\ntime.sleep(30)\n", encoding="utf-8")
