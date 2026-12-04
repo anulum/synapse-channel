@@ -69,6 +69,16 @@ FROZEN_ERROR_CODES: dict[str, tuple[str, str, type[BaseException]]] = {
     "RoutingError": ("synapse_channel.participants.routing_policy", "model_routing", ValueError),
     "GuardrailError": ("synapse_channel.guardrail_text", "guardrail_input", ValueError),
     "CheckError": ("synapse_channel.guardrail_text", "guardrail_check", ValueError),
+    "InvalidSeatReferenceError": (
+        "synapse_channel.operations.seat_model_policy",
+        "invalid_seat_model_reference",
+        ValueError,
+    ),
+    "SeatModelRefusalError": (
+        "synapse_channel.operations.seat_model_policy",
+        "seat_model_refusal",
+        ValueError,
+    ),
     "AdapterCustodyError": (
         "synapse_channel.adapter_custody_files",
         "adapter_custody",

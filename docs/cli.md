@@ -4586,6 +4586,46 @@ dispatches a turn or modifies a running task. See
 [task-class routing policy](entitlements.md#task-class-model-recommendation)
 for file formats and hosted-account choices.
 
+### Apply a model choice to one seat
+
+```sh
+synapse models apply --seat slot-alpha --class plan-review --author-vendor openai \
+  --grants "$HOME/.config/synapse-channel/model-apply-grants.json"
+```
+
+Use an owner-assigned seat reference in the allowance ledger's `clock_start`
+binding. The reference matches `[a-z0-9][a-z0-9-]{2,62}`. Choose a reference
+independent of hostnames and seat identities. One current grant must name that
+exact reference as its `component` and contain both `operation-execute` and
+`seat.model.apply` in its `permissions` list. The subject defaults to
+`SYN_IDENTITY`. An explicit `--subject` must agree with that identity when set.
+The command reads the grants file through the owner-only file loader.
+
+Apply recomputes the recommendation from current owner policy. It checks the
+account binding and uses allowance observations no more than ten minutes old.
+The catalogue date follows its own verification window. `--escalation-ref`
+selects a recent owner-local escalation for the same class and an eligible
+model and account. Both paths respect owner pins. The optional `--pins` file
+defaults to `seat-pins.json` alongside the model catalogue and supports partial
+pins such as this one.
+
+```json
+{"schema":"synapse.seat-pins.v1","pins":{"slot-alpha":{"effort":"high"}}}
+```
+
+A qualified adapter declares pre-start or between-turn support and holds the
+exact seat idle while the grant, pin, binding and recommendation are checked
+again. It can change the model and effort on the existing account. A new
+operation without a qualified adapter returns `refused` with `no_transport`.
+The installed CLI has no default adapter.
+
+Apply records an intent in an owner-local journal before dispatch. Exit 0
+means an applied result with verified or unavailable read-back. Exit 2 means
+a refusal or invalid input. Exit 3 means an in-flight or unknown result, or
+a read-back mismatch. A repeated recommendation returns the recorded result.
+An unresolved intent is marked unknown during recovery and requires an owner
+decision before a fresh apply.
+
 ### Sourced model catalogue
 
 Use the catalogue to record dated token rates for participant routing.

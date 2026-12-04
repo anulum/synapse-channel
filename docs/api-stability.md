@@ -67,7 +67,9 @@ The two together close the gap either leaves open alone.
 Local allowance and model inputs use the stable codes `allowance_alert`,
 `allowance_snapshot`, `allowance_read`, `model_catalogue` and `model_routing`.
 Guardrail input validation uses `guardrail_input`, while an incomplete check
-uses `guardrail_check`. These exceptions also retain their original Python
+uses `guardrail_check`. Seat model apply exposes `invalid_seat_model_reference`
+and `seat_model_refusal` for its reference validation and policy decisions.
+These exceptions also retain their original Python
 `ValueError` or `RuntimeError` base.
 
 The handler protocols in `core.handler_context` and individual handler modules

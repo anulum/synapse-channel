@@ -164,6 +164,10 @@ seat allowed for the operation and grants no execution permission. See
 [the operations catalogue](operations.md#starting-a-first-use-allowance-window)
 for the grant, reservation and journal requirements.
 
+The same binding can carry an optional `"seat_ref": "slot-alpha"` for
+[model apply](cli.md#apply-a-model-choice-to-one-seat). Older clock bindings
+remain valid without a model-apply reference.
+
 ## Notify owners of resets and approaching lapses
 
 `synapse entitlements notify-allowances` reads the effective allowance

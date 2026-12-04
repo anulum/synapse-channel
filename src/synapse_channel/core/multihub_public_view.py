@@ -164,6 +164,14 @@ _OPERATION_KINDS: frozenset[str] = frozenset(
     }
 )
 _OPERATION_PRIVATE_FIELDS = frozenset({"request_key"})
+_OWNER_LOCAL_OPERATION_KINDS = frozenset(
+    {
+        EventKind.SEAT_MODEL_APPLY_INTENT,
+        EventKind.SEAT_MODEL_APPLIED,
+        EventKind.SEAT_MODEL_APPLY_REFUSED,
+        EventKind.SEAT_MODEL_APPLY_UNKNOWN,
+    }
+)
 
 _WHOLE_KINDS: frozenset[str] = frozenset({EventKind.LEDGER_TASK})
 
@@ -226,7 +234,9 @@ def public_event_view(event: StoredEvent, *, version: str = PUBLIC_VIEW_VERSION)
     if event.kind in _WHOLE_KINDS:
         return event
     fields = field_lists.get(event.kind)
-    if fields is not None:
+    if event.kind in _OWNER_LOCAL_OPERATION_KINDS:
+        payload = _withheld_payload(version)
+    elif fields is not None:
         payload = {key: value for key, value in event.payload.items() if key in fields}
     elif event.kind in _OPERATION_KINDS:
         payload = {

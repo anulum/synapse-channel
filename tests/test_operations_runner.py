@@ -42,7 +42,12 @@ from synapse_channel.cli import main
 from synapse_channel.cli_ops_run import _status, default_journal
 from synapse_channel.operations.catalogue import Catalogue, LegacyInventory
 from synapse_channel.operations.qualification_bundle import sign_bundle
-from synapse_channel.operations.row import ArgumentBinding, NativeBinding, OperationRow
+from synapse_channel.operations.row import (
+    SEAT_MODEL_APPLY_OPERATION,
+    ArgumentBinding,
+    NativeBinding,
+    OperationRow,
+)
 from synapse_channel.operations.runner import (
     MAX_OUTPUT_BYTES,
     OperationRunRefused,
@@ -1129,3 +1134,32 @@ def test_authorised_requires_real_finite_timestamp_even_for_parsed_grants(
         "expires_at": expiry,
     }
     assert not authorised([grant], subject="PROJECT/seat", row=row, now=0.0)
+
+
+def test_seat_model_apply_cannot_use_the_generic_operation_runner(world: World) -> None:
+    """Require both exact authorities and refuse both generic runner entry points."""
+    operation = SEAT_MODEL_APPLY_OPERATION
+    row = _row(operation, ("models", "apply"), component="slot-alpha", effects=("execute",))
+    catalogue = Catalogue([row])
+    assert row.required_authorities == ("operation-execute", operation)
+    grant = {
+        "subject": "test-owner",
+        "permissions": ["operation-execute", operation],
+        "component": "*",
+        "expires_at": 10,
+    }
+    assert not authorised([grant], subject="test-owner", row=row, now=1)
+    assert authorised([{**grant, "component": "slot-alpha"}], subject="test-owner", row=row, now=1)
+    with pytest.raises(OperationRunRefused, match="use models apply"):
+        plan_personal(catalogue, world.target(operation), {})
+    binding = RunPlan(row, ("never-dispatch",), "never-dispatch", "unused", PERSONAL, "unused")
+    with pytest.raises(OperationRunRefused, match="use models apply"):
+        execute(
+            binding,
+            operation_id="sample",
+            subject="test-owner",
+            grants_path=world.grants,
+            journal=world.journal,
+            timeout=5,
+        )
+    assert not world.log.exists()

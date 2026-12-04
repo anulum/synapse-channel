@@ -72,7 +72,10 @@ def _read(path: Path, purpose: str, *, decimals: bool = False) -> object:
         raise RoutingError(f"could not read a private {purpose} document") from None
 
 
-def _decision(args: argparse.Namespace, *, now: datetime) -> Recommendation:
+def routing_decision_inputs(
+    args: argparse.Namespace, *, now: datetime
+) -> tuple[Recommendation, dict[str, RoutingAccount]]:
+    """Read one current recommendation and its exact allowance projection."""
     directory = default_model_catalogue_path().parent
     config = read_task_classes(
         _read(args.classes or directory / "task-classes.json", "task classes", decimals=True)
@@ -82,7 +85,7 @@ def _decision(args: argparse.Namespace, *, now: datetime) -> Recommendation:
         raise RoutingError("the requested task class is unregistered")
     validate_request(cls, args.author_vendor, args.risk)
     if cls.runner is not None:
-        return recommend(cls, args.author_vendor, {}, None, {}, now, risk=args.risk)
+        return recommend(cls, args.author_vendor, {}, None, {}, now, risk=args.risk), {}
     catalogue = read_model_catalogue(
         _read(args.catalogue or default_model_catalogue_path(), "model catalogue")
     )
@@ -94,7 +97,13 @@ def _decision(args: argparse.Namespace, *, now: datetime) -> Recommendation:
         ident: RoutingAccount(config.account_kinds[ident], allowance)
         for ident, allowance in evidence.items()
     }
-    return recommend(cls, args.author_vendor, accounts, catalogue, bars, now, risk=args.risk)
+    return recommend(
+        cls, args.author_vendor, accounts, catalogue, bars, now, risk=args.risk
+    ), accounts
+
+
+def _decision(args: argparse.Namespace, *, now: datetime) -> Recommendation:
+    return routing_decision_inputs(args, now=now)[0]
 
 
 def _guard(action: Callable[[argparse.Namespace], int], args: argparse.Namespace) -> int:
@@ -143,18 +152,23 @@ def _escalate(args: argparse.Namespace) -> int:
     return 0
 
 
+def add_request_arguments(parser: argparse.ArgumentParser) -> None:
+    """Register recommendation inputs shared by the three model commands."""
+    parser.add_argument("--class", dest="class_id", required=True, help="Exact task class ID.")
+    parser.add_argument("--author-vendor", help="Author vendor for cross-vendor review.")
+    parser.add_argument("--risk", choices=("low", "medium", "high"))
+    parser.add_argument("--classes", type=Path, help="Private task classes configuration.")
+    parser.add_argument("--bars", type=Path, help="Private reviewed model bars.")
+    parser.add_argument("--catalogue", type=Path, help="Private sourced model catalogue.")
+    parser.add_argument("--store", type=Path, help="Owner-local allowance ledger.")
+
+
 def add_parsers(commands: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     """Register the advisory recommendation and separate escalation journal paths."""
     choose = commands.add_parser("recommend", help="Recommend a model for a new task class.")
     escalate = commands.add_parser("escalate", help="Record an explicit model escalation.")
     for parser in (choose, escalate):
-        parser.add_argument("--class", dest="class_id", required=True, help="Exact task class ID.")
-        parser.add_argument("--author-vendor", help="Author vendor for cross-vendor review.")
-        parser.add_argument("--risk", choices=("low", "medium", "high"))
-        parser.add_argument("--classes", type=Path, help="Private task classes configuration.")
-        parser.add_argument("--bars", type=Path, help="Private reviewed model bars.")
-        parser.add_argument("--catalogue", type=Path, help="Private sourced model catalogue.")
-        parser.add_argument("--store", type=Path, help="Owner-local allowance ledger.")
+        add_request_arguments(parser)
     choose.add_argument("--json", action="store_true", help="Print the recommendation as JSON.")
     choose.set_defaults(func=lambda args: _guard(_recommend, args))
     escalate.add_argument("--to", required=True, help="Exact provider/model for the escalation.")

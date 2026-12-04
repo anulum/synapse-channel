@@ -1,6 +1,6 @@
 {
   "schema": "operation-vocabulary-v1",
-  "revision": 3,
+  "revision": 4,
   "objects": {
     "account": "the user's account with the vendor, as the client knows it",
     "agent_definition": "a stored definition of an agent that the client can start; not a running agent",
@@ -17,6 +17,7 @@
     "project": "a directory or repository the client knows as a unit of work",
     "queue": "messages waiting to enter a session",
     "remote_task": "a task that runs in the vendor's own remote service; not a local task",
+    "seat": "an owner-bound place where a client runs on one account",
     "service": "a long-running process of the client on this host",
     "session": "one conversation of the client, whatever the vendor calls it",
     "setting": "a configuration value of the client",
@@ -53,6 +54,9 @@
       "defaults": "the rules the client ships with",
       "requirements": "the rules an administrator imposes on the client"
     },
+    "seat": {
+      "model": "the model and effort selected for an idle or pre-start seat"
+    },
     "service": {
       "log": "the service's own log",
       "status": "whether the service runs and answers",
@@ -69,6 +73,7 @@
     }
   },
   "actions": {
+    "apply": "apply a checked choice under an explicit execution grant",
     "check": "run the client's own checks and report; changes nothing",
     "export": "write the object out in full to the caller; changes nothing",
     "list": "name the objects that exist; changes nothing",

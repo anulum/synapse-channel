@@ -74,11 +74,16 @@ class AllowanceClockSeat:
     host: str
     seat: str
     bucket: str
+    seat_ref: str | None = None
+
+
+SEAT_MODEL_REF = re.compile(r"[a-z0-9][a-z0-9-]{2,62}")
 
 
 def parse_clock_seat(value: object) -> AllowanceClockSeat:
     """Read a closed owner binding for a single exact seat."""
-    if not isinstance(value, dict) or set(value) != {"host", "seat", "bucket"}:
+    fields = {"host", "seat", "bucket"}
+    if not isinstance(value, dict) or not fields <= value.keys() <= fields | {"seat_ref"}:
         raise AllowanceSnapshotError("clock_start needs host, seat and bucket")
     host, seat, bucket = account_label(value["host"]), value["seat"], label(value["bucket"])
     if (
@@ -89,7 +94,10 @@ def parse_clock_seat(value: object) -> AllowanceClockSeat:
         or bucket is None
     ):
         raise AllowanceSnapshotError("clock_start needs exact host, seat and bucket labels")
-    return AllowanceClockSeat(host, seat, bucket)
+    ref = value.get("seat_ref")
+    if "seat_ref" in value and (not isinstance(ref, str) or SEAT_MODEL_REF.fullmatch(ref) is None):
+        raise AllowanceSnapshotError("clock_start seat_ref needs an opaque reference")
+    return AllowanceClockSeat(host, seat, bucket, ref)
 
 
 @dataclass(frozen=True)
@@ -123,11 +131,14 @@ class AllowanceAccount:
             "reserve_accounts": list(self.reserve_accounts),
         }
         if self.clock_start is not None:
-            result["clock_start"] = {
+            clock_start = {
                 "host": self.clock_start.host,
                 "seat": self.clock_start.seat,
                 "bucket": self.clock_start.bucket,
             }
+            if self.clock_start.seat_ref is not None:
+                clock_start["seat_ref"] = self.clock_start.seat_ref
+            result["clock_start"] = clock_start
         return result
 
 

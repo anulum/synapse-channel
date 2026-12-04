@@ -65,6 +65,18 @@ def _bound_accounts(connection: sqlite3.Connection) -> dict[str, dict[str, objec
     }
 
 
+def bound_allowance_accounts(path: Path) -> dict[str, dict[str, object]]:
+    """Read the active owner allowance bindings under one read-only ledger snapshot."""
+    if not path.exists():
+        return {}
+    try:
+        with closing(open_entitlement_store(path, read_only=True)) as connection, connection:
+            connection.execute("BEGIN")
+            return _bound_accounts(connection)
+    except (sqlite3.DatabaseError, ValueError) as error:
+        raise EntitlementStoreError("cannot read current allowance bindings") from error
+
+
 def _journal_exists(connection: sqlite3.Connection) -> bool:
     names = {
         name

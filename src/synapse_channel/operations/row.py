@@ -62,6 +62,9 @@ from synapse_channel.operations.spec import (
     OperationSpecError,
 )
 
+SEAT_MODEL_APPLY_OPERATION: Final = "seat.model.apply"
+
+
 EFFECTS: Final = ("read", "change", "execute", "extend", "approve", "host", "destroy", "access")
 """Every effect a row can have, in the order rows list them."""
 
@@ -435,7 +438,10 @@ class OperationRow:
     @property
     def required_authorities(self) -> tuple[str, ...]:
         """Return the permission of every admissible effect; all of them are needed."""
-        return tuple(AUTHORITY_OF_EFFECT[e] for e in self.effects if e in AUTHORITY_OF_EFFECT)
+        effects = tuple(AUTHORITY_OF_EFFECT[e] for e in self.effects if e in AUTHORITY_OF_EFFECT)
+        if self.operation == SEAT_MODEL_APPLY_OPERATION:
+            return (*effects, SEAT_MODEL_APPLY_OPERATION)
+        return effects
 
     @property
     def display_class(self) -> str:

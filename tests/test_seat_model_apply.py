@@ -1,0 +1,624 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SYNAPSE CHANNEL — granted seat model changes and durable recovery
+"""Exercise the model operation against owner files, a real ledger and an adapter."""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import os
+import subprocess
+import sys
+from collections.abc import AsyncIterator, Callable, Mapping
+from contextlib import asynccontextmanager, closing
+from dataclasses import dataclass, field, replace
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import pytest
+
+from synapse_channel.cli import main
+from synapse_channel.cli_model_routing import routing_decision_inputs
+from synapse_channel.core.allowance_ledger import import_allowance
+from synapse_channel.core.entitlement_store import append_event
+from synapse_channel.core.journal import EventKind
+from synapse_channel.core.multihub_public_view import PUBLIC_VIEW_VERSIONS, public_event_view
+from synapse_channel.core.persistence import EventStore, StoredEvent
+from synapse_channel.core.secure_path import apply_owner_only_file
+from synapse_channel.operations.seat_model_apply import ModelApplyContext, apply_to_seat
+from synapse_channel.operations.seat_model_journal import SeatModelJournal
+from synapse_channel.operations.seat_model_policy import (
+    BoundSeat,
+    InvalidSeatReferenceError,
+    ModelApplyRequest,
+    SeatModel,
+)
+from synapse_channel.operations.seat_model_transport import (
+    ApplyModel,
+    Lifecycle,
+    QualifiedSeatModelAdapter,
+    Readback,
+    SeatState,
+)
+from synapse_channel.participants.allowance import (
+    AllowanceIdentity,
+    AllowanceWindow,
+    snapshot,
+)
+from synapse_channel.participants.routing_journal import record_escalation
+from synapse_channel.participants.routing_policy import Effort
+from synapse_channel.participants.routing_recommend import Recommendation, RoutingAccount
+from test_model_routing import class_payload
+
+_REF = "slot-alpha"
+_SUBJECT = "LOCAL/owner-example"
+_ACCOUNT = "opaque-account"
+_HOST = "private-workstation"
+_IDENTITY = "LOCAL/private-builder"
+_LABEL = "private-subscribed-label"
+_CLOCK = {"host": _HOST, "seat": _IDENTITY, "bucket": "weekly", "seat_ref": _REF}
+_REQUEST = ModelApplyRequest(_REF, "review", None, None)
+_AUTHORITIES = ["operation-execute", "seat.model.apply"]
+
+
+def _write(path: Path, value: object) -> None:
+    path.write_text(json.dumps(value), encoding="utf-8")
+    apply_owner_only_file(path)
+
+
+@dataclass
+class Lab:
+    """An owner ledger, actual routing files and a controllable observation clock."""
+
+    home: Path
+    args: argparse.Namespace
+    context: ModelApplyContext
+    now: datetime
+    sequence: int = 0
+    bindings: dict[str, str] = field(default_factory=dict)
+
+    def grant(self, *, component: str = _REF, expires: float | None = None) -> dict[str, object]:
+        """Return a current independently scoped grant entry."""
+        return {
+            "subject": _SUBJECT,
+            "permissions": _AUTHORITIES,
+            "component": component,
+            "expires_at": self.now.timestamp() + 600.125 if expires is None else expires,
+        }
+
+    def binding(self, clock: dict[str, str], *, account: str = _ACCOUNT) -> None:
+        """Append an actual account revision to the owner-local ledger."""
+
+        self.sequence += 1
+        event_id = f"account-binding-{self.sequence}"
+        event: dict[str, object] = {
+            "event_id": event_id,
+            "kind": "account",
+            "source": "operator",
+            "confidence": "operator",
+            "account_id": account,
+            "recorded_at": (self.now + timedelta(microseconds=self.sequence)).isoformat(),
+            "status": "active",
+            "label": _LABEL,
+            "credential_ref": "ref:private-example",
+            "allowance": {
+                "vendor": "openai",
+                "label": _LABEL,
+                "clock_start": clock,
+            },
+        }
+        if account in self.bindings:
+            event["supersedes"] = self.bindings[account]
+        assert append_event(self.context.ledger, event)
+        self.bindings[account] = event_id
+
+    def policy(self, **updates: object) -> None:
+        """Install one owner class and its explicit account list."""
+        _write(
+            self.args.classes,
+            {
+                "schema": "synapse.task-classes.v1",
+                "classes": [class_payload(**updates)],
+                "runners": ["local-runner"],
+                "seat_refs": ["review"],
+                "accounts": {_ACCOUNT: "subscription"},
+            },
+        )
+
+    def events(self) -> list[StoredEvent]:
+        """Observe real owner-local journal rows."""
+        with closing(EventStore(self.context.journal.directory / "events.sqlite3")) as store:
+            return list(store.iter_events())
+
+    def pin(self, **fields: str) -> None:
+        """Set a partial owner pin in the closed document format."""
+        _write(self.context.pins, {"schema": "synapse.seat-pins.v1", "pins": {_REF: fields}})
+
+    def observation(self, observed: datetime) -> None:
+        """Record one native allowance window against the bound account."""
+        window = AllowanceWindow("weekly", 50, 300, self.now + timedelta(hours=2), True)
+        identity = AllowanceIdentity(_LABEL, _IDENTITY, _HOST, observed)
+        reading = snapshot("codex", identity, "1.0", (window,))
+        import_allowance(self.context.ledger, _ACCOUNT, json.dumps(reading).encode(), now=self.now)
+
+
+@pytest.fixture
+def lab(tmp_path: Path) -> Lab:
+    """Create actual policy files and a fresh native allowance reading without vendor I/O."""
+    now = datetime.now(UTC).replace(microsecond=0)
+    store = tmp_path / "ledger" / "entitlements.sqlite3"
+    args = argparse.Namespace(
+        classes=tmp_path / "classes.json",
+        bars=tmp_path / "bars.json",
+        catalogue=tmp_path / "catalogue.json",
+        store=store,
+        class_id="review",
+        author_vendor=None,
+        risk=None,
+    )
+    context = ModelApplyContext(
+        _SUBJECT,
+        tmp_path / "grants.json",
+        store,
+        tmp_path / "seat-pins.json",
+        tmp_path / "model-escalations",
+        SeatModelJournal(tmp_path / "seat-model-events"),
+        lambda at: routing_decision_inputs(args, now=at),
+    )
+    fixture = Lab(tmp_path, args, context, now)
+    fixture.context = replace(context, clock=lambda: fixture.now)
+    fixture.binding(_CLOCK)
+    fixture.policy()
+    _write(context.grants, {"grants": [fixture.grant()]})
+    quotes = [
+        {
+            "provider": "openai",
+            "model": model,
+            "input_per_1k": price,
+            "output_per_1k": price,
+            "source_url": "https://example.org/catalogue",
+            "currency": "USD",
+            "verified_at": now.date().isoformat(),
+        }
+        for model, price in (("routine", 1), ("premium", 5))
+    ]
+    _write(args.catalogue, {"schema": "synapse.model-catalog.v1", "rows": quotes})
+    _write(
+        args.bars,
+        {
+            "schema": "synapse.model-bars.v1",
+            "rows": [
+                {"provider": "openai", "model": item["model"], "bar": "strong"} for item in quotes
+            ],
+        },
+    )
+    fixture.observation(now - timedelta(minutes=1))
+    return fixture
+
+
+@dataclass
+class Adapter:
+    """A deterministic holder for the injectable adapter contract."""
+
+    lifecycles: frozenset[Lifecycle] = frozenset({"pre-start", "between-turns"})
+    lifecycle: Lifecycle = "pre-start"
+    idle: bool = True
+    change: Callable[[], object] | None = None
+    started: asyncio.Event | None = None
+    finish: asyncio.Event | None = None
+    readback: Readback = "verified"
+    sends: int = 0
+    reserved: int = 0
+
+    def observe(self, _binding: BoundSeat) -> SeatState:
+        """Return the known seat state before and under the reservation."""
+        return SeatState(self.lifecycle, self.idle)
+
+    @asynccontextmanager
+    async def reserve(
+        self, _binding: BoundSeat, _state: SeatState, _target: SeatModel, /
+    ) -> AsyncIterator[ApplyModel]:
+        """Inject a controlled change between precheck and post-reservation recheck."""
+        self.reserved += 1
+        if self.change is not None:
+            self.change()
+
+        async def apply() -> Readback:
+            self.sends += 1
+            if self.started is not None:
+                self.started.set()
+            if self.finish is not None:
+                await self.finish.wait()
+            return self.readback
+
+        yield apply
+
+
+def _cli_args(lab: Lab) -> list[str]:
+    return [
+        "models",
+        "apply",
+        "--seat",
+        _REF,
+        "--class",
+        "review",
+        "--subject",
+        _SUBJECT,
+        "--grants",
+        str(lab.context.grants),
+        "--classes",
+        str(lab.args.classes),
+        "--catalogue",
+        str(lab.args.catalogue),
+        "--bars",
+        str(lab.args.bars),
+        "--store",
+        str(lab.args.store),
+        "--pins",
+        str(lab.context.pins),
+        "--journal-directory",
+        str(lab.context.journal.directory),
+    ]
+
+
+def test_default_apply_reports_no_transport_without_exposing_identity(
+    lab: Lab, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Run the actual models CLI with a private ledger and no installed adapter."""
+    monkeypatch.setenv("SYN_IDENTITY", _SUBJECT)
+    assert main(_cli_args(lab)) == 2
+    output = capsys.readouterr().out
+    assert json.loads(output)["reason"] == "no_transport"
+    rows = lab.events()
+    assert [row.kind for row in rows] == [EventKind.SEAT_MODEL_APPLY_REFUSED]
+    rendered = output + json.dumps([row.payload for row in rows])
+    assert all(marker not in rendered for marker in (_HOST, _IDENTITY, _LABEL, str(lab.home)))
+
+
+@pytest.mark.parametrize(
+    "style", ["wildcard", "expired", "ambiguous", "union", "nonfinite", "missing"]
+)
+async def test_grant_failures_do_not_dispatch(lab: Lab, style: str) -> None:
+    """Refuse incomplete, stale or superficially matching authority before reservation."""
+    entries = [lab.grant()]
+    if style == "wildcard":
+        entries = [lab.grant(component="*")]
+    elif style == "expired":
+        entries = [lab.grant(expires=lab.now.timestamp())]
+    elif style == "ambiguous":
+        entries = [lab.grant(), lab.grant()]
+    elif style == "union":
+        entries = [{**lab.grant(), "permissions": [item]} for item in _AUTHORITIES]
+    elif style == "nonfinite":
+        entries = [lab.grant(expires=float("inf"))]
+    elif style == "missing":
+        entries = []
+    _write(lab.context.grants, {"grants": entries})
+    adapter = Adapter()
+    result = await apply_to_seat(_REQUEST, replace(lab.context, transport=adapter))
+    assert result.reason == "grant" and adapter.reserved == adapter.sends == 0
+
+
+@pytest.mark.parametrize("change", ["busy", "pin", "grant", "binding"])
+async def test_reservation_is_rechecked_before_an_intent(lab: Lab, change: str) -> None:
+    """Refuse a change made by the owner or the seat between the two inspections."""
+    adapter = Adapter()
+    reason = {
+        "busy": "seat_busy",
+        "pin": "owner_pin",
+        "grant": "grant",
+        "binding": "account_mismatch",
+    }[change]
+
+    def modify() -> None:
+        if change == "busy":
+            adapter.idle = False
+        elif change == "pin":
+            lab.pin(model="openai/premium")
+        elif change == "grant":
+            _write(lab.context.grants, {"grants": [lab.grant(expires=lab.now.timestamp())]})
+        else:
+            lab.binding({**_CLOCK, "seat": "LOCAL/different-seat"})
+
+    adapter.change = modify
+    result = await apply_to_seat(_REQUEST, replace(lab.context, transport=adapter))
+    assert result.reason == reason and adapter.reserved == 1 and adapter.sends == 0
+    assert all(row.kind != EventKind.SEAT_MODEL_APPLY_INTENT for row in lab.events())
+
+
+@pytest.mark.parametrize(
+    "mode", ["stale", "no_candidate", "runner_class", "owner_pin", "account_mismatch"]
+)
+async def test_prechecks_cover_each_policy_refusal(lab: Lab, mode: str) -> None:
+    """Apply exact refusal precedence before opening a transport reservation."""
+    if mode == "stale":
+        later = lab.now + timedelta(minutes=11)
+        lab.context = replace(lab.context, clock=lambda: later)
+        _write(lab.context.grants, {"grants": [lab.grant(expires=later.timestamp() + 60)]})
+    elif mode == "no_candidate":
+        lab.policy(quality_bar="frontier")
+    elif mode == "runner_class":
+        lab.policy(runner="local-runner")
+    elif mode == "owner_pin":
+        lab.pin(effort="max")
+    elif mode == "account_mismatch":
+        lab.binding(_CLOCK, account="opaque-duplicate")
+    adapter = Adapter()
+    result = await apply_to_seat(_REQUEST, replace(lab.context, transport=adapter))
+    assert result.reason == mode and adapter.reserved == 0
+
+
+async def test_concurrent_repetition_returns_inflight_then_committed_result(lab: Lab) -> None:
+    """Reuse the stable observation digest while one adapter holds the reservation."""
+    adapter = Adapter(started=asyncio.Event(), finish=asyncio.Event())
+    assert adapter.started is not None and adapter.finish is not None
+    context = replace(lab.context, transport=adapter)
+    pending = asyncio.create_task(apply_to_seat(_REQUEST, context))
+    await asyncio.wait_for(adapter.started.wait(), timeout=5)
+    replay = await apply_to_seat(_REQUEST, context)
+    assert replay.state == "in_flight"
+    adapter.finish.set()
+    complete = await pending
+    assert complete.state == "applied" and complete.digest == replay.digest
+    lab.now += timedelta(seconds=1)
+    adapter.idle = False
+    assert await apply_to_seat(_REQUEST, context) == complete
+    assert await apply_to_seat(_REQUEST, replace(context, transport=None)) == complete
+    assert adapter.sends == 1
+    intent, outcome = lab.events()
+    assert [intent.kind, outcome.kind] == [
+        EventKind.SEAT_MODEL_APPLY_INTENT,
+        EventKind.SEAT_MODEL_APPLIED,
+    ]
+    assert intent.payload["from"] is None and outcome.payload["verification"] == "verified"
+
+
+async def test_crash_recovery_records_unknown_and_never_resubmits(lab: Lab) -> None:
+    """Recover a durable in-flight intent from another invocation after cancellation."""
+    adapter = Adapter(started=asyncio.Event(), finish=asyncio.Event())
+    assert adapter.started is not None
+    context = replace(lab.context, transport=adapter)
+    pending = asyncio.create_task(apply_to_seat(_REQUEST, context))
+    await asyncio.wait_for(adapter.started.wait(), timeout=5)
+    pending.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await pending
+    context = replace(context, journal=SeatModelJournal(lab.context.journal.directory))
+    first = await apply_to_seat(_REQUEST, context)
+    assert first.state == "unknown"
+    assert await apply_to_seat(_REQUEST, context) == first and adapter.sends == 1
+    assert [row.kind for row in lab.events()] == [
+        EventKind.SEAT_MODEL_APPLY_INTENT,
+        EventKind.SEAT_MODEL_APPLY_UNKNOWN,
+    ]
+
+
+@pytest.mark.parametrize("style", ["invalid-json", "duplicate-keys", "other-seat-invalid", "link"])
+async def test_present_pins_fail_closed_for_every_seat(lab: Lab, style: str) -> None:
+    """Refuse a malformed pin document even if the requested seat has no pin."""
+    pins = lab.context.pins
+    if style == "link":
+        external = lab.home / "valid-pins.json"
+        _write(external, {"schema": "synapse.seat-pins.v1", "pins": {}})
+        pins.hardlink_to(external)
+    else:
+        raw = {
+            "invalid-json": "{",
+            "duplicate-keys": '{"schema":"synapse.seat-pins.v1","pins":{},"pins":{}}',
+            "other-seat-invalid": '{"schema":"synapse.seat-pins.v1","pins":{"slot-other":{}}}',
+        }[style]
+        pins.write_text(raw, encoding="utf-8")
+        apply_owner_only_file(pins)
+    adapter = Adapter()
+    outcome = await apply_to_seat(_REQUEST, replace(lab.context, transport=adapter))
+    assert outcome.reason == "owner_pin" and adapter.reserved == 0
+
+
+@pytest.mark.parametrize("state", ["no-lifecycle", "unsupported", "busy"])
+async def test_transport_precedence(lab: Lab, state: str) -> None:
+    """Recognize lifecycle qualification before assessing idle state."""
+    adapter = Adapter(idle=False)
+    if state == "no-lifecycle":
+        adapter.lifecycles = frozenset()
+    elif state == "unsupported":
+        adapter.lifecycles = frozenset({"between-turns"})
+    outcome = await apply_to_seat(_REQUEST, replace(lab.context, transport=adapter))
+    expected = "seat_busy" if state == "busy" else "no_transport"
+    assert outcome.reason == expected and adapter.reserved == 0
+
+
+@pytest.mark.parametrize(
+    "mode", ["verified", "mismatch", "unverified", "refuse-ready", "broken-reply", "lost"]
+)
+async def test_qualified_adapter_uses_a_real_process_and_durable_intent(
+    lab: Lab, caplog: pytest.LogCaptureFixture, mode: str
+) -> None:
+    """Drive the qualified subprocess pipe with a local stand-in for the seat."""
+    program = lab.home / "seat_adapter.py"
+    capture = lab.home / "adapter-applied.json"
+    program.write_text(
+        "import json\nfrom pathlib import Path\nimport sys\n"
+        "mode, receipt, handshake = sys.argv[1:]\n"
+        "ready = json.loads(handshake)\n"
+        'if mode == "refuse-ready":\n    ready["status"] = "busy"\n'
+        "print(json.dumps(ready), flush=True)\n"
+        "raw = sys.stdin.readline()\n"
+        "if not raw:\n    raise SystemExit()\n"
+        "request = json.loads(raw)\n"
+        'Path(receipt).write_text(raw, encoding="utf-8")\n'
+        'if mode == "lost":\n    raise SystemExit(3)\n'
+        'if mode == "broken-reply":\n    print("invalid acknowledgement")\n'
+        "else:\n"
+        '    observed = request["to"]\n'
+        '    if mode == "mismatch":\n        observed["model"] = "different"\n'
+        '    if mode == "unverified":\n        observed = None\n'
+        '    print(json.dumps({"status": "applied", "observed": observed}))\n',
+        encoding="utf-8",
+    )
+    prior = SeatModel("openai", "routine", Effort.MEDIUM)
+
+    def command(binding: BoundSeat, state: SeatState, target: SeatModel) -> tuple[str, ...]:
+        ready = {
+            "status": "ready",
+            "host": binding.host,
+            "seat": binding.identity,
+            "account_id": binding.account_id,
+            "lifecycle": state.lifecycle,
+            "to": target.to_payload(),
+        }
+        return sys.executable, str(program), mode, str(capture), json.dumps(ready)
+
+    adapter = QualifiedSeatModelAdapter(
+        frozenset({"between-turns"}),
+        lambda _binding: SeatState("between-turns", True, prior),
+        command,
+    )
+    context = replace(lab.context, transport=adapter)
+    outcome = await apply_to_seat(_REQUEST, context)
+    events = lab.events()
+    if mode == "refuse-ready":
+        assert outcome.reason == "seat_busy" and not capture.exists()
+        assert [row.kind for row in events] == [EventKind.SEAT_MODEL_APPLY_REFUSED]
+        return
+    wire = json.loads(capture.read_text(encoding="utf-8"))
+    assert wire == {"action": "apply", "to": events[0].payload["to"]}
+    assert events[0].kind == EventKind.SEAT_MODEL_APPLY_INTENT
+    assert events[0].payload["from"] == prior.to_payload()
+    assert await apply_to_seat(_REQUEST, context) == outcome
+    assert lab.events() == events
+    if mode in ("broken-reply", "lost"):
+        assert outcome.state == "unknown" and events[-1].kind == EventKind.SEAT_MODEL_APPLY_UNKNOWN
+    else:
+        assert outcome.state == "applied" and outcome.verification == mode
+        assert events[-1].kind == EventKind.SEAT_MODEL_APPLIED
+    assert ("read-back differs" in caplog.text) == (mode == "mismatch")
+
+
+@pytest.mark.parametrize(
+    "mode", ["eligible", "old", "future", "other-class", "other-account", "pin"]
+)
+async def test_escalation_uses_the_current_eligible_account_and_a_distinct_digest(
+    lab: Lab, mode: str
+) -> None:
+    """Journal a real escalation and enforce its current choice, age and owner pin."""
+    adapter = Adapter()
+    context = replace(lab.context, transport=adapter)
+    advisory, _ = context.read_decision(lab.now)
+    alternative = next(row for row in advisory.ranked if row != advisory.chosen)
+    target = f"{alternative.provider}/{alternative.model}"
+    stamp = lab.now + {
+        "old": timedelta(minutes=-11),
+        "future": timedelta(seconds=1),
+    }.get(mode, timedelta())
+    event_id = record_escalation(
+        context.escalations, advisory, target, "Review another eligible model", now=stamp
+    )
+    if mode in ("other-class", "other-account"):
+        path = context.escalations / event_id / "event.json"
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        name = "class" if mode == "other-class" else "account_id"
+        payload[name] = "unmatched"
+        _write(path, payload)
+    if mode == "pin":
+        assert advisory.chosen is not None
+        lab.pin(model=f"{advisory.chosen.provider}/{advisory.chosen.model}")
+    escalated = replace(_REQUEST, escalation_ref=event_id)
+    outcome = await apply_to_seat(escalated, context)
+    if mode == "eligible":
+        ordinary = await apply_to_seat(_REQUEST, context)
+        assert outcome.state == ordinary.state == "applied"
+        assert outcome.digest != ordinary.digest
+        recorded = lab.events()[0].payload["to"]
+        assert recorded == {
+            "provider": alternative.provider,
+            "model": alternative.model,
+            "effort": alternative.effort.value,
+        }
+        assert adapter.sends == 2
+    else:
+        assert outcome.reason == ("owner_pin" if mode == "pin" else "stale")
+        assert adapter.sends == 0
+
+
+@pytest.mark.parametrize("shift", [timedelta(seconds=1), timedelta(minutes=-11)])
+@pytest.mark.parametrize("clock", ["ledger", "catalogue"])
+async def test_choice_refuses_future_or_stale_evidence(
+    lab: Lab, shift: timedelta, clock: str
+) -> None:
+    """Reject a skewed recommendation timestamp even if the live model is eligible."""
+
+    def decision(at: datetime) -> tuple[Recommendation, Mapping[str, RoutingAccount]]:
+        result, accounts = lab.context.read_decision(at)
+        if clock == "ledger":
+            return replace(result, ledger_as_of=at + shift), accounts
+        days = 1 if shift > timedelta() else -31
+        return replace(result, catalogue_as_of=at.date() + timedelta(days=days)), accounts
+
+    adapter = Adapter()
+    ctx = replace(lab.context, transport=adapter, read_decision=decision)
+    assert (await apply_to_seat(_REQUEST, ctx)).reason == "stale"
+    assert adapter.reserved == 0
+
+
+@pytest.mark.parametrize("version", PUBLIC_VIEW_VERSIONS)
+@pytest.mark.parametrize(
+    "kind",
+    [
+        EventKind.SEAT_MODEL_APPLY_INTENT,
+        EventKind.SEAT_MODEL_APPLIED,
+        EventKind.SEAT_MODEL_APPLY_REFUSED,
+        EventKind.SEAT_MODEL_APPLY_UNKNOWN,
+    ],
+)
+def test_seat_model_events_remain_owner_local_in_every_released_view(
+    version: str, kind: str
+) -> None:
+    """Verify that a peer projection withholds the entire private event."""
+    record = StoredEvent(17, 17.0, kind, {"seat_ref": _REF, "to": {"model": "routine"}})
+    public = public_event_view(record, version=version)
+    assert public == StoredEvent(17, 17.0, kind, {"_withheld": version})
+
+
+async def test_opaque_ref_cannot_record_a_private_registry_name(lab: Lab) -> None:
+    """Refuse a known registry identifier before opening a journal."""
+    ctx = replace(lab.context, registry_names=("PrivateSeat",))
+    with pytest.raises(InvalidSeatReferenceError, match="invalid opaque seat reference"):
+        await apply_to_seat(replace(_REQUEST, seat_ref="slot-privateseat"), ctx)
+    assert not ctx.journal.directory.exists()
+
+
+async def test_refusal_window_is_shared_and_retains_immutable_history(lab: Lab) -> None:
+    """Use a separate CLI process and the same durable journal."""
+    first = await apply_to_seat(_REQUEST, lab.context)
+    assert first.reason == "no_transport"
+    (earlier,) = lab.events()
+    external = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "from synapse_channel.cli import main; raise SystemExit(main())",
+            *_cli_args(lab),
+        ],
+        env={**os.environ, "SYN_IDENTITY": _SUBJECT},
+        capture_output=True,
+        check=False,
+        timeout=15,
+    )
+    assert external.returncode == 2 and json.loads(external.stdout)["reason"] == "no_transport"
+    assert await apply_to_seat(_REQUEST, lab.context) == first
+    assert lab.events() == [earlier]
+    lab.now += timedelta(minutes=10)
+    lab.observation(lab.now)
+    _write(lab.context.grants, {"grants": [lab.grant(expires=lab.now.timestamp() + 60)]})
+    assert (await apply_to_seat(_REQUEST, lab.context)).reason == "no_transport"
+    original, later = lab.events()
+    assert original == earlier
+    assert later.ts - earlier.ts == timedelta(minutes=10).total_seconds()
+    assert earlier.payload["suppressed_prior"] == 0
+    assert later.payload["suppressed_prior"] == 1

@@ -13,7 +13,7 @@ import asyncio
 import json
 import os
 import signal
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
 from contextlib import AbstractAsyncContextManager, asynccontextmanager, suppress
 from typing import Protocol
 
@@ -34,7 +34,8 @@ class ClockTransport(Protocol):
         ...
 
 
-async def _read(process: asyncio.subprocess.Process) -> object:
+async def read_seat_adapter(process: asyncio.subprocess.Process) -> object:
+    """Decode one bounded response from the qualified seat adapter."""
     stream = process.stdout
     assert stream is not None
     try:
@@ -49,7 +50,7 @@ async def _apply(process: asyncio.subprocess.Process, operation_id: str) -> None
     writer.write(b'{"action":"apply"}\n')
     await writer.drain()
     writer.close()
-    if await _read(process) != {"status": "submitted", "operation_id": operation_id}:
+    if await read_seat_adapter(process) != {"status": "submitted", "operation_id": operation_id}:
         raise AllowanceClockRefused("the seat did not confirm a submission")
     if await process.wait() != 0:
         raise AllowanceClockRefused("the seat did not complete its confirmation")
@@ -71,12 +72,12 @@ async def _stop(process: asyncio.subprocess.Process) -> None:
 
 
 @asynccontextmanager
-async def reserve_clock_seat(
-    run: RunPlan, request: AllowanceClockRequest
-) -> AsyncIterator[ApplyClockRequest]:
-    """Hold a qualified seat adapter until the caller records and applies its attempt."""
+async def reserve_seat_adapter(
+    argv: Sequence[str], expected: Mapping[str, object]
+) -> AsyncIterator[asyncio.subprocess.Process]:
+    """Hold an adapter process whose readiness confirms the exact reservation."""
     process = await asyncio.create_subprocess_exec(
-        *run.argv,
+        *argv,
         stdin=asyncio.subprocess.PIPE,
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.DEVNULL,
@@ -84,15 +85,24 @@ async def reserve_clock_seat(
         start_new_session=os.name == "posix",
     )
     try:
-        ready = await _read(process)
-        if ready != {"status": "ready", **request.arguments()}:
+        ready = await read_seat_adapter(process)
+        if ready != {"status": "ready", **expected}:
             raise AllowanceClockRefused("the exact bound seat did not reserve an idle turn")
+        yield process
+    finally:
+        with suppress(TimeoutError):
+            async with asyncio.timeout(2):
+                await _stop(process)
+
+
+@asynccontextmanager
+async def reserve_clock_seat(
+    run: RunPlan, request: AllowanceClockRequest
+) -> AsyncIterator[ApplyClockRequest]:
+    """Hold a qualified seat adapter until the caller records and applies its attempt."""
+    async with reserve_seat_adapter(run.argv, request.arguments()) as process:
 
         async def apply() -> None:
             await _apply(process, request.operation_id)
 
         yield apply
-    finally:
-        with suppress(TimeoutError):
-            async with asyncio.timeout(2):
-                await _stop(process)

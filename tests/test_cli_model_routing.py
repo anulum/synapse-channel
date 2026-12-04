@@ -22,6 +22,7 @@ from types import ModuleType
 
 import pytest
 
+import synapse_channel.operations
 import synapse_channel.participants
 from synapse_channel.cli import main
 from synapse_channel.cli_models import add_parsers
@@ -377,11 +378,17 @@ def test_models_surface_has_no_running_work_identifiers() -> None:
         "synapse_channel.cli_models",
         "synapse_channel.cli_model_routing",
         "synapse_channel.cli_model_budget",
+        "synapse_channel.cli_model_apply",
     ]
     modules.extend(
         f"synapse_channel.participants.{entry.name}"
         for entry in pkgutil.iter_modules(synapse_channel.participants.__path__)
         if entry.name.startswith("routing")
+    )
+    modules.extend(
+        f"synapse_channel.operations.{entry.name}"
+        for entry in pkgutil.iter_modules(synapse_channel.operations.__path__)
+        if entry.name.startswith("seat_model_")
     )
     for module_name in modules:
         _assert_advisory_module(importlib.import_module(module_name), forbidden)

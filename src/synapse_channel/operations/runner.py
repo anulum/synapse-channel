@@ -56,9 +56,10 @@ from pathlib import Path
 from typing import Any, NoReturn, TypeGuard, cast
 
 from synapse_channel.core.allowance_clock import ALLOWANCE_CLOCK_OPERATION, AllowanceClockRequest
+from synapse_channel.core.secret_files import SecretFileError, read_secret_file
 from synapse_channel.operations.catalogue import Catalogue
 from synapse_channel.operations.qualification_bundle import gate
-from synapse_channel.operations.row import OperationRow
+from synapse_channel.operations.row import SEAT_MODEL_APPLY_OPERATION, OperationRow
 from synapse_channel.operations.runner_journal import (
     run_directory,
     run_state,
@@ -66,6 +67,7 @@ from synapse_channel.operations.runner_journal import (
 )
 from synapse_channel.result_verification import ResultVerification
 
+EXACT_COMPONENT_OPERATIONS = frozenset({ALLOWANCE_CLOCK_OPERATION, SEAT_MODEL_APPLY_OPERATION})
 MAX_OUTPUT_BYTES = 1 << 20
 """Largest part of the component's standard output a run keeps and returns."""
 
@@ -264,6 +266,8 @@ def plan(
     """Plan a regular CLI operation under its catalogue and qualification checks."""
     if target.operation == ALLOWANCE_CLOCK_OPERATION:
         raise OperationRunRefused("use ops start-allowance for an allowance clock operation")
+    if target.operation == SEAT_MODEL_APPLY_OPERATION:
+        raise OperationRunRefused("use models apply for a seat model operation")
     return _plan_cli(catalogue, target, arguments, profile=profile, clock=clock)
 
 
@@ -318,7 +322,33 @@ def _finite_expiry(value: object) -> TypeGuard[int | float]:
         return False
 
 
-def load_grants(path: Path) -> list[dict[str, Any]]:
+def _grant_file_text(path: Path, *, owner_only: bool) -> str:
+    try:
+        if owner_only:
+            return read_secret_file(
+                path, flag="operator grants", limit=1 << 20, require_single_link=True
+            )
+        info = os.lstat(path)
+        text = path.read_text(encoding="utf-8")
+    except (OSError, SecretFileError, UnicodeError) as exc:
+        raise OperationRunRefused("the grants file cannot be read") from exc
+    if (
+        not stat.S_ISREG(info.st_mode)
+        or info.st_uid != os.geteuid()
+        or info.st_mode & (stat.S_IWGRP | stat.S_IWOTH)
+    ):
+        raise OperationRunRefused("the grants file must be this user's, writable by no one else")
+    return text
+
+
+def _unique_grant_fields(items: list[tuple[str, object]]) -> dict[str, object]:
+    fields = dict(items)
+    if len(fields) != len(items):
+        raise ValueError("duplicate grant field")
+    return fields
+
+
+def load_grants(path: Path, *, owner_only: bool = False) -> list[dict[str, Any]]:
     """Read the operator's grants file, refusing one that others may change.
 
     The file is ``{"grants": [{"subject", "permissions", "component",
@@ -330,20 +360,17 @@ def load_grants(path: Path) -> list[dict[str, Any]]:
     OperationRunRefused
         If the file is unsafe, unreadable or malformed.
     """
+    text = _grant_file_text(path, owner_only=owner_only)
     try:
-        info = os.lstat(path)
-        text = path.read_text(encoding="utf-8")
-    except OSError as exc:
-        raise OperationRunRefused("the grants file cannot be read") from exc
-    if (
-        not stat.S_ISREG(info.st_mode)
-        or info.st_uid != os.geteuid()
-        or info.st_mode & (stat.S_IWGRP | stat.S_IWOTH)
-    ):
-        raise OperationRunRefused("the grants file must be this user's, writable by no one else")
-    try:
-        grants = json.loads(text, parse_constant=_reject_grant_constant)["grants"]
-    except (ValueError, KeyError, TypeError) as exc:
+        payload = json.loads(
+            text,
+            parse_constant=_reject_grant_constant,
+            object_pairs_hook=_unique_grant_fields if owner_only else None,
+        )
+        if owner_only and (not isinstance(payload, dict) or payload.keys() != {"grants"}):
+            raise ValueError("invalid grant document")
+        grants = payload["grants"]
+    except (ValueError, KeyError, TypeError, RecursionError) as exc:
         raise OperationRunRefused('the grants file is not {"grants": [...]}') from exc
     if not isinstance(grants, list) or not all(isinstance(grant, dict) for grant in grants):
         raise OperationRunRefused('the grants file is not {"grants": [...]}')
@@ -358,7 +385,7 @@ def authorised(
     """Return whether unexpired grants give ``subject`` every permission ``row`` needs."""
     held: set[str] = set()
     components = {row.component}
-    if row.operation != ALLOWANCE_CLOCK_OPERATION:
+    if row.operation not in EXACT_COMPONENT_OPERATIONS:
         components.add("*")
     for grant in grants:
         expires = grant.get("expires_at")
@@ -398,6 +425,8 @@ def execute(
         program was replaced, the id was already used, or the deadline is not
         positive. Nothing was invoked.
     """
+    if run.row.operation == SEAT_MODEL_APPLY_OPERATION:
+        raise OperationRunRefused("use models apply for a seat model operation")
     if run.row.operation == ALLOWANCE_CLOCK_OPERATION:
         raise OperationRunRefused("an allowance clock operation requires its seat reservation")
     directory = run_directory(journal, operation_id)
