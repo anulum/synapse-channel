@@ -76,3 +76,32 @@ A JSON verdict binds the policy and the exact original and normalised UTF-8
 bytes with SHA-256. Each finding reports a type and a zero-based half-open
 character range in normalised text. Findings carry only types and offsets.
 `explain` shows the policy digest, normalization parameters and check identities.
+
+## Record a verdict
+
+```sh
+synapse guardrail check --input reply.txt --record --task publish/send --json
+```
+
+`--record` waits for the hub to acknowledge the durable verdict. Use `--uri`
+for a different hub, `--name` to override `SYN_IDENTITY`, and `--token-file`
+for an owner-only authentication token file. Recording against a task requires
+an `operation-evidence` grant for that exact claim. Without `--task`, recording
+requires the `evidence` grant for `guardrail` and produces a verdict without
+a workflow task binding. The hub stores the bound sender, task, policy and
+input digests, outcomes and typed offsets. The Cockpit activity view shows
+the outcome. A failed or unconfirmed record returns exit code 3.
+
+The local stdio MCP tool `synapse_guardrail_check` accepts an owner-only policy
+path and a text argument. Set `record` and `task_id` to use the same recording
+contract and the bridge's hub identity.
+
+## Require a verdict before workflow assignment
+
+Add `"requires": {"guardrail": "pass"}` to the workflow step. The task's
+entry in the `workflow run --evidence` file must include
+`guardrail_input_digest` with the SHA-256 digest of the exact UTF-8
+artifact. Optionally add `guardrail_policy` to the step's `requires`
+object and set it to the approved policy digest. The driver assigns the
+step only when the latest recorded verdict for the task passes and matches
+the required digest or digests.

@@ -296,6 +296,19 @@ def test_snapshot_from_board_keeps_status_and_owner_and_skips_blank_ids() -> Non
     assert snapshot.suggested_owner == {"w/a": "alpha"}
 
 
+def test_snapshot_ignores_verdicts_without_valid_outcomes_and_digests() -> None:
+    digest = "sha256:" + "0" * 64
+    pass_record = {"outcome": "pass", "policy_digest": digest, "input_digest": digest}
+    board = {
+        "guardrail_verdicts": {
+            "w/a": pass_record,
+            "w/b": {"outcome": "pass"},
+            42: pass_record,
+        }
+    }
+    assert _snapshot_from_board(board).guardrails == {"w/a": pass_record}
+
+
 class _FakeAgent:
     """A minimal stand-in exercising the gateway without a hub."""
 

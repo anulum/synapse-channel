@@ -143,6 +143,8 @@ _FROZEN_WIRE_VALUES: dict[str, str] = {
     "SPEND_REQUEST": "spend_request",
     "SPEND_RESULT": "spend_result",
     "MULTIHUB_MESSAGE_FORWARD": "multihub_message_forward",
+    "GUARDRAIL_RECORD": "guardrail_record",
+    "GUARDRAIL_RECEIPT": "guardrail_receipt",
     "NATIVE_MESSAGE_RECORD": "native_message_record",
     "NATIVE_MESSAGE_RECORDED": "native_message_recorded",
     "NATIVE_MESSAGE_REJECTED": "native_message_rejected",

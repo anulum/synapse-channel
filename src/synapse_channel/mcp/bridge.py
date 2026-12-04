@@ -12,10 +12,13 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable, Sequence
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 from synapse_channel.client.agent import DEFAULT_HUB_URI, SynapseAgent
 from synapse_channel.client.claim_confirmation import DEFAULT_CLAIM_REPLY_TIMEOUT
+from synapse_channel.core.protocol import MessageType
 from synapse_channel.execution_outcome import OutcomeState
+from synapse_channel.guardrail_record_client import send_guardrail_record
 from synapse_channel.mcp import app_task_actions
 from synapse_channel.mcp.advisory_actions import McpAdvisoryActions
 from synapse_channel.mcp.claim_actions import McpClaimActions
@@ -124,6 +127,23 @@ class SynapseHubBridge(_McpInboxQueries):
         self.plan_actions = McpPlanActions(self.agent, await_reply)
         self.advisory_actions = McpAdvisoryActions(self.agent, await_reply)
         self.snapshot_queries = McpSnapshotQueries(self.agent, await_reply)
+
+    async def record_guardrail(self, record: dict[str, Any], task_id: str | None) -> bool:
+        """Record a local verdict through this bridge's existing hub identity."""
+        request_id = uuid4().hex
+
+        async def send() -> None:
+            await send_guardrail_record(self.agent, request_id, task_id, record)
+
+        reply = await self._await_reply(
+            lambda frame: (
+                frame.get("request_id") == request_id
+                and frame.get("type") == MessageType.GUARDRAIL_RECEIPT
+            ),
+            send,
+        )
+        result = reply.get("guardrail") if reply is not None else None
+        return isinstance(result, dict) and result.get("recorded") is True
 
     async def claim(
         self, task_id: str, paths: list[str] | None = None, *, task_only: bool = False

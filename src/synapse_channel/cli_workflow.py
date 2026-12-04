@@ -32,6 +32,7 @@ from typing import Any
 from synapse_channel.client.agent import SynapseAgent, default_hub_uri
 from synapse_channel.connect_failures import closed_after_ready, describe_connect_failure
 from synapse_channel.core.causality import DEFAULT_MAX_GRAPH_NODES
+from synapse_channel.core.guardrail_record import guardrail_summary
 from synapse_channel.core.protocol import MessageType
 from synapse_channel.core.workflow import (
     CompiledTask,
@@ -261,7 +262,14 @@ def _snapshot_from_board(board: Mapping[str, Any]) -> BoardSnapshot:
         owner = str(task.get("suggested_owner") or "")
         if owner:
             suggested_owner[task_id] = owner
-    return BoardSnapshot(status=status, suggested_owner=suggested_owner)
+    raw = board.get("guardrail_verdicts")
+    guardrails = {}
+    if isinstance(raw, dict):
+        for task_id, value in raw.items():
+            summary = guardrail_summary(value)
+            if isinstance(task_id, str) and summary is not None:
+                guardrails[task_id] = summary
+    return BoardSnapshot(status=status, suggested_owner=suggested_owner, guardrails=guardrails)
 
 
 class _AgentGateway:
@@ -279,12 +287,14 @@ class _AgentGateway:
         boards: list[Mapping[str, Any]],
         *,
         evidence_path: str | None = None,
+        guardrails: bool = False,
         attempts: int = 80,
         poll: float = 0.05,
     ) -> None:
         self._agent = agent
         self._boards = boards
         self._evidence_path = evidence_path
+        self._guardrails = guardrails
         self._attempts = attempts
         self._poll = poll
 
@@ -301,7 +311,10 @@ class _AgentGateway:
     async def read_board(self) -> BoardSnapshot:
         """Request a board snapshot and return the latest reading (empty if none arrives)."""
         self._boards.clear()
-        await self._agent.request_board()
+        if self._guardrails:
+            await self._agent.request_board(guardrails=True)
+        else:
+            await self._agent.request_board()
         for _ in range(self._attempts):
             if self._boards:
                 break
@@ -315,6 +328,7 @@ class _AgentGateway:
             status=snapshot.status,
             suggested_owner=snapshot.suggested_owner,
             evidence=evidence,
+            guardrails=snapshot.guardrails,
         )
 
     async def assign(self, task_id: str, agent: str) -> None:
@@ -382,7 +396,11 @@ async def _drive_run(
                 )
             )
             return 1
-        gateway = _AgentGateway(agent, boards, evidence_path=args.evidence)
+        guardrails = any(
+            task.required_evidence("guardrail") or task.required_evidence("guardrail_policy")
+            for task in tasks
+        )
+        gateway = _AgentGateway(agent, boards, evidence_path=args.evidence, guardrails=guardrails)
         loop = asyncio.get_event_loop()
         result = await run_workflow(
             tasks,

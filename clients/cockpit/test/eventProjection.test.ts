@@ -16,6 +16,30 @@ function stored(seq: number, kind: string, payload: Record<string, unknown>): St
 }
 
 describe("durable-event projection", () => {
+  it.each([
+    ["pass", "task"],
+    ["fail", "finding"],
+    ["error", "finding"],
+    ["unexpected", "finding"],
+  ])("routes a recorded guardrail outcome %s into the task lane", (outcome, kind) => {
+    const status = outcome === "unexpected" ? "unknown" : outcome;
+    expect(
+      mapStoredEvent(
+        stored(40, "guardrail_verdict", {
+          task_id: "publish/send",
+          sender: "LAB/recorder",
+          verdict: { outcome },
+        }),
+      ),
+    ).toMatchObject({
+      taskId: "publish/send",
+      actor: "LAB/recorder",
+      kind,
+      lane: "task",
+      label: `guardrail ${status}`,
+    });
+  });
+
   it("maps a dead-letter escalation into the risk lane, loud", () => {
     const event = mapStoredEvent({
       seq: 9001,

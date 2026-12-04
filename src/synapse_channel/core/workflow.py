@@ -49,6 +49,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.guardrail_record import is_guardrail_digest
 
 TASK_ID_SEPARATOR = "/"
 """Separator joining the workflow name and a step id into a board task id."""
@@ -66,7 +67,18 @@ TERMINAL_CONDITIONS = frozenset({"done", "cancelled"})
 """The terminal statuses a conditional dependency may require."""
 
 EVIDENCE_REQUIREMENTS = frozenset(
-    {"claim", "receipt", "tests", "policy", "approval", "sandbox_run", "mailbox", "dead_letters"}
+    {
+        "claim",
+        "receipt",
+        "tests",
+        "policy",
+        "approval",
+        "sandbox_run",
+        "mailbox",
+        "dead_letters",
+        "guardrail",
+        "guardrail_policy",
+    }
 )
 """Evidence predicate names a workflow step may require before assignment."""
 
@@ -314,8 +326,16 @@ def _parse_requires(raw: object, step_id: str) -> tuple[tuple[str, str], ...]:
         if not expected:
             msg = f"step {step_id!r} requires {predicate!r} to have a non-empty expected value"
             raise WorkflowError(msg)
+        _validate_guardrail_predicate(predicate, expected)
         requirements.append((predicate, expected))
     return tuple(sorted(requirements))
+
+
+def _validate_guardrail_predicate(predicate: str, expected: str) -> None:
+    if predicate == "guardrail" and expected != "pass":
+        raise WorkflowError("the guardrail predicate requires pass")
+    if predicate == "guardrail_policy" and not is_guardrail_digest(expected):
+        raise WorkflowError("guardrail_policy requires a SHA-256 digest")
 
 
 def parse_workflow(data: object) -> Workflow:

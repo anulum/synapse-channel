@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import argparse
+import asyncio
 import json
 import os
 import stat
@@ -18,13 +19,17 @@ from pathlib import Path
 from time import time_ns
 from uuid import uuid4
 
+from synapse_channel.client.agent import default_hub_uri
+from synapse_channel.core.guardrail_record import GuardrailRecordError, parse_guardrail_task
 from synapse_channel.core.mcp_config_trust import discover_repository_root
 from synapse_channel.core.secret_files import SecretFileError, read_secret_file
 from synapse_channel.core.secure_path import SecurePathError, create_owner_only_file
 from synapse_channel.guardrail_policy import MAX_POLICY_BYTES, Check, Policy, SecretRule
+from synapse_channel.guardrail_record_client import record_guardrail
 from synapse_channel.guardrail_rules import secret_thresholds
 from synapse_channel.guardrail_text import GuardrailError, utf8
-from synapse_channel.guardrails import evaluate, read_policy, sanitize
+from synapse_channel.guardrails import Verdict, evaluate, read_policy, sanitize
+from synapse_channel.hub_feed import FeedUnavailable
 
 
 def _default_policy() -> Path:
@@ -85,7 +90,8 @@ def _explain(policy: Policy) -> None:
     )
 
 
-def _load_policy(path: Path) -> Policy:
+def load_guardrail_policy_file(path: Path) -> Policy:
+    """Read an owner-only policy outside a repository."""
     candidate = path.expanduser().absolute()
     for entry in (*reversed(candidate.parents), candidate):
         info = entry.lstat()
@@ -105,8 +111,32 @@ def _load_policy(path: Path) -> Policy:
     )
 
 
+def _record(args: argparse.Namespace, verdict: Verdict) -> bool:
+    identity = args.name or os.environ.get("SYN_IDENTITY", "")
+    if not identity:
+        raise GuardrailError("guardrail recording needs a Synapse identity")
+    task = parse_guardrail_task(args.task)
+    token = (
+        read_secret_file(args.token_file, flag="--token-file")
+        if args.token_file is not None
+        else os.environ.get("SYNAPSE_TOKEN")
+    )
+    try:
+        return asyncio.run(
+            record_guardrail(
+                verdict,
+                uri=args.uri or default_hub_uri(),
+                identity=identity,
+                token=token,
+                task_id=task,
+            )
+        )
+    except (FeedUnavailable, OSError, TimeoutError):
+        return False
+
+
 def _run(args: argparse.Namespace) -> int:
-    policy = _load_policy(args.policy or _default_policy())
+    policy = load_guardrail_policy_file(args.policy or _default_policy())
     if args.guardrail_command == "explain":
         _explain(policy)
         return 0
@@ -123,6 +153,11 @@ def _run(args: argparse.Namespace) -> int:
             _publish(args.output, result.text)
         return 0
     verdict = evaluate(policy, text, evaluated_at_ms=milliseconds)
+    if args.task is not None and not args.record:
+        raise GuardrailError("--task requires --record")
+    if args.record and not _record(args, verdict):
+        print("synapse guardrail: hub did not confirm the verdict record", file=sys.stderr)
+        return 3
     print(json.dumps(verdict.to_payload()) if args.json else verdict.outcome)
     if verdict.outcome == "error":
         return 3
@@ -132,7 +167,7 @@ def _run(args: argparse.Namespace) -> int:
 def _command(args: argparse.Namespace) -> int:
     try:
         return _run(args)
-    except GuardrailError as error:
+    except (GuardrailError, GuardrailRecordError) as error:
         print(f"synapse guardrail: {error}", file=sys.stderr)
     except (OSError, SecretFileError, SecurePathError, UnicodeError):
         print("synapse guardrail: local policy, input or output is unavailable", file=sys.stderr)
@@ -152,4 +187,9 @@ def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser])
     for command in (check, clean):
         command.add_argument("--input", default="-", help="Read UTF-8 from FILE or '-' for stdin.")
     check.add_argument("--json", action="store_true", help="Print a structured verdict.")
+    check.add_argument("--record", action="store_true", help="Record the verdict on the hub.")
+    check.add_argument("--task", help="Exact task ID for a recorded verdict.")
+    check.add_argument("--uri", help="Hub URI for recording.")
+    check.add_argument("--name", help="Recording identity. Defaults to SYN_IDENTITY.")
+    check.add_argument("--token-file", type=Path, help="Owner-only hub token file.")
     clean.add_argument("--output", type=Path, help="Write a new private file instead of stdout.")

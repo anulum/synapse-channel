@@ -110,9 +110,12 @@ class AgentQueryMixin:
             MessageType.HISTORY_REQUEST, target="System", payload="history", limit=n
         )
 
-    async def request_board(self: _QueryAgent) -> None:
+    async def request_board(self: _QueryAgent, *, guardrails: bool = False) -> None:
         """Ask the hub for a snapshot of the shared blackboard."""
-        await self.send_message(MessageType.BOARD_REQUEST, target="System", payload="board")
+        extras = {"guardrails": True} if guardrails else {}
+        await self.send_message(
+            MessageType.BOARD_REQUEST, target="System", payload="board", **extras
+        )
 
     async def request_manifest(self: _QueryAgent) -> None:
         """Ask the hub for the capability manifest of all advertised agents."""

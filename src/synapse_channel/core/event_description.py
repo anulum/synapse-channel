@@ -158,6 +158,12 @@ def _handoff(p: Mapping[str, Any]) -> EventWords:
     return EventWords("", f"handed {_text(p, 'task_id')} to {_text(p, 'owner')}")
 
 
+def _guardrail(p: Mapping[str, Any]) -> EventWords:
+    outcome = _nested(p, "verdict", "outcome")
+    status = outcome if outcome in {"pass", "fail", "error"} else "unknown"
+    return EventWords(_text(p, "sender"), f"guardrail {status}")
+
+
 def _resource(p: Mapping[str, Any]) -> EventWords:
     return EventWords(_text(p, "agent"), f"offered {_text(p, 'kind')} {_text(p, 'name')}")
 
@@ -276,6 +282,7 @@ EVENT_WORDS: Mapping[str, Describer] = {
     EventKind.RESOURCE: _resource,
     EventKind.RECALL: _recall,
     EventKind.IDEMPOTENCY: _fixed(lambda _p: "idempotency record"),
+    EventKind.GUARDRAIL_VERDICT: _guardrail,
     EventKind.NATIVE_MESSAGE: _fixed(lambda _p: "native message"),
     EventKind.CORRUPT: _fixed(lambda _p: "unreadable event"),
     EventKind.MAILBOX_WATERMARK: _mailbox_watermark,

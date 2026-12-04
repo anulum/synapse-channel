@@ -166,6 +166,7 @@ _OPERATION_KINDS: frozenset[str] = frozenset(
 _OPERATION_PRIVATE_FIELDS = frozenset({"request_key"})
 _OWNER_LOCAL_OPERATION_KINDS = frozenset(
     {
+        EventKind.GUARDRAIL_VERDICT,
         EventKind.SEAT_MODEL_APPLY_INTENT,
         EventKind.SEAT_MODEL_APPLIED,
         EventKind.SEAT_MODEL_APPLY_REFUSED,

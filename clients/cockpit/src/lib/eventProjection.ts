@@ -87,6 +87,12 @@ export function mapStoredEvent(stored: StoredEvent): CockpitEvent {
     actor = asString(payload["created_by"]);
     const status = asString(payload["status"]);
     label = `task ${taskId}${status === "" ? "" : ` (${status})`}`;
+  } else if (stored.kind === "guardrail_verdict") {
+    const outcome = asString(asRecord(payload["verdict"])["outcome"]);
+    const status = ["pass", "fail", "error"].includes(outcome) ? outcome : "unknown";
+    kind = status === "pass" ? "task" : "finding";
+    actor = asString(payload["sender"]);
+    label = `guardrail ${status}`;
   } else if (stored.kind === "chat") {
     kind = "chat";
     actor = asString(payload["sender"]);

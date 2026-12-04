@@ -21,6 +21,7 @@ from typing import TYPE_CHECKING, Any
 from synapse_channel.core.acl import RECALL
 from synapse_channel.core.channels import is_channel_chat
 from synapse_channel.core.claim_holder_presence import liveness_subject
+from synapse_channel.core.guardrail_record import latest_guardrails
 from synapse_channel.core.numeric_coercion import safe_int
 from synapse_channel.core.protocol import MessageType
 from synapse_channel.core.release_confirmation import read_release_confirmation
@@ -355,13 +356,17 @@ async def handle_board_request(
     hub: SnapshotsContext, sender: str, data: dict[str, Any], websocket: Any
 ) -> None:
     """Send the requesting agent a snapshot of the shared blackboard."""
+    board = hub.blackboard.snapshot(task_cap=hub.board_task_cap)
+    if data.get("guardrails") is True and hub.journal is not None:
+        tasks = {item["task_id"] for item in board["tasks"]}
+        board["guardrail_verdicts"] = latest_guardrails(hub.journal, tasks)
     await hub.send_json(
         websocket,
         hub.system(
             "Board snapshot",
             msg_type=MessageType.BOARD_SNAPSHOT,
             target=sender,
-            board=hub.blackboard.snapshot(task_cap=hub.board_task_cap),
+            board=board,
         ),
     )
 

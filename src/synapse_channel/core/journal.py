@@ -116,6 +116,7 @@ class EventKind:
     MAILBOX_HANDOVER = "mailbox_handover"
     ROLE_BINDING = "role_binding"
     OPERATION_DECLARED = "operation_declared"
+    GUARDRAIL_VERDICT = "guardrail_verdict"
     SEAT_MODEL_APPLY_INTENT = "seat_model_apply_intent"
     SEAT_MODEL_APPLIED = "seat_model_applied"
     SEAT_MODEL_APPLY_REFUSED = "seat_model_apply_refused"

@@ -68,6 +68,7 @@ def registered_mcp_tool_names() -> frozenset[str]:
             "synapse_resource_bids",
             "synapse_memory_recall",
             "synapse_entitlements",
+            "synapse_guardrail_check",
             "synapse_app_task_offer",
             "synapse_app_task_status",
             "synapse_app_task_attach",
@@ -102,15 +103,19 @@ def _require_mcp_server(
     return cast("type[MCPServer]", module.MCPServer)
 
 
-def _register_work_reads(
+def _register_work_tools(
     server: MCPServer, bridge: SynapseHubBridge, views: ProjectMcpViews | None
 ) -> None:
-    """Keep optional transport imports and fixed-scope work readers together."""
+    """Register scoped work readers and tools restricted to local stdio."""
     from synapse_channel.mcp.inbox_registration import register_inbox_tools
     from synapse_channel.mcp.owned_work_registration import register_owned_work_tool
 
     register_inbox_tools(server, bridge)
     register_owned_work_tool(server, bridge, project=views.project if views is not None else None)
+    if views is None:
+        from synapse_channel.mcp.guardrail_registration import register_guardrail_tool
+
+        register_guardrail_tool(server, bridge)
 
 
 def _order_stdio_tools(server: MCPServer) -> MCPServer:
@@ -175,7 +180,7 @@ def build_mcp_server(
 
     register_mutation_tools(server, bridge)
 
-    _register_work_reads(server, bridge, views)
+    _register_work_tools(server, bridge, views)
 
     @server.tool()
     async def synapse_board() -> str:

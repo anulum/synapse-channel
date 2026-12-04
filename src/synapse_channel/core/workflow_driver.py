@@ -25,6 +25,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
+from synapse_channel.core.guardrail_record import is_guardrail_digest
 from synapse_channel.core.ledger import TERMINAL_LEDGER_STATUSES
 from synapse_channel.core.workflow import ANY_TERMINAL, CompiledTask
 
@@ -56,12 +57,33 @@ def _edge_satisfied(dep_id: str, required: str, status: Mapping[str, str]) -> st
     return "unreachable" if dep_terminal else "pending"
 
 
-def _evidence_satisfied(task: CompiledTask, evidence: EvidenceSnapshot) -> bool:
-    """Return whether ``evidence`` proves every predicate required by ``task``."""
-    actual = evidence.get(task.task_id, {})
-    return all(
-        actual.get(predicate, "") == expected for predicate, expected in task.evidence_requirements
+def _matches_guardrail(
+    value: Mapping[str, str], expected_input: str | None, expected_policy: str
+) -> bool:
+    return (
+        is_guardrail_digest(expected_input)
+        and value.get("input_digest") == expected_input
+        and value.get("outcome") == "pass"
+        and (not expected_policy or value.get("policy_digest") == expected_policy)
     )
+
+
+def _evidence_satisfied(
+    task: CompiledTask, evidence: EvidenceSnapshot, guardrails: EvidenceSnapshot
+) -> bool:
+    """Check ordinary evidence and separately verify the hub's guardrail result."""
+    actual = evidence.get(task.task_id, {})
+    for predicate, expected in task.evidence_requirements:
+        if predicate in {"guardrail", "guardrail_policy"}:
+            if not _matches_guardrail(
+                guardrails.get(task.task_id, {}),
+                actual.get("guardrail_input_digest"),
+                task.required_evidence("guardrail_policy"),
+            ):
+                return False
+        elif actual.get(predicate, "") != expected:
+            return False
+    return True
 
 
 @dataclass(frozen=True)
@@ -117,6 +139,7 @@ def derive_state(
     tasks: Sequence[CompiledTask],
     status: Mapping[str, str],
     evidence: EvidenceSnapshot | None = None,
+    guardrails: EvidenceSnapshot | None = None,
 ) -> WorkflowState:
     """Bucket compiled tasks by phase from a board status map.
 
@@ -143,6 +166,7 @@ def derive_state(
         blocked.
     """
     proof = evidence or {}
+    verified = guardrails or {}
     done: list[str] = []
     in_flight: list[str] = []
     ready: list[str] = []
@@ -163,7 +187,7 @@ def derive_state(
             if "unreachable" in outcomes:
                 skipped.append(task.task_id)
             elif all(outcome == "satisfied" for outcome in outcomes):
-                if _evidence_satisfied(task, proof):
+                if _evidence_satisfied(task, proof, verified):
                     ready.append(task.task_id)
                 else:
                     evidence_blocked.append(task.task_id)
@@ -214,6 +238,7 @@ def plan_assignments(
     *,
     max_in_flight: int,
     evidence: EvidenceSnapshot | None = None,
+    guardrails: EvidenceSnapshot | None = None,
 ) -> tuple[Assignment, ...]:
     """Plan which ready tasks to hand to which agents, within the in-flight budget.
 
@@ -237,7 +262,18 @@ def plan_assignments(
         Ready tasks paired with a capable, free agent, in dependency order, never
         exceeding the in-flight budget and assigning each agent at most one task.
     """
-    state = derive_state(tasks, status, evidence=evidence)
+    state = derive_state(tasks, status, evidence=evidence, guardrails=guardrails)
+    return plan_ready_assignments(tasks, agents, state, max_in_flight=max_in_flight)
+
+
+def plan_ready_assignments(
+    tasks: Sequence[CompiledTask],
+    agents: Mapping[str, frozenset[str]],
+    state: WorkflowState,
+    *,
+    max_in_flight: int,
+) -> tuple[Assignment, ...]:
+    """Assign tasks from the state already evaluated for the current board reading."""
     budget = max(0, max_in_flight) - len(state.in_flight)
     by_id = {task.task_id: task for task in tasks}
     ordered_agents = sorted(agents)

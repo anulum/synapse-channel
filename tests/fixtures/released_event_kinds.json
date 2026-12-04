@@ -39,6 +39,7 @@
     "FEED_ACK": "feed_ack",
     "FEED_BIND": "feed_bind",
     "FINDING": "finding",
+    "GUARDRAIL_VERDICT": "guardrail_verdict",
     "GUARD_DENIAL": "guard_denial",
     "HANDOFF": "handoff",
     "HUB_RESTARTED": "hub_restarted",

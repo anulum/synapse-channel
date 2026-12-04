@@ -10,10 +10,11 @@
 from __future__ import annotations
 
 from synapse_channel.core.handlers.guard_evidence import VERB_SPECS as GUARD_EVIDENCE_VERBS
+from synapse_channel.core.handlers.guardrail import VERB_SPECS as GUARDRAIL_VERBS
 from synapse_channel.core.handlers.release_receipt_binding import (
     VERB_SPECS as RELEASE_RECEIPT_BINDING_VERBS,
 )
 
-VERB_SPECS = (*GUARD_EVIDENCE_VERBS, *RELEASE_RECEIPT_BINDING_VERBS)
+VERB_SPECS = (*GUARD_EVIDENCE_VERBS, *RELEASE_RECEIPT_BINDING_VERBS, *GUARDRAIL_VERBS)
 
 __all__ = ["VERB_SPECS"]

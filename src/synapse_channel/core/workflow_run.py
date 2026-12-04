@@ -42,7 +42,7 @@ from synapse_channel.core.workflow_driver import (
     EvidenceSnapshot,
     WorkflowState,
     derive_state,
-    plan_assignments,
+    plan_ready_assignments,
 )
 
 _T = TypeVar("_T")
@@ -66,11 +66,14 @@ class BoardSnapshot:
     evidence : EvidenceSnapshot
         Evidence values keyed by task id, then predicate. A task with declared
         evidence requirements is not assigned until these values match.
+    guardrails : EvidenceSnapshot
+        The latest durable guardrail summaries sent by the hub, keyed by task id.
     """
 
     status: Mapping[str, str]
     suggested_owner: Mapping[str, str]
     evidence: EvidenceSnapshot = field(default_factory=dict)
+    guardrails: EvidenceSnapshot = field(default_factory=dict)
 
 
 class WorkflowGateway(Protocol):
@@ -237,7 +240,9 @@ async def run_workflow(
         if not read or snapshot is None:
             return stopped(complete=False)
         polls += 1
-        state = derive_state(tasks, snapshot.status, evidence=snapshot.evidence)
+        state = derive_state(
+            tasks, snapshot.status, evidence=snapshot.evidence, guardrails=snapshot.guardrails
+        )
         if state.complete:
             return stopped(complete=True)
         for task_id in state.skipped:
@@ -247,13 +252,7 @@ async def run_workflow(
             if not cancelled:
                 return stopped(complete=False)
             retired.append(task_id)
-        for assignment in plan_assignments(
-            tasks,
-            snapshot.status,
-            agents,
-            max_in_flight=max_in_flight,
-            evidence=snapshot.evidence,
-        ):
+        for assignment in plan_ready_assignments(tasks, agents, state, max_in_flight=max_in_flight):
             if snapshot.suggested_owner.get(assignment.task_id, "") == assignment.agent:
                 continue
             assigned, _ = await within_budget(
