@@ -37,6 +37,10 @@ execution evidence when carrying a release claim forward.
   also requires an explicit grant for its qualified adapter component.
   Component wildcard grants still apply to regular catalogue operations.
 
+### Added
+
+- Signed MCP registry inspection with authenticated key rotation, retained verified generations and fork detection.
+
 ### Fixed
 
 - **The seat holder's wait for its agent's fence is bounded and cancellation-safe (`src/synapse_channel/seat_hold.py`, `src/synapse_channel/seat_fence.py`).** The fence's report is read by the event loop from the pipe instead of a worker thread, so a timeout no longer closes a descriptor that a thread may still be reading. A holder cancelled while it waits kills and reaps the fence's process group instead of leaving it running. A fence that reports anything but a start and keeps running is given two seconds to exit and then killed, where the holder used to wait for it without limit. The fence now sets the parent-death signal and checks the holder before it takes the terminal. A holder cancelled during that two-second grace also kills and reaps the fence, and a report pipe the event loop refuses is closed at once.

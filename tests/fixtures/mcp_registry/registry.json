@@ -1,0 +1,49 @@
+{
+  "schema": "synapse.mcp-registry.v1",
+  "generation": 7,
+  "entries": [
+    {
+      "name": "filesystem",
+      "publisher": "fixture-publisher",
+      "summary": "Read test files under an explicit root",
+      "source": {
+        "kind": "npm",
+        "package": "@fixture/filesystem",
+        "version": "1.2.3",
+        "integrity": "sha512-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+        "launch": [
+          "/usr/bin/node",
+          "{prefix}/node_modules/@fixture/filesystem/index.js"
+        ]
+      },
+      "command_sha256": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+      "cwd_policy": "empty-dir",
+      "env": {},
+      "inherit_env": [],
+      "parameters": [
+        {
+          "name": "root",
+          "kind": "absolute-dir",
+          "arg": "{root}",
+          "required": true
+        }
+      ],
+      "tools": [
+        {
+          "name": "read_file",
+          "descriptor_sha256": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+          "risk": "read"
+        },
+        {
+          "name": "write_file",
+          "descriptor_sha256": "sha256:3333333333333333333333333333333333333333333333333333333333333333",
+          "risk": "write"
+        }
+      ],
+      "default_allowed": [
+        "read_file"
+      ],
+      "notes": "Writes require explicit approval."
+    }
+  ]
+}

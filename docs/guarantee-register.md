@@ -72,4 +72,5 @@ artefact.
 | Scoped execution outcomes | wired | `src/synapse_channel/a2a_outcome.py` (imported_by), `src/synapse_channel/mcp/outcome.py` (imported_by) | — | — |
 | Wake relay | wired | `src/synapse_channel/cli_waker_relay.py` (imported_by) | — | — |
 | Protected-write driver | implemented | — | — | — |
+| Signed MCP registry inspection | wired | `mcp-registry` (cli) | — | — |
 <!-- guarantee-register:end -->

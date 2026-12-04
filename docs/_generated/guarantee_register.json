@@ -209,6 +209,27 @@
       "stage": "implemented",
       "title": "Protected-write driver",
       "wired": []
+    },
+    {
+      "described": [
+        "docs/mcp-registry.md"
+      ],
+      "id": "signed-mcp-registry",
+      "implemented": [
+        "src/synapse_channel/mcp_registry.py",
+        "src/synapse_channel/mcp_registry_schema.py",
+        "src/synapse_channel/mcp_registry_state.py"
+      ],
+      "qualified": [],
+      "released": [],
+      "stage": "wired",
+      "title": "Signed MCP registry inspection",
+      "wired": [
+        {
+          "kind": "cli",
+          "name": "mcp-registry"
+        }
+      ]
     }
   ],
   "schema_version": "synapse-guarantee-register.v1",
@@ -218,6 +239,6 @@
     "none": 0,
     "qualified": 0,
     "released": 0,
-    "wired": 9
+    "wired": 10
   }
 }

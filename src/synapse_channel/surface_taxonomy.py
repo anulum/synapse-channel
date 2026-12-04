@@ -90,6 +90,7 @@ CLI_TAXONOMY: dict[str, str] = {
     "mcp-call": ADAPTER,
     "mcp-gate": ADAPTER,
     "mcp-pin": ADAPTER,
+    "mcp-registry": ADAPTER,
     "mcp-tools": ADAPTER,
     "ingest": ADAPTER,
     "codex-tmux": ADAPTER,
