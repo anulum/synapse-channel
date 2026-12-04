@@ -12,7 +12,10 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import runpy
+import sys
 from collections.abc import Mapping
+from io import StringIO
 from multiprocessing import get_context
 from multiprocessing.connection import Connection
 from pathlib import Path
@@ -23,6 +26,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 import synapse_channel.guardrail_regex as bounded_regex
+import synapse_channel.guardrail_scan as guardrail_scan
 from synapse_channel.guardrail_policy import Policy
 from synapse_channel.guardrail_text import GuardrailError
 from synapse_channel.guardrails import evaluate, read_policy, sanitize
@@ -557,6 +561,24 @@ def test_regex_marker_filtering_preserves_the_finding_budget() -> None:
     verdict = evaluate(zero_width, "g[REDACTED_EMAIL]o")
     result = verdict.checks[0].findings
     assert len(result) == 1 and result[0].start == result[0].end == len("g[REDACTED_EMAIL]")
+
+
+@pytest.mark.parametrize(
+    ("limit", "expected"),
+    [(3, [[0, 1], [0, 5], [5, 5]]), (1, None)],
+)
+def test_regex_worker_returns_sorted_bounded_source_spans(
+    limit: int, expected: list[list[int]] | None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Run the worker entry point with its real JSON streams."""
+    request = json.dumps(["ab|a|m|(?=$)", "a[m]b", [[1, 4]], True, limit])
+    response = StringIO()
+    monkeypatch.setattr(sys, "stdin", StringIO(request))
+    monkeypatch.setattr(sys, "stdout", response)
+
+    runpy.run_path(guardrail_scan.__file__, run_name="__main__")
+
+    assert json.loads(response.getvalue()) == expected
 
 
 def test_policy_rejects_nested_variable_regex_repeats_at_load() -> None:

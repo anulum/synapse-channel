@@ -119,6 +119,12 @@ NON_RECEIPT_EVENT_KINDS = frozenset(
         EventKind.DELIVERY_CANCEL_REQUESTED,
         EventKind.DELIVERY_RECEIVING_HUB_BOUND,
         EventKind.NATIVE_MESSAGE,
+        EventKind.SEAT_MODEL_APPLY_INTENT,
+        EventKind.SEAT_MODEL_APPLIED,
+        EventKind.SEAT_MODEL_APPLY_REFUSED,
+        EventKind.SEAT_MODEL_APPLY_UNKNOWN,
+        EventKind.SEAT_MODEL_APPLY_RESOLVED,
+        EventKind.GUARDRAIL_VERDICT,
         EventKind.CORRUPT,
         EventKind.CONNECT_TOKEN_ADMITTED,
         EventKind.CONNECT_TOKEN_REFUSED,
@@ -166,7 +172,9 @@ The settlement ledger's admission, custody and fail-closed rows, a claim set's
 grant and denial, a claim's stall and resumed progress, a forensic bundle's
 disclosure, a hub restart, an unreachable witness and a refused cell
 federation are each read back by their own view. They stay plain journal rows
-until a receipt mapping for them is defined.
+until a receipt mapping for them is defined. Seat model lifecycle events
+belong to the seat model ledger. A guardrail verdict is a content-free local
+audit event with its own acknowledgement on the recording request.
 """
 
 

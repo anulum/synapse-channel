@@ -13,7 +13,6 @@ import argparse
 import asyncio
 import json
 import os
-import stat
 import sys
 from pathlib import Path
 from time import time_ns
@@ -21,14 +20,14 @@ from uuid import uuid4
 
 from synapse_channel.client.agent import default_hub_uri
 from synapse_channel.core.guardrail_record import GuardrailRecordError, parse_guardrail_task
-from synapse_channel.core.mcp_config_trust import discover_repository_root
 from synapse_channel.core.secret_files import SecretFileError, read_secret_file
 from synapse_channel.core.secure_path import SecurePathError, create_owner_only_file
-from synapse_channel.guardrail_policy import MAX_POLICY_BYTES, Check, Policy, SecretRule
+from synapse_channel.guardrail_policy import Check, Policy, SecretRule
+from synapse_channel.guardrail_policy_file import load_guardrail_policy_file
 from synapse_channel.guardrail_record_client import record_guardrail
 from synapse_channel.guardrail_rules import secret_thresholds
 from synapse_channel.guardrail_text import GuardrailError, utf8
-from synapse_channel.guardrails import Verdict, evaluate, read_policy, sanitize
+from synapse_channel.guardrails import Verdict, evaluate, sanitize
 from synapse_channel.hub_feed import FeedUnavailable
 
 
@@ -86,27 +85,6 @@ def _explain(policy: Policy) -> None:
                 },
                 "checks": [_check_metadata(rule) for rule in policy.checks],
             }
-        )
-    )
-
-
-def load_guardrail_policy_file(path: Path) -> Policy:
-    """Read an owner-only policy outside a repository."""
-    candidate = path.expanduser().absolute()
-    for entry in (*reversed(candidate.parents), candidate):
-        info = entry.lstat()
-        attributes = getattr(info, "st_file_attributes", 0)
-        if stat.S_ISLNK(info.st_mode) or attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT:
-            raise GuardrailError("guardrail policy path is unavailable")
-    parent = Path(os.path.realpath(candidate, strict=True)).parent
-    if discover_repository_root(parent) is not None:
-        raise GuardrailError("guardrail policy must be outside Git repositories")
-    return read_policy(
-        read_secret_file(
-            candidate,
-            flag="guardrail policy",
-            require_single_link=True,
-            limit=MAX_POLICY_BYTES,
         )
     )
 

@@ -139,6 +139,11 @@ def _resource_uri(decorator: ast.expr) -> str | None:
 
 
 _DELEGATES = (
+    (
+        "synapse_channel.mcp.guardrail_registration",
+        "register_guardrail_tool",
+        "guardrail_registration.py",
+    ),
     ("synapse_channel.mcp.outcome_tools", "register_mutation_tools", "outcome_tools.py"),
     ("synapse_channel.mcp.inbox_registration", "register_inbox_tools", "inbox_registration.py"),
     (

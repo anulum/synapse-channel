@@ -44,6 +44,7 @@ EXPECTED_TOOLS = {
     "synapse_app_task_offer",
     "synapse_app_task_status",
     "synapse_app_task_attach",
+    "synapse_guardrail_check",
 }
 
 EXPECTED_RESOURCES = {

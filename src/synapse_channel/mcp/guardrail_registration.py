@@ -17,9 +17,9 @@ from typing import TYPE_CHECKING, Annotated
 
 from pydantic import Field
 
-from synapse_channel.cli_guardrail import load_guardrail_policy_file
 from synapse_channel.core.guardrail_record import GuardrailRecordError, parse_guardrail_task
 from synapse_channel.core.secret_files import SecretFileError
+from synapse_channel.guardrail_policy_file import load_guardrail_policy_file
 from synapse_channel.guardrail_record_client import verdict_record
 from synapse_channel.guardrail_text import MAX_INPUT_BYTES, GuardrailError
 from synapse_channel.guardrails import evaluate

@@ -340,6 +340,7 @@ provisioned HTTP profile has its own retained-operation confirmation contract.
 | `synapse_resource_bids(task_id, resource_kind?, limit?, include_zero?)` | Return advisory resource bids for a board task as JSON. |
 | `synapse_memory_recall(event_store, query, limit?, since_seq?)` | Return deterministic local memory recall hits as JSON. |
 | `synapse_entitlements()` | Return a redacted local account-ledger overview with counts only; no labels, pool ids, balances or spend authority. |
+| `synapse_guardrail_check(policy, text, record?, task_id?)` | Check text locally on stdio against an owner-only policy file outside Git repositories. If requested, submit a content-free verdict to the authorised hub and report its acknowledgement. An optional task ID scopes that recording. |
 | `synapse_app_task_offer(bundle)` | Offer a human app task against a current private allowance window; return redacted state. |
 | `synapse_app_task_status(task_id)` | Read redacted state for one app task. |
 | `synapse_app_task_attach(task_id, result)` | Bind an untrusted result envelope to a task offered by this MCP identity without echoing content. |

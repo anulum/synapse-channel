@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 
 from synapse_channel.core.aef_canonical import canonicalize_json
-from synapse_channel.core.mcp_config_trust import discover_repository_root
+from synapse_channel.core.repository_boundary import discover_repository_root
 from synapse_channel.core.secret_files import read_regular_file_bytes, read_secret_file
 from synapse_channel.mcp_registry import REGISTRY_LIMIT, verify_registry
 from synapse_channel.mcp_registry_envelope import registry_document

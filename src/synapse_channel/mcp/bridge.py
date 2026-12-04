@@ -12,17 +12,15 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable, Sequence
 from pathlib import Path
 from typing import Any
-from uuid import uuid4
 
 from synapse_channel.client.agent import DEFAULT_HUB_URI, SynapseAgent
 from synapse_channel.client.claim_confirmation import DEFAULT_CLAIM_REPLY_TIMEOUT
-from synapse_channel.core.protocol import MessageType
 from synapse_channel.execution_outcome import OutcomeState
-from synapse_channel.guardrail_record_client import send_guardrail_record
 from synapse_channel.mcp import app_task_actions
 from synapse_channel.mcp.advisory_actions import McpAdvisoryActions
 from synapse_channel.mcp.claim_actions import McpClaimActions
 from synapse_channel.mcp.entitlement_actions import read_entitlement_overview
+from synapse_channel.mcp.guardrail_actions import record_guardrail
 from synapse_channel.mcp.inbox import (
     DEFAULT_MCP_INBOX_LIMIT as DEFAULT_MCP_INBOX_LIMIT,
 )
@@ -54,31 +52,25 @@ DEFAULT_BRIDGE_NAME = "synapse-mcp"
 class SynapseHubBridge(_McpInboxQueries):
     """Translate MCP tool/resource calls into hub coordination verbs.
 
-    Holds one hub client and a list of pending requests. Each query/action sends
-    on the (fire-and-forget) client and awaits the hub's correlated reply through
-    :meth:`on_message`, which the client invokes for every inbound message. This
-    class has no MCP dependency, so the whole translation layer is unit-testable
-    with a fake agent.
+    One hub client handles correlated requests and durable inbox queries.
 
     Parameters
     ----------
     uri : str, optional
-        Hub WebSocket URI. Defaults to :data:`~synapse_channel.client.agent.DEFAULT_HUB_URI`.
+        Hub WebSocket URI.
     name : str, optional
-        Identity registered on the hub. Defaults to :data:`DEFAULT_BRIDGE_NAME`.
+        Identity registered by the bridge.
     token : str or None, optional
         Shared-secret token for a secured hub.
     agent_factory : AgentFactory, optional
-        Factory for the hub client; injectable for testing.
+        Factory for the hub client, injectable for tests.
     request_timeout : float, optional
-        Seconds to await a hub reply before reporting no response. Defaults to
-        :data:`DEFAULT_REQUEST_TIMEOUT`.
+        Seconds to await a reply before reporting no response.
     roles : Iterable[str], optional
-        Additional full role names the bridge answers to and includes in its
-        local durable inbox filter.
+        Extra full role names included in the durable inbox filter.
     inbox_feed, inbox_cursor : str, pathlib.Path, or None, optional
         Local relay feed and per-identity byte cursor. ``None`` uses the
-        ``SYN_HOME``/home defaults owned by :class:`McpFeedInbox`.
+        defaults owned by :class:`McpFeedInbox`.
     """
 
     def __init__(
@@ -130,20 +122,7 @@ class SynapseHubBridge(_McpInboxQueries):
 
     async def record_guardrail(self, record: dict[str, Any], task_id: str | None) -> bool:
         """Record a local verdict through this bridge's existing hub identity."""
-        request_id = uuid4().hex
-
-        async def send() -> None:
-            await send_guardrail_record(self.agent, request_id, task_id, record)
-
-        reply = await self._await_reply(
-            lambda frame: (
-                frame.get("request_id") == request_id
-                and frame.get("type") == MessageType.GUARDRAIL_RECEIPT
-            ),
-            send,
-        )
-        result = reply.get("guardrail") if reply is not None else None
-        return isinstance(result, dict) and result.get("recorded") is True
+        return await record_guardrail(self.agent, self._await_reply, record, task_id)
 
     async def claim(
         self, task_id: str, paths: list[str] | None = None, *, task_only: bool = False

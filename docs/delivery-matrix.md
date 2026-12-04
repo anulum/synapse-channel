@@ -61,6 +61,7 @@ provider hooks and the staged Git gate stop an edit itself.
 | `claim`, `release`, `task_update`, `handoff`, `checkpoint`, `guard_denial` | apply-once with `idem_key` | `idem_key`; the lease epoch fences an earlier holder (INV-EF-2) | only the owning hub's clock starts and ends a lease (INV-CK-3) | FULL |
 | `ledger_task`, `ledger_task_update`, `finding` | apply-once with `idem_key` | `idem_key` | hub clock | FULL |
 | `ledger_progress`, `recall_log`, `resource`, `offer_resource`, `resource_offer` | apply-once with `idem_key` | `idem_key` | hub clock | FULL with `idem_key`; NORMAL without |
+| `guardrail_record` | apply-once with `idem_key` | `idem_key`, required | hub stamps the journal entry | FULL `guardrail_verdict` row and idempotency answer in one transaction |
 | `native_message_record` | apply-once with `idem_key` | `idem_key`, which it requires | hub clock | FULL |
 | `release_receipt_record` | apply-once with `idem_key` | `idem_key`, which it requires: an identical retry returns the recorded binding; a changed digest refuses | hub clock | FULL `release_receipt_binding` row and idempotency answer |
 | `feed_bind` | at-least-once | none needed: a repeat proves the same position again and is journalled again; attempts are limited to one per consumer and journal instance a minute, and a consumer that holds an ack is refused | none | FULL `feed_bind` event before the answer; a refusal is not journalled |

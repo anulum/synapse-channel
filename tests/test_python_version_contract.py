@@ -94,27 +94,44 @@ _STRING_ENUMS = (
         "compact-soon",
     ),
 )
-"""Every string enum of the package: module, type, one member and its wire value."""
+"""Enums that preserve qualified member text from older releases."""
+
+_VALUE_TEXT_ENUMS = (
+    ("synapse_channel.guardrail_policy", "Action", "SANITIZE", "sanitize"),
+    ("synapse_channel.participants.routing_pace", "PaceBand", "NORMAL", "normal"),
+    ("synapse_channel.participants.routing_policy", "AccountKind", "HOSTED_API", "hosted_api"),
+    ("synapse_channel.participants.routing_policy", "Effort", "MEDIUM", "medium"),
+    ("synapse_channel.participants.routing_policy", "QualityBar", "REVIEWED_STRONG", "strong"),
+)
+"""New enums that use standard StrEnum value text."""
+
+_ENUM_FORMATS = (
+    *(
+        (module, name, member, wire, f"{name}.{member}")
+        for module, name, member, wire in _STRING_ENUMS
+    ),
+    *((module, name, member, wire, wire) for module, name, member, wire in _VALUE_TEXT_ENUMS),
+)
 
 
-@pytest.mark.parametrize("module_name,type_name,member_name,wire_value", _STRING_ENUMS)
+@pytest.mark.parametrize("module_name,type_name,member_name,wire_value,display", _ENUM_FORMATS)
 def test_public_enum_string_format_and_wire_values_remain_stable(
-    module_name: str, type_name: str, member_name: str, wire_value: str
+    module_name: str, type_name: str, member_name: str, wire_value: str, display: str
 ) -> None:
     enum_type = getattr(importlib.import_module(module_name), type_name)
     member = getattr(enum_type, member_name)
     assert isinstance(member, Enum)
     assert isinstance(member, str)
     assert member.value == wire_value
-    assert str(member) == f"{type_name}.{member_name}"
-    assert format(member) == f"{type_name}.{member_name}"
-    assert format(member, ">60") == f"{type_name}.{member_name}".rjust(60)
+    assert str(member) == display
+    assert format(member) == display
+    assert format(member, ">60") == display.rjust(60)
     assert json.dumps({"result": member}) == json.dumps({"result": wire_value})
 
 
-@pytest.mark.parametrize("module_name,type_name,member_name,wire_value", _STRING_ENUMS)
+@pytest.mark.parametrize("module_name,type_name,member_name,wire_value,display", _ENUM_FORMATS)
 def test_string_enum_identity_comparison_and_member_text(
-    module_name: str, type_name: str, member_name: str, wire_value: str
+    module_name: str, type_name: str, member_name: str, wire_value: str, display: str
 ) -> None:
     """Pin identity, wire equality, membership and an f-string.
 
@@ -129,7 +146,7 @@ def test_string_enum_identity_comparison_and_member_text(
     assert member != f"{wire_value}\x00"
     assert member in (member,)
     assert wire_value in (member,)
-    assert f"{member}" == f"{type_name}.{member_name}"
+    assert f"{member}" == display
     assert repr(member) == f"<{type_name}.{member_name}: {wire_value!r}>"
 
 
@@ -143,7 +160,7 @@ def test_every_string_enum_of_the_package_is_in_the_table() -> None:
                 bases = {ast.unparse(base) for base in node.bases}
                 if {"str", "Enum"} <= bases or "StrEnum" in bases:
                     found.add((module, node.name))
-    assert found == {(module, name) for module, name, _member, _value in _STRING_ENUMS}
+    assert found == {(module, name) for module, name, *_ in _ENUM_FORMATS}
 
 
 def test_python_floor_matches_packaging_and_type_checking_contracts() -> None:

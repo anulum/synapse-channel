@@ -27,6 +27,9 @@ from synapse_channel.core.mcp_config_launch import (
     validate_mcp_server_launch,
 )
 from synapse_channel.core.mcp_config_signing import verify_mcp_config_signature
+from synapse_channel.core.repository_boundary import (
+    discover_repository_root as discover_repository_root,
+)
 from synapse_channel.core.secret_files import SecretFileError, read_secret_file
 
 
@@ -177,17 +180,6 @@ def load_trusted_mcp_config(
         repository_local_cwds=tuple(sorted(repository_local_cwds)),
         unbound_arguments=unbound_arguments,
     )
-
-
-def discover_repository_root(start: str | Path) -> Path | None:
-    """Return the nearest lexical ``.git`` ancestor of ``start``."""
-    candidate = Path(start).expanduser().absolute()
-    if not candidate.is_dir():
-        candidate = candidate.parent
-    for directory in (candidate, *candidate.parents):
-        if (directory / ".git").exists():
-            return directory.resolve()
-    return None
 
 
 def _read_owner_json(path: Path, *, label: str) -> dict[str, Any]:

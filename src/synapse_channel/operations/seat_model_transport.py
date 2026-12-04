@@ -42,17 +42,14 @@ class SeatModelTransport(Protocol):
     @property
     def lifecycles(self) -> frozenset[Lifecycle]:
         """Return the lifecycles this transport is qualified to reserve."""
-        ...
 
     def observe(self, binding: BoundSeat) -> SeatState | None:
         """Return the currently observed state without submitting a command."""
-        ...
 
     def reserve(
         self, binding: BoundSeat, state: SeatState, target: SeatModel, /
     ) -> AbstractAsyncContextManager[ApplyModel]:
         """Offer one apply while holding the seat's exclusive turn reservation."""
-        ...
 
 
 async def _apply(process: asyncio.subprocess.Process, target: SeatModel) -> Readback:

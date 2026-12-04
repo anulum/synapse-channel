@@ -132,6 +132,7 @@ DEFAULT_SIGNED_MESSAGE_TYPES = LEGACY_SIGNED_MESSAGE_TYPES | frozenset(
         MessageType.FEED_BIND,
         MessageType.FINDING,
         MessageType.GUARD_DENIAL,
+        MessageType.GUARDRAIL_RECORD,
         MessageType.IDENTITY_ENROLL,
         MessageType.IDENTITY_PIN_RECLAIM,
         MessageType.IDENTITY_REVOKE,
