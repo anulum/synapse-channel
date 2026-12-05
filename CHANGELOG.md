@@ -18,6 +18,15 @@ execution evidence when carrying a release claim forward.
 
 ## [Unreleased]
 
+### Security
+
+- The hash-locked CI requirements (`.github/requirements/requirements.txt`,
+  `requirements-dev.txt` and `requirements-tools.txt`) move filelock from
+  4.2.10 to 4.3.3, which fixes the filelock advisories published on
+  2026-12-05 (GHSA-fmp2-7mgr-gp5h and related reports, fixed from 4.3.0).
+  No other pin changes. The same recompile removes local build paths that
+  had been recorded in the `# via` comments of five lock files.
+
 ## [0.99.72] - 2026-12-04
 
 Core 0.99.72 routes work by model and allowance. A sourced model catalogue, allowance readings that start no turn,
