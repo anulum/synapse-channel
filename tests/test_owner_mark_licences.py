@@ -33,6 +33,8 @@ README_LOGOS = (
     "docs/assets/anulum_logo.png",
     "docs/assets/fortis_studio_logo.jpg",
 )
+COMPANY_LOGO = "docs/assets/anulum_logo_company.jpg"
+"""The black ANULUM company logo, kept in the assets; it is an owner mark too."""
 EMBLEM_IMAGES = (
     "docs/assets/synapse_channel_header.png",
     "docs/assets/agentic_target_state.png",
@@ -82,11 +84,13 @@ def test_the_kit_matches_its_checksums_and_has_no_unlisted_file() -> None:
     assert present == set(digests)
 
 
-@pytest.mark.parametrize("relative_path", sorted(_kit_digests()) + list(README_LOGOS))
+@pytest.mark.parametrize(
+    "relative_path", sorted(_kit_digests()) + list(README_LOGOS) + [COMPANY_LOGO]
+)
 def test_each_owner_mark_resolves_to_the_owner_mark_licence_only(
     project: Project, relative_path: str
 ) -> None:
-    """A kit file or README logo resolves to exactly the owner-supplied licence."""
+    """A kit file, README logo or the company logo resolves to the owner-supplied licence."""
     assert _licences(project, relative_path) == {OWNER_MARK_LICENCE}
 
 

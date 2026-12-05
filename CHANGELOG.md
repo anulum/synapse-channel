@@ -34,6 +34,10 @@ execution evidence when carrying a release claim forward.
 - The Fortis Studio logo in the README resolved to `AGPL-3.0-or-later`,
   although `LicenseRef-Owner-Supplied-Emblem` names it. It now joins the
   owner-mark annotation in `REUSE.toml`, as in the other ANULUM repositories.
+- The black ANULUM company logo kept in the assets
+  (`docs/assets/anulum_logo_company.jpg`) also resolved to `AGPL-3.0-or-later`.
+  It is an owner mark as well, so it joins the same annotation, and the licence
+  pin test now covers it.
 
 ### Security
 
