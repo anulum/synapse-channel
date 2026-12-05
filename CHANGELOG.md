@@ -18,15 +18,6 @@ execution evidence when carrying a release claim forward.
 
 ## [Unreleased]
 
-### Security
-
-- **The Pi integration's pinned minimatch moves to 11.0.10 (`integrations/pi`,
-  `tools/sync_pi_dependency_pins.py`, `docs/pi.md`).** `GHSA-3924-r96c-gp9w` (low)
-  covers minimatch 11.0.6 through 11.0.9. The override, the outer-lock entry with
-  the registry's SHA-512, the reviewed pin and its test move from 11.0.8 to
-  11.0.10. The development tool does not ship in the Python wheel, and the
-  copies embedded in Pi's own bundle change only with an upstream Pi release.
-
 ## [0.99.72] - 2026-12-04
 
 Core 0.99.72 routes work by model and allowance. A sourced model catalogue, allowance readings that start no turn,
@@ -57,12 +48,15 @@ key rotation. Claude Code plugin files are owner-only from creation, operation g
   also requires an explicit grant for its qualified adapter component.
   Component wildcard grants still apply to regular catalogue operations.
 
-- **The VS Code client's development tooling takes minimatch 11.0.10
-  (`clients/vscode`).** `GHSA-3924-r96c-gp9w` (low), published on
-  2026-12-04, lets a crafted key bypass the cache-key weighting of
-  minimatch's shared matcher cache in 11.0.6 through 11.0.9. The client's
-  `overrides` and lock move from 11.0.8 to 11.0.10. The package is a
-  development dependency and does not ship in the Python wheel.
+- **Development tooling takes minimatch 11.0.10 (`clients/vscode`,
+  `integrations/pi`, `tools/sync_pi_dependency_pins.py`, `docs/pi.md`).**
+  `GHSA-3924-r96c-gp9w` (low), published on 2026-12-04, lets a crafted key
+  bypass the cache-key weighting of minimatch's shared matcher cache in 11.0.6
+  through 11.0.9. The VS Code client's `overrides` and lock move from 11.0.8 to
+  11.0.10. For the Pi integration, the override, the outer-lock entry with the
+  registry's SHA-512, the reviewed pin and its test move as well. Neither
+  package ships in the Python wheel, and the copies embedded in Pi's own
+  bundle change only with an upstream Pi release.
 
 ### Added
 
