@@ -20,6 +20,13 @@ execution evidence when carrying a release claim forward.
 
 ### Added
 
+- **Private usage allowances in the local cockpit.** The panel shows current
+  headroom, reset markers and allowance history for 7 or 30 days.
+  `GET /allowances.json?days=7` or `?days=30` requires an operator or admin
+  bearer with read access on a loopback dashboard. The route defaults to 30
+  days and returns HTTP 503 if the report exceeds 1 MiB. Use
+  `synapse dashboard --allowances-store PATH` to select an owner-local ledger.
+
 - `tests/test_owner_mark_licences.py` pins the licence of every owner brand
   mark as REUSE itself resolves it. Each kit file and README logo must resolve
   to exactly `LicenseRef-Owner-Supplied-Emblem`, and the header and the three
@@ -29,7 +36,32 @@ execution evidence when carrying a release claim forward.
   one of those `REUSE.toml` annotations still passed `reuse lint`, because the
   file fell back to the `docs/**` licence.
 
+### Changed
+
+- **Seat adapter read-back includes the observed account.** A verified
+  `synapse models apply` result requires the adapter read-back to include an
+  `account_id` that matches the bound account, alongside the provider, model
+  and effort. Adapters using the 0.99.72 read-back shape without `account_id`
+  now produce an `unknown` result.
+- **Allowance ledger sign-in verification checks the account binding.** A
+  verified sign-in requires a matching vendor and an accepted account
+  fingerprint. The ledger excludes sign-in readings observed or recorded
+  after the report's cutoff.
+- **Client and agent-host CI uses Node.js 26.14.0.** The JavaScript, VS Code
+  and cockpit client checks, agent-host tests and interop use this version.
+  Rebuilding the vendored cockpit assets also requires this exact version.
+
 ### Fixed
+
+- **Pending allowance notices survive a hub disconnect.** The notifier stops
+  claiming new notices when the socket closes, so unattempted notices remain
+  eligible for later delivery.
+- **Spend ledger retries a contended WAL transition.** When SQLite reports
+  `SQLITE_BUSY` while enabling WAL, the ledger retries within the existing
+  timeout.
+- **Suppressed seat-model refusals survive a journal reopen.** The owner-local
+  journal keeps the count of rate-limited refusals across reopen. The next
+  recorded refusal includes the previous window's suppressed count.
 
 - The Fortis Studio logo in the README resolved to `AGPL-3.0-or-later`,
   although `LicenseRef-Owner-Supplied-Emblem` names it. It now joins the
