@@ -41,7 +41,11 @@ for (const mode of ["superseded", "deadline"]) {
           "Content-Type": upstream.headers()["content-type"] ?? "application/octet-stream",
         });
         response.end(await upstream.body());
-      } catch { response.writeHead(502); response.end(); }
+      } catch {
+        // A body that fails after its headers went out can only be cut short.
+        if (response.headersSent) response.destroy();
+        else { response.writeHead(502); response.end(); }
+      }
     });
     await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
     const address = server.address();
