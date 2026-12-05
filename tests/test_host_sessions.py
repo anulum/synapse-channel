@@ -9,6 +9,7 @@
 
 import json
 import os
+import select
 import shlex
 import shutil
 import signal
@@ -26,7 +27,7 @@ import pytest
 
 from _platform_caps import PROC_AVAILABLE, requires_proc
 from _portable_exec import install_posix_script
-from synapse_channel.host_sessions import HostSessionMonitor
+from synapse_channel.host_sessions import MAXIMUM_BUDGET_SECONDS, HostSessionMonitor
 from synapse_channel.host_sessions_proc import kernel_clock, observe_process
 
 requires_tmux = pytest.mark.skipif(shutil.which("tmux") is None, reason="tmux is not installed")
@@ -105,6 +106,7 @@ def _codex_sleeper(path: Path) -> Path:
     """
     install_posix_script(
         path,
+        ': > "$0.ready"\n'
         "trap 'kill \"$child\" 2>/dev/null; exit 0' TERM INT\n"
         'sleep "$1" &\n'
         "child=$!\n"
@@ -118,8 +120,7 @@ def _chain_argv(tmp_path: Path, depth: int) -> list[str]:
     leaf_binary = _codex_sleeper(tmp_path / "codex")
     script = tmp_path / "chain.sh"
     script.write_text(
-        '#!/bin/sh\nif [ "$1" -gt 0 ]; then "$0" $(($1 - 1)) "$2"; '
-        'else : > "$2.ready"; exec "$2" 60; fi\n'
+        '#!/bin/sh\nif [ "$1" -gt 0 ]; then "$0" $(($1 - 1)) "$2"; else exec "$2" 60; fi\n'
     )
     script.chmod(0o700)
     return [str(script), str(depth), str(leaf_binary)]
@@ -212,7 +213,9 @@ def test_budget_exhausted_during_ancestor_validation_withholds_the_row(tmp_path:
         )
         chain = _descend_to_leaf(root, tmp_path / "codex.ready")
         assert 41 <= len(chain) <= 42
-        joined = HostSessionMonitor(pids=chain, tmux_socket=socket).snapshot()
+        joined = HostSessionMonitor(
+            pids=chain, tmux_socket=socket, budget_seconds=MAXIMUM_BUDGET_SECONDS
+        ).snapshot()
         leaf = {row.pid: row for row in joined.rows}[chain[-1]]
         assert leaf.identity == "MONITOR-TEST/deep" and leaf.provider == "codex"
         assert leaf.pane is not None and joined.process_status == "complete"
@@ -686,3 +689,52 @@ def test_an_antigravity_agy_process_is_reported_as_a_provider_session(tmp_path: 
         child.wait(timeout=10)
     (row,) = [row for row in observation.rows if row.pid == child.pid]
     assert row.provider == "agy"
+
+
+@requires_proc
+def test_provider_readiness_waits_for_the_real_leaf_exec(tmp_path: Path) -> None:
+    """A real FIFO holds the chain before exec; readiness must describe the provider."""
+    arguments = _chain_argv(tmp_path, depth=0)
+    script = Path(arguments[0])
+    script.write_text(
+        script.read_text().replace(
+            'exec "$2" 60',
+            'printf before-exec > "$2.before-exec"; read -r release < "$2.exec-gate"; exec "$2" 60',
+        )
+    )
+    gate = tmp_path / "codex.exec-gate"
+    os.mkfifo(gate, mode=0o600)
+    descriptor = os.open(gate, os.O_RDWR | os.O_NONBLOCK)
+    before_exec = tmp_path / "codex.before-exec"
+    os.mkfifo(before_exec, mode=0o600)
+    arrival = os.open(before_exec, os.O_RDONLY | os.O_NONBLOCK)
+    top = subprocess.Popen(arguments, stdin=subprocess.DEVNULL, start_new_session=True)
+    try:
+        readable, _writable, _errors = select.select([arrival], [], [], 10)
+        assert readable, "chain did not reach the exec gate"
+        assert os.read(arrival, 64) == b"before-exec"
+        monitor = HostSessionMonitor(
+            pids=(top.pid,),
+            tmux_socket=str(tmp_path / "absent"),
+            budget_seconds=MAXIMUM_BUDGET_SECONDS,
+        )
+        assert monitor.snapshot().rows[0].provider is None
+        assert not (tmp_path / "codex.ready").exists(), "readiness preceded provider exec"
+        os.write(descriptor, b"continue\n")
+        chain = _descend_to_leaf(top.pid, tmp_path / "codex.ready")
+        row = (
+            HostSessionMonitor(
+                pids=chain,
+                tmux_socket=str(tmp_path / "absent"),
+                budget_seconds=MAXIMUM_BUDGET_SECONDS,
+            )
+            .snapshot()
+            .rows[0]
+        )
+        assert chain == (top.pid,)
+        assert row.command_name == row.provider == "codex"
+    finally:
+        os.killpg(top.pid, signal.SIGTERM)
+        top.wait(timeout=5)
+        os.close(descriptor)
+        os.close(arrival)
