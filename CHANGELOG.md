@@ -43,6 +43,12 @@ execution evidence when carrying a release claim forward.
   coverage exercises A2A HTTP, MCP app task conflicts and the OpenCode
   integration lifecycle through the public interfaces.
 
+- **Vendor watch records the December 5 integration review.** The catalogue
+  records the official notes for five upstream CLI releases. The Pi claim
+  guard typechecks and loads over offline RPC on Pi 1.8.0. The admitted
+  guarded-turn profile uses Pi 0.87.1. Qualification of newer hosts follows
+  each integration's recorded checks.
+
 - **Seat adapter read-back includes the observed account.** A verified
   `synapse models apply` result requires the adapter read-back to include an
   `account_id` that matches the bound account, alongside the provider, model

@@ -138,3 +138,17 @@ classification. Remote MCP admission remains a separate exact-artifact/runtime
 profile. These dated review descriptions require their original binary and run
 artifacts for qualification; they do not transfer acceptance to current bytes
 merely sharing a version label.
+
+On 2026-12-05 the watch reviewed the official Claude Code 2.1.337, Codex
+CLI 0.174.0, Gemini CLI 0.72.0, OpenCode 2.4.5 and Pi 1.8.0 notes. The
+2026-07-28 MCP note digest also matched. Each vendor entry records the
+host currently admitted and the checks needed before a newer admission.
+
+The packaged Pi extension passed strict TypeScript checking and loaded
+its source-bound health command over offline RPC on both Linux hosts,
+0.87.1 and 1.8.0. The requested session identifier matched in both
+RPC state responses. The launcher supplies an explicit session directory
+and the guard uses a direct argument vector, which are relevant to the
+1.8.0 changes. The admitted 0.87.1 profile includes live guard checks.
+Before admitting 1.8.0, verify the live guard and session resume and
+cancellation on that host.

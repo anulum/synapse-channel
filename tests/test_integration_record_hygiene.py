@@ -91,6 +91,15 @@ def test_integration_records_name_a_role_and_keep_exact_versions() -> None:
     assert "1.19.6" in notes
     assert "1.7.0" in notes
 
+    for name, version in (
+        ("claude-code", "2.1.337"),
+        ("codex-cli", "0.174.0"),
+        ("gemini-cli", "0.72.0"),
+        ("opencode", "2.4.5"),
+        ("pi", "1.8.0"),
+    ):
+        assert version in matrix["surfaces"][name]["migration_decision"]
+
     catalog = (ROOT / "docs/integration-catalog.md").read_text()
     assert "true only for the exact version" in catalog
     assert "A newer patch stays unaccepted" in catalog
