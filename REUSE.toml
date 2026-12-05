@@ -138,6 +138,7 @@ path = [
   "docs/assets/brand/**",
   "docs/assets/protoscience_logo.png",
   "docs/assets/anulum_logo.png",
+  "docs/assets/fortis_studio_logo.jpg",
 ]
 precedence = "override"
 SPDX-FileCopyrightText = "1998-2026 Miroslav Šotek"

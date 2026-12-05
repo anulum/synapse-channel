@@ -18,6 +18,23 @@ execution evidence when carrying a release claim forward.
 
 ## [Unreleased]
 
+### Added
+
+- `tests/test_owner_mark_licences.py` pins the licence of every owner brand
+  mark as REUSE itself resolves it. Each kit file and README logo must resolve
+  to exactly `LicenseRef-Owner-Supplied-Emblem`, and the header and the three
+  README schematics that carry the AGENTIC emblem must resolve to
+  `AGPL-3.0-or-later AND LicenseRef-Owner-Supplied-Emblem`. The kit must also
+  match its `SHA256SUMS`, with no unlisted file. Before, a path dropped from
+  one of those `REUSE.toml` annotations still passed `reuse lint`, because the
+  file fell back to the `docs/**` licence.
+
+### Fixed
+
+- The Fortis Studio logo in the README resolved to `AGPL-3.0-or-later`,
+  although `LicenseRef-Owner-Supplied-Emblem` names it. It now joins the
+  owner-mark annotation in `REUSE.toml`, as in the other ANULUM repositories.
+
 ### Security
 
 - The hash-locked CI requirements (`.github/requirements/requirements.txt`,
