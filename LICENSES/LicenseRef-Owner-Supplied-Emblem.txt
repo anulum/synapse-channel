@@ -1,3 +1,3 @@
-Owner-supplied AGENTIC Coordination, Assurance and Continuity Systems emblem
+Owner-supplied brand marks
 
-The supplied emblem is used here to identify the project in its README and documentation. The owner authorised this use on 2 December 2026. This identifier records that the original emblem is a separately supplied asset. A separate redistribution or trademark licence for the emblem is not asserted by the image metadata. Contact protoscience@anulum.li.
+This identifier covers the brand marks the owner supplied for this repository's README and documentation: the AGENTIC Coordination, Assurance and Continuity Systems emblem and logo, the PROTOSCIENCE logo, the ANULUM logos and the Fortis Studio logo. The files under docs/assets/brand/ are byte-identical copies of the owner's brand kit and are listed in docs/assets/brand/SHA256SUMS. The owner authorised this use on 2 and 4 December 2026. This identifier records that the marks are separately supplied assets. A separate redistribution or trademark licence for the marks is not asserted by the image metadata. Contact protoscience@anulum.li.
