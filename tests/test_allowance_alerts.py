@@ -19,10 +19,12 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from websockets.asyncio.server import ServerConnection
 
 from hub_e2e_helpers import close_agents, connect_agent, free_port, running_hub
 from synapse_channel import allowance_alert_delivery
 from synapse_channel.cli import main
+from synapse_channel.core.allowance_alert_receipts import open_alert_receipts
 from synapse_channel.core.allowance_alerts import (
     AllowanceAlertError,
     parse_allowance_alert_config,
@@ -528,6 +530,89 @@ async def test_concurrent_commands_share_default_receipts(
         ).fetchall() == [("delivered", 4)]
 
 
+async def test_disconnect_after_first_receipt_leaves_other_notices_unsent(
+    tmp_path: Path,
+    cli_files: tuple[Path, Path, Path],
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Resume the remaining notices after an ordinary hub-side shutdown."""
+
+    class ClosingHub(SynapseHub):
+        """Close one sending socket after forwarding its real first receipt."""
+
+        closed_sender = False
+
+        async def send_json(self, websocket: ServerConnection, data: dict[str, Any]) -> None:
+            """Flush the first real receipt and the close frame in one write."""
+            if data.get("type") != MessageType.DELIVERY_RECEIPT or self.closed_sender:
+                await super().send_json(websocket, data)
+                return
+            self.closed_sender = True
+            async with websocket.send_context():
+                websocket.protocol.send_text(json.dumps(data).encode())
+                websocket.protocol.send_close(1001, "test server stopping")
+                websocket.transport.write(b"".join(websocket.protocol.data_to_send()))
+
+    journal = EventStore(tmp_path / "alerts.sqlite3")
+    async with running_hub(ClosingHub(journal=journal, private_directed_messages=True)) as (
+        _hub,
+        uri,
+    ):
+        assert await asyncio.to_thread(_notify, cli_files, "--uri", uri, "--send") == 3
+        first = json.loads(capsys.readouterr().out)["alerts"]
+        assert [row["status"] for row in first] == ["queued", "not_sent", "not_sent", "not_sent"]
+        assert len(_chats(journal)) == 1
+        assert await asyncio.to_thread(_notify, cli_files, "--uri", uri, "--send") == 0
+        resumed = json.loads(capsys.readouterr().out)["alerts"]
+        assert [row["status"] for row in resumed] == ["queued"] * 4
+        assert len({frame["client_msg_id"] for frame in _chats(journal)}) == 4
+
+
+async def test_receipt_archive_refuses_a_write_before_delivery(
+    tmp_path: Path,
+    cli_files: tuple[Path, Path, Path],
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Leave the hub untouched if the local archive declines an attempt."""
+    store, _, receipts = cli_files
+    with closing(open_alert_receipts(receipts, allowance_store=store)) as archive, archive:
+        archive.execute(
+            "CREATE TRIGGER archive_read_only BEFORE INSERT ON allowance_alert_receipts "
+            "BEGIN SELECT RAISE(IGNORE); END"
+        )
+    initial = receipts.read_bytes()
+
+    journal = EventStore(tmp_path / "refused-alerts.sqlite3")
+    async with running_hub(SynapseHub(journal=journal, private_directed_messages=True)) as (
+        _hub,
+        uri,
+    ):
+        assert await asyncio.to_thread(_notify, cli_files, "--uri", uri, "--send") == 2
+        assert _chats(journal) == []
+
+    result = capsys.readouterr()
+    assert not result.out
+    assert "conflicting allowance alert attempt" in result.err
+    assert receipts.read_bytes() == initial
+
+
+def test_notification_reports_an_unreadable_receipt_layout(
+    cli_files: tuple[Path, Path, Path], capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Refuse to dispatch when existing receipt evidence cannot be read."""
+    store, _, receipts = cli_files
+    with closing(open_alert_receipts(receipts, allowance_store=store)) as archive, archive:
+        archive.execute("ALTER TABLE allowance_alert_receipts DROP COLUMN message_seq")
+    initial = receipts.read_bytes()
+
+    assert _notify(cli_files, "--uri", "ws://127.0.0.1:1", "--send") == 2
+
+    output = capsys.readouterr()
+    assert not output.out
+    assert output.err == "entitlements: cannot complete allowance alert delivery\n"
+    assert receipts.read_bytes() == initial
+
+
 def test_inaccessible_hub_does_not_claim_an_unsent_alert(
     cli_files: tuple[Path, Path, Path],
     capsys: pytest.CaptureFixture[str],
@@ -550,7 +635,7 @@ async def test_secured_private_hub_uses_standard_client_token_sources(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """Authenticate on a token-only private hub through each supported CLI source."""
-    token = secrets.token_urlsafe(24)
+    token = "-" + secrets.token_urlsafe(24)
     monkeypatch.setenv("SYNAPSE_TOKEN", token if token_source == "env" else "synthetic-fallback")
     args: tuple[str, ...] = ()
     if token_source == "file":
@@ -559,7 +644,7 @@ async def test_secured_private_hub_uses_standard_client_token_sources(
         path.chmod(0o600)
         args = ("--token-file", str(path))
     elif token_source == "flag":
-        args = ("--token", token)
+        args = (f"--token={token}",)
     journal = EventStore(tmp_path / "secure-loopback.db")
     hub = SynapseHub(
         authenticator=TokenAuthenticator([token]), journal=journal, private_directed_messages=True

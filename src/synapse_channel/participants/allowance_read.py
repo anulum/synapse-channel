@@ -12,7 +12,6 @@ from __future__ import annotations
 import asyncio
 import json
 import os
-import signal
 from asyncio import create_subprocess_exec
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
@@ -20,6 +19,7 @@ from typing import Final, cast
 
 from synapse_channel import __version__
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.owned_process import kill_owned_process
 from synapse_channel.participants.allowance import AllowanceWindow, Reader, cli_version
 from synapse_channel.participants.allowance_adapters import (
     allowance_windows,
@@ -60,12 +60,8 @@ async def _close_child(process: asyncio.subprocess.Process) -> None:
     """Close input and reap this invocation, including on a timeout."""
     if process.stdin is not None:
         process.stdin.close()
-    if process.returncode is None:
-        with suppress(ProcessLookupError, PermissionError):
-            if os.name == "posix":
-                os.killpg(process.pid, signal.SIGKILL)
-            else:
-                process.kill()
+    with suppress(PermissionError):
+        kill_owned_process(process)
     stream = cast(asyncio.StreamReader, process.stdout)  # _child always requests stdout=PIPE.
     async with asyncio.timeout(2):
         while await stream.read(65_536):

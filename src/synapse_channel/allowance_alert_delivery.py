@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from websockets.exceptions import ConnectionClosed
+from websockets.protocol import State
 
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.connect_failures import closed_after_ready
@@ -167,7 +168,8 @@ async def _dispatch_pending(
     outcomes: dict[str, AlertReceipt],
 ) -> dict[str, AlertReceipt]:
     for alert in pending:
-        if agent.connection is None:
+        socket = agent.connection
+        if socket is None or socket.state is not State.OPEN:
             break
         ident = alert.message_id
         if not begin_alert_attempt(connection, ident):

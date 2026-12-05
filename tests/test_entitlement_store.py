@@ -20,6 +20,7 @@ from synapse_channel.core.entitlement_store import (
     EntitlementStoreError,
     append_event,
     default_entitlement_store,
+    open_entitlement_store,
     read_events,
 )
 
@@ -105,6 +106,17 @@ def test_private_directory_and_corrupt_database_are_refused(tmp_path: Path) -> N
     path.chmod(0o600)
     with pytest.raises(EntitlementStoreError, match="cannot open"):
         read_events(path)
+
+
+def test_read_refuses_an_inaccessible_private_directory(tmp_path: Path) -> None:
+    """Refuse a read through a path the owner ledger cannot use as a directory."""
+    path = tmp_path / "private" / "entitlements.sqlite3"
+    path.parent.write_text("existing local file", encoding="utf-8")
+
+    with pytest.raises(EntitlementStoreError, match="entitlement directory"):
+        open_entitlement_store(path, read_only=True)
+
+    assert path.parent.read_text(encoding="utf-8") == "existing local file"
 
 
 def test_invalid_event_does_not_create_store(tmp_path: Path) -> None:

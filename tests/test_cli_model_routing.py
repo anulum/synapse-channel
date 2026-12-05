@@ -15,6 +15,8 @@ import importlib
 import inspect
 import json
 import pkgutil
+import subprocess
+import sys
 from dataclasses import dataclass, fields, is_dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -293,6 +295,50 @@ def test_only_explicit_escalation_records_one_owner_event(
         "extra review",
         "recheck",
     }
+
+
+def test_escalation_preserves_existing_staged_evidence(lab: Lab) -> None:
+    """Refuse an occupied journal slot without replacing its pending evidence."""
+    before = lab.store.read_bytes()
+    script = """
+import sys
+from pathlib import Path
+
+from synapse_channel.cli import main
+
+root = Path(sys.argv[1])
+
+def populate_test_archive(event: str, args: tuple[object, ...]) -> None:
+    # Populate the fixture when the CLI prepares its own private event directory.
+    if event == "os.chmod" and isinstance(args[0], str):
+        path = Path(args[0])
+        if path.parent == root:
+            (path / ".pending").write_bytes(b"existing private evidence")
+
+sys.addaudithook(populate_test_archive)
+raise SystemExit(main(sys.argv[2:]))
+"""
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            script,
+            str(lab.journal),
+            *lab.command("escalate", "--to", "anthropic/premium", "--reason", "extra review"),
+        ],
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=25,
+    )
+
+    assert result.returncode == 2
+    assert "the escalation record already exists" in result.stderr
+    assert not result.stdout
+    assert not list(lab.journal.glob("*/event.json"))
+    (pending,) = lab.journal.glob("*/.pending")
+    assert pending.read_bytes() == b"existing private evidence"
+    assert lab.store.read_bytes() == before
 
 
 @pytest.mark.parametrize(

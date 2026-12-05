@@ -415,6 +415,7 @@ jobs:
       WINDOWS_PYTEST_FILES: >-
           tests/test_advertise_persistent.py
           tests/test_advisory_lock.py
+          tests/test_allowance_clock_transport.py
           tests/test_aef_emission.py
           tests/test_aef_replay_store.py
           tests/test_agent_pane_state.py

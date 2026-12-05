@@ -67,6 +67,26 @@ def test_receipt_store_refuses_a_distinct_existing_sqlite_layout(tmp_path: Path)
     assert path.read_bytes() == before
 
 
+def test_corrupt_receipt_cannot_be_reused_as_delivery_evidence(tmp_path: Path) -> None:
+    """Refuse a receipt with a status outside the durable delivery vocabulary."""
+    path = tmp_path / "receipts" / "receipts.db"
+    source = tmp_path / "allowance" / "ledger.db"
+    with closing(open_alert_receipts(path, allowance_store=source)) as connection:
+        assert begin_alert_attempt(connection, "notice")
+    with closing(sqlite3.connect(path)) as archive, archive:
+        archive.execute("PRAGMA ignore_check_constraints=ON")
+        archive.execute("UPDATE allowance_alert_receipts SET status = 'unknown'")
+    initial = path.read_bytes()
+
+    with (
+        closing(open_alert_receipts(path, allowance_store=source)) as connection,
+        pytest.raises(AllowanceAlertError, match="invalid recorded allowance alert status"),
+    ):
+        previous_alert_receipt(connection, "notice")
+
+    assert path.read_bytes() == initial
+
+
 def test_receipt_store_refuses_damaged_sqlite(tmp_path: Path) -> None:
     """Report unusable state without replacing the evidence."""
     path = tmp_path / "damaged.db"

@@ -271,6 +271,43 @@ def test_corrupt_recorded_model_bindings_refuse_to_project_allowance(
         routing_allowances(ledger, frozenset({"primary"}), as_of=_NOW)
 
 
+def test_invalid_archived_reset_refuses_to_project_account(ledger: Path) -> None:
+    """Keep a damaged reset from authorising a new allowance window."""
+    assert import_allowance(ledger, "primary", _reading(1, 90), now=_NOW)["inserted"]
+    reset = import_allowance(ledger, "primary", _reading(2, 10), now=_NOW)
+    assert reset["resets"] == {"seven_day": "used_percent_dropped"}
+    with closing(sqlite3.connect(ledger)) as connection, connection:
+        connection.execute("UPDATE allowance_resets SET bucket = ''")
+    original = ledger.read_bytes()
+
+    with pytest.raises(EntitlementStoreError, match="cannot read allowance evidence") as failure:
+        allowance_report(ledger, as_of=_NOW)
+    assert str(failure.value.__cause__) == "invalid recorded allowance reset"
+    assert ledger.read_bytes() == original
+
+
+def test_reset_write_failure_rolls_back_the_reading_and_allows_retry(ledger: Path) -> None:
+    """Keep the reading and paired reset atomic when the archive rejects a write."""
+    assert import_allowance(ledger, "primary", _reading(1, 90), now=_NOW)["inserted"]
+    with closing(sqlite3.connect(ledger)) as connection, connection:
+        connection.execute(
+            "CREATE TRIGGER archive_read_only BEFORE INSERT ON allowance_resets "
+            "BEGIN SELECT RAISE(ABORT, 'archive is read only'); END"
+        )
+
+    with pytest.raises(EntitlementStoreError, match="cannot record allowance evidence") as failure:
+        import_allowance(ledger, "primary", _reading(2, 10), now=_NOW)
+    assert isinstance(failure.value.__cause__, sqlite3.IntegrityError)
+    assert len(_view(ledger)["history"]) == 1
+
+    with closing(sqlite3.connect(ledger)) as connection, connection:
+        connection.execute("DROP TRIGGER archive_read_only")
+    retried = import_allowance(ledger, "primary", _reading(2, 10), now=_NOW)
+    assert retried["inserted"] is True
+    assert retried["resets"] == {"seven_day": "used_percent_dropped"}
+    assert len(_view(ledger)["history"]) == 2
+
+
 def test_first_failed_import_does_not_create_partial_tables(ledger: Path) -> None:
     """Refuse an invalid capture encoding before opening a write transaction."""
     raw = _reading(1, 50).decode("utf-8").encode("utf-16")

@@ -12,12 +12,13 @@ from __future__ import annotations
 import asyncio
 import json
 import os
-import signal
+from abc import abstractmethod
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
 from contextlib import AbstractAsyncContextManager, asynccontextmanager, suppress
 from typing import Protocol
 
 from synapse_channel.core.allowance_clock import AllowanceClockRefused, AllowanceClockRequest
+from synapse_channel.core.owned_process import kill_owned_process
 from synapse_channel.operations.runner import RunPlan
 
 _LINE_LIMIT = 4096
@@ -27,11 +28,11 @@ ApplyClockRequest = Callable[[], Awaitable[None]]
 class ClockTransport(Protocol):
     """Hold the bound seat idle from the readiness reply through one submit."""
 
+    @abstractmethod
     def __call__(
         self, run: RunPlan, request: AllowanceClockRequest, /
     ) -> AbstractAsyncContextManager[ApplyClockRequest]:
         """Admit only the exact account and seat with an exclusive turn reservation."""
-        ...
 
 
 async def read_seat_adapter(process: asyncio.subprocess.Process) -> object:
@@ -60,12 +61,7 @@ async def _stop(process: asyncio.subprocess.Process) -> None:
     writer, stream = process.stdin, process.stdout
     assert writer is not None and stream is not None
     writer.close()
-    if process.returncode is None:
-        with suppress(ProcessLookupError):
-            if os.name == "posix":
-                os.killpg(process.pid, signal.SIGKILL)
-            else:
-                process.kill()
+    kill_owned_process(process)
     while await stream.read(_LINE_LIMIT):
         pass
     await process.wait()

@@ -8,15 +8,15 @@ Contact: www.anulum.li | protoscience@anulum.li
 SYNAPSE CHANNEL — files below 100 % real coverage
 -->
 
-# SYNAPSE CHANNEL main at 38c087ec: files below 100 % real coverage
+# SYNAPSE CHANNEL main at 6c93d8db: files below 100 % real coverage
 
-- **Source:** `38c087ecaa1bb20fa8e272fc6e64caf6fd68d7b2`.
-- **Measured by:** hosted CI, the combined Linux and Windows report of https://github.com/anulum/synapse-channel/actions/runs/47431986283.
-- **Report:** `coverage.json`, SHA-256 `f39a5fb746ccad5efd982e4721606ac4b6861409e449c819cfef558c670904c3`.
-- **Totals:** 99.741 % covered.
-  - Statements: 117010, of which 220 are missing.
-  - Branches: 32724, of which 168 are missing and 152 are partial.
-- **Files below 100 %:** 99.
+- **Source:** `6c93d8db6e4221dda13f9e9dda94f21ecc18f308`.
+- **Measured by:** hosted CI, the combined Linux and Windows report of https://github.com/anulum/synapse-channel/actions/runs/47489347736.
+- **Report:** `coverage.json`, SHA-256 `8994ca47b41971b24cb647ad6586fb523fdf11743553663862885b5efe9272e8`.
+- **Totals:** 99.738 % covered.
+  - Statements: 117010, of which 222 are missing.
+  - Branches: 32724, of which 170 are missing and 154 are partial.
+- **Files below 100 %:** 101.
 
 The ecosystem rule is a coverage gate that equals the real measured coverage, is never lowered and rises to 100 % through real tests.
 Each publication updates this list. The quality ratchet works from it, starting with the top rows.
@@ -70,8 +70,10 @@ Each publication updates this list. The quality ratchet works from it, starting 
 | 3 | 99.28 | `src/synapse_channel/git/semantic_diff.py` | 1 | 2 | 2 |
 | 3 | 98.68 | `src/synapse_channel/opencode_composer_probe.py` | 2 | 1 | 1 |
 | 3 | 94.92 | `src/synapse_channel/participants/routing_journal.py` | 1 | 2 | 2 |
+| 2 | 97.47 | `src/synapse_channel/a2a.py` | 1 | 1 | 1 |
 | 2 | 99.08 | `src/synapse_channel/agent_tmux.py` | 1 | 1 | 1 |
 | 2 | 97.50 | `src/synapse_channel/benchmark/scorecard.py` | 1 | 1 | 1 |
+| 2 | 99.27 | `src/synapse_channel/build_identity.py` | 1 | 1 | 1 |
 | 2 | 96.15 | `src/synapse_channel/cli_a2a_interop.py` | 1 | 1 | 1 |
 | 2 | 99.47 | `src/synapse_channel/cli_causality.py` | 1 | 1 | 1 |
 | 2 | 96.08 | `src/synapse_channel/cli_ops_allowance.py` | 1 | 1 | 1 |

@@ -40,7 +40,7 @@ from synapse_channel.operations.allowance_clock import (
     start_allowance_clock,
 )
 from synapse_channel.operations.allowance_clock_transport import ApplyClockRequest
-from synapse_channel.operations.catalogue import Catalogue
+from synapse_channel.operations.catalogue import Catalogue, LegacyInventory
 from synapse_channel.operations.row import ArgumentBinding, NativeBinding, OperationRow
 from synapse_channel.operations.runner import (
     OperationRunRefused,
@@ -93,6 +93,9 @@ if json.loads(sys.stdin.readline()) != {"action": "apply"}:
     sys.exit(9)
 with Path(sys.argv[2]).open("a") as effect:
     effect.write(json.dumps(request) + "\n")
+if state.get("confirmation_gate"):
+    while not Path(state["confirmation_gate"]).exists():
+        time.sleep(0.02)
 if not state["lose_confirmation"]:
     ident = "wrong-operation" if state.get("wrong_confirmation") else request["operation_id"]
     print(json.dumps({"status": "submitted", "operation_id": ident}), flush=True)
@@ -294,6 +297,23 @@ def lab(tmp_path: Path) -> Lab:
     return instance
 
 
+def test_legacy_catalogue_cannot_start_an_allowance_window(
+    lab: Lab, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Keep an inventory-only catalogue from conferring execute authority."""
+    lab.bind(enabled=True)
+    lab.observe(1, started=False)
+    lab.catalogue.write_text(json.dumps(LegacyInventory().to_json()), encoding="utf-8")
+
+    assert main(lab.cli()) == 2
+
+    output = capsys.readouterr()
+    assert "the clock start needs a qualified operation catalogue" in output.err
+    assert not output.out
+    assert not clock_run_journal(lab.store).exists()
+    assert lab.sent() == []
+
+
 def test_start_clock_once_until_an_explicit_active_window(
     lab: Lab, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -381,6 +401,41 @@ def test_unconfirmed_submission_is_visible_and_not_replayed(
     lab.set_transport()
     lab.observe(2, started=False)
     assert main(lab.cli()) == 3
+    assert len(lab.sent()) == 1
+
+
+def test_unwritable_outcome_preserves_the_start_without_resubmitting(
+    lab: Lab, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Report an unknown outcome if storage fails after the adapter submits."""
+    lab.bind(enabled=True)
+    lab.observe(1, started=False)
+    gate = tmp_path / "confirm"
+    lab.set_transport(confirmation_gate=str(gate))
+    request = allowance_clock_request(lab.store, _ACCOUNT, now=datetime.now(UTC))
+    journal = clock_run_journal(lab.store) / request.operation_id
+
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        running = pool.submit(main, lab.cli() + ["--timeout", "15"])
+        try:
+            deadline = time.monotonic() + 10
+            while not lab.effects.exists() and not running.done():
+                assert time.monotonic() < deadline
+                time.sleep(0.02)
+            assert lab.effects.exists() and (journal / "start.json").is_file()
+            outcome = journal / "outcome.json"
+            outcome.mkdir()
+        finally:
+            gate.touch()
+        assert running.result(timeout=15) == 3
+
+    result = json.loads(capsys.readouterr().out)
+    assert result["state"] == "unknown"
+    assert result["observation"] == "outcome_not_recorded"
+    assert outcome.is_dir() and not list(outcome.iterdir())
+    outcome.rmdir()
+    assert main(lab.cli()) == 3
+    assert json.loads(capsys.readouterr().out)["observation"] == "start_without_outcome"
     assert len(lab.sent()) == 1
 
 
