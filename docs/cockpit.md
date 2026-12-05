@@ -60,6 +60,40 @@ under "What this dashboard serves". A surface asked for without its store
 answers `404` with `<name> feed not configured; start the dashboard with <flag>`;
 the list and that answer come from one table, so they agree.
 
+## Private usage allowances
+
+An operator or admin can open **Usage allowances** beside the fleet roster.
+The panel reads the dashboard owner's local entitlement ledger. It shows
+effective remaining quota per account and bucket over **7 days** or **30 days**,
+marks verified resets, and orders the current bars by account lapse. Expand
+**Observation data** below a chart to read its observations in a table.
+All displayed times are UTC.
+
+Quota and sign-in evidence expire after ten minutes. An elapsed quota reset
+also makes the current value unknown. Unknown and stale values have no current
+meter; an observed zero remains `0%`. Suspended or lapsed accounts are unavailable.
+Historical points remain visible so an old observation is not mistaken for a
+current allowance. These are advisory reported limits, not a spending guarantee.
+
+The **Seat sign-ins** matrix shows only account bindings verified from local
+collector evidence. It identifies the host, seat, provider and observation age.
+A stale binding is marked stale; equal-time contradictory bindings are unknown.
+Collector labels, credential references and account fingerprints are omitted.
+
+The endpoint is `GET /allowances.json?days=7` or `?days=30` (default 30).
+It requires an operator or admin bearer with read capability and a loopback
+dashboard bind. Viewer and open-read access do not grant this private read.
+The panel is absent in observed-peer views. Credential changes discard its
+previous payload immediately. Missing ledgers return an empty account list;
+unreadable or oversized evidence returns a bounded unavailable response.
+
+By default the server reads
+`$XDG_STATE_HOME/synapse-channel/entitlements/ledger.sqlite3`
+(`~/.local/state/synapse-channel/entitlements/ledger.sqlite3` otherwise).
+Select another owner-local ledger with `synapse dashboard --allowances-store PATH`.
+The dashboard reads it without creating or modifying a ledger. Import collector
+observations through the normal allowance commands before opening the panel.
+
 ## Start the cockpit from a source checkout
 
 A development build of the client replaces the packaged one with

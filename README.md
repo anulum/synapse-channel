@@ -856,6 +856,10 @@ repeatable paths and the unsupported behaviour that remains outside each demo.
   internal diagnostics stay in server logs, and a later request can recover
   after the store is repaired. The live durable-feed channels use the same
   failure detail. See the [cockpit recovery guide](docs/cockpit.md).
+  The private [Usage allowances panel](docs/cockpit.md#private-usage-allowances)
+  gives operators account histories over 7 or 30 days, reported reset markers,
+  deadline-ordered quota bars and verified seat sign-ins from their local ledger.
+  Viewer roles cannot read this evidence; stale and unknown quotas stay explicit.
   Add
   `--observed-peer HUB=URI` to include advisory peer-hub rows in the browser and
   `/snapshot.json`; those rows are labelled `observed@HUB` and never grant local
@@ -1979,11 +1983,11 @@ an installed protected runtime or revocation fencing.
 |---|---:|
 | Package version | 0.99.72 |
 | Public API exports | 70 |
-| Package modules | 1242 |
-| Classes | 1816 |
+| Package modules | 1244 |
+| Classes | 1818 |
 | Wire message types | 139 |
 | CLI subcommands | 374 |
-| Test functions | 17121 |
+| Test functions | 17146 |
 | Benchmark harnesses | 17 |
 | Documentation pages | 107 |
 | GitHub Actions workflows | 29 |

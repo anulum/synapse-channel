@@ -933,6 +933,17 @@ directory or with unrecognised suffixes are refused). A generated bearer is
 written owner-only under `$XDG_STATE_HOME/synapse/dashboard/` and only its path
 is printed.
 
+`--allowances-store <ledger.sqlite3>` selects the owner-local entitlement ledger
+for `GET /allowances.json?days=7` or `?days=30` (default 30). Without the flag,
+the normal `$XDG_STATE_HOME/synapse-channel/entitlements/ledger.sqlite3` is read.
+Only an operator or admin bearer with read capability on a loopback bind can
+read this route. Viewer and open-read access are refused. The read creates no
+ledger; missing evidence is empty, while unavailable or oversized evidence
+returns HTTP 503. The cockpit's **Usage allowances** panel charts effective
+history, reset markers, current headroom by account lapse and verified seat
+sign-ins. Stale or unknown quotas have no numeric current value. See
+[private usage allowances](cockpit.md#private-usage-allowances).
+
 The start names each optional surface it does not serve, one line per missing
 flag (`not served without --feeds-db: reliability, events, …`).
 `/capabilities.json`, read-gated like every feed, says the same to a client:

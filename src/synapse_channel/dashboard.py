@@ -313,6 +313,10 @@ class _DashboardHandler(BaseHTTPRequestHandler):
     state_feed_cache: ClassVar[DashboardFeedCache]
     snapshot_gate: ClassVar[DashboardSnapshotGate[DashboardSnapshot]]
     host_sessions_access_file: ClassVar[Path | None] = None
+    allowances_reader: ClassVar[
+        Callable[[str, str, str | None, DashboardAccessPolicy, str], AccessHttpDecision | None]
+        | None
+    ] = None
     fleet_observed_file: ClassVar[Path | None] = None
     fleet_observed_access_file: ClassVar[Path | None] = None
     scope_groups: ClassVar[ScopeGroups | None] = None
@@ -397,6 +401,18 @@ class _DashboardHandler(BaseHTTPRequestHandler):
         descriptor answers any bearer, and setup needs ``setup_plan``; none of them
         is a plain read.
         """
+        allowance_reader = type(self).allowances_reader
+        if allowance_reader is not None:
+            bind_host = cast("tuple[str, int]", self.server.server_address)[0]
+            allowance = allowance_reader(
+                path,
+                urlsplit(self.path).query,
+                authorization,
+                self.access_policy,
+                bind_host,
+            )
+            if allowance is not None:
+                return allowance
         if path in FLEET_MIRROR_PATHS:
             return fleet_mirror_response(
                 path,

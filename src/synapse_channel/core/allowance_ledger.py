@@ -23,6 +23,7 @@ from typing import Any
 from synapse_channel.core.allowance_account import AllowanceAccount, parse_allowance_account
 from synapse_channel.core.allowance_history import (
     AllowanceHeadroom,
+    AllowanceProjection,
     AllowanceReading,
     detect_allowance_resets,
     fold_allowance_history,
@@ -264,16 +265,24 @@ def _matching_readings(
 def _verified(settings: AllowanceAccount, reading: AllowanceReading) -> bool:
     """Whether a reading proves its seat was signed in to this account."""
     fingerprint = reading.snapshot.account_fingerprint
-    return fingerprint is not None and fingerprint in settings.fingerprints
+    return (
+        fingerprint is not None
+        and fingerprint in settings.fingerprints
+        and settings.owns(reading.snapshot)
+    )
 
 
 def _sign_ins(
-    settings: AllowanceAccount, readings: Sequence[AllowanceReading]
+    settings: AllowanceAccount, readings: Sequence[AllowanceReading], *, as_of: datetime
 ) -> list[dict[str, str]]:
     """Return the latest verified sign-in per host and seat, without the fingerprint."""
     latest: dict[tuple[str, str], datetime] = {}
     for reading in readings:
-        if _verified(settings, reading):
+        if (
+            _verified(settings, reading)
+            and reading.snapshot.observed_at <= as_of
+            and reading.recorded_at <= as_of
+        ):
             place = (reading.snapshot.host, reading.snapshot.seat)
             latest[place] = max(
                 latest.get(place, reading.snapshot.observed_at), reading.snapshot.observed_at
@@ -311,7 +320,7 @@ def _read_report(connection: sqlite3.Connection, as_of: datetime) -> dict[str, A
             ],
         }
         if settings.fingerprints:
-            result[account_id]["sign_ins"] = _sign_ins(settings, readings)
+            result[account_id]["sign_ins"] = _sign_ins(settings, readings, as_of=as_of)
     return {"schema": "synapse.allowance-ledger.v1", "as_of": as_of.isoformat(), "accounts": result}
 
 
@@ -461,3 +470,92 @@ def _account_usable(account: Mapping[str, object], as_of: datetime) -> bool:
     return account["status"] == "active" and (
         "expires_at" not in account or as_of < parse_time(account["expires_at"], "expires_at")
     )
+
+
+@dataclass(frozen=True)
+class AllowanceAccountObservation:
+    """Account observations without collector labels or fingerprint material.
+
+    Attributes
+    ----------
+    vendor : str
+        Bound allowance provider.
+    status : str
+        Owner-recorded account state.
+    expires_at : datetime.datetime or None
+        Recorded account lapse deadline.
+    usable : bool
+        Whether the account is active at the evaluation time.
+    projection : AllowanceProjection
+        Effective headroom and requested timeline from the production fold.
+    sign_ins : tuple of dict
+        Verified host, seat and observation time, without fingerprints.
+    """
+
+    vendor: str
+    status: str
+    expires_at: datetime | None
+    usable: bool
+    projection: AllowanceProjection
+    sign_ins: tuple[dict[str, str], ...]
+
+
+def allowance_account_observations(
+    path: Path, *, as_of: datetime, history_since: datetime
+) -> dict[str, AllowanceAccountObservation]:
+    """Read account state and effective quota history under one ledger snapshot.
+
+    Parameters
+    ----------
+    path : pathlib.Path
+        Owner-only entitlement ledger.
+    as_of : datetime.datetime
+        Offset-aware evaluation time; later recorded or observed evidence is
+        excluded from both the quota projection and sign-in presence.
+    history_since : datetime.datetime
+        Offset-aware lower bound for retained effective timeline points.
+
+    Returns
+    -------
+    dict of str to AllowanceAccountObservation
+        Bound account IDs and their typed observations. A missing ledger has
+        no observations and is never created by this read.
+
+    Raises
+    ------
+    EntitlementStoreError
+        When the ledger, bindings or recorded observations cannot be read.
+    ValueError
+        When either time boundary lacks a UTC offset.
+    """
+    if as_of.utcoffset() is None or history_since.utcoffset() is None:
+        raise ValueError("allowance observation times must include a UTC offset")
+    if not path.exists() and not path.is_symlink():
+        return {}
+    try:
+        with closing(open_entitlement_store(path, read_only=True)) as connection, connection:
+            connection.execute("BEGIN")
+            result = {}
+            for account_id, account in _bound_accounts(connection).items():
+                settings = parse_allowance_account(account["allowance"])
+                readings = tuple(
+                    reading
+                    for reading in _matching_readings(_readings(connection, account_id), settings)
+                    if reading.snapshot.observed_at <= as_of and reading.recorded_at <= as_of
+                )
+                expiry = account.get("expires_at")
+                result[account_id] = AllowanceAccountObservation(
+                    settings.vendor,
+                    str(account["status"]),
+                    None if expiry is None else parse_time(expiry, "expires_at"),
+                    _account_usable(account, as_of),
+                    fold_allowance_history(
+                        readings, as_of=as_of, account=settings, history_since=history_since
+                    ),
+                    tuple(_sign_ins(settings, readings, as_of=as_of)),
+                )
+            return result
+    except (AllowanceSnapshotError, EntitlementError, sqlite3.DatabaseError, ValueError) as exc:
+        if isinstance(exc, EntitlementStoreError):
+            raise
+        raise EntitlementStoreError("cannot read allowance observations") from exc

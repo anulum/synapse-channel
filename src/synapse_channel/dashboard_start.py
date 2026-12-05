@@ -29,6 +29,7 @@ from typing import TYPE_CHECKING
 
 from synapse_channel.dashboard_access import DashboardAccessPolicy, compatibility_access_policy
 from synapse_channel.dashboard_access_store import load_dashboard_access_policy
+from synapse_channel.dashboard_allowances import allowance_reader
 from synapse_channel.dashboard_bind import _resolve_dashboard_token, validate_dashboard_bind
 from synapse_channel.dashboard_fleet_mirror import load_mirror_grants
 from synapse_channel.dashboard_handler_binding import DashboardFeedCache
@@ -263,6 +264,7 @@ def start_dashboard_server(
     dashboard_token: str | None = None,
     dashboard_access_file: str | Path | None = None,
     host_sessions_access_file: str | Path | None = None,
+    allowances_store: str | Path | None = None,
     fleet_observed_file: str | Path | None = None,
     fleet_observed_access_file: str | Path | None = None,
     scope_groups_file: str | Path | None = None,
@@ -315,6 +317,10 @@ def start_dashboard_server(
         ``dashboard_token`` and the legacy global ``operator_name``.
     host_sessions_access_file : str, pathlib.Path, or None, optional
         Owner-only explicit host observation grants, reloaded per request.
+    allowances_store : str, pathlib.Path, or None, optional
+        Owner-local entitlement ledger for operator-only allowance reads on
+        loopback. None uses the normal owner-local default. The ledger is
+        opened read-only after request authorisation.
     fleet_observed_file, fleet_observed_access_file : str, pathlib.Path, or None, optional
         Optional versioned Fleet export and explicit observer policy; both are
         required together. No Fleet package or journal reader is imported.
@@ -417,6 +423,7 @@ def start_dashboard_server(
         tmux_socket=host_session_tmux_socket,
         context_root=host_session_context_root,
     )
+    handler.allowances_reader = staticmethod(allowance_reader(_optional_path(allowances_store)))
     handler.setup_serving = access.setup
     handler.setup_inspection = hub_inspection(uri, token)
     return _serve(handler, host, port, access)

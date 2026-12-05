@@ -1,0 +1,48 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later
+ * Commercial license available
+ * © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+ * © Code 2020–2026 Miroslav Šotek. All rights reserved.
+ * ORCID: 0009-0009-3560-0851
+ * Contact: www.anulum.li | protoscience@anulum.li
+ * SYNAPSE CHANNEL — owner-local allowance panel */
+.allowances { padding: 16px; overflow: auto; min-width: 0; color: var(--ink); overflow-wrap: anywhere; }
+.allowances header, .allowances__windows, .allowances__bar-label, .allowances__meta, .allowances__range { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.allowances header, .allowances__bar-label, .allowances__range { justify-content: space-between; }
+.allowances h2, .allowances h3, .allowances h4 { font-family: var(--font-display); line-height: 1.4; }
+.allowances h2 { font-size: 18px; margin: 0; }
+.allowances h3 { font-size: 16px; margin: 16px 0 8px; }
+.allowances h4 { font-size: 14px; margin: 12px 0 4px; }
+.allowances p, .allowances li, .allowances td, .allowances th { font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.allowances button, .allowances summary { min-height: 44px; cursor: pointer; }
+.allowances button { color: var(--ink); background: var(--panel); border: 1px solid var(--line); padding: 6px 12px; font: inherit; }
+.allowances button[aria-pressed="true"] { border-color: currentColor; font-weight: 700; }
+.allowances button:focus-visible, .allowances summary:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.allowances__notice { border-left: 3px solid currentColor; padding-left: 10px; }
+.allowances__bars { list-style: none; padding: 0; margin: 0; display: grid; gap: 14px; }
+.allowances__bars li, .allowances__account { border: 1px solid var(--line); padding: 12px; min-width: 0; }
+.allowances__bar-label span { font-weight: 700; white-space: nowrap; }
+.allowances meter { width: 100%; height: 16px; accent-color: var(--ink); display: block; margin: 8px 0; }
+.allowances__meta, .allowances__range { font-size: 12px; line-height: 1.5; gap: 4px 14px; margin-top: 6px; }
+.allowances__accounts { display: grid; gap: 14px; margin: 18px 0; }
+.allowances__account > h3 { margin-top: 0; }
+.allowances__chart svg { display: block; width: 100%; min-height: 140px; max-height: 220px; overflow: visible; }
+.allowances__grid line { stroke: var(--line); stroke-width: 1; }
+.allowances__grid text { fill: currentColor; font: 11px var(--font-display); }
+.allowances__line { fill: none; stroke: currentColor; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.allowances__reset { stroke: currentColor; stroke-width: 1; stroke-dasharray: 4 4; vector-effect: non-scaling-stroke; }
+.allowances__scroll { overflow-x: auto; max-width: 100%; }
+.allowances__scroll:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.allowances .allowances__matrix { min-width: 760px; }
+.allowances table { border-collapse: collapse; width: 100%; min-width: 440px; text-align: left; }
+.allowances th, .allowances td { border-bottom: 1px solid var(--line); padding: 8px; vertical-align: top; }
+.allowances caption { text-align: left; font-weight: 600; margin: 8px 0; }
+.allowances details { margin-top: 8px; }
+.allowances summary { display: flex; align-items: center; font-size: 14px; }
+
+@media (min-width: 641px) {
+  .deck.deck--allowances { grid-template-columns: minmax(0, 1fr); }
+  .deck--allowances > .deck__stack:not(.deck__stack--roster),
+  .deck--allowances .seg--reliability { display: none; }
+  .deck--allowances > .deck__stack--roster { grid-template-rows: minmax(0, 1fr); }
+  .deck--allowances .allowances__accounts { grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
+}

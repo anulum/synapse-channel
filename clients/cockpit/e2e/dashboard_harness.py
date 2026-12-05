@@ -18,6 +18,7 @@ import os
 import signal
 import sys
 import time
+from datetime import UTC, datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import ModuleType
@@ -378,6 +379,7 @@ def _dashboard(
         attention_store=scratch / "attention" / "queue.db",
         scope_groups_file=_scope_groups(scratch),
         operator=True,
+        allowances_store=scratch / "allowances" / "ledger.sqlite3",
         observed_peers=observed,
         observed_timeout=2.0,
         fleet_observed_file=None if mirror is None else mirror[0],
@@ -406,6 +408,9 @@ async def _serve() -> None:
     scratch = TemporaryDirectory(prefix="synapse-cockpit-e2e-")
     scratch_path = Path(scratch.name)
     access_file = _access_policy(scratch_path, tokens)
+    _tests_module("_allowance_fixtures").seed_dashboard_allowances(
+        scratch_path / "allowances" / "ledger.sqlite3", now=datetime.now(UTC)
+    )
     if os.environ.get("SYNAPSE_COCKPIT_E2E_OPERATIONS") == "1":
         await _journal_operations(scratch_path / "hub.db")
     journal = EventStore(scratch_path / "hub.db")

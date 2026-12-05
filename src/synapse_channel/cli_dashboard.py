@@ -69,6 +69,7 @@ def _start(args: argparse.Namespace, cockpit_dist: Path | None) -> DashboardServ
         dashboard_token=args.dashboard_token,
         dashboard_access_file=args.dashboard_access_file,
         host_sessions_access_file=getattr(args, "host_sessions_access_file", None),
+        allowances_store=getattr(args, "allowances_store", None),
         fleet_observed_file=getattr(args, "fleet_observed_file", None),
         fleet_observed_access_file=getattr(args, "fleet_observed_access_file", None),
         scope_groups_file=getattr(args, "scope_groups_file", None),
@@ -236,7 +237,13 @@ def _add_hub_arguments(dashboard: argparse.ArgumentParser) -> None:
 
 
 def _add_local_file_arguments(dashboard: argparse.ArgumentParser) -> None:
-    """Add the owner-only Fleet mirror and host session files."""
+    """Add owner-local Fleet, host observation and allowance files."""
+    dashboard.add_argument(
+        "--allowances-store",
+        type=Path,
+        default=None,
+        help="Owner-local entitlement ledger for operator-only /allowances.json on loopback.",
+    )
     dashboard.add_argument(
         "--fleet-observed-file", type=Path, help="Opt-in versioned Fleet mirror export (read-only)."
     )

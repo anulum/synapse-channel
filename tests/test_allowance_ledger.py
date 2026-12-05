@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
@@ -20,6 +21,8 @@ from typing import Any
 
 import pytest
 
+from _allowance_fixtures import create_allowance_account, record_allowance
+from synapse_channel.core.allowance_fingerprint import account_fingerprint
 from synapse_channel.core.allowance_ledger import (
     allowance_report,
     import_allowance,
@@ -39,6 +42,60 @@ _SOURCE = {
     "openai": "codex app-server account/rateLimits/read",
     "google": "agy usage --json",
 }
+
+
+def test_sign_in_presence_respects_the_report_evaluation_time(tmp_path: Path) -> None:
+    """A later observation/import is not sign-in evidence in an earlier ledger view."""
+    now = datetime.now(UTC)
+    store = tmp_path / "private" / "ledger.sqlite3"
+    fingerprint = account_fingerprint(os.urandom(32), "anthropic", ("disposable-account",))
+    create_allowance_account(store, "account-a", now - timedelta(days=1), fingerprint=fingerprint)
+    record_allowance(store, "account-a", now - timedelta(seconds=30), now, fingerprint=fingerprint)
+    record_allowance(
+        store,
+        "account-a",
+        now - timedelta(minutes=2),
+        now,
+        fingerprint=fingerprint,
+        seat="ALLOWANCE-TEST/recorded-late",
+    )
+    earlier = allowance_report(store, as_of=now - timedelta(minutes=1))
+    assert earlier["accounts"]["account-a"]["sign_ins"] == []
+    current = allowance_report(store, as_of=now)
+    assert len(current["accounts"]["account-a"]["sign_ins"]) == 2
+    assert current["accounts"]["account-a"]["sign_ins"][0]["seat"] == "ALLOWANCE-TEST/one"
+
+
+def test_rebinding_a_vendor_cannot_relabel_an_older_verified_sign_in(tmp_path: Path) -> None:
+    """A fingerprint match alone cannot turn another vendor's old row into presence."""
+    now = datetime.now(UTC)
+    store = tmp_path / "private" / "ledger.sqlite3"
+    fingerprint = account_fingerprint(os.urandom(32), "anthropic", ("disposable-account",))
+    create_allowance_account(store, "account-a", now - timedelta(days=1), fingerprint=fingerprint)
+    record_allowance(store, "account-a", now - timedelta(seconds=30), now, fingerprint=fingerprint)
+    assert append_event(
+        store,
+        {
+            "event_id": "corrected-account-a",
+            "kind": "account",
+            "recorded_at": now.isoformat(),
+            "source": "operator",
+            "confidence": "operator",
+            "supersedes": "created-account-a",
+            "account_id": "account-a",
+            "label": "PRIVATE-OWNER-account-a",
+            "status": "active",
+            "allowance": {
+                "vendor": "openai",
+                "label": "PRIVATE-COLLECTOR-account-a",
+                "fingerprints": [fingerprint],
+                "require_fingerprint": True,
+            },
+        },
+    )
+    report = allowance_report(store, as_of=now)
+    assert report["accounts"]["account-a"]["vendor"] == "openai"
+    assert report["accounts"]["account-a"]["sign_ins"] == []
 
 
 def _account(account: str = "primary", **metadata: object) -> dict[str, object]:

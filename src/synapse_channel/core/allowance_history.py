@@ -115,6 +115,34 @@ def detect_allowance_resets(
 
 
 @dataclass(frozen=True)
+class AllowanceHistoryPoint:
+    """One effective bucket observation after applying the journal's reset rules.
+
+    Attributes
+    ----------
+    reading_id : str
+        Immutable source observation identifier.
+    bucket : str
+        Account-local quota bucket.
+    observed_at : datetime.datetime
+        Source observation time.
+    remaining_percent : decimal.Decimal
+        Conservative headroom after this observation.
+    resets_at : datetime.datetime or None
+        Reported next reset, when known.
+    reset_reason : str or None
+        Verified journalled reset applied to this observation.
+    """
+
+    reading_id: str
+    bucket: str
+    observed_at: datetime
+    remaining_percent: Decimal
+    resets_at: datetime | None
+    reset_reason: str | None
+
+
+@dataclass(frozen=True)
 class AllowanceProjection:
     """Advisory limits and journalled resets supported by the observed evidence."""
 
@@ -122,16 +150,55 @@ class AllowanceProjection:
     resets_by_reading: dict[str, dict[str, str]]
     prior_reset_times: dict[str, dict[str, datetime | None]]
     early_reset_windows: dict[str, dict[str, ReportedAllowanceWindow]]
+    history: tuple[AllowanceHistoryPoint, ...] = ()
+
+
+def _validate_history_boundary(as_of: datetime, history_since: datetime | None) -> None:
+    """Require offset-aware boundaries whenever effective timeline points are requested."""
+    if history_since is not None and (
+        history_since.utcoffset() is None or as_of.utcoffset() is None
+    ):
+        raise ValueError("allowance history times must include a UTC offset")
 
 
 def fold_allowance_history(
-    readings: Sequence[AllowanceReading], *, as_of: datetime, account: AllowanceAccount
+    readings: Sequence[AllowanceReading],
+    *,
+    as_of: datetime,
+    account: AllowanceAccount,
+    history_since: datetime | None = None,
 ) -> AllowanceProjection:
-    """Fold recorded reads, applying only resets that still have a valid basis."""
+    """Fold evidence and optionally retain effective observations for a timeline.
+
+    Parameters
+    ----------
+    readings : Sequence[AllowanceReading]
+        Immutable journal observations in insertion order.
+    as_of : datetime.datetime
+        Offset-aware evaluation time.
+    account : AllowanceAccount
+        Current account binding and reset schedule.
+    history_since : datetime.datetime or None, optional
+        Offset-aware lower bound for retained effective points. None retains
+        no points, preserving the ordinary routing projection's memory cost.
+        Earlier observations still participate in the conservative fold.
+
+    Returns
+    -------
+    AllowanceProjection
+        Current buckets, verified resets and any requested timeline points.
+
+    Raises
+    ------
+    ValueError
+        When a requested timeline has an offset-naive time boundary.
+    """
+    _validate_history_boundary(as_of, history_since)
     result: dict[str, AllowanceHeadroom] = {}
     accepted: dict[str, dict[str, str]] = {}
     prior_reset_times: dict[str, dict[str, datetime | None]] = {}
     early_windows: dict[str, dict[str, ReportedAllowanceWindow]] = {}
+    history: list[AllowanceHistoryPoint] = []
     for reading in readings:
         snapshot = reading.snapshot
         at = snapshot.observed_at
@@ -163,4 +230,15 @@ def fold_allowance_history(
             result[bucket] = AllowanceHeadroom(
                 snapshot.seat, at, window, cap, reading.bucket_models.get(bucket, ())
             )
-    return AllowanceProjection(result, accepted, prior_reset_times, early_windows)
+            if history_since is not None and at >= history_since:
+                history.append(
+                    AllowanceHistoryPoint(
+                        reading.reading_id,
+                        bucket,
+                        at,
+                        cap,
+                        window.resets_at,
+                        accepted.get(reading.reading_id, {}).get(bucket),
+                    )
+                )
+    return AllowanceProjection(result, accepted, prior_reset_times, early_windows, tuple(history))

@@ -10,6 +10,7 @@ import type { JSX } from "react";
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 
 import { ActivitySpine } from "./components/ActivitySpine";
+import { Allowances } from "./components/Allowances";
 import { AuthVeil } from "./components/AuthVeil";
 import { ClaimsBoard } from "./components/ClaimsBoard";
 import { DetailDrawer } from "./components/DetailDrawer";
@@ -104,7 +105,10 @@ export function App(): JSX.Element {
   const preferences = useCockpitPreferences();
   const [brush, setBrush] = useState<TimeWindow | null>(null);
   const [mobileSegment, setMobileSegment] = useState<MobileSegment>("signals");
-  const [hostSessionsOpen, setHostSessionsOpen] = useState(false);
+  const [rosterPanel, setRosterPanel] = useState<"roster" | "host" | "allowances">("roster");
+  const ownerAllowances = !observed && access.phase === "ready" && access.descriptor.capabilities.read &&
+    (access.descriptor.role === "operator" || access.descriptor.role === "admin");
+  const visibleRosterPanel = rosterPanel === "allowances" && !ownerAllowances ? "roster" : rosterPanel;
   const replay = useCockpitReplay({
     blocked: shellBlocked || observed,
     replay: workspace.replay,
@@ -283,17 +287,21 @@ export function App(): JSX.Element {
         <div
           id="cockpit-main"
           tabIndex={-1}
-          className={`deck deck--seg-${mobileSegment}`}
+          className={`deck deck--seg-${mobileSegment}${visibleRosterPanel === "allowances" ? " deck--allowances" : ""}`}
           role="main"
         >
           <div className="deck__stack deck__stack--roster">
             <div className="seg seg--roster">
               <div className="roster-workspace">
                 <nav className="roster-workspace__switch" aria-label={t("host.switch")}>
-                  <button type="button" aria-pressed={!hostSessionsOpen} onClick={() => setHostSessionsOpen(false)}>{t("host.roster")}</button>
-                  <button type="button" aria-pressed={hostSessionsOpen} onClick={() => setHostSessionsOpen(true)}>{t("host.title")}</button>
+                  <button type="button" aria-pressed={visibleRosterPanel === "roster"} onClick={() => setRosterPanel("roster")}>{t("host.roster")}</button>
+                  <button type="button" aria-pressed={visibleRosterPanel === "host"} onClick={() => setRosterPanel("host")}>{t("host.title")}</button>
+                  {ownerAllowances && <button type="button" aria-pressed={visibleRosterPanel === "allowances"}
+                    onClick={() => setRosterPanel("allowances")}>{t("allowances.title")}</button>}
                 </nav>
-                {hostSessionsOpen ? <PanelBoundary name={t("host.title")}>
+                {visibleRosterPanel === "allowances" ? <PanelBoundary name={t("allowances.title")}>
+                  <Allowances revision={auth.revision} />
+                </PanelBoundary> : visibleRosterPanel === "host" ? <PanelBoundary name={t("host.title")}>
                   {!observed ? (
                     <HostSessions revision={auth.revision} />
                   ) : (
