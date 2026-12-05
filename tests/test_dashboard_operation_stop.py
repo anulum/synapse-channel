@@ -34,6 +34,9 @@ from synapse_channel.dashboard_operator import DELIVERED, DENIED, RECORDED, Rela
 
 _TOKEN = "op-token"
 _BEARER = f"Bearer {_TOKEN}"
+# A live hub answers each relay in milliseconds; a loaded CI runner has taken over two
+# seconds for the second relay's connect and answer. The headroom only delays a failure.
+_LIVE_HUB_TIMEOUT = 10.0
 _FIELDS = {
     "scope": "installation",
     "reason": "hold the line",
@@ -55,22 +58,27 @@ def _post(
         headers["Authorization"] = authorization
     request = Request(url, data=raw, headers=headers, method="POST")
     try:
-        with urlopen(request, timeout=5) as response:
+        with urlopen(request, timeout=3 * _LIVE_HUB_TIMEOUT) as response:
             return response.status, response.read().decode("utf-8")
     except HTTPError as exc:
         return exc.code, exc.read().decode("utf-8")
 
 
-def _server(*, uri: str = "ws://hub.invalid", operator_name: str | None = None) -> DashboardServer:
-    """Start an armed dashboard against ``uri``."""
+def _server(
+    *,
+    uri: str = "ws://hub.invalid",
+    operator_name: str | None = None,
+    relay_timeout: float = 2.0,
+) -> DashboardServer:
+    """Start an armed dashboard against ``uri`` whose relay waits ``relay_timeout`` seconds."""
     return start_dashboard_server(
         host="127.0.0.1",
         port=0,
         uri=uri,
         name="DASH",
         token=None,
-        ready_timeout=2.0,
-        response_timeout=2.0,
+        ready_timeout=relay_timeout,
+        response_timeout=relay_timeout,
         refresh_seconds=5,
         allow_non_loopback=False,
         operator=True,
@@ -190,7 +198,7 @@ async def test_a_dashboard_stop_is_journaled_as_a_socket_stop(tmp_path: Path) ->
     store = EventStore(tmp_path / "hub.db")
     try:
         async with running_hub(SynapseHub(journal=store)) as (_hub, uri):
-            server = _server(uri=uri, operator_name="H/operator")
+            server = _server(uri=uri, operator_name="H/operator", relay_timeout=_LIVE_HUB_TIMEOUT)
             try:
                 url = server.url("/operation/stop")
                 first_status, first_body = await _posted(url, _FIELDS)
@@ -247,7 +255,7 @@ async def test_an_enforcing_hub_refuses_a_dashboard_stop_without_the_grant(
             _hub,
             uri,
         ):
-            server = _server(uri=uri, operator_name="H/operator")
+            server = _server(uri=uri, operator_name="H/operator", relay_timeout=_LIVE_HUB_TIMEOUT)
             try:
                 status, body = await _posted(server.url("/operation/stop"), _FIELDS)
             finally:
