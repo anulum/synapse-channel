@@ -10,7 +10,6 @@
 from __future__ import annotations
 
 import re
-from collections import Counter
 from collections.abc import Iterator
 from contextlib import closing, contextmanager
 from dataclasses import dataclass
@@ -24,6 +23,7 @@ from synapse_channel.core.journal import EventKind
 from synapse_channel.core.persistence import EventStore
 from synapse_channel.core.secure_path import assert_owner_only_file_path, create_owner_only_file
 from synapse_channel.operations.seat_model_policy import ApplyChoice, Refusal, SeatModel
+from synapse_channel.operations.seat_model_refusals import record_suppression, suppression_count
 from synapse_channel.operations.seat_model_transport import Readback
 
 _INTENT = EventKind.SEAT_MODEL_APPLY_INTENT
@@ -83,7 +83,6 @@ class SeatModelJournal:
 
     def __init__(self, directory: Path) -> None:
         self.directory = directory
-        self._suppressed: Counter[tuple[str, Refusal]] = Counter()
 
     @contextmanager
     def seat_lock(self, seat_ref: str) -> Iterator[bool]:
@@ -201,33 +200,38 @@ class SeatModelJournal:
         reason = result.reason
         if reason is None:
             raise ValueError("a refusal needs a reason")
-        key = (seat_ref, reason)
         stamp = now.timestamp()
         with self._store() as store:
             latest = max(
                 (
-                    event.ts
+                    event
                     for event in store.iter_events(kinds=(_REFUSED,))
                     if event.payload.get("seat_ref") == seat_ref
                     and event.payload.get("reason") == reason
                 ),
+                key=lambda event: (event.ts, event.seq),
                 default=None,
             )
-            if latest is not None and stamp - latest < _REFUSAL_SECONDS:
-                self._suppressed[key] += 1
-            else:
-                store.append(
-                    _REFUSED,
-                    {
-                        "seat_ref": seat_ref,
-                        "reason": reason,
-                        "recommendation_digest": result.digest,
-                        "suppressed_prior": self._suppressed.pop(key, 0),
-                        "at": now.isoformat(),
-                    },
-                    ts=stamp,
-                    durable=True,
-                )
+            if latest is not None and stamp - latest.ts < _REFUSAL_SECONDS:
+                record_suppression(store.storage, seat_ref, reason, latest.seq)
+                return result
+            prior = (
+                0
+                if latest is None
+                else suppression_count(store.storage, seat_ref, reason, latest.seq)
+            )
+            store.append(
+                _REFUSED,
+                {
+                    "seat_ref": seat_ref,
+                    "reason": reason,
+                    "recommendation_digest": result.digest,
+                    "suppressed_prior": prior,
+                    "at": now.isoformat(),
+                },
+                ts=stamp,
+                durable=True,
+            )
         return result
 
     def intent(

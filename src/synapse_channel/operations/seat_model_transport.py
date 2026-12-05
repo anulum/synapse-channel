@@ -52,7 +52,10 @@ class SeatModelTransport(Protocol):
         """Offer one apply while holding the seat's exclusive turn reservation."""
 
 
-async def _apply(process: asyncio.subprocess.Process, target: SeatModel) -> Readback:
+async def _apply(
+    process: asyncio.subprocess.Process, target: SeatModel, account_id: str
+) -> Readback:
+    """Apply one model choice and compare the adapter-observed model and account."""
     writer = process.stdin
     if writer is None:
         raise ValueError("the seat adapter input is unavailable")
@@ -72,11 +75,12 @@ async def _apply(process: asyncio.subprocess.Process, target: SeatModel) -> Read
         return "unverified"
     if (
         not isinstance(observed, dict)
-        or observed.keys() != {"provider", "model", "effort"}
+        or observed.keys() != {"provider", "model", "effort", "account_id"}
         or not all(isinstance(value, str) for value in observed.values())
     ):
         raise ValueError("the seat adapter returned an invalid read-back")
-    return "verified" if observed == target.to_payload() else "mismatch"
+    expected = {**target.to_payload(), "account_id": account_id}
+    return "verified" if observed == expected else "mismatch"
 
 
 @dataclass(frozen=True)
@@ -102,6 +106,6 @@ class QualifiedSeatModelAdapter:
         async with reserve_seat_adapter(self.argv(binding, state, target), expected) as process:
 
             async def apply() -> Readback:
-                return await _apply(process, target)
+                return await _apply(process, target, binding.account_id)
 
             yield apply

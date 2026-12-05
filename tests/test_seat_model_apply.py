@@ -13,6 +13,7 @@ import argparse
 import asyncio
 import json
 import os
+import sqlite3
 import subprocess
 import sys
 from collections.abc import AsyncIterator, Callable, Mapping
@@ -478,6 +479,9 @@ async def test_transport_precedence(lab: Lab, state: str) -> None:
         "lost",
         "nonzero",
         "readback",
+        "account-mismatch",
+        "account-missing",
+        "account-invalid",
     ],
 )
 async def test_qualified_adapter_uses_a_real_process_and_durable_intent(
@@ -499,8 +503,11 @@ async def test_qualified_adapter_uses_a_real_process_and_durable_intent(
         'if mode == "lost":\n    raise SystemExit(3)\n'
         'if mode == "broken-reply":\n    print("invalid acknowledgement")\n'
         "else:\n"
-        '    observed = request["to"]\n'
+        '    observed = {**request["to"], "account_id": ready["account_id"]}\n'
         '    if mode == "mismatch":\n        observed["model"] = "different"\n'
+        '    if mode == "account-mismatch":\n        observed["account_id"] = "other-account"\n'
+        '    if mode == "account-missing":\n        del observed["account_id"]\n'
+        '    if mode == "account-invalid":\n        observed["account_id"] = 123\n'
         '    if mode == "unverified":\n        observed = None\n'
         '    if mode == "readback":\n        observed = {"model": "routine"}\n'
         '    print(json.dumps({"status": "applied", "observed": observed}))\n'
@@ -538,12 +545,23 @@ async def test_qualified_adapter_uses_a_real_process_and_durable_intent(
     assert events[0].payload["from"] == prior.to_payload()
     assert await apply_to_seat(_REQUEST, context) == outcome
     assert lab.events() == events
-    if mode in ("broken-reply", "lost", "nonzero", "readback"):
+    if mode in (
+        "broken-reply",
+        "lost",
+        "nonzero",
+        "readback",
+        "account-missing",
+        "account-invalid",
+    ):
         assert outcome.state == "unknown" and events[-1].kind == EventKind.SEAT_MODEL_APPLY_UNKNOWN
     else:
-        assert outcome.state == "applied" and outcome.verification == mode
+        verification = "mismatch" if mode == "account-mismatch" else mode
+        assert outcome.state == "applied" and outcome.verification == verification
         assert events[-1].kind == EventKind.SEAT_MODEL_APPLIED
-    assert ("read-back differs" in caplog.text) == (mode == "mismatch")
+        assert events[-1].payload["verification"] == verification
+    assert all('"account_id"' not in json.dumps(event.payload) for event in events)
+    assert "other-account" not in caplog.text
+    assert ("read-back differs" in caplog.text) == (mode in ("mismatch", "account-mismatch"))
 
 
 @pytest.mark.parametrize(
@@ -665,11 +683,55 @@ async def test_refusal_window_is_shared_and_retains_immutable_history(lab: Lab) 
     lab.now += timedelta(minutes=10)
     lab.observation(lab.now)
     _write(lab.context.grants, {"grants": [lab.grant(expires=lab.now.timestamp() + 60)]})
-    assert (await apply_to_seat(_REQUEST, lab.context)).reason == "no_transport"
+    reopened = replace(lab.context, journal=SeatModelJournal(lab.context.journal.directory))
+    assert (await apply_to_seat(_REQUEST, reopened)).reason == "no_transport"
     original, later = lab.events()
     assert original == earlier
     assert later.ts - earlier.ts == timedelta(minutes=10).total_seconds()
     assert earlier.payload["suppressed_prior"] == 0
+    assert later.payload["suppressed_prior"] == 2
+
+    assert (await apply_to_seat(_REQUEST, reopened)).reason == "no_transport"
+    assert lab.events() == [earlier, later]
+    for expected_count in (1, 0):
+        lab.now += timedelta(minutes=10)
+        lab.observation(lab.now)
+        _write(lab.context.grants, {"grants": [lab.grant(expires=lab.now.timestamp() + 60)]})
+        assert (await apply_to_seat(_REQUEST, reopened)).reason == "no_transport"
+        assert lab.events()[-1].payload["suppressed_prior"] == expected_count
+    assert lab.events()[:2] == [earlier, later]
+
+
+async def test_suppressed_count_survives_a_refusal_append_failure(lab: Lab) -> None:
+    """Keep the old window's count if SQLite rolls back the next refusal."""
+    first = await apply_to_seat(_REQUEST, lab.context)
+    assert first.reason == "no_transport"
+    assert await apply_to_seat(_REQUEST, lab.context) == first
+    (earlier,) = lab.events()
+    lab.now += timedelta(minutes=10)
+    lab.observation(lab.now)
+    _write(lab.context.grants, {"grants": [lab.grant(expires=lab.now.timestamp() + 60)]})
+    path = lab.context.journal.directory / "events.sqlite3"
+    with closing(sqlite3.connect(path)) as connection:
+        connection.execute(
+            """
+            CREATE TRIGGER stop_refusal_append BEFORE INSERT ON events
+            WHEN NEW.kind = 'seat_model_apply_refused'
+            BEGIN
+                SELECT RAISE(ABORT, 'refusal append stopped');
+            END
+            """
+        )
+
+    reopened = replace(lab.context, journal=SeatModelJournal(lab.context.journal.directory))
+    with pytest.raises(sqlite3.IntegrityError, match="refusal append stopped"):
+        await apply_to_seat(_REQUEST, reopened)
+    assert lab.events() == [earlier]
+    with closing(sqlite3.connect(path)) as connection:
+        connection.execute("DROP TRIGGER stop_refusal_append")
+    assert (await apply_to_seat(_REQUEST, reopened)).reason == "no_transport"
+    original, later = lab.events()
+    assert original == earlier
     assert later.payload["suppressed_prior"] == 1
 
 
@@ -1041,7 +1103,7 @@ async def test_only_a_piped_process_can_send_model_apply() -> None:
     )
     try:
         with pytest.raises(ValueError, match="seat adapter input is unavailable"):
-            await submit_model(process, SeatModel("openai", "routine", Effort.MEDIUM))
+            await submit_model(process, SeatModel("openai", "routine", Effort.MEDIUM), "owner-test")
     finally:
         await process.wait()
 

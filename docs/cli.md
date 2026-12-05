@@ -4604,7 +4604,10 @@ exact reference as its `component` and contain both `operation-execute` and
 `SYN_IDENTITY`. An explicit `--subject` must agree with that identity when set.
 The command reads the grants file through the owner-only file loader. An approved
 grant and nonempty subject are required before reading the allowance ledger or
-opening the journal. References also exclude private account IDs and labels.
+opening the journal. Refusals before authorisation are returned directly to the
+caller. The opaque-reference check uses local caller names and the owner
+ledger's account IDs, labels, hosts and seats. The recorded `grant_digest`
+hashes only the matching grant entry using the canonical frame JSON encoding.
 
 Apply recomputes the recommendation from current owner policy. Every bucket that
 covers the selected model must have an observation within the previous ten minutes.
@@ -4624,11 +4627,19 @@ pins such as this one.
 
 A qualified adapter declares pre-start or between-turn support and holds the
 exact seat idle while the grant, pin, binding and recommendation are checked
-again. It can change the model and effort on the existing account. A new
-operation without a qualified adapter returns `refused` with `no_transport`.
-The installed CLI has no default adapter.
+again. It can change the model and effort on the existing account. An adapter
+that reports an observed state must echo the account ID along with the model
+choice. A different account is a read-back mismatch. An invalid observed
+state leaves the result unknown. The journal records the verification status
+and keeps the account ID out of its events. A new operation without a
+qualified adapter returns `refused` with `no_transport`. The installed CLI has
+no default adapter.
 
-Apply records an intent in an owner-local journal before dispatch. Exit 0
+Apply records an intent in an owner-local journal before dispatch. It records
+at most one refusal per seat reference and reason in each ten-minute window.
+Suppressed refusals are counted durably and the next recorded refusal carries
+the count for the previous window. Earlier journal events remain immutable.
+Exit 0
 means an applied result with verified or unavailable read-back. Exit 2 means
 a refusal or invalid input. Exit 3 means an in-flight or unknown result, or
 a read-back mismatch. A repeated recommendation returns the recorded result.
