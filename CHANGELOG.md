@@ -48,6 +48,13 @@ key rotation. Claude Code plugin files are owner-only from creation, operation g
   also requires an explicit grant for its qualified adapter component.
   Component wildcard grants still apply to regular catalogue operations.
 
+- **The VS Code client's development tooling takes minimatch 11.0.10
+  (`clients/vscode`).** `GHSA-3924-r96c-gp9w` (low), published on
+  2026-12-04, lets a crafted key bypass the cache-key weighting of
+  minimatch's shared matcher cache in 11.0.6 through 11.0.9. The client's
+  `overrides` and lock move from 11.0.8 to 11.0.10. The package is a
+  development dependency and does not ship in the Python wheel.
+
 ### Added
 
 - Signed MCP registry inspection with authenticated key rotation, retained verified generations and fork detection.
