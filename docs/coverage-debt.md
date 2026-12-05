@@ -8,15 +8,15 @@ Contact: www.anulum.li | protoscience@anulum.li
 SYNAPSE CHANNEL — files below 100 % real coverage
 -->
 
-# SYNAPSE CHANNEL main at e18efae5: files below 100 % real coverage
+# SYNAPSE CHANNEL main at 6191e9d9: files below 100 % real coverage
 
-- **Source:** `e18efae51344ce4d946208dd46d5c7948e1b42b2`.
-- **Measured by:** the hosted combined Linux and Windows coverage report. [CI run 47524660980](https://github.com/anulum/synapse-channel/actions/runs/47524660980)
-- **Report SHA-256:** `57802074494fff55098a7e9a289b3b0311b10d161b2e1bda859a72b13ebc6095` for `coverage.json`.
-- **Totals:** 99.75730 % covered.
-  - Statements: 117210, of which 204 are missing.
-  - Branches: 32772, of which 160 are missing and 144 are partial.
-- **Files below 100 %:** 94.
+- **Source:** `6191e9d90fb7fc1a7f1f96cafc155f75bd074292`.
+- **Measured by:** the hosted combined Linux and Windows coverage report. [CI run 47578323622](https://github.com/anulum/synapse-channel/actions/runs/47578323622)
+- **Report SHA-256:** `90a0848abb12a8053f0c2b1050a2cdf3ae2f790be2ddafe1c0d49fa10a0089c7` for `coverage.json`.
+- **Totals:** 99.76597 % covered.
+  - Statements: 117210, of which 198 are missing.
+  - Branches: 32772, of which 153 are missing and 137 are partial.
+- **Files below 100 %:** 91.
 
 Each publication updates this list from the complete hosted report. The
 coverage floor rises through tests that exercise real behavior.
@@ -24,10 +24,10 @@ coverage floor rises through tests that exercise real behavior.
 | Missing (lines + branches) | Covered % | File | Missing lines | Missing branches | Partial branches |
 |---:|---:|---|---:|---:|---:|
 | 25 | 80.92 | `src/synapse_channel/core/protected_write_mount_attributes.py` | 19 | 6 | 0 |
-| 17 | 93.17 | `src/synapse_channel/cli_integration_catalog.py` | 11 | 6 | 6 |
 | 17 | 84.55 | `src/synapse_channel/core/protected_write_operator_socket.py` | 13 | 4 | 0 |
 | 16 | 94.12 | `src/synapse_channel/a2a_grpc.py` | 11 | 5 | 5 |
 | 16 | 73.77 | `src/synapse_channel/core/protected_write_authority.py` | 15 | 1 | 1 |
+| 13 | 94.78 | `src/synapse_channel/cli_integration_catalog.py` | 9 | 4 | 4 |
 | 13 | 80.00 | `src/synapse_channel/core/protected_write_listener.py` | 6 | 7 | 3 |
 | 11 | 92.52 | `src/synapse_channel/cli_claude_plugin.py` | 5 | 6 | 6 |
 | 11 | 97.37 | `src/synapse_channel/client/provider_http.py` | 4 | 7 | 7 |
@@ -38,7 +38,6 @@ coverage floor rises through tests that exercise real behavior.
 | 7 | 97.35 | `src/synapse_channel/core/aef_emission.py` | 3 | 4 | 4 |
 | 7 | 96.98 | `src/synapse_channel/core/hub_connection.py` | 5 | 2 | 2 |
 | 6 | 89.47 | `src/synapse_channel/pane_bridge_wait.py` | 6 | 0 | 0 |
-| 5 | 95.87 | `src/synapse_channel/a2a_scenario_responses.py` | 1 | 4 | 4 |
 | 5 | 97.52 | `src/synapse_channel/core/attention_store.py` | 2 | 3 | 3 |
 | 5 | 95.65 | `src/synapse_channel/hub_inbox.py` | 2 | 3 | 3 |
 | 5 | 97.54 | `src/synapse_channel/kimi_hook_config_file.py` | 4 | 1 | 1 |
@@ -71,7 +70,6 @@ coverage floor rises through tests that exercise real behavior.
 | 2 | 99.06 | `src/synapse_channel/cli_sandbox.py` | 1 | 1 | 1 |
 | 2 | 98.35 | `src/synapse_channel/cli_service.py` | 2 | 0 | 0 |
 | 2 | 99.51 | `src/synapse_channel/client/diagnostics.py` | 1 | 1 | 1 |
-| 2 | 98.78 | `src/synapse_channel/client/launcher.py` | 2 | 0 | 0 |
 | 2 | 98.68 | `src/synapse_channel/core/compute_credit.py` | 1 | 1 | 1 |
 | 2 | 98.82 | `src/synapse_channel/core/entitlement_store.py` | 2 | 0 | 0 |
 | 2 | 98.41 | `src/synapse_channel/core/handlers/inbox.py` | 1 | 1 | 1 |
@@ -86,7 +84,6 @@ coverage floor rises through tests that exercise real behavior.
 | 2 | 99.03 | `src/synapse_channel/git/semantic_claim_suggest.py` | 1 | 1 | 1 |
 | 2 | 99.57 | `src/synapse_channel/host_sessions_accounting.py` | 2 | 0 | 0 |
 | 2 | 96.72 | `src/synapse_channel/machine_identity.py` | 1 | 1 | 1 |
-| 2 | 90.00 | `src/synapse_channel/mcp/app_task_actions.py` | 1 | 1 | 1 |
 | 2 | 95.45 | `src/synapse_channel/mcp/inbox_page.py` | 1 | 1 | 1 |
 | 2 | 98.85 | `src/synapse_channel/opencode_composer_startup.py` | 1 | 1 | 1 |
 | 2 | 99.25 | `src/synapse_channel/participants/provider_route.py` | 1 | 1 | 1 |

@@ -413,6 +413,9 @@ interfaces, maturity, and release commitments.
   of the signed-in vendor account, so several accounts per vendor across
   machines stay apart. Local guardrails check text offline, and a recorded
   passing verdict can gate workflow assignment.
+- The local Cockpit shows private allowance histories for 7 or 30 days and
+  pending allowance notices survive a hub disconnect. Verified seat model
+  read-back confirms the observed vendor account.
 
 ## Shipped experimental surfaces
 
@@ -445,7 +448,7 @@ contracts and external evidence mature:
 
 Changes that reach the `main` branch after a release are listed here, in no
 release yet, until a release carries them. The "Unreleased" section of the
-[changelog](CHANGELOG.md) records them. At 0.99.72 nothing on `main` is
+[changelog](CHANGELOG.md) records them. At 0.99.73 nothing on `main` is
 outside a release.
 
 ## Active pre-1.0 priorities

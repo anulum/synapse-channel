@@ -18,6 +18,22 @@ execution evidence when carrying a release claim forward.
 
 ## [Unreleased]
 
+## [0.99.73] - 2026-12-06
+
+Synapse Channel 0.99.73 adds private usage allowance history to the local
+Cockpit. It preserves pending notices through hub disconnects and retries
+brief SQLite WAL contention. Existing seat adapters should include their
+observed account ID in the model read-back to produce a verified result.
+
+### Security
+
+- The hash-locked CI requirements (`.github/requirements/requirements.txt`,
+  `requirements-dev.txt` and `requirements-tools.txt`) move filelock from
+  4.2.10 to 4.3.3, which fixes the filelock advisories published on
+  2026-12-05 (GHSA-fmp2-7mgr-gp5h and related reports, fixed from 4.3.0).
+  The same recompile removes local build paths that
+  had been recorded in the `# via` comments of five lock files.
+
 ### Added
 
 - **Private usage allowances in the local cockpit.** The panel shows current
@@ -82,14 +98,20 @@ execution evidence when carrying a release claim forward.
   It is an owner mark as well, so it joins the same annotation, and the licence
   pin test now covers it.
 
-### Security
+### Documentation
 
-- The hash-locked CI requirements (`.github/requirements/requirements.txt`,
-  `requirements-dev.txt` and `requirements-tools.txt`) move filelock from
-  4.2.10 to 4.3.3, which fixes the filelock advisories published on
-  2026-12-05 (GHSA-fmp2-7mgr-gp5h and related reports, fixed from 4.3.0).
-  No other pin changes. The same recompile removes local build paths that
-  had been recorded in the `# via` comments of five lock files.
+- The release notes document the account read-back migration for seat adapters
+  and the local permissions required to see allowance history in the Cockpit.
+
+### Repository hygiene
+
+- Refresh the Cockpit build and test dependencies, including Playwright
+  1.65.2, Vite 8.4.1, the React Vite plugin 6.3.1 and user-event 14.6.14.
+  Regenerate the packaged notices, including the upstream licence text
+  added by Vite, and update the GitHub App development lock to Docutils 0.23.1.
+- Keep the hosted Windows test list sorted, verify host-session test
+  readiness after exec, and handle late proxy failures in the Cockpit
+  browser test harness without sending a second set of headers.
 
 ## [0.99.72] - 2026-12-04
 
