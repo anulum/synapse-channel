@@ -368,12 +368,62 @@ def test_public_claude_lifecycle_validates_and_removes_an_isolated_plugin(
     assert unrelated.read_text(encoding="utf-8") == "preserve"
 
 
+def _check_opencode_lifecycle(
+    profile: Path, binary: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Round trip the installed OpenCode profile through the catalog CLI."""
+    profile.mkdir(mode=0o700)
+    config = profile / "opencode/opencode.json"
+    config.parent.mkdir(mode=0o700)
+    original = {"theme": "dark"}
+    config.write_text(json.dumps(original), encoding="utf-8")
+    config.chmod(0o600)
+    token_file = profile / "owner token"
+    token_value = "local-adapter-test-value"
+    token_file.write_text(token_value, encoding="utf-8")
+    token_file.chmod(0o600)
+    synapse = Path(sysconfig.get_path("scripts")) / "synapse"
+    assert synapse.is_file()
+    common = ["opencode", "--profile-root", str(profile), "--host-bin", binary]
+    install = [
+        "--synapse-bin",
+        str(synapse),
+        "--identity",
+        "ADAPTER/test",
+        "--uri",
+        "ws://127.0.0.1:8876",
+        "--token-file",
+        str(token_file),
+    ]
+    assert cli.main(["integrations", "install", *common, *install]) == 0
+    response = capsys.readouterr().out
+    assert json.loads(response)["state"] == "ok"
+    assert token_value not in response
+    written = config.read_text(encoding="utf-8")
+    installed = json.loads(written)
+    assert installed["theme"] == original["theme"]
+    assert installed["mcp"]["synapse"]["command"][-2:] == ["--token-file", str(token_file)]
+    plugin = config.parent / "plugins/synapse-claim-guard.js"
+    plugin_source = plugin.read_text(encoding="utf-8")
+    assert json.dumps(str(token_file)) in plugin_source
+    assert token_value not in written
+    assert token_value not in plugin_source
+    assert cli.main(["integrations", "diagnose", *common]) == 0
+    assert json.loads(capsys.readouterr().out)["state"] == "installed"
+    assert cli.main(["integrations", "uninstall", *common]) == 0
+    assert json.loads(capsys.readouterr().out)["state"] == "ok"
+    assert json.loads(config.read_text(encoding="utf-8")) == original
+    assert not plugin.exists()
+    assert token_file.read_text(encoding="utf-8") == token_value
+
+
 def test_installed_host_binaries_are_read_on_an_isolated_profile(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """Read the Claude and OpenCode binaries that are actually installed."""
     for host, binary_name in (("claude-code", "claude"), ("opencode", "opencode")):
-        binary = shutil.which(binary_name)
+        configured = os.environ.get("OPENCODE_BIN") if host == "opencode" else None
+        binary = configured or shutil.which(binary_name)
         if binary is None:
             continue
         profile = tmp_path / host
@@ -399,22 +449,23 @@ def test_installed_host_binaries_are_read_on_an_isolated_profile(
             verified in observed.split() or observed == verified
         )
         assert row["version_accepted"] is expected
-        if expected:
+        if expected and host != "opencode":
             continue
-        assert (
-            cli.main(
-                [
-                    "integrations",
-                    "diagnose",
-                    host,
-                    "--profile-root",
-                    str(profile / "diagnose"),
-                    "--host-bin",
-                    binary,
-                ]
-            )
-            == 2
-        )
+        diagnosis_profile = profile / "diagnose"
+        assert cli.main(
+            [
+                "integrations",
+                "diagnose",
+                host,
+                "--profile-root",
+                str(diagnosis_profile),
+                "--host-bin",
+                binary,
+            ]
+        ) == (1 if expected else 2)
         diagnosed = json.loads(capsys.readouterr().out)
-        assert diagnosed["state"] == "unverified_version"
+        assert diagnosed["state"] == ("absent" if expected else "unverified_version")
         assert diagnosed["observed_version"] == row["observed_version"]
+        assert not diagnosis_profile.exists()
+        if expected and host == "opencode" and os.name == "posix":
+            _check_opencode_lifecycle(profile, binary, capsys)

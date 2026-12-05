@@ -18,14 +18,15 @@ clear. The figures below are reproducible from the repository.
 - The `tests/` tree contains unit and real runtime profiles. Test-function,
   module and surface counts in the README inventory describe the source tree;
   they do not prove that every module, platform or deployment was exercised.
-- CI enforces an aggregate line-and-branch coverage floor of **99.74%**, the
-  coverage the complete CI report actually reached on `main` (99.74% displayed,
-  99.7409% exact, on 2026-12-04, `ci` run 47431986283). The floor only rises:
-  each green run that measures higher raises it toward 100%, and the files below
-  100% are listed in [the coverage debt list](docs/coverage-debt.md). Repeated runs of one source differ by a few
-  timing-dependent lines, so the floor is that value rounded down to the
-  report precision. The Codecov badge rounds to whole percent and is not
-  evidence of a higher value.
+- CI enforces an aggregate line-and-branch coverage floor of **99.76%**.
+  The published `e18efae5` report measured 99.75730% in
+  [CI run 47524660980](https://github.com/anulum/synapse-channel/actions/runs/47524660980).
+  Combining its eight Linux Python 3.12 coverage parts and Windows part
+  with the new tests measured 99.76464%.
+  The floor rises toward 100% and rounds down to report precision to account
+  for differences in a few timing-dependent lines. The files below 100% in
+  the published report are listed in [the coverage debt list](docs/coverage-debt.md).
+  The Codecov badge rounds to a whole percent.
 - Tests are designed to be deterministic: time and remote transports are injected
   where practical, while end-to-end cases use throwaway localhost services and
   external hardware or network paths remain explicitly gated.
@@ -49,7 +50,7 @@ Every change must clear these gates (run locally with `make preflight`):
 | Release claim hygiene | `tools/check_release_claim_hygiene.py --check` | configured prohibited prose patterns are absent; runtime claim qualification remains separate |
 | Commercial claim hygiene | `tools/check_commercial_claim_hygiene.py --check` | required licence-boundary and prohibited feature-split phrases are checked; this is not legal validation |
 | Types | `mypy` (strict) | no errors |
-| Tests + coverage | `pytest --cov` | pass, ≥ 99.74% |
+| Tests + coverage | `pytest --cov` | pass, ≥ 99.76% |
 | Licensing | `reuse lint` | REUSE 3.x compliant |
 | Spelling | `typos` | clean |
 | Security lint | `bandit` | clean |
@@ -58,7 +59,7 @@ Every change must clear these gates (run locally with `make preflight`):
 ## Coverage policy
 
 The coverage gate is configured in `pyproject.toml` (`[tool.coverage]`,
-`fail_under = 99.74`). Branch coverage is on. Its configured exclusion patterns
+`fail_under = 99.76`). Branch coverage is on. Its configured exclusion patterns
 cover `pragma: no cover`, the `__main__` guard, `TYPE_CHECKING`,
 `raise NotImplementedError` and `@overload`/`@typing.overload`. A pragma or
 matching pattern does not prove that code is non-executable. The coverage

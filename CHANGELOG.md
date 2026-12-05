@@ -38,6 +38,11 @@ execution evidence when carrying a release claim forward.
 
 ### Changed
 
+- **The complete coverage floor rises to 99.76%.** The standalone
+  coverage verifier now uses the same default as the Python API. Added
+  coverage exercises A2A HTTP, MCP app task conflicts and the OpenCode
+  integration lifecycle through the public interfaces.
+
 - **Seat adapter read-back includes the observed account.** A verified
   `synapse models apply` result requires the adapter read-back to include an
   `account_id` that matches the bound account, alongside the provider, model

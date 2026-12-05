@@ -176,6 +176,17 @@ def test_real_codex_lifecycle_preserves_unrelated_config(
     assert _command(profile, host, "uninstall") == 0
     assert json.loads(capsys.readouterr().out)["state"] == "absent"
     assert config.read_text(encoding="utf-8") == '[mcp_servers.other]\ncommand = "true"\n'
+    malformed_profile = tmp_path / "malformed-profile"
+    malformed_profile.mkdir()
+    malformed_config = malformed_profile / "config.toml"
+    malformed_bytes = b"[mcp_servers.other\n"
+    malformed_config.write_bytes(malformed_bytes)
+    assert _command(malformed_profile, host, "inspect") == 2
+    refusal = json.loads(capsys.readouterr().out)
+    assert refusal["state"] == "error"
+    assert refusal["reason"] == "Codex config.toml is invalid"
+    assert malformed_config.read_bytes() == malformed_bytes
+    assert set(malformed_profile.iterdir()) == {malformed_config}
     for mode, reason in (("failure", "installation failed"), ("silent", "unexpected entry")):
         with pytest.raises(CodexPackageError, match=reason):
             apply_codex_package(

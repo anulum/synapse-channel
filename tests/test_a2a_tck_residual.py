@@ -21,13 +21,16 @@ from __future__ import annotations
 
 import base64
 import json
+import threading
 from http import HTTPStatus
+from http.client import HTTPConnection
 from typing import Any
 
 import pytest
 
 from a2a_server_helpers import HandlerHarness, RecordingAgent
 from synapse_channel.a2a_conformance_backend import ConformanceA2ABridge
+from synapse_channel.a2a_http import make_a2a_http_server
 from synapse_channel.a2a_scenario_responses import (
     TCK_DATA_ARTIFACT_BODY,
     TCK_DIRECT_MESSAGE_BODY,
@@ -39,6 +42,7 @@ from synapse_channel.a2a_scenario_responses import (
 )
 from synapse_channel.a2a_server import A2ABridge
 from synapse_channel.a2a_store import A2ATaskStore
+from synapse_channel.client.agent import SynapseAgent
 
 V1_HEADERS = {"A2A-Version": "1.0", "Content-Type": "application/json"}
 SESSION = "unitdead"
@@ -178,6 +182,42 @@ def test_metadata_scenario_override() -> None:
         }
     )
     assert result["task"]["artifacts"][0]["parts"][0]["data"] == TCK_DATA_ARTIFACT_BODY
+
+
+def test_unrecognised_conformance_selectors_fall_through_over_http() -> None:
+    """An unknown optional selector leaves the next conformance selector available."""
+    bridge = ConformanceA2ABridge(
+        agent=SynapseAgent("TEST/conformance", machine_identity=False),
+        agent_card={"name": "conformance-fallback"},
+        target="TEST/worker",
+        allowed_authorities=("127.0.0.1",),
+    )
+    with make_a2a_http_server(bridge=bridge, host="127.0.0.1", port=0) as server:
+        bridge.allowed_authorities = (f"127.0.0.1:{server.server_port}",)
+        thread = threading.Thread(target=server.serve_forever)
+        thread.start()
+        client = HTTPConnection("127.0.0.1", server.server_port, timeout=5)
+        try:
+            body = _send_body(_tck_message_id("artifact-text"))
+            body["message"]["metadata"] = {"a2aScenario": "unrecognised"}
+            body["configuration"] = {"synapseScenario": "message-response"}
+            client.request("POST", "/message:send", json.dumps(body), V1_HEADERS)
+            with client.getresponse() as response:
+                assert response.status == HTTPStatus.OK
+                direct = json.load(response)
+            assert direct["message"]["parts"][0]["text"] == TCK_DIRECT_MESSAGE_BODY
+
+            body["configuration"] = {"synapseScenario": "unrecognised"}
+            client.request("POST", "/message:send", json.dumps(body), V1_HEADERS)
+            with client.getresponse() as response:
+                assert response.status == HTTPStatus.OK
+                artifact = json.load(response)["task"]["artifacts"][0]
+            assert artifact["parts"][0]["text"] == TCK_TEXT_ARTIFACT_BODY
+        finally:
+            client.close()
+            server.shutdown()
+            thread.join(timeout=5)
+            assert not thread.is_alive()
 
 
 def test_default_path_still_returns_working_task() -> None:

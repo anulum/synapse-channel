@@ -676,7 +676,7 @@ jobs:
           --allow-earlier-attempts
           --python 3.11 3.12 3.13 --count ${{ needs.test-timings.outputs.count }}
           --plans planning --coverage-python 3.12
-          --coverage-config pyproject.toml --fail-under 99.74 --output ci-coverage
+          --coverage-config pyproject.toml --fail-under 99.76 --output ci-coverage
           --platform-coverage win32=ci-windows
 
       - name: Publish qualified timing data for the main history job

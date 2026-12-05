@@ -132,6 +132,19 @@ async def test_real_stdio_mcp_task_journey(tmp_path: Path, monkeypatch: pytest.M
                 )
                 offered = await session.call_tool("synapse_app_task_offer", {"bundle": bundle})
                 assert json.loads(_text(offered))["state"] == "offered"
+                conflicting = await session.call_tool(
+                    "synapse_app_task_offer",
+                    {"bundle": {**bundle, "prompt": "Different private prompt"}},
+                )
+                assert conflicting.is_error
+                assert (
+                    _text(conflicting)
+                    == "operation failed; outcome unknown; inquire before retrying"
+                )
+                still_offered = await session.call_tool(
+                    "synapse_app_task_status", {"task_id": bundle["task_id"]}
+                )
+                assert json.loads(_text(still_offered)) == json.loads(_text(offered))
                 denied = await session.call_tool(
                     "synapse_app_task_attach",
                     {"task_id": "mcp-human-1", "result": {**result, "task_id": "wrong"}},

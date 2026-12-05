@@ -143,8 +143,13 @@ def _artifacts(root: Path, *, both_branches: bool = True) -> Path:
     return config
 
 
-def _verify(root: Path, *, coverage_python: str = PYTHON) -> subprocess.CompletedProcess[str]:
-    """Run the public complete-union gate at the unchanged production threshold."""
+def _verify(
+    root: Path,
+    *,
+    coverage_python: str = PYTHON,
+    threshold: tuple[str, ...] = ("--fail-under", "98"),
+) -> subprocess.CompletedProcess[str]:
+    """Run the public complete-union gate with the expected threshold arguments."""
     return _run(
         root,
         [
@@ -166,8 +171,7 @@ def _verify(root: Path, *, coverage_python: str = PYTHON) -> subprocess.Complete
             coverage_python,
             "--coverage-config",
             "pyproject.toml",
-            "--fail-under",
-            "98",
+            *threshold,
             "--output",
             "reports",
         ],
@@ -222,13 +226,18 @@ def test_real_failed_or_premature_pytest_cannot_publish(tmp_path: Path, failure:
     assert not (root / "refused").exists()
 
 
-def test_complete_union_still_refuses_insufficient_real_coverage(tmp_path: Path) -> None:
-    """Successful tests cannot substitute for missing production branch observations."""
+@pytest.mark.parametrize(
+    ("threshold_args", "expected_floor"), [(("--fail-under", "98"), "98"), ((), "99.76")]
+)
+def test_complete_union_still_refuses_insufficient_real_coverage(
+    tmp_path: Path, threshold_args: tuple[str, ...], expected_floor: str
+) -> None:
+    """Refuse missing branch observations under either the explicit or default floor."""
     root = tmp_path / "project"
     _artifacts(root, both_branches=False)
-    result = _verify(root)
+    result = _verify(root, threshold=threshold_args)
     assert result.returncode == 1
-    assert "is below 98%" in result.stderr
+    assert f"is below {expected_floor}%" in result.stderr
 
 
 def _damage(root: Path, kind: str) -> None:
@@ -1086,7 +1095,7 @@ def test_platform_coverage_is_named_once_with_its_directory(
 
 
 def test_ci_joins_the_hosted_windows_part_to_the_unchanged_complete_gate() -> None:
-    """The Windows job packs a win32 part, and test-complete counts it at 99.74 percent."""
+    """The Windows job packs a win32 part, and test-complete counts it at 99.76 percent."""
     import tomllib
 
     import yaml
@@ -1127,13 +1136,13 @@ def test_ci_joins_the_hosted_windows_part_to_the_unchanged_complete_gate() -> No
         for step in complete["steps"]
         if "ci_shard_artifacts.py verify" in step.get("run", "")
     )
-    assert "--fail-under 99.74" in command
+    assert "--fail-under 99.76" in command
     assert "--platform-coverage win32=ci-windows" in command
     listed = windows["env"]["WINDOWS_PYTEST_FILES"].split()
     assert listed and listed == sorted(set(listed))
     assert all((ROOT / token).is_file() for token in listed)
     config = tomllib.loads((ROOT / "pyproject.toml").read_text())
-    assert config["tool"]["coverage"]["report"]["fail_under"] == 99.74
+    assert config["tool"]["coverage"]["report"]["fail_under"] == 99.76
     assert config["tool"]["coverage"]["paths"]["source"] == [
         "src/synapse_channel",
         "*/src/synapse_channel",

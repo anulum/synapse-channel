@@ -39,6 +39,7 @@ from tools.pytest_shard_schedule import (
     validate_module_durations,
 )
 
+DEFAULT_COMPLETE_COVERAGE = 99.76
 NATIVE_PREFIX = "tests/fixtures/opencode/metadata_denial_linux.py::"
 
 
@@ -452,7 +453,7 @@ def verify(
     coverage_python: str,
     config: Path,
     output: Path,
-    fail_under: float = 99.74,
+    fail_under: float = DEFAULT_COMPLETE_COVERAGE,
     timings: Path | None = None,
     *,
     allow_earlier_attempts: bool = False,
@@ -478,7 +479,7 @@ def verify(
     output : Path
         New combined data and authoritative report directory.
     fail_under : float, optional
-        Whole-package threshold; defaults to 99.36 percent.
+        Whole-package threshold. Defaults to the current complete coverage floor.
     timings : Path or None, optional
         Exact shared scheduling snapshot; when supplied, every main shard must
         bind its digest and interpreter weights. Native follow-ups remain independent.
@@ -558,7 +559,7 @@ def main() -> int:
     check.add_argument("--python", nargs="+", required=True)
     check.add_argument("--count", type=int, required=True)
     check.add_argument("--coverage-python", default="3.12")
-    check.add_argument("--fail-under", type=float, default=99.36)
+    check.add_argument("--fail-under", type=float, default=DEFAULT_COMPLETE_COVERAGE)
     check.add_argument("--timings", type=Path)
     check.add_argument("--plans", type=Path)
     check.add_argument("--allow-earlier-attempts", action="store_true")
