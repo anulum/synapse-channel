@@ -28,6 +28,7 @@ from __future__ import annotations
 import hashlib
 import os
 import sqlite3
+import time
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -37,6 +38,7 @@ _OWNER_ONLY_FILE_MODE = 0o600
 _SQLITE_HEADER_BYTES = 100
 _WAL_HEADER_BYTES = 32
 _WAL_TAIL_BYTES = 4096
+_WAL_RETRY_INTERVAL_SECONDS = 0.02
 
 MainFileStamp = tuple[int, int, int, int, int, bytes]
 """Identity and modification fingerprint of the main SQLite ledger file."""
@@ -89,6 +91,37 @@ def restrict_wal_sidecars(path: Path) -> None:
             continue
 
 
+def _switch_to_wal(connection: sqlite3.Connection) -> tuple[object, ...] | None:
+    """Retry SQLite's lock-upgrade refusal within the existing busy timeout."""
+    started = time.monotonic()
+    deadline = started
+    original_timeout: int | None = None
+    try:
+        while True:
+            try:
+                row: tuple[object, ...] | None = connection.execute(
+                    "PRAGMA journal_mode=WAL"
+                ).fetchone()
+                return row
+            except sqlite3.OperationalError as error:
+                if getattr(error, "sqlite_errorcode", 0) & 0xFF != sqlite3.SQLITE_BUSY:
+                    raise
+                if original_timeout is None:
+                    original_timeout = int(connection.execute("PRAGMA busy_timeout").fetchone()[0])
+                    deadline = started + original_timeout / 1000
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise
+                time.sleep(min(_WAL_RETRY_INTERVAL_SECONDS, remaining))
+                remaining_ms = int((deadline - time.monotonic()) * 1000)
+                if remaining_ms <= 0:
+                    raise
+                connection.execute(f"PRAGMA busy_timeout={remaining_ms}")
+    finally:
+        if original_timeout is not None:
+            connection.execute(f"PRAGMA busy_timeout={original_timeout}")
+
+
 def enable_wal_durability(connection: sqlite3.Connection, path: Path) -> None:
     """Enable WAL mode with ``synchronous=FULL`` and restrict present sidecars.
 
@@ -103,9 +136,9 @@ def enable_wal_durability(connection: sqlite3.Connection, path: Path) -> None:
     OSError
         When restricting a present ``-wal`` or ``-shm`` sidecar fails.
     sqlite3.Error
-        When executing either durability pragma fails.
+        When a durability pragma fails or the existing busy timeout expires.
     """
-    row = connection.execute("PRAGMA journal_mode=WAL").fetchone()
+    row = _switch_to_wal(connection)
     if row is None or str(row[0]).lower() != "wal":
         raise RuntimeError("cannot enable WAL mode on the spend ledger")
     connection.execute("PRAGMA synchronous=FULL")

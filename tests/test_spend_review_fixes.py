@@ -18,6 +18,7 @@ import re
 import shlex
 import sqlite3
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 from decimal import Context, Decimal, localcontext
 from pathlib import Path
@@ -33,6 +34,7 @@ from synapse_channel.core.spend_ledger import (
     SpendLedger,
     SpendLedgerError,
 )
+from synapse_channel.core.spend_ledger_storage import enable_wal_durability
 from test_spend_ledger import OWNER, PEER, T0, _config, _ledger, _request, _settle
 
 NEXT_WINDOW = {
@@ -498,6 +500,96 @@ def test_a_dangling_symlink_at_the_ledger_path_is_refused_and_not_followed(
         SpendLedger(home / "ledger.sqlite3", owner_hub_id=OWNER)
 
     assert not target.exists()
+
+
+@pytest.fixture()
+def rollback_mode_ledger(tmp_path: Path) -> Path:
+    """Prepare a recognised ledger awaiting the transition to WAL mode."""
+    home = tmp_path / "private"
+    home.mkdir(mode=0o700)
+    path = home / "ledger.sqlite3"
+    SpendLedger(path, owner_hub_id=OWNER)
+    with contextlib.closing(sqlite3.connect(path, isolation_level=None)) as connection:
+        assert connection.execute("PRAGMA journal_mode=DELETE").fetchone() == ("delete",)
+    return path
+
+
+def test_wal_switch_retries_while_a_writer_holds_a_real_lock(rollback_mode_ledger: Path) -> None:
+    """Activate WAL after a competing SQLite writer releases its lock."""
+    ready = threading.Event()
+    attempts = 0
+
+    def trace(statement: str) -> None:
+        """Signal the second actual WAL statement before the holder releases."""
+        nonlocal attempts
+        if statement == "PRAGMA journal_mode=WAL":
+            attempts += 1
+            if attempts == 2:
+                ready.set()
+
+    def switch() -> tuple[str, int, int]:
+        """Use the durability entry point on a separate, real connection."""
+        with contextlib.closing(
+            sqlite3.connect(rollback_mode_ledger, timeout=3.0, isolation_level=None)
+        ) as connection:
+            connection.set_trace_callback(trace)
+            try:
+                enable_wal_durability(connection, rollback_mode_ledger)
+                return (
+                    str(connection.execute("PRAGMA journal_mode").fetchone()[0]),
+                    int(connection.execute("PRAGMA synchronous").fetchone()[0]),
+                    int(connection.execute("PRAGMA busy_timeout").fetchone()[0]),
+                )
+            finally:
+                ready.set()
+
+    with (
+        contextlib.closing(sqlite3.connect(rollback_mode_ledger, isolation_level=None)) as holder,
+        ThreadPoolExecutor(max_workers=1) as pool,
+    ):
+        holder.execute("BEGIN IMMEDIATE")
+        result = pool.submit(switch)
+        try:
+            assert ready.wait(timeout=6)
+        finally:
+            holder.rollback()
+        assert result.result(timeout=6) == ("wal", 2, 3000)
+    assert attempts >= 2
+
+
+@pytest.mark.parametrize("budget_ms", (0, 5, 100))
+def test_wal_switch_respects_timeout_under_retained_contention(
+    rollback_mode_ledger: Path, budget_ms: int
+) -> None:
+    """Leave rollback mode and the configured timeout intact when contention persists."""
+    with (
+        contextlib.closing(sqlite3.connect(rollback_mode_ledger, isolation_level=None)) as holder,
+        contextlib.closing(
+            sqlite3.connect(rollback_mode_ledger, timeout=budget_ms / 1000, isolation_level=None)
+        ) as connection,
+    ):
+        holder.execute("BEGIN IMMEDIATE")
+        try:
+            with pytest.raises(sqlite3.OperationalError) as failure:
+                enable_wal_durability(connection, rollback_mode_ledger)
+            assert failure.value.sqlite_errorcode == sqlite3.SQLITE_BUSY
+        finally:
+            holder.rollback()
+        assert connection.execute("PRAGMA busy_timeout").fetchone() == (budget_ms,)
+        assert connection.execute("PRAGMA journal_mode").fetchone() == ("delete",)
+
+
+def test_wal_switch_preserves_non_busy_sqlite_refusals(rollback_mode_ledger: Path) -> None:
+    """Keep SQLite's transaction-mode refusal distinct from retryable contention."""
+    with contextlib.closing(
+        sqlite3.connect(rollback_mode_ledger, isolation_level=None)
+    ) as connection:
+        connection.execute("BEGIN")
+        connection.execute("SELECT count(*) FROM operations").fetchone()
+        with pytest.raises(sqlite3.OperationalError, match="within a transaction") as failure:
+            enable_wal_durability(connection, rollback_mode_ledger)
+        assert failure.value.sqlite_errorcode == sqlite3.SQLITE_ERROR
+        assert connection.in_transaction
 
 
 def _open_concurrently(path: str, barrier: threading.Barrier) -> None:
