@@ -124,7 +124,7 @@ The Python 3.12 shards also install four exact agent hosts, so that their
 real-host tests run instead of skipping:
 
 - Codex CLI: `npm ci --ignore-scripts` in `integrations/codex-cli` under Node
-  22.23.4, with `SYNAPSE_TEST_CODEX_BIN` at its `node_modules/.bin/codex`;
+  26.14.0, with `SYNAPSE_TEST_CODEX_BIN` at its `node_modules/.bin/codex`;
 - Pi: the same in `integrations/pi`, then `tools/sync_pi_dependency_pins.py`,
   with `SYNAPSE_TEST_PI_BIN` at its `node_modules/.bin/pi`;
 - Claude Code 2.1.311: the same in `integrations/claude-code`, with a `claude`

@@ -141,7 +141,7 @@ journal are removed after the test.
 The journal-backed stream journey also checks independent frame/row counters
 on live delivery and durable inbox replay after a mid-stream cursor.
 
-The `clients-js` CI workflow runs this check with Node 22 and Python 3.12,
+The `clients-js` CI workflow runs this check with Node 26.14.0 and Python 3.12,
 alongside type checking and unit tests. Changes to the Python source, package
 configuration, or its hash-locked test dependencies also trigger the workflow.
 
