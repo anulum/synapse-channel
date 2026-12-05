@@ -18,6 +18,15 @@ execution evidence when carrying a release claim forward.
 
 ## [Unreleased]
 
+### Security
+
+- **The Pi integration's pinned minimatch moves to 11.0.10 (`integrations/pi`,
+  `tools/sync_pi_dependency_pins.py`, `docs/pi.md`).** `GHSA-3924-r96c-gp9w` (low)
+  covers minimatch 11.0.6 through 11.0.9. The override, the outer-lock entry with
+  the registry's SHA-512, the reviewed pin and its test move from 11.0.8 to
+  11.0.10. The development tool does not ship in the Python wheel, and the
+  copies embedded in Pi's own bundle change only with an upstream Pi release.
+
 ## [0.99.72] - 2026-12-04
 
 Core 0.99.72 routes work by model and allowance. A sourced model catalogue, allowance readings that start no turn,
