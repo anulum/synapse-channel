@@ -32,6 +32,7 @@ import ipaddress
 import socket
 import ssl
 import urllib.request
+from functools import partial
 from http.client import HTTPMessage
 from typing import IO
 from urllib.error import URLError
@@ -266,19 +267,12 @@ class _PinnedHTTPHandler(urllib.request.HTTPHandler):
 
     def http_open(self, req: urllib.request.Request) -> http.client.HTTPResponse:
         """Open ``req`` through a pinned, re-validated HTTP connection."""
-
-        def build(host: str, *, timeout: float) -> _PinnedHTTPConnection:
-            return _PinnedHTTPConnection(
-                host,
-                allow_local=self._allow_local,
-                allow_insecure_http=self._allow_insecure_http,
-                timeout=timeout,
-            )
-
-        return self.do_open(
-            build,  # type: ignore[arg-type] # urllib types the factory as a class
-            req,
+        connection = partial(
+            _PinnedHTTPConnection,
+            allow_local=self._allow_local,
+            allow_insecure_http=self._allow_insecure_http,
         )
+        return self.do_open(connection, req)
 
 
 class _PinnedHTTPSHandler(urllib.request.HTTPSHandler):
@@ -291,17 +285,12 @@ class _PinnedHTTPSHandler(urllib.request.HTTPSHandler):
 
     def https_open(self, req: urllib.request.Request) -> http.client.HTTPResponse:
         """Open ``req`` through a pinned, re-validated HTTPS connection."""
-
-        def build(host: str, *, timeout: float, context: ssl.SSLContext) -> _PinnedHTTPSConnection:
-            return _PinnedHTTPSConnection(
-                host, allow_local=self._allow_local, timeout=timeout, context=context
-            )
-
-        return self.do_open(
-            build,  # type: ignore[arg-type] # urllib types the factory as a class
-            req,
+        connection = partial(
+            _PinnedHTTPSConnection,
+            allow_local=self._allow_local,
             context=self._ssl_context,
         )
+        return self.do_open(connection, req)
 
 
 class _SafePinnedRedirectHandler(urllib.request.HTTPRedirectHandler):
