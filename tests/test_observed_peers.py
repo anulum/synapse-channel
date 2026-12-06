@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import asyncio
+import math
 from collections.abc import Sequence
 from pathlib import Path
 from typing import cast
@@ -253,5 +254,7 @@ async def test_pinned_observed_peer_pulls_a_self_signed_tls_hub(tmp_path: Path) 
         store.close()
 
     assert reachable.reachable is True
+    assert reachable.clock_skew_seconds is not None
+    assert math.isfinite(reachable.clock_skew_seconds)
     assert refused.reachable is False
     assert "pin mismatch" in refused.error

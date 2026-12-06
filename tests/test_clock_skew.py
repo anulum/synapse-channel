@@ -8,6 +8,10 @@
 
 from __future__ import annotations
 
+from array import array
+from decimal import Decimal
+from fractions import Fraction
+
 import pytest
 
 from synapse_channel.core.clock_skew import (
@@ -19,12 +23,50 @@ from synapse_channel.core.clock_skew import (
 )
 
 
-def test_finite_timestamp_rejects_booleans_and_non_finite_values() -> None:
-    assert finite_timestamp(True) is None
-    assert finite_timestamp("nan") is None
-    assert finite_timestamp("inf") is None
-    assert finite_timestamp(object()) is None
-    assert finite_timestamp("123.5") == 123.5
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        (True, None),
+        (None, None),
+        ("nan", None),
+        ("inf", None),
+        ("pending", None),
+        (object(), None),
+        (10**400, None),
+        (123, 123.0),
+        (123.5, 123.5),
+        ("123.5", 123.5),
+        (b"123.5", 123.5),
+        (bytearray(b"123.5"), 123.5),
+        (memoryview(b"123.5"), 123.5),
+        (array("B", b"123.5"), 123.5),
+        (Decimal("123.5"), 123.5),
+        (Fraction(247, 2), 123.5),
+    ],
+    ids=[
+        "boolean",
+        "missing",
+        "nan",
+        "infinity",
+        "non-numeric-text",
+        "object",
+        "out-of-range",
+        "integer",
+        "float",
+        "text",
+        "bytes",
+        "bytearray",
+        "memoryview",
+        "array",
+        "decimal",
+        "fraction",
+    ],
+)
+def test_finite_timestamp_rejects_booleans_and_non_finite_values(
+    value: object, expected: float | None
+) -> None:
+    """Keep supported timestamp inputs and decline unrepresentable readings."""
+    assert finite_timestamp(value) == expected
 
 
 def test_measure_clock_skew_returns_local_minus_peer_seconds() -> None:

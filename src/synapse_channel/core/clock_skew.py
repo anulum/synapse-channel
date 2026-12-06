@@ -10,8 +10,10 @@
 from __future__ import annotations
 
 import math
+from array import array
 from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import SupportsFloat, SupportsIndex
 
 
 @dataclass(frozen=True, slots=True)
@@ -44,12 +46,14 @@ class ClockSkewWarning:
 
 
 def finite_timestamp(value: object) -> float | None:
-    """Return ``value`` as a finite timestamp, or ``None`` when unusable."""
-    if isinstance(value, bool):
+    """Read a finite timestamp from numeric values or their text and byte forms."""
+    if isinstance(value, bool) or not isinstance(
+        value, (str, bytes, bytearray, memoryview, array, SupportsFloat, SupportsIndex)
+    ):
         return None
     try:
-        timestamp = float(value)  # type: ignore[arg-type] # stub rejects object
-    except (TypeError, ValueError):
+        timestamp = float(value)
+    except (TypeError, ValueError, OverflowError):
         return None
     return timestamp if math.isfinite(timestamp) else None
 
