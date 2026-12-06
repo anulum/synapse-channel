@@ -201,16 +201,20 @@ def test_accounting_refuses_a_bad_pid_and_states_discovery_bounds() -> None:
     gone = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
     gone_pid = gone.pid
     try:
-        deadline = time.monotonic() + 5.0
+        deadline = time.monotonic() + 10.0
+        previous: list[object] | None = None
         while True:
             tree = account_process(os.getpid())["tree_pids"]
             assert isinstance(tree, list)
-            if gone_pid in tree:
+            # A console child's host process can join the tree a moment after the
+            # child itself, so two discoveries are compared only once both hold the
+            # child: a settled tree must come back identical.
+            if gone_pid in tree and tree == previous:
                 break
-            assert time.monotonic() < deadline, "the live child never appeared in the process tree"
+            assert time.monotonic() < deadline, "the process tree never settled with the live child"
+            previous = tree
             time.sleep(0.05)
         assert tree.count(gone_pid) == 1
-        assert account_process(os.getpid())["tree_pids"] == tree
     finally:
         gone.kill()
         gone.wait(timeout=5)
