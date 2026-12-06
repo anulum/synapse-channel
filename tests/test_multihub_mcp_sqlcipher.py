@@ -8,17 +8,21 @@
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
+import json
+from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any, cast
 
 import pytest
 
+from hub_e2e_helpers import connect_agent, running_hub
+from mcp_server_helpers import seed_task, start_bridge
 from synapse_channel import cli
 from synapse_channel.core.at_rest_keys import generate_key_file
 from synapse_channel.core.journal import EventKind
 from synapse_channel.core.persistence import EventStore
 from synapse_channel.core.persistence_sqlcipher import sqlcipher_available
+from synapse_channel.core.protocol import MessageType
 from synapse_channel.core.state import TaskClaim
 from synapse_channel.mcp.advisory_actions import McpAdvisoryActions
 from synapse_channel.mcp.bridge import SynapseHubBridge
@@ -194,103 +198,99 @@ async def test_mcp_memory_recall_wrong_key_fails_closed(tmp_path: Path) -> None:
     assert str(db) not in out
 
 
-def _route_task_replies() -> list[dict[str, Any]]:
-    """Return the board, manifest, and state snapshots a route read expects."""
-    from synapse_channel.core.protocol import MessageType
-
-    task = {
-        "task_id": "T1",
-        "title": "Python routing cleanup",
-        "description": "Improve deterministic route fallback.",
-        "status": "open",
-    }
-    return [
-        {"type": MessageType.BOARD_SNAPSHOT, "board": {"tasks": [task]}},
-        {"type": MessageType.MANIFEST_SNAPSHOT, "manifest": []},
-        {"type": MessageType.STATE_SNAPSHOT, "snapshot": {"resources": []}},
-    ]
-
-
-class _RouteTaskAgent:
-    """Answer the three hub reads a route uses, without a live connection."""
-
-    async def request_board(self) -> None:
-        return None
-
-    async def request_manifest(self) -> None:
-        return None
-
-    async def request_state(self) -> None:
-        return None
+def _encrypted_route_store(tmp_path: Path) -> tuple[Path, Path]:
+    """Write a prior packaging task and its release receipt to an encrypted journal."""
+    key = generate_key_file(tmp_path / "route.key")
+    db = tmp_path / "route.db"
+    with EventStore(db, key_file=key) as store:
+        store.append(
+            EventKind.LEDGER_TASK,
+            {"task_id": "PACKAGING-DONE", "title": "Packaging", "status": "done"},
+            ts=10.0,
+            durable=True,
+        )
+        store.append(
+            EventKind.LEDGER_PROGRESS,
+            {
+                "task_id": "PACKAGING-DONE",
+                "author": "PACKAGER",
+                "kind": "assessment",
+                "text": "release receipt: evidence=package manifest checked",
+            },
+            ts=11.0,
+            durable=True,
+        )
+    return db, key
 
 
-def _install_canned_replies(bridge: SynapseHubBridge, replies: list[dict[str, Any]]) -> None:
-    """Serve the canned snapshots in order when the route predicate accepts them."""
-    idx = {"i": 0}
-
-    async def _await_reply(
-        predicate: Callable[[dict[str, Any]], bool],
-        request: Callable[[], Awaitable[None]],
-    ) -> dict[str, Any] | None:
-        await request()
-        item = replies[idx["i"]]
-        idx["i"] += 1
-        return item if predicate(item) else None
-
-    cast(Any, bridge)._await_reply = _await_reply
-
-    async def await_reply(
-        predicate: Callable[[dict[str, Any]], bool],
-        request: Callable[[], Awaitable[None]],
-    ) -> dict[str, Any] | None:
-        return await bridge._await_reply(predicate, request)
-
-    bridge.advisory_actions = McpAdvisoryActions(bridge.agent, await_reply)
-
-
-def _stub_bridge_for_route_task() -> SynapseHubBridge:
-    """Shipped bridge with hub snapshot replies faked (store open still real)."""
-    bridge = SynapseHubBridge.__new__(SynapseHubBridge)
-    bridge.agent = _RouteTaskAgent()  # type: ignore[assignment] # probe double
-    _install_canned_replies(bridge, _route_task_replies())
-    return bridge
+@pytest.fixture
+async def route_bridge() -> AsyncIterator[SynapseHubBridge]:
+    """Connect an MCP bridge to a local hub with a real task and capability card."""
+    async with running_hub() as (_, uri):
+        await seed_task(uri, "T1", "Packaging release notes")
+        packager = await connect_agent("PACKAGER", uri)
+        try:
+            await packager.agent.advertise(skills=["maintenance"])
+            await packager.recorder.wait_for(
+                lambda msg: (
+                    msg.get("type") == MessageType.CAPABILITY_ADVERTISED
+                    and msg.get("agent") == "PACKAGER"
+                )
+            )
+            handle = await start_bridge(uri, request_timeout=3.0)
+            try:
+                yield handle.bridge
+            finally:
+                await handle.close()
+        finally:
+            await packager.close()
 
 
 @pytest.mark.asyncio
 async def test_mcp_route_task_observation_store_without_key_fails_closed(
-    tmp_path: Path,
+    tmp_path: Path, route_bridge: SynapseHubBridge
 ) -> None:
-    """Encrypted observation store without key returns an error string, not empty ranks."""
-    db, _key = _encrypted_claim_store(tmp_path)
-    bridge = _stub_bridge_for_route_task()
-    out = await bridge.route_task("T1", event_store=str(db))
-    text = out.lower()
-    # Must not silently rank as if observations were empty success.
-    assert text == "cannot read observed capability event store"
+    """Refuse an encrypted observation journal when the caller omits the key."""
+    db, _key = _encrypted_route_store(tmp_path)
+
+    out = await route_bridge.route_task("T1", event_store=str(db))
+
+    assert out == "cannot read observed capability event store"
     assert str(db) not in out
 
 
 @pytest.mark.asyncio
 async def test_mcp_route_task_observation_store_wrong_key_fails_closed(
-    tmp_path: Path,
+    tmp_path: Path, route_bridge: SynapseHubBridge
 ) -> None:
-    """Wrong SQLCipher key on observation store must fail closed."""
-    db, _key = _encrypted_claim_store(tmp_path)
+    """Refuse an encrypted observation journal when the supplied key differs."""
+    db, _key = _encrypted_route_store(tmp_path)
     wrong = generate_key_file(tmp_path / "wrong-route.key")
-    bridge = _stub_bridge_for_route_task()
-    out = await bridge.route_task("T1", event_store=str(db), event_store_key_file=str(wrong))
-    text = out.lower()
-    assert "candidates" not in text
-    assert text == "cannot read observed capability event store"
+
+    out = await route_bridge.route_task("T1", event_store=str(db), event_store_key_file=str(wrong))
+
+    assert out == "cannot read observed capability event store"
     assert str(db) not in out
 
 
 @pytest.mark.asyncio
-async def test_mcp_route_task_observation_store_with_key_succeeds(tmp_path: Path) -> None:
-    db, key = _encrypted_claim_store(tmp_path)
-    bridge = _stub_bridge_for_route_task()
-    out = await bridge.route_task("T1", event_store=str(db), event_store_key_file=str(key))
-    text = out.lower()
-    assert "file is not a database" not in text
-    # Recommendation JSON on success.
-    assert "{" in out
+async def test_mcp_route_task_observation_store_with_key_succeeds(
+    tmp_path: Path, route_bridge: SynapseHubBridge
+) -> None:
+    """Include provenance from the encrypted journal in a live advisory recommendation."""
+    db, key = _encrypted_route_store(tmp_path)
+    unobserved = json.loads(await route_bridge.route_task("T1"))
+    assert unobserved["task_id"] == "T1"
+    assert unobserved["candidates"] == []
+
+    result = json.loads(
+        await route_bridge.route_task("T1", event_store=str(db), event_store_key_file=str(key))
+    )
+
+    assert result["task_id"] == "T1"
+    (candidate,) = result["candidates"]
+    assert candidate["agent"] == "PACKAGER"
+    assert candidate["trust"] == "advisory-only"
+    assert candidate["observed_evidence"] == [
+        {"task_id": "PACKAGING-DONE", "seq": 2, "tokens": ["packaging"]}
+    ]
