@@ -11,6 +11,8 @@ from __future__ import annotations
 import asyncio
 import threading
 import time
+from collections.abc import Coroutine
+from pathlib import Path
 from typing import Any
 
 from a2a_server_helpers import RecordingAgent, SlowRecordingAgent
@@ -358,43 +360,94 @@ def test_duplicate_correlated_reply_does_not_append_second_completion() -> None:
     assert len(updated.get("artifacts", [])) == artifact_len
 
 
-def test_concurrent_duplicate_correlated_reply_completes_once() -> None:
-    bridge = A2ABridge(agent=RecordingAgent(), agent_card={}, target="WORKER", store=A2ATaskStore())
-    task = bridge.create_completed_task(
-        {
-            "messageId": "m1",
-            "role": "ROLE_USER",
-            "parts": [{"text": "hello"}],
-        },
-        target="WORKER",
-    )
-    original_set_status = bridge._set_task_status
+async def test_concurrent_duplicate_correlated_reply_completes_once(tmp_path: Path) -> None:
+    """Deliver two live replies while the first completion waits to be stored."""
+    writing = threading.Event()
+    allow_write = threading.Event()
+    duplicate_started = threading.Event()
+    state_path = tmp_path / "a2a-state.json"
 
-    def slow_set_status(*args: Any, **kwargs: Any) -> dict[str, Any]:
-        time.sleep(0.05)
-        return original_set_status(*args, **kwargs)
+    class PausedCompletionStore(A2ATaskStore):
+        """Hold a completed task just before committing it to the real store."""
 
-    bridge._set_task_status = slow_set_status  # type: ignore[method-assign] # probe double
-    frame = {
-        "type": "chat",
-        "sender": "WORKER",
-        "payload": "done",
-        "metadata": {"a2aTaskId": task["id"], "a2aContextId": task["contextId"]},
-    }
+        def put(self, task: dict[str, Any]) -> dict[str, Any]:
+            """Pause the completion while preserving the ordinary storage path."""
+            if task["status"]["state"] == "TASK_STATE_COMPLETED":
+                writing.set()
+                assert allow_write.wait(timeout=5)
+            return super().put(task)
 
-    threads = [
-        threading.Thread(target=bridge.handle_synapse_frame, args=(frame,)) for _ in range(2)
-    ]
-    for thread in threads:
-        thread.start()
-    for thread in threads:
-        thread.join(timeout=2.0)
+    async with running_hub() as (_, uri):
+        receiver = await connect_agent("A2A-BRIDGE", uri)
+        worker = await connect_agent("WORKER", uri)
+        inflight: list[asyncio.Task[None]] = []
 
-    updated = bridge.store.get(task["id"])
+        def submit(coro: Coroutine[Any, Any, None]) -> asyncio.Task[None]:
+            """Schedule and retain the real outgoing SDK operation."""
+            task = asyncio.create_task(coro)
+            inflight.append(task)
+            return task
+
+        bridge = A2ABridge(
+            agent=receiver.agent,
+            agent_card={},
+            target="WORKER",
+            store=PausedCompletionStore(state_path),
+            submit=submit,
+        )
+
+        def consume_duplicate(frame: dict[str, Any]) -> None:
+            """Enter the same production correlator on a second thread."""
+            duplicate_started.set()
+            bridge.handle_synapse_frame(frame)
+
+        try:
+            task = bridge.create_working_task(
+                _user_message("task-reply", "ctx-reply", "m1", "hello")
+            )
+            await asyncio.gather(*inflight)
+            request = await worker.recorder.wait_for(lambda m: m.get("payload") == "hello")
+            metadata = request["metadata"]
+            await worker.agent.chat(
+                "done", target=receiver.agent.name, metadata=metadata, client_msg_id="first-reply"
+            )
+            frame = await receiver.recorder.wait_for(lambda m: m.get("payload") == "done")
+            inflight.append(
+                asyncio.create_task(asyncio.to_thread(bridge.handle_synapse_frame, frame))
+            )
+            assert await asyncio.to_thread(writing.wait, 3.0)
+            await worker.agent.chat(
+                "done", target=receiver.agent.name, metadata=metadata, client_msg_id="retry-reply"
+            )
+            retry = await receiver.recorder.wait_for(
+                lambda m: m is not frame and m.get("payload") == "done"
+            )
+            duplicate = asyncio.create_task(asyncio.to_thread(consume_duplicate, retry))
+            inflight.append(duplicate)
+            assert await asyncio.to_thread(duplicate_started.wait, 3.0)
+            done, _ = await asyncio.wait({duplicate}, timeout=0.05)
+            assert not done
+            still_working = bridge.get_task(task["id"])
+            assert still_working is not None
+            assert still_working["status"]["state"] == "TASK_STATE_WORKING"
+            allow_write.set()
+            await asyncio.gather(*inflight)
+        finally:
+            allow_write.set()
+            await asyncio.gather(*inflight, return_exceptions=True)
+            await close_agents(worker, receiver)
+
+    reopened = A2ATaskStore(state_path)
+    updated = reopened.get(task["id"])
     assert updated is not None
     assert updated["status"]["state"] == "TASK_STATE_COMPLETED"
     assert len(updated.get("history", [])) == 2
     assert len(updated.get("artifacts", [])) == 1
+    assert updated["artifacts"][0]["parts"][0]["text"] == "done"
+    assert [event["task"]["status"]["state"] for event in reopened.event_history(task["id"])] == [
+        "TASK_STATE_WORKING",
+        "TASK_STATE_COMPLETED",
+    ]
 
 
 def _fallback_ids(bridge: A2ABridge, target: str) -> list[str]:
