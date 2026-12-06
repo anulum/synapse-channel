@@ -15,7 +15,7 @@ from typing import Any
 
 import pytest
 
-from synapse_channel import cli_policy_check
+from synapse_channel import cli, cli_policy_check
 from synapse_channel.core.merkle import root_to_json, run_root
 from synapse_channel.core.persistence import EventStore
 from synapse_channel.core.receipt_signing import (
@@ -114,14 +114,47 @@ def test_enforce_without_failures_returns_zero(tmp_path: Path) -> None:
     assert code == 0
 
 
-def test_warn_next_action_is_shown(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    """Identify the warning and show its suggested action."""
-    policy = _policy(tmp_path, {"evidence_freshness": {"max_age_seconds": 10}})
-    receipt = _receipt(tmp_path, freshness_seconds=99.0)
-    _run(["policy-check", "T1", "--policy", str(policy), "--receipt-json", str(receipt)])
+@pytest.mark.parametrize("enforce", [False, True], ids=["advisory", "enforce"])
+@pytest.mark.parametrize(
+    ("freshness", "maximum", "invalid_field"),
+    [
+        (99.0, 10, None),
+        ("99", "10", None),
+        ([], 10, "receipt freshness_seconds"),
+        ("pending", 10, "receipt freshness_seconds"),
+        ("Infinity", 10, "receipt freshness_seconds"),
+        (30.0, "later", "policy max_age_seconds"),
+    ],
+    ids=["number", "numeric-text", "wrong-shape", "invalid-text", "non-finite", "invalid-limit"],
+)
+def test_warn_next_action_is_shown(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    enforce: bool,
+    freshness: object,
+    maximum: int | str,
+    invalid_field: str | None,
+) -> None:
+    """Report a stale receipt or return the relevant numeric input error."""
+    policy = _policy(
+        tmp_path, {"evidence_freshness": {"max_age_seconds": maximum}}, mode="enforcement"
+    )
+    receipt = _receipt(tmp_path, freshness_seconds=freshness)
+    argv = ["policy-check", "T1", "--policy", str(policy), "--receipt-json", str(receipt)]
+    if enforce:
+        argv.append("--enforce")
+
+    code = cli.main(argv)
     out = capsys.readouterr().out
-    assert "  ! evidence_freshness:" in out
-    assert "next:" in out
+
+    if invalid_field is not None:
+        assert code == 2
+        assert out == f"policy-check error: {invalid_field} must be a finite number of seconds\n"
+    else:
+        assert code == 0
+        assert "  ! evidence_freshness:" in out
+        assert "evidence age 99s exceeds limit 10s" in out
+        assert "next:" in out
 
 
 def test_missing_policy_file_errors(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

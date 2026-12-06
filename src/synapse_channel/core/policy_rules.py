@@ -16,8 +16,9 @@ simply does not run — absent configuration never silently fails a release.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
-from typing import Any
+import math
+from collections.abc import Callable, Mapping, Sequence
+from typing import Any, SupportsFloat, SupportsIndex
 
 from synapse_channel.core.policy_engine import (
     FAIL,
@@ -26,15 +27,15 @@ from synapse_channel.core.policy_engine import (
     WARN,
     PolicyConfig,
     PolicyDecision,
+    PolicyError,
 )
-from synapse_channel.core.receipts import ReleaseReceipt
 
-RuleEvaluator = Callable[[ReleaseReceipt, dict[str, Any], str], PolicyDecision]
+RuleEvaluator = Callable[[Mapping[str, object], dict[str, Any], str], PolicyDecision]
 
 _PYTHON_SUFFIXES = (".py", ".pyi")
 
 
-def _items(receipt: ReleaseReceipt, key: str) -> list[str]:
+def _items(receipt: Mapping[str, object], key: str) -> list[str]:
     """Return a receipt list field as a list of strings, empty when absent."""
     value = receipt.get(key, [])
     if not isinstance(value, Sequence) or isinstance(value, str):
@@ -50,7 +51,7 @@ def _command_satisfied(command: str, evidence: list[str], known_failures: list[s
 
 
 def required_tests(
-    receipt: ReleaseReceipt, rule_cfg: dict[str, Any], subject: str
+    receipt: Mapping[str, object], rule_cfg: dict[str, Any], subject: str
 ) -> PolicyDecision:
     """Every declared test command must appear in evidence or a known failure."""
     commands = [str(command) for command in rule_cfg.get("commands", [])]
@@ -80,7 +81,7 @@ def required_tests(
 
 
 def strict_type_checking(
-    receipt: ReleaseReceipt, rule_cfg: dict[str, Any], subject: str
+    receipt: Mapping[str, object], rule_cfg: dict[str, Any], subject: str
 ) -> PolicyDecision:
     """Require a typecheck command behind code changes that touch Python files."""
     python_cfg = rule_cfg.get("python", rule_cfg)
@@ -113,7 +114,7 @@ def strict_type_checking(
 
 
 def owner_approval(
-    receipt: ReleaseReceipt, rule_cfg: dict[str, Any], subject: str
+    receipt: Mapping[str, object], rule_cfg: dict[str, Any], subject: str
 ) -> PolicyDecision:
     """Require each configured owner to appear in the receipt's approvals."""
     required = [str(owner) for owner in rule_cfg.get("owners", [])]
@@ -142,8 +143,22 @@ def owner_approval(
     )
 
 
+def _freshness_seconds(value: object, *, field: str) -> float:
+    """Read a finite age or limit and identify the input field on failure."""
+    error = f"{field} must be a finite number of seconds"
+    if not isinstance(value, (str, bytes, bytearray, SupportsFloat, SupportsIndex)):
+        raise PolicyError(error)
+    try:
+        seconds = float(value)
+    except (ValueError, OverflowError, TypeError) as exc:
+        raise PolicyError(error) from exc
+    if not math.isfinite(seconds):
+        raise PolicyError(error)
+    return seconds
+
+
 def evidence_freshness(
-    receipt: ReleaseReceipt, rule_cfg: dict[str, Any], subject: str
+    receipt: Mapping[str, object], rule_cfg: dict[str, Any], subject: str
 ) -> PolicyDecision:
     """Check the receipt's newest evidence is within the configured age."""
     max_age = rule_cfg.get("max_age_seconds")
@@ -160,12 +175,14 @@ def evidence_freshness(
             "receipt does not record evidence freshness",
             next_action="attach freshness_seconds when releasing so age can be checked",
         )
-    if float(freshness) > float(max_age):
+    age = _freshness_seconds(freshness, field="receipt freshness_seconds")
+    limit = _freshness_seconds(max_age, field="policy max_age_seconds")
+    if age > limit:
         return PolicyDecision(
             "evidence_freshness",
             WARN,
             subject,
-            f"evidence age {float(freshness):.0f}s exceeds limit {float(max_age):.0f}s",
+            f"evidence age {age:.0f}s exceeds limit {limit:.0f}s",
             evidence=(f"receipt:{subject}",),
             next_action="rerun the checks and attach fresh evidence",
         )
@@ -173,13 +190,13 @@ def evidence_freshness(
         "evidence_freshness",
         PASS,
         subject,
-        f"evidence age {float(freshness):.0f}s within limit {float(max_age):.0f}s",
+        f"evidence age {age:.0f}s within limit {limit:.0f}s",
         evidence=(f"receipt:{subject}",),
     )
 
 
 def no_merge_without_receipt(
-    receipt: ReleaseReceipt, rule_cfg: dict[str, Any], subject: str
+    receipt: Mapping[str, object], rule_cfg: dict[str, Any], subject: str
 ) -> PolicyDecision:
     """Require a receipt to carry at least one piece of evidence."""
     if not rule_cfg.get("required", False):
@@ -204,7 +221,7 @@ def no_merge_without_receipt(
 
 
 def known_failure_acknowledgement(
-    receipt: ReleaseReceipt, rule_cfg: dict[str, Any], subject: str
+    receipt: Mapping[str, object], rule_cfg: dict[str, Any], subject: str
 ) -> PolicyDecision:
     """Each declared known failure must name a non-trivial reason."""
     del rule_cfg
@@ -232,7 +249,7 @@ def known_failure_acknowledgement(
 
 
 def generated_artifact_parity(
-    receipt: ReleaseReceipt, rule_cfg: dict[str, Any], subject: str
+    receipt: Mapping[str, object], rule_cfg: dict[str, Any], subject: str
 ) -> PolicyDecision:
     """Match changed sources to an updated or justified generated set."""
     del rule_cfg
@@ -271,14 +288,14 @@ RULE_EVALUATORS: dict[str, RuleEvaluator] = {
 
 
 def evaluate_policy(
-    receipt: ReleaseReceipt, config: PolicyConfig, *, subject: str = ""
+    receipt: Mapping[str, object], config: PolicyConfig, *, subject: str = ""
 ) -> list[PolicyDecision]:
     """Evaluate every configured rule against a receipt, in configuration order.
 
     Parameters
     ----------
-    receipt : ReleaseReceipt
-        The release receipt whose evidence is judged.
+    receipt : Mapping[str, object]
+        Read-only view of the supplied release receipt and its evidence.
     config : PolicyConfig
         The validated policy; only the rules it configures are evaluated.
     subject : str, optional

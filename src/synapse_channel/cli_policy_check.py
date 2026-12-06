@@ -297,14 +297,10 @@ def _cmd_policy_check(args: argparse.Namespace) -> int:
     try:
         config, provenance = _checked_policy(args)
         receipt = _load_receipt(args.receipt_json)
+        decisions = evaluate_policy(receipt, config, subject=args.task)
     except PolicyError as exc:
         print(f"policy-check error: {exc}")
         return 2
-    decisions = evaluate_policy(
-        receipt,  # type: ignore[arg-type] # JSON is not a ReleaseReceipt
-        config,
-        subject=args.task,
-    )
     try:
         signature_check, body_check, binding_check = _evaluate_evidence_checks(
             args, receipt, decisions

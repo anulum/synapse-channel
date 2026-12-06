@@ -26,6 +26,9 @@ The advisory decision layer is implemented in
 - A valid advisory evaluation exits `0`; with `--enforce`, a failing rule in an
   enforcement-mode policy exits `1`. Invalid or unavailable inputs and failed
   commitment/signature processing errors can exit `2` regardless of advisory mode.
+- The evidence freshness rule accepts finite ages and limits in seconds,
+  including numeric strings in existing receipts and policies. Invalid values
+  used by this rule produce a field-specific input error and exit `2`.
 
 These rules inspect the supplied receipt's declarations; they do not rerun its
 test/typecheck commands or independently authenticate an owner-approval string.
