@@ -8,30 +8,48 @@
 
 from __future__ import annotations
 
+import ssl
+from dataclasses import replace
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
 import pytest
+from cryptography.hazmat.primitives import serialization
+from websockets.asyncio.client import connect
 
+from hub_e2e_helpers import read_until_type, running_hub, send_json
+from multihub_tls_helpers import certificate_authority, issue_identity
 from synapse_channel.core import operator_relay_forwarding as orf
 from synapse_channel.core.acl import OPERATOR_RELAY, AclPolicy, AclRule
-from synapse_channel.core.journal import RELAY_DIRECTION_OUT
+from synapse_channel.core.federation import FederationBundle, FederationPeer, ScopeGrant
+from synapse_channel.core.hub import SynapseHub
+from synapse_channel.core.journal import RELAY_DIRECTION_IN, RELAY_DIRECTION_OUT, EventKind
+from synapse_channel.core.multihub_serving import MultiHubServingGrant, MultiHubServingPolicy
+from synapse_channel.core.namespace_ownership import NamespaceOwnership
 from synapse_channel.core.operator_relay_routing import RelayRoute, RelayRouteKind
 from synapse_channel.core.operator_relay_transport import (
     OperatorRelayPeer,
     RelayTransportError,
+    parse_relay_peers,
 )
 from synapse_channel.core.operator_relay_wire import (
     RelayActionRequest,
     RelayActionResult,
     RelayWireError,
+    decode_relay_result,
+    encode_relay_request,
 )
+from synapse_channel.core.persistence import EventStore
 from synapse_channel.core.protocol import MessageType
+from synapse_channel.core.tls import (
+    MTLSPeerTrustBundle,
+    MTLSTrustedPeer,
+    build_server_ssl_context,
+    certificate_sha256_pin,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
-
-    from synapse_channel.core.namespace_ownership import NamespaceOwnership
-    from synapse_channel.core.persistence import EventStore
 
 _REQUEST = RelayActionRequest(
     action="force_release",
@@ -49,6 +67,41 @@ _RELAY_GRANT = AclPolicy(
     [AclRule(OPERATOR_RELAY, "namespace", "lab-a/shared", "", "alice may relay in lab-a")]
 )
 """The origin's policy: the requester ``alice`` may relay in the request's namespace."""
+
+
+def _relay_owner_policy(namespace: str, origin_id: str, pin: str) -> MultiHubServingPolicy:
+    """Enrol the fixture origin certificate for release in a single namespace."""
+    domain = "relay-fixture-origin"
+    key_id = "relay-fixture-key"
+    return MultiHubServingPolicy(
+        federation=FederationBundle(
+            [
+                FederationPeer(
+                    domain_id=domain,
+                    namespaces=frozenset({namespace}),
+                    certificate_pins=frozenset({pin}),
+                    signing_key_ids=frozenset({key_id}),
+                    scope_grants=(ScopeGrant(verb="release", namespace=namespace),),
+                )
+            ]
+        ),
+        mtls=MTLSPeerTrustBundle(
+            peers={
+                domain: MTLSTrustedPeer(
+                    peer_id=domain,
+                    certificate_pins=frozenset({pin}),
+                    signing_key_ids=frozenset({key_id}),
+                    projects=frozenset({namespace}),
+                )
+            }
+        ),
+        grants={
+            origin_id: MultiHubServingGrant(
+                domain_id=domain, namespace=namespace, signing_key_id=key_id
+            )
+        },
+        clock=lambda: 0.0,
+    )
 
 
 class _Decision:
@@ -238,38 +291,83 @@ class TestHandledPaths:
         assert proceed is False
         assert rec.sent[0]["detail"] == "relay route has no configured peer"
 
-    async def test_forward_passes_a_configured_secure_connector(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
-        connector = object()
-        peer = OperatorRelayPeer(
-            uri="wss://owner.test",
-            connector=connector,  # type: ignore[arg-type] # probe
+    async def test_forward_passes_a_configured_secure_connector(self, tmp_path: Path) -> None:
+        """Apply a release through a pinned, client-authenticated relay and audit both sides."""
+        namespace = "RELAYTEST"
+        origin_id, owner_id = "syn-origin", "syn-owner"
+        holder = f"{namespace}/holder"
+        request = replace(_REQUEST, action="release", namespace=namespace, origin_hub_id=origin_id)
+        ca_key, ca_cert = certificate_authority("operator relay test CA")
+        ca_pem = ca_cert.public_bytes(serialization.Encoding.PEM)
+        owner_tls = issue_identity(tmp_path, "owner", ca_key=ca_key, ca_cert=ca_cert, server=True)
+        origin_tls = issue_identity(tmp_path, "origin", ca_key=ca_key, ca_cert=ca_cert)
+        owner_context = build_server_ssl_context(
+            certfile=owner_tls.cert, keyfile=owner_tls.key, client_ca_data=ca_pem
         )
-        monkeypatch.setattr(
-            orf,
-            "route_operator_relay",
-            lambda d, *, relay_peers: RelayRoute(RelayRouteKind.FORWARD, peer=peer),
-        )
-        monkeypatch.setattr(orf, "decode_relay_request", lambda data: _REQUEST)
-        captured: dict[str, Any] = {}
-
-        async def _forwarder(request: RelayActionRequest, **kwargs: Any) -> RelayActionResult:
-            captured.update(kwargs)
-            return RelayActionResult(
-                applied=True,
-                action=request.action,
-                namespace=request.namespace,
-                task_id=request.task_id,
-                owner_hub_id="syn-owner",
-                detail="released",
+        assert owner_context is not None
+        holder_context = ssl.create_default_context(cadata=ca_pem.decode("ascii"))
+        owners = {namespace: owner_id}
+        origin_db, owner_db = tmp_path / "origin.db", tmp_path / "owner.db"
+        with EventStore(owner_db) as owner_journal, EventStore(origin_db) as origin_journal:
+            owner = SynapseHub(
+                hub_id=owner_id,
+                journal=owner_journal,
+                namespace_ownership=NamespaceOwnership(owners=owners, local_hub_id=owner_id),
+                multihub_serving_policy=_relay_owner_policy(
+                    namespace, origin_id, certificate_sha256_pin(origin_tls.cert)
+                ),
             )
+            async with (
+                running_hub(owner, ssl_context=owner_context) as (_, owner_uri),
+                connect(owner_uri, ssl=holder_context) as holder_socket,
+            ):
+                await read_until_type(holder_socket, MessageType.WELCOME)
+                await send_json(
+                    holder_socket, sender=holder, type=MessageType.CLAIM, task_id=request.task_id
+                )
+                granted = await read_until_type(holder_socket, MessageType.CLAIM_GRANTED)
+                assert granted["task_id"] == request.task_id
+                peers = parse_relay_peers(
+                    [f"{owner_id}={owner_uri}"],
+                    pins={owner_id: certificate_sha256_pin(owner_tls.cert)},
+                    client_certificate_file=str(origin_tls.cert),
+                    client_key_file=str(origin_tls.key),
+                )
+                origin = SynapseHub(
+                    hub_id=origin_id,
+                    journal=origin_journal,
+                    namespace_ownership=NamespaceOwnership(owners=owners, local_hub_id=origin_id),
+                    relay_peers=peers,
+                    acl_policy=AclPolicy([AclRule(OPERATOR_RELAY, "namespace", namespace)]),
+                )
+                async with running_hub(origin) as (_, origin_uri), connect(origin_uri) as operator:
+                    await read_until_type(operator, MessageType.WELCOME)
+                    await send_json(
+                        operator,
+                        sender=request.operator,
+                        type=MessageType.OPERATOR_RELAY_REQUEST,
+                        **encode_relay_request(request),
+                    )
+                    reply = decode_relay_result(
+                        await read_until_type(operator, MessageType.OPERATOR_RELAY_RESULT)
+                    )
+                    assert reply.applied is True
+                    assert reply.owner_hub_id == owner_id
+                    assert reply.task_id == request.task_id
+                    assert request.task_id not in owner.state.claims
 
-        gate = _build(ownership=_Ownership(), forwarder=_forwarder, recorder=_Recorder())
-        await gate.route(
-            "alice", MessageType.OPERATOR_RELAY_REQUEST, {"namespace": "lab-a/shared"}, object()
-        )
-        assert captured["connector"] is connector
+        with EventStore(owner_db) as owner_journal, EventStore(origin_db) as origin_journal:
+            (outbound,) = (
+                e.payload for e in origin_journal.read_all() if e.kind == EventKind.OPERATOR_RELAY
+            )
+            (inbound,) = (
+                e.payload for e in owner_journal.read_all() if e.kind == EventKind.OPERATOR_RELAY
+            )
+        assert (outbound["direction"], outbound["owner_hub_id"]) == (RELAY_DIRECTION_OUT, owner_id)
+        assert (inbound["direction"], inbound["peer"]) == (RELAY_DIRECTION_IN, origin_id)
+        assert inbound["previous_owner"] == holder
+        assert (inbound["task_id"], inbound["operator"]) == (request.task_id, request.operator)
+        assert outbound["detail"] == inbound["detail"] == reply.detail
 
     async def test_forward_transport_failure_fails_closed(
         self, monkeypatch: pytest.MonkeyPatch
