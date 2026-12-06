@@ -59,9 +59,7 @@ def test_peer_from_dict_is_deny_by_default_on_omissions() -> None:
 
 def test_peer_from_dict_rejects_bad_inputs() -> None:
     with pytest.raises(FederationStoreError, match="must be a mapping"):
-        peer_from_dict(
-            ["not", "a", "mapping"]  # type: ignore[arg-type]  # intentional malformed input
-        )
+        peer_from_dict(["not", "a", "mapping"])
     with pytest.raises(FederationStoreError, match="non-empty domain_id"):
         peer_from_dict({"domain_id": "  "})
     with pytest.raises(FederationStoreError, match="'namespaces' must be a list"):

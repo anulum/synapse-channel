@@ -99,16 +99,24 @@ def test_import_reports_a_missing_bundle(
 
 
 def test_import_reports_invalid_bundle(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    bad_json = tmp_path / "bad.json"
-    bad_json.write_text("{not json", encoding="utf-8")
-    args = _args("import", str(bad_json), "--confirmed-by", "a", "--store", str(tmp_path / "s"))
-    assert _cmd_import(args) == 2
-    assert "invalid federation bundle" in capsys.readouterr().err
+    """Refuse malformed bundles through the public CLI and preserve the current store."""
+    from synapse_channel.cli import main
 
-    no_domain = _write_bundle(tmp_path, {"namespaces": ["x"]}, name="no_domain.json")
-    args2 = _args("import", no_domain, "--confirmed-by", "a", "--store", str(tmp_path / "s"))
-    assert _cmd_import(args2) == 2
-    assert "invalid federation bundle" in capsys.readouterr().err
+    store = tmp_path / "store.json"
+    options = ["federation", "import", "--confirmed-by", "fixtures", "--store", str(store)]
+    assert main([*options, _write_bundle(tmp_path, _BUNDLE)]) == 0
+    capsys.readouterr()
+    original = store.read_bytes()
+    bundle = tmp_path / "invalid.json"
+    for material, detail in (
+        ("{not json", "invalid federation bundle"),
+        ("[]", "federation bundle must be a mapping"),
+        ('{"namespaces": ["x"]}', "non-empty domain_id"),
+    ):
+        bundle.write_text(material, encoding="utf-8")
+        assert main([*options, str(bundle)]) == 2
+        assert detail in capsys.readouterr().err
+        assert store.read_bytes() == original
 
 
 def test_list_empty_and_populated(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

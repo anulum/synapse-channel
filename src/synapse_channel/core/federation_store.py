@@ -137,7 +137,7 @@ def peer_to_dict(peer: FederationPeer) -> dict[str, Any]:
     }
 
 
-def peer_from_dict(data: Mapping[str, Any]) -> FederationPeer:
+def peer_from_dict(data: object) -> FederationPeer:
     """Parse a :class:`FederationPeer` from a bundle mapping, deny-by-default on omissions.
 
     Only ``domain_id`` is required; everything else defaults to empty, so a bundle that
@@ -145,8 +145,8 @@ def peer_from_dict(data: Mapping[str, Any]) -> FederationPeer:
 
     Parameters
     ----------
-    data : Mapping
-        The peer sub-mapping of a federation bundle.
+    data : object
+        The decoded peer data, which must be a mapping.
 
     Returns
     -------
