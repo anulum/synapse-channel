@@ -7,7 +7,7 @@
 # SYNAPSE_CHANNEL — tests for the Participant memory contract
 """Pin structural honesty and immutable bounds of recalled memory records."""
 
-from dataclasses import FrozenInstanceError
+from dataclasses import FrozenInstanceError, fields
 
 import pytest
 
@@ -39,7 +39,7 @@ def _hit(
 
 
 def _malformed_hit(**changes: object) -> MemoryHit:
-    fields: dict[str, object] = {
+    values: dict[str, object] = {
         "source": "trace.md",
         "kind": "trace",
         "score": 0.75,
@@ -47,8 +47,8 @@ def _malformed_hit(**changes: object) -> MemoryHit:
         "presentation": "validated",
         "provenance": "REMANENTIA /recall",
     }
-    fields.update(changes)
-    return MemoryHit(**fields)  # type: ignore[arg-type] # wrong shape on purpose
+    values.update(changes)
+    return MemoryHit(**values)  # type: ignore[arg-type] # wrong shape on purpose
 
 
 @pytest.mark.parametrize("mode", ["validated", "boundary", "refuted"])
@@ -75,8 +75,9 @@ def test_hit_is_frozen_and_discards_non_finite_scores() -> None:
     assert _hit(score=float("inf")).score is None
     assert _hit(score=2).score == 2.0
     hit = _hit()
-    with pytest.raises(FrozenInstanceError):
-        hit.source = "changed"  # type: ignore[misc] # frozen probe
+    for field in fields(hit):
+        with pytest.raises(FrozenInstanceError):
+            setattr(hit, field.name, "changed")
 
 
 @pytest.mark.parametrize("field", ["source", "kind", "snippet", "provenance"])
@@ -103,8 +104,9 @@ def test_recall_result_pins_abstention_and_tuple_shape() -> None:
     result = MemoryRecallResult("q", (hit,), False, "REMANENTIA", "boundary data")
     assert result.hits == (hit,)
     assert MemoryRecallResult("q", (), True, "REMANENTIA", "no hits").abstained
-    with pytest.raises(FrozenInstanceError):
-        result.note = "changed"  # type: ignore[misc] # frozen probe
+    for field in fields(result):
+        with pytest.raises(FrozenInstanceError):
+            setattr(result, field.name, "changed")
     with pytest.raises(ValueError, match="exactly when"):
         MemoryRecallResult("q", (), False, "REMANENTIA", "bad")
     with pytest.raises(ValueError, match="exactly when"):
@@ -112,15 +114,15 @@ def test_recall_result_pins_abstention_and_tuple_shape() -> None:
 
 
 def _malformed_recall(**changes: object) -> MemoryRecallResult:
-    fields: dict[str, object] = {
+    values: dict[str, object] = {
         "query": "q",
         "hits": (),
         "abstained": True,
         "source": "REMANENTIA",
         "note": "none",
     }
-    fields.update(changes)
-    return MemoryRecallResult(**fields)  # type: ignore[arg-type] # wrong shape on purpose
+    values.update(changes)
+    return MemoryRecallResult(**values)  # type: ignore[arg-type] # wrong shape on purpose
 
 
 def _malformed_policy(**changes: object) -> MemoryPolicy:
@@ -208,5 +210,6 @@ def test_memory_policy_rejects_unbounded_values(changes: dict[str, object]) -> N
 def test_memory_policy_normalises_timeout_and_is_frozen() -> None:
     policy = MemoryPolicy(timeout_seconds=2, top_k=5, max_chars=512)
     assert policy.timeout_seconds == 2.0
-    with pytest.raises(FrozenInstanceError):
-        policy.top_k = 4  # type: ignore[misc] # frozen probe
+    for field in fields(policy):
+        with pytest.raises(FrozenInstanceError):
+            setattr(policy, field.name, 4)
