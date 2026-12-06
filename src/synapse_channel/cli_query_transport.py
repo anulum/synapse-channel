@@ -42,6 +42,7 @@ async def _query_attempt(
     attempts: int,
     ready_timeout: float,
     suppress_identity_refusal: bool,
+    report_connect_failure: Callable[[str], None] = print,
     surface_error: bool = False,
 ) -> tuple[int, bool]:
     """Run one query connection and classify an identity-only refusal."""
@@ -58,7 +59,9 @@ async def _query_attempt(
     conn_task = asyncio.create_task(agent.connect())
     try:
         if not await agent.wait_until_ready(timeout=ready_timeout):
-            return _connection_failure(agent, failure_name, uri, suppress_identity_refusal)
+            return _connection_failure(
+                agent, failure_name, uri, suppress_identity_refusal, report_connect_failure
+            )
         try:
             await request(agent)
         except ConnectionClosed:
@@ -67,7 +70,9 @@ async def _query_attempt(
             # listener record why, briefly, and report that instead of a
             # traceback; nothing was sent, so nothing is retried.
             await asyncio.wait((conn_task,), timeout=CLOSE_REPORT_SECONDS)
-            return _connection_failure(agent, failure_name, uri, suppress_identity_refusal)
+            return _connection_failure(
+                agent, failure_name, uri, suppress_identity_refusal, report_connect_failure
+            )
         await _await_reply(agent, results, errors, attempts=attempts, surface_error=surface_error)
         if results:
             render(results[-1])
@@ -76,7 +81,9 @@ async def _query_attempt(
             print(errors[-1])
             return 1, False
         if agent.last_close_code is not None:
-            return _connection_failure(agent, failure_name, uri, suppress_identity_refusal)
+            return _connection_failure(
+                agent, failure_name, uri, suppress_identity_refusal, report_connect_failure
+            )
         print(
             "synapse: no matching reply before the response deadline; "
             "request outcome is unconfirmed and any write may already have been applied. "
@@ -117,12 +124,16 @@ async def _await_reply(
 
 
 def _connection_failure(
-    agent: SynapseAgent, name: str, uri: str, suppress_identity_refusal: bool
+    agent: SynapseAgent,
+    name: str,
+    uri: str,
+    suppress_identity_refusal: bool,
+    report: Callable[[str], None],
 ) -> tuple[int, bool]:
     """Classify a closed connection without treating timeout as identity refusal."""
     identity_refused = is_identity_refused_close(agent.last_close_code, agent.last_close_reason)
     if not (identity_refused and suppress_identity_refusal):
-        print(
+        report(
             describe_connect_failure(
                 name, uri, close_code=agent.last_close_code, close_reason=agent.last_close_reason
             )
@@ -154,6 +165,7 @@ async def _query_hub(
     ready_timeout: float = 5.0,
     identity_fallback_name: str | None = None,
     surface_error: bool = False,
+    report_connect_failure: Callable[[str], None] = print,
 ) -> int:
     """Connect, issue one request, await the matching reply, render it, and exit.
 
@@ -199,6 +211,8 @@ async def _query_hub(
         arrives before the response deadline. A missing reply leaves the request
         outcome unconfirmed: a write may have committed. It is never retried
         automatically or treated as an identity refusal.
+    report_connect_failure : Callable[[str], None], optional
+        Writes the connection diagnostic. Defaults to stdout for direct queries.
     """
     fallback = str(identity_fallback_name or "").strip()
     primary_code, identity_refused = await _query_attempt(
@@ -215,6 +229,7 @@ async def _query_hub(
         ready_timeout=ready_timeout,
         suppress_identity_refusal=bool(fallback and fallback != name),
         surface_error=surface_error,
+        report_connect_failure=report_connect_failure,
     )
     if not identity_refused or not fallback or fallback == name:
         return primary_code
@@ -232,5 +247,6 @@ async def _query_hub(
         ready_timeout=ready_timeout,
         suppress_identity_refusal=False,
         surface_error=surface_error,
+        report_connect_failure=report_connect_failure,
     )
     return fallback_code

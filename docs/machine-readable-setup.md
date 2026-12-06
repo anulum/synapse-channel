@@ -55,6 +55,8 @@ The `inspection` document reports:
   `MainPID`, when one exists.
 
 The command uses the same identity and hub diagnostics as `synapse doctor`.
+With `--json`, stdout contains one inspection or error document. Connection
+diagnostics go to stderr.
 `--project`, `--id`, and `--uri` select non-secret inputs. A secured hub may use
 an existing `SYNAPSE_TOKEN` environment value; the probe never emits it. There
 is deliberately no `--token` argument. The URI must use `ws://` or `wss://` and

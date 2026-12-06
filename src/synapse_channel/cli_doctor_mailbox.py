@@ -9,7 +9,9 @@
 
 from __future__ import annotations
 
+import sys
 from dataclasses import dataclass
+from functools import partial
 
 from synapse_channel.cli_query_transport import AgentFactory, _query_hub
 from synapse_channel.client.diagnostics import Diagnosis
@@ -66,6 +68,7 @@ async def fetch_doctor_roster(
         render=captured.append,
         agent_factory=agent_factory,
         ready_timeout=ready_timeout,
+        report_connect_failure=partial(print, file=sys.stderr),
     )
     if code != 0:
         return None

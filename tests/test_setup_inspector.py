@@ -8,13 +8,21 @@
 
 from __future__ import annotations
 
+import asyncio
+import json
 from collections.abc import Awaitable
+from pathlib import Path
 from subprocess import CompletedProcess
 from typing import Any
 
 import pytest
 
+from hub_e2e_helpers import connect_agent, running_hub
+from synapse_channel.cli import main
+from synapse_channel.cli_query_transport import _query_hub
+from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.client.diagnostics import Diagnosis
+from synapse_channel.core.protocol import MessageType
 from synapse_channel.setup_contract import setup_schema
 from synapse_channel.setup_inspector import (
     PlatformSnapshot,
@@ -195,3 +203,86 @@ def test_systemd_hub_pid_probe_requires_a_successful_positive_pid(
         lambda *_args, **_kwargs: CompletedProcess([], 0, stdout="invalid\n"),
     )
     assert systemd_user_hub_pid("/usr/bin/systemctl") is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("agent_id", "with_waiter", "refused"),
+    [("probe", True, False), ("probe", False, False), ("CHECK/probe", False, True)],
+)
+async def test_setup_inspect_emits_one_json_document_with_a_live_hub(
+    agent_id: str,
+    with_waiter: bool,
+    refused: bool,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Inspection reserves stdout for a document on success and on probe failures."""
+    monkeypatch.setenv("SYN_HOME", str(tmp_path))
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
+    monkeypatch.delenv("SYNAPSE_TOKEN", raising=False)
+    async with running_hub() as (_, uri):
+        waiter = await connect_agent("CHECK/claude-probe-rx", uri) if with_waiter else None
+        try:
+            code = await asyncio.to_thread(
+                main,
+                [
+                    "setup",
+                    "inspect",
+                    "--profile",
+                    "local-single-user",
+                    "--uri",
+                    uri,
+                    "--project",
+                    "CHECK",
+                    "--id",
+                    agent_id,
+                    "--json",
+                ],
+            )
+        finally:
+            if waiter is not None:
+                await waiter.close()
+
+    captured = capsys.readouterr()
+    document = json.loads(captured.out)
+    assert document["document_kind"] == "inspection"
+    assert document["ready"] is with_waiter
+    assert code == (0 if with_waiter else 1)
+    assert ("not a valid agent identifier" in captured.err) is refused
+
+
+@pytest.mark.asyncio
+async def test_roster_connection_close_uses_the_selected_diagnostic_sink(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Route an actual socket close between registration and the roster request."""
+    diagnostics: list[str] = []
+    snapshots: list[object] = []
+
+    async def close_before_request(agent: SynapseAgent) -> None:
+        """Close the real connection, then let the normal write raise ConnectionClosed."""
+        connection = agent.connection
+        assert connection is not None
+        await connection.close()
+        await connection.send(json.dumps({"type": MessageType.WHO_REQUEST}))
+
+    async with running_hub() as (_, uri):
+        status = await _query_hub(
+            uri=uri,
+            name="CHECK/close-probe",
+            token=None,
+            response_type=MessageType.WHO_SNAPSHOT,
+            request=close_before_request,
+            render=snapshots.append,
+            report_connect_failure=diagnostics.append,
+        )
+
+    assert status == 1
+    assert snapshots == []
+    assert len(diagnostics) == 1
+    assert diagnostics[0].startswith("[CHECK/close-probe] ")
+    assert capsys.readouterr().out == ""
