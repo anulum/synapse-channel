@@ -196,13 +196,19 @@ def test_accounting_refuses_a_bad_pid_and_states_discovery_bounds() -> None:
         account_process(True)
     with pytest.raises(ValueError):
         account_process(0)
+    # Sample before the spawn so discovery also exercises a cached process tree.
+    account_process(os.getpid())
     gone = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
     gone_pid = gone.pid
     try:
-        time.sleep(0.3)
-        parent = account_process(os.getpid())
-        tree = parent["tree_pids"]
-        assert isinstance(tree, list)
+        deadline = time.monotonic() + 5.0
+        while True:
+            tree = account_process(os.getpid())["tree_pids"]
+            assert isinstance(tree, list)
+            if gone_pid in tree:
+                break
+            assert time.monotonic() < deadline, "the live child never appeared in the process tree"
+            time.sleep(0.05)
         assert tree.count(gone_pid) == 1
         assert account_process(os.getpid())["tree_pids"] == tree
     finally:
@@ -438,6 +444,8 @@ def test_windows_readers_refuse_any_other_host() -> None:
     """Windows readers return an explicit gap on a host that has no Windows API."""
     if sys.platform == "win32":
         pytest.skip("the Windows bodies are measured on Windows")
+    from ctypes import wintypes
+
     from synapse_channel.host_sessions_accounting import (
         _account_windows,
         _image_of,
@@ -451,9 +459,10 @@ def test_windows_readers_refuse_any_other_host() -> None:
     assert gap["status"] == "unavailable" and gap["requested_pid"] == os.getpid()
     assert _windows_snapshot() == {}
     assert _windows_birth(os.getpid()) is None
-    assert _working_set_kib(0) is None  # type: ignore[arg-type]  # refused before use
     assert _image_of(os.getpid()) == ""
-    assert _owner_sid(None, 0) is None  # type: ignore[arg-type]  # refused before use
+    for handle in (wintypes.HANDLE(), wintypes.HANDLE(1)):
+        assert _working_set_kib(handle) is None
+        assert _owner_sid(None, handle) is None
 
 
 @pytest.mark.skipif(
