@@ -21,6 +21,7 @@ per file in the same way.
 from __future__ import annotations
 
 import ast
+import re
 from pathlib import Path
 
 import pytest
@@ -28,6 +29,8 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "src"
 CHOKE_POINT = "src/synapse_channel/core/process_launch.py"
+_NOSEC = re.compile(r"#\s*nosec\b")
+"""Bandit's own marker form: ``#`` and ``nosec`` with any spacing between them."""
 
 _LAUNCH_MODULES = frozenset({"subprocess", "asyncio.subprocess", "pty"})
 _ASYNC_LAUNCHERS = frozenset(
@@ -191,6 +194,13 @@ NOSEC_LINES = {
 def launch_primitives(tree: ast.AST) -> frozenset[str]:
     """Return every process-launch primitive a module's syntax tree names."""
     found: set[str] = set()
+    os_names = {"os"} | {
+        alias.asname
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Import)
+        for alias in node.names
+        if alias.name == "os" and alias.asname
+    }
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             found.update(
@@ -201,7 +211,7 @@ def launch_primitives(tree: ast.AST) -> frozenset[str]:
         elif isinstance(node, ast.ImportFrom) and node.module:
             found.update(_from_import(node.module, node.names))
         elif isinstance(node, ast.Attribute):
-            found.update(_attribute(node))
+            found.update(_attribute(node, os_names))
         elif isinstance(node, ast.Call):
             found.update(_dynamic_import(node))
     return frozenset(found)
@@ -219,11 +229,15 @@ def _from_import(module: str, names: list[ast.alias]) -> set[str]:
     return set()
 
 
-def _attribute(node: ast.Attribute) -> set[str]:
-    """Return the launch primitive an attribute access names, if any."""
+def _attribute(node: ast.Attribute, os_names: set[str]) -> set[str]:
+    """Return the launch primitive an attribute access names, if any.
+
+    ``os_names`` holds ``os`` and every name the module bound to it with ``as``.
+    """
     if node.attr in _ASYNC_LAUNCHERS:
         return {f"asyncio.{node.attr}"}
-    if node.attr in _OS_LAUNCHERS and isinstance(node.value, ast.Name) and node.value.id == "os":
+    value = node.value
+    if node.attr in _OS_LAUNCHERS and isinstance(value, ast.Name) and value.id in os_names:
         return {f"os.{node.attr}"}
     return set()
 
@@ -235,7 +249,9 @@ def _dynamic_import(node: ast.Call) -> set[str]:
     if name not in {"import_module", "__import__"} or not node.args:
         return set()
     target = node.args[0]
-    if isinstance(target, ast.Constant) and target.value in _LAUNCH_MODULES:
+    if not (isinstance(target, ast.Constant) and isinstance(target.value, str)):
+        return set()
+    if target.value in _LAUNCH_MODULES or target.value.startswith("subprocess."):
         return {f"dynamic {target.value}"}
     return set()
 
@@ -276,9 +292,28 @@ def test_every_source_nosec_line_is_ledgered() -> None:
     counted = {
         path.relative_to(ROOT).as_posix(): count
         for path in sorted(SOURCE.rglob("*.py"))
-        if (count := path.read_text(encoding="utf-8").count("# nosec"))
+        if (count := nosec_lines(path.read_text(encoding="utf-8")))
     }
     assert counted == NOSEC_LINES
+
+
+def nosec_lines(text: str) -> int:
+    """Return how many lines of ``text`` carry a Bandit ``nosec`` marker."""
+    return sum(1 for line in text.splitlines() if _NOSEC.search(line))
+
+
+@pytest.mark.parametrize(
+    ("text", "count"),
+    [
+        ("x = 1  # nosec B105", 1),
+        ("x = 1  #nosec", 1),
+        ("x = 1  #   nosec: B105", 1),
+        ("x = 1  # nosecure\ny = 2  # no sec", 0),
+    ],
+)
+def test_the_nosec_count_follows_bandits_marker_form(text: str, count: int) -> None:
+    """Every spacing Bandit honours is counted; other words are not."""
+    assert nosec_lines(text) == count
 
 
 @pytest.mark.parametrize(
@@ -301,6 +336,9 @@ def test_every_source_nosec_line_is_ledgered() -> None:
         ("import pty", "import pty"),
         ("importlib.import_module('subprocess')", "dynamic subprocess"),
         ("__import__('pty')", "dynamic pty"),
+        ("importlib.import_module('subprocess.foo')", "dynamic subprocess.foo"),
+        ("import os as _os\n_os.system('x')", "os.system"),
+        ("from os import execvp as replace_self", "os.execvp"),
     ],
 )
 def test_the_scan_names_each_way_to_start_a_process(source: str, primitive: str) -> None:
