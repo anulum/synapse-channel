@@ -13,16 +13,22 @@ import json
 from pathlib import Path
 
 import pytest
+from wasmtime import wat2wasm
 
+from cli_e2e_helpers import run_cli
 from synapse_channel.cli_sandbox import _cmd_run, _cmd_test, add_parsers
+from synapse_channel.core.sandbox_policy import CapabilityManifest
 from synapse_channel.core.sandbox_receipt import (
+    EXIT_ERROR,
     EXIT_OK,
     PreflightReport,
     RunReceipt,
+    build_run_receipt,
     digest_bytes,
 )
 
-_WASM = b"\x00asm\x01\x00\x00\x00fake-module-bytes"
+_WASM = bytes(wat2wasm('(module (func (export "run") (result i32) i32.const 7))'))
+_CUSTOM_WASM = bytes(wat2wasm('(module (func (export "other") (result i32) i32.const 7))'))
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -35,9 +41,10 @@ def _args(*argv: str) -> argparse.Namespace:
     return _parser().parse_args(["sandbox", *argv])
 
 
-def _tool(tmp_path: Path) -> Path:
+def _tool(tmp_path: Path, module: bytes = _WASM) -> Path:
+    """Write an inert tool fixture with a pure numeric entrypoint."""
     path = tmp_path / "tool.wasm"
-    path.write_bytes(_WASM)
+    path.write_bytes(module)
     return path
 
 
@@ -51,75 +58,6 @@ def _manifest_file(tmp_path: Path, **overrides: object) -> Path:
     path = tmp_path / "manifest.json"
     path.write_text(json.dumps(data), encoding="utf-8")
     return path
-
-
-def _receipt(**fields: object) -> RunReceipt:
-    base: RunReceipt = {
-        "tool_id": "calc",
-        "content_digest": digest_bytes(_WASM),
-        "inputs_digest": digest_bytes(b""),
-        "granted_capabilities": ["resource:mem=1048576,fuel=100000,wall=2000ms"],
-        "preopened_paths": [],
-        "exit": EXIT_OK,
-        "output_digest": digest_bytes(b"7"),
-        "fuel_used": 2,
-        "reason": "",
-    }
-    base.update(fields)  # type: ignore[typeddict-item] # fields vary
-    return base
-
-
-def _run(args: argparse.Namespace, **received: object) -> int:
-    """Invoke ``_cmd_run`` with a fake runner that records what it was handed."""
-
-    def _runner(
-        manifest: object,
-        wasm: bytes,
-        inputs: bytes,
-        *,
-        entrypoint: str,
-        approved_roots: object = (),
-    ) -> RunReceipt:
-        received.update(
-            wasm=wasm, inputs=inputs, entrypoint=entrypoint, approved_roots=approved_roots
-        )
-        return _receipt()
-
-    return _cmd_run(args, runner=_runner)
-
-
-def _preflight_report(**fields: object) -> PreflightReport:
-    base: PreflightReport = {
-        "tool_id": "calc",
-        "content_digest": digest_bytes(_WASM),
-        "digest_matches": True,
-        "module_valid": True,
-        "entrypoint": "run",
-        "entrypoint_exported": True,
-        "exported_functions": ["run"],
-        "granted_capabilities": ["resource:mem=1048576,fuel=100000,wall=2000ms"],
-        "ok": True,
-        "reason": "",
-    }
-    base.update(fields)  # type: ignore[typeddict-item] # fields vary
-    return base
-
-
-def _test(
-    args: argparse.Namespace,
-    *,
-    report: PreflightReport | None = None,
-    received: dict[str, object] | None = None,
-) -> int:
-    """Invoke ``_cmd_test`` with a fake preflighter returning ``report`` (default: ready)."""
-    chosen = report if report is not None else _preflight_report()
-
-    def _preflighter(manifest: object, wasm: bytes, *, entrypoint: str) -> PreflightReport:
-        if received is not None:
-            received.update(wasm=wasm, entrypoint=entrypoint)
-        return chosen
-
-    return _cmd_test(args, preflight=_preflighter)
 
 
 def test_validate_reports_a_valid_manifest(
@@ -221,28 +159,37 @@ def test_validate_workspace_root_admits_a_grant_under_it(
     assert "OK" in capsys.readouterr().out
 
 
-def test_run_threads_the_workspace_root_to_the_runner(tmp_path: Path) -> None:
+def test_run_threads_the_workspace_root_to_the_runner(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Report the real read-only preopen only under the approved root."""
     root = tmp_path / "workspace"
-    root.mkdir()
-    args = _args(
+    data = root / "data"
+    data.mkdir(parents=True)
+    elsewhere = tmp_path / "other-workspace"
+    elsewhere.mkdir()
+    manifest = _manifest_file(tmp_path, filesystem=[_fs_grant(str(data))])
+    command = (
         "run",
         str(_tool(tmp_path)),
         "--manifest",
-        str(_manifest_file(tmp_path)),
+        str(manifest),
         "--approve",
-        "--workspace-root",
-        str(root),
+        "--json",
     )
-    captured: dict[str, object] = {}
 
-    def _runner(
-        manifest: object, wasm: bytes, inputs: bytes, *, entrypoint: str, **extra: object
-    ) -> RunReceipt:
-        captured.update(extra)
-        return _receipt()
+    allowed = _args(*command, "--workspace-root", str(root))
+    assert allowed.func(allowed) == 0
+    receipt = json.loads(capsys.readouterr().out)
+    assert receipt["exit"] == EXIT_OK
+    assert receipt["preopened_paths"] == [str(data.resolve())]
 
-    assert _cmd_run(args, runner=_runner) == 0
-    assert captured["approved_roots"] == (str(root),)
+    refused = _args(*command, "--workspace-root", str(elsewhere))
+    assert refused.func(refused) == 0
+    receipt = json.loads(capsys.readouterr().out)
+    assert receipt["exit"] == EXIT_ERROR
+    assert receipt["preopened_paths"] == []
+    assert "outside the approved workspace" in receipt["reason"]
 
 
 def test_validate_refuses_a_non_boolean_write_before_any_preopen(
@@ -272,25 +219,18 @@ def test_validate_refuses_a_non_boolean_write_before_any_preopen(
 def test_run_refuses_a_non_boolean_write_before_preopening(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """The run path refuses a non-boolean write before the runner can preopen."""
-    preopened: list[object] = []
-
-    def _runner(*_args: object, **_kwargs: object) -> RunReceipt:
-        preopened.append(True)
-        return _receipt()
-
+    """Report the invalid manifest before opening the missing tool."""
     work = tmp_path / "work"
     work.mkdir()
-    tool = _tool(tmp_path)
+    tool = tmp_path / "unused.wasm"
     for stored in ("false", 1):
         manifest = _manifest_file(
             tmp_path,
             filesystem=[{"host_path": str(work), "guest_path": "/data", "write": stored}],
         )
         args = _args("run", str(tool), "--manifest", str(manifest), "--approve")
-        assert _cmd_run(args, runner=_runner) == 2
+        assert args.func(args) == 2
         assert "boolean" in capsys.readouterr().err
-    assert preopened == []
 
 
 def test_validate_rejects_a_broken_manifest(
@@ -314,7 +254,7 @@ def test_validate_rejects_a_broken_manifest(
 
 def test_run_requires_explicit_approval(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     args = _args("run", str(_tool(tmp_path)), "--manifest", str(_manifest_file(tmp_path)))
-    assert _run(args) == 2
+    assert args.func(args) == 2
     assert "re-run with --approve" in capsys.readouterr().err
 
 
@@ -323,7 +263,7 @@ def test_run_refuses_a_module_that_does_not_match_its_manifest(
 ) -> None:
     manifest = _manifest_file(tmp_path, content_digest="sha256:" + "0" * 64)
     args = _args("run", str(_tool(tmp_path)), "--manifest", str(manifest), "--approve")
-    assert _run(args) == 2
+    assert args.func(args) == 2
     err = capsys.readouterr().err
     assert "refused: digest_mismatch" in err
 
@@ -331,10 +271,11 @@ def test_run_refuses_a_module_that_does_not_match_its_manifest(
 def test_run_executes_and_prints_a_receipt(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """Run the numeric entrypoint and render its real run receipt."""
     args = _args(
         "run", str(_tool(tmp_path)), "--manifest", str(_manifest_file(tmp_path)), "--approve"
     )
-    assert _run(args) == 0
+    assert args.func(args) == 0
     out = capsys.readouterr().out
     assert "ran 'calc' — exit ok" in out and "granted:" in out
 
@@ -346,11 +287,16 @@ def test_run_executes_and_prints_a_receipt(
         "--approve",
         "--json",
     )
-    assert _run(json_args) == 0
-    assert json.loads(capsys.readouterr().out)["exit"] == EXIT_OK
+    assert json_args.func(json_args) == 0
+    receipt = json.loads(capsys.readouterr().out)
+    assert receipt["exit"] == EXIT_OK
+    assert receipt["output_digest"] == digest_bytes(b"7")
 
 
-def test_run_passes_an_input_file_to_the_tool(tmp_path: Path) -> None:
+def test_run_passes_an_input_file_to_the_tool(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Bind the supplied input bytes to the sandbox run receipt."""
     input_file = tmp_path / "in.bin"
     input_file.write_bytes(b"payload")
     args = _args(
@@ -361,30 +307,25 @@ def test_run_passes_an_input_file_to_the_tool(tmp_path: Path) -> None:
         "--input",
         str(input_file),
         "--approve",
+        "--json",
     )
-    captured: dict[str, object] = {}
-
-    def _runner(
-        manifest: object, wasm: bytes, inputs: bytes, *, entrypoint: str, **_extra: object
-    ) -> RunReceipt:
-        captured["inputs"] = inputs
-        return _receipt()
-
-    assert _cmd_run(args, runner=_runner) == 0
-    assert captured["inputs"] == b"payload"
+    assert args.func(args) == 0
+    receipt = json.loads(capsys.readouterr().out)
+    assert receipt["exit"] == EXIT_OK
+    assert receipt["inputs_digest"] == digest_bytes(b"payload")
 
 
 def test_run_reports_missing_files(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     missing_tool = _args(
         "run", str(tmp_path / "nope.wasm"), "--manifest", str(_manifest_file(tmp_path)), "--approve"
     )
-    assert _run(missing_tool) == 2
+    assert missing_tool.func(missing_tool) == 2
     assert "could not read tool module" in capsys.readouterr().err
 
     bad_manifest = _args(
         "run", str(_tool(tmp_path)), "--manifest", str(tmp_path / "no.json"), "--approve"
     )
-    assert _run(bad_manifest) == 2
+    assert bad_manifest.func(bad_manifest) == 2
     assert "could not read manifest" in capsys.readouterr().err
 
     missing_input = _args(
@@ -396,7 +337,7 @@ def test_run_reports_missing_files(tmp_path: Path, capsys: pytest.CaptureFixture
         str(tmp_path / "no.bin"),
         "--approve",
     )
-    assert _run(missing_input) == 2
+    assert missing_input.func(missing_input) == 2
     assert "could not read input file" in capsys.readouterr().err
 
 
@@ -416,42 +357,32 @@ def test_run_reports_a_missing_wasm_extra(
 
 
 def test_run_prints_a_failure_reason(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    args = _args(
-        "run", str(_tool(tmp_path)), "--manifest", str(_manifest_file(tmp_path)), "--approve"
-    )
-
-    def _runner(
-        manifest: object, wasm: bytes, inputs: bytes, *, entrypoint: str, **_extra: object
-    ) -> RunReceipt:
-        return _receipt(exit="error", reason="entrypoint 'run' is not exported")
-
-    assert _cmd_run(args, runner=_runner) == 0
+    """Render the native runtime's receipt for an absent default entrypoint."""
+    tool = _tool(tmp_path, _CUSTOM_WASM)
+    manifest = _manifest_file(tmp_path, content_digest=digest_bytes(_CUSTOM_WASM))
+    args = _args("run", str(tool), "--manifest", str(manifest), "--approve")
+    assert args.func(args) == 0
     out = capsys.readouterr().out
     assert "exit error" in out and "reason: entrypoint 'run' is not exported" in out
 
 
 def test_test_reports_a_ready_tool(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Read the native preflight result for the default entrypoint."""
     args = _args("test", str(_tool(tmp_path)), "--manifest", str(_manifest_file(tmp_path)))
-    received: dict[str, object] = {}
-    assert _test(args, received=received) == 0
+    assert args.func(args) == 0
     out = capsys.readouterr().out
     assert "preflight for 'calc': ready to run" in out
     assert "module valid: yes" in out
     assert "entrypoint 'run' exported: yes" in out
-    # the tool bytes and the default entrypoint reached the preflighter
-    assert received["wasm"] == _WASM
-    assert received["entrypoint"] == "run"
+    assert "digest matches manifest: yes" in out
 
 
 def test_test_reports_a_not_ready_tool(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    args = _args("test", str(_tool(tmp_path)), "--manifest", str(_manifest_file(tmp_path)))
-    report = _preflight_report(
-        ok=False,
-        entrypoint_exported=False,
-        exported_functions=["other"],
-        reason="entrypoint 'run' is not an exported function",
-    )
-    assert _test(args, report=report) == 1
+    """Report a valid module whose function has a different name."""
+    tool = _tool(tmp_path, _CUSTOM_WASM)
+    manifest = _manifest_file(tmp_path, content_digest=digest_bytes(_CUSTOM_WASM))
+    args = _args("test", str(tool), "--manifest", str(manifest))
+    assert args.func(args) == 1
     out = capsys.readouterr().out
     assert "preflight for 'calc': NOT ready" in out
     assert "entrypoint 'run' exported: no" in out
@@ -460,38 +391,43 @@ def test_test_reports_a_not_ready_tool(tmp_path: Path, capsys: pytest.CaptureFix
 
 
 def test_test_emits_json(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Include native function exports and readiness in the JSON report."""
     args = _args(
         "test", str(_tool(tmp_path)), "--manifest", str(_manifest_file(tmp_path)), "--json"
     )
-    assert _test(args) == 0
+    assert args.func(args) == 0
     payload = json.loads(capsys.readouterr().out)
     assert payload["ok"] is True
     assert payload["exported_functions"] == ["run"]
 
 
-def test_test_passes_a_custom_entrypoint(tmp_path: Path) -> None:
+def test_test_passes_a_custom_entrypoint(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Use the selected function to preflight a differently named export."""
+    tool = _tool(tmp_path, _CUSTOM_WASM)
+    manifest = _manifest_file(tmp_path, content_digest=digest_bytes(_CUSTOM_WASM))
     args = _args(
         "test",
-        str(_tool(tmp_path)),
+        str(tool),
         "--manifest",
-        str(_manifest_file(tmp_path)),
+        str(manifest),
         "--entrypoint",
-        "main",
+        "other",
     )
-    received: dict[str, object] = {}
-    assert _test(args, received=received) == 0
-    assert received["entrypoint"] == "main"
+    assert args.func(args) == 0
+    assert "entrypoint 'other' exported: yes" in capsys.readouterr().out
 
 
 def test_test_reports_missing_files(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     missing_tool = _args(
         "test", str(tmp_path / "nope.wasm"), "--manifest", str(_manifest_file(tmp_path))
     )
-    assert _test(missing_tool) == 2
+    assert missing_tool.func(missing_tool) == 2
     assert "could not read tool module" in capsys.readouterr().err
 
     bad_manifest = _args("test", str(_tool(tmp_path)), "--manifest", str(tmp_path / "no.json"))
-    assert _test(bad_manifest) == 2
+    assert bad_manifest.func(bad_manifest) == 2
     assert "could not read manifest" in capsys.readouterr().err
 
 
@@ -508,18 +444,13 @@ def test_test_reports_a_missing_wasm_extra(
     assert "synapse-channel[wasm]" in capsys.readouterr().err
 
 
-def test_test_runs_end_to_end_against_the_real_runtime(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    wasmtime = pytest.importorskip("wasmtime")
-    wasm = wasmtime.wat2wasm('(module (func (export "run") (result i32) i32.const 7))')
-    tool = tmp_path / "real.wasm"
-    tool.write_bytes(wasm)
-    manifest = _manifest_file(tmp_path, content_digest=digest_bytes(wasm))
-    # the default preflighter (no injection) wires the CLI to the real wasmtime runtime
-    args = _args("test", str(tool), "--manifest", str(manifest))
-    assert args.func(args) == 0
-    assert "ready to run" in capsys.readouterr().out
+def test_test_runs_end_to_end_against_the_real_runtime(tmp_path: Path) -> None:
+    """Reach Wasmtime through the packaged CLI's normal entry point."""
+    tool = _tool(tmp_path)
+    manifest = _manifest_file(tmp_path)
+    result = run_cli("sandbox", "test", str(tool), "--manifest", str(manifest))
+    assert result.returncode == 0
+    assert "ready to run" in result.stdout
 
 
 # -- attestation -----------------------------------------------------------
@@ -528,6 +459,7 @@ def test_test_runs_end_to_end_against_the_real_runtime(
 def test_run_attests_the_receipt_to_a_durable_store(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """Persist the real run result in the CLI's chosen audit journal."""
     from synapse_channel.core.journal import EventKind
     from synapse_channel.core.persistence import EventStore
 
@@ -542,7 +474,7 @@ def test_run_attests_the_receipt_to_a_durable_store(
         str(db),
     )
 
-    assert _run(args) == 0
+    assert args.func(args) == 0
     assert f"attested to {db}" in capsys.readouterr().out
 
     store = EventStore(db)
@@ -553,22 +485,27 @@ def test_run_attests_the_receipt_to_a_durable_store(
     assert len(events) == 1
     assert events[0].payload["tool_id"] == "calc"
     assert events[0].payload["exit"] == EXIT_OK
+    assert events[0].payload["content_digest"] == digest_bytes(_WASM)
     assert events[0].payload["output_digest"] == digest_bytes(b"7")
 
 
-def test_run_without_attest_writes_no_store(tmp_path: Path) -> None:
-    db = tmp_path / "audit.db"
-    args = _args(
-        "run", str(_tool(tmp_path)), "--manifest", str(_manifest_file(tmp_path)), "--approve"
-    )
+def test_run_without_attest_writes_no_store(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Keep a real run without an attestation flag free of journal files."""
+    tool = _tool(tmp_path)
+    manifest = _manifest_file(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    args = _args("run", str(tool), "--manifest", str(manifest), "--approve")
 
-    assert _run(args) == 0
-    assert not db.exists()
+    assert args.func(args) == 0
+    assert set(tmp_path.iterdir()) == {tool, manifest}
 
 
 def test_run_reports_an_unwritable_attestation_target(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """Report a real successful run followed by a journal write failure."""
     blocker = tmp_path / "occupied"
     blocker.write_text("not a directory", encoding="utf-8")
     args = _args(
@@ -581,23 +518,23 @@ def test_run_reports_an_unwritable_attestation_target(
         str(blocker / "audit.db"),
     )
 
-    def _runner(
-        manifest: object, wasm: bytes, inputs: bytes, *, entrypoint: str, **_extra: object
-    ) -> RunReceipt:
-        return _receipt()
-
-    exit_code = _cmd_run(args, runner=_runner)
+    exit_code = args.func(args)
     assert exit_code == 2
     assert "could not attest it" in capsys.readouterr().err
 
 
 def test_record_sandbox_run_round_trips_through_the_journal(tmp_path: Path) -> None:
+    """Preserve the historical fuel exit token in the journal."""
     from synapse_channel.core.journal import EventKind, record_sandbox_run
     from synapse_channel.core.persistence import EventStore
 
+    manifest = CapabilityManifest(tool_id="calc", content_digest=digest_bytes(_WASM))
+    receipt = build_run_receipt(
+        manifest=manifest, inputs=b"", output=b"", exit="out_of_fuel", fuel_used=2, reason="ran out"
+    )
     store = EventStore(tmp_path / "j.db")
     try:
-        record_sandbox_run(store, dict(_receipt(exit="out_of_fuel", reason="ran out")))
+        record_sandbox_run(store, dict(receipt))
         events = list(store.iter_events(kinds=[EventKind.SANDBOX_RUN]))
     finally:
         store.close()
