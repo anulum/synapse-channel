@@ -28,7 +28,7 @@ from synapse_channel.core.identity_namespace import project_of
 from synapse_channel.core.member_text import MemberText
 from synapse_channel.core.message_auth_durable import (
     DurableAdmitResult,
-    DurableMessageAuthReplayStore,
+    DurableReplayLedger,
     SequenceFloorMode,
 )
 from synapse_channel.core.protocol import RESOURCE_TYPE_ALIASES, MessageType
@@ -413,8 +413,9 @@ class MessageReplayCache:
         Maximum nonce/sequence records retained after timestamp eviction.
     future_skew_seconds : float, optional
         Future clock-skew allowance applied by verification (not by eviction).
-    durable : DurableMessageAuthReplayStore or None, optional
-        Optional SQLite-backed nonce ledger. When set, admissions are decided
+    durable : DurableReplayLedger or None, optional
+        Optional durable nonce ledger, normally the SQLite-backed
+        :class:`DurableMessageAuthReplayStore`. When set, admissions are decided
         durably first so a process restart does not reopen a captured nonce
         inside the timestamp window.
     sequence_floor_mode : SequenceFloorMode, optional
@@ -443,7 +444,7 @@ class MessageReplayCache:
         window_seconds: float,
         max_entries: int,
         future_skew_seconds: float = DEFAULT_MESSAGE_AUTH_FUTURE_SKEW_SECONDS,
-        durable: DurableMessageAuthReplayStore | None = None,
+        durable: DurableReplayLedger | None = None,
         sequence_floor_mode: SequenceFloorMode | str = SequenceFloorMode.OFF,
     ) -> None:
         self.window_seconds = max(float(window_seconds), 0.001)
@@ -569,7 +570,7 @@ class MessageReplayCache:
 
     def _admit_durable(
         self,
-        durable: DurableMessageAuthReplayStore,
+        durable: DurableReplayLedger,
         key_id: str,
         sender: str,
         nonce: str,

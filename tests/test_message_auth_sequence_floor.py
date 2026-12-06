@@ -459,13 +459,15 @@ def test_store_passes_key_file_to_encrypted_connector(
 
 def test_non_sqlite_driver_fault_fails_closed() -> None:
     class DriverFaultStore:
+        replay_floor: float | None = None
+
         def admit(self, **_kwargs: object) -> DurableAdmitResult:
             raise RuntimeError("driver-specific failure")
 
     cache = MessageReplayCache(
         window_seconds=30.0,
         max_entries=8,
-        durable=DriverFaultStore(),  # type: ignore[arg-type] # fault store is not the driver
+        durable=DriverFaultStore(),
     )
     assert (
         _verify(_signed(nonce="driver-fault", sequence=1, timestamp=1.0), cache, now=1.0)

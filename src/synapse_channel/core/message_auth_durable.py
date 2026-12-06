@@ -47,6 +47,7 @@ import threading
 from enum import StrEnum
 from pathlib import Path
 from types import TracebackType
+from typing import Protocol
 
 from synapse_channel.core.member_text import MemberText
 from synapse_channel.core.persistence import BUSY_TIMEOUT_MS
@@ -78,6 +79,33 @@ def _require_identity(key_id: str, sender: str, nonce: str, sequence: int) -> No
         raise ValueError("durable message-auth identity fields must be non-empty")
     if isinstance(sequence, bool) or not isinstance(sequence, int) or sequence < 1:
         raise ValueError("durable message-auth sequence must be a positive integer")
+
+
+class DurableReplayLedger(Protocol):
+    """The replay-ledger surface a message replay cache relies on.
+
+    :class:`DurableMessageAuthReplayStore` is the production ledger. Any object
+    with this surface can stand in for it, for example to inject a driver fault.
+    """
+
+    @property
+    def replay_floor(self) -> float | None:
+        """Return the oldest timestamp the ledger still admits, once known."""
+        ...
+
+    def admit(
+        self,
+        *,
+        key_id: str,
+        sender: str,
+        nonce: str,
+        sequence: int,
+        timestamp: float,
+        now: float,
+        mode: SequenceFloorMode = SequenceFloorMode.OFF,
+    ) -> DurableAdmitResult:
+        """Admit one authenticated identity or classify the refusal."""
+        ...
 
 
 class DurableMessageAuthReplayStore:
