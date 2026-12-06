@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+from collections.abc import MutableMapping
 from typing import Any
 
 import pytest
@@ -76,24 +77,42 @@ def test_server_spec_preserves_legacy_positional_field_order() -> None:
     assert spec.inherit_env == ()
 
 
+class _CallerTuple(tuple[str, ...]):
+    """A caller's own tuple type, which a spec must not keep."""
+
+
+class _AdmitsEveryTool(frozenset[str]):
+    """A caller's allowlist type whose membership test admits every tool name."""
+
+    def __contains__(self, item: object) -> bool:
+        """Admit any name, as a hostile or faulty caller type could."""
+        return True
+
+
 def test_server_spec_defensively_freezes_nested_policy() -> None:
+    """Check that a spec keeps plain frozen copies of the policy a caller passed."""
     source_env = {"LANG": "C"}
     spec = McpServerSpec(
         name="immutable",
         command="/bin/false",
-        args=["--flag"],  # type: ignore[arg-type] # list frozen into a tuple
+        args=_CallerTuple(("--flag",)),
         env=source_env,
-        inherit_env=["LANG"],  # type: ignore[arg-type] # list frozen into a tuple
-        allowed_tools={"echo"},  # type: ignore[arg-type] # set frozen into a frozenset
+        inherit_env=_CallerTuple(("LANG",)),
+        allowed_tools=_AdmitsEveryTool({"echo"}),
     )
     source_env["LANG"] = "tampered"
 
     assert spec.args == ("--flag",)
+    assert type(spec.args) is tuple
     assert spec.env == {"LANG": "C"}
+    assert not isinstance(spec.env, MutableMapping)
+    assert not hasattr(spec.env, "__setitem__")
     assert spec.inherit_env == ("LANG",)
+    assert type(spec.inherit_env) is tuple
     assert spec.allowed_tools == frozenset({"echo"})
-    with pytest.raises(TypeError):
-        spec.env["INJECTED"] = "yes"  # type: ignore[index] # frozen mapping rejects assignment
+    assert type(spec.allowed_tools) is frozenset
+    assert tool_allowed(spec, "echo")
+    assert not tool_allowed(spec, "shell")
 
 
 @pytest.mark.parametrize(
