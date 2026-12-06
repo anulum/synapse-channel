@@ -47,7 +47,7 @@ from synapse_channel.hub_restart import (
     render_plan,
     restart_hub,
 )
-from synapse_channel.service_dependencies import ServiceQueryError, unit_states
+from synapse_channel.service_dependencies import CommandRunner, ServiceQueryError, unit_states
 from synapse_channel.waker_commands import run_waker_command
 
 pytestmark = [
@@ -324,19 +324,29 @@ class OwnedFleet:
     def lock(self) -> Path:
         return self.workdir / "restart.lock"
 
-    def restart(self, **overrides: object) -> HubRestartReport:
-        arguments: dict[str, object] = {
-            "authorized_hub_pid": self.pid(self.hub_unit),
-            "runner": _RUNNER,
-            "hub_answers": self.answers,
-            "lock_path": self.lock(),
-            "hub_unit": self.hub_unit,
-            "answer_timeout": 30.0,
-            "settle_timeout": 15.0,
-            "poll_interval": 0.2,
-        }
-        arguments.update(overrides)
-        return restart_hub(**arguments)  # type: ignore[arg-type] # restart fields vary
+    def restart(
+        self,
+        *,
+        authorized_hub_pid: int | None = None,
+        runner: CommandRunner = _RUNNER,
+        hub_answers: Callable[[], bool] | None = None,
+        allow_dependent_restart: bool = False,
+        answer_timeout: float = 30.0,
+        settle_timeout: float = 15.0,
+    ) -> HubRestartReport:
+        """Restart this transient hub with the controls exercised by the tests."""
+        current_pid = self.pid(self.hub_unit)
+        return restart_hub(
+            authorized_hub_pid=current_pid if authorized_hub_pid is None else authorized_hub_pid,
+            runner=runner,
+            hub_answers=self.answers if hub_answers is None else hub_answers,
+            lock_path=self.lock(),
+            allow_dependent_restart=allow_dependent_restart,
+            hub_unit=self.hub_unit,
+            answer_timeout=answer_timeout,
+            settle_timeout=settle_timeout,
+            poll_interval=0.2,
+        )
 
 
 @pytest.fixture
