@@ -8,7 +8,7 @@
 from __future__ import annotations
 
 from copy import deepcopy
-from dataclasses import FrozenInstanceError
+from dataclasses import FrozenInstanceError, fields
 
 import pytest
 
@@ -33,8 +33,9 @@ def test_custody_is_an_immutable_snapshot_not_a_live_claim_alias() -> None:
     state.claims["task"].paths = ("other",)
     assert witness.version == 0
     assert witness.paths == ("src",)
-    with pytest.raises(FrozenInstanceError):
-        witness.owner = "other"  # type: ignore[misc] # frozen probe
+    for field in fields(witness):
+        with pytest.raises(FrozenInstanceError):
+            setattr(witness, field.name, "other")
 
 
 @pytest.mark.parametrize("owner", ["author", "other"])

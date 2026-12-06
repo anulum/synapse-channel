@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+from dataclasses import fields
 from typing import Any
 
 from synapse_channel.core.emit_gate import ACCEPT, FLOOR, REJECT, Decision, admit
@@ -247,8 +248,9 @@ def test_unknown_subkind_is_treated_as_non_scientific() -> None:
 def test_decision_is_immutable() -> None:
     decision = admit(_finding())
     assert isinstance(decision, Decision)
-    try:
-        decision.verdict = "x"  # type: ignore[misc] # frozen verdict is the probe
-    except AttributeError:
-        return
-    raise AssertionError("Decision must be frozen")
+    for field in fields(decision):
+        try:
+            setattr(decision, field.name, "x")
+        except AttributeError:
+            continue
+        raise AssertionError(f"Decision.{field.name} must be frozen")

@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import math
+from dataclasses import fields
 
 import pytest
 
@@ -238,10 +239,13 @@ class TestReplayCapacityEnvelope:
 
 class TestFrozenContracts:
     def test_posture_is_frozen(self) -> None:
-        with pytest.raises((AttributeError, TypeError)):
-            HubExposurePosture().off_loopback_bind = True  # type: ignore[misc] # probe
+        posture = HubExposurePosture()
+        for field in fields(posture):
+            with pytest.raises((AttributeError, TypeError)):
+                setattr(posture, field.name, True)
 
     def test_decision_is_frozen(self) -> None:
         decision = decide_auto_rate_policy(HubExposurePosture(), DISABLED)
-        with pytest.raises((AttributeError, TypeError)):
-            decision.auto_enabled = True  # type: ignore[misc] # frozen probe
+        for field in fields(decision):
+            with pytest.raises((AttributeError, TypeError)):
+                setattr(decision, field.name, True)

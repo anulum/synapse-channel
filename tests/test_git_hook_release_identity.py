@@ -61,8 +61,9 @@ def _config_runner(
 
 def test_release_identity_is_frozen() -> None:
     identity = ReleaseIdentity(uri="ws://h", name="proj/seat", token="s")
-    with pytest.raises(dataclasses.FrozenInstanceError):
-        identity.name = "other"  # type: ignore[misc] # frozen assignment is the probe
+    for field in dataclasses.fields(identity):
+        with pytest.raises(dataclasses.FrozenInstanceError):
+            setattr(identity, field.name, "other")
 
 
 def test_resolves_full_worktree_identity(tmp_path: Path) -> None:
