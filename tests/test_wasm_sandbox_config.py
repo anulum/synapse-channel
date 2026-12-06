@@ -4,7 +4,7 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SYNAPSE_CHANNEL — pure sandbox runtime-config derivation, receipt, and import-guard tests
+# SYNAPSE_CHANNEL — sandbox runtime configuration, receipts, and preflight
 
 from __future__ import annotations
 
@@ -154,78 +154,43 @@ def test_build_preflight_report_flags_a_digest_mismatch_last() -> None:
     assert "does not match the manifest" in report["reason"]
 
 
-class _FakeFuncType:
-    """Stand-in for ``wasmtime.FuncType`` — marks an export as a callable function."""
-
-
-class _FakeMemoryType:
-    """Stand-in for a non-function export (memory/table/global), never an entrypoint."""
-
-
-class _FakeWasmtimeError(Exception):
-    """Stand-in for ``wasmtime.WasmtimeError`` raised on a malformed module."""
-
-
-class _FakeExport:
-    def __init__(self, name: str, export_type: object) -> None:
-        self.name = name
-        self.type = export_type
-
-
-class _FakeModule:
-    def __init__(self, exports: list[_FakeExport]) -> None:
-        self.exports = exports
-
-
-class _FakeRuntime:
-    """A minimal ``WasmRuntime`` stand-in that compiles to a fixed export set (or fails)."""
-
-    FuncType = _FakeFuncType
-    WasmtimeError = _FakeWasmtimeError
-
-    def __init__(self, *, exports: list[_FakeExport] | None = None, fail: str = "") -> None:
-        self._exports = exports or []
-        self._fail = fail
-
-    def Config(self) -> object:
-        return object()
-
-    def Engine(self, _config: object) -> object:
-        return object()
-
-    def Module(self, _engine: object, _wasm_bytes: bytes) -> _FakeModule:
-        if self._fail:
-            raise self.WasmtimeError(f"{self._fail}\ntrailing detail line")
-        return _FakeModule(self._exports)
-
-
 def test_preflight_sandboxed_reads_function_exports_only() -> None:
-    runtime = _FakeRuntime(
-        exports=[
-            _FakeExport("run", _FakeFuncType()),
-            _FakeExport("helper", _FakeFuncType()),
-            _FakeExport("memory", _FakeMemoryType()),
-        ]
+    """Compile a real module and list just its callable exports in order."""
+    from wasmtime import wat2wasm
+
+    module = bytes(
+        wat2wasm(
+            """
+            (module
+              (func (export "run") (result i32) i32.const 7)
+              (memory (export "memory") 1)
+              (func (export "helper") (result i32) i32.const 0))
+            """
+        )
     )
-    report = preflight_sandboxed(
-        _MANIFEST,
-        b"wasm-bytes",
-        runtime=runtime,  # type: ignore[arg-type] # double
-    )
-    # memory is not a function export, so it is not listed; names come back sorted
+    manifest = CapabilityManifest(tool_id="preflight-fixture", content_digest=digest_bytes(module))
+    report = preflight_sandboxed(manifest, module)
+
+    assert report["ok"] is True
     assert report["exported_functions"] == ["helper", "run"]
     assert report["entrypoint_exported"] is True
-    assert report["content_digest"] == digest_bytes(b"wasm-bytes")
+    assert report["content_digest"] == manifest.content_digest
 
 
 def test_preflight_sandboxed_reports_a_malformed_module() -> None:
-    runtime = _FakeRuntime(fail="bad magic number")
-    report = preflight_sandboxed(
-        _MANIFEST,
-        b"not-wasm",
-        runtime=runtime,  # type: ignore[arg-type] # double
-    )
+    """Report the first line of Wasmtime's error for an incomplete header."""
+    from wasmtime import Engine, Module, WasmtimeError
+
+    module = b"\x00asm"
+    manifest = CapabilityManifest(tool_id="preflight-fixture", content_digest=digest_bytes(module))
+    with pytest.raises(WasmtimeError) as native_error:
+        Module(Engine(), module)
+    first_line = str(native_error.value).splitlines()[0]
+
+    report = preflight_sandboxed(manifest, module)
+
+    assert report["ok"] is False
+    assert report["digest_matches"] is True
     assert report["module_valid"] is False
     assert report["exported_functions"] == []
-    # only the first line of the runtime error is kept
-    assert report["reason"] == "module is not valid WebAssembly: bad magic number"
+    assert report["reason"] == f"module is not valid WebAssembly: {first_line}"
