@@ -12,6 +12,8 @@ from __future__ import annotations
 import os
 import stat
 import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
@@ -30,6 +32,40 @@ def _write_secret(path: Path, data: bytes) -> Path:
     path.write_bytes(data)
     apply_owner_only_file(path)
     return path
+
+
+@contextmanager
+def _change_fixture_before_read(
+    path: Path, replacement: bytes, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[None]:
+    """Change the fixture after validation and then perform the real descriptor read."""
+    original = path.stat()
+    identity = (original.st_dev, original.st_ino)
+    native_read = os.read
+    read_descriptors: list[int] = []
+
+    with path.open("r+b") as writer:
+
+        def change_then_read(descriptor: int, length: int) -> bytes:
+            """Replace the contents through the writer and read from the validated handle."""
+            opened = os.fstat(descriptor)
+            assert (opened.st_dev, opened.st_ino) == identity
+            assert opened.st_size == original.st_size
+            writer.seek(0)
+            writer.truncate(0)
+            writer.write(replacement)
+            writer.flush()
+            read_descriptors.append(descriptor)
+            return native_read(descriptor, length)
+
+        with monkeypatch.context() as boundary:
+            boundary.setattr(os, "read", change_then_read)
+            yield
+
+    assert len(read_descriptors) == 1
+    assert path.read_bytes() == replacement
+    changed = path.stat()
+    assert (changed.st_dev, changed.st_ino) == identity
 
 
 def test_read_owner_only_happy_path_exact_size(tmp_path: Path) -> None:
@@ -75,34 +111,15 @@ def test_read_owner_only_refuses_wrong_size(tmp_path: Path) -> None:
 def test_read_owner_only_refuses_size_changes_after_validation(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, replacement: bytes
 ) -> None:
+    """Enforce the exact size after an owner changes the validated fixture."""
     path = _write_secret(tmp_path / "changing.key", b"k" * KEY_BYTES)
-    original = path.stat()
-    identity = (original.st_dev, original.st_ino)
-    native_read = os.read
-    read_descriptors: list[int] = []
-
-    with path.open("r+b") as producer:
-
-        def change_file_then_read(descriptor: int, length: int) -> bytes:
-            opened = os.fstat(descriptor)
-            if (opened.st_dev, opened.st_ino) == identity:
-                producer.seek(0)
-                producer.truncate(0)
-                producer.write(replacement)
-                producer.flush()
-                read_descriptors.append(descriptor)
-            return native_read(descriptor, length)
-
-        with monkeypatch.context() as boundary:
-            boundary.setattr(os, "read", change_file_then_read)
-            with pytest.raises(SecurePathError, match=f"exactly {KEY_BYTES} bytes"):
-                read_owner_only_file_bytes(
-                    path, purpose="key file", expected_size=KEY_BYTES, require_single_link=True
-                )
-
-    assert len(read_descriptors) == 1
-    assert path.read_bytes() == replacement
-    assert (path.stat().st_dev, path.stat().st_ino) == identity
+    with (
+        _change_fixture_before_read(path, replacement, monkeypatch),
+        pytest.raises(SecurePathError, match=f"exactly {KEY_BYTES} bytes"),
+    ):
+        read_owner_only_file_bytes(
+            path, purpose="key file", expected_size=KEY_BYTES, require_single_link=True
+        )
 
 
 def test_read_owner_only_refuses_directory(tmp_path: Path) -> None:
@@ -179,34 +196,25 @@ def test_another_host_does_not_borrow_the_windows_reader(
 def test_read_owner_only_refuses_when_the_read_overruns_the_stat_size(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A file that yields more bytes than fstat reported is still capped."""
-    import synapse_channel.core.secure_path as module
-
-    path = _write_secret(tmp_path / "grew.bin", b"abcdefghij")
-    real_fstat = module.os.fstat  # type: ignore[attr-defined]  # the module imports os without re-exporting it
-
-    def smaller(fd: int) -> object:
-        info = real_fstat(fd)
-        return info.__class__(list(info)[:6] + [4] + list(info)[7:])
-
-    monkeypatch.setattr(module.os, "fstat", smaller)  # type: ignore[attr-defined]  # the module imports this name without re-exporting it
-    with pytest.raises(SecurePathError, match="exceeds the 6-byte"):
-        module.read_owner_only_file_bytes(path, purpose="blob", max_bytes=6)
+    """Enforce the byte cap after the validated fixture actually grows."""
+    path = _write_secret(tmp_path / "grew.bin", b"abcd")
+    with (
+        _change_fixture_before_read(path, b"abcdefghij", monkeypatch),
+        pytest.raises(SecurePathError, match="exceeds the 6-byte"),
+    ):
+        read_owner_only_file_bytes(path, purpose="blob", max_bytes=6)
 
 
 def test_read_owner_only_refuses_a_short_read(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import synapse_channel.core.secure_path as module
-
+    """Report the actual byte count after the validated fixture is shortened."""
     path = _write_secret(tmp_path / "k.bin", b"abcd")
-
-    def short(_fd: int, _size: int) -> bytes:
-        return b"ab"
-
-    monkeypatch.setattr(module.os, "read", short)  # type: ignore[attr-defined]  # the module imports this name without re-exporting it
-    with pytest.raises(SecurePathError, match="found 2"):
-        module.read_owner_only_file_bytes(path, purpose="key file", expected_size=4)
+    with (
+        _change_fixture_before_read(path, b"ab", monkeypatch),
+        pytest.raises(SecurePathError, match="found 2"),
+    ):
+        read_owner_only_file_bytes(path, purpose="key file", expected_size=4)
 
 
 def test_load_key_file_uses_same_fd_helper(tmp_path: Path) -> None:
