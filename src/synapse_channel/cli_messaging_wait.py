@@ -249,7 +249,7 @@ async def _ready_and_held(
 
 
 def _handshake_refusal_code(agent: SynapseAgent, *, takeover: bool) -> int:
-    """Return the wait exit code for a connection the hub refused before readiness.
+    """Return the wait exit code for a registration the hub refused.
 
     Parameters
     ----------
@@ -264,7 +264,7 @@ def _handshake_refusal_code(agent: SynapseAgent, *, takeover: bool) -> int:
         ``4`` when the hub refused a takeover or an ownership lease refused the
         name (yield), ``5`` when the identity pin or binding refused the key
         (stop), ``6`` when a wait without takeover met a live holder of its
-        name, and ``1`` for an unreachable hub.
+        name, and ``1`` when no registration refusal was recognised.
     """
     code, reason = agent.last_close_code, agent.last_close_reason
     if is_takeover_refused_close(code, reason):
@@ -310,10 +310,10 @@ def _closed_connection_code(
     Returns
     -------
     int
-        ``4`` when a newer waiter superseded this one or an ownership lease
-        refused the name (yield), ``5`` when the identity pin or binding refused
-        the key (stop), ``6`` when a wait without takeover met a live holder of
-        its name, and ``3`` for any other dropped connection (re-arm).
+        ``4`` when a newer waiter superseded this one or the hub refused a
+        takeover or ownership claim (yield), ``5`` when the identity pin or
+        binding refused the key (stop), ``6`` when a wait without takeover met
+        a live holder of its name, and ``3`` for any other drop (re-arm).
     """
     if is_superseded_close(agent.last_close_code, agent.last_close_reason):
         # A newer waiter took this name over. The newcomer is the
@@ -322,23 +322,16 @@ def _closed_connection_code(
         # steal the identity from each other indefinitely.
         print(f"[{name}] superseded by a newer waiter; yielding.")
         return 4
-    refusal = describe_connect_failure(
-        name, uri, close_code=agent.last_close_code, close_reason=agent.last_close_reason
-    )
-    if is_identity_refused_close(agent.last_close_code, agent.last_close_reason):
-        print(refusal)
-        return 5
-    if is_name_owned_close(agent.last_close_code, agent.last_close_reason):
-        # On an open hub the welcome precedes registration, so an
-        # ownership-lease refusal can land after readiness. Re-arming
-        # without the lease token would only hammer the same refusal.
-        print(refusal)
-        return 4
-    if not takeover and is_name_conflict_close(agent.last_close_code, agent.last_close_reason):
-        # The hub judges a sender after its welcome, so a conflict on a
-        # registration without takeover can land here. The name is live.
-        print(refusal)
-        return WAIT_NAME_LIVE_EXIT_CODE
+    # The hub can refuse registration after its welcome. Use the same
+    # terminal verdict as a refusal that arrived before readiness.
+    refusal_code = _handshake_refusal_code(agent, takeover=takeover)
+    if refusal_code != 1:
+        print(
+            describe_connect_failure(
+                name, uri, close_code=agent.last_close_code, close_reason=agent.last_close_reason
+            )
+        )
+        return refusal_code
     # The connection dropped without a message. Exit so the caller re-arms,
     # rather than looping forever on a dead socket — a timeout=0 waiter that
     # silently stayed up after a hub restart is exactly how an agent goes dark.

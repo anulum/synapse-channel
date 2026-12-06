@@ -1513,6 +1513,10 @@ refused wait (exit 6), or one that never got that far, does not write it, so a
 caller can tell "the name was held" apart from an exit code that several paths
 share.
 
+When the hub refuses a takeover during its cooldown or quarantine,
+`synapse wait` prints the refusal and exits 4. This also ends an unbounded
+wait and leaves the current holder connected.
+
 With `--capability-card FILE` the waiter re-registers a persistent dispatch
 card for its `--for` identity on every connect — so automated dispatch can
 discover the seat across reconnects and hub restarts. The file is JSON:

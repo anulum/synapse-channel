@@ -18,6 +18,12 @@ execution evidence when carrying a release claim forward.
 
 ## [Unreleased]
 
+### Fixed
+
+- `synapse wait` now reports a takeover refusal and exits 4 even when the hub
+  refuses registration after its welcome. Unbounded waits yield to the current
+  holder on this verdict.
+
 ## [0.99.73] - 2026-12-06
 
 Synapse Channel 0.99.73 adds private usage allowance history to the local

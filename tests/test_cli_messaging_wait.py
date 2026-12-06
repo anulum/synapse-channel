@@ -12,13 +12,15 @@ import argparse
 import asyncio
 import os
 import time
-from contextlib import AbstractAsyncContextManager
+from contextlib import AbstractAsyncContextManager, AsyncExitStack
 from pathlib import Path
 from typing import cast
 
 import pytest
 
 from _platform_caps import requires_proc
+from cli_e2e_helpers import run_cli
+from home_redirect import redirect_home
 from hub_e2e_helpers import AgentHandle, close_agents, connect_agent, free_port, running_hub
 from synapse_channel import cli_messaging, cli_messaging_wait
 from synapse_channel.cli_messaging_types import AgentFactory
@@ -861,33 +863,50 @@ async def test_arm_stops_cleanly_when_identity_recovery_is_required(
     assert "identity recovery required; disarming without restart" in capsys.readouterr().out
 
 
-async def test_takeover_refused_at_handshake_yields(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    """A takeover refused by cooldown/quarantine is a yield, not an outage retry."""
+@pytest.mark.parametrize("wait_seconds", ["5", "0"], ids=["finite", "unbounded"])
+async def test_takeover_refused_at_handshake_yields(tmp_path: Path, wait_seconds: str) -> None:
+    """A real wait exits on cooldown while the current holder still receives mail."""
+    hub = SynapseHub(takeover_cooldown=60.0, identity_pin_path=tmp_path / "pins.json")
+    subject = "X"
+    name = f"{subject}-rx"
+    async with running_hub(hub) as (_, uri), AsyncExitStack() as clients:
+        first = await connect_agent(name, uri, wake_capability=WAKE_PASSIVE)
+        clients.push_async_callback(close_agents, first)
+        initial_socket = first.agent.connection
+        assert initial_socket is not None
 
-    class _RefusedAgent:
-        def __init__(self, *_args: object, **_kwargs: object) -> None:
-            self.running = True
-            self.last_close_code: int | None = 4014
-            self.last_close_reason = "takeover quarantine"
+        current = await connect_agent(
+            name, uri, takeover=True, wait_presence=False, wake_capability=WAKE_PASSIVE
+        )
+        clients.push_async_callback(close_agents, current)
+        await asyncio.wait_for(initial_socket.wait_closed(), timeout=10.0)
+        assert initial_socket.close_code == 4010
 
-        async def connect(self) -> None:
-            return None
+        result = await asyncio.to_thread(
+            run_cli,
+            "wait",
+            "--name",
+            name,
+            "--for",
+            subject,
+            "--timeout",
+            wait_seconds,
+            uri=uri,
+            env=redirect_home({"SYNAPSE_TOKEN": ""}, tmp_path / "waiter-profile"),
+        )
+        assert result.returncode == 4, result.output
+        assert "takeover refused during the cooldown window" in result.stdout
+        assert "code 4014" in result.stdout
+        assert cli_messaging_wait.REGISTERED_PREFIX not in result.stderr
 
-        async def wait_until_ready(self, timeout: float) -> bool:
-            del timeout
-            return False
-
-    code = await cli_messaging._wait(
-        uri="ws://unused",
-        name="X-rx",
-        for_name="X",
-        timeout=0.0,
-        agent_factory=_RefusedAgent,  # type: ignore[arg-type] # probe double, not an agent
-    )
-    assert code == 4
-    assert "takeover" in capsys.readouterr().out
+        await _send_chat(uri, "SENDER", subject, "still held")
+        await current.recorder.wait_for(
+            lambda message: (
+                message.get("type") == "chat"
+                and message.get("target") == subject
+                and message.get("payload") == "still held"
+            )
+        )
 
 
 async def test_wait_mailbox_replays_a_gap_message_and_persists_the_cursor(
