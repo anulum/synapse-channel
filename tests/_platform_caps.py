@@ -137,6 +137,15 @@ requires_posix_process_group = pytest.mark.skipif(
 )
 """Skip marker for tests of POSIX process-group termination."""
 
+requires_posix_process_launch = pytest.mark.skipif(
+    os.name != "posix",
+    reason=(
+        "starts a child in a new session or process group, passes it extra descriptors, "
+        "or shares descriptor 0 through dup2; these are POSIX process-launch features"
+    ),
+)
+"""Skip marker for process-launch tests of POSIX sessions, groups and descriptors."""
+
 requires_child_subreaper = pytest.mark.skipif(
     not sys.platform.startswith("linux"),
     reason=(

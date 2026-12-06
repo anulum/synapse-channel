@@ -1983,11 +1983,11 @@ an installed protected runtime or revocation fencing.
 |---|---:|
 | Package version | 0.99.73 |
 | Public API exports | 70 |
-| Package modules | 1244 |
-| Classes | 1821 |
+| Package modules | 1245 |
+| Classes | 1822 |
 | Wire message types | 139 |
 | CLI subcommands | 374 |
-| Test functions | 17160 |
+| Test functions | 17184 |
 | Benchmark harnesses | 17 |
 | Documentation pages | 107 |
 | GitHub Actions workflows | 29 |

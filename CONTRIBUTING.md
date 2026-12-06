@@ -627,6 +627,24 @@ mutation, replay idempotency, no lost durability — and add the test that pins 
 When a hot-path module (`hub.py`, `state.py`, `message_auth.py`, `persistence.py`)
 grows a second responsibility, prefer extracting a new module over widening it.
 
+### Starting child processes
+
+A child process starts only through `synapse_channel.core.process_launch`.
+- It takes an argument vector, never a shell.
+- It resolves the executable on the `PATH` of the environment the child gets.
+- It closes standard input unless the caller passes input or `INHERIT`.
+- A non-interactive `run` needs a finite timeout; `run_interactive` is the one
+  launch that keeps the terminal without a timeout.
+- It re-exports the standard `subprocess` types, so no other module needs to
+  import `subprocess`.
+
+`tests/test_process_launch_guard.py` scans `src/` for every way to start a
+process: `subprocess`, `asyncio.subprocess` and `pty` imports, the asyncio and
+event-loop launchers, the `os` exec, spawn, `system` and `popen` families, and
+dynamic imports. It compares the result with an exact list. Modules still
+migrating are listed in `MIGRATING`; a change that moves one removes it there in
+the same commit. The same test pins every source `# nosec` line per file.
+
 ### Structure budget
 
 A long module is not a defect while it holds one responsibility. What points at
