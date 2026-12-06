@@ -7,9 +7,8 @@
 # SYNAPSE_CHANNEL — grant-broadcast recovery and advisory-wait gate contract
 """Serialized-actor follow-up: recover a committed claim whose grant broadcast is lost.
 
-The serialized actor makes a durable claim mutation atomic — the serialized actor appends to the
-journal and publishes the live claim before it returns, and an in-flight
-cancellation still waits for the authoritative append
+The serialized actor appends to the journal and publishes the live claim
+before it returns. An in-flight cancellation still waits for the authoritative append
 (``test_cancellation_waits_for_authoritative_append_before_propagating``). The
 grant *broadcast*, however, is emitted by :func:`handle_claim` only *after* the
 actor returns, so a cancellation in that window (a dropped requester connection
@@ -21,208 +20,273 @@ These tests pin two things the follow-up asked to settle:
 * the recovery contract — durable/live state stays aligned across both
   cancellation windows, and the owner recovers the lost announcement with an
   idempotent re-request that renews the same claim and re-broadcasts the grant
-  without a second hold, journal divergence, or a duplicate quota charge; and
-* the decision that advisory wait-request mutations do **not** need the actor
-  gate: they are non-durable, mutated atomically without an event-loop yield,
-  and an unrelated in-flight durable commit's ``publish_from`` never touches the
-  wait graph, so serialising them would add cost without closing any hazard.
+  with one live hold that can be released normally.
+* a registered wait can finish dispatch while a separate SQLite append is
+  blocked. The ingress heartbeat takes the actor gate before dispatch. The
+  advisory wait mutation and an unrelated commit publish to separate state.
 """
 
 from __future__ import annotations
 
 import asyncio
-import threading
+import sqlite3
+from collections.abc import AsyncIterator, Iterator
+from contextlib import asynccontextmanager, closing, contextmanager
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from synapse_channel.core.handlers import leasing
+from hub_e2e_helpers import AgentHandle, connect_agent, running_hub
 from synapse_channel.core.hub import SynapseHub
-from synapse_channel.core.journal import EventKind, record_claim
+from synapse_channel.core.journal import EventKind
 from synapse_channel.core.persistence import EventStore
-from synapse_channel.core.state_models import TaskClaim
+from synapse_channel.core.protocol import MessageType
 
 
-class _FakeSocket:
-    """A stand-in websocket; the hub transport is stubbed out per test."""
+class _RecoveryHub(SynapseHub):
+    """Observe real request tasks and pause at chosen dispatch boundaries."""
 
-    remote_address = ("127.0.0.1", 8876)
+    def __init__(self, store: EventStore) -> None:
+        """Run the real Hub against the test's own journal."""
+        super().__init__(hub_id="claim-recovery-test", journal=store)
+        self.claim_handler: asyncio.Future[asyncio.Task[None]] = (
+            asyncio.get_running_loop().create_future()
+        )
+        self.before_grant = asyncio.Event()
+        self.allow_grant = asyncio.Event()
+        self.allow_grant.set()
+        self.before_wait = asyncio.Event()
+        self.allow_wait = asyncio.Event()
+        self.allow_wait.set()
+
+    async def _route(
+        self, sender: str, msg_type: str, data: dict[str, Any], websocket: Any
+    ) -> None:
+        """Observe claim dispatch and optionally hold an admitted wait request."""
+        if msg_type == MessageType.CLAIM and not self.claim_handler.done():
+            task = asyncio.current_task()
+            assert task is not None
+            self.claim_handler.set_result(task)
+        if msg_type == MessageType.WAIT_REQUEST:
+            self.before_wait.set()
+            await self.allow_wait.wait()
+        await super()._route(sender, msg_type, data, websocket)
+
+    async def broadcast(self, data: dict[str, Any]) -> frozenset[str]:
+        """Allow a cancellation just before sending an actual grant."""
+        if data.get("type") == MessageType.CLAIM_GRANTED:
+            self.before_grant.set()
+            await self.allow_grant.wait()
+        return await super().broadcast(data)
 
 
-def _journalled_hub(path: Path) -> tuple[SynapseHub, EventStore]:
-    """Return a hub whose claim log uses the supplied temporary path."""
-    store = EventStore(path)
-    return SynapseHub(journal=store, anti_rollback_checkpoint=False), store
+@asynccontextmanager
+async def _running_claim_hub(path: Path) -> AsyncIterator[tuple[_RecoveryHub, EventStore, str]]:
+    """Keep the real journal open until the test server and its handlers stop."""
+    with EventStore(path) as store:
+        hub = _RecoveryHub(store)
+        async with running_hub(hub) as (_, uri):
+            yield hub, store, uri
 
 
-def _record_transport(hub: SynapseHub) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    """Capture broadcasts and directed sends without a real socket."""
-    broadcasts: list[dict[str, Any]] = []
-    sends: list[dict[str, Any]] = []
-
-    async def broadcast(message: dict[str, Any]) -> None:
-        broadcasts.append(message)
-
-    async def send_json(_websocket: Any, message: dict[str, Any]) -> None:
-        sends.append(message)
-
-    hub.broadcast = broadcast  # type: ignore[method-assign,assignment] # probe double
-    hub.send_json = send_json  # type: ignore[method-assign,assignment] # probe double
-    return broadcasts, sends
+@asynccontextmanager
+async def _connected(name: str, uri: str) -> AsyncIterator[AgentHandle]:
+    """Join the Hub with an SDK client and drain it on exit."""
+    client = await connect_agent(name, uri)
+    try:
+        yield client
+    finally:
+        await client.close()
 
 
-def _claim_body(task_id: str, path: str) -> dict[str, Any]:
-    return {"task_id": task_id, "paths": [path]}
+@contextmanager
+def _hold_claim_append(store: EventStore) -> Iterator[asyncio.Event]:
+    """Block an actual write with a second SQLite writer and observe its entry."""
+    loop = asyncio.get_running_loop()
+    entered = asyncio.Event()
+    connection: sqlite3.Connection = store.storage.connection
+    observing = True
+
+    def observe(statement: str) -> None:
+        """Notify the loop when SQLite attempts the actual claim insert."""
+        if (
+            observing
+            and statement.startswith("INSERT INTO events ")
+            and f", '{EventKind.CLAIM}'," in statement
+        ):
+            loop.call_soon_threadsafe(entered.set)
+
+    with closing(sqlite3.connect(store.path)) as blocker:
+        blocker.execute("BEGIN IMMEDIATE")
+        connection.set_trace_callback(observe)
+        try:
+            yield entered
+        finally:
+            # The store closes its callback after joining the writer.
+            observing = False
+            blocker.rollback()
+
+
+async def _claims(observer: AgentHandle) -> dict[str, dict[str, Any]]:
+    """Read the live claims back through the SDK's public state request."""
+    prior = {id(message) for message in observer.recorder.messages}
+    await observer.agent.request_state()
+    message = await observer.recorder.wait_for(
+        lambda m: m.get("type") == MessageType.STATE_SNAPSHOT and id(m) not in prior
+    )
+    return {claim["task_id"]: claim for claim in message["snapshot"]["active_claims"]}
+
+
+def _journal_claims(store: EventStore) -> list[tuple[str, str]]:
+    """Read the task and owner of every durable claim and renewal."""
+    return [
+        (event.payload["task_id"], event.payload["owner"])
+        for event in store.read_all()
+        if event.kind == EventKind.CLAIM
+    ]
+
+
+async def _cancel_before_fanout(hub: _RecoveryHub, store: EventStore, owner: AgentHandle) -> None:
+    """Cancel the real handler after its commit and before transport fanout."""
+    hub.allow_grant.clear()
+    try:
+        await owner.agent.claim("T1", paths=["src/a.py"])
+        await asyncio.wait_for(hub.before_grant.wait(), 3.0)
+        handler = await asyncio.wait_for(hub.claim_handler, 3.0)
+        assert hub.state.claims["T1"].owner == "A"
+        assert _journal_claims(store) == [("T1", "A")]
+        owner.agent.running = False
+        assert handler.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await asyncio.wait_for(handler, 3.0)
+    finally:
+        hub.allow_grant.set()
+
+
+def _assert_no_grant(observer: AgentHandle) -> None:
+    """Verify that the live observer saw no grant before its state response."""
+    assert not any(
+        message.get("type") == MessageType.CLAIM_GRANTED for message in observer.recorder.messages
+    )
 
 
 async def test_handler_cancel_during_grant_broadcast_keeps_claim_aligned(tmp_path: Path) -> None:
     """A cancellation while the grant is broadcasting cannot unwind durable truth."""
-    hub, store = _journalled_hub(tmp_path / "events.db")
-    started = asyncio.Event()
-    unblock = asyncio.Event()
-    broadcasts: list[dict[str, Any]] = []
-
-    async def stalled_broadcast(message: dict[str, Any]) -> None:
-        broadcasts.append(message)
-        started.set()
-        await unblock.wait()
-
-    hub.broadcast = stalled_broadcast  # type: ignore[method-assign,assignment] # probe double
-
-    task = asyncio.create_task(
-        leasing.handle_claim(hub, "A", _claim_body("T1", "src/a.py"), _FakeSocket())
-    )
-    assert await asyncio.wait_for(_reached(started), 1.0)
-
-    # The actor already committed and published before the broadcast began.
-    assert hub.state.claims["T1"].owner == "A"
-    assert [event.kind for event in store.read_all()] == [EventKind.CLAIM]
-
-    task.cancel()
-    with pytest.raises(asyncio.CancelledError):
-        await task
-
-    # Cancelling the in-flight broadcast leaves durable and live state aligned.
-    assert hub.state.claims["T1"].owner == "A"
-    assert [event.kind for event in store.read_all()] == [EventKind.CLAIM]
-    assert len(broadcasts) == 1
-    unblock.set()
-    store.close()
+    async with (
+        _running_claim_hub(tmp_path / "events.db") as (hub, store, uri),
+        _connected("A", uri) as owner,
+        _connected("OBSERVER", uri) as observer,
+    ):
+        await _cancel_before_fanout(hub, store, owner)
+        assert (await _claims(observer))["T1"]["owner"] == "A"
+        assert _journal_claims(store) == [("T1", "A")]
+        _assert_no_grant(observer)
 
 
-async def test_actor_cancel_during_append_commits_without_announcing(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Cancelled mid-append: the claim commits and lives, but no grant is broadcast."""
-    hub, store = _journalled_hub(tmp_path / "events.db")
-    broadcasts, _sends = _record_transport(hub)
-    append_started = threading.Event()
-    allow_commit = threading.Event()
-
-    def delayed_record_claim(target: EventStore, claim: TaskClaim) -> None:
-        append_started.set()
-        assert allow_commit.wait(timeout=2.0)
-        record_claim(target, claim)
-
-    monkeypatch.setattr(leasing, "record_claim", delayed_record_claim)
-    task = asyncio.create_task(
-        leasing.handle_claim(hub, "A", _claim_body("T1", "src/a.py"), _FakeSocket())
-    )
-    assert await asyncio.to_thread(append_started.wait, 1.0)
-    task.cancel()
-    allow_commit.set()
-
-    with pytest.raises(asyncio.CancelledError):
-        await task
-
-    # The actor's own shield still commits and publishes the claim...
-    assert hub.state.claims["T1"].owner == "A"
-    assert [event.kind for event in store.read_all()] == [EventKind.CLAIM]
-    # ...but handle_claim never reached the broadcast, so nobody was told.
-    assert broadcasts == []
-    store.close()
+async def test_actor_cancel_during_append_commits_without_announcing(tmp_path: Path) -> None:
+    """Wait for the blocked SQLite append before propagating cancellation."""
+    async with (
+        _running_claim_hub(tmp_path / "events.db") as (hub, store, uri),
+        _connected("A", uri) as owner,
+        _connected("OBSERVER", uri) as observer,
+    ):
+        with _hold_claim_append(store) as append_started:
+            await owner.agent.claim("T1", paths=["src/a.py"])
+            await asyncio.wait_for(append_started.wait(), 3.0)
+            handler = await asyncio.wait_for(hub.claim_handler, 3.0)
+            owner.agent.running = False
+            assert handler.cancel()
+            await asyncio.sleep(0)
+            assert not handler.done()
+            assert "T1" not in hub.state.claims
+        with pytest.raises(asyncio.CancelledError):
+            await asyncio.wait_for(handler, 3.0)
+        assert (await _claims(observer))["T1"]["owner"] == "A"
+        assert _journal_claims(store) == [("T1", "A")]
+        assert not hub.before_grant.is_set()
+        _assert_no_grant(observer)
 
 
 async def test_idempotent_reclaim_recovers_the_unannounced_grant(tmp_path: Path) -> None:
     """The owner recovers a lost announcement by re-requesting the same claim."""
-    hub, store = _journalled_hub(tmp_path / "events.db")
-    broadcasts, _sends = _record_transport(hub)
+    async with (
+        _running_claim_hub(tmp_path / "events.db") as (hub, store, uri),
+        _connected("OBSERVER", uri) as observer,
+    ):
+        async with _connected("A", uri) as lost:
+            await _cancel_before_fanout(hub, store, lost)
+        before = (await _claims(observer))["T1"]
+        _assert_no_grant(observer)
+        assert _journal_claims(store) == [("T1", "A")]
+        granted_before = hub.counters.claims_granted
 
-    # A committed-but-unannounced claim: apply_claim_async commits and publishes
-    # through the actor but emits no grant broadcast (the lost-broadcast outcome).
-    application = await leasing.apply_claim_async(hub, "A", _claim_body("T1", "src/a.py"))
-    assert application.claim is not None
-    assert hub.state.claims["T1"].owner == "A"
-    assert broadcasts == []
-    lease_before = hub.state.claims["T1"].lease_expires_at
-    granted_before = hub.counters.claims_granted
-
-    # Recovery: the owner re-requests the identical claim through the full handler.
-    await leasing.handle_claim(hub, "A", _claim_body("T1", "src/a.py"), _FakeSocket())
-
-    # Exactly one grant is now announced, for the same task and owner.
-    assert len(broadcasts) == 1
-    assert broadcasts[0]["task_id"] == "T1"
-    assert broadcasts[0]["owner"] == "A"
-
-    # No divergence: a single live hold, renewed (never earlier) lease, and a
-    # journal that is only the original claim plus its renewal.
-    assert list(hub.state.claims) == ["T1"]
-    assert hub.state.claims["T1"].owner == "A"
-    assert hub.state.claims["T1"].lease_expires_at >= lease_before
-    assert [event.kind for event in store.read_all()] == [EventKind.CLAIM, EventKind.CLAIM]
-    # The renewal is free for the same principal — the owner is not double-charged.
-    assert hub.counters.claims_granted == granted_before + 1
-    assert _principal_claim_count(hub, "A") == 1
-    store.close()
+        async with _connected("A", uri) as owner:
+            await owner.agent.claim("T1", paths=["src/a.py"])
+            grant = await owner.recorder.wait_for(
+                lambda m: m.get("type") == MessageType.CLAIM_GRANTED
+            )
+            seen = await observer.recorder.wait_for(
+                lambda m: m.get("type") == MessageType.CLAIM_GRANTED
+            )
+            assert grant == seen
+            assert seen["task_id"] == "T1"
+            assert seen["owner"] == "A"
+            assert seen["ownership_epoch"] == before["ownership_epoch"]
+            assert seen["lease_expires_at"] >= before["lease_expires_at"]
+            active = await _claims(observer)
+            assert list(active) == ["T1"]
+            assert active["T1"]["lease_expires_at"] == seen["lease_expires_at"]
+            assert [
+                m for m in observer.recorder.messages if m.get("type") == MessageType.CLAIM_GRANTED
+            ] == [seen]
+            await owner.agent.release("T1", epoch=seen["epoch"])
+            released = await observer.recorder.wait_for(
+                lambda m: m.get("type") == MessageType.RELEASE_GRANTED
+            )
+            assert released["task_id"] == "T1"
+            assert await _claims(observer) == {}
+        assert _journal_claims(store) == [("T1", "A"), ("T1", "A")]
+        assert [e.payload for e in store.read_all() if e.kind == EventKind.RELEASE] == [
+            {"task_id": "T1"}
+        ]
+        assert hub.counters.claims_granted == granted_before + 1
 
 
 async def test_advisory_wait_needs_no_actor_gate_and_survives_in_flight_commit(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
 ) -> None:
     """A wait registered during an unrelated in-flight append is not lost on publish."""
-    hub, store = _journalled_hub(tmp_path / "events.db")
-    _broadcasts, sends = _record_transport(hub)
-    assert hub.state.claim("H", "T1", paths=["src/t1.py"])[0]
-
-    append_started = threading.Event()
-    allow_commit = threading.Event()
-
-    def delayed_record_claim(target: EventStore, claim: TaskClaim) -> None:
-        append_started.set()
-        assert allow_commit.wait(timeout=2.0)
-        record_claim(target, claim)
-
-    monkeypatch.setattr(leasing, "record_claim", delayed_record_claim)
-    claim_task = asyncio.create_task(
-        leasing.apply_claim_async(hub, "A", _claim_body("T2", "src/t2.py"))
-    )
-    assert await asyncio.to_thread(append_started.wait, 1.0)
-
-    # The append is stalled: its candidate is not published yet, so a waiter sees
-    # the complete pre-commit live state. The advisory wait is recorded directly,
-    # without taking the actor gate.
-    await leasing.handle_wait_request(hub, "W", {"task_id": "T1"}, _FakeSocket())
-    assert hub.waits.get("W") == {"T1"}
-    assert sends and sends[-1]["task_id"] == "T1"
-
-    # Publishing the unrelated durable commit does not touch the wait graph:
-    # publish_from replaces SynapseState only, never the hub's advisory waits.
-    allow_commit.set()
-    await claim_task
-    assert hub.waits.get("W") == {"T1"}
-    assert "T1" in hub.state.claims
-    assert "T2" in hub.state.claims
-    store.close()
-
-
-async def _reached(event: asyncio.Event) -> bool:
-    """Await an event and report that it fired (keeps wait_for readable)."""
-    await event.wait()
-    return True
-
-
-def _principal_claim_count(hub: SynapseHub, agent: str) -> int:
-    """Count live claims a single agent holds, ignoring expiry bookkeeping."""
-    return sum(1 for claim in hub.state.claims.values() if claim.owner == agent)
+    async with (
+        _running_claim_hub(tmp_path / "events.db") as (hub, store, uri),
+        _connected("H", uri) as holder,
+        _connected("A", uri) as author,
+        _connected("W", uri) as waiter,
+    ):
+        await holder.agent.claim("T1", paths=["src/t1.py"])
+        held = await holder.recorder.wait_for(lambda m: m.get("type") == MessageType.CLAIM_GRANTED)
+        assert held["task_id"] == "T1"
+        hub.allow_wait.clear()
+        try:
+            await waiter.agent.request_wait("T1")
+            await asyncio.wait_for(hub.before_wait.wait(), 3.0)
+            with _hold_claim_append(store) as append_started:
+                await author.agent.claim("T2", paths=["src/t2.py"])
+                await asyncio.wait_for(append_started.wait(), 3.0)
+                assert list(hub.state.claims) == ["T1"]
+                hub.allow_wait.set()
+                notice = await waiter.recorder.wait_for(
+                    lambda m: m.get("type") == MessageType.WAIT_GRANTED
+                )
+                assert notice["task_id"] == "T1"
+                assert notice["holder"] == "H"
+                assert hub.waits.get("W") == {"T1"}
+        finally:
+            hub.allow_wait.set()
+        published = await author.recorder.wait_for(
+            lambda m: m.get("type") == MessageType.CLAIM_GRANTED and m.get("task_id") == "T2"
+        )
+        assert published["owner"] == "A"
+        assert hub.waits.get("W") == {"T1"}
+        assert set(await _claims(waiter)) == {"T1", "T2"}
+        assert _journal_claims(store) == [("T1", "H"), ("T2", "A")]
