@@ -15,7 +15,6 @@ import json
 import os
 import shutil
 import stat
-import subprocess  # nosec B404 # fixed argument vectors only, never a shell
 import sys
 import tempfile
 import uuid
@@ -24,6 +23,7 @@ from typing import Any
 
 from synapse_channel.client.agent import default_hub_uri
 from synapse_channel.codex_mcp_package import CodexPackageError, apply_codex_package
+from synapse_channel.core import process_launch
 from synapse_channel.integration_catalog import HOSTS, HostCapability, host_capability
 from synapse_channel.participants.pi_process import PiRpcProcess
 from synapse_channel.participants.pi_rpc import PiRpcError
@@ -62,14 +62,14 @@ def _host_version(binary: Path | None) -> str | None:
     if binary is None:
         return None
     try:
-        result = subprocess.run(  # nosec B603 # argument vector, never a shell
+        result = process_launch.run(
             [str(binary), "--version"],
-            capture_output=True,
+            stdout=process_launch.PIPE,
+            stderr=process_launch.PIPE,
             text=True,
             timeout=10,
-            check=False,
         )
-    except (OSError, subprocess.TimeoutExpired):
+    except (OSError, process_launch.TimeoutExpired):
         return None
     if result.returncode or len(result.stdout) > 512:
         return None
@@ -109,10 +109,14 @@ def _child_adapter(args: argparse.Namespace, capability: HostCapability) -> tupl
         if args.token_file:
             command.extend(["--token-file", args.token_file])
     try:
-        result = subprocess.run(  # nosec B603 # argument vector, never a shell
-            command, capture_output=True, text=True, timeout=45, check=False
+        result = process_launch.run(
+            command,
+            stdout=process_launch.PIPE,
+            stderr=process_launch.PIPE,
+            text=True,
+            timeout=45,
         )
-    except (OSError, subprocess.TimeoutExpired):
+    except (OSError, process_launch.TimeoutExpired):
         return 2, "native adapter command failed"
     output = result.stdout.strip() if result.returncode == 0 else result.stderr.strip()
     return result.returncode, output

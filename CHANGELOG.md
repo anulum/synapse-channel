@@ -18,6 +18,17 @@ execution evidence when carrying a release claim forward.
 
 ## [Unreleased]
 
+### Changed
+
+- Eight more commands start their child processes through the one audited
+  launcher: build identity, attention notices, the Claude Code plugin
+  validator, cross-repository notifications, the doctor's Git and MCP host
+  probes, the integration catalog and the restore planner's tmux probe. Their
+  children now get a closed standard input. The tmux probe and the Git root
+  probe of the doctor's MCP check, which had no deadline, now stop after 10
+  seconds. A tmux server that does not answer in time holds the session name,
+  so the restore planner starts nothing into it.
+
 ## [0.99.74] - 2026-12-06
 
 Synapse Channel 0.99.74 fixes the session ledger of `synapse seat-hold` on

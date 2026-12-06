@@ -48,6 +48,9 @@ DoctorStatus = Literal["pass", "warn", "fail"]
 _STATUS_OK_MARK = "ok"
 """Rendered marker for a passing doctor check."""
 
+_GIT_TOPLEVEL_TIMEOUT_SECONDS = 10.0
+"""How long ``git rev-parse --show-toplevel`` may take before the root counts as unresolved."""
+
 _STATUS_MARK: dict[DoctorStatus, str] = {
     "pass": _STATUS_OK_MARK,
     "warn": "warn",
@@ -371,18 +374,19 @@ def _resolved_git_toplevel(cwd: Path | None, git_toplevel: str | None) -> str:
     """Return an injected worktree root, or the root git reports from cwd."""
     if git_toplevel is not None:
         return git_toplevel
-    import subprocess  # nosec B404 # fixed git argv below, never a shell string
+    from synapse_channel.core import process_launch
 
     root = Path.cwd() if cwd is None else Path(cwd)
     try:
-        proc = subprocess.run(  # nosec B603 B607 # fixed argv, no shell
+        proc = process_launch.run(
             ["git", "rev-parse", "--show-toplevel"],
             cwd=root,
-            check=False,
-            capture_output=True,
+            stdout=process_launch.PIPE,
+            stderr=process_launch.PIPE,
             text=True,
+            timeout=_GIT_TOPLEVEL_TIMEOUT_SECONDS,
         )
-    except OSError:
+    except (OSError, process_launch.TimeoutExpired):
         return ""
     return proc.stdout.strip() if proc.returncode == 0 else ""
 

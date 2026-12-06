@@ -604,3 +604,16 @@ def test_a_tmux_session_is_taken_only_when_tmux_says_so(tmp_path: Path) -> None:
     assert cli_ledger_restore.tmux_taken(_tmux(tmp_path, taken=True), "s")
     assert not cli_ledger_restore.tmux_taken(_tmux(tmp_path), "s")
     assert not cli_ledger_restore.tmux_taken(str(tmp_path / "no-tmux"), "s")
+
+
+def test_a_tmux_server_that_does_not_answer_holds_the_name(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A hung probe is stopped at its deadline, and nothing starts into that name."""
+    hung = tmp_path / "tmux-hung"
+    hung.write_text("#!/bin/sh\nexec sleep 30\n", encoding="utf-8")
+    hung.chmod(0o755)
+    monkeypatch.setattr(cli_ledger_restore, "TMUX_PROBE_TIMEOUT_SECONDS", 0.2)
+    started = time.monotonic()
+    assert cli_ledger_restore.tmux_taken(str(hung), "s")
+    assert time.monotonic() - started < 10

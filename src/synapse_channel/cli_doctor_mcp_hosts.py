@@ -31,7 +31,6 @@ from __future__ import annotations
 import json
 import os
 import shutil
-import subprocess  # nosec B404 # fixed argument vectors only, never a shell
 import sys
 import tomllib
 from collections.abc import Callable, Mapping
@@ -42,6 +41,7 @@ from typing import Any, Literal
 from synapse_channel.claude_plugin_install import configured_profile_root, inspect_plugin
 from synapse_channel.cli_claim_hook_common import resolve_synapse_binary
 from synapse_channel.client.diagnostics import Diagnosis
+from synapse_channel.core import process_launch
 from synapse_channel.mutation_governance import inspect_mutation_governance
 
 DefinitionStatus = Literal["genuine", "other-install", "foreign", "remote"]
@@ -125,14 +125,14 @@ def default_project(cwd: Path, *, search_path: str | None = None) -> Path:
     if git is None:
         return cwd
     try:
-        result = subprocess.run(  # nosec B603 # argument vector, never a shell
+        result = process_launch.run(
             [git, "-C", str(cwd), "rev-parse", "--show-toplevel"],
-            capture_output=True,
+            stdout=process_launch.PIPE,
+            stderr=process_launch.PIPE,
             text=True,
             timeout=10,
-            check=False,
         )
-    except (OSError, subprocess.TimeoutExpired):
+    except (OSError, process_launch.TimeoutExpired):
         return cwd
     top = result.stdout.strip()
     return Path(top) if result.returncode == 0 and top else cwd

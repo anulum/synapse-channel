@@ -30,7 +30,6 @@ import json
 import os
 import shutil
 import socket
-import subprocess  # nosec B404 # fixed argument vectors only, never a shell
 import sys
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass
@@ -39,6 +38,7 @@ from pathlib import Path
 from typing import Any
 
 from synapse_channel.client.agent import default_hub_uri
+from synapse_channel.core import process_launch
 from synapse_channel.core.private_dir import ensure_private_dir
 from synapse_channel.restore_grace import HubGrace
 from synapse_channel.restore_pacing import Limits, config_path, describe, load_limits, read_host
@@ -80,6 +80,8 @@ USAGE_EXIT_CODE = 2
 HOST_UNREADABLE_EXIT_CODE = 3
 TOKEN_SWEEP_MARGIN_SECONDS = 120.0
 """How long after the marker wait a token file is still too young to sweep."""
+TMUX_PROBE_TIMEOUT_SECONDS = 10.0
+"""How long ``tmux has-session`` may take before the name counts as taken."""
 
 
 def add_restore_parser(nested: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
@@ -142,13 +144,23 @@ def process_alive(row: Row) -> bool:
 
 
 def tmux_taken(tmux_bin: str, name: str) -> bool:
-    """Return whether a tmux session of exactly this name exists."""
+    """Return whether a tmux session of exactly this name exists.
+
+    A tmux server that does not answer within ``TMUX_PROBE_TIMEOUT_SECONDS``
+    may still hold the name, so the name counts as taken and nothing starts
+    into it.
+    """
     try:
-        done = subprocess.run(  # nosec B603 # argument vector, never a shell
-            [tmux_bin, "has-session", "-t", f"={name}"], capture_output=True, check=False
+        done = process_launch.run(
+            [tmux_bin, "has-session", "-t", f"={name}"],
+            stdout=process_launch.PIPE,
+            stderr=process_launch.PIPE,
+            timeout=TMUX_PROBE_TIMEOUT_SECONDS,
         )
     except OSError:
         return False
+    except process_launch.TimeoutExpired:
+        return True
     return done.returncode == 0
 
 

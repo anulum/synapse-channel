@@ -21,11 +21,11 @@ import importlib.metadata
 import json
 import os
 import re
-import subprocess  # nosec B404 # fixed argv only, never a shell
 from collections.abc import Mapping
 from pathlib import Path
 
 from synapse_channel import __version__
+from synapse_channel.core import process_launch
 
 PACKAGE_DEFAULT_PROFILE = "loopback"
 PROFILE_ENV = "SYNAPSE_QUALIFIED_PROFILE"
@@ -178,14 +178,14 @@ def source_commit(root: Path | None = None) -> str:
     if not _is_this_source_checkout(root):
         return "unknown"
     try:
-        completed = subprocess.run(  # nosec B603 B607 # fixed git argv, never a shell
+        completed = process_launch.run(
             ["git", "-C", str(root), "rev-parse", "HEAD"],
-            capture_output=True,
+            stdout=process_launch.PIPE,
+            stderr=process_launch.PIPE,
             text=True,
-            check=False,
             timeout=_GIT_TIMEOUT_SECONDS,
         )
-    except (OSError, subprocess.TimeoutExpired):
+    except (OSError, process_launch.TimeoutExpired):
         return "unknown"
     if completed.returncode != 0:
         return "unknown"

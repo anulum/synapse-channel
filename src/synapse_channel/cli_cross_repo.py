@@ -33,13 +33,13 @@ import argparse
 import json
 import os
 import shlex
-import subprocess  # nosec B404 # fixed argument vectors only, never a shell
 import sys
 import time
 from collections.abc import Callable
 from typing import TextIO
 
 from synapse_channel.cli_color import terminal_color_allowed
+from synapse_channel.core import process_launch
 from synapse_channel.core.cross_repo_graph import (
     SELF_RELATION,
     VERSION_CONFLICT_EDGE,
@@ -108,15 +108,14 @@ def run_notify_command(command: str, added: list[str], removed: list[str], root:
         # inside -c payloads). CreateProcess accepts forward-slash paths.
         to_split = command.replace("\\", "/") if os.name == "nt" else command
         argv = shlex.split(to_split, posix=True)
-        completed = subprocess.run(  # nosec B603 # argument vector, never a shell
+        completed = process_launch.run(
             argv,
             input=summary,
             text=True,
             timeout=NOTIFY_TIMEOUT_SECONDS,
             env={**os.environ, "SYNAPSE_CROSS_REPO_ROOT": root},
-            check=False,
         )
-    except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
+    except (OSError, ValueError, process_launch.TimeoutExpired) as exc:
         print(f"notify command failed: {exc}", file=sys.stderr)
         return
     if completed.returncode != 0:

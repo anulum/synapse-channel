@@ -14,7 +14,6 @@ import json
 import os
 import re
 import shutil
-import subprocess  # nosec B404 # fixed argument vectors only, never a shell
 import sys
 import tempfile
 from functools import partial
@@ -33,6 +32,7 @@ from synapse_channel.claude_plugin_install import (
     render_plugin,
 )
 from synapse_channel.client.agent import default_hub_uri
+from synapse_channel.core import process_launch
 
 
 def _host_binary(explicit: str | None) -> str:
@@ -46,25 +46,23 @@ def _host_binary(explicit: str | None) -> str:
 
 def _validate(host: str, path: Path) -> bool:
     """Run the host's strict plugin validator on a complete plugin directory."""
-    result = subprocess.run(  # nosec B603 # argument vector, never a shell
+    result = process_launch.run(
         [host, "plugin", "validate", "--strict", "--json", str(path)],
-        capture_output=True,
+        stdout=process_launch.PIPE,
+        stderr=process_launch.PIPE,
         text=True,
         timeout=30,
-        check=False,
     )
     return result.returncode == 0
 
 
 def _run_probe(argv: list[str], output: BinaryIO) -> int:
     """Run a fixed argument vector without input and stop at the admission deadline."""
-    result = subprocess.run(  # nosec B603 # argument vector, never a shell
+    result = process_launch.run(
         argv,
-        stdin=subprocess.DEVNULL,
         stdout=output,
-        stderr=subprocess.DEVNULL,
+        stderr=process_launch.DEVNULL,
         timeout=10,
-        check=False,
     )
     return result.returncode
 
@@ -206,7 +204,7 @@ def _command(args: argparse.Namespace) -> int:
             }
         print(json.dumps(verdict, sort_keys=True))
         return 0
-    except (ClaudePluginInstallError, OSError, ValueError, subprocess.TimeoutExpired) as exc:
+    except (ClaudePluginInstallError, OSError, ValueError, process_launch.TimeoutExpired) as exc:
         print(f"Claude plugin operation failed: {exc}", file=sys.stderr)
         return 2
 

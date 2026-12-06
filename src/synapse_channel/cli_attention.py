@@ -13,14 +13,13 @@ import argparse
 import json
 import shutil
 import sqlite3
-
-# The only subprocess is a fixed argv for the locally resolved notification program.
-import subprocess  # nosec B404 # fixed argument vectors only, never a shell
 import sys
 import time
 from datetime import UTC, datetime
 from pathlib import Path
 
+# The only child is a fixed argv for the locally resolved notification program.
+from synapse_channel.core import process_launch
 from synapse_channel.core.approvals import build_approval_report
 from synapse_channel.core.attention import (
     ATTENTION_EVENT_KINDS,
@@ -68,7 +67,7 @@ def _notify(path: Path, *, now: float, maximum: int) -> int:
         raise AttentionStoreError("notify-send is unavailable")
     # Desktop previews stay generic even when the owner queue contains opaque IDs.
     # The resolved executable receives no source content or user-controlled arguments.
-    subprocess.run(  # nosec B603 # argument vector, never a shell
+    process_launch.run(
         [
             executable,
             "SYNAPSE attention",
@@ -205,8 +204,8 @@ def _run(args: argparse.Namespace) -> int:
         ValueError,
         OSError,
         sqlite3.DatabaseError,
-        subprocess.CalledProcessError,
-        subprocess.TimeoutExpired,
+        process_launch.CalledProcessError,
+        process_launch.TimeoutExpired,
     ) as exc:
         print(f"attention: {exc}", file=sys.stderr)
         return 2

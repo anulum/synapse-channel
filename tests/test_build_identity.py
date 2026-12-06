@@ -322,14 +322,14 @@ def test_git_failures_on_the_real_checkout_are_unknown(
         """Raise ``OSError`` as a git launch failure."""
         raise OSError("git")
 
-    monkeypatch.setattr("synapse_channel.build_identity.subprocess.run", _explode)
+    monkeypatch.setattr("synapse_channel.build_identity.process_launch.run", _explode)
     assert source_commit(ROOT) == "unknown"
 
     def _timeout(*_args: object, **_kwargs: object) -> object:
         """Raise the timeout git would raise when it does not finish."""
         raise subprocess.TimeoutExpired(cmd="git", timeout=2)
 
-    monkeypatch.setattr("synapse_channel.build_identity.subprocess.run", _timeout)
+    monkeypatch.setattr("synapse_channel.build_identity.process_launch.run", _timeout)
     assert source_commit(ROOT) == "unknown"
 
     class _Completed:
@@ -339,12 +339,12 @@ def test_git_failures_on_the_real_checkout_are_unknown(
             self.stdout = stdout
 
     monkeypatch.setattr(
-        "synapse_channel.build_identity.subprocess.run",
+        "synapse_channel.build_identity.process_launch.run",
         lambda *_args, **_kwargs: _Completed(0, "\n"),
     )
     assert source_commit(ROOT) == "unknown"
     monkeypatch.setattr(
-        "synapse_channel.build_identity.subprocess.run",
+        "synapse_channel.build_identity.process_launch.run",
         lambda *_args, **_kwargs: _Completed(1, ""),
     )
     assert source_commit(ROOT) == "unknown"

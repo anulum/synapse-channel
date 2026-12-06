@@ -422,9 +422,10 @@ def test_run_notify_command_reports_failures_without_raising(
     def _hang(*args: object, **kwargs: object) -> object:
         raise subprocess.TimeoutExpired(cmd="sink", timeout=60.0)
 
-    monkeypatch.setattr(subprocess, "run", _hang)
-    run_notify_command("sink", ["+ x"], [], "/root")
-    assert "notify command failed" in capsys.readouterr().err
+    # The sink exists, so the launch reaches the deadline instead of failing to resolve.
+    monkeypatch.setattr("synapse_channel.cli_cross_repo.process_launch.run", _hang)
+    run_notify_command(sys.executable, ["+ x"], [], "/root")
+    assert "notify command failed: Command 'sink' timed out" in capsys.readouterr().err
 
 
 def test_coordination_facts_cover_claims_and_conflicts_only(tmp_path: Path) -> None:
