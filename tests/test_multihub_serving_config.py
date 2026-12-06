@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import TypedDict, Unpack
 
 import pytest
 
@@ -68,9 +69,21 @@ def _document(**updates: object) -> dict[str, object]:
     return document
 
 
-def _policy(tmp_path: Path, document: dict[str, object] | None = None) -> Path:
+class _StoreOverrides(TypedDict, total=False):
+    """Vary one backing-store field while preserving the fixture's other defaults."""
+
+    namespaces: frozenset[str]
+    keys: frozenset[str]
+    pins: frozenset[str]
+
+
+def _policy(
+    tmp_path: Path,
+    document: dict[str, object] | None = None,
+    **store_overrides: Unpack[_StoreOverrides],
+) -> Path:
     tmp_path.mkdir(parents=True, exist_ok=True)
-    _store(tmp_path / "federation.json")
+    _store(tmp_path / "federation.json", **store_overrides)
     client_ca = tmp_path / "client-ca.pem"
     client_ca.write_text("public CA material\n", encoding="utf-8")
     client_ca.chmod(0o600)
@@ -145,23 +158,22 @@ def test_refuses_ambiguous_or_unsupported_documents(
         load_multihub_serving_config(_policy(tmp_path, document))
 
 
-@pytest.mark.parametrize(
-    ("store_kwargs", "grant_updates", "message"),
-    [
-        ({}, {"domain_id": "missing"}, "unknown federation domain"),
-        ({"namespaces": frozenset({"OTHER"})}, {}, "namespace is absent"),
-        ({"keys": frozenset({"other-key"})}, {}, "signing key is absent"),
-        ({"pins": frozenset()}, {}, "has no certificate pin"),
-    ],
+_UNBACKED_GRANT_CASES: tuple[tuple[_StoreOverrides, dict[str, object], str], ...] = (
+    ({}, {"domain_id": "missing"}, "unknown federation domain"),
+    ({"namespaces": frozenset({"OTHER"})}, {}, "namespace is absent"),
+    ({"keys": frozenset({"other-key"})}, {}, "signing key is absent"),
+    ({"pins": frozenset()}, {}, "has no certificate pin"),
 )
+
+
+@pytest.mark.parametrize(("store_overrides", "grant_updates", "message"), _UNBACKED_GRANT_CASES)
 def test_refuses_grants_not_backed_by_federation_material(
     tmp_path: Path,
-    store_kwargs: dict[str, object],
+    store_overrides: _StoreOverrides,
     grant_updates: dict[str, object],
     message: str,
 ) -> None:
-    path = _policy(tmp_path)
-    _store(tmp_path / "federation.json", **store_kwargs)  # type: ignore[arg-type] # varies
+    """Reject a grant when a required backing-store field is absent."""
     document = _document()
     grants = document["grants"]
     assert isinstance(grants, list)
@@ -170,7 +182,7 @@ def test_refuses_grants_not_backed_by_federation_material(
     grant = dict(first_grant)
     grant.update(grant_updates)
     document["grants"] = [grant]
-    path.write_text(json.dumps(document), encoding="utf-8")
+    path = _policy(tmp_path, document, **store_overrides)
 
     with pytest.raises(MultiHubServingConfigError, match=message):
         load_multihub_serving_config(path)
