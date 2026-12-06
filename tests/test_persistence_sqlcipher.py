@@ -251,34 +251,52 @@ def test_rekey_reraises_a_rejected_new_key(tmp_path: Path) -> None:
 
 
 def test_rekey_wraps_an_unexpected_failure(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keep a refused native rotation recoverable and close its connection."""
     import synapse_channel.core.persistence_sqlcipher as module
 
     key = os.urandom(KEY_BYTES)
+    replacement = os.urandom(KEY_BYTES)
     db = tmp_path / "hub.db"
-    EventStore(db, key=key).close()
-    real_connect = module.connect_sqlcipher
+    with EventStore(db, key=key) as store:
+        store.append("chat", {"marker": "kept"})
+    rejected: list[str] = []
+    native = import_sqlcipher_module()
 
-    class Refusing:
-        def __init__(self, inner: object) -> None:
-            self._inner = inner
+    def authorize(
+        action: int,
+        pragma: str | None,
+        _argument: str | None,
+        _database: str | None,
+        _source: str | None,
+    ) -> int:
+        """Let the native driver refuse rotation while permitting reads."""
+        if action == sqlite3.SQLITE_PRAGMA and pragma == "rekey":
+            rejected.append(pragma)
+            return sqlite3.SQLITE_DENY
+        return sqlite3.SQLITE_OK
 
-        def execute(self, sql: str, *args: object, **kwargs: object) -> object:
-            if str(sql).startswith("PRAGMA rekey"):
-                raise RuntimeError("rekey boom")
-            return self._inner.execute(sql, *args, **kwargs)  # type: ignore[attr-defined]  # the wrapped driver connection has no stub
+    with closing(connect_sqlcipher(db, key)) as connection:
+        connection.set_authorizer(authorize)
+        assert connection.execute("SELECT count(*) FROM events").fetchone() == (1,)
 
-        def commit(self) -> None:
-            self._inner.commit()  # type: ignore[attr-defined]  # the wrapped driver connection has no stub
+        def connect(path: str | Path, _material: bytes) -> Any:
+            """Give rotation the actual restricted connection for this database."""
+            assert Path(path) == db
+            return connection
 
-        def close(self) -> None:
-            self._inner.close()  # type: ignore[attr-defined]  # the wrapped driver connection has no stub
+        with monkeypatch.context() as rotation:
+            rotation.setattr(module, "connect_sqlcipher", connect)
+            with pytest.raises(SqlCipherKeyError, match="rekey failed") as failure:
+                rekey_sqlcipher_store(db, old_key=key, new_key=replacement)
+        assert rejected == ["rekey"]
+        assert isinstance(failure.value.__cause__, native.DatabaseError)
+        with pytest.raises(native.ProgrammingError, match="closed database"):
+            connection.execute("SELECT 1")
 
-    def connect(path: Path, material: bytes) -> Refusing:
-        return Refusing(real_connect(path, material))
-
-    monkeypatch.setattr(module, "connect_sqlcipher", connect)
-    with pytest.raises(SqlCipherKeyError, match="rekey failed"):
-        rekey_sqlcipher_store(db, old_key=key, new_key=os.urandom(KEY_BYTES))
+    with EventStore(db, key=key) as recovered:
+        assert recovered.read_all()[0].payload == {"marker": "kept"}
+    with pytest.raises(SqlCipherKeyError, match="key rejected"):
+        EventStore(db, key=replacement).close()
 
 
 def test_rekey_refuses_when_the_old_key_still_opens(
@@ -332,17 +350,27 @@ def test_migrate_accepts_a_raw_key(tmp_path: Path) -> None:
 def test_owner_restriction_ignores_a_chmod_failure(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import synapse_channel.core.persistence_sqlcipher as module
-
+    """Keep the migrated rows readable when the final mode update is refused."""
     plain = tmp_path / "plain.db"
     enc = tmp_path / "enc.db"
-    EventStore(plain).close()
+    key = os.urandom(KEY_BYTES)
+    with EventStore(plain) as store:
+        store.append("chat", {"marker": "copied"})
+    attempts: list[tuple[Path, int]] = []
 
-    def refuse(_path: Path, _mode: int) -> None:
-        raise OSError("chmod refused")
+    def refuse(path: Path, mode: int) -> None:
+        """Observe the final chmod and return a permission error."""
+        attempts.append((path, mode))
+        raise PermissionError("chmod refused")
 
-    monkeypatch.setattr(module.os, "chmod", refuse)  # type: ignore[attr-defined]  # the module imports this name without re-exporting it
-    assert migrate_plaintext_to_sqlcipher(plain, enc, key=os.urandom(KEY_BYTES)) == {"rows": 0}
+    with monkeypatch.context() as mode_update:
+        mode_update.setattr(os, "chmod", refuse)
+        assert migrate_plaintext_to_sqlcipher(plain, enc, key=key) == {"rows": 1}
+
+    assert attempts == [(enc, 0o600)]
+    with EventStore(enc, key=key) as migrated:
+        assert migrated.encrypted
+        assert migrated.read_all()[0].payload == {"marker": "copied"}
 
 
 def _plain_tables(path: Path) -> dict[str, int]:
