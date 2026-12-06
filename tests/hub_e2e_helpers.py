@@ -15,6 +15,7 @@ import io
 import json
 import socket
 import sqlite3
+import ssl
 import sys
 import threading
 import traceback
@@ -112,13 +113,17 @@ async def http_get(
 
 
 @contextlib.asynccontextmanager
-async def running_hub(hub: SynapseHub | None = None) -> AsyncIterator[tuple[SynapseHub, str]]:
+async def running_hub(
+    hub: SynapseHub | None = None, *, ssl_context: ssl.SSLContext | None = None
+) -> AsyncIterator[tuple[SynapseHub, str]]:
     """Start a real hub on its kernel-assigned socket and join it on exit.
 
     Parameters
     ----------
     hub : SynapseHub or None, optional
         Concrete hub to serve; otherwise construct an isolated test hub.
+    ssl_context : ssl.SSLContext or None, optional
+        Start a TLS listener when a server context is supplied.
 
     Yields
     ------
@@ -131,10 +136,11 @@ async def running_hub(hub: SynapseHub | None = None) -> AsyncIterator[tuple[Syna
         If the hub does not signal bind readiness within its normal deadline.
     """
     actual = hub if hub is not None else SynapseHub(hub_id="syn-test")
-    task = asyncio.create_task(actual.serve("127.0.0.1", 0))
+    task = asyncio.create_task(actual.serve("127.0.0.1", 0, ssl_context=ssl_context))
+    scheme = "wss" if ssl_context is not None else "ws"
     try:
         host, port = await actual.wait_until_serving()
-        yield actual, f"ws://{host}:{port}"
+        yield actual, f"{scheme}://{host}:{port}"
     finally:
         task.cancel()
         with contextlib.suppress(asyncio.CancelledError):
