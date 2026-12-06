@@ -107,13 +107,13 @@ def softhsm_token(tmp_path_factory: pytest.TempPathFactory) -> Iterator[dict[str
             os.environ["SOFTHSM2_CONF"] = previous
 
 
-def _generate(token: dict[str, str], path: Path, **kwargs: object) -> Path:
+def _generate(token: dict[str, str], path: Path) -> Path:
+    """Wrap a data key on the fixture token using the production defaults."""
     return generate_wrapped_key_file_pkcs11(
         path,
         module_path=token["module_path"],
         token_label=token["token_label"],
         pin=token["pin"],
-        **kwargs,  # type: ignore[arg-type] # extra fields are wrong
     )
 
 
@@ -154,17 +154,30 @@ def test_generate_reuses_an_existing_token_key(
 
 
 def test_generate_refuses_to_overwrite(softhsm_token: dict[str, str], tmp_path: Path) -> None:
+    """Refuse an existing destination and retain the original wrapped key bytes."""
     key_path = tmp_path / "hw.wrapped.key"
     _generate(softhsm_token, key_path)
+    before = key_path.read_bytes()
     with pytest.raises(FileExistsError):
         _generate(softhsm_token, key_path)
+    assert key_path.read_bytes() == before
 
 
 def test_generate_without_creating_an_absent_key_errors(
     softhsm_token: dict[str, str], tmp_path: Path
 ) -> None:
+    """Refuse generation with an absent token key and leave no output file."""
+    key_path = tmp_path / "hw.key"
     with pytest.raises(ValueError, match="no PKCS#11 key-encryption key labelled 'absent-kek'"):
-        _generate(softhsm_token, tmp_path / "hw.key", key_label="absent-kek", create_kek=False)
+        generate_wrapped_key_file_pkcs11(
+            key_path,
+            module_path=softhsm_token["module_path"],
+            token_label=softhsm_token["token_label"],
+            pin=softhsm_token["pin"],
+            key_label="absent-kek",
+            create_kek=False,
+        )
+    assert not key_path.exists()
 
 
 def test_load_rejects_a_non_pkcs11_file(softhsm_token: dict[str, str], tmp_path: Path) -> None:
