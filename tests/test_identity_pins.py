@@ -14,6 +14,7 @@ import base64
 import json
 import os
 from pathlib import Path
+from typing import TypedDict
 
 import pytest
 
@@ -153,48 +154,63 @@ def test_failed_reclaim_replace_keeps_the_live_pin_and_cleans_tempfile(
     assert [entry.name for entry in tmp_path.iterdir()] == ["pins.json"]
 
 
-@pytest.mark.parametrize(
-    ("overrides", "detail"),
-    [
-        ({"pin_name": ""}, "pin name is required"),
-        ({"expected_key_id": ""}, "expected key id is required"),
-        ({"reason": ""}, "non-empty operator reason"),
-        ({"reason": "x" * 501}, "exceeds 500"),
-        ({"pin_name": "OPS/operator"}, "own live connection"),
-        ({"acl_allowed": False}, "no identity-pin-reclaim ACL grant"),
-        ({"requester_bound": False}, "not cryptographically bound"),
-        ({"journal_available": False}, "no durable journal"),
-        ({"pin": None}, "no identity pin"),
-        (
-            {"pin": IdentityPin("other", VALID_KEY, 1.0)},
-            "does not match the expected key id",
-        ),
-        ({"owner_online": True}, "pinned identity is online"),
-        ({"lease_live": True}, "ownership lease is still live"),
-    ],
+class _PinReclaimOverrides(TypedDict, total=False):
+    """Inputs that vary across reclaim denial cases."""
+
+    pin_name: str
+    expected_key_id: str
+    reason: str
+    pin: IdentityPin | None
+    acl_allowed: bool
+    requester_bound: bool
+    journal_available: bool
+    owner_online: bool
+    lease_live: bool
+
+
+_PIN_RECLAIM_DENIAL_CASES: tuple[tuple[_PinReclaimOverrides, str], ...] = (
+    ({"pin_name": ""}, "pin name is required"),
+    ({"expected_key_id": ""}, "expected key id is required"),
+    ({"reason": ""}, "non-empty operator reason"),
+    ({"reason": "x" * 501}, "exceeds 500"),
+    ({"pin_name": "OPS/operator"}, "own live connection"),
+    ({"acl_allowed": False}, "no identity-pin-reclaim ACL grant"),
+    ({"requester_bound": False}, "not cryptographically bound"),
+    ({"journal_available": False}, "no durable journal"),
+    ({"pin": None}, "no identity pin"),
+    (
+        {"pin": IdentityPin("other", VALID_KEY, 1.0)},
+        "does not match the expected key id",
+    ),
+    ({"owner_online": True}, "pinned identity is online"),
+    ({"lease_live": True}, "ownership lease is still live"),
 )
+
+
+@pytest.mark.parametrize(("overrides", "detail"), _PIN_RECLAIM_DENIAL_CASES)
 def test_pin_reclaim_policy_fails_closed_at_each_independent_gate(
-    overrides: dict[str, object], detail: str
+    overrides: _PinReclaimOverrides, detail: str
 ) -> None:
-    inputs: dict[str, object] = {
-        "requester": "OPS/operator",
-        "pin_name": NAME,
-        "expected_key_id": "machine-abc",
-        "reason": "recover wedged holder",
-        "pin": IdentityPin("machine-abc", VALID_KEY, 1.0),
-        "acl_allowed": True,
-        "requester_bound": True,
-        "journal_available": True,
-        "owner_online": False,
-        "lease_live": False,
-        "stale_owner_reclaimable": False,
-        "break_glass": False,
-    }
-    inputs.update(overrides)
-    assert detail in pin_reclaim_denial(**inputs)  # type: ignore[arg-type] # pin fields vary
+    def denial(*, break_glass: bool = False) -> str:
+        """Evaluate this case using normal defaults for the remaining inputs."""
+        return pin_reclaim_denial(
+            requester="OPS/operator",
+            pin_name=overrides.get("pin_name", NAME),
+            expected_key_id=overrides.get("expected_key_id", "machine-abc"),
+            reason=overrides.get("reason", "recover wedged holder"),
+            pin=overrides.get("pin", IdentityPin("machine-abc", VALID_KEY, 1.0)),
+            acl_allowed=overrides.get("acl_allowed", True),
+            requester_bound=overrides.get("requester_bound", True),
+            journal_available=overrides.get("journal_available", True),
+            owner_online=overrides.get("owner_online", False),
+            lease_live=overrides.get("lease_live", False),
+            stale_owner_reclaimable=False,
+            break_glass=break_glass,
+        )
+
+    assert detail in denial()
     if overrides in ({"owner_online": True}, {"lease_live": True}):
-        inputs["break_glass"] = True
-        assert pin_reclaim_denial(**inputs) == ""  # type: ignore[arg-type] # pin fields vary
+        assert denial(break_glass=True) == ""
 
 
 def test_pin_reclaim_policy_allows_a_stale_exact_pin() -> None:
