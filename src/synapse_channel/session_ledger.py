@@ -405,9 +405,17 @@ class LauncherRecord:
         cwd: Path,
         holder: str | None = None,
         tmux: Mapping[str, str] | None = None,
+        starttime: int | None = None,
     ) -> None:
-        """Write the row's ``start`` once its process runs."""
-        starttime = pid_starttime(pid)
+        """Write the row's ``start`` once its process runs.
+
+        ``starttime`` is the process's start ticks when the launcher read them
+        while the process was certainly alive; otherwise they are read now. A
+        process that has already ended and been reaped has no readable start,
+        and then no row is written.
+        """
+        if starttime is None:
+            starttime = pid_starttime(pid)
         if starttime is None:
             return
         from synapse_channel.agent_tmux_provider import provider_family_of

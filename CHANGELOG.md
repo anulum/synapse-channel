@@ -23,6 +23,10 @@ execution evidence when carrying a release claim forward.
 - `synapse wait` now reports a takeover refusal and exits 4 even when the hub
   refuses registration after its welcome. Unbounded waits yield to the current
   holder on this verdict.
+- `synapse seat-hold` now records the session ledger row of an agent that
+  exits at once. The holder reads the agent's start ticks while its fence is
+  still running; on Python 3.11 the child was reaped before they could be read,
+  and the row was silently missing.
 
 ## [0.99.73] - 2026-12-06
 

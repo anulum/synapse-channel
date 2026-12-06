@@ -36,7 +36,7 @@ from typing import Any
 import pytest
 
 from hub_e2e_helpers import close_agents, connect_agent, free_port, running_hub
-from synapse_channel import cli_seat_hold, seat_fence, seat_hold, seat_waiter
+from synapse_channel import cli_seat_hold, seat_fence, seat_hold, seat_waiter, session_ledger
 from synapse_channel.client.agent_dispatch import MessageCallback
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.seat_fence import FenceOps, SignalHandler
@@ -311,6 +311,10 @@ async def test_a_started_agent_leads_its_own_process_group() -> None:
     child = await spawn_agent(["sleep", "30"], os.getpid())
     try:
         assert os.getpgid(child.pid) == child.pid
+        # The start read while the fence ran is the agent's own start: exec keeps it.
+        assert isinstance(child, seat_hold._FencedChild)
+        assert child.starttime is not None
+        assert child.starttime == session_ledger.pid_starttime(child.pid)
     finally:
         await seat_hold.stop_agent(child, grace=1.0)
 

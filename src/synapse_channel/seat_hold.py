@@ -68,7 +68,7 @@ from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.private_dir import ensure_private_dir
 from synapse_channel.core.wake_capability import WAKE_PASSIVE
 from synapse_channel.reap import private_runtime_parent, safe_key
-from synapse_channel.session_ledger import LauncherRecord
+from synapse_channel.session_ledger import LauncherRecord, pid_starttime
 
 if TYPE_CHECKING:
     from synapse_channel.seat_waiter import OutputRouter, SeatWaiter, WakeTarget
@@ -418,6 +418,34 @@ Spawner = Callable[[Sequence[str], int], Awaitable[_Child]]
 """Starts the agent as the holder's child; injectable for tests."""
 
 
+@dataclass(frozen=True)
+class _FencedChild:
+    """The agent with the start ticks read while its fence was still running.
+
+    The fence becomes the agent by ``exec``, which keeps the process id and its
+    start time. Reading them before the agent can end keeps the ledger row of an
+    agent that exits at once: on Python 3.11 the child watcher reaps a child as
+    soon as it ends, after which its start can no longer be read.
+    """
+
+    process: asyncio.subprocess.Process
+    starttime: int | None
+
+    @property
+    def pid(self) -> int:
+        """The agent's process id."""
+        return self.process.pid
+
+    @property
+    def returncode(self) -> int | None:
+        """The agent's return code once it has ended."""
+        return self.process.returncode
+
+    async def wait(self) -> int:
+        """Wait for the agent to end and return its exit status."""
+        return await self.process.wait()
+
+
 async def _read_report(descriptor: int, timeout: float) -> bytes:
     """Read the fence's report until the pipe closes, at most a few kilobytes.
 
@@ -522,6 +550,7 @@ async def spawn_agent(
         raise
     finally:
         os.close(write_end)
+    starttime = pid_starttime(child.pid)  # the fence is running and keeps this across exec
     try:
         report = await _read_report(read_end, report_timeout)
     except TimeoutError:
@@ -533,7 +562,7 @@ async def spawn_agent(
         await _kill_and_reap(child)
         raise
     if report == seat_fence.STARTED:
-        return child
+        return _FencedChild(child, starttime)
     status = await _end_fence(child, exit_grace)
     head, _, reason = report.partition(seat_fence.REFUSED)
     if reason and head in (b"", seat_fence.STARTED):
@@ -773,6 +802,7 @@ async def _serve_held_seat(
             cwd=Path.cwd(),
             holder=holder.name,
             tmux=slot.tmux(),
+            starttime=child.starttime if isinstance(child, _FencedChild) else None,
         )
         try:
             return await supervise(holder, child, stop=stop, timing=timing)

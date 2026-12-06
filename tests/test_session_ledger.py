@@ -519,6 +519,20 @@ def test_nothing_is_written_without_a_row_or_a_status(tmp_path: Path) -> None:
     assert record.row == "b:1:2" and not list(tmp_path.glob("events-*"))
 
 
+def test_start_ticks_read_by_the_launcher_keep_the_row_of_an_ended_process(
+    tmp_path: Path,
+) -> None:
+    """A process reaped before ``started`` keeps its row when the launcher read its start."""
+    record = _record(tmp_path)
+    gone = 2**22 + 12345  # no such process: its start can no longer be read
+    record.started(gone, identity="T/fast", argv=["x"], cwd=tmp_path, starttime=777)
+    record.ended(4)
+    start, end = _lines(tmp_path)
+    assert start["event"] == "start" and start["row_id"] == row_id(boot_id(), gone, 777)
+    assert start["pid_starttime"] == 777
+    assert (end["event"], end["row_id"], end["exit_status"]) == ("end", start["row_id"], 4)
+
+
 def test_a_failed_line_is_reported_and_no_ledger_is_silent(tmp_path: Path) -> None:
     reports: list[str] = []
     blocked = tmp_path / "file"
