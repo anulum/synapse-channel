@@ -44,6 +44,8 @@ _ALLOWED_SUBPROCESS_IMPORTERS = {
     "cli_label.py",
     "cli_ledger_restore.py",
     "client/diagnostics.py",
+    # The audited launcher; tests/test_process_launch_guard.py holds the exact set.
+    "core/process_launch.py",
     "client/launcher.py",
     "codex_mcp_package.py",
     "core/release_verification.py",
