@@ -36,11 +36,11 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-import subprocess  # nosec B404 # fixed git argv only, never a shell
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+from synapse_channel.core import process_launch
 from synapse_channel.core.errors import SynapseError
 
 SCHEMA = "synapse.work-state.v1"
@@ -109,11 +109,11 @@ def repository_commit(repo: Path) -> str:
     WorkStateError
         If ``repo`` is not a git repository with a commit.
     """
-    done = subprocess.run(  # nosec B603 B607 # fixed git argv, no shell
+    done = process_launch.run(
         ["git", "-C", str(repo), "rev-parse", "--verify", "HEAD^{commit}"],
-        capture_output=True,
+        stdout=process_launch.PIPE,
+        stderr=process_launch.PIPE,
         text=True,
-        check=False,
         timeout=30,
     )
     commit = done.stdout.strip()

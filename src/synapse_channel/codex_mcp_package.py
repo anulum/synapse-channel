@@ -13,13 +13,13 @@ import hashlib
 import json
 import os
 import re
-import subprocess  # nosec B404 # fixed argument vectors only, never a shell
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
+from synapse_channel.core import process_launch
 from synapse_channel.core.errors import SynapseError
 
 TESTED_CODEX_VERSION = "0.156.0"
@@ -119,20 +119,20 @@ def _is_executable(path: Path) -> bool:
     return os.access(path, os.X_OK)
 
 
-def _run(host: Path, profile: Path, *args: str) -> subprocess.CompletedProcess[str]:
+def _run(host: Path, profile: Path, *args: str) -> process_launch.CompletedProcess[str]:
     """Invoke the pinned host with an isolated explicit profile and no shell."""
     env = dict(os.environ)
     env["CODEX_HOME"] = str(profile.expanduser().absolute())
     try:
-        return subprocess.run(  # nosec B603 # argument vector, never a shell
+        return process_launch.run(
             [str(host), *args],
             env=env,
-            capture_output=True,
+            stdout=process_launch.PIPE,
+            stderr=process_launch.PIPE,
             text=True,
             timeout=20,
-            check=False,
         )
-    except (OSError, subprocess.TimeoutExpired) as exc:
+    except (OSError, process_launch.TimeoutExpired) as exc:
         raise CodexPackageError("Codex host command failed") from exc
 
 

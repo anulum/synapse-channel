@@ -31,7 +31,7 @@ import pytest
 
 import synapse_channel
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
-from synapse_channel import cli_services, worker_session
+from synapse_channel import cli_services, seat_restore, worker_session
 from synapse_channel.agent_tmux_provider import (
     CODEX_MANAGED_UPDATE_CONFIG,
     _managed_agent_command,
@@ -61,6 +61,7 @@ from synapse_channel.seat_restore import (
     PANE_SETTINGS,
     allowed_environ,
     holder_command,
+    kill_session,
     pane_environment,
     start_restored_seat,
     wait_for_marker,
@@ -90,8 +91,9 @@ class _Run:
         self.configs.append(config)
         return self.result
 
-    def kill(self, tmux_bin: str, session: str) -> None:
+    def kill(self, tmux_bin: str, session: str) -> bool:
         self.killed.append((tmux_bin, session))
+        return True
 
     def wait(self, _path: Path) -> str | None:
         return self.word
@@ -282,6 +284,44 @@ def test_the_session_ends_when_the_holder_returns(tmp_path: Path) -> None:
     assert run.killed == [("tmux", "synapse-T_seat")]
     assert run.ready_panes == []
     assert len(run.configs) == 1
+
+
+def _tmux_script(directory: Path, body: str) -> str:
+    """Write an executable stand-in for tmux that runs ``body``."""
+    script = directory / "tmux-stand-in"
+    script.write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
+    script.chmod(0o755)
+    return str(script)
+
+
+def test_kill_session_reports_whether_tmux_answered(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A prompt tmux answers; a hung one is stopped at the deadline and reported."""
+    assert kill_session(_tmux_script(tmp_path, "exit 0"), "s") is True
+    monkeypatch.setattr(seat_restore, "TMUX_KILL_TIMEOUT_SECONDS", 0.2)
+    hung = tmp_path / "hung"
+    hung.mkdir()
+    assert kill_session(_tmux_script(hung, "exec sleep 30"), "s") is False
+
+
+class _UnansweredKill(_Run):
+    """A restore whose tmux does not answer the session end in time."""
+
+    def kill(self, tmux_bin: str, session: str) -> bool:
+        self.killed.append((tmux_bin, session))
+        return False
+
+
+def test_a_session_tmux_does_not_end_in_time_is_reported_as_maybe_running(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The restore never claims a session ended when tmux did not answer."""
+    run = _UnansweredKill("failed")
+    assert run.restore(tmp_path) == MARKER_EXIT_CODES["failed"]
+    assert run.killed == [("tmux", "synapse-T_seat")]
+    printed = capsys.readouterr().out
+    assert "synapse-T_seat may still run: tmux did not answer within 10 s" in printed
 
 
 def test_a_held_seat_goes_on_with_the_holders_command(tmp_path: Path) -> None:

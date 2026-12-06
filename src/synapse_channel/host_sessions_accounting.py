@@ -17,13 +17,13 @@ from __future__ import annotations
 import ctypes
 import os
 import shutil
-import subprocess  # nosec B404 # one fixed nvidia-smi argv, never a shell
 import sys
 import time
 from ctypes import wintypes
 from pathlib import Path
 from typing import Any
 
+from synapse_channel.core import process_launch
 from synapse_channel.host_sessions_proc import ProcessIdentity
 
 _GPU_ARGV = (
@@ -134,10 +134,14 @@ def _read_gpu_table() -> dict[str, str] | None:
     if _NVIDIA is None:
         return None
     try:
-        completed = subprocess.run(  # nosec B603 # fixed _GPU_ARGV, no shell, bounded
-            _GPU_ARGV, capture_output=True, text=True, timeout=1, check=False
+        completed = process_launch.run(
+            _GPU_ARGV,
+            stdout=process_launch.PIPE,
+            stderr=process_launch.PIPE,
+            text=True,
+            timeout=1,
         )
-    except (OSError, subprocess.TimeoutExpired):
+    except (OSError, process_launch.TimeoutExpired):
         return None
     if completed.returncode != 0:
         return None

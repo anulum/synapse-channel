@@ -13,10 +13,10 @@ import hashlib
 import json
 import re
 import shutil
-import subprocess  # nosec B404 # fixed argument vectors only, never a shell
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+from synapse_channel.core import process_launch
 from synapse_channel.core.approvals import ApprovalReport
 from synapse_channel.core.errors import SynapseError
 
@@ -168,15 +168,15 @@ def _git(repo: Path, *args: str, input_bytes: bytes | None = None) -> bytes:
     if executable is None:
         raise ReviewFeedbackError("Git executable is unavailable")
     try:
-        result = subprocess.run(  # nosec B603 # argument vector, never a shell
+        result = process_launch.run(
             [executable, "-C", str(repo), *args],
             input=input_bytes,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
+            stdout=process_launch.PIPE,
+            stderr=process_launch.DEVNULL,
             check=True,
             timeout=10,
         )
-    except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
+    except (OSError, process_launch.CalledProcessError, process_launch.TimeoutExpired) as exc:
         raise ReviewFeedbackError("Git commit evidence is unavailable") from exc
     if len(result.stdout) > _MAX_PATCH_BYTES:
         raise ReviewFeedbackError("Git commit evidence exceeds its bound")

@@ -10,7 +10,6 @@
 from __future__ import annotations
 
 import asyncio
-import subprocess  # nosec B404 # fixed argument vectors only, never a shell
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
@@ -18,6 +17,7 @@ from typing import Any
 from websockets.asyncio.client import connect as ws_connect
 
 from synapse_channel import SynapseAgent, SynapseHub
+from synapse_channel.core import process_launch
 from synapse_channel.core.protocol import MessageType
 from synapse_channel.core.release_verification import VerifiedReleaseReceipt
 from synapse_channel.file_claim_guard import (
@@ -129,11 +129,11 @@ async def _start_local_hub(
 
 def _run_git(workspace: Path, *args: str) -> str:
     """Run one bounded Git command in the disposable demo workspace."""
-    result = subprocess.run(  # nosec B603 B607 # fixed argv; the executable is resolved from PATH
+    result = process_launch.run(
         ["git", *args],
         cwd=workspace,
-        check=False,
-        capture_output=True,
+        stdout=process_launch.PIPE,
+        stderr=process_launch.PIPE,
         text=True,
         timeout=30.0,
     )

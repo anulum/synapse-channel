@@ -9,7 +9,6 @@
 from __future__ import annotations
 
 import json
-import subprocess
 import sys
 from pathlib import Path
 
@@ -30,6 +29,12 @@ def test_empty_command_is_recorded_as_a_failure_not_a_crash() -> None:
 
 def test_missing_command_is_recorded_as_a_failure() -> None:
     evidence = _run(["synapse-no-such-program-xyz"])
+    assert evidence["exit_code"] == -1
+
+
+def test_an_argument_the_launcher_refuses_is_recorded_as_a_failure() -> None:
+    """A NUL byte cannot reach a child; the run keeps its evidence instead of crashing."""
+    evidence = _run([sys.executable, "-c", "pass\x00"])
     assert evidence["exit_code"] == -1
 
 
@@ -125,5 +130,5 @@ def test_git_stdout_swallows_a_subprocess_error(
     def _boom(*_args: object, **_kwargs: object) -> None:
         raise OSError("git not installed")
 
-    monkeypatch.setattr(subprocess, "run", _boom)
+    monkeypatch.setattr("synapse_channel.core.release_verification.process_launch.run", _boom)
     assert rv.collect_git_state(tmp_path).head == ""

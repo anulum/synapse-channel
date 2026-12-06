@@ -13,11 +13,11 @@ import math
 import os
 import shutil
 import stat
-import subprocess  # nosec B404 # fixed argument vectors only, never a shell
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
 
+from synapse_channel.core import process_launch
 from synapse_channel.participants.envelope import (
     TurnRequest,
     TurnResult,
@@ -133,16 +133,16 @@ class PiParticipant:
         if resolved is None:
             return ParticipantHealth(self._identity, self.channel, False, "pi binary not found")
         try:
-            completed = subprocess.run(  # nosec B603 # argument vector, never a shell
+            completed = process_launch.run(
                 [resolved, "--version"],
-                capture_output=True,
+                stdout=process_launch.PIPE,
+                stderr=process_launch.PIPE,
                 text=True,
-                check=False,
                 timeout=min(self._timeout, 10.0),
                 cwd=self._directory,
             )
             version = completed.stdout.strip() if completed.returncode == 0 else ""
-        except (OSError, subprocess.SubprocessError):
+        except (OSError, process_launch.SubprocessError):
             version = ""
         ready = version == PI_RPC_VERSION
         detail = (
@@ -324,7 +324,7 @@ class PiParticipant:
                 outcome=outcome,
             )
             return stamp_model(result, model)
-        except (OSError, ValueError, PiRpcError, subprocess.SubprocessError) as exc:
+        except (OSError, ValueError, PiRpcError, process_launch.SubprocessError) as exc:
             return error_turn_result(
                 participant=self._identity,
                 channel=self.channel,

@@ -28,6 +28,15 @@ execution evidence when carrying a release claim forward.
   probe of the doctor's MCP check, which had no deadline, now stop after 10
   seconds. A tmux server that does not answer in time holds the session name,
   so the restore planner starts nothing into it.
+- Eight more modules start their children through the audited launcher: the
+  Codex MCP package probe, release verification, review feedback, the demo
+  runtime, GPU accounting, the headless pi participant, the seat restore and
+  work-state packets. Their children get a closed standard input. Ending a
+  restored seat's tmux session, which had no deadline, now stops after 10
+  seconds, and the restore then says the session may still run instead of
+  saying it ended. Release verification records an argument the launcher
+  refuses, such as one with a NUL byte, as a failed command instead of
+  stopping the run.
 
 ## [0.99.74] - 2026-12-06
 

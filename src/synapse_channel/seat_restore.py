@@ -45,7 +45,6 @@ from __future__ import annotations
 
 import os
 import secrets
-import subprocess  # nosec B404 # fixed argument vectors only, never a shell
 import time
 from collections.abc import Callable, Container, Mapping, Sequence
 from pathlib import Path
@@ -56,6 +55,7 @@ from synapse_channel.agent_tmux_types import (
     AgentTmuxConfig,
     AgentTmuxWakeResult,
 )
+from synapse_channel.core import process_launch
 from synapse_channel.core.private_dir import ensure_private_dir
 from synapse_channel.reap import safe_key
 from synapse_channel.seat_hold import (
@@ -117,6 +117,9 @@ The holder's worst case is its start, then up to :data:`READY_TIMEOUT_SECONDS`
 for the hub's welcome and up to as long again for the hub to keep the name
 (``closed_after_ready``), then the agent's spawn.
 """
+
+TMUX_KILL_TIMEOUT_SECONDS = 10.0
+"""How long ``tmux kill-session`` may take before the session counts as maybe still running."""
 
 MARKER_EXIT_CODES: Mapping[str, int] = {
     "ready": 0,
@@ -236,11 +239,29 @@ def wait_for_marker(
         sleep(0.1)
 
 
-def kill_session(tmux_bin: str, session: str) -> None:
-    """End one exact tmux session, if it still exists."""
-    subprocess.run(  # nosec B603 # argument vector, never a shell
-        [tmux_bin, "kill-session", "-t", f"={session}"], capture_output=True, check=False
-    )
+def _ended(answered: bool, session: str) -> str:
+    """Say whether the session ended, or that tmux did not answer in time."""
+    if answered:
+        return f"{session} ended"
+    return f"{session} may still run: tmux did not answer within {TMUX_KILL_TIMEOUT_SECONDS:g} s"
+
+
+def kill_session(tmux_bin: str, session: str) -> bool:
+    """End one exact tmux session, if it still exists; return whether tmux answered.
+
+    A tmux server that does not answer within ``TMUX_KILL_TIMEOUT_SECONDS``
+    returns ``False``: the session may still run, and the caller says so.
+    """
+    try:
+        process_launch.run(
+            [tmux_bin, "kill-session", "-t", f"={session}"],
+            stdout=process_launch.PIPE,
+            stderr=process_launch.PIPE,
+            timeout=TMUX_KILL_TIMEOUT_SECONDS,
+        )
+    except process_launch.TimeoutExpired:
+        return False
+    return True
 
 
 def seat_token_file(directory: Path, identity: str, nonce: str, token: str) -> Path:
@@ -276,7 +297,7 @@ def start_restored_seat(
     env: Mapping[str, str],
     after_ready: Callable[[Sequence[str]], int],
     start: Callable[[AgentTmuxConfig], AgentTmuxWakeResult] = start_session,
-    kill: Callable[[str, str], None] = kill_session,
+    kill: Callable[[str, str], bool] = kill_session,
     wait: Callable[[Path], str | None] = wait_for_marker,
     nonce: str | None = None,
 ) -> int:
@@ -367,7 +388,7 @@ def _held_or_code(
     *,
     session: str,
     tmux_bin: str,
-    kill: Callable[[str, str], None],
+    kill: Callable[[str, str], bool],
     word: Callable[[], str | None],
 ) -> int | None:
     """Return ``None`` once the holder holds the seat, or the restore's code when it does not."""
@@ -379,13 +400,13 @@ def _held_or_code(
         return SEAT_LIVE_EXIT_CODE
     final = word()
     if final is None:
-        kill(tmux_bin, session)
-        print(f"worker-session --restore: the seat holder gave no final answer; {session} ended")
+        ending = _ended(kill(tmux_bin, session), session)
+        print(f"worker-session --restore: the seat holder gave no final answer; {ending}")
         return HUB_UNAVAILABLE_EXIT_CODE
     code = MARKER_EXIT_CODES[final]
     if code:
         # The holder has ended; the pane it ran in must not outlive it.
-        kill(tmux_bin, session)
-        print(f"worker-session --restore: the seat holder says {final}; {session} ended")
+        ending = _ended(kill(tmux_bin, session), session)
+        print(f"worker-session --restore: the seat holder says {final}; {ending}")
         return code
     return None
