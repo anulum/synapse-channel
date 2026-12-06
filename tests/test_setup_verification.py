@@ -15,7 +15,7 @@ import sys
 from collections.abc import Callable
 from contextlib import closing
 from pathlib import Path
-from typing import cast
+from typing import TypedDict, cast
 
 import pytest
 
@@ -331,29 +331,38 @@ def test_verification_plan_requires_exact_ready_inspection(
         )
 
 
+class _VerificationAuthorizationOverrides(TypedDict, total=False):
+    """Fields changed from a valid authorization request."""
+
+    confirm_digest: str
+    nonce: str
+    expires_in: int
+    restart_pid: int
+
+
 def test_verification_authorization_refuses_bad_inputs_and_time() -> None:
+    """Check each request refusal and the expiry of an issued authorization."""
     _plan, _authorization, _receipt, verification_plan, verification_authorization = (
         setup_documents()
     )
-    for kwargs, code in (
+    plan_digest = verification_plan["verification_plan_digest"]
+    assert isinstance(plan_digest, str)
+    cases: tuple[tuple[_VerificationAuthorizationOverrides, str], ...] = (
         ({"confirm_digest": "a" * 64}, "digest_mismatch"),
         ({"nonce": "short"}, "invalid_nonce"),
         ({"expires_in": 29}, "invalid_expiry"),
         ({"expires_in": True}, "invalid_expiry"),
         ({"restart_pid": 9999}, "authorization_mismatch"),
         ({"restart_pid": True}, "authorization_mismatch"),
-    ):
-        values: dict[str, object] = {
-            "confirm_digest": verification_plan["verification_plan_digest"],
-            "nonce": NONCE,
-            "expires_in": 300,
-            "restart_pid": 4321,
-        }
-        values.update(kwargs)
+    )
+    for overrides, code in cases:
         with pytest.raises(SetupVerificationError, match=code):
             build_verification_authorization(
                 verification_plan,
-                **values,  # type: ignore[arg-type] # bad values
+                confirm_digest=overrides.get("confirm_digest", plan_digest),
+                nonce=overrides.get("nonce", NONCE),
+                expires_in=overrides.get("expires_in", 300),
+                restart_pid=overrides.get("restart_pid", 4321),
             )
     with pytest.raises(SetupVerificationError, match="authorization_expired"):
         validate_verification_authorization(
