@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 from pathlib import Path
 from typing import Any
 
@@ -249,6 +250,24 @@ def test_a_missing_store_or_key_is_refused(
     db = _store(tmp_path)
     assert _orphans(db, "--row-mac-key", str(tmp_path / "no.key"))[0] == 1
     assert "row-authentication key" in capsys.readouterr().err
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX symlink boundary")
+def test_a_store_under_a_symlinked_folder_names_the_link(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The row key beside a store reached through a symlinked folder is refused by name."""
+    real = tmp_path / "real"
+    real.mkdir()
+    db = _store(real)
+    load_or_create_row_mac_key(row_mac_key_path(db), current_max_seq=4, log_has_macs=False)
+    link = tmp_path / "home-link"
+    link.symlink_to(real, target_is_directory=True)
+    assert _orphans(link / "hub.db")[0] == 1
+    error = capsys.readouterr().err
+    assert f"{link} is a symlink" in error
+    assert "Not a directory" not in error
+    assert _orphans(db)[0] == 0
 
 
 @pytest.mark.parametrize("text", ["0", "-2", "inf", "seven"])

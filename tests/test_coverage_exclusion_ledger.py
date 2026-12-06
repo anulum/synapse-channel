@@ -264,6 +264,9 @@ SKIP_LEDGER: dict[str, tuple[int, str]] = {
     # lifecycle and the Pi RPC body stay on these skips. Installed binaries
     # are read by the isolated-profile test.
     "tests/test_integration_catalog.py": (3, "optional-dep-guard"),
+    # A store reached through a symlinked folder: the descriptor walk that names
+    # the refused symlink is POSIX-only.
+    "tests/test_mailbox_orphans.py": (1, "platform-guard"),
     # Both conversion tests open an encrypted copy, which needs sqlcipher3.
     "tests/test_mailbox_pending_layout.py": (2, "optional-dep-guard"),
     "tests/test_multihub_mcp_sqlcipher.py": (1, "optional-dep-guard"),
@@ -296,7 +299,7 @@ SKIP_LEDGER: dict[str, tuple[int, str]] = {
     "tests/test_protected_write_storage_layout.py": (1, "platform-guard"),
     "tests/test_relay_trim.py": (3, "platform-guard"),
     "tests/test_reliability_workflow_sqlcipher.py": (1, "optional-dep-guard"),
-    "tests/test_secret_files.py": (8, "platform-guard"),
+    "tests/test_secret_files.py": (10, "platform-guard"),
     # 6 POSIX mode/ownership/symlink guards + 7 real Windows NT custody proofs
     # (birth protected DACL under broad parent, NULL DACL, directory-as-file,
     # apply over Everyone ACE, read accept/refuse, reparse, hard link).

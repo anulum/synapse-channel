@@ -28,6 +28,7 @@ invariants must use a validated native secret provider instead of these flags.
 
 from __future__ import annotations
 
+import errno
 import os
 import stat
 from pathlib import Path
@@ -59,6 +60,28 @@ class SecretFileError(SynapseError, ValueError):
     """
 
     code = "secret_file"
+
+
+def _symlink_refusal(exc: OSError, parent: int, component: str, walked: Path) -> OSError:
+    """Name the symlink behind a refused component, or return ``exc`` unchanged.
+
+    With ``O_NOFOLLOW`` a symlinked directory component fails as "Not a
+    directory" and a symlinked leaf as a loop, which hides the real cause. When
+    ``component`` is a symlink, the returned error names the path that reached
+    it; the walk still refuses it.
+    """
+    if exc.errno not in (errno.ELOOP, errno.ENOTDIR):
+        return exc
+    try:
+        info = os.stat(component, dir_fd=parent, follow_symlinks=False)
+    except OSError:
+        return exc
+    if not stat.S_ISLNK(info.st_mode):
+        return exc
+    return OSError(
+        exc.errno,
+        f"{walked} is a symlink, which the secure path walk refuses; pass the resolved path",
+    )
 
 
 def open_nofollow_descriptor(file_path: str | Path, *, directory: bool = False) -> int:
@@ -99,7 +122,14 @@ def open_nofollow_descriptor(file_path: str | Path, *, directory: bool = False) 
             )
             if not final or directory:
                 flags |= getattr(os, "O_DIRECTORY", 0)
-            next_descriptor = os.open(component, flags, dir_fd=descriptor)
+            try:
+                next_descriptor = os.open(component, flags, dir_fd=descriptor)
+            except OSError as exc:
+                walked = Path(path.anchor, *components[: index + 1])
+                refusal = _symlink_refusal(exc, descriptor, component, walked)
+                if refusal is exc:
+                    raise
+                raise refusal from exc
             os.close(descriptor)
             descriptor = next_descriptor
     except BaseException:

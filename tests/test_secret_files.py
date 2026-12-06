@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import os
+import re
 from collections.abc import Callable
 from pathlib import Path
 
@@ -142,7 +143,7 @@ def test_secret_readers_refuse_symlinks_and_non_regular_files(
     target = _secret(tmp_path, "target-secret\n")
     link = tmp_path / "secret-link"
     link.symlink_to(target)
-    with pytest.raises(SecretFileError, match="securely open"):
+    with pytest.raises(SecretFileError, match=re.escape(f"{link} is a symlink")):
         reader(link, flag="--message-auth-key-file")
 
     fifo = tmp_path / "secret-fifo"
@@ -161,14 +162,56 @@ def test_secret_readers_refuse_symlinked_ancestors_and_hardlinks(tmp_path: Path)
     ancestor_link = tmp_path / "via-link"
     ancestor_link.symlink_to(real_directory, target_is_directory=True)
 
-    with pytest.raises(SecretFileError, match="cannot securely open"):
+    with pytest.raises(SecretFileError, match="cannot securely open") as refused:
         read_secret_file(ancestor_link / "secret", flag="--mcp-config")
+    assert f"{ancestor_link} is a symlink" in str(refused.value)
+    assert "Not a directory" not in str(refused.value)
 
     hardlink = tmp_path / "second-name"
     os.link(target, hardlink)
     with pytest.raises(SecretFileError, match="hard links"):
         read_secret_file(target, flag="--mcp-config", require_single_link=True)
     assert read_secret_file(target, flag="--token-file") == "policy"
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX filesystem boundary")
+def test_a_component_that_is_not_a_symlink_keeps_the_system_error(tmp_path: Path) -> None:
+    """A regular file used as a folder, or a missing folder, is not reported as a symlink."""
+    blocker = tmp_path / "plain-file"
+    blocker.write_text("not a folder", encoding="utf-8")
+    with pytest.raises(SecretFileError, match="Not a directory") as refused:
+        read_secret_file(blocker / "secret", flag="--token-file")
+    assert "symlink" not in str(refused.value)
+    with pytest.raises(SecretFileError, match="No such file") as missing:
+        read_secret_file(tmp_path / "absent" / "secret", flag="--token-file")
+    assert "symlink" not in str(missing.value)
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX filesystem boundary")
+def test_an_unreadable_component_keeps_the_system_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """When the refused component cannot be inspected, the original error stands."""
+    real = tmp_path / "real"
+    real.mkdir()
+    link = tmp_path / "link"
+    link.symlink_to(real, target_is_directory=True)
+    real_stat = os.stat
+
+    def vanished(
+        path: str | os.PathLike[str],
+        *,
+        dir_fd: int | None = None,
+        follow_symlinks: bool = True,
+    ) -> os.stat_result:
+        if dir_fd is not None:
+            raise FileNotFoundError(path)
+        return real_stat(path, follow_symlinks=follow_symlinks)
+
+    monkeypatch.setattr(os, "stat", vanished)
+    with pytest.raises(SecretFileError, match="Not a directory") as refused:
+        read_secret_file(link / "secret", flag="--token-file")
+    assert "symlink" not in str(refused.value)
 
 
 @pytest.mark.parametrize("reader", [read_secret_file, read_secret_lines])

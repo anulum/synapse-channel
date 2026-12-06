@@ -27,6 +27,11 @@ execution evidence when carrying a release claim forward.
   exits at once. The holder reads the agent's start ticks while its fence is
   still running; on Python 3.11 the child was reaped before they could be read,
   and the row was silently missing.
+- A secret or policy file reached through a symlinked directory, such as a
+  store path under a symlinked home folder, is now refused with an error that
+  names the symlink and asks for the resolved path. It was reported as "Not a
+  directory", for example by `synapse mailbox orphans` and `synapse mailbox
+  drain` when they read the store's row-authentication key.
 
 ## [0.99.73] - 2026-12-06
 
