@@ -11,11 +11,16 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import socket
+from collections.abc import AsyncIterator, Mapping
+from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 import pytest
 
+from cli_e2e_helpers import run_cli
+from cli_query_reply_helpers import query_reply_proxy
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from synapse_channel.cli_workflow import (
     _AgentGateway,
@@ -26,10 +31,10 @@ from synapse_channel.cli_workflow import (
     _snapshot_from_board,
     add_parsers,
 )
-from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.journal import EventKind
 from synapse_channel.core.persistence import EventStore
+from synapse_channel.core.protocol import MessageType
 from synapse_channel.core.workflow import WorkflowError, compile_to_tasks, parse_workflow
 from synapse_channel.core.workflow_driver import WorkflowState
 from synapse_channel.core.workflow_run import RunResult
@@ -309,91 +314,90 @@ def test_snapshot_ignores_verdicts_without_valid_outcomes_and_digests() -> None:
     assert _snapshot_from_board(board).guardrails == {"w/a": pass_record}
 
 
-class _FakeAgent:
-    """A minimal stand-in exercising the gateway without a hub."""
+@asynccontextmanager
+async def _connected_gateway(
+    uri: str,
+    *,
+    evidence_path: str | None = None,
+    attempts: int = 80,
+) -> AsyncIterator[tuple[_AgentGateway, list[Mapping[str, Any]]]]:
+    """Connect a workflow gateway and expose its received board snapshots."""
+    handle = await connect_agent("DRIVER", uri)
+    boards: list[Mapping[str, Any]] = []
 
-    def __init__(self, boards: list[Any], *, board_payload: dict[str, Any] | None) -> None:
-        self._boards = boards
-        self._board_payload = board_payload
-        self.posts: list[tuple[str, str, str, tuple[str, ...]]] = []
-        self.assigns: list[tuple[str, str]] = []
-        self.cancels: list[tuple[str, str]] = []
+    async def collect_board(message: dict[str, Any]) -> None:
+        """Record the board delivered by the Hub."""
+        if message.get("type") == MessageType.BOARD_SNAPSHOT:
+            boards.append(message["board"])
 
-    async def post_task(
-        self,
-        task_id: str,
-        *,
-        title: str,
-        description: str,
-        depends_on: tuple[str, ...],
-    ) -> None:
-        self.posts.append((task_id, title, description, tuple(depends_on)))
-
-    async def request_board(self) -> None:
-        if self._board_payload is not None:
-            self._boards.append(self._board_payload)
-
-    async def update_ledger_task(
-        self, task_id: str, *, suggested_owner: str | None = None, status: str | None = None
-    ) -> None:
-        if suggested_owner is not None:
-            self.assigns.append((task_id, suggested_owner))
-        if status is not None:
-            self.cancels.append((task_id, status))
+    handle.agent.callback = collect_board
+    try:
+        yield (
+            _AgentGateway(handle.agent, boards, evidence_path=evidence_path, attempts=attempts),
+            boards,
+        )
+    finally:
+        await close_agents(handle)
 
 
 async def test_gateway_posts_reads_and_assigns() -> None:
-    boards: list[Any] = []
-    payload = {"tasks": [{"task_id": "w/a", "status": "open", "suggested_owner": ""}]}
-    agent = _FakeAgent(boards, board_payload=payload)
-    gateway = _AgentGateway(agent, boards)  # type: ignore[arg-type] # probe double
-
+    """Read declared tasks, ownership and cancellation back from the Hub."""
     tasks = compile_to_tasks(parse_workflow(_GOOD))
-    await gateway.post_tasks(tasks)
-    assert agent.posts[0][0] == "release/build"
-    assert agent.posts[1][3] == ("release/build",)
+    async with running_hub() as (_, uri), _connected_gateway(uri) as (gateway, boards):
+        await gateway.post_tasks(tasks)
+        declared = await gateway.read_board()
+        assert declared.status == {"release/build": "open", "release/test": "open"}
+        assert declared.suggested_owner == {}
+        assert [
+            (task["task_id"], task["title"], task["depends_on"]) for task in boards[-1]["tasks"]
+        ] == [("release/build", "Build", []), ("release/test", "Test", ["release/build"])]
 
-    snapshot = await gateway.read_board()
-    assert snapshot.status == {"w/a": "open"}
+        await gateway.assign("release/build", "alpha")
+        assigned = await gateway.read_board()
+        assert assigned.status == declared.status
+        assert assigned.suggested_owner == {"release/build": "alpha"}
 
-    await gateway.assign("w/a", "alpha")
-    assert agent.assigns == [("w/a", "alpha")]
-
-    await gateway.cancel("w/a")
-    assert agent.cancels == [("w/a", "cancelled")]
+        await gateway.cancel("release/test")
+        cancelled = await gateway.read_board()
+        assert cancelled.status == {"release/build": "open", "release/test": "cancelled"}
+        assert cancelled.suggested_owner == assigned.suggested_owner
 
 
 async def test_gateway_read_board_returns_empty_when_no_snapshot_arrives() -> None:
-    boards: list[Any] = []
-    agent = _FakeAgent(boards, board_payload=None)
-    gateway = _AgentGateway(cast(SynapseAgent, agent), boards, attempts=2, poll=0.0)
-    snapshot = await gateway.read_board()
-    assert snapshot.status == {}
-    assert snapshot.suggested_owner == {}
+    """Return an empty fallback when a real snapshot is lost in transit."""
+    async with (
+        running_hub() as (_, uri),
+        query_reply_proxy(uri, response_type=MessageType.BOARD_SNAPSHOT, lose_reply=True) as (
+            proxy_uri,
+            trace,
+        ),
+        _connected_gateway(proxy_uri, attempts=20) as (gateway, boards),
+    ):
+        snapshot = await gateway.read_board()
+        assert trace.requests.count(MessageType.BOARD_REQUEST) == 1
+        assert trace.replies.count(MessageType.BOARD_SNAPSHOT) == 1
+        assert boards == []
+        assert snapshot.status == {}
+        assert snapshot.suggested_owner == {}
 
 
 async def test_gateway_rereads_evidence_file_on_each_board_poll(tmp_path: Path) -> None:
-    boards: list[Any] = []
+    """Combine fresh evidence with the actual board on successive reads."""
+    task_id = "release/build"
     evidence = tmp_path / "evidence.json"
-    evidence.write_text(json.dumps({"w/a": {"policy": "fail"}}), encoding="utf-8")
-    agent = _FakeAgent(
-        boards,
-        board_payload={"tasks": [{"task_id": "w/a", "status": "open"}]},
-    )
-    gateway = _AgentGateway(
-        cast(SynapseAgent, agent),
-        boards,
-        evidence_path=str(evidence),
-        attempts=1,
-        poll=0.0,
-    )
+    evidence.write_text(json.dumps({task_id: {"policy": "fail"}}), encoding="utf-8")
+    async with (
+        running_hub() as (_, uri),
+        _connected_gateway(uri, evidence_path=str(evidence)) as (gateway, _),
+    ):
+        await gateway.post_tasks(compile_to_tasks(parse_workflow(_GOOD)))
+        first = await gateway.read_board()
+        evidence.write_text(json.dumps({task_id: {"policy": "pass"}}), encoding="utf-8")
+        second = await gateway.read_board()
 
-    first = await gateway.read_board()
-    evidence.write_text(json.dumps({"w/a": {"policy": "pass"}}), encoding="utf-8")
-    second = await gateway.read_board()
-
-    assert first.evidence == {"w/a": {"policy": "fail"}}
-    assert second.evidence == {"w/a": {"policy": "pass"}}
+    assert first.status == second.status == {"release/build": "open", "release/test": "open"}
+    assert first.evidence == {task_id: {"policy": "fail"}}
+    assert second.evidence == {task_id: {"policy": "pass"}}
 
 
 def _empty_state() -> WorkflowState:
@@ -469,24 +473,6 @@ def test_render_run_json(capsys: pytest.CaptureFixture[str]) -> None:
     assert json.loads(capsys.readouterr().out)["complete"] is True
 
 
-class _NotReadyAgent:
-    """An agent whose welcome never arrives — models an unreachable hub."""
-
-    def __init__(self, name: str, callback: Any, *, uri: str, verbose: bool, token: Any) -> None:
-        del name, callback, uri, verbose, token
-        self.running = True
-        self.last_close_code: int | None = None
-        self.last_close_reason: str | None = None
-
-    async def connect(self) -> None:
-        while True:
-            await asyncio.sleep(0.05)
-
-    async def wait_until_ready(self, timeout: float) -> bool:
-        del timeout
-        return False
-
-
 def test_run_command_reports_a_malformed_workflow(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -496,13 +482,23 @@ def test_run_command_reports_a_malformed_workflow(
     assert "steps" in capsys.readouterr().err
 
 
-def test_run_command_reports_an_unreachable_hub(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    parser = _parser()
-    args = parser.parse_args(["workflow", "run", _write(tmp_path, _GOOD)])
-    assert _cmd_run(args, agent_factory=_NotReadyAgent) == 1  # type: ignore[arg-type] # probe
-    assert "WORKFLOW" in capsys.readouterr().out
+def test_run_command_reports_an_unreachable_hub(tmp_path: Path) -> None:
+    """Report a refused loopback connection through the workflow CLI."""
+    with socket.socket() as unserved:
+        unserved.bind(("127.0.0.1", 0))
+        port = unserved.getsockname()[1]
+        result = run_cli(
+            "workflow",
+            "run",
+            _write(tmp_path, _GOOD),
+            "--name",
+            "WORKFLOW",
+            uri=f"ws://127.0.0.1:{port}",
+        )
+
+    assert result.returncode == 1
+    assert "Could not reach hub" in result.output
+    assert "WORKFLOW" in result.stdout
 
 
 async def _complete_owned_tasks(handle: Any, *, rounds: int = 60) -> None:
