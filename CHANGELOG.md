@@ -18,6 +18,12 @@ execution evidence when carrying a release claim forward.
 
 ## [Unreleased]
 
+### Added
+
+- `synapse_channel.federation_api.peers` now exports `PUBLIC_VIEW_VERSIONS`,
+  the released public view versions. A consumer of the typed capability
+  modules no longer needs the package root for that one name.
+
 ### Fixed
 
 - `synapse wait` now reports a takeover refusal and exits 4 even when the hub

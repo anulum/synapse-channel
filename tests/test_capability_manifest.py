@@ -448,6 +448,6 @@ def test_snapshot_lists_the_public_federation_capability_exports() -> None:
     payload = json.loads((cap.REPO_ROOT / config["paths"]["json_output"]).read_text())
     packages = payload["federation_api_modules"]
     assert len(packages) == 12
-    assert sum(map(len, packages.values())) == 119
+    assert sum(map(len, packages.values())) == 120
     for name, exports in packages.items():
         assert import_module(name).__all__ == exports

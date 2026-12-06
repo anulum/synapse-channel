@@ -265,6 +265,7 @@ _PUBLIC_CAPABILITIES = {
         "ObservedState",
         "PING_INTERVAL",
         "PUBLIC_VIEW_VERSION",
+        "PUBLIC_VIEW_VERSIONS",
         "STORE_VERSION",
         "authorise_multihub_peer",
         "fold_observed_state",

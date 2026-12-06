@@ -18,6 +18,7 @@ if TYPE_CHECKING:
     from synapse_channel.federation_api._peers import (
         PING_INTERVAL,
         PUBLIC_VIEW_VERSION,
+        PUBLIC_VIEW_VERSIONS,
         STORE_VERSION,
         ClockSkew,
         EventFetcher,
@@ -49,6 +50,7 @@ __all__ = [
     "ObservedState",
     "PING_INTERVAL",
     "PUBLIC_VIEW_VERSION",
+    "PUBLIC_VIEW_VERSIONS",
     "STORE_VERSION",
     "authorise_multihub_peer",
     "fold_observed_state",
