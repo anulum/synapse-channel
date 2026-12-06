@@ -229,7 +229,8 @@ def _resource_offer_body(
     """Return the offer body from an execution, or from a prepared draft."""
     if execution is not None:
         return execution.response
-    return draft.response  # type: ignore[union-attr] # None return is not narrowed here
+    assert draft is not None
+    return draft.response
 
 
 def _resource_request(data: dict[str, Any]) -> tuple[str, str, Any, Any] | None:
