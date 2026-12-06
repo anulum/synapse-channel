@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 from cryptography.exceptions import InvalidTag
 
-from synapse_channel.core import at_rest, at_rest_keys
+from synapse_channel.core import at_rest_keys
 from synapse_channel.core.at_rest import (
     AtRestCipher,
     AtRestSurface,
@@ -424,15 +424,32 @@ def test_from_key_file_refuses_a_symlink(tmp_path: Path) -> None:
 
 
 def test_encrypt_file_leaves_no_temp_when_encryption_fails(tmp_path: Path) -> None:
-    class _Boom:
-        def encrypt(self, plaintext: bytes) -> bytes:
-            raise RuntimeError("no cryptography")
-
+    """Keep the last envelope and recover after the exhausted key is rotated."""
+    cipher = AtRestCipher(b"k" * KEY_BYTES, counter=InMemoryMessageCounter(GCM_MESSAGE_LIMIT - 1))
     target = tmp_path / "out.enc"
-    with pytest.raises(RuntimeError):
-        at_rest.encrypt_file(target, b"x", _Boom())  # type: ignore[arg-type] # double is not a key
-    assert not target.exists()
-    assert list(tmp_path.glob("*.tmp")) == []
+    missing = tmp_path / "new.enc"
+    encrypt_file(target, b"last successful write", cipher)
+    before = target.read_bytes()
+
+    with pytest.raises(AtRestKeyExhausted, match="rotate the key"):
+        encrypt_file(target, b"replacement", cipher)
+    assert target.read_bytes() == before
+    assert set(tmp_path.iterdir()) == {target}
+
+    with pytest.raises(AtRestKeyExhausted, match="rotate the key"):
+        encrypt_file(missing, b"new data", cipher)
+    assert set(tmp_path.iterdir()) == {target}
+    assert cipher.encrypted_count == GCM_MESSAGE_LIMIT
+
+    rotated = AtRestCipher(b"n" * KEY_BYTES)
+    result = rekey_profile((AtRestSurface("relay-log", target),), cipher, rotated)
+    assert result.changed == 1
+    assert decrypt_file(target, rotated) == b"last successful write"
+    encrypt_file(target, b"replacement", rotated)
+    encrypt_file(missing, b"new data", rotated)
+    assert decrypt_file(target, rotated) == b"replacement"
+    assert decrypt_file(missing, rotated) == b"new data"
+    assert set(tmp_path.iterdir()) == {target, missing}
 
 
 @pytest.mark.skipif(not hasattr(os, "geteuid"), reason="os.geteuid is unavailable on this platform")
