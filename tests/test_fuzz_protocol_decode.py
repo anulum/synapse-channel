@@ -116,9 +116,22 @@ def test_main_without_atheris_prints_install_hint(
     assert "Atheris is not installed" in captured.err
 
 
+class _FakeAtheris(ModuleType):
+    """A stand-in ``atheris`` module with the two entry points the harness calls."""
+
+    def __init__(
+        self,
+        setup: Callable[[list[str], Callable[[bytes], object]], None],
+        fuzz: Callable[[], None],
+    ) -> None:
+        """Bind the stand-in ``Setup`` and ``Fuzz`` entry points."""
+        super().__init__("atheris")
+        self.Setup = setup
+        self.Fuzz = fuzz
+
+
 def test_main_starts_atheris_when_available(monkeypatch: pytest.MonkeyPatch) -> None:
     harness = _load_harness()
-    fake_atheris = ModuleType("atheris")
     calls: list[str] = []
 
     def setup(argv: list[str], callback: Callable[[bytes], object]) -> None:
@@ -128,9 +141,7 @@ def test_main_starts_atheris_when_available(monkeypatch: pytest.MonkeyPatch) -> 
     def fuzz() -> None:
         calls.append("fuzz")
 
-    fake_atheris.Setup = setup  # type: ignore[attr-defined] # ModuleType has no Setup
-    fake_atheris.Fuzz = fuzz  # type: ignore[attr-defined] # ModuleType has no Fuzz
-    monkeypatch.setitem(sys.modules, "atheris", fake_atheris)
+    monkeypatch.setitem(sys.modules, "atheris", _FakeAtheris(setup, fuzz))
 
     assert harness.main(["--", "-runs=1"]) == 0
     assert calls == ["setup:" + str(HARNESS_PATH), "fuzz"]
