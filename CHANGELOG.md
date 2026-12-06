@@ -24,6 +24,17 @@ execution evidence when carrying a release claim forward.
   the released public view versions. A consumer of the typed capability
   modules no longer needs the package root for that one name.
 
+### Changed
+
+- Git commands that Synapse starts now run with standard input closed.
+  The default Git runners stop a command after 300 seconds
+  (`GIT_COMMAND_DEADLINE_SECONDS`) with an error that names it. Before, a
+  Git command waiting for a prompt or a slow repository could block
+  without limit.
+- `peer_from_dict` in `synapse_channel.federation_api` now declares its
+  input as `object`, matching the validation it already applies to decoded
+  bundles. Behaviour is unchanged.
+
 ### Fixed
 
 - `synapse wait` now reports a takeover refusal and exits 4 even when the hub
@@ -43,6 +54,15 @@ execution evidence when carrying a release claim forward.
   for the seat itself. A seat that sends only through `-tx` and waits through
   `-rx` was listed as dormant. A `-release` sidecar still does not count, as
   for liveness.
+- Clock-skew readings between hubs now treat a timestamp that is too large
+  for a float, or that is not a number, as unusable. Such a value used to
+  raise an error.
+- `synapse policy-check` reports a malformed age or limit in the receipt
+  freshness rule as an input error, instead of failing on it. Reports for
+  valid receipts are unchanged.
+- `synapse setup inspect` and `synapse setup plan` now print hub roster
+  connection failures on standard error, so their JSON on standard output
+  stays parseable.
 
 ## [0.99.73] - 2026-12-06
 
