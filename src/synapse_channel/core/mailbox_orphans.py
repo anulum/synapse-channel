@@ -14,7 +14,8 @@ mailbox watermark, and when the name was last active. It changes nothing.
 
 Last activity comes from the journal, not from the hub's in-memory presence
 map: the latest event whose payload ``sender`` is the name (a receive-only
-sidecar such as ``<name>-rx`` counts for its owner), or the latest mailbox
+sidecar such as ``<name>-rx`` and a send-only sidecar ``<name>-tx`` count for
+their owner; a ``-release`` sidecar does not), or the latest mailbox
 watermark for the name. The roles a name last held come from journalled
 ``role_binding`` events (a receive-only sidecar's bindings count for its owner);
 a name that never bound roles, or bound them before hubs journalled bindings,
@@ -48,6 +49,7 @@ from synapse_channel.core.role_mailbox import (
 from synapse_channel.core.waiter_identity import waiter_owner
 
 _GLOB_MARKERS = frozenset("*?[")
+_SEND_SIDECAR_SUFFIX = "-tx"
 _DAY = 86_400.0
 
 
@@ -174,13 +176,24 @@ class _Snapshot:
         return tuple(sorted(held))
 
 
+def _activity_owner(name: str) -> str:
+    """Return the name whose activity ``name`` shows.
+
+    A seat that sends through ``<seat>-tx`` and waits through ``<seat>-rx`` is
+    active under its own name. A release sidecar stays itself, as for liveness.
+    """
+    if name.endswith(_SEND_SIDECAR_SUFFIX) and len(name) > len(_SEND_SIDECAR_SUFFIX):
+        return name[: -len(_SEND_SIDECAR_SUFFIX)]
+    return waiter_owner(name)
+
+
 def _collect(events: Iterable[StoredEvent]) -> _Snapshot:
     """Read chats, watermarks and per-name activity from journal events."""
     snapshot = _Snapshot()
     for event in events:
         sender = str(event.payload.get("sender") or "").strip()
         if sender:
-            snapshot.touch(waiter_owner(sender), event.ts)
+            snapshot.touch(_activity_owner(sender), event.ts)
         if event.kind == EventKind.CHAT:
             snapshot.add_chat(event)
         elif event.kind == EventKind.MAILBOX_WATERMARK:
@@ -308,7 +321,7 @@ def orphaned_mailboxes(
     """
     if not dormant_after_days > 0:
         raise ValueError("dormant_after_days must be positive")
-    live = {waiter_owner(name) for name in active}
+    live = {_activity_owner(name) for name in active}
     threshold = dormant_after_days * _DAY
     orphans = []
     for standing in standings:

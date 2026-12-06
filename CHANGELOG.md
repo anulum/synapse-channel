@@ -32,6 +32,11 @@ execution evidence when carrying a release claim forward.
   names the symlink and asks for the resolved path. It was reported as "Not a
   directory", for example by `synapse mailbox orphans` and `synapse mailbox
   drain` when they read the store's row-authentication key.
+- `synapse mailbox orphans` and `synapse mailbox drain` now count activity
+  of a seat's send-only `<name>-tx` connection, and a live `-tx` connection,
+  for the seat itself. A seat that sends only through `-tx` and waits through
+  `-rx` was listed as dormant. A `-release` sidecar still does not count, as
+  for liveness.
 
 ## [0.99.73] - 2026-12-06
 

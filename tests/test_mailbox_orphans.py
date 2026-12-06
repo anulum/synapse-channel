@@ -119,6 +119,25 @@ def test_a_sidecar_counts_as_activity_of_its_owner() -> None:
     assert _by_name(events)["P/a"].last_activity_ts == 20.0
 
 
+def test_a_send_only_sidecar_counts_as_activity_of_its_owner() -> None:
+    """A seat that sends through ``-tx`` is active under its own name."""
+    events = [_chat(1, 10.0, "X/z", "P/a"), _chat(2, 20.0, "P/a-tx", "X/z")]
+    assert _by_name(events)["P/a"].last_activity_ts == 20.0
+
+
+def test_a_release_sidecar_is_not_activity_of_its_seat() -> None:
+    """A claim-release sidecar says nothing about the seat being at work."""
+    events = [_chat(1, 10.0, "X/z", "P/a"), _chat(2, 20.0, "P/a-release", "X/z")]
+    assert _by_name(events)["P/a"].last_activity_ts is None
+
+
+def test_a_connected_send_only_sidecar_keeps_its_owner_off_the_list() -> None:
+    """A live ``-tx`` connection shows that its owner is around."""
+    standings = mailbox_standings([_chat(1, NOW - 30 * DAY, "X/z", "P/a")])
+    assert orphaned_mailboxes(standings, now=NOW, dormant_after_days=7, active=["P/a-tx"]) == []
+    assert len(orphaned_mailboxes(standings, now=NOW, dormant_after_days=7)) == 1
+
+
 def test_events_without_a_name_change_nothing() -> None:
     events = [
         StoredEvent(1, 1.0, EventKind.CLAIM, {"task_id": "T"}),
