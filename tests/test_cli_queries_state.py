@@ -13,9 +13,11 @@ import asyncio
 import subprocess
 import sys
 import time
+from pathlib import Path
 
 import pytest
 
+from cli_e2e_helpers import run_cli
 from hub_e2e_helpers import AgentHandle, close_agents, connect_agent, free_port, running_hub
 from synapse_channel import cli, cli_queries
 from synapse_channel.claim_state import fetch_state_snapshot
@@ -157,6 +159,56 @@ async def test_state_lists_all_without_owner(capsys: pytest.CaptureFixture[str])
             await close_agents(owner)
 
     assert "Active claims (1)" in capsys.readouterr().out
+
+
+async def test_packaged_state_reports_a_refused_identity_without_replacing_the_pin(
+    tmp_path: Path,
+) -> None:
+    """A stale local key gets an actionable refusal from the real state command."""
+    name = "query/pinned"
+    original_home = tmp_path / "original"
+    original = {
+        "XDG_DATA_HOME": str(original_home),
+        "XDG_STATE_HOME": str(original_home),
+        "SYNAPSE_TOKEN": "",
+    }
+    replacement_home = tmp_path / "replacement"
+    replacement = {
+        "XDG_DATA_HOME": str(replacement_home),
+        "XDG_STATE_HOME": str(replacement_home),
+        "SYNAPSE_TOKEN": "",
+    }
+    async with running_hub(SynapseHub(identity_pin_path=tmp_path / "pins.json")) as (hub, uri):
+        args = ("state", "--name", name, "--uri", uri)
+        observer = await connect_agent("query/observer", uri)
+        try:
+            admitted = await asyncio.to_thread(run_cli, *args, env=original)
+            assert admitted.ok(), admitted.output
+            assert "Active claims (0)" in admitted.stdout
+            pin = hub.identity_pins.pinned(name)
+            assert pin is not None
+            await observer.recorder.wait_for(
+                lambda frame: (
+                    frame.get("type") == "presence_update"
+                    and frame.get("agent") == name
+                    and frame.get("event") == "left"
+                ),
+                timeout=10.0,
+            )
+        finally:
+            await close_agents(observer)
+
+        refused = await asyncio.to_thread(run_cli, *args, env=replacement)
+        assert refused.returncode == 1, refused.output
+        assert f"[{name}] identity proof refused:" in refused.stdout
+        assert "code 4013" in refused.stdout
+        assert "Active claims" not in refused.stdout
+        assert "Traceback" not in refused.output
+        assert hub.identity_pins.pinned(name) == pin
+
+        recovered = await asyncio.to_thread(run_cli, *args, env=original)
+        assert recovered.ok(), recovered.output
+        assert "Active claims (0)" in recovered.stdout
 
 
 async def test_state_reports_unreachable(capsys: pytest.CaptureFixture[str]) -> None:
