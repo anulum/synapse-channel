@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import json
+import socket
 from http import HTTPStatus
 from pathlib import Path
 from typing import Any
@@ -19,6 +20,7 @@ from urllib.request import Request, urlopen
 import pytest
 
 import synapse_channel.dashboard as dashboard_module
+from cli_e2e_helpers import run_cli
 from dashboard_helpers import own_origin
 from synapse_channel.dashboard import DashboardServer, start_dashboard_server
 from synapse_channel.dashboard_access import (
@@ -403,24 +405,43 @@ def test_real_server_keeps_unarmed_writes_undisclosed(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize(
     "conflict",
-    [{"dashboard_token": "legacy"}, {"operator_name": "operator:legacy"}],
+    [
+        (
+            "--dashboard-token",
+            "legacy",
+            "--dashboard-access-file cannot be combined with --dashboard-token",
+        ),
+        (
+            "--operator-name",
+            "operator:legacy",
+            "--dashboard-access-file carries each operator identity",
+        ),
+    ],
 )
 def test_access_file_refuses_legacy_identity_controls(
     tmp_path: Path,
-    conflict: dict[str, str],
+    conflict: tuple[str, str, str],
 ) -> None:
-    kwargs: dict[str, object] = {
-        "host": "127.0.0.1",
-        "port": 0,
-        "uri": "ws://hub.invalid",
-        "name": "DASH",
-        "token": None,
-        "ready_timeout": 0.01,
-        "response_timeout": 0.01,
-        "refresh_seconds": 5,
-        "allow_non_loopback": False,
-        "dashboard_access_file": _access_file(tmp_path, "viewer"),
-        **conflict,
-    }
-    with pytest.raises(ValueError, match="dashboard-access-file"):
-        start_dashboard_server(**kwargs)  # type: ignore[arg-type] # the posture is wrong
+    """Have the packaged dashboard command report a conflict before it binds."""
+    flag, value, diagnostic = conflict
+    access_file = _access_file(tmp_path, "viewer")
+    with socket.socket() as reserved:
+        reserved.bind(("127.0.0.1", 0))
+        port = reserved.getsockname()[1]
+        result = run_cli(
+            "dashboard",
+            "--host",
+            "127.0.0.1",
+            "--port",
+            str(port),
+            "--dashboard-access-file",
+            str(access_file),
+            flag,
+            value,
+            uri=f"ws://127.0.0.1:{port}",
+            cwd=tmp_path,
+        )
+
+    assert result.returncode == 2
+    assert result.stdout.splitlines() == [diagnostic]
+    assert not result.stderr
