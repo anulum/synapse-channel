@@ -12,6 +12,7 @@ from __future__ import annotations
 import errno
 import math
 import os
+import subprocess
 import sys
 from collections.abc import Iterator
 from pathlib import Path
@@ -183,6 +184,11 @@ def test_an_interactive_run_shares_standard_output(capfd: pytest.CaptureFixture[
     result = launch.run_interactive(_python("print('to the terminal')"), check=True)
     assert result.stdout is None
     assert "to the terminal" in capfd.readouterr().out
+
+
+def test_the_windows_process_group_flag_is_re_exported() -> None:
+    """Callers name the Windows group flag here; it is ``0`` where it does not exist."""
+    assert launch.CREATE_NEW_PROCESS_GROUP == getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
 
 
 def test_spawn_returns_a_running_child_with_text_pipes() -> None:

@@ -49,11 +49,11 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-import subprocess  # nosec B404 # fixed git argv only, never a shell
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from synapse_channel.core import process_launch
 from synapse_channel.core.errors import SynapseError
 
 MANIFEST = "contracts.json"
@@ -199,11 +199,12 @@ def parse_manifest(text: str) -> tuple[Contract, ...]:
     return tuple(contracts)
 
 
-def _git(repo: Path, *args: str) -> subprocess.CompletedProcess[bytes]:
+def _git(repo: Path, *args: str) -> process_launch.CompletedProcess[bytes]:
     """Run one read-only git command in ``repo`` without a shell."""
-    return subprocess.run(  # nosec B603 B607 # fixed git argv, no shell
+    return process_launch.run(
         ["git", "-C", str(repo), *args],
-        capture_output=True,
+        stdout=process_launch.PIPE,
+        stderr=process_launch.PIPE,
         check=False,
         timeout=_GIT_TIMEOUT_SECONDS,
     )

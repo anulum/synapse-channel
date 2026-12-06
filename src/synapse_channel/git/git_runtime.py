@@ -21,10 +21,10 @@ refused write is an answer to read, not an error.
 from __future__ import annotations
 
 import shutil
-import subprocess  # nosec B404 # fixed argument vectors only, never a shell
 from collections.abc import Callable
 from pathlib import Path
 
+from synapse_channel.core import process_launch
 from synapse_channel.core.errors import SynapseError
 
 GitRunner = Callable[[list[str]], str]
@@ -32,6 +32,9 @@ GitRunner = Callable[[list[str]], str]
 
 GIT_DEADLINE_SECONDS = 30.0
 """Seconds one bounded ``git`` call may take before it is stopped and refused."""
+
+GIT_COMMAND_DEADLINE_SECONDS = 300.0
+"""Seconds a default-runner ``git`` command may take, generous for large working copies."""
 
 NO_GIT = "this needs a git executable on PATH, and none was found"
 """The bounded runner's refusal on a host without ``git``."""
@@ -59,7 +62,7 @@ def git_executable() -> str:
 
 def run_git(
     git: str, repository: Path, args: list[str], *, input_text: str | None = None
-) -> subprocess.CompletedProcess[str]:
+) -> process_launch.CompletedProcess[str]:
     """Run one fixed ``git -C <repository> <args>`` within the deadline and return its result.
 
     The exit code and the error output are returned, never raised: a refused
@@ -83,17 +86,18 @@ def run_git(
         When the call does not finish within :data:`GIT_DEADLINE_SECONDS`.
     """
     try:
-        return subprocess.run(  # nosec B603 # fixed git argument vector, no shell, bounded
+        return process_launch.run(
             [git, "-C", str(repository), *args],
             input=input_text,
-            capture_output=True,
+            stdout=process_launch.PIPE,
+            stderr=process_launch.PIPE,
             text=True,
             encoding="utf-8",
             errors="surrogateescape",
             timeout=GIT_DEADLINE_SECONDS,
             check=False,
         )
-    except subprocess.TimeoutExpired as exc:
+    except process_launch.TimeoutExpired as exc:
         raise GitError(
             f"git {args[0]} did not finish within {GIT_DEADLINE_SECONDS:g} seconds"
         ) from exc
@@ -121,17 +125,23 @@ def _default_git_runner(args: list[str]) -> str:
     if git is None:
         raise GitError("git is not installed or not on PATH")
     try:
-        result = subprocess.run(  # nosec B603 # argument vector, never a shell
+        result = process_launch.run(
             [git, *args],
-            capture_output=True,
+            stdout=process_launch.PIPE,
+            stderr=process_launch.PIPE,
             text=True,
             encoding="utf-8",
             errors="surrogateescape",
+            timeout=GIT_COMMAND_DEADLINE_SECONDS,
             check=True,
         )
     except FileNotFoundError as exc:
         raise GitError("git is not installed or not on PATH") from exc
-    except subprocess.CalledProcessError as exc:
+    except process_launch.TimeoutExpired as exc:
+        raise GitError(
+            f"git {' '.join(args)} did not finish within {GIT_COMMAND_DEADLINE_SECONDS:g} seconds"
+        ) from exc
+    except process_launch.CalledProcessError as exc:
         detail = (exc.stderr or "").strip() or f"git {' '.join(args)} exited non-zero"
         raise GitError(detail) from exc
     stdout = result.stdout if result.stdout is not None else ""

@@ -192,7 +192,7 @@ class TestDefaultGitRunner:
         def failing_run(*args: Any, **kwargs: Any) -> Any:
             raise subprocess.CalledProcessError(128, args[0], stderr="fatal: bad ref")
 
-        monkeypatch.setattr("synapse_channel.git.attested_history.subprocess.run", failing_run)
+        monkeypatch.setattr("synapse_channel.git.attested_history.process_launch.run", failing_run)
         with pytest.raises(GitError, match="fatal: bad ref"):
             _default_git_runner(["log"])
 
@@ -206,7 +206,7 @@ class TestDefaultGitRunner:
         def failing_run(*args: Any, **kwargs: Any) -> Any:
             raise subprocess.CalledProcessError(1, args[0], stderr="")
 
-        monkeypatch.setattr("synapse_channel.git.attested_history.subprocess.run", failing_run)
+        monkeypatch.setattr("synapse_channel.git.attested_history.process_launch.run", failing_run)
         with pytest.raises(GitError, match="git log exited non-zero"):
             _default_git_runner(["log"])
 
@@ -218,5 +218,20 @@ class TestDefaultGitRunner:
         def ok_run(*args: Any, **kwargs: Any) -> Any:
             return subprocess.CompletedProcess(args[0], 0, stdout="  out  \n", stderr="")
 
-        monkeypatch.setattr("synapse_channel.git.attested_history.subprocess.run", ok_run)
+        monkeypatch.setattr("synapse_channel.git.attested_history.process_launch.run", ok_run)
         assert _default_git_runner(["version"]) == "out"
+
+    def test_a_command_past_its_deadline_is_a_git_error(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(
+            "synapse_channel.git.attested_history.shutil.which", lambda _: "/usr/bin/git"
+        )
+
+        def too_slow(*args: Any, **kwargs: Any) -> Any:
+            assert kwargs["timeout"] == 300.0
+            raise subprocess.TimeoutExpired(args[0], 1.0)
+
+        monkeypatch.setattr("synapse_channel.git.attested_history.process_launch.run", too_slow)
+        with pytest.raises(GitError, match="git log did not finish within 300 seconds"):
+            _default_git_runner(["log"])

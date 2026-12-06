@@ -25,7 +25,6 @@ import os
 import re
 import shutil
 import signal
-import subprocess  # nosec B404 # fixed argument vectors only, never a shell
 import threading
 import time
 from collections.abc import Sequence
@@ -33,6 +32,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import BinaryIO, Protocol
 
+from synapse_channel.core import process_launch
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.git.semantic_scope import semantic_scope_path
 from synapse_channel.git.semantic_tree_sitter import (
@@ -220,7 +220,7 @@ def _terminate_git_process(
             process.terminate()
         process.wait(timeout=_GIT_TERMINATE_GRACE_SECONDS)
         return
-    except (OSError, subprocess.TimeoutExpired):
+    except (OSError, process_launch.TimeoutExpired):
         if process.poll() is not None:
             return
     try:
@@ -229,7 +229,7 @@ def _terminate_git_process(
         else:
             process.kill()
         process.wait(timeout=_GIT_TERMINATE_GRACE_SECONDS)
-    except (OSError, subprocess.TimeoutExpired) as exc:
+    except (OSError, process_launch.TimeoutExpired) as exc:
         if process.poll() is not None:
             return
         raise _SemanticGitReadError(
@@ -270,10 +270,10 @@ def _require_git() -> str:
     return git
 
 
-def _open_git_read(repo_root: Path, args: Sequence[str], git: str) -> subprocess.Popen[bytes]:
+def _open_git_read(repo_root: Path, args: Sequence[str], git: str) -> process_launch.Popen[bytes]:
     """Start one bounded git read and refuse a process whose pipes did not open."""
     try:
-        process = subprocess.Popen(  # nosec B603 # argument vector, never a shell
+        process = process_launch.spawn(
             [
                 git,
                 "-c",
@@ -283,14 +283,12 @@ def _open_git_read(repo_root: Path, args: Sequence[str], git: str) -> subprocess
                 str(repo_root),
                 *args,
             ],
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
+            stdin=process_launch.DEVNULL,
+            stdout=process_launch.PIPE,
+            stderr=process_launch.PIPE,
             env=_git_environment(git),
             start_new_session=os.name != "nt",
-            creationflags=(
-                getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0) if os.name == "nt" else 0
-            ),
+            creationflags=process_launch.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0,
         )
     except OSError as exc:
         raise _SemanticGitReadError("git semantic diff failed: could not start git") from exc
@@ -301,7 +299,7 @@ def _open_git_read(repo_root: Path, args: Sequence[str], git: str) -> subprocess
 
 
 def _start_git_readers(
-    process: subprocess.Popen[bytes],
+    process: process_launch.Popen[bytes],
     stdout: bytearray,
     stderr: bytearray,
     *,
@@ -346,7 +344,7 @@ def _start_git_readers(
     return readers
 
 
-def _git_read_timed_out(process: subprocess.Popen[bytes], overflow: threading.Event) -> bool:
+def _git_read_timed_out(process: process_launch.Popen[bytes], overflow: threading.Event) -> bool:
     """Wait until git exits, a stream overflows, or the read deadline passes."""
     deadline = time.monotonic() + GIT_READ_TIMEOUT_SECONDS
     while process.poll() is None and not overflow.is_set():
@@ -358,7 +356,7 @@ def _git_read_timed_out(process: subprocess.Popen[bytes], overflow: threading.Ev
 
 
 def _git_read_bytes(
-    process: subprocess.Popen[bytes],
+    process: process_launch.Popen[bytes],
     readers: tuple[threading.Thread, threading.Thread],
     stdout: bytearray,
     stderr: bytearray,

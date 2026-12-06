@@ -101,6 +101,25 @@ def test_default_git_runner_wraps_a_vanishing_binary(
     def vanish(*_args: object, **_kwargs: object) -> object:
         raise FileNotFoundError("/usr/bin/git")
 
-    monkeypatch.setattr("synapse_channel.git.git_runtime.subprocess.run", vanish)
+    monkeypatch.setattr("synapse_channel.git.git_runtime.process_launch.run", vanish)
     with pytest.raises(GitError, match="not installed or not on PATH"):
         _default_git_runner(["status"])
+
+
+def test_default_git_runner_refuses_a_command_past_its_deadline(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A git command that outlives the default deadline becomes a GitError naming it."""
+    monkeypatch.setattr(
+        "synapse_channel.git.git_runtime.shutil.which", lambda _name: "/usr/bin/git"
+    )
+    seen: dict[str, object] = {}
+
+    def too_slow(argv: list[str], **kwargs: object) -> object:
+        seen.update(kwargs)
+        raise subprocess.TimeoutExpired(argv, 1.0)
+
+    monkeypatch.setattr("synapse_channel.git.git_runtime.process_launch.run", too_slow)
+    with pytest.raises(GitError, match="git status --short did not finish within 300 seconds"):
+        _default_git_runner(["status", "--short"])
+    assert seen["timeout"] == 300.0

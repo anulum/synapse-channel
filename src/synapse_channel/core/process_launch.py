@@ -46,8 +46,11 @@ CalledProcessError = subprocess.CalledProcessError
 PIPE: Final = subprocess.PIPE
 DEVNULL: Final = subprocess.DEVNULL
 STDOUT: Final = subprocess.STDOUT
+CREATE_NEW_PROCESS_GROUP: Final[int] = getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+"""Windows creation flag for a child that leads a new process group; ``0`` elsewhere."""
 
 __all__ = [
+    "CREATE_NEW_PROCESS_GROUP",
     "DEVNULL",
     "INHERIT",
     "PIPE",

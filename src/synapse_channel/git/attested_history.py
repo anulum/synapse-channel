@@ -34,15 +34,16 @@ from __future__ import annotations
 
 import re
 import shutil
-import subprocess  # nosec B404 # fixed argument vectors only, never a shell
 from dataclasses import dataclass
 from pathlib import Path
 
+from synapse_channel.core import process_launch
 from synapse_channel.core.governance_metrics import (
     GovernanceMetrics,
     MainMoveEvent,
     compute_governance_metrics,
 )
+from synapse_channel.git.git_runtime import GIT_COMMAND_DEADLINE_SECONDS
 from synapse_channel.git.gitclaim import GitError, GitRunner
 
 MIN_ATTESTATION_HEX = 7
@@ -96,14 +97,19 @@ def _default_git_runner(args: list[str]) -> str:
     if git is None:
         raise GitError("git is not installed or not on PATH")
     try:
-        # Fixed git binary, no shell, bounded argv from internal git operations.
-        result = subprocess.run(  # nosec B603 # argument vector, never a shell
+        result = process_launch.run(
             [git, *args],
-            capture_output=True,
+            stdout=process_launch.PIPE,
+            stderr=process_launch.PIPE,
             text=True,
+            timeout=GIT_COMMAND_DEADLINE_SECONDS,
             check=True,
         )
-    except subprocess.CalledProcessError as exc:
+    except process_launch.TimeoutExpired as exc:
+        raise GitError(
+            f"git {' '.join(args)} did not finish within {GIT_COMMAND_DEADLINE_SECONDS:g} seconds"
+        ) from exc
+    except process_launch.CalledProcessError as exc:
         detail = (exc.stderr or "").strip() or f"git {' '.join(args)} exited non-zero"
         raise GitError(detail) from exc
     return result.stdout.strip()
