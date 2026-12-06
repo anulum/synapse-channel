@@ -16,11 +16,6 @@ only literal policy values plus individually approved parent names.
 
 from __future__ import annotations
 
-try:
-    import fcntl as _fcntl
-except ImportError:
-    _fcntl = None  # type: ignore[assignment] # ImportError binds None, not the module
-
 import hashlib
 import hmac
 import os
@@ -29,9 +24,18 @@ from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
+from types import ModuleType
 
 from synapse_channel.core.mcp_config import McpConfigError, McpServerSpec
 from synapse_channel.core.secret_files import open_nofollow_descriptor
+
+_fcntl: ModuleType | None
+try:
+    import fcntl as _platform_fcntl
+except ImportError:
+    _fcntl = None
+else:
+    _fcntl = _platform_fcntl
 
 MCP_SDK_POSIX_DEFAULT_ENV = ("HOME", "LOGNAME", "PATH", "SHELL", "TERM", "USER")
 """Parent names MCP Python injects before the caller-supplied environment.
@@ -213,12 +217,17 @@ def _executable_by_current_user(info: os.stat_result) -> bool:
     return bool(mode & stat.S_IXOTH)
 
 
-def _apply_executable_seals(snapshot: int) -> None:
+def _apply_executable_seals(snapshot: int, file_control: ModuleType) -> None:
     """Make one executable snapshot execute-only and immutable."""
     os.fchmod(snapshot, 0o500)
     os.lseek(snapshot, 0, os.SEEK_SET)
-    seals = _fcntl.F_SEAL_WRITE | _fcntl.F_SEAL_GROW | _fcntl.F_SEAL_SHRINK | _fcntl.F_SEAL_SEAL
-    _fcntl.fcntl(snapshot, _fcntl.F_ADD_SEALS, seals)
+    seals = (
+        file_control.F_SEAL_WRITE
+        | file_control.F_SEAL_GROW
+        | file_control.F_SEAL_SHRINK
+        | file_control.F_SEAL_SEAL
+    )
+    file_control.fcntl(snapshot, file_control.F_ADD_SEALS, seals)
 
 
 def _sealed_executable_snapshot(
@@ -265,7 +274,7 @@ def _sealed_executable_snapshot(
         )
         if before_identity != after_identity:
             raise McpConfigError(f"MCP server {server!r}: executable changed while snapshotting")
-        _apply_executable_seals(snapshot)
+        _apply_executable_seals(snapshot, _fcntl)
     except BaseException:
         os.close(snapshot)
         raise
