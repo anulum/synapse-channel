@@ -1984,7 +1984,7 @@ an installed protected runtime or revocation fencing.
 | Package version | 0.99.73 |
 | Public API exports | 70 |
 | Package modules | 1244 |
-| Classes | 1819 |
+| Classes | 1820 |
 | Wire message types | 139 |
 | CLI subcommands | 374 |
 | Test functions | 17160 |

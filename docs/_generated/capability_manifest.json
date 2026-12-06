@@ -147,7 +147,7 @@
   },
   "metrics": {
     "benchmark_harnesses": 17,
-    "classes": 1819,
+    "classes": 1820,
     "cli_subcommands": 374,
     "documentation_pages": 107,
     "optional_dependency_groups": 14,

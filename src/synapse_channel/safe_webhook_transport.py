@@ -34,7 +34,7 @@ import ssl
 import urllib.request
 from functools import partial
 from http.client import HTTPMessage
-from typing import IO
+from typing import IO, Protocol
 from urllib.error import URLError
 from urllib.parse import urljoin, urlparse
 
@@ -441,13 +441,22 @@ def build_safe_opener(
     )
 
 
-def read_bounded(response: http.client.HTTPResponse) -> None:
+class _ResponseBody(Protocol):
+    """The one method a discarded webhook response body needs."""
+
+    def read(self, amount: int, /) -> bytes:
+        """Return at most ``amount`` bytes of the body."""
+        ...
+
+
+def read_bounded(response: _ResponseBody) -> None:
     """Drain a discarded webhook response under a fixed byte bound.
 
     Parameters
     ----------
-    response : http.client.HTTPResponse
-        Open response whose body is not needed; at most
+    response : object with ``read(int)``
+        Open response, such as an ``http.client.HTTPResponse``, whose body is not
+        needed; at most
         :data:`WEBHOOK_MAX_RESPONSE_BYTES` are read so a hostile receiver cannot
         stream an unbounded body into memory.
     """
