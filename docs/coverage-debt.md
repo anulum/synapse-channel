@@ -8,15 +8,15 @@ Contact: www.anulum.li | protoscience@anulum.li
 SYNAPSE CHANNEL — files below 100 % real coverage
 -->
 
-# SYNAPSE CHANNEL main at 6191e9d9: files below 100 % real coverage
+# SYNAPSE CHANNEL main at e3d2e02f: files below 100 % real coverage
 
-- **Source:** `6191e9d90fb7fc1a7f1f96cafc155f75bd074292`.
-- **Measured by:** the hosted combined Linux and Windows coverage report. [CI run 47578323622](https://github.com/anulum/synapse-channel/actions/runs/47578323622)
-- **Report SHA-256:** `90a0848abb12a8053f0c2b1050a2cdf3ae2f790be2ddafe1c0d49fa10a0089c7` for `coverage.json`.
-- **Totals:** 99.76597 % covered.
-  - Statements: 117210, of which 198 are missing.
-  - Branches: 32772, of which 153 are missing and 137 are partial.
-- **Files below 100 %:** 91.
+- **Source:** `e3d2e02f2e552355844746f4005d596afed699ca`.
+- **Measured by:** the hosted combined Linux and Windows coverage report. [CI run 47701268353](https://github.com/anulum/synapse-channel/actions/runs/47701268353)
+- **Report SHA-256:** `2414f04bfcbf4f482fbc070b222e6dcfb2df2c250ad7d051288d28fd6d162fbc` for `coverage.json`.
+- **Totals:** 99.76427 % covered.
+  - Statements: 117365, of which 201 are missing.
+  - Branches: 32806, of which 153 are missing and 137 are partial.
+- **Files below 100 %:** 93.
 
 Each publication updates this list from the complete hosted report. The
 coverage floor rises through tests that exercise real behavior.
@@ -76,6 +76,7 @@ coverage floor rises through tests that exercise real behavior.
 | 2 | 97.50 | `src/synapse_channel/core/handlers/release_receipt_binding.py` | 0 | 2 | 2 |
 | 2 | 99.19 | `src/synapse_channel/core/hub_identity_gate.py` | 2 | 0 | 0 |
 | 2 | 98.76 | `src/synapse_channel/core/mailbox_layout_schema.py` | 1 | 1 | 1 |
+| 2 | 98.90 | `src/synapse_channel/core/message_auth_durable.py` | 2 | 0 | 0 |
 | 2 | 98.55 | `src/synapse_channel/core/private_dir.py` | 1 | 1 | 1 |
 | 2 | 96.08 | `src/synapse_channel/core/protected_write_subtree_stop.py` | 1 | 1 | 1 |
 | 2 | 99.10 | `src/synapse_channel/core/review_feedback.py` | 1 | 1 | 1 |
@@ -114,3 +115,4 @@ coverage floor rises through tests that exercise real behavior.
 | 1 | 96.00 | `src/synapse_channel/parent_binding.py` | 0 | 1 | 1 |
 | 1 | 99.32 | `src/synapse_channel/participants/pi_rpc.py` | 0 | 1 | 1 |
 | 1 | 98.31 | `src/synapse_channel/participants/routing_journal.py` | 0 | 1 | 1 |
+| 1 | 99.45 | `src/synapse_channel/safe_webhook_transport.py` | 1 | 0 | 0 |

@@ -299,7 +299,7 @@ def test_roadmap_moves_released_work_out_of_the_unreleased_section() -> None:
     ):
         assert released_in_0_99_73 in shipped, released_in_0_99_73
         assert released_in_0_99_73 not in unreleased, released_in_0_99_73
-    assert "At 0.99.73 nothing on `main` is outside a release." in unreleased
+    assert "At 0.99.74 nothing on `main` is outside a release." in unreleased
 
 
 def test_roadmap_shipped_cli_claims_exist_in_the_production_parser() -> None:

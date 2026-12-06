@@ -12,7 +12,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "synapse-channel"
-version = "0.99.73"
+version = "0.99.74"
 description = "Mission-critical coordination for AI agent fleets: claims before action, operator approvals, an append-only journal and replay, local-first over one WebSocket hub"
 readme = "README.md"
 requires-python = ">=3.11"

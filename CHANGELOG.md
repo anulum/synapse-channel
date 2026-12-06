@@ -18,6 +18,14 @@ execution evidence when carrying a release claim forward.
 
 ## [Unreleased]
 
+## [0.99.74] - 2026-12-06
+
+Synapse Channel 0.99.74 fixes the session ledger of `synapse seat-hold` on
+Python 3.11, mailbox dormancy for seats that send through `-tx`, and several
+input checks. It names the refused symlink in secure file errors and exports
+the public view versions from the typed peers module. Git commands now run
+with standard input closed and a finite deadline.
+
 ### Added
 
 - `synapse_channel.federation_api.peers` now exports `PUBLIC_VIEW_VERSIONS`,
