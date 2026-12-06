@@ -9,17 +9,17 @@
 
 from __future__ import annotations
 
-import subprocess  # nosec B404 # completed-process annotation, never launched here
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
 from synapse_channel.client.agent import DEFAULT_HUB_URI
+from synapse_channel.core import process_launch
 
 # Command consumers retain the standard result and exception identities.
-CompletedProcess = subprocess.CompletedProcess
-TimeoutExpired = subprocess.TimeoutExpired
+CompletedProcess = process_launch.CompletedProcess
+TimeoutExpired = process_launch.TimeoutExpired
 
 DEFAULT_AGENT_PANE_COMMANDS = frozenset(
     {"codex", "node", "kimi", "claude", "grok", "gemini", "agy", "opencode"}

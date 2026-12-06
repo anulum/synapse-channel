@@ -62,7 +62,6 @@ PERMANENT = {
 #: Modules that still launch directly. Each migration batch removes its modules here.
 MIGRATING = {
     "src/synapse_channel/agent_tmux.py": frozenset({"import subprocess"}),
-    "src/synapse_channel/agent_tmux_types.py": frozenset({"import subprocess"}),
     "src/synapse_channel/agent_tmux_wait.py": frozenset({"import subprocess"}),
     "src/synapse_channel/build_identity.py": frozenset({"import subprocess"}),
     "src/synapse_channel/cli_attention.py": frozenset({"import subprocess"}),
@@ -85,7 +84,6 @@ MIGRATING = {
     "src/synapse_channel/guardrail_regex.py": frozenset({"asyncio.create_subprocess_exec"}),
     "src/synapse_channel/host_sessions_accounting.py": frozenset({"import subprocess"}),
     "src/synapse_channel/host_sessions_tmux.py": frozenset({"import subprocess"}),
-    "src/synapse_channel/hub_restart.py": frozenset({"import subprocess"}),
     "src/synapse_channel/mcp/wake_dispatch.py": frozenset({"asyncio.create_subprocess_exec"}),
     "src/synapse_channel/mutation_governance.py": frozenset({"import subprocess"}),
     "src/synapse_channel/operations/allowance_clock_transport.py": frozenset(
@@ -107,14 +105,11 @@ MIGRATING = {
         {"asyncio.create_subprocess_exec", "import subprocess"}
     ),
     "src/synapse_channel/seat_restore.py": frozenset({"import subprocess"}),
-    "src/synapse_channel/service_dependencies.py": frozenset({"import subprocess"}),
     "src/synapse_channel/service_setup.py": frozenset({"import subprocess"}),
     "src/synapse_channel/session_ledger_collect.py": frozenset({"import subprocess"}),
     "src/synapse_channel/setup_executor.py": frozenset({"import subprocess"}),
     "src/synapse_channel/setup_inspector.py": frozenset({"import subprocess"}),
     "src/synapse_channel/setup_verifier.py": frozenset({"import subprocess"}),
-    "src/synapse_channel/terminal_label_tmux.py": frozenset({"import subprocess"}),
-    "src/synapse_channel/tmux_server.py": frozenset({"import subprocess"}),
     "src/synapse_channel/wake_adapters/codex_queue.py": frozenset({"import subprocess"}),
     "src/synapse_channel/wake_adapters/pane_bridge.py": frozenset({"import subprocess"}),
     "src/synapse_channel/waker_commands.py": frozenset({"import subprocess"}),
@@ -125,7 +120,6 @@ MIGRATING = {
 #: Every source ``# nosec`` line, per file. A batch that removes markers lowers its counts.
 NOSEC_LINES = {
     "src/synapse_channel/agent_tmux.py": 1,
-    "src/synapse_channel/agent_tmux_types.py": 1,
     "src/synapse_channel/agent_tmux_wait.py": 1,
     "src/synapse_channel/build_identity.py": 2,
     "src/synapse_channel/cli.py": 1,
@@ -151,7 +145,6 @@ NOSEC_LINES = {
     "src/synapse_channel/ergonomics.py": 2,
     "src/synapse_channel/host_sessions_accounting.py": 2,
     "src/synapse_channel/host_sessions_tmux.py": 2,
-    "src/synapse_channel/hub_restart.py": 1,
     "src/synapse_channel/mutation_governance.py": 2,
     "src/synapse_channel/operations/runner.py": 2,
     "src/synapse_channel/pane_bridge_wait.py": 2,
@@ -165,15 +158,12 @@ NOSEC_LINES = {
     "src/synapse_channel/result_verification_effects.py": 1,
     "src/synapse_channel/seat_hold.py": 1,
     "src/synapse_channel/seat_restore.py": 2,
-    "src/synapse_channel/service_dependencies.py": 1,
     "src/synapse_channel/service_setup.py": 1,
     "src/synapse_channel/session_ledger_collect.py": 1,
     "src/synapse_channel/setup_executor.py": 1,
     "src/synapse_channel/setup_inspector.py": 2,
     "src/synapse_channel/setup_verifier.py": 1,
     "src/synapse_channel/shell_integration.py": 1,
-    "src/synapse_channel/terminal_label_tmux.py": 1,
-    "src/synapse_channel/tmux_server.py": 1,
     "src/synapse_channel/update_check.py": 1,
     "src/synapse_channel/wake_adapters/codex_queue.py": 2,
     "src/synapse_channel/wake_adapters/pane_bridge.py": 1,

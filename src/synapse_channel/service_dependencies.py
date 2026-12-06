@@ -24,11 +24,11 @@ Everything here is read-only.
 from __future__ import annotations
 
 import shlex
-import subprocess  # nosec B404 # fixed argument vectors only, never a shell
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Protocol
 
+from synapse_channel.core import process_launch
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.terminal_text import terminal_text
 
@@ -54,7 +54,7 @@ class CommandRunner(Protocol):
         capture_output: bool = False,
         text: bool = False,
         check: bool = False,
-    ) -> subprocess.CompletedProcess[str]:
+    ) -> process_launch.CompletedProcess[str]:
         """Run ``args`` and return its completed process."""
 
 
@@ -116,7 +116,7 @@ def query_service_manager(command: list[str], *, runner: CommandRunner) -> str:
     rendered = " ".join(command)
     try:
         completed = runner(command, capture_output=True, text=True, check=False)
-    except subprocess.TimeoutExpired as exc:
+    except process_launch.TimeoutExpired as exc:
         raise ServiceQueryError(f"timed out: {rendered}") from exc
     except OSError as exc:
         raise ServiceQueryError(f"failed: {rendered} — {exc}") from exc

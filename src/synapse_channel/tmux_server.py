@@ -50,7 +50,6 @@ from __future__ import annotations
 
 import logging
 import os
-import subprocess  # nosec B404 # fixed argument vectors only, never a shell
 import time
 import uuid
 from collections.abc import Callable, Mapping, Sequence
@@ -58,6 +57,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
+from synapse_channel.core import process_launch
 from synapse_channel.terminal_text import terminal_text
 
 SCOPE_DESCRIPTION = (
@@ -129,7 +129,7 @@ class CommandRunner(Protocol):
         capture_output: bool = False,
         text: bool = False,
         check: bool = False,
-    ) -> subprocess.CompletedProcess[str]:
+    ) -> process_launch.CompletedProcess[str]:
         """Run ``args`` and return the completed process."""
 
 
@@ -168,11 +168,11 @@ class MoveResult:
 
 def _run(
     command: Sequence[str], *, runner: CommandRunner
-) -> subprocess.CompletedProcess[str] | None:
+) -> process_launch.CompletedProcess[str] | None:
     """Run one command; return None when it could not be run or timed out."""
     try:
         return runner(list(command), capture_output=True, text=True, check=False)
-    except (OSError, subprocess.TimeoutExpired):
+    except (OSError, process_launch.TimeoutExpired):
         return None
 
 

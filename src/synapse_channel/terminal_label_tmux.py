@@ -28,12 +28,12 @@ import json
 import os
 import re
 import shlex
-import subprocess  # nosec B404 # fixed argument vectors only, never a shell
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
+from synapse_channel.core import process_launch
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.terminal_label import (
     MAX_STATUS_LINES,
@@ -89,7 +89,7 @@ class CommandRunner(Protocol):
         capture_output: bool = False,
         text: bool = False,
         check: bool = False,
-    ) -> subprocess.CompletedProcess[str]:
+    ) -> process_launch.CompletedProcess[str]:
         """Run ``args`` and return the completed process."""
 
 
@@ -117,10 +117,10 @@ class _Tmux:
         self.target = f"={session}:"
         self.runner = runner
 
-    def run(self, *args: str) -> subprocess.CompletedProcess[str] | None:
+    def run(self, *args: str) -> process_launch.CompletedProcess[str] | None:
         try:
             return self.runner([self.tmux_bin, *args], capture_output=True, text=True, check=False)
-        except (OSError, subprocess.TimeoutExpired):
+        except (OSError, process_launch.TimeoutExpired):
             return None
 
     def ok(self, *args: str) -> bool:
@@ -223,7 +223,7 @@ def own_session(tmux_bin: str, *, runner: CommandRunner, environ: Mapping[str, s
             text=True,
             check=False,
         )
-    except (OSError, subprocess.TimeoutExpired) as exc:
+    except (OSError, process_launch.TimeoutExpired) as exc:
         raise OwnSessionError(
             f"tmux could not resolve this process's own pane {pane}; pass --session"
         ) from exc

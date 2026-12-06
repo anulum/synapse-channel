@@ -33,13 +33,13 @@ elsewhere before anything is asked or changed.
 from __future__ import annotations
 
 import os
-import subprocess  # nosec B404 # fixed argument vectors only, never a shell
 import sys
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+from synapse_channel.core import process_launch
 from synapse_channel.service_dependencies import (
     HUB_UNIT,
     CommandRunner,
@@ -272,7 +272,7 @@ def restart_hub(
         rendered = " ".join(command)
         try:
             completed = runner(command, capture_output=True, text=True, check=False)
-        except (OSError, subprocess.TimeoutExpired) as exc:
+        except (OSError, process_launch.TimeoutExpired) as exc:
             lines.append(f"uncertain: {rendered} — {exc}; the job may still run")
             return HubRestartReport(False, False, tuple(lines))
         if completed.returncode != 0:
