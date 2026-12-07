@@ -437,7 +437,8 @@ def _post(server: DashboardServer, token: str | None, *, origin: str | None) -> 
         with urlopen(request, timeout=10) as response:
             return response.status, response.read().decode("utf-8")
     except HTTPError as error:
-        return error.code, error.read().decode("utf-8")
+        with error:
+            return error.code, error.read().decode("utf-8")
 
 
 def test_a_real_start_issues_plans_to_its_admin_and_records_every_known_caller(

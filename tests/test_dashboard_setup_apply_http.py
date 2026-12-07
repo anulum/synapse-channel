@@ -532,7 +532,8 @@ def _apply_over_http(
         with urlopen(request, timeout=10) as response:
             return response.status, response.read().decode("utf-8")
     except HTTPError as error:
-        return error.code, error.read().decode("utf-8")
+        with error:
+            return error.code, error.read().decode("utf-8")
 
 
 def test_a_real_start_serves_the_apply_route_and_never_runs_a_blocked_plan(

@@ -127,7 +127,8 @@ def test_live_transport_closes_cleanly_when_the_reader_disconnects(
         first = json.loads(response.readline())
         response.close()
     except HTTPError as exc:  # pragma: no cover - assertion aid
-        pytest.fail(f"stream failed with HTTP {exc.code}")
+        with exc:
+            pytest.fail(f"stream failed with HTTP {exc.code}")
     finally:
         server.close()
 

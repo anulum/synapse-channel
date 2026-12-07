@@ -68,7 +68,8 @@ def _get(server: DashboardServer, path: str) -> tuple[int, bytes]:
         with urlopen(request, timeout=20) as response:
             return response.status, response.read()
     except HTTPError as exc:
-        return exc.code, exc.read()
+        with exc:
+            return exc.code, exc.read()
 
 
 def _start(local_uri: str, peer_uri: str) -> DashboardServer:

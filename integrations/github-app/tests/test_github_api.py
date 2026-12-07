@@ -9,12 +9,16 @@
 
 from __future__ import annotations
 
+import io
 import json
+from email.message import Message
+from urllib import error
 
 import pytest
 
 from http_server import ResponseSpec, serve_api
 from payloads import pull_request_record
+from synapse_github_app import github_api
 from synapse_github_app.checks import CheckRunRequest
 from synapse_github_app.errors import GitHubApiError, PayloadError
 from synapse_github_app.github_api import MAX_RESPONSE_BYTES, GitHubApi
@@ -201,6 +205,25 @@ def test_api_error_never_includes_upstream_body_or_token() -> None:
     rendered = str(raised.value)
     assert "token-secret" not in rendered
     assert "actual-token-secret" not in rendered
+
+
+def test_a_refused_response_is_closed_before_the_api_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Close a refused response's socket at once instead of at garbage collection."""
+    refusal = error.HTTPError(
+        "https://api.github.com/", 502, "Bad Gateway", Message(), io.BytesIO(b"upstream")
+    )
+
+    class _RefusingOpener:
+        def open(self, outbound: object, timeout: float) -> object:
+            raise refusal
+
+    monkeypatch.setattr(github_api.request, "build_opener", lambda *_handlers: _RefusingOpener())
+    api = GitHubApi()
+    with pytest.raises(GitHubApiError, match="HTTP 502"):
+        api.list_open_pull_requests(REPOSITORY, token="token")
+    assert refusal.fp.closed
 
 
 def test_loopback_ipv6_and_localhost_origins_are_explicitly_accepted() -> None:

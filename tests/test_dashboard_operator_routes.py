@@ -54,7 +54,8 @@ def _http_post(
                 response.read().decode("utf-8"),
             )
     except HTTPError as exc:
-        return exc.code, exc.headers.get_content_type(), exc.read().decode("utf-8")
+        with exc:
+            return exc.code, exc.headers.get_content_type(), exc.read().decode("utf-8")
 
 
 # The operator write-path now always has a token (generated if none is supplied, even

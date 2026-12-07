@@ -324,7 +324,8 @@ def http_get(
         with urllib.request.urlopen(request, timeout=timeout) as response:
             return int(response.status), response.read().decode("utf-8")
     except urllib.error.HTTPError as error:
-        return int(error.code), error.read().decode("utf-8")
+        with error:
+            return int(error.code), error.read().decode("utf-8")
     except (urllib.error.URLError, OSError):
         return 0, ""
 

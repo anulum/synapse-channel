@@ -46,7 +46,8 @@ def _http_get(url: str, *, authorization: str | None = None) -> tuple[int, str, 
                 response.read().decode("utf-8"),
             )
     except HTTPError as exc:
-        return exc.code, exc.headers.get_content_type(), exc.read().decode("utf-8")
+        with exc:
+            return exc.code, exc.headers.get_content_type(), exc.read().decode("utf-8")
 
 
 def _authorized_get(

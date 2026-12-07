@@ -61,7 +61,8 @@ def _post(
         with urlopen(request, timeout=3 * _LIVE_HUB_TIMEOUT) as response:
             return response.status, response.read().decode("utf-8")
     except HTTPError as exc:
-        return exc.code, exc.read().decode("utf-8")
+        with exc:
+            return exc.code, exc.read().decode("utf-8")
 
 
 def _server(

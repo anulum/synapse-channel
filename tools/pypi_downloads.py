@@ -137,6 +137,8 @@ def fetch_overall_with_retry(
         try:
             return fetch_overall(package, fetch)
         except urllib.error.HTTPError as exc:
+            # Close the refused response's socket now, not at garbage collection.
+            exc.close()
             if exc.code not in RETRYABLE_STATUSES:
                 raise
             if delay is not None:

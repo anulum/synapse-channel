@@ -97,7 +97,8 @@ def _get(
         with urlopen(request, timeout=5) as response:
             return response.status, dict(response.headers), response.read()
     except HTTPError as exc:
-        return exc.code, dict(exc.headers), exc.read()
+        with exc:
+            return exc.code, dict(exc.headers), exc.read()
 
 
 def test_the_snapshot_is_bounded_and_carries_a_weak_tag(server: DashboardServer) -> None:

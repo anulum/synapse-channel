@@ -565,7 +565,8 @@ def _post(server: DashboardServer, bearer: str, body: dict[str, object]) -> tupl
         with urlopen(request, timeout=15) as response:
             return response.status, response.read().decode("utf-8")
     except HTTPError as exc:
-        return exc.code, exc.read().decode("utf-8")
+        with exc:
+            return exc.code, exc.read().decode("utf-8")
 
 
 def _approval_notes(store: Path) -> list[dict[str, Any]]:

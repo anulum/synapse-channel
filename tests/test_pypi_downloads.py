@@ -287,11 +287,30 @@ def test_fetch_overall_with_retry_honours_a_sane_retry_after() -> None:
     assert dl.fetch_overall_with_retry("synapse-channel", flaky, waits.append) == _SAMPLE
     assert waits == [7.0]
     # A hostile header is clamped instead of hanging the job.
-    assert dl._retry_delay(_throttle(retry_after="99999"), 30.0) == dl.MAX_RETRY_AFTER
-    assert dl._retry_delay(_throttle(retry_after="0"), 30.0) == 1.0
-    assert dl._retry_delay(_throttle(retry_after="soon"), 30.0) == 30.0
-    assert dl._retry_delay(_throttle(retry_after="NaN"), 30.0) == 30.0
-    assert dl._retry_delay(_throttle(retry_after="Infinity"), 30.0) == 30.0
+    for retry_after, expected in (
+        ("99999", dl.MAX_RETRY_AFTER),
+        ("0", 1.0),
+        ("soon", 30.0),
+        ("NaN", 30.0),
+        ("Infinity", 30.0),
+    ):
+        with _throttle(retry_after=retry_after) as throttled:
+            assert dl._retry_delay(throttled, 30.0) == expected
+
+
+def test_each_refused_attempt_is_closed_before_the_next() -> None:
+    """A throttled or refused response never stays open until garbage collection."""
+    refused: list[urllib.error.HTTPError] = []
+
+    def throttled_then_missing(url: str) -> bytes:
+        error = _throttle(code=503 if len(refused) < 2 else 404)
+        refused.append(error)
+        raise error
+
+    with pytest.raises(urllib.error.HTTPError):
+        dl.fetch_overall_with_retry("synapse-channel", throttled_then_missing, lambda _s: None)
+    assert [error.code for error in refused] == [503, 503, 404]
+    assert all(error.fp.closed for error in refused)
 
 
 def test_fetch_overall_with_retry_gives_up_after_the_schedule() -> None:

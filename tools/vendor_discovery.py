@@ -19,6 +19,7 @@ from datetime import UTC, date, datetime, timedelta
 from functools import partial
 from pathlib import Path
 from typing import Any, cast
+from urllib.error import HTTPError
 from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, urlopen
 
@@ -95,11 +96,16 @@ def fetch_json(url: str) -> dict[str, Any]:
         url,
         headers={"User-Agent": "Synapse-Channel-Discovery/0.1", "Accept": "application/json"},
     )
-    with urlopen(request, timeout=15) as response:  # exact HTTPS source list
-        final = urlsplit(response.geturl())
-        if final.scheme != "https" or final.hostname != parsed.hostname:
-            raise DiscoveryError("public source redirected to another host")
-        body = cast(bytes, response.read(MAX_BYTES[base] + 1))
+    try:
+        with urlopen(request, timeout=15) as response:  # exact HTTPS source list
+            final = urlsplit(response.geturl())
+            if final.scheme != "https" or final.hostname != parsed.hostname:
+                raise DiscoveryError("public source redirected to another host")
+            body = cast(bytes, response.read(MAX_BYTES[base] + 1))
+    except HTTPError as refusal:
+        # Close the refused response's socket now, not at garbage collection.
+        refusal.close()
+        raise
     if len(body) > MAX_BYTES[base]:
         raise DiscoveryError("public source exceeded byte limit")
     raw = json.loads(body)

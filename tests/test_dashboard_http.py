@@ -507,7 +507,8 @@ def _response_headers(url: str) -> dict[str, str]:
         with urlopen(Request(url, headers={"Connection": "close"}), timeout=3) as response:
             return {k: v for k, v in response.headers.items()}
     except HTTPError as exc:
-        return {k: v for k, v in exc.headers.items()}
+        with exc:
+            return {k: v for k, v in exc.headers.items()}
 
 
 def test_dashboard_responses_carry_browser_hardening_headers() -> None:

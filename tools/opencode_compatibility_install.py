@@ -256,6 +256,9 @@ def download_archive(contract: Compatibility, artifact: Artifact, destination: P
                 output.flush()
                 os.fsync(output.fileno())
     except (HTTPError, URLError, OSError, ValueError, SmokeError) as exc:
+        if isinstance(exc, HTTPError):
+            # Close the refused response's socket now, not at garbage collection.
+            exc.close()
         if isinstance(exc, SmokeError):
             raise
         raise SmokeError(f"cannot download {artifact.name}: {exc}") from exc

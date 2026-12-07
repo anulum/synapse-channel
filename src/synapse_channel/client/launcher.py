@@ -25,6 +25,7 @@ import socket
 import subprocess  # nosec B404 # fixed provider argv, never a shell string
 import sys
 import time
+import urllib.error
 import urllib.request
 from collections.abc import Callable
 from typing import Any
@@ -78,6 +79,10 @@ def detect_model(
         with opener(f"{base_url}/api/tags", timeout=2) as response:
             data = json.loads(read_bounded(response, purpose="ollama tags"))
         names: list[str] = [str(model["name"]) for model in data.get("models", [])]
+    except urllib.error.HTTPError as refusal:
+        # Close the refused response's socket now, not at garbage collection.
+        refusal.close()
+        return None
     except Exception:
         return None
 

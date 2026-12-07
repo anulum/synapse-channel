@@ -38,7 +38,8 @@ def _get(
         with urlopen(request, timeout=10) as response:
             return response.status, dict(response.headers), response.read()
     except HTTPError as exc:
-        return exc.code, dict(exc.headers), exc.read()
+        with exc:
+            return exc.code, dict(exc.headers), exc.read()
 
 
 async def _confirmed(handle: AgentHandle, kind: str, task_id: str) -> None:

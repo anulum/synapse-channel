@@ -22,8 +22,10 @@ import subprocess
 import sys
 import tarfile
 import time
+import urllib.error
 import zipfile
 from dataclasses import replace
+from email.message import Message
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
@@ -333,6 +335,28 @@ def test_official_artifact_url_is_immutable() -> None:
 
     with pytest.raises(SmokeError, match="official repository"):
         artifact_url(replace(contract, repository="example.invalid/opencode"), artifact)
+
+
+def test_a_refused_download_is_closed_and_reported(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An HTTP refusal closes its response and surfaces as a smoke error, writing nothing."""
+    contract = load_compatibility()
+    artifact = contract.artifact("linux-x64")
+    refused = urllib.error.HTTPError(
+        artifact_url(contract, artifact), 404, "Not Found", Message(), io.BytesIO(b"gone")
+    )
+
+    class _RefusingOpener:
+        def open(self, request: object, timeout: float) -> object:
+            raise refused
+
+    monkeypatch.setattr(install_module, "build_opener", lambda *handlers: _RefusingOpener())
+    destination = tmp_path / "opencode-linux-x64.tar.gz"
+    with pytest.raises(SmokeError, match="cannot download"):
+        install_module.download_archive(contract, artifact, destination)
+    assert refused.fp.closed
+    assert not destination.exists()
 
 
 def test_smoke_refuses_non_regular_or_wrong_version_executables(tmp_path: Path) -> None:

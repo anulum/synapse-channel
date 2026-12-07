@@ -200,12 +200,16 @@ def test_metadata_url_and_response_boundaries(monkeypatch: pytest.MonkeyPatch) -
             io.BytesIO(b""),
         )
 
-    _install(monkeypatch, _Transport(error=http_error(404)))
+    missing = http_error(404)
+    _install(monkeypatch, _Transport(error=missing))
     with pytest.raises(inspection.RepositoryMissing, match="absent"):
         inspection.fetch_github_json("https://api.github.com/repos/missing/repo")
-    _install(monkeypatch, _Transport(error=http_error(503)))
+    assert missing.fp.closed
+    unavailable = http_error(503)
+    _install(monkeypatch, _Transport(error=unavailable))
     with pytest.raises(inspection.InspectionError, match="HTTP 503"):
         inspection.fetch_github_json("https://api.github.com/repos/a/b")
+    assert unavailable.fp.closed
     _install(monkeypatch, _Transport(error=OSError("down")))
     with pytest.raises(inspection.InspectionError, match="request failed"):
         inspection.fetch_github_json("https://api.github.com/repos/a/b")

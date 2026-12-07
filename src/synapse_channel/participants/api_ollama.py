@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import urllib.error
 import urllib.request
 from typing import Any, Protocol
 
@@ -71,8 +72,13 @@ def _default_poster(url: str, body: bytes, *, timeout: float) -> bytes:
     request = urllib.request.Request(
         url, data=body, headers={"Content-Type": "application/json"}, method="POST"
     )
-    with urllib.request.urlopen(request, timeout=timeout) as response:  # nosec B310 # http(s) only
-        return read_bounded(response, purpose="ollama API response")
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:  # nosec B310 # http(s) only
+            return read_bounded(response, purpose="ollama API response")
+    except urllib.error.HTTPError as refusal:
+        # Close the refused response's socket now, not at garbage collection.
+        refusal.close()
+        raise
 
 
 def build_ollama_api_body(*, model: str, prompt: str) -> bytes:

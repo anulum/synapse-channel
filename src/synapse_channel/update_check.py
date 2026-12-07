@@ -24,6 +24,7 @@ from __future__ import annotations
 import json
 import os
 import time
+import urllib.error
 import urllib.request
 from collections.abc import Callable, Mapping
 from pathlib import Path
@@ -79,6 +80,10 @@ def _fetch_latest(url: str = PYPI_URL, *, timeout: float = _HTTP_TIMEOUT) -> str
         with urllib.request.urlopen(url, timeout=timeout) as response:  # nosec B310 # PyPI URL
             payload = json.loads(response.read().decode("utf-8"))
         version = payload["info"]["version"]
+    except urllib.error.HTTPError as refusal:
+        # Close the refused response's socket now, not at garbage collection.
+        refusal.close()
+        return None
     except (OSError, ValueError, KeyError, TypeError):
         return None
     return str(version) if version else None

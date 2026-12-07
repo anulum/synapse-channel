@@ -108,7 +108,8 @@ def _request(
         with urlopen(request, timeout=3) as response:
             return response.status, dict(response.headers.items()), response.read().decode()
     except HTTPError as exc:
-        return exc.code, dict(exc.headers.items()), exc.read().decode()
+        with exc:
+            return exc.code, dict(exc.headers.items()), exc.read().decode()
 
 
 def _policy(*, armed: bool = True, open_reads: bool = False) -> DashboardAccessPolicy:

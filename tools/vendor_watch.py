@@ -89,11 +89,16 @@ def fetch_source(url: str) -> bytes:
     if token and urlsplit(url).hostname == "api.github.com":
         headers["Authorization"] = f"Bearer {token}"
     request = Request(url, headers=headers)
-    with urlopen(request, timeout=15) as response:  # exact HTTPS allowlist
-        final = urlsplit(response.geturl())
-        if final.scheme != "https" or final.hostname != urlsplit(url).hostname:
-            raise VendorWatchError("official source redirected to a different host")
-        data = cast(bytes, response.read(MAX_SOURCE_BYTES + 1))
+    try:
+        with urlopen(request, timeout=15) as response:  # exact HTTPS allowlist
+            final = urlsplit(response.geturl())
+            if final.scheme != "https" or final.hostname != urlsplit(url).hostname:
+                raise VendorWatchError("official source redirected to a different host")
+            data = cast(bytes, response.read(MAX_SOURCE_BYTES + 1))
+    except HTTPError as refusal:
+        # Close the refused response's socket now, not at garbage collection.
+        refusal.close()
+        raise
     if len(data) > MAX_SOURCE_BYTES:
         raise VendorWatchError("official source exceeded the byte limit")
     return data
@@ -246,6 +251,9 @@ def build_report(
             else:
                 row["priority"] = "routine_review"
         except (OSError, ValueError, UnicodeError) as exc:
+            if isinstance(exc, HTTPError):
+                # Close the refused response's socket now, whichever fetch raised it.
+                exc.close()
             row.update(
                 status="source_unavailable",
                 priority="source_failure",

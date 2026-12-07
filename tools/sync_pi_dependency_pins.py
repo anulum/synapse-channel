@@ -21,6 +21,7 @@ import shutil
 import sys
 import tarfile
 import tempfile
+import urllib.error
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
@@ -176,8 +177,13 @@ def _read_pinned_archive(pin: DependencyPin, archive: Path | None, expected: byt
     """Load a local or registry archive and require the locked SHA-512 digest."""
     if archive is None:
         # The URL is a fixed HTTPS registry URL; bytes must match the reviewed lock.
-        with urllib.request.urlopen(pin.tarball, timeout=30) as response:
-            payload = cast(bytes, response.read(LIMIT + 1))
+        try:
+            with urllib.request.urlopen(pin.tarball, timeout=30) as response:
+                payload = cast(bytes, response.read(LIMIT + 1))
+        except urllib.error.HTTPError as refusal:
+            # Close the refused response's socket now, not at garbage collection.
+            refusal.close()
+            raise
     else:
         with archive.open("rb") as source:
             payload = source.read(LIMIT + 1)

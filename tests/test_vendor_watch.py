@@ -314,8 +314,12 @@ def test_the_workflow_token_goes_to_the_github_api_only(monkeypatch: pytest.Monk
 def test_a_refused_source_records_its_http_status() -> None:
     """A source answering with an HTTP error is reported with the status, not only its class."""
 
+    refusals: list[HTTPError] = []
+
     def refuse(url: str) -> bytes:
-        raise HTTPError(url, 403, "rate limit exceeded", Message(), None)
+        refusal = HTTPError(url, 403, "rate limit exceeded", Message(), None)
+        refusals.append(refusal)
+        raise refusal
 
     report = build_report(
         load_matrix(DEFAULT_MATRIX),
@@ -326,6 +330,8 @@ def test_a_refused_source_records_its_http_status() -> None:
 
     assert {row["error"] for row in report["surfaces"].values()} == {"HTTPError 403"}
     assert {row["status"] for row in report["surfaces"].values()} == {"source_unavailable"}
+    assert refusals
+    assert all(refusal.fp.closed for refusal in refusals)
 
 
 def test_installed_probe_and_strict_report_cli(

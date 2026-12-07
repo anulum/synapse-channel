@@ -33,6 +33,7 @@ from __future__ import annotations
 import asyncio
 import json
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Callable
@@ -122,6 +123,10 @@ def health_reading(uri: str, timeout: float = HEALTH_TIMEOUT_SECONDS) -> tuple[s
         # The scheme is fixed to http or https above; nothing else is opened.
         with urllib.request.urlopen(url, timeout=timeout) as answer:  # nosec B310
             document = json.loads(answer.read(65536))
+    except urllib.error.HTTPError as refusal:
+        # Close the refused response's socket now, not at garbage collection.
+        refusal.close()
+        return None
     except (OSError, ValueError):
         return None
     hub_id = document.get("hub_id") if isinstance(document, dict) else None

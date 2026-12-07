@@ -160,6 +160,8 @@ class GitHubApi:
             finally:
                 response.close()
         except error.HTTPError as exc:
+            # Close the refused response's socket now, not at garbage collection.
+            exc.close()
             raise GitHubApiError(
                 f"GitHub API returned HTTP {exc.code} for {method} {path}"
             ) from None

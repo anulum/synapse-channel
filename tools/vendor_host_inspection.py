@@ -128,6 +128,8 @@ def fetch_github_json(url: str) -> dict[str, Any]:
         with build_opener(_NoRedirect()).open(request, timeout=15) as response:
             body = cast(bytes, response.read(MAX_RESPONSE_BYTES + 1))
     except HTTPError as exc:
+        # Close the refused response's socket now, not at garbage collection.
+        exc.close()
         if exc.code == 404:
             raise RepositoryMissing("GitHub metadata object absent") from exc
         raise InspectionError(f"GitHub metadata HTTP {exc.code}") from exc

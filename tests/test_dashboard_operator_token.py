@@ -62,7 +62,8 @@ def _get_status(url: str, *, authorization: str | None = None) -> int:
         with urlopen(Request(url, headers=headers), timeout=3) as response:
             return int(response.status)
     except HTTPError as exc:
-        return int(exc.code)
+        with exc:
+            return int(exc.code)
 
 
 def _post_status(url: str, *, authorization: str | None = None) -> int:
@@ -74,7 +75,8 @@ def _post_status(url: str, *, authorization: str | None = None) -> int:
         with urlopen(Request(url, data=body, headers=headers, method="POST"), timeout=3) as resp:
             return int(resp.status)
     except HTTPError as exc:
-        return int(exc.code)
+        with exc:
+            return int(exc.code)
 
 
 async def _get(url: str, *, authorization: str | None = None) -> int:

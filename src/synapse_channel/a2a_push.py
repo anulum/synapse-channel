@@ -22,7 +22,7 @@ import uuid
 from collections.abc import Callable, Sequence
 from typing import cast
 from urllib import request
-from urllib.error import URLError
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlparse
 
 from synapse_channel import a2a_http_protocol, safe_webhook_transport
@@ -118,8 +118,13 @@ class WebhookDeliveryClient:
             allow_insecure_http=self.allow_insecure_http,
             ca_file=self.ca_file,
         )
-        with opener.open(req, timeout=self.timeout_seconds) as response:
-            safe_webhook_transport.read_bounded(response)
+        try:
+            with opener.open(req, timeout=self.timeout_seconds) as response:
+                safe_webhook_transport.read_bounded(response)
+        except HTTPError as refusal:
+            # Close the refused response's socket now, not at garbage collection.
+            refusal.close()
+            raise
 
 
 def build_push_delivery(*, task: JsonMap, config: JsonMap) -> JsonMap:

@@ -50,7 +50,8 @@ def _get(server: DashboardServer, path: str) -> tuple[int, dict[str, str], bytes
         with urlopen(request, timeout=5) as response:
             return response.status, dict(response.headers), response.read()
     except HTTPError as exc:
-        return exc.code, dict(exc.headers), exc.read()
+        with exc:
+            return exc.code, dict(exc.headers), exc.read()
 
 
 def _snapshot(server: DashboardServer, scope: str | None) -> tuple[dict[str, str], bytes]:

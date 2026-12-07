@@ -66,6 +66,18 @@ execution evidence when carrying a release claim forward.
   refuses, such as one with a NUL byte, as a failed command instead of
   stopping the run.
 
+### Fixed
+
+- Every outbound HTTP caller closes a refused response at once instead of
+  leaving its socket to garbage collection, including those that swallow
+  the refusal in a broad handler: the restore grace health reading, the
+  update check, the launcher's model detection, the Ollama poster, A2A push
+  delivery, the GitHub App client and the PyPI download, vendor watch,
+  vendor discovery, vendor host inspection, Pi pin and OpenCode installer
+  tools. The test helpers that read refused dashboard and CLI responses
+  close them too. Python 3.14 reports each unclosed one as a
+  `ResourceWarning`.
+
 ## [0.99.74] - 2026-12-06
 
 Synapse Channel 0.99.74 fixes the session ledger of `synapse seat-hold` on
