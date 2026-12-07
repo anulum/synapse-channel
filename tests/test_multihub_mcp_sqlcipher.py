@@ -29,7 +29,7 @@ from synapse_channel.mcp.bridge import SynapseHubBridge
 
 pytestmark = pytest.mark.skipif(
     not sqlcipher_available(),
-    reason="sqlcipher3-binary not installed",
+    reason="sqlcipher3 not installed",
 )
 
 

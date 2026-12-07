@@ -8,7 +8,7 @@
 """Fail-closed path when the SQLCipher driver is not importable.
 
 Uses a real ``python -S`` subprocess with only the source tree on ``PYTHONPATH``
-so site-packages (including ``sqlcipher3-binary``) are not loaded. No mocks.
+so site-packages (including ``sqlcipher3``) are not loaded. No mocks.
 """
 
 from __future__ import annotations

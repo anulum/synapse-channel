@@ -27,7 +27,7 @@ from synapse_channel.participants.session_telemetry import SessionMetrics
 
 pytestmark = pytest.mark.skipif(
     not sqlcipher_available(),
-    reason="sqlcipher3-binary not installed",
+    reason="sqlcipher3 not installed",
 )
 
 

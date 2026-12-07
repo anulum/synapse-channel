@@ -27,7 +27,7 @@ from synapse_channel.core.persistence_sqlcipher import sqlcipher_available
 
 pytestmark = pytest.mark.skipif(
     not sqlcipher_available(),
-    reason="sqlcipher3-binary not installed (pip install synapse-channel[sqlcipher])",
+    reason="sqlcipher3 not installed (pip install synapse-channel[sqlcipher])",
 )
 
 

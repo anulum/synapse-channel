@@ -27,7 +27,7 @@ from synapse_channel.dashboard_store_feeds import build_events_tail, event_store
 
 pytestmark = pytest.mark.skipif(
     not sqlcipher_available(),
-    reason="sqlcipher3-binary not installed",
+    reason="sqlcipher3 not installed",
 )
 
 

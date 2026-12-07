@@ -15,7 +15,7 @@ indexes) is encrypted at rest.
 SQLCipher is an opt-in native dependency::
 
     pip install synapse-channel[sqlcipher]
-    # or: pip install sqlcipher3-binary
+    # or: pip install sqlcipher3
 
 The stock install stays dependency-free. Opening a keyed store without the
 driver raises a clear install hint. This path does **not** protect a running
@@ -44,7 +44,7 @@ from synapse_channel.core.persistence_store_format import (
 
 SQLCIPHER_INSTALL_HINT = (
     "SQLCipher support requires the optional sqlcipher extra: "
-    "pip install 'synapse-channel[sqlcipher]' (or sqlcipher3-binary)"
+    "pip install 'synapse-channel[sqlcipher]' (or sqlcipher3)"
 )
 
 
@@ -107,7 +107,7 @@ def sqlcipher_available() -> bool:
 def import_sqlcipher_module() -> Any:
     """Import and return the SQLCipher ``dbapi2`` module.
 
-    Tries ``sqlcipher3.dbapi2`` (sqlcipher3 / sqlcipher3-binary) first, then
+    Tries ``sqlcipher3.dbapi2`` (the sqlcipher3 package) first, then
     ``pysqlcipher3.dbapi2``.
 
     Returns

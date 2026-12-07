@@ -197,15 +197,16 @@ def test_container_runtime_lock_matches_the_base_project_dependency() -> None:
     assert "websockets==17.4" in lock
     # The CPython 3.13 manylinux x86_64 wheel the container image installs.
     assert "--hash=sha256:25eb661d8ba7e2b85ebb4e7a1bb9f6a3280910ed10b84330a7abfb5ed32d2764" in lock
-    assert "sqlcipher3-binary==0.6.0" in lock
-    assert "--hash=sha256:8a6afbdef7cbbb33b1228ce96edc1bfe7f15bdf2a5e8bdab87261ab52e4111e6" in lock
+    assert "sqlcipher3==0.6.5" in lock
+    # The CPython 3.13 manylinux_2_28 x86_64 SQLCipher wheel the image installs.
+    assert "--hash=sha256:117363b0b758be8c585fa91b3e181e2d4727174fad71d877ba45509ab1feb1a8" in lock
     assert "--extra sqlcipher --extra encryption" in lock
     packages = [
         line.split("==", 1)[0]
         for line in lock.splitlines()
         if "==" in line and not line.startswith("#")
     ]
-    assert packages == ["cffi", "cryptography", "pycparser", "sqlcipher3-binary", "websockets"]
+    assert packages == ["cffi", "cryptography", "pycparser", "sqlcipher3", "websockets"]
     assert lock.count("--hash=sha256:") >= len(packages)
     pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
     assert "websockets>=13.0" in pyproject

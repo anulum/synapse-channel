@@ -50,7 +50,7 @@ def test_parser_registers_sqlcipher_rekey_and_migrate() -> None:
     assert migrate.func is _cmd_migrate
 
 
-@pytest.mark.skipif(not sqlcipher_available(), reason="sqlcipher3-binary not installed")
+@pytest.mark.skipif(not sqlcipher_available(), reason="sqlcipher3 not installed")
 def test_sqlcipher_rekey_cli_rotates_real_store(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -103,7 +103,7 @@ def test_sqlcipher_rekey_cli_rotates_real_store(
     assert any(event.payload.get("task_id") == "T-REKEY" for event in events)
 
 
-@pytest.mark.skipif(not sqlcipher_available(), reason="sqlcipher3-binary not installed")
+@pytest.mark.skipif(not sqlcipher_available(), reason="sqlcipher3 not installed")
 def test_sqlcipher_migrate_cli_copies_real_store(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

@@ -64,7 +64,7 @@ dev = [
   "PyJWT>=2.15.0,<3",
   "uvicorn>=0.54.0,<1; sys_platform != 'emscripten'",
   "grpcio>=1.62.0",
-  "sqlcipher3-binary==0.6.0; sys_platform == 'linux'",
+  "sqlcipher3==0.6.5; sys_platform == 'linux'",
   "cryptography>=42.0",
   "boto3>=1.34",
   "python-pkcs11>=0.9",
@@ -120,9 +120,10 @@ encryption = [
 ]
 sqlcipher = [
   # Page-level encryption for live hub --db (EventStore). Verified at
-  # https://pypi.org/pypi/sqlcipher3-binary/0.6.0/ — manylinux cp312 wheel
-  # sha256:c8a7076a18b4f6fc9b580b0f24aa526d6a47605b1e3e6491ee3e9f2977940d8e
-  "sqlcipher3-binary==0.6.0",
+  # https://pypi.org/pypi/sqlcipher3/0.6.5/ — manylinux_2_28 wheels for CPython
+  # 3.9 to 3.15 with SQLCipher 4.20.0 and OpenSSL linked in; cp312 x86_64 wheel
+  # sha256:fc60aa16b9fe676797cdfcb9988f0b7cc0fda1fe1b2d7fc31a8648c7c786ebf1
+  "sqlcipher3==0.6.5",
 ]
 pkcs11 = [
   "python-pkcs11>=0.9",
@@ -141,7 +142,7 @@ all = [
   "cryptography>=42.0",
   "PyJWT>=2.15.0,<3",
   "uvicorn>=0.54.0,<1; sys_platform != 'emscripten'",
-  "sqlcipher3-binary==0.6.0",
+  "sqlcipher3==0.6.5",
   "python-pkcs11>=0.9",
   "tpm2-pytss>=2.3",
   "boto3>=1.34",

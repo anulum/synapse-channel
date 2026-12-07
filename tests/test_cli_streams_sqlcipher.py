@@ -20,7 +20,7 @@ from synapse_channel.core.persistence_sqlcipher import sqlcipher_available
 
 pytestmark = pytest.mark.skipif(
     not sqlcipher_available(),
-    reason="sqlcipher3-binary not installed",
+    reason="sqlcipher3 not installed",
 )
 
 

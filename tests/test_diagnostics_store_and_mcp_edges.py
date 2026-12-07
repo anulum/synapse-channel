@@ -31,7 +31,7 @@ _REJECTED = (
 _TOOLS = "claim tools registered: " + ", ".join(sorted(REQUIRED_MCP_CLAIM_TOOLS))
 
 
-@pytest.mark.skipif(not sqlcipher_available(), reason="sqlcipher3-binary not installed")
+@pytest.mark.skipif(not sqlcipher_available(), reason="sqlcipher3 not installed")
 def test_a_wrong_key_or_a_plaintext_store_fails_the_store_check(tmp_path: Path) -> None:
     """Another key, or a key file pointed at a plaintext store, is a closed failure."""
     key = generate_key_file(tmp_path / "hub.key")

@@ -21,12 +21,12 @@ from synapse_channel.core.persistence import EventStore
 from synapse_channel.core.persistence_sqlcipher import sqlcipher_available
 
 requires_sqlcipher = pytest.mark.skipif(
-    not sqlcipher_available(), reason="sqlcipher3-binary not installed"
+    not sqlcipher_available(), reason="sqlcipher3 not installed"
 )
 
 _EXTRA = (
     "SQLCipher support requires the optional sqlcipher extra: "
-    "pip install 'synapse-channel[sqlcipher]' (or sqlcipher3-binary)"
+    "pip install 'synapse-channel[sqlcipher]' (or sqlcipher3)"
 )
 
 

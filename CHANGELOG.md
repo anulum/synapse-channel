@@ -29,6 +29,15 @@ execution evidence when carrying a release claim forward.
 
 ### Changed
 
+- The `sqlcipher` and `all` extras, the development lock and the container
+  image now use the `sqlcipher3` 0.6.5 driver instead of `sqlcipher3-binary`
+  0.6.0. Both come from the same upstream project and import as
+  `sqlcipher3`. The new wheels cover CPython 3.9 to 3.15 (the old package has
+  no wheel or source for 3.15) and bundle SQLCipher 4.20.0 with OpenSSL 3.6.0,
+  up from 4.12.0 and 3.5.4. The cipher defaults are unchanged (4096-byte pages,
+  PBKDF2-HMAC-SHA512 at 256000 iterations, HMAC-SHA512), and a store written
+  by either driver opens and appends with the other. The Linux wheels need
+  glibc 2.28 or newer (manylinux_2_28); the old ones needed 2.17.
 - `tools/check_commit_trailers.py` now recognises and validates contiguous
   `Work-Item: <NS>-<N>[/<shard>]` trailers (`[A-Z]{2,8}` syntax, case-insensitive
   key detection, no hard-coded namespace list) in locked order

@@ -548,7 +548,7 @@ def _acknowledge_and_delete(
     store.delete([rng.choice(chats)])
 
 
-@pytest.mark.skipif(not sqlcipher_available(), reason="sqlcipher3-binary not installed")
+@pytest.mark.skipif(not sqlcipher_available(), reason="sqlcipher3 not installed")
 def test_conversion_copies_a_finished_layout(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
@@ -581,7 +581,7 @@ def test_conversion_copies_a_finished_layout(
         opened.close()
 
 
-@pytest.mark.skipif(not sqlcipher_available(), reason="sqlcipher3-binary not installed")
+@pytest.mark.skipif(not sqlcipher_available(), reason="sqlcipher3 not installed")
 def test_conversion_leaves_an_unprojected_store_to_walk(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:

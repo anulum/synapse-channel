@@ -37,7 +37,7 @@ from synapse_channel.core.persistence_store_format import forget_copied_journal_
 
 pytestmark = pytest.mark.skipif(
     not sqlcipher_available(),
-    reason="sqlcipher3-binary not installed (pip install synapse-channel[sqlcipher])",
+    reason="sqlcipher3 not installed (pip install synapse-channel[sqlcipher])",
 )
 
 

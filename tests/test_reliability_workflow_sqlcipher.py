@@ -22,7 +22,7 @@ from synapse_channel.core.state import TaskClaim
 
 pytestmark = pytest.mark.skipif(
     not sqlcipher_available(),
-    reason="sqlcipher3-binary not installed",
+    reason="sqlcipher3 not installed",
 )
 
 
