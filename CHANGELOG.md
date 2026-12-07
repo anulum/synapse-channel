@@ -38,6 +38,9 @@ execution evidence when carrying a release claim forward.
   PBKDF2-HMAC-SHA512 at 256000 iterations, HMAC-SHA512), and a store written
   by either driver opens and appends with the other. The Linux wheels need
   glibc 2.28 or newer (manylinux_2_28); the old ones needed 2.17.
+- The development lock moves PyYAML from 6.0.3 to 6.0.4 and tree-sitter
+  from 0.26.1 to 0.27.0, the first releases with CPython 3.15 wheels. The
+  `semantic` extra's floor stays at tree-sitter 0.26.0.
 - `tools/check_commit_trailers.py` now recognises and validates contiguous
   `Work-Item: <NS>-<N>[/<shard>]` trailers (`[A-Z]{2,8}` syntax, case-insensitive
   key detection, no hard-coded namespace list) in locked order
