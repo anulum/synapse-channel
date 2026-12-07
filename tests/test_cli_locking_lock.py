@@ -380,7 +380,9 @@ async def test_lock_teardown_waits_for_the_release_confirmation(tmp_path: Path) 
                         uri=proxy,
                     )
                 )
-                deadline = asyncio.get_running_loop().time() + 5
+                # A hang guard only: a slow runner may take over 5 s to start the
+                # CLI and its child before the release reaches the proxy.
+                deadline = asyncio.get_running_loop().time() + 30
                 while not fault["release_seen"]:
                     assert not operation.done()
                     assert asyncio.get_running_loop().time() < deadline
