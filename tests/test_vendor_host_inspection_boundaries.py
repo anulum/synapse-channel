@@ -135,6 +135,17 @@ def test_retry_keeps_broken_provenance_and_retries_a_transient_failure(
         inspection.retry_inspection(redirected)
     assert slept == []
 
+    oversized = {"count": 0}
+
+    def too_large() -> dict[str, Any]:
+        oversized["count"] += 1
+        raise inspection.ResponseTooLarge("GitHub metadata exceeded byte limit")
+
+    with pytest.raises(inspection.ResponseTooLarge):
+        inspection.retry_inspection(too_large)
+    assert oversized["count"] == 1
+    assert slept == []
+
     attempts = {"count": 0}
 
     def transient() -> dict[str, Any]:
@@ -214,8 +225,9 @@ def test_metadata_url_and_response_boundaries(monkeypatch: pytest.MonkeyPatch) -
     with pytest.raises(inspection.InspectionError, match="request failed"):
         inspection.fetch_github_json("https://api.github.com/repos/a/b")
     _install(monkeypatch, _Transport(b"x" * (inspection.MAX_RESPONSE_BYTES + 1)))
-    with pytest.raises(inspection.InspectionError, match="byte limit"):
+    with pytest.raises(inspection.ResponseTooLarge, match="byte limit") as oversized:
         inspection.fetch_github_json("https://api.github.com/repos/a/b")
+    assert isinstance(oversized.value, inspection.InspectionError)
     _install(monkeypatch, _Transport(b"\xff"))
     with pytest.raises(inspection.InspectionError, match="JSON is invalid"):
         inspection.fetch_github_json("https://api.github.com/repos/a/b")
@@ -295,22 +307,52 @@ def test_source_presence_and_lure_shape_fail_closed() -> None:
         with pytest.raises(inspection.InspectionError, match="default branch"):
             inspection.inspect_host(broken, fetch=empty)
 
-    with pytest.raises(inspection.InspectionError, match="incomplete"):
-        inspection.inspect_host(
-            host,
-            fetch=lambda _url: {"truncated": True, "tree": []},
-        )
-    with pytest.raises(inspection.InspectionError, match="incomplete"):
-        inspection.inspect_host(host, fetch=lambda _url: {"truncated": False, "tree": {}})
+    def too_large(cause: str, entries: int | None, lure: bool = True) -> dict[str, Any]:
+        return {
+            "code_file_count": None,
+            "inspection": "too_large",
+            "too_large_cause": cause,
+            "tree_entries": entries,
+            "lure_candidate": lure,
+        }
+
+    truncated = inspection.inspect_host(host, fetch=lambda _url: {"truncated": True, "tree": []})
+    assert truncated == too_large("truncated", None)
     huge = [
         {"path": f"notes/n{index}.txt", "type": "blob"}
         for index in range(inspection.MAX_TREE_ENTRIES + 1)
     ]
-    with pytest.raises(inspection.InspectionError, match="incomplete"):
-        inspection.inspect_host(
-            host,
-            fetch=lambda _url: {"truncated": False, "tree": huge},
-        )
+    assert inspection.inspect_host(host, fetch=lambda _url: {"truncated": False, "tree": huge}) == (
+        too_large("entries", inspection.MAX_TREE_ENTRIES + 1)
+    )
+    at_bound = huge[: inspection.MAX_TREE_ENTRIES]
+    assert (
+        inspection.inspect_host(host, fetch=lambda _url: {"truncated": False, "tree": at_bound})[
+            "inspection"
+        ]
+        == "source_absent"
+    )
+
+    def oversized(url: str) -> dict[str, Any]:
+        raise inspection.ResponseTooLarge("GitHub metadata exceeded byte limit")
+
+    assert inspection.inspect_host(host, fetch=oversized) == too_large("response_bytes", None)
+    plain = _host("owner/project", language="Python", pages=False)
+    assert inspection.inspect_host(plain, fetch=oversized) == too_large(
+        "response_bytes", None, lure=False
+    )
+    broken_trees: tuple[dict[str, Any], ...] = (
+        {"truncated": False, "tree": {}},
+        {"truncated": 1, "tree": []},
+        {"tree": []},
+    )
+    for broken_tree in broken_trees:
+
+        def malformed_tree(_url: str, tree: dict[str, Any] = broken_tree) -> dict[str, Any]:
+            return tree
+
+        with pytest.raises(inspection.InspectionError, match="incomplete"):
+            inspection.inspect_host(host, fetch=malformed_tree)
 
     calls = {"count": 0}
 
@@ -332,6 +374,30 @@ def test_source_presence_and_lure_shape_fail_closed() -> None:
     quiet = _host("owner/project", language="Python", pages=False)
     assert inspection.needs_lure_inspection(quiet) is False
     assert inspection.needs_lure_inspection(_host("owner/project", language=None)) is True
+
+
+def test_an_inflated_lure_text_fails_the_inspection_and_never_reads_as_too_large() -> None:
+    """Only the tree read gives too_large; an oversized README or workflow stays an error."""
+    host = _host("owner/project")
+    pages = _lure_pages()
+    readme = inspection._api_url("/repos/owner/project/contents/README.md")
+    workflow = inspection._api_url(f"/repos/owner/project/contents/{WORKFLOW}")
+    assert inspection.inspect_host(host, fetch=lambda url: pages[url])["inspection"] == (
+        "rejected_lure"
+    )
+    for refused in (readme, workflow):
+
+        def fetch(url: str, refused: str = refused) -> dict[str, Any]:
+            if url == refused:
+                raise inspection.ResponseTooLarge("GitHub metadata exceeded byte limit")
+            return cast(dict[str, Any], pages[url])
+
+        with pytest.raises(inspection.ResponseTooLarge):
+            inspection.inspect_host(host, fetch=fetch)
+    inflated = dict(pages)
+    inflated[readme] = _encoded("x" * (inspection.MAX_TEXT_BYTES + 1))
+    with pytest.raises(inspection.InspectionError, match="text exceeded byte limit"):
+        inspection.inspect_host(host, fetch=lambda url: cast(dict[str, Any], inflated[url]))
 
 
 def test_exact_lure_is_rejected_and_a_partial_one_is_not() -> None:

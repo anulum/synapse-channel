@@ -55,9 +55,15 @@ workflow text; it never follows Pages or download links. A host with source
 code, release asset digest, older owner history and detected licence ranks
 above a recent push. A README/Pages download lure paired with a tiny source-free
 tree and a five-minute write-and-commit workflow is rejected. Uninspected hosts
-have no suggested integration lane. An unreachable MCP repository is held for
-broken provenance. Inspection limits and unavailable metadata are visible in
-the report. These partial
+have no suggested integration lane. A host whose tree is too large to read
+whole (an answer over the 1 MB response bound, a tree GitHub truncated, or more
+than 5,000 entries) is listed as `too_large`, with the cause, the entry count
+and whether it was a lure candidate. It has no lane, never lifts an earlier
+rejection, and is reviewed by hand, lure candidates first. More than 10
+`too_large` hosts in one run fail the strict check. A README or workflow too
+large to read on a lure-shaped tree is a failed inspection, not `too_large`.
+An unreachable MCP repository is held for broken provenance. Inspection limits
+and unavailable metadata are visible in the report. These partial
 sources never prove that an absent candidate was removed. Only a complete
 Models.dev snapshot, a complete small GitHub result, or an explicit registry
 `deleted` status can propose withdrawal. A failed feed is `unavailable` or

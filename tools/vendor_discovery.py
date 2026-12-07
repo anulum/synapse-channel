@@ -48,6 +48,14 @@ MAX_BYTES = {MODEL_URL: 8_000_000, MCP_URL: 2_000_000, HOST_URL: 2_000_000}
 MAX_MCP_PAGES = 3
 MAX_CANDIDATES = 1000
 MAX_HOST_INSPECTIONS = 40
+MAX_TOO_LARGE_HOSTS = MAX_HOST_INSPECTIONS // 4
+"""More inspected hosts than this with a tree too large to read fail the strict check.
+
+A tree too large to read is a recorded outcome, but a format change, a lowered limit
+or a bug that sent ordinary hosts there would otherwise pass while classifying nothing.
+"""
+INSPECTION_ERRORS = ("github_host_inspection", "github_host_too_large", "mcp_repository_check")
+"""The inspection errors the report lists and the strict check refuses on."""
 MAX_MCP_REPOSITORY_CHECKS = 25
 _KEY = re.compile(r"^[a-z0-9][a-z0-9._:/-]{0,180}$")
 #: Feed row bucket for registry entries whose name forms no bounded identifier.
@@ -437,6 +445,40 @@ def _read_mcp_pages(
     return all_mcp, cursor, quarantined_names
 
 
+def _inspect_hosts(
+    inspected: list[dict[str, Any]],
+    merged: Mapping[str, Mapping[str, Any]],
+    github_reader: Callable[[str], Mapping[str, Any]],
+) -> tuple[bool, int]:
+    """Inspect the bounded host subset in place.
+
+    Returns whether any read failed (``unavailable``) and how many trees were too
+    large to read whole.
+    """
+    inspection_failed = False
+    for item in inspected:
+        repository = merged[item["product_id"].casefold()]
+        evidence = item["evidence"]
+        try:
+            evidence.update(
+                retry_inspection(partial(inspect_host, repository, fetch=github_reader))
+            )
+            if evidence["inspection"] == "code_present":
+                evidence.update(
+                    retry_inspection(partial(host_provenance, repository, fetch=github_reader))
+                )
+        except RepositoryRedirected:
+            evidence["inspection"] = "redirected"
+            evidence["repository_reachability"] = "unreachable"
+        except InspectionError:
+            evidence["inspection"] = "unavailable"
+            inspection_failed = True
+        evidence["review_score"] = _host_score(evidence)
+        item["evidence_sha256"] = _digest(evidence)
+    too_large = sum(item["evidence"]["inspection"] == "too_large" for item in inspected)
+    return inspection_failed, too_large
+
+
 def collect(
     *,
     fetch: Callable[[str], dict[str, Any]] = fetch_json,
@@ -509,28 +551,12 @@ def collect(
             rows["github_hosts"],
             key=lambda item: not needs_lure_inspection(merged[item["product_id"].casefold()]),
         )
-        inspected = ordered[:MAX_HOST_INSPECTIONS]
-        inspection_failed = False
-        for item in inspected:
-            repository = merged[item["product_id"].casefold()]
-            evidence = item["evidence"]
-            try:
-                evidence.update(
-                    retry_inspection(partial(inspect_host, repository, fetch=github_reader))
-                )
-                if evidence["inspection"] == "code_present":
-                    evidence.update(
-                        retry_inspection(partial(host_provenance, repository, fetch=github_reader))
-                    )
-            except RepositoryRedirected:
-                evidence["inspection"] = "redirected"
-                evidence["repository_reachability"] = "unreachable"
-            except InspectionError:
-                evidence["inspection"] = "unavailable"
-                inspection_failed = True
-            evidence["review_score"] = _host_score(evidence)
-            item["evidence_sha256"] = _digest(evidence)
+        inspection_failed, too_large = _inspect_hosts(
+            ordered[:MAX_HOST_INSPECTIONS], merged, github_reader
+        )
         errors.update({"github_host_inspection": "InspectionError"} if inspection_failed else {})
+        if too_large > MAX_TOO_LARGE_HOSTS:
+            errors["github_host_too_large"] = "TooManyTreesTooLarge"
         complete["github_host_inspection"] = (
             not inspection_failed and len(ordered) <= MAX_HOST_INSPECTIONS
         )
@@ -572,6 +598,10 @@ def collect(
     return rows, errors, complete
 
 
+HOST_UNINSPECTED = frozenset({"not_checked", "unavailable", "too_large"})
+"""Host inspection outcomes that did not read the whole tree: no lane, never lifts a rejection."""
+
+
 def _inspection_summary(
     feeds: Mapping[str, list[dict[str, Any]]],
     errors: Mapping[str, str],
@@ -582,12 +612,13 @@ def _inspection_summary(
     mcp_rows = feeds.get("mcp_registry", [])
     return {
         "host_checked": sum(
-            item["evidence"].get("inspection") not in {"not_checked", "unavailable"}
-            for item in host_rows
+            item["evidence"].get("inspection") not in HOST_UNINSPECTED for item in host_rows
         ),
         "host_unchecked": sum(
-            item["evidence"].get("inspection") in {"not_checked", "unavailable"}
-            for item in host_rows
+            item["evidence"].get("inspection") in HOST_UNINSPECTED for item in host_rows
+        ),
+        "host_too_large": sum(
+            item["evidence"].get("inspection") == "too_large" for item in host_rows
         ),
         "host_rejected": sum(
             item["evidence"].get("inspection") == "rejected_lure" for item in host_rows
@@ -600,11 +631,7 @@ def _inspection_summary(
             name: complete.get(name, False)
             for name in ("github_host_inspection", "mcp_repository_check")
         },
-        "errors": {
-            name: errors[name]
-            for name in ("github_host_inspection", "mcp_repository_check")
-            if name in errors
-        },
+        "errors": {name: errors[name] for name in INSPECTION_ERRORS if name in errors},
     }
 
 
@@ -687,10 +714,7 @@ def reconcile(
         ) or (
             prior is not None
             and prior.get("status") == "rejected"
-            and all(
-                item["evidence"].get("inspection") in {"not_checked", "unavailable"}
-                for item in sightings
-            )
+            and all(item["evidence"].get("inspection") in HOST_UNINSPECTED for item in sightings)
         )
         broken_provenance = any(
             item["evidence"].get("repository_reachability") == "unreachable" for item in sightings
@@ -704,8 +728,7 @@ def reconcile(
         )
         host_unverified = any(
             item["kind"] == "host"
-            and item["evidence"].get("inspection")
-            in {"not_checked", "unavailable", "source_absent"}
+            and item["evidence"].get("inspection") in HOST_UNINSPECTED | {"source_absent"}
             for item in sightings
         )
         mcp_unverified = any(
@@ -869,9 +892,7 @@ def main() -> int:
     bad_source = any(
         row["status"] in {"stale", "unavailable"} for row in report["sources"].values()
     )
-    bad_inspection = any(
-        name in errors for name in ("github_host_inspection", "mcp_repository_check")
-    )
+    bad_inspection = any(name in errors for name in INSPECTION_ERRORS)
     conflict = any(row["status"] == "publisher_conflict" for row in report["review_queue"])
     return (
         1

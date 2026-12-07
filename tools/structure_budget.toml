@@ -203,8 +203,8 @@ names = ["argparse._SubParsersAction"]
 "tools/import_merge_risk.py::find_merge_risks" = 76
 "tools/opencode_compatibility_contract.py::load_compatibility" = 138
 "tools/opencode_compatibility_workflow_contract.py::assert_compatibility_workflow_contract" = 68
-"tools/vendor_discovery.py::collect" = 124
-"tools/vendor_discovery.py::reconcile" = 208
+"tools/vendor_discovery.py::collect" = 108
+"tools/vendor_discovery.py::reconcile" = 204
 
 [ceilings.function_branches]
 "src/synapse_channel/a2a_interop_trace.py::run_local_interop_trace" = 50
@@ -355,10 +355,10 @@ names = ["argparse._SubParsersAction"]
 "tools/opencode_compatibility_contract.py::load_compatibility" = 40
 "tools/opencode_compatibility_smoke.py::_validate_initialize" = 20
 "tools/repack_sdist.py::_checked_members" = 19
-"tools/vendor_discovery.py::collect" = 29
+"tools/vendor_discovery.py::collect" = 26
 "tools/vendor_discovery.py::load_inputs" = 40
 "tools/vendor_discovery.py::reconcile" = 66
-"tools/vendor_host_inspection.py::inspect_host" = 25
+"tools/vendor_host_inspection.py::inspect_host" = 20
 "tools/vendor_watch.py::load_matrix" = 22
 
 [ceilings.module_internal_imports]

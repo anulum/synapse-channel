@@ -91,6 +91,16 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- The weekly vendor discovery check no longer refuses whenever a large
+  repository is among the 40 host trees it inspects (`tools/vendor_discovery.py`,
+  `tools/vendor_host_inspection.py`, `docs/vendor-discovery.md`). A tree too
+  large to read whole (over the 1 MB answer bound, truncated by GitHub, or over
+  5,000 entries) is listed as `too_large` with its cause, its entry count and
+  whether it was a lure candidate, kept without a lane for review by hand, and
+  never lifts an earlier rejection. It is not retried. A malformed tree, a
+  failed read, and an oversized README or workflow on a lure-shaped tree still
+  fail the inspection, and more than 10 `too_large` hosts in one run fail the
+  strict check. The run of 2026-12-07 had refused on three such trees.
 - The weekly vendor discovery scan (`tools/vendor_discovery.py`,
   `tools/vendor_host_inspection.py`) records a public feed or GitHub
   metadata answer nested deeper than the decoder recurses as unavailable,

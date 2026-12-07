@@ -65,16 +65,20 @@ class RepositoryRedirected(InspectionError):
     """The exact declared GitHub metadata URL now resolves elsewhere."""
 
 
+class ResponseTooLarge(InspectionError):
+    """GitHub answered with more than the bounded response size; a retry cannot help."""
+
+
 _InspectionResult = TypeVar("_InspectionResult")
 
 
 def retry_inspection(operation: Callable[[], _InspectionResult]) -> _InspectionResult:
-    """Retry transient public metadata errors without retrying broken provenance."""
+    """Retry transient public metadata errors, not broken provenance or an oversized answer."""
     error = InspectionError("GitHub metadata request failed")
     for attempt in range(3):
         try:
             return operation()
-        except (RepositoryMissing, RepositoryRedirected):
+        except (RepositoryMissing, RepositoryRedirected, ResponseTooLarge):
             raise
         except InspectionError as caught:
             error = caught
@@ -136,7 +140,7 @@ def fetch_github_json(url: str) -> dict[str, Any]:
     except OSError as exc:
         raise InspectionError("GitHub metadata request failed") from exc
     if len(body) > MAX_RESPONSE_BYTES:
-        raise InspectionError("GitHub metadata exceeded byte limit")
+        raise ResponseTooLarge("GitHub metadata exceeded byte limit")
     try:
         value = json.loads(body)
     except (UnicodeError, ValueError, RecursionError) as exc:
@@ -218,23 +222,75 @@ def _source_paths(paths: list[str]) -> list[str]:
     ]
 
 
-def inspect_host(
-    repository: Mapping[str, Any], *, fetch: Callable[[str], Mapping[str, Any]] = fetch_github_json
-) -> dict[str, Any]:
-    """Classify source presence and the reviewed workflow-plus-Pages lure pattern."""
-    name = _repository_name(repository.get("full_name"))
+class _TreeTooLarge(Exception):
+    """The tree cannot be read whole; always turned into ``too_large`` by ``inspect_host``.
+
+    Deliberately not an ``InspectionError``, so no retry or failure handler takes it.
+    """
+
+    def __init__(self, cause: str, entries: int | None) -> None:
+        super().__init__(cause)
+        self.cause = cause
+        self.entries = entries
+
+
+def _tree_entries(
+    repository: Mapping[str, Any], name: str, fetch: Callable[[str], Mapping[str, Any]]
+) -> list[Any]:
+    """Read the whole recursive tree of the default branch.
+
+    Raises ``_TreeTooLarge`` for an answer over the response bound, a tree GitHub
+    truncated, or more than ``MAX_TREE_ENTRIES`` entries, and ``InspectionError``
+    for an invalid branch, any other failed read, or a malformed tree.
+    """
     branch = repository.get("default_branch")
     if not isinstance(branch, str) or not branch or len(branch) > 100:
         raise InspectionError("GitHub default branch is invalid")
     encoded_branch = quote(branch, safe="")
-    tree = fetch(_api_url(f"/repos/{name}/git/trees/{encoded_branch}") + "?recursive=1")
+    try:
+        tree = fetch(_api_url(f"/repos/{name}/git/trees/{encoded_branch}") + "?recursive=1")
+    except ResponseTooLarge as oversized:
+        raise _TreeTooLarge("response_bytes", None) from oversized
     entries = tree.get("tree")
-    if (
-        tree.get("truncated") is not False
-        or not isinstance(entries, list)
-        or len(entries) > MAX_TREE_ENTRIES
-    ):
+    truncated = tree.get("truncated")
+    if not isinstance(truncated, bool) or not isinstance(entries, list):
         raise InspectionError("GitHub tree is incomplete")
+    if truncated:
+        raise _TreeTooLarge("truncated", None)
+    if len(entries) > MAX_TREE_ENTRIES:
+        raise _TreeTooLarge("entries", len(entries))
+    return entries
+
+
+def _too_large(repository: Mapping[str, Any], cause: str, entries: int | None) -> dict[str, Any]:
+    """Record a tree too large to read whole, why, and whether a lure check selected it."""
+    return {
+        "code_file_count": None,
+        "inspection": "too_large",
+        "too_large_cause": cause,
+        "tree_entries": entries,
+        "lure_candidate": needs_lure_inspection(repository),
+    }
+
+
+def inspect_host(
+    repository: Mapping[str, Any], *, fetch: Callable[[str], Mapping[str, Any]] = fetch_github_json
+) -> dict[str, Any]:
+    """Classify source presence and the reviewed workflow-plus-Pages lure pattern.
+
+    Only the tree read can find a tree too large to read whole: an answer over the
+    response bound, a tree GitHub truncated, or more than ``MAX_TREE_ENTRIES``
+    entries. That is ``too_large``, with its cause and whether the host is a lure
+    candidate: it can be neither confirmed nor refuted as code-bearing, and the
+    lure pattern is a tiny tree, so the host is left for manual review. Every other
+    failed or malformed read, including an oversized README or workflow on a
+    lure-shaped tree, still raises ``InspectionError``.
+    """
+    name = _repository_name(repository.get("full_name"))
+    try:
+        entries = _tree_entries(repository, name, fetch)
+    except _TreeTooLarge as large:
+        return _too_large(repository, large.cause, large.entries)
     paths = [
         entry["path"]
         for entry in entries

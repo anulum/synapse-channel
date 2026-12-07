@@ -164,6 +164,78 @@ def test_reviewed_hosts_rejected_by_public_cli(tmp_path: Path) -> None:
     )
 
 
+def _discover(tmp_path: Path, name: str, fixture: dict[str, Any], catalog: Path) -> Path:
+    """Run the real CLI under --strict on one fixture and catalog; return the proposed catalog."""
+    config_path = tmp_path / "review.json"
+    config = json.loads(discovery.DEFAULT_CONFIG.read_text(encoding="utf-8"))
+    config["review_owner"] = "fixture/reviewer"
+    config["reviewed_at"] = datetime.now(UTC).date().isoformat()
+    config_path.write_text(json.dumps(config), encoding="utf-8")
+    source = tmp_path / f"{name}-source.json"
+    source.write_text(json.dumps(fixture), encoding="utf-8")
+    proposal = tmp_path / f"{name}-proposal.json"
+    result = subprocess.run(
+        [
+            sys.executable,
+            "tools/vendor_discovery.py",
+            "--config",
+            str(config_path),
+            "--fixture",
+            str(source),
+            "--catalog",
+            str(catalog),
+            "--report",
+            str(tmp_path / f"{name}-report.json"),
+            "--next-catalog",
+            str(proposal),
+            "--strict",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    return proposal
+
+
+def test_a_rejected_lure_padded_past_the_inspection_bounds_stays_rejected(tmp_path: Path) -> None:
+    """A tree grown too large to read never lifts an earlier rejection or earns a lane."""
+    api: dict[str, Any] = {}
+    for name in LURE_HOSTS:
+        api.update(_api(name))
+    fixture: dict[str, Any] = {
+        "models_dev": {},
+        "github_hosts": {
+            "items": [_host(name) for name in LURE_HOSTS],
+            "total_count": len(LURE_HOSTS),
+            "incomplete_results": False,
+        },
+        "mcp_registry": [{"servers": [], "metadata": {"count": 0}}],
+        "github_api": api,
+    }
+    empty = tmp_path / "catalog.json"
+    empty.write_text('{"schema":1,"checked_at":null,"sources":{},"candidates":{}}')
+    rejected = _discover(tmp_path, "first", fixture, empty)
+    padded_hosts = LURE_HOSTS[: discovery.MAX_TOO_LARGE_HOSTS]
+    assert len(padded_hosts) < len(LURE_HOSTS)
+    for name in padded_hosts:
+        api[f"https://api.github.com/repos/{name}/git/trees/main?recursive=1"] = {
+            "truncated": True,
+            "tree": [],
+        }
+    padded = _discover(tmp_path, "padded", fixture, rejected)
+    report = json.loads((tmp_path / "padded-report.json").read_text())
+    assert report["inspection"]["host_too_large"] == len(padded_hosts)
+    assert report["inspection"]["host_rejected"] == len(LURE_HOSTS) - len(padded_hosts)
+    assert all(
+        row["status"] == "rejected" and row["suggested_lane"] is None
+        for row in report["review_queue"]
+    )
+    candidates = json.loads(padded.read_text())["candidates"]
+    assert {key for key in candidates} == {f"host:{name}" for name in LURE_HOSTS}
+    assert all(row["status"] == "rejected" for row in candidates.values())
+
+
 def test_positive_source_and_broken_repository_are_distinct() -> None:
     """A source tree outranks fresh lures; an MCP 404 remains ineligible."""
     host = _host("established/agent")

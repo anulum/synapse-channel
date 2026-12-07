@@ -203,6 +203,126 @@ def test_json_nested_past_the_decoder_is_recorded_and_never_ends_the_scan(
     assert rows["github_hosts"][0]["evidence"]["inspection"] == "unavailable"
 
 
+def _strict_run(tmp_path: Path, fixture: dict[str, Any], name: str) -> tuple[int, dict[str, Any]]:
+    """Run the real CLI under --strict on one fixture and return its exit status and report."""
+    config_path = tmp_path / f"{name}-review.json"
+    config = json.loads(discovery.DEFAULT_CONFIG.read_text(encoding="utf-8"))
+    config["reviewed_at"] = datetime.now(UTC).date().isoformat()
+    config_path.write_text(json.dumps(config), encoding="utf-8")
+    fixture_path = tmp_path / f"{name}-fixture.json"
+    fixture_path.write_text(json.dumps(fixture), encoding="utf-8")
+    catalog_path = tmp_path / f"{name}-catalog.json"
+    catalog_path.write_text(
+        '{"schema":1,"checked_at":null,"sources":{},"candidates":{}}', encoding="utf-8"
+    )
+    report = tmp_path / f"{name}-report.json"
+    result = subprocess.run(
+        [
+            sys.executable,
+            "tools/vendor_discovery.py",
+            "--config",
+            str(config_path),
+            "--catalog",
+            str(catalog_path),
+            "--fixture",
+            str(fixture_path),
+            "--report",
+            str(report),
+            "--next-catalog",
+            str(tmp_path / f"{name}-next.json"),
+            "--strict",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return result.returncode, json.loads(report.read_text(encoding="utf-8"))
+
+
+def test_a_host_tree_too_large_to_read_is_listed_unverified_and_strict_still_passes(
+    tmp_path: Path,
+) -> None:
+    """A truncated or oversized tree is a recorded outcome; a failed read still refuses."""
+    tree = "https://api.github.com/repos/acme/agent/git/trees/main?recursive=1"
+    truncated = _fixture()
+    truncated["github_api"][tree] = {"truncated": True, "tree": []}
+    status, report = _strict_run(tmp_path, truncated, "truncated")
+    assert status == 0
+    inspection = report["inspection"]
+    assert inspection["errors"] == {}
+    assert inspection["complete"]["github_host_inspection"] is True
+    assert (inspection["host_too_large"], inspection["host_checked"]) == (1, 0)
+    assert inspection["host_unchecked"] == 1
+    (host,) = [row for row in report["review_queue"] if row["kind"] == "host"]
+    claims = host["evidence"][0]["claims"]
+    assert claims["inspection"] == "too_large"
+    assert (claims["too_large_cause"], claims["tree_entries"]) == ("truncated", None)
+    assert claims["lure_candidate"] is False
+    assert host["suggested_lane"] is None
+
+    failed = _fixture()
+    failed["github_api"][tree] = "not-an-object"
+    status, report = _strict_run(tmp_path, failed, "failed")
+    assert status == 1
+    assert report["inspection"]["errors"] == {"github_host_inspection": "InspectionError"}
+    assert report["inspection"]["host_too_large"] == 0
+
+    now = datetime(2026, 9, 19, tzinfo=UTC)
+    for malformed in ({"truncated": 1, "tree": []}, {"truncated": False, "tree": {}}):
+        broken = _fixture()
+        broken["github_api"][tree] = malformed
+        rows, errors, _complete = discovery.collect(fixture=broken, now=now)
+        assert rows["github_hosts"][0]["evidence"]["inspection"] == "unavailable"
+        assert errors == {"github_host_inspection": "InspectionError"}
+
+
+@pytest.mark.parametrize(
+    ("too_large", "status"),
+    [(discovery.MAX_TOO_LARGE_HOSTS, 0), (discovery.MAX_TOO_LARGE_HOSTS + 1, 1)],
+    ids=["at-the-ceiling", "one-over"],
+)
+def test_the_strict_check_refuses_when_too_many_trees_are_too_large(
+    tmp_path: Path, too_large: int, status: int
+) -> None:
+    """More too-large trees than the ceiling could mean nothing was classified at all."""
+    names = tuple(f"acme/agent{index}" for index in range(too_large))
+    fixture = _fixture(host_names=names)
+    for name in names:
+        fixture["github_api"][f"https://api.github.com/repos/{name}/git/trees/main?recursive=1"] = {
+            "truncated": True,
+            "tree": [],
+        }
+    result, report = _strict_run(tmp_path, fixture, f"ceiling-{too_large}")
+    assert result == status
+    assert report["inspection"]["host_too_large"] == too_large
+    expected = {} if status == 0 else {"github_host_too_large": "TooManyTreesTooLarge"}
+    assert report["inspection"]["errors"] == expected
+
+
+def test_an_oversized_tree_answer_is_too_large_on_the_live_path() -> None:
+    """The live reader's byte-limit refusal for a tree becomes the same recorded outcome."""
+    now = datetime(2026, 9, 19, tzinfo=UTC)
+    fixture = _fixture()
+    tree = "https://api.github.com/repos/acme/agent/git/trees/main?recursive=1"
+
+    def fetch(url: str) -> dict[str, Any]:
+        if url == discovery.MODEL_URL:
+            return cast(dict[str, Any], fixture["models_dev"])
+        if url.startswith(discovery.HOST_URL):
+            return cast(dict[str, Any], fixture["github_hosts"])
+        return cast(dict[str, Any], fixture["mcp_registry"][0])
+
+    def github_fetch(url: str) -> dict[str, Any]:
+        if url == tree:
+            raise host_inspection.ResponseTooLarge("GitHub metadata exceeded byte limit")
+        return cast(dict[str, Any], fixture["github_api"][url])
+
+    rows, errors, complete = discovery.collect(fetch=fetch, github_fetch=github_fetch, now=now)
+    assert errors == {}
+    assert complete["github_host_inspection"] is True
+    assert rows["github_hosts"][0]["evidence"]["inspection"] == "too_large"
+
+
 def test_alias_duplicate_rename_publisher_conflict_and_reappearance() -> None:
     """An alias never hides a changed publisher and a withdrawn item can return."""
     config, catalog = discovery.load_inputs(discovery.DEFAULT_CONFIG, discovery.DEFAULT_CATALOG)
