@@ -20,6 +20,13 @@ execution evidence when carrying a release claim forward.
 
 ### Changed
 
+- `tools/check_commit_trailers.py` now recognises and validates contiguous
+  `Work-Item: <NS>-<N>[/<shard>]` trailers (`[A-Z]{2,8}` syntax, case-insensitive
+  key detection, no hard-coded namespace list) in locked order
+  `Work-Item:`* → `Hooks-Verified:`? → `Seat:` → canonical authorship, and
+  enforces that the authorship line terminates the message. The history audit
+  applies the new order only to commits whose own copy of the tool carries it,
+  so history published before the rule keeps its old closing lines.
 - Eight more commands start their child processes through the one audited
   launcher: build identity, attention notices, the Claude Code plugin
   validator, cross-repository notifications, the doctor's Git and MCP host

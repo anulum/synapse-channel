@@ -558,3 +558,118 @@ def test_history_audit_applies_each_commit_its_own_rule_version(
     output = capsys.readouterr().out
     assert current[:12] in output
     assert "coordination record name in the message: HANDOVER_20261118T181923Z" in output
+
+
+def test_history_audit_applies_the_trailer_order_only_where_the_commit_carries_it(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """History closed before the locked order stays valid; a commit carrying it is checked."""
+    late_line = f"ci: enforce commit policy\n\nSeat: 23696\n{AUTHORSHIP}\n\nlate line\n"
+    repo = _repo(tmp_path)
+    baseline = _commit(repo, "historical baseline", "base")
+    older = _commit(repo, late_line, "older")
+    _commit_tool(repo, f"# carries {GATE.TRAILER_ORDER_POLICY_MARKER}\n")
+    current = _commit(repo, late_line, "current")
+
+    assert GATE._audit_range(f"{baseline}..{older}", repo=repo) == 0
+    capsys.readouterr()
+    assert GATE._audit_range(f"{older}..{current}", repo=repo) == 1
+    output = capsys.readouterr().out
+    assert current[:12] in output
+    assert "trailers must end the message as one contiguous paragraph" in output
+
+
+def test_hook_applies_the_trailer_order_to_every_new_message(tmp_path: Path) -> None:
+    """The commit-msg hook needs no marker: every new message gets the locked order."""
+    message = f"ci: enforce commit policy\n\nSeat: 23696\n{AUTHORSHIP}\n\nlate line\n"
+    assert GATE._message_violations(message) == []
+    assert GATE.main([str(_message_file(tmp_path, message))]) == 1
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        f"feat: single work item\n\nWork-Item: AGENTIC-42\nSeat: 23696\n{AUTHORSHIP}\n",
+        f"feat: new code no ceiling\n\nWork-Item: ORDNT-1\nSeat: 23696\n{AUTHORSHIP}\n",
+        f"feat: trailing space\n\nWork-Item: AGENTIC-42  \nSeat: 23696\n{AUTHORSHIP}\n",
+        (
+            "feat: multi work items with shard and stamp\n\n"
+            "Work-Item: AGENTIC-42\n"
+            "Work-Item: FOUNDRY-7/pack-01\n"
+            "Hooks-Verified: pre-commit sha256:0123456789abcdef\n"
+            "Seat: 23696\n"
+            f"{AUTHORSHIP}\n"
+        ),
+    ],
+)
+def test_hook_accepts_locked_work_item_trailer_order(tmp_path: Path, message: str) -> None:
+    assert GATE.main([str(_message_file(tmp_path, message))]) == 0
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        f"feat: seat before work item\n\nSeat: 23696\nWork-Item: AGENTIC-42\n{AUTHORSHIP}\n",
+        (
+            "feat: stamp before work item\n\n"
+            "Hooks-Verified: pre-commit sha256:0123456789abcdef\n"
+            f"Work-Item: AGENTIC-42\nSeat: 23696\n{AUTHORSHIP}\n"
+        ),
+        (
+            "feat: stamp after seat\n\nWork-Item: AGENTIC-42\nSeat: 23696\n"
+            f"Hooks-Verified: pre-commit sha256:0123456789abcdef\n{AUTHORSHIP}\n"
+        ),
+        (
+            "feat: split by prose\n\nWork-Item: AGENTIC-1\nprose\n"
+            f"Work-Item: AGENTIC-2\nSeat: 23696\n{AUTHORSHIP}\n"
+        ),
+        f"feat: split by blank line\n\nWork-Item: AGENTIC-1\n\nSeat: 23696\n{AUTHORSHIP}\n",
+        f"feat: indented work item\n\n  Work-Item: AGENTIC-1\nSeat: 23696\n{AUTHORSHIP}\n",
+        f"feat: double space work item\n\nWork-Item:  AGENTIC-1\nSeat: 23696\n{AUTHORSHIP}\n",
+        f"feat: lowercase work item\n\nwork-item: BOGUS-0\nSeat: 23696\n{AUTHORSHIP}\n",
+        (
+            "feat: lowercase stamp\n\n"
+            f"hooks-verified: pre-commit sha256:0123456789abcdef\nSeat: 23696\n{AUTHORSHIP}\n"
+        ),
+        f"feat: short ns\n\nWork-Item: A-1\nSeat: 23696\n{AUTHORSHIP}\n",
+        f"feat: long ns\n\nWork-Item: ABCDEFGHI-1\nSeat: 23696\n{AUTHORSHIP}\n",
+        f"feat: digit ns\n\nWork-Item: AB1-1\nSeat: 23696\n{AUTHORSHIP}\n",
+        f"feat: zero num\n\nWork-Item: AGENTIC-0\nSeat: 23696\n{AUTHORSHIP}\n",
+        f"feat: internal reviewer code\n\nWork-Item: RIGOR-5\nSeat: 23696\n{AUTHORSHIP}\n",
+        f"feat: trailing prose baseline\n\nSeat: 23696\n{AUTHORSHIP}\nextra\n",
+        f"feat: blank between seat and authorship\n\nSeat: 23696\n\n{AUTHORSHIP}\n",
+    ],
+)
+def test_hook_rejects_invalid_work_item_order_grammar_and_contiguity(
+    tmp_path: Path, message: str
+) -> None:
+    assert GATE.main([str(_message_file(tmp_path, message))]) == 1
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        _message(),
+        f"feat: blank between seat and authorship\n\nSeat: 23696\n\n{AUTHORSHIP}\n",
+        f"feat: one work item\n\nWork-Item: AGENTIC-42\nSeat: 23696\n{AUTHORSHIP}\n",
+    ],
+)
+def test_the_hook_never_stamps_a_message_the_audit_refuses(message: str) -> None:
+    """Whatever the commit-msg hook accepts, its stamped form passes the locked order too."""
+    accepted = not GATE._message_violations(message) and not GATE.locked_trailer_violations(message)
+    stamped = GATE.stamp_message(message, "0123456789abcdef")
+    if accepted:
+        assert GATE.locked_trailer_violations(stamped) == []
+    else:
+        assert GATE.locked_trailer_violations(message) != []
+
+
+def test_stamp_message_inserts_between_work_item_and_seat() -> None:
+    msg = f"feat: stamped\n\nWork-Item: ORDNT-10\nSeat: 23696\n{AUTHORSHIP}\n"
+    stamped = GATE.stamp_message(msg, "0123456789abcdef")
+    assert stamped.splitlines()[-4:] == [
+        "Work-Item: ORDNT-10",
+        "Hooks-Verified: pre-commit sha256:0123456789abcdef",
+        "Seat: 23696",
+        AUTHORSHIP,
+    ]

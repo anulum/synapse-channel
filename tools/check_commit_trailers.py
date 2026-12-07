@@ -24,6 +24,11 @@ from a worktree without installed hooks has no stamp and is refused before
 push and in CI. Whoever types a stamp by hand can defeat this; it stops
 accidental bypass, not a determined forger.
 
+A message may name the work items it serves in ``Work-Item: <NS>-<N>[/<shard>]``
+trailers. The closing trailers form one paragraph that ends the message, in
+the order ``Work-Item:`` lines, the optional stamp, ``Seat:``, then the
+authorship line.
+
 A commit message is a public surface, so its body is checked as well. It may
 not carry an attribution trailer that a vendor tool injects, an agent seat
 identifier, a coordination record name or a hub event citation. A record name
@@ -35,9 +40,9 @@ matched: their set changes with every programme, so keeping them out of public
 messages is left to the commit rules and the review before each commit.
 Product names in prose (for example an integration's name) stay allowed. The
 hook applies the current rule to every new message. The history audit applies
-to each commit the rule version that its own copy of this tool carries, and no
-body rule when the copy carries none, so history published under an earlier
-rule stays valid.
+to each commit the rule versions that its own copy of this tool carries, and no
+body or trailer-order rule when the copy carries none, so history published
+under an earlier rule stays valid.
 """
 
 from __future__ import annotations
@@ -107,8 +112,12 @@ FORBIDDEN_SEAT_VENDORS = (
 )
 CONFIG_PATH = ".pre-commit-config.yaml"
 STAMP_MARKER = "check_commit_trailers.py --stamp"
-STAMP_PREFIX_RE = re.compile(r"^\s*Hooks-Verified:")
+STAMP_PREFIX_RE = re.compile(r"^\s*hooks-verified\s*:", re.IGNORECASE)
 STAMP_RE = re.compile(r"^Hooks-Verified: pre-commit sha256:([0-9a-f]{16})$")
+WORK_ITEM_PREFIX_RE = re.compile(r"^\s*work-item\s*:", re.IGNORECASE)
+WORK_ITEM_TRAILER_RE = re.compile(
+    r"^Work-Item: (?P<ns>[A-Z]{2,8})-(?P<num>[1-9][0-9]*)(?:/[A-Za-z0-9._-]+)?$"
+)
 FORBIDDEN_SUBJECT_WORDS = (
     "elite",
     "superior",
@@ -128,6 +137,10 @@ TOOL_PATH = "tools/check_commit_trailers.py"
 # own copy of this tool contains: the current marker first, then the first one.
 BODY_POLICY_MARKER = "commit-body-policy-v2"
 FIRST_BODY_POLICY_MARKER = "commit-body-policy-v1"
+# The audit applies the ``Work-Item:`` grammar and the locked closing trailer
+# order to a commit only when that commit's own copy of this tool carries this
+# marker, so history published before the rule keeps its old closing lines.
+TRAILER_ORDER_POLICY_MARKER = "commit-trailer-order-v1"
 INJECTED_TRAILER_RE = re.compile(
     r"^\s*(Co-Authored-By|Claude-Session|Signed-Off-By-Agent|Agent-Model|Generated with \[?Claude"
     r"|\N{ROBOT FACE} Generated with)",
@@ -176,11 +189,45 @@ def _subject(message: str) -> str:
 
 def _stamp_shape_violations(lines: list[str]) -> list[str]:
     """Return why a message's hooks stamp, if any, is malformed or repeated."""
-    stamps = [line.strip() for line in lines if STAMP_PREFIX_RE.match(line)]
+    stamps = [line.rstrip() for line in lines if STAMP_PREFIX_RE.match(line)]
     if len(stamps) > 1:
         return ["expected at most one `Hooks-Verified:` stamp"]
     if stamps and STAMP_RE.fullmatch(stamps[0]) is None:
         return ["malformed `Hooks-Verified:` stamp"]
+    return []
+
+
+def _work_item_violations(lines: list[str]) -> list[str]:
+    """Return why any ``Work-Item:`` trailer violates UWG v0.4 syntax."""
+    violations: list[str] = []
+    for line in lines:
+        if not WORK_ITEM_PREFIX_RE.match(line):
+            continue
+        if WORK_ITEM_TRAILER_RE.fullmatch(line.rstrip()) is None:
+            violations.append(f"malformed `Work-Item:` trailer: '{line.strip()}'")
+    return violations
+
+
+def _trailer_order_violations(
+    lines: list[str],
+    authorship_indices: list[int],
+    seat_indices: list[int],
+) -> list[str]:
+    """Return why trailers violate the locked contiguous closing order."""
+    stamp_indices = [index for index, line in enumerate(lines) if STAMP_PREFIX_RE.match(line)]
+    work_indices = [index for index, line in enumerate(lines) if WORK_ITEM_PREFIX_RE.match(line)]
+    if len(authorship_indices) != 1 or len(seat_indices) != 1 or len(stamp_indices) > 1:
+        return []
+    non_empty = [index for index, line in enumerate(lines) if line.strip()]
+    expected_tail = [*work_indices, *stamp_indices, seat_indices[0], authorship_indices[0]]
+    contiguous = expected_tail == list(
+        range(expected_tail[0], expected_tail[0] + len(expected_tail))
+    )
+    if non_empty[-len(expected_tail) :] != expected_tail or not contiguous:
+        return [
+            "trailers must end the message as one contiguous paragraph in order: "
+            "`Work-Item:`* -> `Hooks-Verified:`? -> `Seat:` -> authorship"
+        ]
     return []
 
 
@@ -224,6 +271,18 @@ def _message_violations(message: str) -> list[str]:
     if forbidden:
         violations.append(f"forbidden subject word(s): {', '.join(forbidden)}")
     return violations
+
+
+def locked_trailer_violations(message: str) -> list[str]:
+    """Return why ``Work-Item:`` trailers or the closing trailer order break the locked rule."""
+    lines = message.splitlines()
+    authorship_indices = [
+        index for index, line in enumerate(lines) if line.strip() == REQUIRED_AUTHORSHIP_LINE
+    ]
+    seat_indices = [index for index, line in enumerate(lines) if SEAT_PREFIX_RE.match(line)]
+    return _work_item_violations(lines) + _trailer_order_violations(
+        lines, authorship_indices, seat_indices
+    )
 
 
 _VENDOR_SEAT_RE = re.compile(
@@ -304,7 +363,9 @@ def _check_message_file(path: Path, *, stamp: bool = False) -> int:
     except OSError as exc:
         print(f"cannot read commit message {path}: {exc}", file=sys.stderr)
         return 2
-    violations = _message_violations(message) + body_violations(message)
+    violations = (
+        _message_violations(message) + locked_trailer_violations(message) + body_violations(message)
+    )
     if not violations:
         if not stamp:
             return 0
@@ -373,8 +434,8 @@ def _stamp_violations(git: str, root: Path, commit: str, message: str) -> list[s
     return []
 
 
-def _body_policy_violations(git: str, root: Path, commit: str, message: str) -> list[str]:
-    """Return body violations under the rule version ``commit``'s own tool copy carries."""
+def _versioned_policy_violations(git: str, root: Path, commit: str, message: str) -> list[str]:
+    """Return body and trailer-order violations under the rules of ``commit``'s tool copy."""
     tool = subprocess.run(
         [git, "-C", str(root), "show", f"{commit}:{TOOL_PATH}"],
         check=False,
@@ -382,11 +443,14 @@ def _body_policy_violations(git: str, root: Path, commit: str, message: str) -> 
     )
     if tool.returncode != 0:
         return []
+    violations: list[str] = []
+    if TRAILER_ORDER_POLICY_MARKER.encode() in tool.stdout:
+        violations += locked_trailer_violations(message)
     if BODY_POLICY_MARKER.encode() in tool.stdout:
-        return body_violations(message)
-    if FIRST_BODY_POLICY_MARKER.encode() in tool.stdout:
-        return body_violations(message, FIRST_BODY_TOKEN_RULES)
-    return []
+        violations += body_violations(message)
+    elif FIRST_BODY_POLICY_MARKER.encode() in tool.stdout:
+        violations += body_violations(message, FIRST_BODY_TOKEN_RULES)
+    return violations
 
 
 def _audit_range(range_spec: str, *, repo: Path | None = None) -> int:
@@ -414,7 +478,7 @@ def _audit_range(range_spec: str, *, repo: Path | None = None) -> int:
             return 2
         violations = _message_violations(result.stdout)
         violations += _stamp_violations(git, root, commit, result.stdout)
-        violations += _body_policy_violations(git, root, commit, result.stdout)
+        violations += _versioned_policy_violations(git, root, commit, result.stdout)
         if violations:
             failures.append(f"{commit[:12]}: {'; '.join(violations)}")
 
