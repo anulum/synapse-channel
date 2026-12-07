@@ -76,8 +76,9 @@ execution evidence when carrying a release claim forward.
 - The development dependency drift check skips installed metadata without a
   distribution name on Python 3.15 too, where reading the missing name
   raises `KeyError` instead of returning nothing.
-- Signature, key and trust files refuse a value with characters outside the
-  URL-safe Base64 alphabet before decoding it. Such a value was already
+- Signature, key and trust files, and AEF receipt and tree-head signatures,
+  refuse a value with characters outside the URL-safe Base64 alphabet
+  before decoding it. Such a value was already
   refused, but only after the decoder had accepted `+` and `/`, which
   Python 3.15 deprecates; every interpreter now refuses it the same way.
 - `synapse` survives a standard output that was closed before it started:

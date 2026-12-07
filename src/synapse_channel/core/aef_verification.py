@@ -41,6 +41,8 @@ _MAX_LIST_ITEMS = 1024
 _MAX_STRING_BYTES = 4096
 _PUBLIC_KEY_BYTES = 32
 _SIGNATURE_BYTES = 64
+_URL_SAFE_BASE64 = re.compile(r"[A-Za-z0-9_-]*={0,2}")
+"""The text a canonical base64url signature can hold: the URL-safe alphabet and padding."""
 _LOG_ID = re.compile(r"[0-9a-f]{64}")
 _KEY_ID = re.compile(r"[0-9a-f]{16}")
 _RECEIPT_ID = re.compile(r"aef1:[0-9a-f]{64}")
@@ -463,6 +465,10 @@ def _verify_document_signature(
     unsigned_envelope = dict(envelope)
     unsigned_envelope.pop("value", None)
     unsigned["signature"] = unsigned_envelope
+    # Refuse a character outside the URL-safe alphabet before decoding: up to
+    # Python 3.14 the decoder also accepted + and /, which 3.15 deprecates.
+    if not _URL_SAFE_BASE64.fullmatch(value):
+        return False
     try:
         signature = base64.b64decode(value, altchars=b"-_", validate=True)
         if len(signature) != _SIGNATURE_BYTES:

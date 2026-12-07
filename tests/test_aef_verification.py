@@ -379,10 +379,22 @@ def test_wrong_length_signature_is_rejected() -> None:
     assert result.verdict is AefVerdictCode.INVALID_SIGNATURE
 
 
-def test_standard_base64_signature_is_not_accepted_as_canonical_base64url() -> None:
+def test_standard_base64_signature_is_not_accepted_as_canonical_base64url(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     receipt = _receipt("v01-valid-lease-grant")
     receipt["signature"]["value"] = base64.b64encode(b"\xfb" * 64).decode("ascii")
+    assert {"+", "/"} & set(receipt["signature"]["value"])
+    decode = base64.b64decode
 
+    def url_safe_only(
+        value: str | bytes, altchars: bytes | None = None, validate: bool = False
+    ) -> bytes:
+        text = value if isinstance(value, str) else value.decode("ascii")
+        assert not {"+", "/"} & set(text), "a standard-alphabet signature reached the decoder"
+        return decode(value, altchars=altchars, validate=validate)
+
+    monkeypatch.setattr(base64, "b64decode", url_safe_only)
     result = verify_aef_receipt(receipt, trust_store=_trust_store(), now_ms=1_783_941_000_000)
 
     assert result.verdict is AefVerdictCode.INVALID_SIGNATURE
