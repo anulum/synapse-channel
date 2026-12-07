@@ -150,21 +150,35 @@ jobs:
         if: steps.original.outputs.found == 'false'
         with:
           python-version: "3.13"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        id: python314
+        if: steps.original.outputs.found == 'false'
+        with:
+          python-version: "3.14"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        id: python315
+        if: steps.original.outputs.found == 'false'
+        with:
+          python-version: "3.15"
       - name: Install the planner and discover each Linux interpreter's real collection
         env:
           BUILD_PLAN: ${{ steps.original.outputs.found == 'false' }}
           REFERENCE_PYTHON: ${{ steps.python312.outputs.python-path }}
           PYTHON_311: ${{ steps.python311.outputs.python-path }}
           PYTHON_313: ${{ steps.python313.outputs.python-path }}
+          PYTHON_314: ${{ steps.python314.outputs.python-path }}
+          PYTHON_315: ${{ steps.python315.outputs.python-path }}
         run: |
           set -euo pipefail
           "$REFERENCE_PYTHON" -m pip install --require-hashes -r .github/requirements/requirements-dev.txt
           if [ "$BUILD_PLAN" != true ]; then exit 0; fi
-          for version in 3.11 3.12 3.13; do
+          for version in 3.11 3.12 3.13 3.14 3.15; do
             case "$version" in
               3.11) runtime="$PYTHON_311" ;;
               3.12) runtime="$REFERENCE_PYTHON" ;;
               3.13) runtime="$PYTHON_313" ;;
+              3.14) runtime="$PYTHON_314" ;;
+              3.15) runtime="$PYTHON_315" ;;
             esac
             if [ "$runtime" != "$REFERENCE_PYTHON" ]; then
               "$runtime" -m pip install --require-hashes -r .github/requirements/requirements-dev.txt
@@ -189,7 +203,7 @@ jobs:
           REFERENCE_PYTHON: ${{ steps.python312.outputs.python-path }}
         run: >-
           "$REFERENCE_PYTHON" -m tools.ci_shard_plan matrix --plans planning
-          --lanes linux-3.11 linux-3.12 linux-3.13 --count "$SHARD_COUNT"
+          --lanes linux-3.11 linux-3.12 linux-3.13 linux-3.14 linux-3.15 --count "$SHARD_COUNT"
           --github-output "$GITHUB_OUTPUT"
 
       - name: Publish the immutable run assignments
@@ -212,7 +226,7 @@ jobs:
       fail-fast: false
       max-parallel: 12
       matrix:
-        python-version: ["3.11", "3.12", "3.13"]
+        python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
         shard: ${{ fromJSON(needs.test-timings.outputs.indices) }}
     steps:
       - name: Harden the runner (egress audit)
@@ -674,7 +688,7 @@ jobs:
           python tools/ci_shard_artifacts.py verify --root ci-shards
           --source "$SOURCE_SHA" --run-id "$RUN_ID" --attempt "$RUN_ATTEMPT"
           --allow-earlier-attempts
-          --python 3.11 3.12 3.13 --count ${{ needs.test-timings.outputs.count }}
+          --python 3.11 3.12 3.13 3.14 3.15 --count ${{ needs.test-timings.outputs.count }}
           --plans planning --coverage-python 3.12
           --coverage-config pyproject.toml --fail-under 99.76 --output ci-coverage
           --platform-coverage win32=ci-windows

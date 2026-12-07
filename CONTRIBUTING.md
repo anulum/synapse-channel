@@ -408,7 +408,7 @@ stored mixed carry bytes rather than issuing a reused sequence. The remaining pr
 evidence. Their fixtures exercise storage mechanics, without certifying installed
 writer isolation or quiescence. Missing native capabilities fail these profiles.
 Linux CI collects all five exact filenames alongside the existing two default
-filename patterns on Python 3.11–3.13; Python 3.12 includes their real subprocess
+filename patterns on Python 3.11–3.15; Python 3.12 includes their real subprocess
 coverage. They are outside default macOS and Windows collection.
 
 ### Kernel-checked execution and authority IPC profiles

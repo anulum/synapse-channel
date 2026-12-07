@@ -29,6 +29,11 @@ execution evidence when carrying a release claim forward.
 
 ### Changed
 
+- CI now tests the product on CPython 3.14 and 3.15 as well as 3.11, 3.12
+  and 3.13: the timing job plans eight shards for each of the five lanes,
+  and the coverage gate verifies all of them. The package declares 3.14 and
+  3.15 in its classifiers, and the installation, coverage, contributing and
+  security documents name the five versions.
 - The `sqlcipher` and `all` extras, the development lock and the container
   image now use the `sqlcipher3` 0.6.5 driver instead of `sqlcipher3-binary`
   0.6.0. Both come from the same upstream project and import as

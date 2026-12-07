@@ -16,7 +16,8 @@ The latest released `0.x` line receives security fixes. Older lines are not
 maintained; upgrade to the latest version.
 
 Python 3.11 or newer is required. Python 3.10 reached end of life on
-1 October 2026 and is no longer supported. CI qualifies Python 3.11, 3.12 and 3.13.
+1 October 2026 and is no longer supported. CI qualifies Python 3.11, 3.12, 3.13, 3.14
+and 3.15.
 
 ## Reporting a vulnerability
 

@@ -110,7 +110,7 @@ development, documentation, and benchmark extras.
 
 The product and contributor toolchain require Python 3.11 or newer. CI runs
 security and audit tools on Python 3.12 and tests the product on Python
-3.11, 3.12 and 3.13. The development lock retains platform and interpreter
+3.11, 3.12, 3.13, 3.14 and 3.15. The development lock retains platform and interpreter
 markers for these supported profiles; the drift checker evaluates them for
 the active Python, platform and requested extra.
 

@@ -87,7 +87,7 @@ def test_runtime_dependencies_stay_minimal() -> None:
     assert "3.10.22" not in supported
     requirements = [Requirement(value) for value in project["dependencies"]]
     assert [requirement.name for requirement in requirements] == ["websockets"]
-    for version in ("3.11", "3.12", "3.13"):
+    for version in ("3.11", "3.12", "3.13", "3.14", "3.15"):
         assert version in supported
         active = [
             requirement.name
