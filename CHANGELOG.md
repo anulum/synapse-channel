@@ -26,6 +26,10 @@ execution evidence when carrying a release claim forward.
   import; built-in commands are never overridden. The plugin path does not
   load the hub, and a plugin that fails to import is skipped with a
   diagnostic, so `--help` and the built-in commands keep working.
+- The effect suite's `HubSession.answer_seconds` is a public attribute,
+  read when each wait starts. A caller can keep the default 30-second
+  deadline for answers the hub must send and set a short one for waits
+  that must expire; the session's own test does so.
 
 ### Changed
 

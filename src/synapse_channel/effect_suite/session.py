@@ -45,13 +45,20 @@ class HubSession:
         The hub's WebSocket address.
     answer_seconds : float, optional
         The deadline of each wait.
+
+    Attributes
+    ----------
+    answer_seconds : float
+        The deadline of each wait, read when the wait starts. A caller may
+        change it between waits, for example to give an answer the hub must
+        send a generous deadline and an answer that must not come a short one.
     """
 
     def __init__(self, name: str, uri: str, *, answer_seconds: float = ANSWER_SECONDS) -> None:
         self.name = name
         self.frames: list[dict[str, Any]] = []
         self._arrived = asyncio.Event()
-        self._answer_seconds = answer_seconds
+        self.answer_seconds = answer_seconds
         self.agent = SynapseAgent(name, self._collect, uri=uri, verbose=False)
         self._task: asyncio.Task[None] | None = None
 
@@ -62,7 +69,7 @@ class HubSession:
     async def __aenter__(self) -> HubSession:
         """Connect; refuse when the hub does not welcome this identity in time."""
         self._task = asyncio.create_task(self.agent.connect())
-        if await self.agent.wait_until_ready(timeout=self._answer_seconds):
+        if await self.agent.wait_until_ready(timeout=self.answer_seconds):
             return self
         await self.__aexit__(None, None, None)
         raise SuiteSessionError(f"the hub did not welcome {self.name}{self._in_time()}")
@@ -85,15 +92,15 @@ class HubSession:
         Raises
         ------
         SuiteSessionError
-            When no such frame arrives within the session's deadline.
+            When no such frame arrives within :attr:`answer_seconds`.
         """
         try:
-            return await asyncio.wait_for(self._first(mark, match), self._answer_seconds)
+            return await asyncio.wait_for(self._first(mark, match), self.answer_seconds)
         except TimeoutError as exc:
             raise SuiteSessionError(f"{self.name} did not receive {what}{self._in_time()}") from exc
 
     def _in_time(self) -> str:
-        return f" within {self._answer_seconds:g} seconds"
+        return f" within {self.answer_seconds:g} seconds"
 
     async def _first(self, mark: int, match: Match) -> dict[str, Any]:
         return (await self._some(mark, match, 1))[0]
@@ -114,10 +121,10 @@ class HubSession:
         Raises
         ------
         SuiteSessionError
-            When fewer arrive within the session's deadline.
+            When fewer arrive within :attr:`answer_seconds`.
         """
         try:
-            return await asyncio.wait_for(self._some(mark, match, count), self._answer_seconds)
+            return await asyncio.wait_for(self._some(mark, match, count), self.answer_seconds)
         except TimeoutError as exc:
             raise SuiteSessionError(
                 f"{self.name} did not receive {count} of {what}{self._in_time()}"

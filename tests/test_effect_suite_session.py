@@ -32,20 +32,23 @@ async def test_a_hub_that_never_welcomes_is_refused_and_the_connection_is_stoppe
 
 async def test_waits_take_only_later_frames_and_end_by_their_deadline(tmp_path: Path) -> None:
     async with suite_hub(tmp_path) as hub:
-        async with HubSession("SUITE/waiter", hub.uri, answer_seconds=0.3) as session:
+        # Answers the hub must send get the default deadline, so a slow runner
+        # cannot fail them; only the waits that must expire get a short one.
+        async with HubSession("SUITE/waiter", hub.uri) as session:
             welcomed = session.mark()
             assert welcomed >= 1
-            with pytest.raises(SuiteSessionError) as earlier:
-                await session.wait_after(
-                    welcomed, lambda frame: frame.get("type") == "welcome", what="a welcome"
-                )
-            assert str(earlier.value) == "SUITE/waiter did not receive a welcome within 0.3 seconds"
             granted = await session.after(
                 lambda: session.agent.claim("suite-wait", note="test"),
                 lambda frame: frame.get("type") == MessageType.CLAIM_GRANTED,
                 what="a claim grant",
             )
             assert granted["task_id"] == "suite-wait"
+            session.answer_seconds = 0.3
+            with pytest.raises(SuiteSessionError) as earlier:
+                await session.wait_after(
+                    welcomed, lambda frame: frame.get("type") == "welcome", what="a welcome"
+                )
+            assert str(earlier.value) == "SUITE/waiter did not receive a welcome within 0.3 seconds"
             with pytest.raises(SuiteSessionError) as fewer:
                 await session.wait_count(
                     0,
