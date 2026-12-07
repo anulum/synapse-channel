@@ -68,6 +68,11 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- `synapse` survives a standard output that was closed before it started:
+  the console entry point replaces a closed standard output or error with a
+  stream that discards, so arguments still parse and a usage error still
+  reaches standard error. From Python 3.14, argparse could not even build a
+  parser while standard output was closed.
 - Every outbound HTTP caller closes a refused response at once instead of
   leaving its socket to garbage collection, including those that swallow
   the refusal in a broad handler: the restore grace health reading, the

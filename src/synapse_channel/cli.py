@@ -108,6 +108,7 @@ from typing import Any
 
 from synapse_channel.build_identity import identity_text
 from synapse_channel.cli_argparse_introspection import parser_option_strings
+from synapse_channel.console_streams import replace_closed_standard_streams
 from synapse_channel.core.secret_files import SecretFileError, read_secret_file
 
 
@@ -516,7 +517,13 @@ def _force_utf8_console() -> None:
     modern Windows terminal). ``backslashreplace`` is a last-resort belt so a
     stream that still cannot encode a glyph degrades visibly instead of
     crashing; a stream that cannot be reconfigured at all is left untouched.
+
+    A stream the command was started with closed is first replaced by one that
+    discards (:mod:`synapse_channel.console_streams`), so parsing and usage
+    errors still work: from Python 3.14, argparse cannot even build a parser
+    while standard output is closed.
     """
+    replace_closed_standard_streams()
     for stream in (sys.stdout, sys.stderr):
         reconfigure = getattr(stream, "reconfigure", None)
         if reconfigure is None:
