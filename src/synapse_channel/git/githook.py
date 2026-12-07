@@ -38,7 +38,7 @@ from synapse_channel.core.path_identity import (
     claim_worktrees_match,
     parse_optional_claim_scope_identity,
 )
-from synapse_channel.core.protocol import MessageType
+from synapse_channel.core.protocol import MessageType, loads_document
 from synapse_channel.core.release_sidecar import release_connection_name
 from synapse_channel.git.gitclaim import AgentFactory, GitError, GitRunner, _default_git_runner
 from synapse_channel.git.path_identity import resolve_claim_scope_identity
@@ -398,7 +398,7 @@ async def welcome_advertises_release_sidecar(uri: str, *, timeout: float = 1.0) 
     if isinstance(raw, bytes):
         raw = raw.decode("utf-8", errors="replace")
     try:
-        data = json.loads(raw)
+        data = loads_document(raw)
     except (TypeError, json.JSONDecodeError):
         return None
     if not isinstance(data, dict) or data.get("type") != MessageType.WELCOME:

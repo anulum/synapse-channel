@@ -17,7 +17,6 @@ gathers the live inputs and renders the report.
 
 from __future__ import annotations
 
-import json
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from os import PathLike
@@ -26,6 +25,7 @@ from typing import TYPE_CHECKING, Literal
 from urllib.parse import urlparse
 
 from synapse_channel.core.hub import is_loopback_host
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.machine_identity import MACHINE_KEY_FILENAME, identity_dir
 from synapse_channel.terminal_text import shell_long_option, terminal_text
 from synapse_channel.waiter_identity import (
@@ -904,7 +904,7 @@ def check_unread_addressees(
         if not line:
             continue
         try:
-            record = json.loads(line)
+            record = loads_document(line)
         except ValueError:
             continue
         if not isinstance(record, dict) or record.get("ty") != "chat":

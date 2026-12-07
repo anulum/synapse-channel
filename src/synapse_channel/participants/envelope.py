@@ -28,6 +28,8 @@ import math
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, TypedDict
 
+from synapse_channel.core.protocol import loads_document
+
 if TYPE_CHECKING:
     from synapse_channel.participants.participant import ParticipantChannel
     from synapse_channel.participants.stream_json import StreamOutcome
@@ -164,7 +166,7 @@ def turn_request_from_payload(payload: str) -> TurnRequest | None:
         or does not carry the turn-request discriminator.
     """
     try:
-        raw: Any = json.loads(payload)
+        raw: Any = loads_document(payload)
     except (json.JSONDecodeError, TypeError):
         return None
     if not isinstance(raw, dict) or raw.get("kind") != REQUEST_KIND:
@@ -337,7 +339,7 @@ def turn_result_from_payload(payload: str) -> TurnResult | None:
         object, or does not carry the turn-result discriminator.
     """
     try:
-        raw: Any = json.loads(payload)
+        raw: Any = loads_document(payload)
     except (json.JSONDecodeError, TypeError):
         return None
     if not isinstance(raw, dict) or raw.get("kind") != ENVELOPE_KIND:

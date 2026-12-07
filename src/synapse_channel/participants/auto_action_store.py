@@ -30,6 +30,7 @@ from pathlib import Path
 from typing import Any
 
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.participants.auto_action import AutoAction, AutoActionPolicy
 
 POLICY_FILENAME = "auto_action_policy.json"
@@ -79,7 +80,7 @@ def load_policy(path: Path) -> AutoActionPolicy:
     except FileNotFoundError:
         return AutoActionPolicy()
     try:
-        document = json.loads(raw)
+        document = loads_document(raw)
     except json.JSONDecodeError as exc:
         raise AutoActionStoreError(
             f"auto-action policy file {path} is not valid JSON: {exc}"

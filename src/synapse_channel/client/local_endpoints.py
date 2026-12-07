@@ -37,6 +37,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.secure_path import SecurePathError, read_owner_only_file_bytes
 
 LOCAL_ENDPOINTS_SCHEMA = "synapse-local-endpoints.v1"
@@ -161,7 +162,7 @@ def load_local_endpoints(
     except (OSError, SecurePathError) as exc:
         raise LocalEndpointError(f"cannot read the local endpoint list: {exc}") from exc
     try:
-        document = json.loads(raw)
+        document = loads_document(raw)
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise LocalEndpointError("the local endpoint list must be a UTF-8 JSON object") from exc
     if (

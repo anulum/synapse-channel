@@ -19,6 +19,7 @@ from typing import Any, Protocol
 from urllib.parse import quote, urlencode, urlsplit, urlunsplit
 
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.participants.envelope import (
     TurnRequest,
     TurnResult,
@@ -194,7 +195,7 @@ class OpenCodeApiParticipant:
         if status < 200 or status >= 300:
             raise OpenCodeApiError(f"OpenCode API returned HTTP {status}.")
         try:
-            return json.loads(raw)
+            return loads_document(raw)
         except (json.JSONDecodeError, UnicodeDecodeError) as exc:
             raise OpenCodeApiError("OpenCode API returned a non-JSON response.") from exc
 

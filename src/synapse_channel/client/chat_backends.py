@@ -30,6 +30,7 @@ from typing import Protocol
 
 from synapse_channel.client.provider_http import open_provider_request
 from synapse_channel.core.http_response import read_bounded
+from synapse_channel.core.protocol import loads_document
 
 
 def sanitize_text(text: object, max_len: int = 400) -> str:
@@ -171,7 +172,7 @@ class OpenAIChatClient:
             raise RuntimeError("chat backend connection error") from None
 
         try:
-            data = json.loads(raw)
+            data = loads_document(raw)
         except ValueError as exc:
             raise RuntimeError("chat backend response parse error") from exc
         try:

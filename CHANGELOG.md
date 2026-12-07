@@ -84,6 +84,11 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- Participant drivers, provider stream parsers, client dispatch and
+  endpoints, operations state and projections, Git hooks and the
+  benchmark comparison (29 modules) refuse a JSON document nested deeper
+  than 512 levels before decoding, with their usual error or by skipping
+  the line, instead of a host-dependent `RecursionError` or a decode.
 - The 30 command-line modules that decode JSON (from files, arguments,
   captured outputs and stored records) refuse a document nested deeper than
   512 levels before decoding, with their usual error, instead of a

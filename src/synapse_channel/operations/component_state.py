@@ -32,6 +32,7 @@ import json
 from pathlib import Path
 
 from synapse_channel.core.aef_canonical import AefCanonicalizationError
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.result_verification_record import ResultVerification
 from synapse_channel.operations.catalogue import Catalogue, observer_refusal
 from synapse_channel.operations.projection import ProjectionError, project, projection_digest
@@ -142,7 +143,7 @@ def expected_digest(path: Path, read: OperationRow) -> str:
     if len(data) > _EXPECTED_LIMIT:
         raise OperationRunRefused("the expected projection is larger than 1 MiB")
     try:
-        document = json.loads(data.decode("utf-8"))
+        document = loads_document(data.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise OperationRunRefused("the expected projection is not one JSON object") from exc
     if not isinstance(document, dict) or set(document) != set(read.projection_paths):

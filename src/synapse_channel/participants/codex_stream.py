@@ -34,6 +34,7 @@ import json
 from collections.abc import Iterable
 from typing import Any
 
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.participants.stream_json import NO_RESULT_SUBTYPE, StreamOutcome
 
 
@@ -102,7 +103,7 @@ def _decode(line: str) -> dict[str, Any] | None:
     if not stripped:
         return None
     try:
-        value: Any = json.loads(stripped)
+        value: Any = loads_document(stripped)
     except json.JSONDecodeError:
         return None
     return value if isinstance(value, dict) else None

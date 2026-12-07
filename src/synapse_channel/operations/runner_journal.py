@@ -33,6 +33,7 @@ from pathlib import Path
 from typing import Any
 
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.protocol import loads_document
 
 SCHEMA = "synapse-operation-run-v1"
 """Schema name written into every record."""
@@ -127,7 +128,7 @@ def read_record(directory: Path, name: str) -> dict[str, Any] | None:
     if not path.is_file():
         return None
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = loads_document(path.read_text(encoding="utf-8"))
     except ValueError as exc:
         raise RunJournalError(f"{name} of {directory.name} cannot be read") from exc
     if not isinstance(data, dict) or data.get("schema") != SCHEMA:

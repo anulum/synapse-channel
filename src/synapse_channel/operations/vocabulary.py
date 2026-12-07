@@ -24,7 +24,6 @@ same effect on the same scope for every vendor.
 
 from __future__ import annotations
 
-import json
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -32,6 +31,7 @@ from functools import cache
 from importlib.resources import files
 from types import MappingProxyType
 
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.operations.spec import OperationSpecError
 
 SCHEMA = "operation-vocabulary-v1"
@@ -118,4 +118,4 @@ class Vocabulary:
 def packaged() -> Vocabulary:
     """Return the vocabulary shipped with this version of the package."""
     resource = files("synapse_channel").joinpath("operations").joinpath("vocabulary.json")
-    return Vocabulary.from_json(json.loads(resource.read_text(encoding="utf-8")))
+    return Vocabulary.from_json(loads_document(resource.read_text(encoding="utf-8")))

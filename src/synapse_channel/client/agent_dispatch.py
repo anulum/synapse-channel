@@ -16,7 +16,7 @@ from typing import Any, Protocol, cast
 
 from synapse_channel.client.agent_delivery_session import AgentDeliverySession
 from synapse_channel.client.agent_lease_memory import AgentLeaseMemory
-from synapse_channel.core.protocol import MessageType
+from synapse_channel.core.protocol import MessageType, loads_document
 
 MessageCallback = Callable[[dict[str, Any]], Awaitable[None]]
 """Preferred inbound callback: ``async def callback(data) -> None``.
@@ -116,7 +116,7 @@ class AgentDispatchMixin:
             The raw WebSocket frame received from the hub.
         """
         try:
-            data = json.loads(raw)
+            data = loads_document(raw)
         except json.JSONDecodeError:
             if self.verbose:
                 print(f"[{self.name}] Received malformed JSON from hub.")

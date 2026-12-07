@@ -47,6 +47,7 @@ import json
 from collections.abc import Iterable
 from typing import Any
 
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.participants.stream_json import NO_RESULT_SUBTYPE, StreamOutcome
 
 GEMINI_SCHEMA_VERIFIED = True
@@ -147,7 +148,7 @@ def _decode(line: str) -> dict[str, Any] | None:
     if not text:
         return None
     try:
-        decoded: object = json.loads(text)
+        decoded: object = loads_document(text)
     except json.JSONDecodeError:
         return None
     return decoded if isinstance(decoded, dict) else None

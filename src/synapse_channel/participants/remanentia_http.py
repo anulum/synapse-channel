@@ -21,6 +21,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit, urlunsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.secret_files import SecretFileError, read_secret_file
 from synapse_channel.participants.memory_contract import (
     MemoryHit,
@@ -166,7 +167,7 @@ class RemanentiaHttpRecall:
         if len(raw) > self.max_response_bytes:
             raise ValueError("memory service response exceeds the configured size limit")
         try:
-            payload: object = json.loads(
+            payload: object = loads_document(
                 raw.decode("utf-8"),
                 parse_constant=_reject_constant,
             )

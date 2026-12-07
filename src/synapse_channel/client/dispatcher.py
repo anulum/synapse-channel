@@ -44,7 +44,7 @@ from pathlib import Path
 from typing import Any
 
 from synapse_channel.client.agent import SynapseAgent, default_hub_uri
-from synapse_channel.core.protocol import MessageType
+from synapse_channel.core.protocol import MessageType, loads_document
 from synapse_channel.core.ready_dispatch import DispatchAssignment, plan_dispatches
 
 LEASE_TASK_PREFIX = "dispatch:"
@@ -111,7 +111,7 @@ class DispatchOutbox:
                 if not line:
                     continue
                 try:
-                    self._apply(json.loads(line))
+                    self._apply(loads_document(line))
                 except ValueError:
                     continue
 

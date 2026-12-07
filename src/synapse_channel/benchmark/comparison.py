@@ -33,6 +33,7 @@ from pathlib import Path
 from typing import Any
 
 from synapse_channel.benchmark.scorecard import Scorecard
+from synapse_channel.core.protocol import loads_document
 
 DEFAULT_TOLERANCE_PCT = 25.0
 """Default regression tolerance, sized for shared-workstation noise."""
@@ -129,7 +130,7 @@ def load_baseline(path: Path) -> dict[str, Any]:
         msg = f"cannot read baseline: {exc}"
         raise ValueError(msg) from exc
     try:
-        loaded = json.loads(raw)
+        loaded = loads_document(raw)
     except json.JSONDecodeError as exc:
         msg = f"baseline is not JSON: {path}: {exc}"
         raise ValueError(msg) from exc

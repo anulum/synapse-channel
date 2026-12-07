@@ -21,6 +21,7 @@ from collections.abc import Mapping
 from typing import Any, Final, cast
 
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.protocol import loads_document
 
 PI_RPC_VERSION: Final = "0.87.1"
 MAX_RECORD_BYTES: Final = 1_048_576
@@ -58,7 +59,7 @@ class PiRpcDecoder:
             if raw.endswith(b"\r"):
                 raw = raw[:-1]
             try:
-                record = json.loads(raw.decode("utf-8", errors="strict"))
+                record = loads_document(raw.decode("utf-8", errors="strict"))
             except (UnicodeDecodeError, json.JSONDecodeError) as exc:
                 raise PiRpcError("pi RPC record is not UTF-8 JSON") from exc
             if not isinstance(record, dict) or not isinstance(record.get("type"), str):

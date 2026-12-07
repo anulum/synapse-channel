@@ -13,7 +13,6 @@ limits remain necessary for a hard financial cap.
 
 from __future__ import annotations
 
-import json
 import math
 import time
 from dataclasses import dataclass
@@ -22,6 +21,8 @@ from pathlib import Path
 from threading import Lock
 from typing import Any
 from urllib.parse import urlsplit
+
+from synapse_channel.core.protocol import loads_document
 
 
 @dataclass(frozen=True)
@@ -49,7 +50,7 @@ class ProviderQuote:
     @classmethod
     def load(cls, path: str | Path) -> ProviderQuote:
         """Read a strict operator-owned JSON quote; missing dimensions stay unknown."""
-        data: Any = json.loads(Path(path).read_text(encoding="utf-8"))
+        data: Any = loads_document(Path(path).read_text(encoding="utf-8"))
         if not isinstance(data, dict):
             raise ValueError("provider quote must be a JSON object")
         quote = cls(**data)

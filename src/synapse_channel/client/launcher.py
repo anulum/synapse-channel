@@ -20,7 +20,6 @@ whole module is unit-testable without a real server.
 
 from __future__ import annotations
 
-import json
 import socket
 import subprocess  # nosec B404 # fixed provider argv, never a shell string
 import sys
@@ -31,6 +30,7 @@ from collections.abc import Callable
 from typing import Any
 
 from synapse_channel.core.http_response import read_bounded
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.terminal_text import shell_long_option
 
 OLLAMA_BASE_URL = "http://127.0.0.1:11434"
@@ -77,7 +77,7 @@ def detect_model(
     """
     try:
         with opener(f"{base_url}/api/tags", timeout=2) as response:
-            data = json.loads(read_bounded(response, purpose="ollama tags"))
+            data = loads_document(read_bounded(response, purpose="ollama tags"))
         names: list[str] = [str(model["name"]) for model in data.get("models", [])]
     except urllib.error.HTTPError as refusal:
         # Close the refused response's socket now, not at garbage collection.

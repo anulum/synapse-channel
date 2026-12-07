@@ -55,6 +55,7 @@ from pathlib import Path
 
 from synapse_channel.core import process_launch
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.protocol import loads_document
 
 MANIFEST = "contracts.json"
 """Repository-relative manifest that declares the contracts."""
@@ -185,7 +186,7 @@ def parse_manifest(text: str) -> tuple[Contract, ...]:
         repeated contract.
     """
     try:
-        data = json.loads(text, object_pairs_hook=_unique_members)
+        data = loads_document(text, object_pairs_hook=_unique_members)
     except json.JSONDecodeError as exc:
         raise ContractError(f"{MANIFEST} is not JSON") from exc
     if not isinstance(data, dict) or set(data) != {"contracts"}:

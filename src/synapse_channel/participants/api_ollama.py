@@ -31,6 +31,7 @@ import urllib.request
 from typing import Any, Protocol
 
 from synapse_channel.core.http_response import read_bounded
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.participants.envelope import (
     TurnRequest,
     TurnResult,
@@ -189,7 +190,7 @@ class OllamaApiParticipant:
                 reason=f"failed to reach {self._endpoint!r}: {exc}",
             )
         try:
-            decoded: Any = json.loads(raw)
+            decoded: Any = loads_document(raw)
         except (json.JSONDecodeError, UnicodeDecodeError):
             return error_turn_result(
                 participant=self._identity,

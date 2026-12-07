@@ -38,7 +38,7 @@ from typing import NoReturn
 
 from synapse_channel.core.aef_canonical import AefCanonicalizationError, canonical_json
 from synapse_channel.core.errors import SynapseError
-from synapse_channel.core.protocol import exceeds_json_depth
+from synapse_channel.core.protocol import exceeds_json_depth, loads_document
 
 PROJECTION_PATH = re.compile(
     r"[A-Za-z0-9_-]{1,64}(?:\[\])?(?:\.[A-Za-z0-9_-]{1,64}(?:\[\])?){0,15}"
@@ -120,7 +120,7 @@ def _parse(output: str) -> object:
             f"the output is not one JSON value: it nests deeper than {MAX_OUTPUT_DEPTH} levels"
         )
     try:
-        return json.loads(output, object_pairs_hook=_unique, parse_constant=_no_constant)
+        return loads_document(output, object_pairs_hook=_unique, parse_constant=_no_constant)
     except (json.JSONDecodeError, RecursionError) as exc:
         raise ProjectionError(f"the output is not one JSON value: {exc}") from exc
 

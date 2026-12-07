@@ -30,6 +30,7 @@ from synapse_channel.core.http_response import (
     BoundedReadError,
     read_bounded,
 )
+from synapse_channel.core.protocol import loads_document
 
 
 class ProviderHTTPError(SynapseError, RuntimeError):
@@ -81,7 +82,7 @@ class ProviderReply:
 def _json_object(raw: bytes) -> dict[str, Any]:
     """Decode an object while hiding provider-controlled bytes on failure."""
     try:
-        value = json.loads(raw)
+        value = loads_document(raw)
     except (UnicodeError, ValueError) as exc:
         raise ProviderHTTPError("invalid_json") from exc
     if not isinstance(value, dict):

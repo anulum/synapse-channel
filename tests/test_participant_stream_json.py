@@ -292,3 +292,13 @@ def test_rate_limit_carried_on_a_truncated_stream() -> None:
     outcome = parse_claude_stream([_init(), _rate_limit(), _assistant_text("partial")])
     assert outcome.is_error is True
     assert outcome.rate_limit_utilisation == 0.5
+
+
+def test_a_line_nested_past_the_document_bound_is_skipped_like_malformed_json() -> None:
+    """Every interpreter skips the same too-deep line, so no result is taken from it."""
+    deep = json.loads(_result(answer="deep answer"))
+    deep["padding"] = json.loads("[" * 512 + "]" * 512)
+    outcome = parse_claude_stream([_init(), json.dumps(deep)])
+    assert outcome.is_error is True
+    assert outcome.subtype == NO_RESULT_SUBTYPE
+    assert outcome.answer != "deep answer"

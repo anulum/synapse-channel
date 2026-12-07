@@ -34,6 +34,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from synapse_channel.benchmark.scorecard import Scorecard, scorecard_to_json
+from synapse_channel.core.protocol import loads_document
 
 SPARK_LEVELS = "▁▂▃▄▅▆▇█"
 """Sparkline glyphs, lowest to highest."""
@@ -345,7 +346,7 @@ def _series_keys(runs: tuple[StoredRun, ...]) -> list[tuple[str, str]]:
 def _stored_run(row: tuple[int, float, str, str, str, str]) -> StoredRun:
     """Rebuild one stored run from its database row."""
     run_id, started_at, package_version, cpu_model, governor, scorecard_json = row
-    document = json.loads(scorecard_json)
+    document = loads_document(scorecard_json)
     metrics: dict[str, dict[str, float]] = {}
     for result in document.get("results", []):
         metrics[str(result["name"])] = {

@@ -13,6 +13,7 @@ import json
 from collections.abc import Iterable, Mapping
 from typing import Any
 
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.participants.stream_json import StreamOutcome
 
 OPENCODE_SCHEMA_VERSION = "1.18.32"
@@ -56,7 +57,7 @@ def parse_opencode_stream(lines: Iterable[str]) -> StreamOutcome:
         if not line.strip():
             continue
         try:
-            event: Any = json.loads(line)
+            event: Any = loads_document(line)
         except json.JSONDecodeError:
             subtype = "malformed_event"
             continue
