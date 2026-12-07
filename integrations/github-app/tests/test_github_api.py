@@ -12,13 +12,12 @@ from __future__ import annotations
 import io
 import json
 from email.message import Message
-from urllib import error
+from urllib import error, request
 
 import pytest
 
 from http_server import ResponseSpec, serve_api
 from payloads import pull_request_record
-from synapse_github_app import github_api
 from synapse_github_app.checks import CheckRunRequest
 from synapse_github_app.errors import GitHubApiError, PayloadError
 from synapse_github_app.github_api import MAX_RESPONSE_BYTES, GitHubApi
@@ -219,7 +218,7 @@ def test_a_refused_response_is_closed_before_the_api_error(
         def open(self, outbound: object, timeout: float) -> object:
             raise refusal
 
-    monkeypatch.setattr(github_api.request, "build_opener", lambda *_handlers: _RefusingOpener())
+    monkeypatch.setattr(request, "build_opener", lambda *_handlers: _RefusingOpener())
     api = GitHubApi()
     with pytest.raises(GitHubApiError, match="HTTP 502"):
         api.list_open_pull_requests(REPOSITORY, token="token")
