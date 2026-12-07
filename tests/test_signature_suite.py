@@ -12,6 +12,7 @@ from __future__ import annotations
 import base64
 import json
 import sys
+import warnings
 from pathlib import Path
 
 import pytest
@@ -223,6 +224,15 @@ def test_base64_must_be_canonical() -> None:
     assert unb64(b64(b"\x01\x02\x03"), "x") == b"\x01\x02\x03"
     with pytest.raises(SignatureSuiteError, match="not canonical"):
         unb64("AQJ=", "x")
+
+
+@pytest.mark.parametrize("text", ["+/8=", "ab+c", "ab/c", "AQI= ", "AQ\nI=", "AQI==="])
+def test_standard_alphabet_and_stray_characters_are_refused_before_decoding(text: str) -> None:
+    """Only the URL-safe alphabet with at most two padding marks reaches the decoder."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        with pytest.raises(SignatureSuiteError, match="not valid base64"):
+            unb64(text, "x")
 
 
 def test_a_trust_file_names_derived_key_ids_only(tmp_path: Path) -> None:

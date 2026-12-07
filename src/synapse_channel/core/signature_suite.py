@@ -41,6 +41,7 @@ import base64
 import binascii
 import importlib
 import json
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -291,15 +292,28 @@ def verify(suite: str, public: bytes, domain: str, message: bytes, signature: by
     return all(check() for check in checks)
 
 
+_URL_SAFE_BASE64 = re.compile(r"[A-Za-z0-9_-]*={0,2}")
+"""The text :func:`b64` can write: the URL-safe alphabet and at most two padding marks."""
+
+
 def b64(data: bytes) -> str:
     """Return canonical URL-safe base64 text for ``data``."""
     return base64.urlsafe_b64encode(data).decode("ascii")
 
 
 def unb64(text: object, label: str) -> bytes:
-    """Decode canonical padded URL-safe base64, as :func:`b64` writes it; refuse anything else."""
+    """Decode canonical padded URL-safe base64, as :func:`b64` writes it; refuse anything else.
+
+    A character outside the URL-safe alphabet is refused before decoding. Up to
+    Python 3.14 the decoder accepted ``+`` and ``/`` beside their URL-safe
+    replacements and only the canonical re-encoding refused them; Python 3.15
+    deprecates that and a later release raises, so the alphabet is checked here
+    and every interpreter gives the same answer.
+    """
     if not isinstance(text, str):
         raise SignatureSuiteError(f"{label} must be base64 text")
+    if not _URL_SAFE_BASE64.fullmatch(text):
+        raise SignatureSuiteError(f"{label} is not valid base64")
     try:
         data = base64.b64decode(text, altchars=b"-_", validate=True)
     except (binascii.Error, ValueError):
