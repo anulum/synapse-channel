@@ -34,6 +34,9 @@ execution evidence when carrying a release claim forward.
   and the coverage gate verifies all of them. The package declares 3.14 and
   3.15 in its classifiers, and the installation, coverage, contributing and
   security documents name the five versions.
+- The GitHub App integration is tested on CPython 3.14 and 3.15 as well, in
+  its own workflow, and declares both in its classifiers. Every pin of its
+  lock has wheels for both.
 - The `sqlcipher` and `all` extras, the development lock and the container
   image now use the `sqlcipher3` 0.6.5 driver instead of `sqlcipher3-binary`
   0.6.0. Both come from the same upstream project and import as
