@@ -451,6 +451,10 @@ def test_an_oversized_or_deeply_nested_input_is_refused(
     )
     code, _out, err = _run(capsys, *argv)
     assert code == 2 and "is not UTF-8 JSON" in err
+    # Just past the bound, which every interpreter's decoder could still parse.
+    nested.write_text("[" * 513 + "]" * 513, encoding="utf-8")
+    code, _out, err = _run(capsys, *argv)
+    assert code == 2 and "is not UTF-8 JSON" in err
     monkeypatch.setattr(cli_aef_pq, "MAX_DOCUMENT_BYTES", 64)
     code, _out, err = _run(
         capsys,

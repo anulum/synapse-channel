@@ -195,7 +195,7 @@ well under the interpreter recursion limit.
 """
 
 
-def _exceeds_json_depth(text: str, max_depth: int) -> bool:
+def exceeds_json_depth(text: str, max_depth: int) -> bool:
     """Return whether ``text`` nests arrays/objects deeper than ``max_depth``.
 
     A single character scan that tracks ``[``/``{`` nesting while skipping bracket
@@ -263,7 +263,7 @@ def loads_bounded(raw: str | bytes, max_depth: int = MAX_JSON_DEPTH) -> Any:
         frame), or is nested deeper than ``max_depth``.
     """
     text = raw if isinstance(raw, str) else raw.decode("utf-8", "replace")
-    if _exceeds_json_depth(text, max_depth):
+    if exceeds_json_depth(text, max_depth):
         raise json.JSONDecodeError(f"JSON nested deeper than {max_depth} levels", text, 0)
 
     def _reject_non_finite(constant: str) -> float:

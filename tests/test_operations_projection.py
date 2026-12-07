@@ -95,6 +95,8 @@ def test_a_path_the_output_does_not_have_is_a_refusal(path: str, reason: str) ->
         ('{"a": NaN}', False, ("a",), "the output holds NaN"),
         ('{"a": -Infinity}', False, ("a",), "the output holds -Infinity"),
         ("[" * 100_000 + "]" * 100_000, False, ("a",), "the output is not one JSON value"),
+        ("[" * 513 + "]" * 513, False, ("a",), "nests deeper than 512 levels"),
+        ("[" * 512 + "]" * 512, False, ("a",), "a: a is read from something that is not an object"),
         ('[{"a": 1}]', False, ("a",), "a: a is read from something that is not an object"),
     ],
 )

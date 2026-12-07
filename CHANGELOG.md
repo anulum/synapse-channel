@@ -73,6 +73,12 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- The AEF countersign and tree head reader and the operations projection
+  parser check JSON nesting depth before decoding, with a bound of 512
+  levels. From Python 3.14 the decoder's own recursion limit follows the C
+  stack and differs by platform, so a deeply nested document was refused
+  with a different message on some runners; it is now refused the same way
+  everywhere.
 - The development dependency drift check skips installed metadata without a
   distribution name on Python 3.15 too, where reading the missing name
   raises `KeyError` instead of returning nothing.

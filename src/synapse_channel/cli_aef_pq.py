@@ -36,6 +36,7 @@ from synapse_channel.core.aef_countersign import (
 from synapse_channel.core.aef_sth import AefSthReport, AefSthVerdict
 from synapse_channel.core.aef_trust_file import AefTrustFileError, load_aef_trust
 from synapse_channel.core.owner_only_output import write_new_owner_only_text
+from synapse_channel.core.protocol import exceeds_json_depth
 from synapse_channel.core.secret_files import SecretFileError
 from synapse_channel.core.signature_suite import (
     SUITE_HYBRID,
@@ -78,6 +79,13 @@ def _cmd_pq_key_new(args: argparse.Namespace) -> int:
 MAX_DOCUMENT_BYTES = 1 << 20
 """The largest tree head or countersignature file read, far above either's real size."""
 
+MAX_DOCUMENT_DEPTH = 512
+"""The deepest nesting read; far above a real document, below any decoder's own limit.
+
+From Python 3.14 the JSON decoder's own limit follows the C stack and differs by
+platform, so the depth is checked here before decoding.
+"""
+
 
 def _read_object(path: str) -> dict[str, Any]:
     """Read one bounded JSON object; refuse oversized, malformed or deeply nested input."""
@@ -86,7 +94,10 @@ def _read_object(path: str) -> dict[str, Any]:
     if len(raw) > MAX_DOCUMENT_BYTES:
         raise ValueError(f"{path} exceeds {MAX_DOCUMENT_BYTES} bytes")
     try:
-        document = json.loads(raw.decode("utf-8"))
+        text = raw.decode("utf-8")
+        if exceeds_json_depth(text, MAX_DOCUMENT_DEPTH):
+            raise ValueError("nested too deeply")
+        document = json.loads(text)
     except (UnicodeDecodeError, ValueError, RecursionError):
         raise ValueError(f"{path} is not UTF-8 JSON") from None
     if not isinstance(document, dict):

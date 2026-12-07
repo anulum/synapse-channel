@@ -19,8 +19,8 @@ from synapse_channel.core.protocol import (
     WIRE_PROTOCOL_VERSION,
     MessageType,
     ProtocolNegotiation,
-    _exceeds_json_depth,
     build_envelope,
+    exceeds_json_depth,
     is_recipient,
     loads_bounded,
     negotiate_protocol_version,
@@ -499,17 +499,17 @@ def test_loads_bounded_keeps_ordinary_finite_numbers() -> None:
 
 def test_exceeds_json_depth_ignores_brackets_inside_strings() -> None:
     # A string value packed with brackets is structurally shallow.
-    assert _exceeds_json_depth('{"k": "[[[[[[[[]]]]]]]]"}', 2) is False
+    assert exceeds_json_depth('{"k": "[[[[[[[[]]]]]]]]"}', 2) is False
 
 
 def test_exceeds_json_depth_honours_escaped_quotes() -> None:
     # The escaped quote does not end the string, so the bracket run stays quoted.
-    assert _exceeds_json_depth('{"k": "a\\"[[[", "m": 1}', 2) is False
+    assert exceeds_json_depth('{"k": "a\\"[[[", "m": 1}', 2) is False
 
 
 def test_exceeds_json_depth_counts_real_nesting() -> None:
-    assert _exceeds_json_depth("[[[[]]]]", 3) is True
-    assert _exceeds_json_depth("[[[[]]]]", 4) is False
+    assert exceeds_json_depth("[[[[]]]]", 3) is True
+    assert exceeds_json_depth("[[[[]]]]", 4) is False
 
 
 def test_wire_protocol_version_is_a_positive_integer() -> None:

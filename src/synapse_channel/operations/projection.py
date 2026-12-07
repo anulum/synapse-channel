@@ -38,6 +38,7 @@ from typing import NoReturn
 
 from synapse_channel.core.aef_canonical import AefCanonicalizationError, canonical_json
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.protocol import exceeds_json_depth
 
 PROJECTION_PATH = re.compile(
     r"[A-Za-z0-9_-]{1,64}(?:\[\])?(?:\.[A-Za-z0-9_-]{1,64}(?:\[\])?){0,15}"
@@ -103,8 +104,21 @@ def projection_digest(projection: Mapping[str, object]) -> str:
     return hashlib.sha256(canonical_json(dict(projection))).hexdigest()
 
 
+MAX_OUTPUT_DEPTH = 512
+"""The deepest nesting a projected output may have; below any JSON decoder's own limit.
+
+From Python 3.14 the decoder's own limit follows the C stack and differs by
+platform, so the depth is checked before decoding and the refusal is the same
+everywhere.
+"""
+
+
 def _parse(output: str) -> object:
     """Return ``output`` as one JSON value, refusing duplicate keys, ``NaN`` and ``Infinity``."""
+    if exceeds_json_depth(output, MAX_OUTPUT_DEPTH):
+        raise ProjectionError(
+            f"the output is not one JSON value: it nests deeper than {MAX_OUTPUT_DEPTH} levels"
+        )
     try:
         return json.loads(output, object_pairs_hook=_unique, parse_constant=_no_constant)
     except (json.JSONDecodeError, RecursionError) as exc:
