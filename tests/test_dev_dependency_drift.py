@@ -227,6 +227,26 @@ optional-dependencies = "not a table"
     assert drift.load_pyproject_extras(pyproject) == {}
 
 
+def test_installed_versions_skips_a_distribution_whose_name_cannot_be_read(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Python 3.15 raises KeyError for metadata without a Name; that entry is skipped."""
+
+    class _Unnamed:
+        version = "1.0"
+
+        @property
+        def name(self) -> str:
+            raise KeyError("Name")
+
+    class _Named:
+        name = "Packaging"
+        version = "26.2"
+
+    monkeypatch.setattr(drift.metadata, "distributions", lambda: [_Unnamed(), _Named()])
+    assert drift.installed_versions() == {"packaging": "26.2"}
+
+
 def test_installed_versions_reads_active_environment() -> None:
     installed = drift.installed_versions()
 

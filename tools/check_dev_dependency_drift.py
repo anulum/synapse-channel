@@ -133,9 +133,12 @@ def installed_versions() -> Mapping[str, str]:
     """Return installed distribution versions for the active interpreter."""
     versions: dict[str, str] = {}
     for distribution in metadata.distributions():
-        # Distribution.name (3.10+) reads metadata Name and stays typed on the
-        # 3.10 floor, where the PackageMetadata protocol lacks .get().
-        name = distribution.name
+        # Distribution.name reads the metadata Name. Up to Python 3.14 a missing
+        # Name reads as None; Python 3.15 raises KeyError instead.
+        try:
+            name = distribution.name
+        except KeyError:
+            continue
         if not name:
             continue
         normalised = _normalise_name(name)
