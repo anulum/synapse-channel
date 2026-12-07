@@ -24,6 +24,7 @@ from typing import Any
 from synapse_channel.client.agent import default_hub_uri
 from synapse_channel.codex_mcp_package import CodexPackageError, apply_codex_package
 from synapse_channel.core import process_launch
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.integration_catalog import HOSTS, HostCapability, host_capability
 from synapse_channel.participants.pi_process import PiRpcProcess
 from synapse_channel.participants.pi_rpc import PiRpcError
@@ -207,7 +208,7 @@ def _report_adapter(
     code, details = _child_adapter(args, capability)
     if capability.key == "claude-code" and code == 0:
         try:
-            row["state"] = json.loads(details)["state"]
+            row["state"] = loads_document(details)["state"]
         except (KeyError, TypeError, ValueError):
             row["state"] = "error"
             code = 2

@@ -30,6 +30,7 @@ import sys
 from pathlib import Path
 
 from synapse_channel.cli_ops_qualification import json_file, trusted_keys
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.operations.catalogue import Catalogue
 from synapse_channel.operations.component_state import plan_observer
 from synapse_channel.operations.qualification_bundle import PROFILES
@@ -108,7 +109,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
         )
         if not isinstance(catalogue, Catalogue):
             raise OperationRunRefused("a catalogue of the earlier schema is never run")
-        arguments = json.loads(args.arguments)
+        arguments = loads_document(args.arguments)
         if not isinstance(arguments, dict):
             raise OperationRunRefused("--arguments is a JSON object")
         target = OperationTarget(

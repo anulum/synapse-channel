@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from synapse_channel.core.acl import AclError, Target, evaluate_access, load_acl_policy
+from synapse_channel.core.protocol import loads_document
 
 _GLYPH = {"would_allow": "+", "would_deny": "-"}
 
@@ -33,7 +34,7 @@ def _load_requests(path: str | Path) -> list[dict[str, Any]]:
     except FileNotFoundError as exc:
         raise AclError(f"requests file does not exist: {path}") from exc
     try:
-        data = json.loads(raw)
+        data = loads_document(raw)
     except json.JSONDecodeError as exc:
         raise AclError(f"invalid requests JSON: {exc}") from exc
     if not isinstance(data, list) or not all(isinstance(item, dict) for item in data):

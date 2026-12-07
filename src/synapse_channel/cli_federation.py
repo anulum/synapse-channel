@@ -82,6 +82,7 @@ from synapse_channel.core.federation_wire import (
     render_expiry,
     render_offer_fingerprints,
 )
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.terminal_text import shell_command_arg, shell_long_option, terminal_text
 
 Clock = Callable[[], float]
@@ -110,7 +111,7 @@ def _cmd_import(args: argparse.Namespace, *, clock: Clock = time.time) -> int:
         del exc
         return 2
     try:
-        peer = peer_from_dict(json.loads(raw))
+        peer = peer_from_dict(loads_document(raw))
         records = load_store(_store_path(args))
     except (json.JSONDecodeError, FederationStoreError) as exc:
         print(f"invalid federation bundle: {exc}", file=sys.stderr)
@@ -242,7 +243,7 @@ def _cmd_offer(args: argparse.Namespace) -> int:
         del exc
         return 2
     try:
-        peer = decode_federation_offer(json.loads(raw))
+        peer = decode_federation_offer(loads_document(raw))
     except (json.JSONDecodeError, FederationWireError) as exc:
         print(f"invalid federation bundle: {exc}", file=sys.stderr)
         return 2
@@ -339,7 +340,7 @@ def _cmd_rotate(args: argparse.Namespace, *, clock: Clock = time.time) -> int:
         print(f"could not read bundle file: {args.bundle}", file=sys.stderr)
         return 2
     try:
-        peer = decode_federation_offer(json.loads(raw))
+        peer = decode_federation_offer(loads_document(raw))
     except (json.JSONDecodeError, FederationWireError) as exc:
         print(f"invalid federation bundle: {exc}", file=sys.stderr)
         return 2

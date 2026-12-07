@@ -35,6 +35,7 @@ from synapse_channel.core.deliberation import (
 from synapse_channel.core.owner_only_output import (
     write_new_owner_only_text as _write_new,
 )
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.receipt_signing import (
     ReceiptSigningError,
     load_receipt_signing_key,
@@ -50,7 +51,7 @@ def _load_spec(path: str) -> dict[str, object] | None:
         print(f"cannot read deliberation spec {path}: {exc}", file=sys.stderr)
         return None
     try:
-        data = json.loads(raw)
+        data = loads_document(raw)
     except ValueError as exc:
         print(f"deliberation spec {path} is not valid JSON: {exc}", file=sys.stderr)
         return None
@@ -101,7 +102,7 @@ def _cmd_verify(args: argparse.Namespace) -> int:
         print(f"cannot read sealed package {args.sealed}: {exc}", file=sys.stderr)
         return 2
     try:
-        sealed = json.loads(raw)
+        sealed = loads_document(raw)
     except ValueError as exc:
         print(f"sealed package {args.sealed} is not valid JSON: {exc}", file=sys.stderr)
         return 2

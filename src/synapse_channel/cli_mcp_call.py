@@ -30,6 +30,7 @@ from synapse_channel.core.mcp_outbound import (
     OutboundMcpClient,
     load_outbound_config,
 )
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.terminal_text import terminal_text
 
 
@@ -58,7 +59,7 @@ def _parse_arguments(pairs: list[str], args_json: str) -> dict[str, object]:
     """
     arguments: dict[str, object] = {}
     if args_json:
-        loaded = json.loads(args_json)
+        loaded = loads_document(args_json)
         if not isinstance(loaded, dict):
             raise McpConfigError("--args-json must be a JSON object")
         arguments.update(loaded)
@@ -67,7 +68,7 @@ def _parse_arguments(pairs: list[str], args_json: str) -> dict[str, object]:
         if not separator:
             raise McpConfigError(f"--arg must be key=value, got {pair!r}")
         try:
-            arguments[key] = json.loads(value)
+            arguments[key] = loads_document(value)
         except json.JSONDecodeError:
             arguments[key] = value
     return arguments
@@ -152,7 +153,7 @@ def _cmd_mcp_pin(args: argparse.Namespace) -> int:
         )
         described = asyncio.run(client.pin_descriptors(args.server, tuple(args.tool)))
         if args.descriptor_out:
-            records = {name: json.loads(raw) for name, raw, _digest in described}
+            records = {name: loads_document(raw) for name, raw, _digest in described}
             with Path(args.descriptor_out).open("x", encoding="utf-8") as handle:
                 handle.write(json.dumps(records, indent=2, sort_keys=True) + "\n")
     except (McpConfigError, McpAccessError, McpToolError, FileExistsError) as exc:

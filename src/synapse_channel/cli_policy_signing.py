@@ -29,6 +29,7 @@ from synapse_channel.core.policy_signing import (
     policy_provenance,
     sign_policy_document,
 )
+from synapse_channel.core.protocol import loads_document
 
 
 def load_trust_bundle(path: str | Path) -> dict[str, Any]:
@@ -41,7 +42,7 @@ def load_trust_bundle(path: str | Path) -> dict[str, Any]:
     """
     target = Path(path)
     try:
-        document = json.loads(target.read_text(encoding="utf-8"))
+        document = loads_document(target.read_text(encoding="utf-8"))
     except FileNotFoundError as exc:
         raise PolicyError(f"policy trust bundle does not exist: {target}") from exc
     except json.JSONDecodeError as exc:

@@ -33,7 +33,7 @@ from synapse_channel.client.agent import SynapseAgent, default_hub_uri
 from synapse_channel.connect_failures import closed_after_ready, describe_connect_failure
 from synapse_channel.core.causality import DEFAULT_MAX_GRAPH_NODES
 from synapse_channel.core.guardrail_record import guardrail_summary
-from synapse_channel.core.protocol import MessageType
+from synapse_channel.core.protocol import MessageType, loads_document
 from synapse_channel.core.workflow import (
     CompiledTask,
     WorkflowError,
@@ -69,7 +69,7 @@ def _load_workflow_file(path: str) -> object:
         msg = f"could not read workflow file: {path}"
         raise WorkflowError(msg) from exc
     try:
-        return json.loads(raw)
+        return loads_document(raw)
     except json.JSONDecodeError as exc:
         msg = f"workflow file is not valid JSON: {exc}"
         raise WorkflowError(msg) from exc

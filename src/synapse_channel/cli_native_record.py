@@ -39,7 +39,7 @@ from synapse_channel.core.native_message import (
     NATIVE_PHASES,
     NativeMessageError,
 )
-from synapse_channel.core.protocol import MessageType
+from synapse_channel.core.protocol import MessageType, loads_document
 
 __all__ = ["add_parsers", "build_record", "exchange_record"]
 
@@ -107,7 +107,7 @@ def build_record(args: argparse.Namespace) -> tuple[dict[str, Any], str]:
     for name in _OPTIONAL_FLAGS:
         record[name] = getattr(args, name)
     if args.tool_result_json is not None:
-        record["tool_result"] = json.loads(args.tool_result_json)
+        record["tool_result"] = loads_document(args.tool_result_json)
     note = ""
     if args.hash_only or len(encoded) > MAX_NATIVE_TEXT_BYTES:
         record["text"] = None

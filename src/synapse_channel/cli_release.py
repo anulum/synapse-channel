@@ -26,7 +26,7 @@ from synapse_channel.connect_failures import (
     describe_connect_failure,
     explain_silent_outcome,
 )
-from synapse_channel.core.protocol import SENDER_HUB, MessageType
+from synapse_channel.core.protocol import SENDER_HUB, MessageType, loads_document
 from synapse_channel.core.release_confirmation import ReleaseIntent
 
 AgentFactory = Callable[..., SynapseAgent]
@@ -34,7 +34,7 @@ AgentFactory = Callable[..., SynapseAgent]
 
 def _load_release_receipt(path: str | Path) -> dict[str, Any]:
     """Load and validate a release receipt JSON object from ``path``."""
-    payload = json.loads(Path(path).read_text(encoding="utf-8"))
+    payload = loads_document(Path(path).read_text(encoding="utf-8"))
     if not isinstance(payload, dict):
         raise ValueError("receipt must be a JSON object")
     return payload

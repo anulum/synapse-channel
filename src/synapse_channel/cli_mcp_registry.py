@@ -16,6 +16,7 @@ import sys
 from pathlib import Path
 
 from synapse_channel.core.aef_canonical import canonicalize_json
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.repository_boundary import discover_repository_root
 from synapse_channel.core.secret_files import read_regular_file_bytes, read_secret_file
 from synapse_channel.mcp_registry import REGISTRY_LIMIT, verify_registry
@@ -38,7 +39,7 @@ def _read_trust(path: str) -> dict[str, object]:
     raw = read_secret_file(
         target, flag="registry trust", require_single_link=True, limit=REGISTRY_LIMIT
     )
-    return object_fields(json.loads(canonicalize_json(raw)), {"version", "keys"})
+    return object_fields(loads_document(canonicalize_json(raw)), {"version", "keys"})
 
 
 def _read_registry(path: str) -> bytes:

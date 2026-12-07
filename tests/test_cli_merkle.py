@@ -327,3 +327,13 @@ def test_checkpoint_verify_reports_an_event_store_it_cannot_open(
         cli.main(["merkle", "checkpoint", str(db), "--verify", "--db-key-file", str(missing)]) == 2
     )
     assert "key file does not exist" in capsys.readouterr().err
+
+
+def test_a_proof_nested_past_the_document_bound_is_refused_as_unreadable(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The bound is checked before decoding, so every interpreter refuses the same file."""
+    proof_file = tmp_path / "deep-proof.json"
+    proof_file.write_text('{"seq": ' + "[" * 512 + "]" * 512 + "}", encoding="utf-8")
+    assert cli.main(["merkle", "verify", str(proof_file)]) == 2
+    assert "unreadable proof: JSON nested deeper than 512 levels" in capsys.readouterr().err

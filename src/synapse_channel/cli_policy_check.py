@@ -42,6 +42,7 @@ from synapse_channel.core.policy_signing import (
     load_policy_document,
     policy_provenance,
 )
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.receipt_body_signing import ReceiptBodyCheck, check_receipt_body_signature
 from synapse_channel.core.receipt_log_binding import (
     ReceiptLogBindingCheck,
@@ -65,7 +66,7 @@ def _load_receipt(path: str | Path) -> dict[str, Any]:
     except FileNotFoundError as exc:
         raise PolicyError(f"receipt file does not exist: {path}") from exc
     try:
-        data = json.loads(raw, object_pairs_hook=_unique_keys, parse_constant=_no_constant)
+        data = loads_document(raw, object_pairs_hook=_unique_keys, parse_constant=_no_constant)
     except json.JSONDecodeError as exc:
         raise PolicyError(f"invalid receipt JSON: {exc}") from exc
     if not isinstance(data, dict):

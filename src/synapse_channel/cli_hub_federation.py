@@ -27,6 +27,7 @@ from synapse_channel.core.namespace_ownership import NamespaceOwnership
 from synapse_channel.core.operator_relay_transport import parse_relay_peers
 from synapse_channel.core.peer_identity import load_peer_registration_signer
 from synapse_channel.core.peer_token import PeerToken, PeerTokenFile
+from synapse_channel.core.protocol import loads_document
 
 
 def _parse_namespace_owners(values: list[str]) -> dict[str, str]:
@@ -193,7 +194,7 @@ def validate_federation_offer(ctx: HubStartup) -> None:
     """Validate the operator-supplied federation offer before serving it."""
     if ctx.args.federation_offer:
         try:
-            offered = json.loads(Path(ctx.args.federation_offer).read_text(encoding="utf-8"))
+            offered = loads_document(Path(ctx.args.federation_offer).read_text(encoding="utf-8"))
             decode_federation_offer(offered)
         except (OSError, json.JSONDecodeError, FederationWireError) as exc:
             print(f"synapse hub: cannot serve --federation-offer: {exc}", file=sys.stderr)

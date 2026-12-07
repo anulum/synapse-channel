@@ -84,6 +84,10 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- The 30 command-line modules that decode JSON (from files, arguments,
+  captured outputs and stored records) refuse a document nested deeper than
+  512 levels before decoding, with their usual error, instead of a
+  host-dependent `RecursionError` or a decode.
 - `loads_document` also refuses with `JSONDepthError` when the interpreter's
   own decoder runs out of recursion below the bound, so no host turns a
   bounded decode into an unhandled `RecursionError`.

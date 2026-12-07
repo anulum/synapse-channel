@@ -16,6 +16,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.qualification_receipt import verify_receipt
 from synapse_channel.core.signature_suite import SignatureSuiteError, unb64
 from synapse_channel.participants.headless_kernel import DEFAULT_COMMAND_RUNNER
@@ -64,7 +65,7 @@ def _public_key(path: Path) -> bytes:
 def verify_command(args: argparse.Namespace) -> int:
     """Run ``qualify verify`` and return the process status."""
     try:
-        document = json.loads(Path(args.receipt).read_text(encoding="utf-8"))
+        document = loads_document(Path(args.receipt).read_text(encoding="utf-8"))
         report = Path(args.junit).read_bytes()
         public_key = _public_key(Path(args.public_key))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:

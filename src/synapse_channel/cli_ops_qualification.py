@@ -24,6 +24,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.secret_files import SecretFileError, read_secret_file
 from synapse_channel.operations.catalogue import Catalogue
 from synapse_channel.operations.qualification_bundle import (
@@ -39,7 +40,7 @@ from synapse_channel.operations.spec import OperationSpecError
 def json_file(path: Path) -> Any:
     """Read one JSON document, naming the file when it is not JSON."""
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        return loads_document(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:
         raise QualificationBundleError(f"{path.name} is not JSON") from exc
 

@@ -53,6 +53,7 @@ from synapse_channel.core.peer_identity import (
     PeerRegistrationSigner,
     load_peer_registration_signer,
 )
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.secure_path import SecurePathError, read_owner_only_file_bytes
 from synapse_channel.core.spend_epoch import SpendEpochError, sign_owner_revocation
 from synapse_channel.core.spend_ledger import SpendLedger, SpendLedgerError
@@ -89,7 +90,7 @@ def _document(path: str) -> dict[str, Any]:
     """Load one owner-only JSON object without following a symlink."""
     raw = read_owner_only_file_bytes(path, purpose="spend input", max_bytes=65536)
     try:
-        decoded = json.loads(raw)
+        decoded = loads_document(raw)
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise SpendLedgerError("spend input must be a UTF-8 JSON object") from exc
     if not isinstance(decoded, dict):

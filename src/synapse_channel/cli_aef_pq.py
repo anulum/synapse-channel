@@ -36,7 +36,7 @@ from synapse_channel.core.aef_countersign import (
 from synapse_channel.core.aef_sth import AefSthReport, AefSthVerdict
 from synapse_channel.core.aef_trust_file import AefTrustFileError, load_aef_trust
 from synapse_channel.core.owner_only_output import write_new_owner_only_text
-from synapse_channel.core.protocol import exceeds_json_depth
+from synapse_channel.core.protocol import exceeds_json_depth, loads_document
 from synapse_channel.core.secret_files import SecretFileError
 from synapse_channel.core.signature_suite import (
     SUITE_HYBRID,
@@ -97,7 +97,7 @@ def _read_object(path: str) -> dict[str, Any]:
         text = raw.decode("utf-8")
         if exceeds_json_depth(text, MAX_DOCUMENT_DEPTH):
             raise ValueError("nested too deeply")
-        document = json.loads(text)
+        document = loads_document(text)
     except (UnicodeDecodeError, ValueError, RecursionError):
         raise ValueError(f"{path} is not UTF-8 JSON") from None
     if not isinstance(document, dict):

@@ -23,6 +23,7 @@ from synapse_channel.core.forensic_bundle import (
     verify_forensic_bundle,
 )
 from synapse_channel.core.persistence import EventStore
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.signature_suite import (
     SUITE_ED25519,
     SUITES,
@@ -67,7 +68,7 @@ def _cmd_verify(args: argparse.Namespace) -> int:
     """Verify one forensic evidence bundle offline against a signature trust file."""
     try:
         trusted = load_trust(args.trust_file)
-        document = json.loads(Path(args.bundle).read_text(encoding="utf-8"))
+        document = loads_document(Path(args.bundle).read_text(encoding="utf-8"))
         verified = verify_forensic_bundle(document, trusted)
     except (ForensicBundleError, SignatureSuiteError, ValueError, OSError) as exc:
         print(str(exc), file=sys.stderr)

@@ -16,6 +16,7 @@ import math
 import time
 from pathlib import Path
 
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.secret_files import read_secret_file
 from synapse_channel.host_sessions import HostSessionMonitor
 
@@ -153,7 +154,7 @@ def _cmd_pid_monitor(args: argparse.Namespace) -> int:
                         raise ValueError(f"host feed unavailable (HTTP {response.status})")
                 finally:
                     connection.close()
-            document: object = json.loads(raw)
+            document: object = loads_document(raw)
             if (
                 not isinstance(document, dict)
                 or type(document.get("version")) is not int

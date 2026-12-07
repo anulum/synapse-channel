@@ -41,6 +41,7 @@ import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.sandbox_paths import PreopenCheck, check_preopen_host
 from synapse_channel.core.sandbox_policy import (
     CapabilityManifest,
@@ -101,7 +102,7 @@ def _load_manifest(path: str) -> CapabilityManifest:
     except OSError as exc:
         raise SandboxManifestError(f"could not read manifest file: {path}") from exc
     try:
-        data = json.loads(raw)
+        data = loads_document(raw)
     except json.JSONDecodeError as exc:
         raise SandboxManifestError(f"manifest is not valid JSON: {exc}") from exc
     return manifest_from_dict(data)

@@ -28,7 +28,6 @@ not what it started. A server whose name does not contain ``synapse``, a replace
 
 from __future__ import annotations
 
-import json
 import os
 import shutil
 import sys
@@ -42,6 +41,7 @@ from synapse_channel.claude_plugin_install import configured_profile_root, inspe
 from synapse_channel.cli_claim_hook_common import resolve_synapse_binary
 from synapse_channel.client.diagnostics import Diagnosis
 from synapse_channel.core import process_launch
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.mutation_governance import inspect_mutation_governance
 
 DefinitionStatus = Literal["genuine", "other-install", "foreign", "remote"]
@@ -210,7 +210,7 @@ def scan_host_sources(*, home: Path, project: Path, env: Mapping[str, str]) -> H
         if not path.is_file():
             continue
         try:
-            data = json.loads(_read_bounded(path))
+            data = loads_document(_read_bounded(path))
         except (OSError, UnicodeError, ValueError) as exc:
             problems.append(f"cannot inspect {path}: {exc}")
             continue

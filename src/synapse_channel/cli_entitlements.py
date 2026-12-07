@@ -48,7 +48,7 @@ from synapse_channel.core.entitlements import (
 from synapse_channel.core.journal import EventKind
 from synapse_channel.core.journal_replay import replay
 from synapse_channel.core.persistence_reader import EventLogReader
-from synapse_channel.core.protocol import MessageType
+from synapse_channel.core.protocol import MessageType, loads_document
 from synapse_channel.core.secure_path import SecurePathError, read_owner_only_file_bytes
 
 
@@ -61,7 +61,7 @@ def _read_input(path: str) -> dict[str, object]:
     """Load one owner-only JSON event without following a symlink."""
     raw = read_owner_only_file_bytes(path, purpose="entitlement input", max_bytes=65536)
     try:
-        decoded = json.loads(raw)
+        decoded = loads_document(raw)
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise EntitlementError("entitlement input must be a UTF-8 JSON object") from exc
     if not isinstance(decoded, dict):
@@ -85,7 +85,7 @@ def _record(args: argparse.Namespace) -> int:
 def _ollama_event(raw: bytes, window_id: str, window_event_id: str) -> dict[str, object]:
     """Extract only token counts from a final official Ollama response."""
     try:
-        response = json.loads(raw)
+        response = loads_document(raw)
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise EntitlementError("Ollama input must be one UTF-8 JSON object") from exc
     if not isinstance(response, dict) or response.get("done") is not True:
@@ -180,7 +180,7 @@ def _compute_tasks(path: str) -> list[dict[str, object]]:
     """Read a private, bounded list of exact candidate work specifications."""
     raw = read_owner_only_file_bytes(path, purpose="compute tasks", max_bytes=65536)
     try:
-        decoded = json.loads(raw)
+        decoded = loads_document(raw)
     except (UnicodeError, json.JSONDecodeError) as exc:
         raise ComputeCreditError("compute task input must be UTF-8 JSON") from exc
     if not isinstance(decoded, dict) or set(decoded) != {"tasks"}:

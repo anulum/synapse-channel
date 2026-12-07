@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-import json
 import random
 import sys
 from collections.abc import Callable, Coroutine
@@ -29,7 +28,7 @@ from synapse_channel.connect_failures import (
     is_superseded_close,
     is_takeover_refused_close,
 )
-from synapse_channel.core.protocol import MessageType, is_directed, wakes
+from synapse_channel.core.protocol import MessageType, is_directed, loads_document, wakes
 from synapse_channel.core.wake_capability import WAKE_PANE_BRIDGE, WAKE_PASSIVE
 from synapse_channel.machine_identity import machine_identity_agent_kwargs
 from synapse_channel.mailbox_cursor import read_waiter_cursor, save_cursor
@@ -73,7 +72,7 @@ def _load_dispatch_card(path: Path) -> dict[str, Any] | None:
     the caller continues unregistered either way.
     """
     try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
+        raw = loads_document(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         print(
             f"capability card {path}: unreadable or invalid JSON ({exc}); continuing unregistered."

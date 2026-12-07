@@ -63,6 +63,7 @@ from synapse_channel.core.aef_verification import (
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.owner_only_output import write_new_owner_only_text
 from synapse_channel.core.persistence_sqlcipher import connect_event_store
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.receipt_signing import (
     ReceiptSigningError,
     load_receipt_signing_key,
@@ -92,7 +93,7 @@ def _read_bounded(path: str, *, limit: int = _MAX_DOCUMENT_BYTES) -> bytes:
 
 def _json_object(raw: bytes, label: str) -> dict[str, Any]:
     try:
-        value = json.loads(raw.decode("utf-8"))
+        value = loads_document(raw.decode("utf-8"))
     except (UnicodeDecodeError, ValueError):
         raise AefInputError(f"{label} is not UTF-8 JSON") from None
     if not isinstance(value, dict):
@@ -109,7 +110,7 @@ def _receipts(path: str) -> Iterator[dict[str, Any]]:
                 yield _json_object(line, f"{path} line {number}")
         return
     try:
-        document = json.loads(raw.decode("utf-8"))
+        document = loads_document(raw.decode("utf-8"))
     except (UnicodeDecodeError, ValueError):
         raise AefInputError(f"{path} is not UTF-8 JSON") from None
     items = document if isinstance(document, list) else [document]

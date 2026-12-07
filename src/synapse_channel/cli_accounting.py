@@ -33,6 +33,7 @@ from synapse_channel.core.accounting import (
     render_human,
     run_accounting_report,
 )
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.waiter_identity import waiter_owner
 
 
@@ -98,7 +99,7 @@ def _load_budgets(path: str | None) -> dict[str, float] | None:
 def _read_json_object(path: str) -> dict[str, Any]:
     """Return a JSON object loaded from ``path``."""
     try:
-        loaded = json.loads(Path(path).read_text(encoding="utf-8"))
+        loaded = loads_document(Path(path).read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         msg = f"could not read JSON file {path}: {exc}"
         raise ValueError(msg) from exc

@@ -53,7 +53,7 @@ from synapse_channel.cli_operation_seal import add_seal_parsers
 from synapse_channel.cli_operation_stop import add_stop_parsers
 from synapse_channel.client.agent import SynapseAgent, default_hub_uri
 from synapse_channel.core.aef_canonical import canonicalize_json
-from synapse_channel.core.protocol import MessageType
+from synapse_channel.core.protocol import MessageType, loads_document
 from synapse_channel.core.result_verification_record import (
     SCHEMA,
     SCHEMA_V2,
@@ -209,7 +209,7 @@ def _read_record(path: Path) -> dict[str, Any]:
         data = handle.read(_MAX_RECORD_BYTES + 1)
     if len(data) > _MAX_RECORD_BYTES:
         raise ValueError(f"the record is larger than {_MAX_RECORD_BYTES} bytes")
-    document = json.loads(data.decode("utf-8"))
+    document = loads_document(data.decode("utf-8"))
     if not isinstance(document, dict):
         raise ValueError("the record is not a JSON object")
     return document
@@ -221,7 +221,7 @@ def _read_intent(path: Path) -> dict[str, Any]:
         data = handle.read(_MAX_RECORD_BYTES + 1)
     if len(data) > _MAX_RECORD_BYTES:
         raise ValueError(f"the intent is larger than {_MAX_RECORD_BYTES} bytes")
-    document = json.loads(canonicalize_json(data))
+    document = loads_document(canonicalize_json(data))
     if not isinstance(document, dict):
         raise ValueError("the intent is not a JSON object")
     return document

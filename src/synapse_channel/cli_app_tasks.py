@@ -16,13 +16,14 @@ from pathlib import Path
 from typing import Any
 
 from synapse_channel.core import app_tasks
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.secure_path import SecurePathError, read_owner_only_file_bytes
 
 
 def _input(path: str) -> dict[str, Any]:
     raw = read_owner_only_file_bytes(Path(path), purpose="app task input", max_bytes=1_048_576)
     try:
-        value = json.loads(raw)
+        value = loads_document(raw)
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise app_tasks.AppTaskError("input must be one UTF-8 JSON object") from exc
     if not isinstance(value, dict):

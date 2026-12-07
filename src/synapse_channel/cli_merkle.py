@@ -44,6 +44,7 @@ from synapse_channel.core.merkle_checkpoint import (
     checkpoint_path_for,
 )
 from synapse_channel.core.persistence_reader import EventLogReader
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.receipt_signing import (
     ReceiptSigningError,
     generate_receipt_signing_key,
@@ -121,7 +122,7 @@ def _cmd_verify(args: argparse.Namespace) -> int:
         print(f"missing proof file: {path}", file=sys.stderr)
         return 2
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = loads_document(path.read_text(encoding="utf-8"))
         proof = proof_from_json(data)
     except (ValueError, OSError) as exc:
         print(f"unreadable proof: {exc}", file=sys.stderr)

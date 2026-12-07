@@ -29,6 +29,7 @@ import asyncio
 import json
 from pathlib import Path
 
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.receipt_signing import ReceiptSigningError, load_receipt_verification_key
 from synapse_channel.effect_suite.cases import VARIANTS
 from synapse_channel.effect_suite.record import (
@@ -80,7 +81,7 @@ def cmd_verify(args: argparse.Namespace) -> int:
     invalid = 0
     for path in args.records:
         try:
-            record = json.loads(Path(path).read_text(encoding="utf-8"))
+            record = loads_document(Path(path).read_text(encoding="utf-8"))
         except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
             print(f"effect suite verify refused: cannot read {path}: {type(exc).__name__}")
             return EXIT_UNUSABLE

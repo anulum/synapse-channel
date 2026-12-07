@@ -25,7 +25,7 @@ from typing import Any
 from synapse_channel.client.agent import SynapseAgent, default_hub_uri
 from synapse_channel.connect_failures import closed_after_ready
 from synapse_channel.core.approvals import run_approval_report
-from synapse_channel.core.protocol import MessageType
+from synapse_channel.core.protocol import MessageType, loads_document
 from synapse_channel.core.review_feedback import (
     AuthorBinding,
     ReviewFeedbackError,
@@ -82,7 +82,7 @@ def _bind(args: argparse.Namespace) -> int:
 
 def _headers(path: str) -> dict[str, str]:
     raw = read_owner_only_file_bytes(path, purpose="review headers", max_bytes=8192)
-    decoded = json.loads(raw)
+    decoded = loads_document(raw)
     if (
         not isinstance(decoded, dict)
         or set(decoded) != {"X-Hub-Signature-256", "X-GitHub-Event", "X-GitHub-Delivery"}
