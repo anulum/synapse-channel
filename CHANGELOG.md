@@ -18,6 +18,15 @@ execution evidence when carrying a release claim forward.
 
 ## [Unreleased]
 
+### Added
+
+- `synapse work` is served by the separately installed `ordinantia`
+  package through a `synapse.cli` entry point. Only allowlisted commands
+  load, and only from the distribution the allowlist names, checked before
+  import; built-in commands are never overridden. The plugin path does not
+  load the hub, and a plugin that fails to import is skipped with a
+  diagnostic, so `--help` and the built-in commands keep working.
+
 ### Changed
 
 - `tools/check_commit_trailers.py` now recognises and validates contiguous

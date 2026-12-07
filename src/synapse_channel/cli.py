@@ -302,6 +302,79 @@ def _unit_owning(command: str) -> str | None:
     return None
 
 
+#: Explicitly allowlisted external ``synapse.cli`` plugins: ``{command -> distribution}``.
+#: Checked against ``ep.dist.name`` before ``ep.load()`` so unapproved packages
+#: installed in the environment can never inject commands into a CLI handling hub tokens.
+_ALLOWED_CLI_PLUGINS: dict[str, str] = {
+    "work": "ordinantia",
+}
+
+
+def _builtin_commands() -> frozenset[str]:
+    """Return the complete set of built-in top-level command names."""
+    return frozenset(command for _spec, commands in _REGISTRATION_UNITS for command in commands)
+
+
+def _normalise_distribution_name(name: str) -> str:
+    """Normalise a Python distribution name for PEP 503 comparison."""
+    return name.lower().replace("_", "-")
+
+
+def _register_cli_plugins(
+    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
+    *,
+    command: str | None = None,
+) -> bool:
+    """Load allowlisted ``synapse.cli`` entry-point registrars.
+
+    Returns ``True`` when at least one allowlisted plugin was registered.
+    Built-in commands are never overridden, and unapproved distributions are
+    ignored before ``ep.load()`` with a diagnostic on stderr. A plugin that
+    fails to import or register is skipped with a diagnostic too, so a broken
+    optional install never breaks ``--help`` or the built-in commands.
+    """
+    builtins = _builtin_commands()
+    if command is not None and (command in builtins or command not in _ALLOWED_CLI_PLUGINS):
+        return False
+
+    from importlib.metadata import entry_points
+
+    registered = False
+    for ep in entry_points(group="synapse.cli"):
+        if command is not None and ep.name != command:
+            continue
+        if ep.name in builtins or ep.name in subparsers.choices:
+            continue
+        expected_dist = _ALLOWED_CLI_PLUGINS.get(ep.name)
+        dist_name = ep.dist.name if ep.dist is not None else None
+        if (
+            expected_dist is None
+            or dist_name is None
+            or (
+                _normalise_distribution_name(dist_name)
+                != _normalise_distribution_name(expected_dist)
+            )
+        ):
+            print(
+                f"synapse: ignoring unapproved synapse.cli plugin {ep.name!r} "
+                f"from distribution {dist_name or 'unknown'!r}",
+                file=sys.stderr,
+            )
+            continue
+        try:
+            registrar: _Registrar = ep.load()
+            registrar(subparsers)
+        except Exception as exc:  # a broken optional plugin must not break the core CLI
+            print(
+                f"synapse: plugin {ep.name!r} from distribution {dist_name!r} "
+                f"failed to load: {exc}",
+                file=sys.stderr,
+            )
+            continue
+        registered = True
+    return registered
+
+
 def _requested_command(argv: list[str]) -> str | None:
     """Return the first positional token of ``argv`` — the subcommand candidate.
 
@@ -322,10 +395,12 @@ def build_parser(*, command: str | None = None) -> argparse.ArgumentParser:
     Parameters
     ----------
     command : str or None, optional
-        When given and recognised, register only the unit that owns this
-        command, so start-up imports stay proportional to what will actually
-        run. ``None`` or an unrecognised name registers every unit — the full
-        parser then renders ``--help`` and the canonical unknown-command error.
+        When given and recognised, register only the unit (or allowlisted
+        ``synapse.cli`` plugin) that owns this command, so start-up imports
+        stay proportional to what will actually run. ``None`` or an
+        unrecognised name registers every unit and allowlisted plugin — the
+        full parser then renders ``--help`` and the canonical unknown-command
+        error.
     """
     parser = argparse.ArgumentParser(prog="synapse", description="Synapse multi-agent channel.")
     parser.add_argument("--version", action=_VersionAction)
@@ -334,9 +409,12 @@ def build_parser(*, command: str | None = None) -> argparse.ArgumentParser:
     owner = _unit_owning(command) if command is not None else None
     if owner is not None:
         _registrar(owner)(sub)
+    elif command is not None and _register_cli_plugins(sub, command=command):
+        pass
     else:
         for spec, _commands in _REGISTRATION_UNITS:
             _registrar(spec)(sub)
+        _register_cli_plugins(sub)
 
     # Give every command that takes --token a --token-file companion, so the secret
     # can come from a file instead of argv (which is visible to anyone running `ps`).

@@ -16,6 +16,7 @@ from collections import Counter
 import pytest
 
 from synapse_channel.cli import (
+    _ALLOWED_CLI_PLUGINS,
     _REGISTRATION_UNITS,
     _registrar,
     _requested_command,
@@ -34,13 +35,14 @@ def _subparsers_action(
 
 
 def test_units_cover_exactly_the_full_surface() -> None:
-    # The union of declared commands must equal what a full build registers;
+    # The union of declared commands must equal what a full build registers
+    # (excluding any installed allowlisted external plugins);
     # a command declared twice would make lazy ownership ambiguous.
     declared = Counter(command for _spec, commands in _REGISTRATION_UNITS for command in commands)
     duplicated = [command for command, count in declared.items() if count > 1]
     assert not duplicated, f"commands owned by more than one unit: {duplicated}"
     full = _subparsers_action(build_parser())
-    assert set(declared) == set(full.choices)
+    assert set(declared) == set(full.choices) - set(_ALLOWED_CLI_PLUGINS)
 
 
 def test_each_unit_registers_exactly_its_declared_commands() -> None:
