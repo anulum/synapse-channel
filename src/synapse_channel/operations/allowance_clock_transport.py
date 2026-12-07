@@ -10,7 +10,6 @@
 from __future__ import annotations
 
 import asyncio
-import json
 import os
 from abc import abstractmethod
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
@@ -19,6 +18,7 @@ from typing import Protocol
 
 from synapse_channel.core.allowance_clock import AllowanceClockRefused, AllowanceClockRequest
 from synapse_channel.core.owned_process import kill_owned_process
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.operations.runner import RunPlan
 
 _LINE_LIMIT = 4096
@@ -40,7 +40,7 @@ async def read_seat_adapter(process: asyncio.subprocess.Process) -> object:
     stream = process.stdout
     assert stream is not None
     try:
-        return json.loads(await stream.readline())
+        return loads_document(await stream.readline())
     except (ValueError, RecursionError):
         raise AllowanceClockRefused("the seat adapter response was invalid") from None
 

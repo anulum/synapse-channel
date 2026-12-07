@@ -17,7 +17,6 @@ returned only as an HMAC under the owner's fingerprint key.
 from __future__ import annotations
 
 import asyncio
-import json
 import os
 import re
 from collections.abc import Awaitable, Callable, Mapping
@@ -26,6 +25,7 @@ from typing import Final
 
 from synapse_channel.core.allowance_fingerprint import FingerprintReason, account_fingerprint
 from synapse_channel.core.allowance_snapshot import VENDORS, Reader
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.participants.allowance_read import AllowanceReadError, read_codex_account
 
 CLAUDE_CONFIG_LIMIT: Final = 16 * 1_048_576
@@ -62,7 +62,7 @@ def claude_identity(path: Path) -> tuple[str, ...] | None:
     if len(data) > CLAUDE_CONFIG_LIMIT:
         return None
     try:
-        document = json.loads(data.decode("utf-8"))
+        document = loads_document(data.decode("utf-8"))
     except (ValueError, RecursionError):
         return None
     account = document.get("oauthAccount") if isinstance(document, dict) else None

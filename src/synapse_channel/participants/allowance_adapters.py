@@ -9,11 +9,11 @@
 
 from __future__ import annotations
 
-import json
 from datetime import UTC, datetime
 from typing import cast
 
 from synapse_channel.core.allowance_snapshot import CODEX_PLANS, label
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.participants.allowance import (
     AllowanceWindow,
     Reader,
@@ -41,7 +41,7 @@ def _array(value: object) -> list[object]:
 def decode_allowance_json(data: bytes) -> object:
     """Decode vendor JSON without exposing invalid contents in an error."""
     try:
-        value: object = json.loads(data)
+        value: object = loads_document(data)
     except (ValueError, RecursionError):
         return None
     return value

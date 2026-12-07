@@ -228,6 +228,7 @@ FROZEN_ERROR_CODES: dict[str, tuple[str, str, type[BaseException]]] = {
         ValueError,
     ),
     "PiRpcError": ("synapse_channel.participants.pi_rpc", "pi_rpc", ValueError),
+    "JSONDepthError": ("synapse_channel.core.protocol", "json_depth", ValueError),
     "ProviderHTTPError": ("synapse_channel.client.provider_http", "provider_http", RuntimeError),
     "ReviewFeedbackError": ("synapse_channel.core.review_feedback", "review_feedback", ValueError),
     "VerdictRecordError": ("synapse_channel.core.verdict_records", "verdict_record", ValueError),

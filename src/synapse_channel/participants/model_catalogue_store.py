@@ -14,6 +14,7 @@ import os
 import tempfile
 from pathlib import Path
 
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.participants.model_catalogue import (
     CatalogueError,
     ModelCatalogue,
@@ -44,7 +45,7 @@ def read_catalogue_json(path: Path) -> object:
     if len(data) > _MAX_JSON_BYTES:
         raise CatalogueError("model catalogue input exceeds 1 MiB")
     try:
-        payload: object = json.loads(data, object_pairs_hook=_unique_fields)
+        payload: object = loads_document(data, object_pairs_hook=_unique_fields)
     except CatalogueError:
         raise
     except (ValueError, RecursionError) as error:

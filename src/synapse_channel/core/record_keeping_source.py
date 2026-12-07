@@ -14,7 +14,6 @@ are never changed. All rows in a result share one read transaction.
 from __future__ import annotations
 
 import contextlib
-import json
 import math
 import sqlite3
 from collections.abc import Generator, Iterator
@@ -29,6 +28,7 @@ from synapse_channel.core.persistence_sqlcipher import (
     apply_sqlcipher_key,
     import_sqlcipher_module,
 )
+from synapse_channel.core.protocol import loads_document
 
 DEFAULT_MAX_EVENTS = 100_000
 DEFAULT_MAX_PAYLOAD_BYTES = 64 * 1024 * 1024
@@ -145,7 +145,7 @@ def _event_metadata(row: tuple[object, ...]) -> tuple[int, float, str, str]:
 def _decode(row: tuple[object, ...], key: RowMacAuthenticator | None) -> RecordSourceEvent:
     seq, timestamp, kind, encoded = _event_metadata(row)
     mac = row[4]
-    payload = json.loads(
+    payload = loads_document(
         encoded,
         object_pairs_hook=_unique_object,
         parse_float=_finite_float,

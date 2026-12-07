@@ -21,12 +21,12 @@ mirror field requires a version bump.
 
 from __future__ import annotations
 
-import json
 import math
 import re
 from typing import Any
 
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.protocol import JSONDepthError, loads_document
 
 MIRROR_CONTRACT_VERSION = 1
 """Supported advisory Fleet mirror export contract version."""
@@ -157,9 +157,9 @@ def parse_mirror(raw: str) -> dict[str, Any]:
     if len(raw.encode()) > MAX_MIRROR_BYTES:
         raise ValueError("mirror exceeds byte limit")
     try:
-        parsed = json.loads(raw, object_pairs_hook=_unique)
+        parsed = loads_document(raw, object_pairs_hook=_unique)
         _finite(parsed)
-    except (RecursionError, OverflowError) as exc:
+    except (JSONDepthError, RecursionError, OverflowError) as exc:
         raise ValueError("mirror nesting or number exceeds limit") from exc
     doc = _mapping_with_optional_generation(parsed, _ENVELOPE_REQUIRED, "envelope")
     if type(doc["version"]) is not int or doc["version"] != MIRROR_CONTRACT_VERSION:

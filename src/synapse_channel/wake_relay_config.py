@@ -13,11 +13,11 @@ notice. The caller must supply the same seat, UUID and execution host each time.
 
 from __future__ import annotations
 
-import json
 import re
 from dataclasses import dataclass
 from pathlib import Path
 
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.secret_files import read_secret_file
 from synapse_channel.wake_adapters import WakeTarget
 from synapse_channel.wake_adapters.codex_queue import canonical_session
@@ -127,7 +127,7 @@ def load_relay_binding(path: Path) -> RelayBinding:
         path, flag="wake relay binding", require_single_link=True, limit=16_384
     )
     try:
-        document: object = json.loads(content)
+        document: object = loads_document(content)
     except (ValueError, RecursionError) as exc:
         raise ValueError("wake relay binding is not valid JSON") from exc
     return _decode(document)

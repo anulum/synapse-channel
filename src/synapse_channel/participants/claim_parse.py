@@ -23,6 +23,7 @@ from dataclasses import dataclass
 from pathlib import PureWindowsPath
 
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.terminal_text import terminal_text
 
 MAX_PATHS = 64
@@ -158,7 +159,7 @@ def parse_proposal(raw: str) -> ProposedClaim:
     if len(raw) > MAX_RESPONSE_CHARS:
         raise ProposalError("provider response exceeds the size limit")
     try:
-        payload = json.loads(raw, object_pairs_hook=_unique_object)
+        payload = loads_document(raw, object_pairs_hook=_unique_object)
     except (ValueError, RecursionError) as exc:
         raise ProposalError("provider response must be one unambiguous JSON object") from exc
     if not isinstance(payload, dict) or set(payload) - {"paths", "task", "base", "scope_note"}:

@@ -19,15 +19,16 @@ from synapse_channel.core.capability_card_signing import (
 )
 from synapse_channel.core.delivery_receipts import expired_receipt_payload
 from synapse_channel.core.pending_receipts import ReceiptEntry
+from synapse_channel.core.protocol import JSONDepthError
 from synapse_channel.fleet_mirror_contract import parse_mirror
 
 
 def test_mirror_nested_beyond_the_parser_limit_is_a_bounded_value_error() -> None:
-    """A mirror nested past the interpreter's recursion limit is refused, not crashed on."""
-    deep = "[" * 100_000 + "]" * 100_000
-    with pytest.raises(ValueError, match="^mirror nesting or number exceeds limit$") as caught:
-        parse_mirror(deep)
-    assert isinstance(caught.value.__cause__, RecursionError)
+    """A mirror nested past the document bound is refused before decoding, not crashed on."""
+    for deep in ("[" * 100_000 + "]" * 100_000, "[" * 513 + "]" * 513):
+        with pytest.raises(ValueError, match="^mirror nesting or number exceeds limit$") as caught:
+            parse_mirror(deep)
+        assert isinstance(caught.value.__cause__, JSONDepthError)
 
 
 def test_capability_card_that_is_not_utf8_is_named_unreadable(tmp_path: Path) -> None:

@@ -76,6 +76,16 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- The 21 readers that relied on the JSON decoder raising
+  `RecursionError` to refuse deeply nested input now refuse it past 512
+  levels before decoding (new `core.protocol.loads_document`). They read
+  configuration files, captured outputs, stored rows, the record-keeping
+  journal source and the row-authentication ring. From Python 3.14 the
+  decoder's limit follows the C stack and differs between platforms, so
+  the same document could be refused on one host and accepted on
+  another. Two guard tests keep a decode, whether it sits inside the
+  handler or in a function the handler calls, from relying on
+  `RecursionError` again.
 - The AEF countersign and tree head reader and the operations projection
   parser check JSON nesting depth before decoding, with a bound of 512
   levels. From Python 3.14 the decoder's own recursion limit follows the C

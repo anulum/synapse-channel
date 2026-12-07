@@ -45,6 +45,7 @@ from pathlib import Path
 from typing import Any, Literal, TypeGuard
 
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.protocol import loads_document
 
 ROW_MAC_DOMAIN = b"SYNAPSE-CHANNEL:EVENT-ROW-MAC:v1\x00"
 """Domain separator prepended to every v1 row MAC input."""
@@ -516,7 +517,7 @@ def _parse_ring_entry(raw: object, path: Path) -> RowMacRingEntry:
 def parse_row_mac_ring(text: str, path: Path) -> RowMacRing:
     """Parse a ``synapse-row-mac-ring.v1`` JSON document into a validated ring."""
     try:
-        data: Any = json.loads(text)
+        data: Any = loads_document(text)
     except ValueError as exc:
         raise RowMacError(f"row-authentication ring {path} is not valid JSON") from exc
     if not isinstance(data, dict) or data.get("schema") != ROW_MAC_RING_SCHEMA:

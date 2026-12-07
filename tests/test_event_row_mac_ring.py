@@ -70,6 +70,7 @@ from synapse_channel.core.journal import EventKind, record_claim
 from synapse_channel.core.journal_export import export_store
 from synapse_channel.core.merkle import build_root, verify_root
 from synapse_channel.core.persistence import EventStore
+from synapse_channel.core.protocol import JSONDepthError
 from synapse_channel.core.record_keeping_source import iter_record_source
 from synapse_channel.core.state import TaskClaim
 from synapse_channel.hub_writer_lock import hold_hub_writer_lock
@@ -797,3 +798,11 @@ def test_federation_api_exports_row_mac_ring_surface() -> None:
     assert federation_api.RowMacRing is RowMacRing
     assert federation_api.RowMacRingEntry is RowMacRingEntry
     assert federation_api.load_row_mac_ring is load_row_mac_ring
+
+
+def test_ring_nested_past_the_document_bound_is_refused_as_invalid_json(tmp_path: Path) -> None:
+    """A ring document deeper than the bound fails the same way on every interpreter."""
+    deep = '{"schema":' + "[" * 512 + "]" * 512 + "}"
+    with pytest.raises(RowMacError, match="is not valid JSON") as refused:
+        parse_row_mac_ring(deep, tmp_path / "ring.key")
+    assert isinstance(refused.value.__cause__, JSONDepthError)

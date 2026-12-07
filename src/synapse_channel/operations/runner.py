@@ -56,6 +56,7 @@ from pathlib import Path
 from typing import Any, NoReturn, TypeGuard, cast
 
 from synapse_channel.core.allowance_clock import ALLOWANCE_CLOCK_OPERATION, AllowanceClockRequest
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.secret_files import SecretFileError, read_secret_file
 from synapse_channel.operations.catalogue import Catalogue
 from synapse_channel.operations.qualification_bundle import gate
@@ -362,7 +363,7 @@ def load_grants(path: Path, *, owner_only: bool = False) -> list[dict[str, Any]]
     """
     text = _grant_file_text(path, owner_only=owner_only)
     try:
-        payload = json.loads(
+        payload = loads_document(
             text,
             parse_constant=_reject_grant_constant,
             object_pairs_hook=_unique_grant_fields if owner_only else None,

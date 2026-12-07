@@ -26,6 +26,7 @@ from synapse_channel.core.protected_write_listener import (
     validate_protected_authority_listener as validate_protected_authority_listener,
 )
 from synapse_channel.core.protected_write_unix_exchange import require_native_unix_credentials
+from synapse_channel.core.protocol import loads_document
 
 _MAX_REQUEST_BYTES = 16_384
 _READ_TIMEOUT_SECONDS = 5.0
@@ -126,7 +127,7 @@ async def handle_operator_connection(
             if not 0 < length <= _MAX_REQUEST_BYTES:
                 raise ValueError("operator command size refused")
             raw = await asyncio.wait_for(reader.readexactly(length), _READ_TIMEOUT_SECONDS)
-            command = json.loads(raw, object_pairs_hook=_closed_object)
+            command = loads_document(raw, object_pairs_hook=_closed_object)
             if type(command) is not dict:
                 raise ValueError("operator command must be an object")
             if command.get("op") == "issue" and command.keys() == {"op", "metadata"}:

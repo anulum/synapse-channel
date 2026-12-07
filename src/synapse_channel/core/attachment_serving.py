@@ -9,7 +9,6 @@
 
 from __future__ import annotations
 
-import json
 import math
 import time
 from collections.abc import Callable
@@ -18,6 +17,7 @@ from pathlib import Path
 
 from synapse_channel.core.attachment_store import AttachmentError, AttachmentStore
 from synapse_channel.core.hub_address import is_valid_hub_id
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.secret_files import SecretFileError, read_secret_file
 
 MAX_ATTACHMENT_GRANTS_BYTES = 65_536
@@ -77,7 +77,7 @@ class AttachmentServingPolicy:
                 require_single_link=True,
                 limit=MAX_ATTACHMENT_GRANTS_BYTES,
             )
-            document: object = json.loads(raw, object_pairs_hook=_object)
+            document: object = loads_document(raw, object_pairs_hook=_object)
             if (
                 not isinstance(document, dict)
                 or set(document) != {"version", "grants"}

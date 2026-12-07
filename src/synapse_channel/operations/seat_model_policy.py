@@ -9,7 +9,6 @@
 
 from __future__ import annotations
 
-import json
 import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
@@ -28,6 +27,7 @@ from synapse_channel.core.allowance_ledger import allowance_report, bound_allowa
 from synapse_channel.core.entitlements import parse_time
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.frame_canonical import FrameCanonicalError, frame_canonical_json
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.secret_files import read_secret_file
 from synapse_channel.core.secure_path import SecurePathError, assert_owner_only_dir_path
 from synapse_channel.operations.row import AUTHORITY_OF_EFFECT, SEAT_MODEL_APPLY_OPERATION
@@ -165,7 +165,7 @@ def _unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
 
 
 def _owner_document(path: Path, purpose: str) -> object:
-    return json.loads(
+    return loads_document(
         read_secret_file(path, flag=purpose, require_single_link=True),
         object_pairs_hook=_unique_object,
     )

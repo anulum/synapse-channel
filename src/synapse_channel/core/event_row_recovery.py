@@ -19,7 +19,6 @@ archives and explicitly removes the affected settled row.
 from __future__ import annotations
 
 import hashlib
-import json
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -27,6 +26,7 @@ from enum import StrEnum
 from typing import Any, cast
 
 from synapse_channel.core.member_text import MemberText
+from synapse_channel.core.protocol import loads_document
 
 CORRUPT_EVENT_KIND = "corrupt_event"
 """Synthetic in-memory event kind used for a quarantined SQLite row."""
@@ -302,7 +302,7 @@ def decode_event_row(row: Sequence[object]) -> DecodedEventRow:
     payload: dict[str, Any] | None = None
     if text is not None:
         try:
-            parsed = json.loads(text)
+            parsed = loads_document(text)
         except (ValueError, RecursionError):
             reasons.append(CorruptEventReason.INVALID_JSON)
         else:

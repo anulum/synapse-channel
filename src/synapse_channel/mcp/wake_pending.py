@@ -14,6 +14,7 @@ import sqlite3
 from pathlib import Path
 
 from synapse_channel.core.pending_work import MAX_PENDING_WORK, PendingItem
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.mcp.pending_work import PendingSnapshot, decode_pending_items
 from synapse_channel.mcp.wake_database import wake_database
 from synapse_channel.mcp.wake_pointer import (
@@ -33,7 +34,7 @@ def _stored_items(connection: sqlite3.Connection) -> tuple[PendingItem, ...]:
     try:
         if row is not None and (type(row[0]) is not str or len(row[0]) > 131072):
             raise ValueError("invalid pending recovery record")
-        return decode_pending_items(json.loads(row[0])) if row else ()
+        return decode_pending_items(loads_document(row[0])) if row else ()
     except (ValueError, TypeError, RecursionError):
         raise WakeLedgerError("invalid stored pending recovery record") from None
 

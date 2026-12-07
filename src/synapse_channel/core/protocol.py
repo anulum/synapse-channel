@@ -27,6 +27,8 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
+from synapse_channel.core.errors import SynapseError
+
 SENDER_HUB = "SynapseHub"
 """Reserved sender name stamped on every hub-originated message."""
 
@@ -194,6 +196,16 @@ Real Synapse envelopes nest only a few levels, so the bound is generous headroom
 well under the interpreter recursion limit.
 """
 
+MAX_DOCUMENT_DEPTH = 512
+"""Deepest array/object nesting accepted in a stored or exchanged JSON document.
+
+Files, captured outputs and stored rows read with :func:`loads_document` are
+refused past this depth before decoding. From Python 3.14 the JSON decoder's own
+recursion limit follows the C stack and differs between platforms, so a decoder
+``RecursionError`` is no longer a dependable bound. Real documents nest a few
+levels; the bound stays below every decoder's own limit.
+"""
+
 
 def exceeds_json_depth(text: str, max_depth: int) -> bool:
     """Return whether ``text`` nests arrays/objects deeper than ``max_depth``.
@@ -308,6 +320,68 @@ def loads_bounded(raw: str | bytes, max_depth: int = MAX_JSON_DEPTH) -> Any:
         # without this an unhandled UnicodeDecodeError would kill a hub connection
         # with a 1011 instead of returning a clean "Malformed JSON." error frame.
         raise json.JSONDecodeError("frame is not valid UTF-8 text", text, 0) from exc
+
+
+class JSONDepthError(SynapseError, json.JSONDecodeError):
+    """A JSON document nested deeper than the bound its reader accepts.
+
+    A :class:`json.JSONDecodeError`, so a reader that refuses malformed JSON
+    refuses it too; a reader with its own message for excessive nesting can tell
+    it apart.
+    """
+
+    code = "json_depth"
+
+
+def loads_document(
+    raw: str | bytes | bytearray, *, max_depth: int = MAX_DOCUMENT_DEPTH, **options: Any
+) -> Any:
+    """Decode one JSON document like :func:`json.loads`, refusing it past ``max_depth``.
+
+    Bytes are decoded the way :func:`json.loads` decodes them (UTF-8, UTF-16 or
+    UTF-32, detected from the first bytes) before the nesting is scanned, so the
+    scan reads the same text the decoder would.
+
+    Parameters
+    ----------
+    raw : str, bytes or bytearray
+        The JSON text or its encoded bytes.
+    max_depth : int, optional
+        Deepest array/object nesting accepted. Defaults to :data:`MAX_DOCUMENT_DEPTH`.
+    **options : Any
+        Keyword arguments passed to :func:`json.loads` unchanged, for example
+        ``object_pairs_hook`` or ``parse_constant``.
+
+    Returns
+    -------
+    Any
+        The decoded JSON value.
+
+    Raises
+    ------
+    JSONDepthError
+        When the document nests deeper than ``max_depth``.
+    json.JSONDecodeError
+        When the document is malformed.
+    UnicodeDecodeError
+        When bytes are not valid in the encoding detected for them.
+    TypeError
+        When ``raw`` is not ``str``, ``bytes`` or ``bytearray``, as for :func:`json.loads`;
+        no other value is coerced to bytes.
+    """
+    value: object = raw
+    if isinstance(value, str):
+        text = value
+    elif isinstance(value, bytes | bytearray):
+        data = bytes(value)
+        text = data.decode(json.detect_encoding(data), "surrogatepass")
+    else:
+        raise TypeError(
+            f"the JSON object must be str, bytes or bytearray, not {type(value).__name__}"
+        )
+    if exceeds_json_depth(text, max_depth):
+        raise JSONDepthError(f"JSON nested deeper than {max_depth} levels", text, 0)
+    return json.loads(text, **options)
 
 
 class MessageType:

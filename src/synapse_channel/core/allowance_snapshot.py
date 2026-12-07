@@ -9,7 +9,6 @@
 
 from __future__ import annotations
 
-import json
 import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -18,6 +17,7 @@ from typing import Literal
 
 from synapse_channel.core.allowance_fingerprint import FINGERPRINT_REASONS, parse_fingerprint
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.protocol import loads_document
 
 Reader = Literal["codex", "claude-statusline", "claude-stream", "agy", "grok"]
 ALLOWANCE_SCHEMA = "synapse.allowance-snapshot.v2"
@@ -302,7 +302,7 @@ def parse_reported_allowance(raw: bytes) -> ReportedAllowance:
     if len(raw) > ALLOWANCE_SNAPSHOT_MAX_BYTES:
         raise AllowanceSnapshotError("allowance snapshot exceeds 64 KiB")
     try:
-        payload = json.loads(
+        payload = loads_document(
             raw.decode("utf-8-sig"), parse_float=Decimal, object_pairs_hook=_unique_object
         )
     except (ValueError, ArithmeticError, RecursionError) as exc:

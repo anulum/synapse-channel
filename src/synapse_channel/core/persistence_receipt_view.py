@@ -18,7 +18,6 @@ WAL database in a writable directory. No database content or mode is changed.
 from __future__ import annotations
 
 import contextlib
-import json
 import math
 import sqlite3
 from collections.abc import Mapping
@@ -35,6 +34,7 @@ from synapse_channel.core.persistence_sqlcipher import (
     apply_sqlcipher_key,
     import_sqlcipher_module,
 )
+from synapse_channel.core.protocol import loads_document
 
 
 class ReceiptProjectionError(SynapseError, RuntimeError):
@@ -129,7 +129,7 @@ def _decode_projection(
     elif not row_mac.verify(event_seq, ts, kind, encoded, mac):
         return None
     try:
-        payload = json.loads(encoded, parse_constant=_reject_json_constant)
+        payload = loads_document(encoded, parse_constant=_reject_json_constant)
     except (ValueError, RecursionError):
         return None
     if not isinstance(payload, dict):

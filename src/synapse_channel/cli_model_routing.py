@@ -20,6 +20,7 @@ from typing import NoReturn
 
 from synapse_channel.core.allowance_ledger import routing_allowances
 from synapse_channel.core.entitlement_store import default_entitlement_store
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.secure_path import SecurePathError, read_owner_only_file_bytes
 from synapse_channel.participants.model_catalogue import read_model_catalogue
 from synapse_channel.participants.model_catalogue_store import default_model_catalogue_path
@@ -55,7 +56,7 @@ def _read(path: Path, purpose: str, *, decimals: bool = False) -> object:
         contents = read_owner_only_file_bytes(
             path, purpose=purpose, max_bytes=_MAX_POLICY_BYTES, require_single_link=True
         )
-        return json.loads(
+        return loads_document(
             contents,
             object_pairs_hook=_unique,
             parse_constant=_reject_constant,

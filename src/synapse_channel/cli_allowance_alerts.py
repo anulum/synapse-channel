@@ -38,6 +38,7 @@ from synapse_channel.core.allowance_alerts import (
 )
 from synapse_channel.core.allowance_ledger import allowance_report
 from synapse_channel.core.entitlement_store import EntitlementStoreError, default_entitlement_store
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.secure_path import SecurePathError, read_owner_only_file_bytes
 
 
@@ -51,7 +52,7 @@ def _unique_keys(items: list[tuple[str, object]]) -> dict[str, object]:
 def _config(path: str) -> AllowanceAlertConfig:
     raw = read_owner_only_file_bytes(path, purpose="allowance alert config", max_bytes=65_536)
     try:
-        value = json.loads(raw.decode("utf-8-sig"), object_pairs_hook=_unique_keys)
+        value = loads_document(raw.decode("utf-8-sig"), object_pairs_hook=_unique_keys)
     except (UnicodeDecodeError, json.JSONDecodeError, RecursionError) as exc:
         raise AllowanceAlertError("allowance alert config must be a UTF-8 JSON object") from exc
     return parse_allowance_alert_config(value)

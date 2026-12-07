@@ -20,6 +20,7 @@ import pytest
 from synapse_channel.core.event_row_mac import load_or_create_row_mac_key, row_mac_key_path
 from synapse_channel.core.persistence import EventStore
 from synapse_channel.core.persistence_sqlcipher import sqlcipher_available
+from synapse_channel.core.protocol import JSONDepthError
 from synapse_channel.core.record_keeping_source import iter_record_source
 
 
@@ -233,3 +234,22 @@ def test_encrypted_journal_uses_existing_key_or_reports_native_backend_unavailab
     wrong.chmod(0o600)
     with pytest.raises(ValueError):
         list(iter_record_source(path, key_file=wrong))
+
+
+def test_payload_nested_past_the_document_bound_refuses_the_whole_read(tmp_path: Path) -> None:
+    """The depth bound is explicit, so every interpreter refuses the same row."""
+    path = tmp_path / "deep.db"
+    at_bound = '{"a":' + "[" * 511 + "]" * 511 + "}"
+    past_bound = '{"a":' + "[" * 512 + "]" * 512 + "}"
+    with contextlib.closing(sqlite3.connect(path)) as connection, connection:
+        connection.execute(
+            "CREATE TABLE events (seq INTEGER PRIMARY KEY, ts REAL, kind TEXT, payload TEXT)"
+        )
+        connection.execute("INSERT INTO events VALUES (1, 1, 'claim', ?)", (at_bound,))
+    assert [item.event.seq for item in iter_record_source(path)] == [1]
+    with contextlib.closing(sqlite3.connect(path)) as connection, connection:
+        connection.execute("INSERT INTO events VALUES (2, 2, 'claim', ?)", (past_bound,))
+    before = path.read_bytes()
+    with pytest.raises(JSONDepthError, match="nested deeper than 512 levels"):
+        list(iter_record_source(path))
+    assert path.read_bytes() == before

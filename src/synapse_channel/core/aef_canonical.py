@@ -19,6 +19,7 @@ import json
 from typing import Any, NoReturn
 
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.protocol import loads_document
 
 IJSON_MAX_INTEGER = (1 << 53) - 1
 """Largest exactly representable I-JSON integer accepted by AEF v0.1."""
@@ -91,7 +92,7 @@ def canonicalize_json(raw: str | bytes) -> bytes:
     """
     text = _decode(raw)
     try:
-        value = json.loads(
+        value = loads_document(
             text,
             parse_int=_parse_integer,
             parse_float=_reject_non_integer,

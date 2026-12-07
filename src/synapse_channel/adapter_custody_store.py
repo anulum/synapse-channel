@@ -17,6 +17,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from synapse_channel.adapter_custody_files import AdapterCustodyError, validate_auxiliary
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.secure_path import apply_owner_only_file
 from synapse_channel.durable_dir import sync_directory
 
@@ -100,7 +101,7 @@ def _unique(pairs: list[tuple[str, object]]) -> dict[str, object]:
 
 def _decode(raw: str, target: Path) -> tuple[Ownership | None, PendingUpdate | None]:
     try:
-        value: object = json.loads(raw, object_pairs_hook=_unique)
+        value: object = loads_document(raw, object_pairs_hook=_unique)
     except (ValueError, RecursionError) as exc:
         raise AdapterCustodyError("Invalid adapter custody JSON.") from exc
     if not isinstance(value, dict) or set(value) != {"schema", "target", "owned", "pending"}:
