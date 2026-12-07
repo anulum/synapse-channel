@@ -27,8 +27,6 @@ This module imports nothing from the package, so any module may use it.
 
 from __future__ import annotations
 
-import asyncio
-import asyncio.subprocess
 import errno
 import math
 import os
@@ -36,7 +34,10 @@ import shutil
 import subprocess  # nosec B404 # the package's single audited process-launch module
 from collections.abc import Collection, Mapping, Sequence
 from pathlib import Path
-from typing import IO, Any, Final, Literal, TypeAlias, overload
+from typing import IO, TYPE_CHECKING, Any, Final, Literal, TypeAlias, overload
+
+if TYPE_CHECKING:
+    import asyncio.subprocess
 
 CompletedProcess = subprocess.CompletedProcess
 Popen = subprocess.Popen
@@ -69,8 +70,22 @@ __all__ = [
     "spawn_async",
 ]
 
-Process: TypeAlias = asyncio.subprocess.Process
-"""The asynchronous child process type, re-exported."""
+if TYPE_CHECKING:
+    Process: TypeAlias = asyncio.subprocess.Process
+    """The asynchronous child process type, re-exported."""
+
+
+def __getattr__(name: str) -> object:
+    """Resolve ``Process`` on first use, so importing this module never loads asyncio.
+
+    Command dispatch imports this module through every launcher caller; the
+    asynchronous process type is needed only by code that already runs asyncio.
+    """
+    if name == "Process":
+        import asyncio.subprocess
+
+        return asyncio.subprocess.Process
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 class _Inherit:
@@ -492,6 +507,8 @@ async def spawn_async(
         if isinstance(limit, bool) or limit <= 0:
             raise ValueError("limit must be a positive number of bytes")
         options["limit"] = limit
+    import asyncio.subprocess
+
     return await asyncio.create_subprocess_exec(
         *arguments,
         stdin=_stream(stdin),

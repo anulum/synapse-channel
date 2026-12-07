@@ -39,6 +39,28 @@ def _tool(directory: Path, name: str) -> Path:
     return tool
 
 
+def test_importing_the_launcher_does_not_load_asyncio() -> None:
+    """Command dispatch imports the launcher; asyncio loads only when async code needs it."""
+    probe = (
+        "import sys\n"
+        "import synapse_channel.core.process_launch as launch\n"
+        "assert 'asyncio' not in sys.modules\n"
+        "import asyncio.subprocess\n"
+        "assert launch.Process is asyncio.subprocess.Process\n"
+    )
+    result = launch.run(
+        _python(probe), timeout=60, stdout=launch.PIPE, stderr=launch.PIPE, text=True
+    )
+    assert result.returncode == 0, result.stderr
+
+
+def test_an_unknown_attribute_is_still_an_error() -> None:
+    """Only ``Process`` resolves lazily; any other missing name raises as usual."""
+    missing = "no_such_name"
+    with pytest.raises(AttributeError, match=missing):
+        getattr(launch, missing)
+
+
 def test_one_string_is_not_an_argument_vector() -> None:
     """A string is a sequence of characters to the type system; it is refused."""
     with pytest.raises(TypeError, match="not one string"):
