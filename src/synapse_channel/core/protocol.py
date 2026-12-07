@@ -215,6 +215,10 @@ def exceeds_json_depth(text: str, max_depth: int) -> bool:
     written inside a string is never miscounted. Returns at the first level over
     the bound rather than scanning the whole frame.
 
+    Each level opens with one ``[`` or ``{``, so a text with no more of them in
+    total than ``max_depth`` cannot nest deeper; that is checked first at C speed,
+    and only a text with more opening brackets than the bound pays the scan.
+
     Parameters
     ----------
     text : str
@@ -227,6 +231,8 @@ def exceeds_json_depth(text: str, max_depth: int) -> bool:
     bool
         ``True`` as soon as the nesting exceeds ``max_depth``.
     """
+    if text.count("[") + text.count("{") <= max_depth:
+        return False
     depth = 0
     in_string = False
     escaped = False
@@ -360,7 +366,8 @@ def loads_document(
     Raises
     ------
     JSONDepthError
-        When the document nests deeper than ``max_depth``.
+        When the document nests deeper than ``max_depth``, or deeper than this
+        interpreter's decoder can recurse.
     json.JSONDecodeError
         When the document is malformed.
     UnicodeDecodeError
@@ -381,7 +388,12 @@ def loads_document(
         )
     if exceeds_json_depth(text, max_depth):
         raise JSONDepthError(f"JSON nested deeper than {max_depth} levels", text, 0)
-    return json.loads(text, **options)
+    try:
+        return json.loads(text, **options)
+    except RecursionError:
+        # Belt and braces: an interpreter whose decoder recursion limit is below
+        # the bound still refuses with the typed error, never a bare traceback.
+        raise JSONDepthError("JSON nested too deep to decode here", text, 0) from None
 
 
 class MessageType:

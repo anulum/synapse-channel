@@ -33,6 +33,10 @@ execution evidence when carrying a release claim forward.
 
 ### Changed
 
+- The JSON depth check before decoding first counts the opening brackets at
+  C speed and scans character by character only when there are more of them
+  than the bound. Most frames and small documents now skip the scan: decoding
+  a coordination frame takes 47 to 70 % less time in the wire benchmark.
 - CI now tests the product on CPython 3.14 and 3.15 as well as 3.11, 3.12
   and 3.13: the timing job plans eight shards for each of the five lanes,
   and the coverage gate verifies all of them. The package declares 3.14 and
@@ -80,6 +84,9 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- `loads_document` also refuses with `JSONDepthError` when the interpreter's
+  own decoder runs out of recursion below the bound, so no host turns a
+  bounded decode into an unhandled `RecursionError`.
 - A `synapse.cli` plugin that is unapproved or fails to load is reported
   once per run, also when the full parser is built after the targeted
   attempt. A plugin registrar that fails after adding its command no longer

@@ -21,7 +21,12 @@ from typing import Any
 
 import pytest
 
-from synapse_channel.core.protocol import MAX_DOCUMENT_DEPTH, JSONDepthError, loads_document
+from synapse_channel.core.protocol import (
+    MAX_DOCUMENT_DEPTH,
+    JSONDepthError,
+    exceeds_json_depth,
+    loads_document,
+)
 
 PACKAGE = Path(__file__).resolve().parents[1] / "src" / "synapse_channel"
 
@@ -73,6 +78,37 @@ def test_only_text_and_byte_strings_are_decoded_like_json_loads(raw: Any) -> Non
     with pytest.raises(TypeError) as builtin:
         json.loads(raw)
     assert str(refused.value) == str(builtin.value)
+
+
+@pytest.mark.parametrize(
+    ("text", "bound", "deeper"),
+    [
+        ("[[]]", 2, False),
+        ('{"a": [1, {"b": 2}]}', 3, False),
+        ("[[[]]]", 2, True),
+        ('["[[[[", {"k": "{{{{"}]', 2, False),
+        ('["]]]]", [[[]]]]', 3, True),
+    ],
+    ids=["count-at-bound", "object-at-bound", "one-past", "brackets-in-strings", "close-in-string"],
+)
+def test_the_bracket_count_and_the_scan_agree(text: str, bound: int, deeper: bool) -> None:
+    """Few opening brackets decide at C speed; more of them, or ones in strings, get the scan."""
+    assert exceeds_json_depth(text, bound) is deeper
+
+
+def test_a_decoder_recursion_error_becomes_the_typed_refusal(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """No interpreter or host can turn a bounded decode into a bare traceback."""
+
+    def shallow_decoder(text: str, **options: object) -> object:
+        raise RecursionError("maximum recursion depth exceeded")
+
+    monkeypatch.setattr(json, "loads", shallow_decoder)
+    with pytest.raises(JSONDepthError, match="too deep to decode here") as refused:
+        loads_document("[[1]]")
+    assert isinstance(refused.value, json.JSONDecodeError)
+    assert refused.value.__cause__ is None
 
 
 def _calls(node: ast.AST) -> list[ast.Call]:

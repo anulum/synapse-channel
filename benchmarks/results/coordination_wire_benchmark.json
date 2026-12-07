@@ -5,56 +5,56 @@
   "rows": {
     "claim": {
       "compact_bytes": 192,
-      "decode_median_us": 8.906,
-      "encode_median_us": 3.019,
+      "decode_median_us": 4.068,
+      "encode_median_us": 3.023,
       "wire_bytes": 211
     },
     "delivery_offer_v3": {
       "compact_bytes": 515,
-      "decode_median_us": 16.58,
-      "encode_median_us": 4.191,
+      "decode_median_us": 5.013,
+      "encode_median_us": 4.133,
       "wire_bytes": 546
     },
     "delivery_receipt": {
       "compact_bytes": 242,
-      "decode_median_us": 9.763,
-      "encode_median_us": 3.025,
+      "decode_median_us": 3.894,
+      "encode_median_us": 2.954,
       "wire_bytes": 261
     },
     "delivery_request_v3": {
       "compact_bytes": 414,
-      "decode_median_us": 14.389,
-      "encode_median_us": 3.87,
+      "decode_median_us": 4.751,
+      "encode_median_us": 3.717,
       "wire_bytes": 441
     },
     "delivery_status_v3": {
       "compact_bytes": 476,
-      "decode_median_us": 15.935,
-      "encode_median_us": 4.104,
+      "decode_median_us": 4.993,
+      "encode_median_us": 3.956,
       "wire_bytes": 511
     },
     "directed_chat": {
       "compact_bytes": 206,
-      "decode_median_us": 8.414,
-      "encode_median_us": 2.748,
+      "decode_median_us": 3.576,
+      "encode_median_us": 2.671,
       "wire_bytes": 219
     },
     "error": {
       "compact_bytes": 188,
-      "decode_median_us": 7.874,
-      "encode_median_us": 2.647,
+      "decode_median_us": 3.581,
+      "encode_median_us": 2.683,
       "wire_bytes": 201
     },
     "heartbeat": {
       "compact_bytes": 117,
-      "decode_median_us": 6.294,
-      "encode_median_us": 2.437,
+      "decode_median_us": 3.418,
+      "encode_median_us": 2.471,
       "wire_bytes": 128
     },
     "mailbox_ack": {
       "compact_bytes": 135,
-      "decode_median_us": 7.035,
-      "encode_median_us": 2.658,
+      "decode_median_us": 3.659,
+      "encode_median_us": 2.631,
       "wire_bytes": 148
     }
   },
