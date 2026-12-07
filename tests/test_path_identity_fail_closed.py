@@ -606,20 +606,30 @@ def test_resolver_refuses_nonprintable_canonical_worktree(tmp_path: Path) -> Non
 def test_resolver_refuses_root_metadata_failure(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A worktree without stable root metadata cannot mint an identity."""
+    """A worktree without stable root metadata cannot mint an identity.
+
+    How often ``pathlib`` itself stats the root differs between interpreters
+    (3.14's ``is_dir`` no longer calls ``Path.stat``), so the test first counts
+    the root reads of a successful resolution and then fails the last one: the
+    resolver's own read of the worktree's metadata.
+    """
     repo = git_repo(tmp_path / "repo")
     original_stat = Path.stat
     root_calls = 0
+    failing_call: int | None = None
 
-    def failing_root_stat(path: Path, *, follow_symlinks: bool = True) -> os.stat_result:
+    def counting_root_stat(path: Path, *, follow_symlinks: bool = True) -> os.stat_result:
         nonlocal root_calls
         if path == repo:
             root_calls += 1
-            if root_calls > 2:
+            if root_calls == failing_call:
                 raise PermissionError
         return original_stat(path, follow_symlinks=follow_symlinks)
 
-    monkeypatch.setattr(Path, "stat", failing_root_stat)
+    monkeypatch.setattr(Path, "stat", counting_root_stat)
+    git_identity.resolve_claim_scope_identity(repo, ())
+    assert root_calls >= 1
+    failing_call, root_calls = root_calls, 0
     with pytest.raises(PathIdentityError, match="worktree identity"):
         git_identity.resolve_claim_scope_identity(repo, ())
 

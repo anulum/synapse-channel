@@ -155,7 +155,10 @@ def test_depth_ignores_brackets_and_escaped_quotes_in_strings() -> None:
 
 
 def test_depth_checked_before_python_decoder_recursion() -> None:
-    depth = max(10000, sys.getrecursionlimit() * 2)
+    # Deeper than the decoder can recurse on every supported interpreter. Python
+    # 3.14 bounds recursion by the C stack, so it decodes 10,000 levels that 3.13
+    # refused; 200,000 still exhausts it.
+    depth = max(200_000, sys.getrecursionlimit() * 2)
     raw = '{"x":' + "[" * depth + "0" + "]" * depth + "}"
     with pytest.raises(ProtectedWriteJsonError, match="nesting"):
         decode_protected_write_json(
