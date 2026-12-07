@@ -22,6 +22,7 @@ from __future__ import annotations
 import fnmatch
 import json
 import math
+import re
 import time
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -207,17 +208,45 @@ levels; the bound stays below every decoder's own limit.
 """
 
 
+_JSON_STRING_LITERAL = re.compile(r'"[^"\\]*(?:\\[\s\S][^"\\]*)*(?:"|\\?\Z)')
+"""One JSON string literal with its escapes, or the unterminated rest of one.
+
+It matches at every ``"``: after the escapes and plain characters, the next
+character is a closing quote, a lone backslash at the very end, or the end.
+"""
+
+_ASCII_NOT_A_BRACKET = dict.fromkeys(code for code in range(128) if chr(code) not in "[]{}")
+"""A ``str.translate`` table deleting every ASCII character that opens or closes nothing."""
+
+_SPARSE_STRING_MARKS = 16
+"""A text with escapes drops its strings by regular expression only when at most
+one character in this many is a backslash or a quote; each of them costs the
+expression a step, so denser texts are cheaper to walk character by character."""
+
+
 def exceeds_json_depth(text: str, max_depth: int) -> bool:
     """Return whether ``text`` nests arrays/objects deeper than ``max_depth``.
 
-    A single character scan that tracks ``[``/``{`` nesting while skipping bracket
-    characters inside string literals (honouring backslash escapes), so a brace
-    written inside a string is never miscounted. Returns at the first level over
-    the bound rather than scanning the whole frame.
+    Tracks ``[``/``{`` nesting outside string literals (honouring backslash
+    escapes), so a brace written inside a string is never miscounted, and any
+    closer ends the innermost level, never going below zero. Returns at the first
+    level over the bound rather than walking the whole text.
 
     Each level opens with one ``[`` or ``{``, so a text with no more of them in
-    total than ``max_depth`` cannot nest deeper; that is checked first at C speed,
-    and only a text with more opening brackets than the bound pays the scan.
+    total than ``max_depth`` cannot nest deeper; that is checked first at C speed.
+    A text with more takes the cheapest exact way to find what lies outside its
+    strings, chosen by counts taken at C speed:
+
+    - with no backslash, every quote opens or closes a string, so splitting on
+      quotes leaves the outside in the even pieces;
+    - with backslashes and quotes sparse, one regular expression drops every
+      string literal;
+    - otherwise the text is walked character by character.
+
+    What lies outside strings then drops every ASCII character that is not a
+    bracket at C speed, and only what is left is walked. The first two ways hold
+    up to two copies of the text at once. Each way decides every text as the
+    character walk does.
 
     Parameters
     ----------
@@ -233,6 +262,49 @@ def exceeds_json_depth(text: str, max_depth: int) -> bool:
     """
     if text.count("[") + text.count("{") <= max_depth:
         return False
+    if "\\" not in text:
+        return _exceeds_without_escapes(text, max_depth)
+    sparse = len(text) // _SPARSE_STRING_MARKS
+    escapes = text.count("\\")
+    if escapes <= sparse and escapes + text.count('"') <= sparse:
+        return _exceeds_with_sparse_strings(text, max_depth)
+    return _exceeds_by_characters(text, max_depth)
+
+
+def _exceeds_without_escapes(text: str, max_depth: int) -> bool:
+    """Decide a text with no backslash: its even quote-split pieces lie outside strings."""
+    return _brackets_exceed("".join(text.split('"')[::2]), max_depth)
+
+
+def _exceeds_with_sparse_strings(text: str, max_depth: int) -> bool:
+    """Decide a text with few backslashes and quotes by dropping its string literals."""
+    return _brackets_exceed(_JSON_STRING_LITERAL.sub("", text), max_depth)
+
+
+def _brackets_exceed(outside: str, max_depth: int) -> bool:
+    """Walk the brackets of text that lies outside every string literal.
+
+    ASCII text (the only kind valid JSON has outside strings) is reduced to its
+    brackets in one C-speed pass first; any other text is walked as it is, its
+    other characters skipped.
+    """
+    if outside.isascii():
+        outside = outside.translate(_ASCII_NOT_A_BRACKET)
+        if outside.count("[") + outside.count("{") <= max_depth:
+            return False
+    depth = 0
+    for char in outside:
+        if char in "[{":
+            depth += 1
+            if depth > max_depth:
+                return True
+        elif char in "]}" and depth:
+            depth -= 1
+    return False
+
+
+def _exceeds_by_characters(text: str, max_depth: int) -> bool:
+    """Walk every character, tracking strings and escapes; for texts dense in both."""
     depth = 0
     in_string = False
     escaped = False

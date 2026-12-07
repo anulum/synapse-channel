@@ -37,6 +37,13 @@ execution evidence when carrying a release claim forward.
   C speed and scans character by character only when there are more of them
   than the bound. Most frames and small documents now skip the scan: decoding
   a coordination frame takes 47 to 70 % less time in the wire benchmark.
+- When a text has more opening brackets than the bound, the depth check now
+  finds what lies outside its strings at C speed and walks only the brackets
+  there: by splitting on quotes when the text has no backslash, or with one
+  regular expression when backslashes and quotes are sparse. Only a text dense
+  in both is still walked character by character. Long strings that carry
+  brackets, such as code in a chat message or a stored document, no longer pay
+  a character-by-character scan. The check decides every text as before.
 - CI now tests the product on CPython 3.14 and 3.15 as well as 3.11, 3.12
   and 3.13: the timing job plans eight shards for each of the five lanes,
   and the coverage gate verifies all of them. The package declares 3.14 and

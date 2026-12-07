@@ -16,11 +16,14 @@ from __future__ import annotations
 
 import ast
 import json
+import random
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+from synapse_channel.core import protocol
 from synapse_channel.core.protocol import (
     MAX_DOCUMENT_DEPTH,
     JSONDepthError,
@@ -94,6 +97,174 @@ def test_only_text_and_byte_strings_are_decoded_like_json_loads(raw: Any) -> Non
 def test_the_bracket_count_and_the_scan_agree(text: str, bound: int, deeper: bool) -> None:
     """Few opening brackets decide at C speed; more of them, or ones in strings, get the scan."""
     assert exceeds_json_depth(text, bound) is deeper
+
+
+def _depth_by_characters(text: str, max_depth: int) -> bool:
+    """The character-by-character scan every faster way must agree with."""
+    depth = 0
+    in_string = False
+    escaped = False
+    for char in text:
+        if in_string:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == '"':
+                in_string = False
+        elif char == '"':
+            in_string = True
+        elif char in "[{":
+            depth += 1
+            if depth > max_depth:
+                return True
+        elif char in "]}":
+            depth = max(depth - 1, 0)
+    return False
+
+
+_PATHS = ("_exceeds_without_escapes", "_exceeds_with_sparse_strings", "_exceeds_by_characters")
+
+
+def _record_paths(monkeypatch: pytest.MonkeyPatch) -> Counter[str]:
+    """Count which of the scan's three ways decides each text."""
+    taken: Counter[str] = Counter()
+    for name in _PATHS:
+        original = getattr(protocol, name)
+
+        def spy(text: str, max_depth: int, name: str = name, original: Any = original) -> bool:
+            taken[name] += 1
+            return bool(original(text, max_depth))
+
+        monkeypatch.setattr(protocol, name, spy)
+    return taken
+
+
+_SPARSE = "a" * 60
+
+
+@pytest.mark.parametrize(
+    ("text", "bound", "deeper", "path"),
+    [
+        ('"' + "[" * 8, 2, False, "_exceeds_without_escapes"),
+        ('["line\nbreak", "' + "{" * 6 + '"]' + "[" * 3, 2, True, "_exceeds_without_escapes"),
+        ("]]]" + "[" * 3, 2, True, "_exceeds_without_escapes"),
+        ('{"é𝄞": "[[[["}' + "[" * 3, 2, True, "_exceeds_without_escapes"),
+        ("[é][é]" + "[" * 3, 2, True, "_exceeds_without_escapes"),
+        ("[é]]é]" + "[" * 3, 3, False, "_exceeds_without_escapes"),
+        ("[[é[", 2, True, "_exceeds_without_escapes"),
+        ("[][][]", 2, False, "_exceeds_without_escapes"),
+        ('"[[[\\', 1, False, "_exceeds_by_characters"),
+        ('["\\\\"' + "[" * 4 + "]" * 5, 3, True, "_exceeds_by_characters"),
+        ('["\\"' + "[" * 4 + '"]', 1, False, "_exceeds_by_characters"),
+        ('[["\\u005b"]' + "[" * 3, 3, True, "_exceeds_by_characters"),
+        ('"\\\n' + "[" * 4, 1, False, "_exceeds_by_characters"),
+        ('"\\""' + "]" * 3 + "[" * 3, 2, True, "_exceeds_by_characters"),
+        ('["' + _SPARSE + '\\"[[[[' + '"]' + "[" * 3, 2, True, "_exceeds_with_sparse_strings"),
+        ('["' + _SPARSE + '\\"[[[[' + '"]', 1, False, "_exceeds_with_sparse_strings"),
+        ("[" + '"' + _SPARSE + "[[[[" + "\\", 1, False, "_exceeds_with_sparse_strings"),
+        ("[" + '"' + _SPARSE + "\\\n[[[[", 1, False, "_exceeds_with_sparse_strings"),
+        ('["' + _SPARSE + '\\\\"' + "[" * 4, 3, True, "_exceeds_with_sparse_strings"),
+        ('["' + _SPARSE + '\\n"]é' + "[" * 3, 2, True, "_exceeds_with_sparse_strings"),
+        ("[" + '"",' * 40 + '"' + _SPARSE + '\\n"]' + "[" * 3, 2, True, "_exceeds_by_characters"),
+    ],
+    ids=[
+        "unterminated-string",
+        "newline-in-string",
+        "unmatched-closers-first",
+        "non-ascii-key",
+        "non-ascii-outside-strings",
+        "non-ascii-stray-closers",
+        "non-ascii-between-openers",
+        "ascii-closers-survive-the-reduction",
+        "trailing-lone-backslash",
+        "escaped-backslash-then-quote",
+        "escaped-quote-keeps-string-open",
+        "escaped-unicode-bracket",
+        "escaped-newline-stays-in-string",
+        "unmatched-closers-after-an-escape",
+        "sparse-escaped-quote-keeps-string-open",
+        "sparse-brackets-inside-the-string",
+        "sparse-trailing-lone-backslash",
+        "sparse-escaped-newline-stays-in-string",
+        "sparse-escaped-backslash-then-quote",
+        "sparse-non-ascii-outside-strings",
+        "dense-quotes-with-one-escape",
+    ],
+)
+def test_each_way_of_skipping_strings_decides_as_the_character_scan(
+    text: str, bound: int, deeper: bool, path: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Unterminated strings, escapes and stray closers decide alike on each of the three ways."""
+    taken = _record_paths(monkeypatch)
+    assert text.count("[") + text.count("{") > bound
+    assert exceeds_json_depth(text, bound) is deeper
+    assert _depth_by_characters(text, bound) is deeper
+    assert taken == Counter({path: 1})
+
+
+def _random_texts(rng: random.Random) -> list[str]:
+    """Short texts over every special character, and long ones with sparse quotes and escapes."""
+    texts = [
+        "".join(rng.choice('[]{}"\\ab,:1 \né') for _ in range(rng.randint(0, 40)))
+        for _ in range(4000)
+    ]
+    for _ in range(1500):
+        escape, quote = rng.random() * 0.03, rng.random() * 0.03
+        opener, closer = rng.random() * 0.2, rng.random() * 0.2
+        characters = []
+        for _ in range(rng.randint(50, 400)):
+            draw = rng.random()
+            if draw < escape:
+                characters.append("\\")
+            elif draw < escape + quote:
+                characters.append('"')
+            elif draw < escape + quote + opener:
+                characters.append(rng.choice("[{"))
+            elif draw < escape + quote + opener + closer:
+                characters.append(rng.choice("]}"))
+            else:
+                characters.append(rng.choice("ab ,:1\né"))
+        texts.append("".join(characters))
+    return texts
+
+
+def test_the_three_ways_agree_with_the_character_scan_on_random_text(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A fixed corpus that sends many texts down each way agrees with the character scan."""
+    taken = _record_paths(monkeypatch)
+    disagreements = [
+        (text, bound)
+        for text in _random_texts(random.Random(20261207))
+        for bound in (0, 1, 2, 3, 5, 9)
+        if exceeds_json_depth(text, bound) is not _depth_by_characters(text, bound)
+    ]
+    assert disagreements == []
+    assert set(taken) == set(_PATHS)
+    assert min(taken.values()) >= 500, taken
+
+
+@pytest.mark.parametrize(
+    ("value", "path"),
+    [
+        ("{[(" * 4096, "_exceeds_without_escapes"),
+        ("x = {'a': [1, 2]}  # {[(\n" * 512, "_exceeds_with_sparse_strings"),
+    ],
+    ids=["no-escapes", "code-with-newlines"],
+)
+def test_a_long_string_with_many_brackets_is_not_mistaken_for_nesting(
+    value: str, path: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Brackets inside one long string exceed the count but are not nesting."""
+    text = '{"code": ' + json.dumps(value) + ', "nested": ' + _nested(4) + "}"
+    taken = _record_paths(monkeypatch)
+    assert text.count("[") + text.count("{") > MAX_DOCUMENT_DEPTH
+    assert exceeds_json_depth(text, MAX_DOCUMENT_DEPTH) is False
+    assert exceeds_json_depth(text, 5) is False
+    assert exceeds_json_depth(text, 4) is True
+    assert taken == Counter({path: 3})
+    assert json.loads(text)["nested"] == [[[[]]]]
 
 
 def test_a_decoder_recursion_error_becomes_the_typed_refusal(
