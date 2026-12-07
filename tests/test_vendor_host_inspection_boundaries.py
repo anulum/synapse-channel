@@ -219,6 +219,11 @@ def test_metadata_url_and_response_boundaries(monkeypatch: pytest.MonkeyPatch) -
     _install(monkeypatch, _Transport(b"\xff"))
     with pytest.raises(inspection.InspectionError, match="JSON is invalid"):
         inspection.fetch_github_json("https://api.github.com/repos/a/b")
+    nested = b'{"a":' + b"[" * 100_000 + b"]" * 100_000 + b"}"
+    assert len(nested) < inspection.MAX_RESPONSE_BYTES
+    _install(monkeypatch, _Transport(nested))
+    with pytest.raises(inspection.InspectionError, match="JSON is invalid"):
+        inspection.fetch_github_json("https://api.github.com/repos/a/b")
     _install(monkeypatch, _Transport(b"[]"))
     with pytest.raises(inspection.InspectionError, match="root is invalid"):
         inspection.fetch_github_json("https://api.github.com/repos/a/b")

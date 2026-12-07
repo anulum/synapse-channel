@@ -91,6 +91,11 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- The weekly vendor discovery scan (`tools/vendor_discovery.py`,
+  `tools/vendor_host_inspection.py`) records a public feed or GitHub
+  metadata answer nested deeper than the decoder recurses as unavailable,
+  like malformed JSON. Before, the `RecursionError` escaped the scan, which
+  ended in a traceback before its report was written.
 - Participant drivers, provider stream parsers, client dispatch and
   endpoints, operations state and projections, Git hooks and the
   benchmark comparison (29 modules) refuse a JSON document nested deeper

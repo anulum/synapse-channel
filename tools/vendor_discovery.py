@@ -108,7 +108,12 @@ def fetch_json(url: str) -> dict[str, Any]:
         raise
     if len(body) > MAX_BYTES[base]:
         raise DiscoveryError("public source exceeded byte limit")
-    raw = json.loads(body)
+    try:
+        raw = json.loads(body)
+    except RecursionError as exc:
+        # Refused like malformed JSON, so the feed is recorded as unavailable instead of
+        # the whole scan ending in a traceback before its report is written.
+        raise DiscoveryError("public source JSON is nested too deep") from exc
     if not isinstance(raw, dict):
         raise DiscoveryError("public source root must be an object")
     return cast(dict[str, Any], raw)

@@ -13,6 +13,7 @@ import json
 import re
 import subprocess
 import sys
+import time
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, cast
@@ -20,6 +21,7 @@ from urllib.request import Request
 
 import pytest
 import tools.vendor_discovery as discovery
+from tools import vendor_host_inspection as host_inspection
 
 
 def _model(name: str) -> dict[str, object]:
@@ -162,6 +164,43 @@ def test_real_cli_fixture_persists_first_and_last_seen(tmp_path: Path) -> None:
         "provider:acme"
         in state["candidates"]["provider:acme"]["sources"][discovery.MODEL_URL]["items"]
     )
+
+
+def test_json_nested_past_the_decoder_is_recorded_and_never_ends_the_scan(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A feed or tree nested past the decoder's recursion is refused and recorded, not raised."""
+    nested = b'{"a":' + b"[" * 100_000 + b"]" * 100_000 + b"}"
+    monkeypatch.setattr(
+        discovery, "urlopen", lambda request, timeout: _Response(discovery.MODEL_URL, nested)
+    )
+    with pytest.raises(discovery.DiscoveryError, match="nested too deep"):
+        discovery.fetch_json(discovery.MODEL_URL)
+
+    class _NestedGitHub:
+        def open(self, request: Request, timeout: float | None = None) -> _Response:
+            return _Response(request.full_url, nested)
+
+    monkeypatch.setattr(host_inspection, "build_opener", lambda _handler: _NestedGitHub())
+    monkeypatch.setattr(time, "sleep", lambda _seconds: None)
+    fixture = _fixture()
+
+    def fetch(url: str) -> dict[str, Any]:
+        if url == discovery.MODEL_URL:
+            return discovery.fetch_json(url)
+        if url.startswith(discovery.HOST_URL):
+            return cast(dict[str, Any], fixture["github_hosts"])
+        return cast(dict[str, Any], fixture["mcp_registry"][0])
+
+    rows, errors, complete = discovery.collect(
+        fetch=fetch,
+        github_fetch=host_inspection.fetch_github_json,
+        now=datetime(2026, 9, 19, tzinfo=UTC),
+    )
+    assert errors["models_dev"] == "DiscoveryError"
+    assert complete["models_dev"] is False
+    assert errors["github_host_inspection"] == "InspectionError"
+    assert rows["github_hosts"][0]["evidence"]["inspection"] == "unavailable"
 
 
 def test_alias_duplicate_rename_publisher_conflict_and_reappearance() -> None:

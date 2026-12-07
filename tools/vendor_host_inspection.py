@@ -139,7 +139,9 @@ def fetch_github_json(url: str) -> dict[str, Any]:
         raise InspectionError("GitHub metadata exceeded byte limit")
     try:
         value = json.loads(body)
-    except (UnicodeError, ValueError) as exc:
+    except (UnicodeError, ValueError, RecursionError) as exc:
+        # A body nested deeper than the decoder recurses is refused like malformed JSON,
+        # so it is recorded as unavailable instead of escaping the whole scan.
         raise InspectionError("GitHub metadata JSON is invalid") from exc
     if not isinstance(value, dict):
         raise InspectionError("GitHub metadata root is invalid")
