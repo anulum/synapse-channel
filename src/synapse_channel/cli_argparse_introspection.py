@@ -10,9 +10,11 @@
 Python's :mod:`argparse` keeps its action registry (``parser._actions``) and
 subparser choice help records (``action._choices_actions``) private, with no
 public accessor for enumerating them. This module is the single adapter
-permitted to read those standard-library internals; :mod:`synapse_channel.cli`
+permitted to touch those standard-library internals; :mod:`synapse_channel.cli`
 and :mod:`synapse_channel.cli_completions` inspect parsers exclusively through
-the functions below.
+the functions below. Besides reading, it can withdraw subcommands added after
+a snapshot, so a plugin that fails half-way through registering leaves no
+command without a handler behind.
 """
 
 from __future__ import annotations
@@ -22,9 +24,12 @@ from dataclasses import dataclass
 
 __all__ = [
     "SubparserEntry",
+    "SubparserSnapshot",
     "parser_long_options",
     "parser_option_strings",
     "parser_subparsers",
+    "restore_subparsers",
+    "snapshot_subparsers",
 ]
 
 
@@ -46,6 +51,61 @@ class SubparserEntry:
     name: str
     summary: str
     parser: argparse.ArgumentParser
+
+
+@dataclass(frozen=True)
+class SubparserSnapshot:
+    """The subcommands of one subparser group at one moment.
+
+    Attributes
+    ----------
+    names : frozenset[str]
+        Every name the group accepted, aliases included.
+    help_entries : int
+        How many help records the group listed.
+    """
+
+    names: frozenset[str]
+    help_entries: int
+
+
+def snapshot_subparsers(
+    action: argparse._SubParsersAction[argparse.ArgumentParser],
+) -> SubparserSnapshot:
+    """Record the subcommands ``action`` holds now, for :func:`restore_subparsers`.
+
+    Parameters
+    ----------
+    action : argparse._SubParsersAction
+        The subparser group about to be extended.
+
+    Returns
+    -------
+    SubparserSnapshot
+        The accepted names and the number of help records.
+    """
+    return SubparserSnapshot(frozenset(action.choices), len(action._choices_actions))
+
+
+def restore_subparsers(
+    action: argparse._SubParsersAction[argparse.ArgumentParser], snapshot: SubparserSnapshot
+) -> None:
+    """Withdraw every subcommand ``action`` gained after ``snapshot`` was taken.
+
+    Names and aliases added since then stop being accepted, and their help
+    records leave the listing, so ``--help`` and parsing look as they did at
+    the snapshot. Subcommands present at the snapshot are kept unchanged.
+
+    Parameters
+    ----------
+    action : argparse._SubParsersAction
+        The subparser group to restore.
+    snapshot : SubparserSnapshot
+        What :func:`snapshot_subparsers` recorded for the same ``action``.
+    """
+    for name in set(action.choices) - snapshot.names:
+        del action.choices[name]
+    del action._choices_actions[snapshot.help_entries :]
 
 
 def parser_option_strings(parser: argparse.ArgumentParser) -> frozenset[str]:

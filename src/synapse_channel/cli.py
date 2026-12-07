@@ -104,10 +104,14 @@ import importlib
 import os
 import sys
 from collections.abc import Callable
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from synapse_channel.build_identity import identity_text
-from synapse_channel.cli_argparse_introspection import parser_option_strings
+from synapse_channel.cli_argparse_introspection import (
+    parser_option_strings,
+    restore_subparsers,
+    snapshot_subparsers,
+)
 from synapse_channel.console_streams import replace_closed_standard_streams
 from synapse_channel.core.secret_files import SecretFileError, read_secret_file
 
@@ -145,7 +149,13 @@ class _VersionAction(argparse.Action):
 
 # -- parser -------------------------------------------------------------------
 
+if TYPE_CHECKING:
+    from importlib.metadata import EntryPoint
+
 _Registrar = Callable[["argparse._SubParsersAction[argparse.ArgumentParser]"], object]
+
+#: A plugin entry point already refused or failed: ``(entry-point name, distribution)``.
+_PluginKey = tuple[str, str | None]
 
 #: Registration units in ``--help`` display order. Each unit pairs the
 #: ``"module:function"`` registrar of one command family with the exact
@@ -321,18 +331,87 @@ def _normalise_distribution_name(name: str) -> str:
     return name.lower().replace("_", "-")
 
 
+def _plugin_approved(name: str, dist_name: str | None) -> bool:
+    """Return whether ``name`` is allowlisted for exactly the distribution ``dist_name``."""
+    expected = _ALLOWED_CLI_PLUGINS.get(name)
+    return (
+        expected is not None
+        and dist_name is not None
+        and _normalise_distribution_name(dist_name) == _normalise_distribution_name(expected)
+    )
+
+
+def _exit_reason(code: object) -> str:
+    """Describe a plugin's ``sys.exit(code)`` the way the interpreter would treat it.
+
+    ``None`` is a successful exit, an integer is the exit status, and any other
+    value is a message the interpreter would print before exiting with 1.
+    """
+    if code is None:
+        return "exited with status 0"
+    if isinstance(code, int):
+        return f"exited with status {code}"
+    return f"exited: {code}"
+
+
+def _load_plugin(
+    ep: EntryPoint,
+    dist_name: str | None,
+    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
+) -> bool:
+    """Import one approved plugin and let it register; return whether it did.
+
+    The plugin registers on ``subparsers`` itself, so its commands get the same
+    program name and parser class as the built-in ones. If the import or the
+    registrar raises, or calls ``sys.exit``, every subcommand it added is
+    withdrawn again and a diagnostic goes to stderr, so no command is left
+    without a handler. ``KeyboardInterrupt`` is not caught.
+    """
+    snapshot = snapshot_subparsers(subparsers)
+    try:
+        registrar: _Registrar = ep.load()
+        registrar(subparsers)
+    except (Exception, SystemExit) as exc:  # a broken optional plugin must not break the core CLI
+        restore_subparsers(subparsers, snapshot)
+        reason = _exit_reason(exc.code) if isinstance(exc, SystemExit) else str(exc)
+        print(
+            f"synapse: plugin {ep.name!r} from distribution {dist_name!r} failed to load: {reason}",
+            file=sys.stderr,
+        )
+        return False
+    return True
+
+
 def _register_cli_plugins(
     subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
     *,
     command: str | None = None,
+    diagnosed: set[_PluginKey] | None = None,
 ) -> bool:
     """Load allowlisted ``synapse.cli`` entry-point registrars.
 
-    Returns ``True`` when at least one allowlisted plugin was registered.
     Built-in commands are never overridden, and unapproved distributions are
     ignored before ``ep.load()`` with a diagnostic on stderr. A plugin that
     fails to import or register is skipped with a diagnostic too, so a broken
     optional install never breaks ``--help`` or the built-in commands.
+
+    Parameters
+    ----------
+    subparsers : argparse._SubParsersAction
+        The top-level subcommand group the plugins register on.
+    command : str or None, optional
+        Load only the plugin for this command; ``None`` loads every
+        allowlisted plugin.
+    diagnosed : set of (str, str or None), optional
+        Plugins already refused or failed while building the same parser, as
+        ``(entry-point name, distribution)``. They are skipped without a second
+        diagnostic, and each new refusal or failure is added, so one parse
+        reports every plugin at most once.
+
+    Returns
+    -------
+    bool
+        ``True`` when at least one allowlisted plugin was registered.
     """
     builtins = _builtin_commands()
     if command is not None and (command in builtins or command not in _ALLOWED_CLI_PLUGINS):
@@ -340,39 +419,26 @@ def _register_cli_plugins(
 
     from importlib.metadata import entry_points
 
+    reported: set[_PluginKey] = set() if diagnosed is None else diagnosed
     registered = False
     for ep in entry_points(group="synapse.cli"):
+        dist_name = ep.dist.name if ep.dist is not None else None
+        key = (ep.name, dist_name)
         if command is not None and ep.name != command:
             continue
-        if ep.name in builtins or ep.name in subparsers.choices:
+        if ep.name in builtins or ep.name in subparsers.choices or key in reported:
             continue
-        expected_dist = _ALLOWED_CLI_PLUGINS.get(ep.name)
-        dist_name = ep.dist.name if ep.dist is not None else None
-        if (
-            expected_dist is None
-            or dist_name is None
-            or (
-                _normalise_distribution_name(dist_name)
-                != _normalise_distribution_name(expected_dist)
-            )
-        ):
+        if not _plugin_approved(ep.name, dist_name):
             print(
                 f"synapse: ignoring unapproved synapse.cli plugin {ep.name!r} "
                 f"from distribution {dist_name or 'unknown'!r}",
                 file=sys.stderr,
             )
-            continue
-        try:
-            registrar: _Registrar = ep.load()
-            registrar(subparsers)
-        except Exception as exc:  # a broken optional plugin must not break the core CLI
-            print(
-                f"synapse: plugin {ep.name!r} from distribution {dist_name!r} "
-                f"failed to load: {exc}",
-                file=sys.stderr,
-            )
-            continue
-        registered = True
+            reported.add(key)
+        elif _load_plugin(ep, dist_name, subparsers):
+            registered = True
+        else:
+            reported.add(key)
     return registered
 
 
@@ -407,15 +473,18 @@ def build_parser(*, command: str | None = None) -> argparse.ArgumentParser:
     parser.add_argument("--version", action=_VersionAction)
     sub = parser.add_subparsers(dest="command")
 
+    # A plugin refused or broken on the targeted path is not reported again when
+    # the full parser is built as the fallback.
+    diagnosed: set[_PluginKey] = set()
     owner = _unit_owning(command) if command is not None else None
     if owner is not None:
         _registrar(owner)(sub)
-    elif command is not None and _register_cli_plugins(sub, command=command):
+    elif command is not None and _register_cli_plugins(sub, command=command, diagnosed=diagnosed):
         pass
     else:
         for spec, _commands in _REGISTRATION_UNITS:
             _registrar(spec)(sub)
-        _register_cli_plugins(sub)
+        _register_cli_plugins(sub, diagnosed=diagnosed)
 
     # Give every command that takes --token a --token-file companion, so the secret
     # can come from a file instead of argv (which is visible to anyone running `ps`).

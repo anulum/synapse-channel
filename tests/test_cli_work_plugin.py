@@ -229,3 +229,137 @@ def test_a_broken_plugin_never_breaks_the_core_cli(
         main(["work"])
     assert refused.value.code == 2
     assert diagnostic in capsys.readouterr().err
+
+
+class _ExitingEntryPoint(_FakeEntryPoint):
+    def __init__(self, name: str, dist_name: str | None, code: object) -> None:
+        super().__init__(name, dist_name, _sample_work_registrar)
+        self._code = code
+
+    def load(self) -> Any:
+        self.load_calls += 1
+        raise SystemExit(self._code)
+
+
+class _InterruptedEntryPoint(_FakeEntryPoint):
+    def load(self) -> Any:
+        self.load_calls += 1
+        raise KeyboardInterrupt
+
+
+def _half_registrar(
+    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
+) -> None:
+    subparsers.add_parser("work", aliases=["wk"], help="Half-registered plugin command.")
+    raise RuntimeError("registrar failed after add_parser")
+
+
+def _install(monkeypatch: pytest.MonkeyPatch, *eps: _FakeEntryPoint) -> None:
+    monkeypatch.setattr(
+        importlib.metadata,
+        "entry_points",
+        lambda *, group: list(eps) if group == "synapse.cli" else [],
+    )
+
+
+def test_one_run_reports_a_broken_or_unapproved_plugin_once(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The targeted plugin path and the full-parser fallback share one report."""
+    unapproved = _FakeEntryPoint("work", "untrusted-package", _sample_work_registrar)
+    broken = _BrokenEntryPoint("work", "ordinantia", _sample_work_registrar)
+    _install(monkeypatch, unapproved, broken)
+
+    with pytest.raises(SystemExit) as refused:
+        main(["work"])
+
+    assert refused.value.code == 2
+    assert broken.load_calls == 1
+    assert unapproved.load_calls == 0
+    err = capsys.readouterr().err
+    assert err.count("plugin 'work' from distribution 'ordinantia' failed to load") == 1
+    assert (
+        err.count(
+            "ignoring unapproved synapse.cli plugin 'work' from distribution 'untrusted-package'"
+        )
+        == 1
+    )
+    assert "invalid choice: 'work'" in err
+
+
+def test_an_unapproved_namesake_does_not_hide_the_approved_plugin(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    unapproved = _FakeEntryPoint("work", "untrusted-package", _sample_work_registrar)
+    approved = _FakeEntryPoint("work", "ordinantia", _sample_work_registrar)
+    _install(monkeypatch, unapproved, approved)
+
+    assert main(["work"]) == 0
+
+    assert unapproved.load_calls == 0
+    assert approved.load_calls == 1
+    assert capsys.readouterr().err.count("ignoring unapproved synapse.cli plugin 'work'") == 1
+
+
+def test_a_registrar_failing_after_add_parser_leaves_no_command_behind(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The half-registered command and its alias are withdrawn, so `work` is an unknown choice."""
+    _install(monkeypatch, _FakeEntryPoint("work", "ordinantia", _half_registrar))
+
+    parser = build_parser()
+    full = _subparsers_action(parser)
+    assert "who" in full.choices
+    assert "work" not in full.choices
+    assert "wk" not in full.choices
+    assert "Half-registered plugin command." not in parser.format_help()
+    assert (
+        "plugin 'work' from distribution 'ordinantia' failed to load: "
+        "registrar failed after add_parser"
+    ) in capsys.readouterr().err
+
+    with pytest.raises(SystemExit) as refused:
+        main(["work"])
+    assert refused.value.code == 2
+    assert "invalid choice: 'work'" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("code", "reason"),
+    [
+        (3, "exited with status 3"),
+        (None, "exited with status 0"),
+        ("plugin refused to start", "exited: plugin refused to start"),
+    ],
+    ids=["status", "none", "message"],
+)
+def test_a_plugin_that_exits_while_loading_is_skipped_like_a_broken_one(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    code: object,
+    reason: str,
+) -> None:
+    exiting = _ExitingEntryPoint("work", "ordinantia", code)
+    _install(monkeypatch, exiting)
+
+    full = _subparsers_action(build_parser())
+
+    assert "who" in full.choices
+    assert "work" not in full.choices
+    assert exiting.load_calls == 1
+    assert (
+        f"plugin 'work' from distribution 'ordinantia' failed to load: {reason}"
+        in capsys.readouterr().err
+    )
+
+
+def test_an_interrupt_while_loading_a_plugin_is_not_swallowed(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _install(monkeypatch, _InterruptedEntryPoint("work", "ordinantia", _sample_work_registrar))
+
+    with pytest.raises(KeyboardInterrupt):
+        build_parser()

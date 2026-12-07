@@ -80,6 +80,13 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- A `synapse.cli` plugin that is unapproved or fails to load is reported
+  once per run, also when the full parser is built after the targeted
+  attempt. A plugin registrar that fails after adding its command no longer
+  leaves that command, its aliases or its help entry behind without a
+  handler: `synapse work` then fails as an unknown command. A plugin that
+  calls `sys.exit` while loading is skipped with a diagnostic like any other
+  broken plugin; an interrupt is never caught.
 - The 21 readers that relied on the JSON decoder raising
   `RecursionError` to refuse deeply nested input now refuse it past 512
   levels before decoding (new `core.protocol.loads_document`). They read

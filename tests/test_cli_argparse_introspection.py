@@ -11,11 +11,16 @@ from __future__ import annotations
 
 import argparse
 
+import pytest
+
 from synapse_channel.cli_argparse_introspection import (
     SubparserEntry,
+    SubparserSnapshot,
     parser_long_options,
     parser_option_strings,
     parser_subparsers,
+    restore_subparsers,
+    snapshot_subparsers,
 )
 
 
@@ -49,3 +54,34 @@ def test_parser_subparsers_returns_entries_with_help_summaries_and_blank_fallbac
         SubparserEntry(name="alpha", summary="Run alpha.", parser=first),
         SubparserEntry(name="beta", summary="", parser=second),
     )
+
+
+def test_restore_withdraws_only_what_was_added_after_the_snapshot() -> None:
+    parser = argparse.ArgumentParser(prog="tool")
+    sub = parser.add_subparsers(dest="cmd")
+    sub.add_parser("ping", help="Ping the hub.")
+    snapshot = snapshot_subparsers(sub)
+    assert snapshot == SubparserSnapshot(frozenset({"ping"}), 1)
+    sub.add_parser("work", aliases=["w"], help="Half-registered plugin command.")
+    sub.add_parser("extra")
+    assert set(sub.choices) == {"ping", "work", "w", "extra"}
+
+    restore_subparsers(sub, snapshot)
+
+    assert set(sub.choices) == {"ping"}
+    assert [entry.name for entry in parser_subparsers(parser)] == ["ping"]
+    assert "work" not in parser.format_help()
+    assert parser.parse_args(["ping"]).cmd == "ping"
+    with pytest.raises(SystemExit) as refused:
+        parser.parse_args(["work"])
+    assert refused.value.code == 2
+
+
+def test_restore_with_nothing_added_changes_nothing() -> None:
+    parser = argparse.ArgumentParser(prog="tool")
+    sub = parser.add_subparsers(dest="cmd")
+    sub.add_parser("ping", help="Ping the hub.")
+    before = parser.format_help()
+    restore_subparsers(sub, snapshot_subparsers(sub))
+    assert parser.format_help() == before
+    assert set(sub.choices) == {"ping"}
