@@ -1,0 +1,67 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SYNAPSE CHANNEL — review the dependency changes of every pull request to main
+name: dependency-review
+
+# A pull request that adds or upgrades a dependency with a known vulnerability
+# of moderate severity or above fails here, before it can merge. No licence
+# list is applied: the project's licensing is AGPL-3.0-or-later with bespoke
+# relicensing reserved, and a licence policy is not this check's to take.
+on:
+  pull_request:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Harden the runner (egress audit)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      # Dependency review reads the dependency graph, which a private repository
+      # has only with GitHub Advanced Security, and this one has none. Read the
+      # visibility from the API and fail while private, so that a green check
+      # always stands for a review that ran. tojson keeps a JSON string "false"
+      # quoted, so only the boolean false passes.
+      - name: Require a public repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          private="$(curl -fsSL --proto '=https' \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}" | jq -r '.private | tojson')"
+          case "${private}" in
+            false) echo "repository is public: dependency review runs" ;;
+            true)
+              echo "::error::the repository is private, so it has no dependency graph to review; this check fails rather than pass unreviewed"
+              exit 1
+              ;;
+            *)
+              echo "::error::unexpected repository visibility: ${private}"
+              exit 1
+              ;;
+          esac
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Review the dependency changes
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: moderate
+          comment-summary-in-pr: false

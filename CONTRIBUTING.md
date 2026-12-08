@@ -435,6 +435,14 @@ installed authority, migration exclusion or recovery custody.
   npm lock file (`tools/run_osv_scanner.sh`). A known vulnerability fails the
   job; the fix is a dependency update, never an ignore entry. It runs in CI
   only.
+- **Dependency review.** Every pull request to `main` runs
+  `actions/dependency-review-action`, pinned by commit, with
+  `fail-on-severity: moderate`: a pull request that adds or upgrades a
+  dependency with a known vulnerability of moderate severity or above fails.
+  No licence list is applied. The workflow reads the repository's visibility
+  first and fails while the repository is private, because a private
+  repository has no dependency graph to review here; a green check therefore
+  always means the review ran.
 - **Lean proofs.** A change to `core/scoping.py` or `core/lifecycle.py` keeps
   `formal/lean` in step: `tests/test_lean_conformance.py` fails when the Python
   answers leave the model's, and the `formal` workflow fails when the model's

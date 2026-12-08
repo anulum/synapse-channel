@@ -20,6 +20,13 @@ execution evidence when carrying a release claim forward.
 
 ### Added
 
+- Pull requests to `main` get a dependency review:
+  `.github/workflows/dependency-review.yml` runs the pinned
+  `actions/dependency-review-action` v5.0.1 with `fail-on-severity: moderate`,
+  no licence list, no pull-request comment and only `contents: read`. It
+  first reads the repository's visibility from the API and fails while the
+  repository is private, where there is no dependency graph to review, so the
+  check never passes unreviewed.
 - Release provenance is signed inside a reusable workflow,
   `.github/workflows/build-release.yml`. The tag workflow calls it. It builds
   the payload, rebuilds it independently on another Python, requires both
