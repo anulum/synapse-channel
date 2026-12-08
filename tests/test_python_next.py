@@ -15,7 +15,9 @@ a test that passed on 3.15 and fails on the prerelease always does.
 from __future__ import annotations
 
 import json
+import os
 import re
+import subprocess
 from pathlib import Path
 from typing import Any
 
@@ -304,6 +306,82 @@ def test_without_a_baseline_the_run_says_so_and_does_not_fail(tmp_path: Path) ->
     _lay_out(tmp_path, "failed", baseline=False)
     assert lane.main(_compare_args(tmp_path)) == 0
     assert "No green 3.15 baseline" in (tmp_path / "summary.md").read_text("utf-8")
+
+
+def test_a_refused_baseline_fails_the_run(tmp_path: Path) -> None:
+    """Artifacts that are present but not one green 3.15 lane of the commit are a failure."""
+    _lay_out(tmp_path, "passed")
+    artifact = tmp_path / "baseline/pytest-shard-x-3.15-0/artifact.json"
+    refused = json.loads(artifact.read_text(encoding="utf-8"))
+    refused["main"]["success"] = False
+    artifact.write_text(json.dumps(refused), encoding="utf-8")
+    assert lane.main(_compare_args(tmp_path)) == 1
+    assert "Baseline refused" in (tmp_path / "summary.md").read_text("utf-8")
+
+
+@pytest.mark.parametrize(
+    ("exitstatus", "expected", "problem"),
+    [(0, 2, "only 1 of 2 shard records"), (3, 1, "shard record 0: pytest exit 3")],
+    ids=["missing-record", "interrupted-shard"],
+)
+def test_without_a_baseline_an_incomplete_run_still_fails(
+    tmp_path: Path, exitstatus: int, expected: int, problem: str
+) -> None:
+    """Completeness of the prerelease run does not depend on a baseline being there."""
+    _lay_out(tmp_path, "passed", baseline=False)
+    _write(tmp_path / "next/s0/outcomes-0.json", _record({"t::a": "passed"}, exitstatus=exitstatus))
+    assert lane.main(_compare_args(tmp_path, expected=expected)) == 1
+    summary = (tmp_path / "summary.md").read_text("utf-8")
+    assert "Shards that did not complete" in summary and problem in summary
+
+
+def _choose_step_script() -> str:
+    """Return the shell of the baseline job's ``choose`` step, as the runner sees it."""
+    block = WORKFLOW.read_text(encoding="utf-8").split("id: choose", 1)[1]
+    body = block.split("run: |\n", 1)[1]
+    lines: list[str] = []
+    for line in body.splitlines():
+        if line.strip() and not line.startswith(" " * 10):
+            break
+        lines.append(line[10:])
+    return "\n".join(lines) + "\n"
+
+
+@pytest.mark.parametrize(
+    ("answer", "status"),
+    [("null null", 1), (f"{SOURCE} 4242", 0)],
+    ids=["no-green-ci-run", "a-green-ci-run"],
+)
+def test_the_baseline_step_needs_a_green_ci_run(tmp_path: Path, answer: str, status: int) -> None:
+    """An empty run list (jq prints null) fails the step instead of naming a null commit."""
+    fake = tmp_path / "bin" / "gh"
+    fake.parent.mkdir()
+    fake.write_text(f'#!/bin/sh\ncase "$*" in *ci.yml*) echo "{answer}";; *) echo 0;; esac\n')
+    fake.chmod(0o755)
+    outputs, summary = tmp_path / "outputs", tmp_path / "summary"
+    env = dict(
+        os.environ,
+        PATH=f"{fake.parent}{os.pathsep}{os.environ['PATH']}",
+        GITHUB_OUTPUT=str(outputs),
+        GITHUB_STEP_SUMMARY=str(summary),
+        REPO="owner/repository",
+        GH_TOKEN="unused",
+    )
+    result = subprocess.run(
+        ["bash", "-c", _choose_step_script()],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    assert result.returncode == status, result.stderr
+    if status:
+        assert "No green push ci run on main" in result.stdout
+        assert not outputs.exists()
+    else:
+        assert f"source={SOURCE}" in outputs.read_text(encoding="utf-8")
+        assert "run_id=4242" in outputs.read_text(encoding="utf-8")
 
 
 def test_without_any_shard_record_the_run_fails(tmp_path: Path) -> None:

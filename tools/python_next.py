@@ -350,6 +350,34 @@ def not_run_cause(message: str, missing: Iterable[str], unavailable: Iterable[st
     return None
 
 
+def incomplete_shards(
+    records: Sequence[Mapping[str, Any]], *, expected: int | None = None
+) -> list[str]:
+    """Return why the prerelease shard records do not make one complete run.
+
+    Parameters
+    ----------
+    records : sequence of mapping
+        The shard outcome records, each with its pytest ``exitstatus``.
+    expected : int, optional
+        How many shard records a complete run has; ``None`` checks the exits only.
+
+    Returns
+    -------
+    list of str
+        One line per record whose pytest exit is not 0 or 1, which did not finish its
+        tests, and one when fewer records than ``expected`` arrived; empty when complete.
+    """
+    problems = [
+        f"shard record {index}: pytest exit {record['exitstatus']}"
+        for index, record in enumerate(records)
+        if record["exitstatus"] not in _COMPLETE_EXIT
+    ]
+    if expected is not None and len(records) < expected:
+        problems.append(f"only {len(records)} of {expected} shard records")
+    return problems
+
+
 def compare(
     records: Sequence[Mapping[str, Any]],
     *,
@@ -358,10 +386,8 @@ def compare(
     unavailable: Sequence[str] = (),
 ) -> Comparison:
     """Measure the prerelease shard records against the 3.15 baseline."""
-    result = Comparison()
-    for index, record in enumerate(records):
-        if record["exitstatus"] not in _COMPLETE_EXIT:
-            result.incomplete.append(f"shard record {index}: pytest exit {record['exitstatus']}")
+    result = Comparison(incomplete=incomplete_shards(records))
+    for record in records:
         for failure in record["collection_errors"]:
             cause = not_run_cause(failure["error"], missing, ())
             if cause is None:
@@ -518,6 +544,7 @@ def _cmd_compare(args: argparse.Namespace) -> int:
     )
     artifacts = _load_json_files(Path(args.baseline), "artifact.json")
     comparison: Comparison | None = None
+    refused = False
     notes = [f"Capability not prepared: {name}." for name in unavailable]
     if not records:
         notes.append("No prerelease shard record was found.")
@@ -526,20 +553,26 @@ def _cmd_compare(args: argparse.Namespace) -> int:
             passed = baseline_passed(artifacts, source=args.source, lane="linux-3.15")
         except ValueError as exc:
             notes.append(f"Baseline refused: {exc}.")
+            refused = True
         else:
             comparison = compare(
                 records, baseline=passed, missing=census["missing"], unavailable=unavailable
             )
-            if len(records) < args.expected_shards:
-                comparison.incomplete.append(
-                    f"only {len(records)} of {args.expected_shards} shard records"
-                )
+    # A run that did not complete fails whether or not a baseline was there to compare.
+    problems = incomplete_shards(records, expected=args.expected_shards)
+    if comparison is not None:
+        comparison.incomplete.extend(p for p in problems if p not in comparison.incomplete)
+    elif problems:
+        notes.append(f"Shards that did not complete: {'; '.join(problems)}.")
     summary = render_summary(comparison, census=census, source=args.source, note=" ".join(notes))
     Path(args.summary).write_text(summary, encoding="utf-8")
     print(summary)
-    if not records:
+    # Absent artifacts are a known gap; artifacts that are present but refused are not.
+    if not records or refused:
         return 1
-    return 1 if comparison is not None and comparison.failed else 0
+    if comparison is None:
+        return 1 if problems else 0
+    return 1 if comparison.failed else 0
 
 
 def build_parser() -> argparse.ArgumentParser:

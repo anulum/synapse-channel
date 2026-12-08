@@ -49,6 +49,11 @@ jobs:
           read -r source run_id < <(gh run list -R "$REPO" --workflow ci.yml --branch main \
             --event push --status success --limit 1 --json headSha,databaseId \
             --jq '.[0] | "\(.headSha) \(.databaseId)"')
+          # jq prints null for an empty list: without a green push ci run there is no baseline.
+          if [ -z "$source" ] || [ "$source" = null ] || [ -z "$run_id" ] || [ "$run_id" = null ]; then
+            echo "::error::No green push ci run on main to compare with."
+            exit 1
+          fi
           quiet=true
           if [ "$busy" != 0 ]; then quiet=false; fi
           {

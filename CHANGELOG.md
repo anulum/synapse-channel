@@ -24,7 +24,9 @@ execution evidence when carrying a release claim forward.
   prerelease (now 3.16) and compares each test with the 3.15 shards of the
   newest main commit that has a green `ci` run. It fails only when a test that
   passed on 3.15 fails on the prerelease, when a test module fails to import
-  for a reason other than a missing dependency, or when a shard does not finish.
+  for a reason other than a missing dependency, when a shard does not finish
+  (with or without a baseline to compare), when the 3.15 artifacts it finds are
+  not one green lane of that commit, or when main has no green push `ci` run.
   Dependencies without a prerelease wheel, the tests that need them, and the
   tests that passed on 3.15 but skip themselves on the prerelease are listed by
   name. The scope is recorded in `.github/ci-exception-ledger.json`
