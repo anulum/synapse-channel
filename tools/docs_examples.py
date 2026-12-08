@@ -55,8 +55,8 @@ installed ``synapse`` command against the host."""
 RUN_TIMEOUT_SECONDS = 120.0
 _OPENING = re.compile(r"^(?P<indent>[ ]*)```python\b")
 _MARKER = re.compile(r"^\s*<!--\s*example:\s*(?P<body>.*?)\s*-->\s*$")
-_HUB_ADDRESS = re.compile(r"wss?://(?!\{)")
-"""A hub URI with a literal host; a ``runs`` block may not name one."""
+_HUB_ADDRESS = re.compile(r"wss?://(?!\{)", re.IGNORECASE)
+"""A hub URI with a literal host, in any letter case; a ``runs`` block may not name one."""
 
 
 class ExampleError(Exception):

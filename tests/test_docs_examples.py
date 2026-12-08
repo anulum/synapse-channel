@@ -65,7 +65,7 @@ def test_a_runs_example_runs_on_its_own(example: Example, tmp_path: Path) -> Non
     run_example(example, source=SOURCE, workdir=tmp_path)
 
 
-@pytest.mark.parametrize("example", ILLUSTRATIONS, ids=[example.label for example in ILLUSTRATIONS])
+@pytest.mark.parametrize("example", ILLUSTRATIONS, ids=[_id(example) for example in ILLUSTRATIONS])
 def test_an_illustration_compiles_and_imports_only_real_names(example: Example) -> None:
     check_illustration(example)
 
@@ -157,8 +157,11 @@ def test_an_illustration_may_await_and_import_submodules_and_other_packages() ->
     check_illustration(Example(Path("docs/page.md"), 3, "live-hub", code))
 
 
-def test_a_runs_block_naming_a_hub_uri_is_refused(tmp_path: Path) -> None:
-    text = '<!-- example: runs -->\n```python\nuri = "ws://localhost:8876"\n```\n'
+@pytest.mark.parametrize(
+    "uri", ["ws://localhost:8876", "WSS://HUB.EXAMPLE:8876"], ids=["lower", "upper"]
+)
+def test_a_runs_block_naming_a_hub_uri_is_refused(tmp_path: Path, uri: str) -> None:
+    text = f'<!-- example: runs -->\n```python\nuri = "{uri}"\n```\n'
     with pytest.raises(ExampleError, match="classify it as illustrates live-hub"):
         collect_examples(_page(tmp_path, text))
 
