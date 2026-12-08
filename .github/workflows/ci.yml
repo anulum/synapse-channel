@@ -60,6 +60,11 @@ jobs:
           "$RUNNER_TEMP/semgrep/bin/python" -m pip install --require-hashes \
             -r .github/requirements/requirements-semgrep.txt
           tools/run_semgrep.sh "$RUNNER_TEMP/semgrep/bin/semgrep"
+      - name: OSV-Scanner over the committed lock files
+        # The pinned release is checked against two SHA-256 pins before it runs.
+        run: |
+          python tools/install_osv_scanner.py --destination "$RUNNER_TEMP/osv/osv-scanner"
+          tools/run_osv_scanner.sh "$RUNNER_TEMP/osv/osv-scanner"
       - name: Capability snapshot drift
         run: python tools/capability_manifest.py --check
       - name: External transport effective-policy drift

@@ -398,6 +398,12 @@ installed authority, migration exclusion or recovery custody.
   suppressed. `tools/run_semgrep.sh` runs the cases and then the scan, as the
   CI lint job does, with Semgrep installed from
   `.github/requirements/requirements-semgrep.txt` into its own environment.
+- **OSV-Scanner.** The CI lint job installs one pinned OSV-Scanner release
+  (`tools/install_osv_scanner.py` checks the checksum document and the binary
+  against two SHA-256 pins) and scans every committed requirement profile and
+  npm lock file (`tools/run_osv_scanner.sh`). A known vulnerability fails the
+  job; the fix is a dependency update, never an ignore entry. It runs in CI
+  only.
 - **Licensing.** Every new file carries the SPDX header block (see any existing
   file); `make reuse` must stay clean.
 - **Single responsibility.** One module is one responsibility; split rather than
