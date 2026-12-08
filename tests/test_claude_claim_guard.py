@@ -237,6 +237,26 @@ async def test_evaluate_hook_event_denies_malformed_input_before_query() -> None
     assert "not valid JSON" in verdict.reason
 
 
+@pytest.mark.asyncio
+async def test_evaluate_hook_event_denies_input_nested_past_the_document_bound() -> None:
+    """A hook payload nested past 512 levels is denied as invalid JSON before any query."""
+
+    async def must_not_run(**_kwargs: object) -> dict[str, Any]:
+        raise AssertionError("an over-deep payload must not query the hub")
+
+    nested = '{"tool_name": "Write", "tool_input": ' + "[" * 513 + "]" * 513 + "}"
+    verdict = await evaluate_hook_event(
+        nested,
+        identity="seat/one",
+        uri="ws://hub",
+        token=None,
+        timeout=0.1,
+        state_fetcher=must_not_run,
+    )
+    assert not verdict.allowed
+    assert "not valid JSON" in verdict.reason
+
+
 def test_denial_payload_uses_current_pretooluse_schema() -> None:
     assert denial_payload("claim required") == {
         "hookSpecificOutput": {

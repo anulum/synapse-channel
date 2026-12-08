@@ -14,6 +14,7 @@ import re
 from http import HTTPStatus
 from pathlib import Path
 
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.secret_files import read_secret_file
 from synapse_channel.dashboard_access import DashboardAccessPolicy
 from synapse_channel.dashboard_access_http import AccessHttpDecision
@@ -51,7 +52,7 @@ def load_host_grants(path: Path) -> dict[str, tuple[bool, bool]]:
         When the policy is unavailable, unsafe or malformed.
     """
     raw = read_secret_file(path, flag="--host-sessions-access-file", require_single_link=True)
-    doc: object = json.loads(raw, object_pairs_hook=_unique)
+    doc: object = loads_document(raw, object_pairs_hook=_unique)
     if not isinstance(doc, dict) or set(doc) != {"version", "observers"}:
         raise ValueError("host policy needs version and observers")
     if type(doc["version"]) is not int or doc["version"] != 1:

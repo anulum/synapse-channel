@@ -33,6 +33,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from types import MappingProxyType
 
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.secret_files import read_secret_file
 
 SCOPE_GROUPS_FLAG = "--scope-groups"
@@ -122,7 +123,7 @@ def parse_scope_groups(text: str) -> ScopeGroups:
         When the text is not the declared shape; the message names the flag.
     """
     try:
-        document: object = json.loads(text, object_pairs_hook=_unique)
+        document: object = loads_document(text, object_pairs_hook=_unique)
     except json.JSONDecodeError as exc:
         raise ValueError(f"{SCOPE_GROUPS_FLAG}: the file is not JSON") from exc
     if not isinstance(document, dict) or set(document) != {"version", "groups"}:

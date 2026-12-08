@@ -29,6 +29,7 @@ from typing import Any, Final
 from synapse_channel.core.message_response import SEMANTIC_RESPONSE_STATUSES
 from synapse_channel.core.operation_records import VERIFIER_FOR_EFFECT
 from synapse_channel.core.operation_stops import OperationStopError, decode_stop_request
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.dashboard_feed_serving import (
     FeedResponse,
     json_response,
@@ -108,7 +109,7 @@ def read_operator_body(
         return None
     raw = rfile.read(length)
     try:
-        parsed = json.loads(raw.decode("utf-8"))
+        parsed = loads_document(raw.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError):
         return None
     if not isinstance(parsed, dict):

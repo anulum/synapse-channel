@@ -533,9 +533,9 @@ def _decode_row(
 
 
 def _load_canonical_receipt(raw: bytes) -> dict[str, object]:
-    import json
+    from synapse_channel.core.protocol import loads_document
 
-    value = json.loads(raw)
+    value = loads_document(raw)
     if not isinstance(value, dict) or canonical_json(value) != raw:
         raise SetupReceiptIntegrityError("stored setup receipt is not canonical")
     return cast(dict[str, object], value)

@@ -20,6 +20,7 @@ from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.guardrail_scan import Span
 from synapse_channel.guardrail_text import MAX_FINDINGS, CheckError, GuardrailError
 
@@ -110,7 +111,7 @@ def regex_spans(
     request = json.dumps((pattern, text, markers, preserve_markers, MAX_FINDINGS)).encode()
     output = _worker_output(request)
     try:
-        spans = json.loads(output)
+        spans = loads_document(output)
     except ValueError:
         raise CheckError("regex worker produced no complete result") from None
     if spans is None:

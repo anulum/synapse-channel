@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any
 
 from synapse_channel.claude_claim_state import StateSnapshotError, fetch_state_snapshot
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.file_claim_guard import (
     FileClaimGuardError,
     GuardVerdict,
@@ -74,7 +75,7 @@ def _required_string(data: Mapping[str, Any], key: str, *, location: str) -> str
 def _hook_payload(raw: str) -> dict[str, Any]:
     """Read the host event without trimming its native session identifier."""
     try:
-        decoded = json.loads(raw)
+        decoded = loads_document(raw)
     except (json.JSONDecodeError, TypeError) as exc:
         raise ClaimGuardError("Claude hook input is not valid JSON.") from exc
     if not isinstance(decoded, dict):

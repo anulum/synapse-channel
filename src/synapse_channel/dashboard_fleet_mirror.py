@@ -14,6 +14,7 @@ import re
 from http import HTTPStatus
 from pathlib import Path
 
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.secret_files import read_secret_file
 from synapse_channel.dashboard_access import DashboardAccessPolicy
 from synapse_channel.dashboard_access_http import AccessHttpDecision
@@ -49,7 +50,7 @@ def load_mirror_grants(path: Path) -> set[str]:
     ValueError
         If the file or policy is unavailable or invalid.
     """
-    doc = json.loads(
+    doc = loads_document(
         read_secret_file(path, flag="Fleet grants", require_single_link=True),
         object_pairs_hook=_unique,
     )

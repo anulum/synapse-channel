@@ -10,7 +10,6 @@
 from __future__ import annotations
 
 import contextlib
-import json
 import os
 import re
 import sqlite3
@@ -22,6 +21,7 @@ from pathlib import Path
 from typing import Any, NoReturn, cast
 
 from synapse_channel.core.private_dir import ensure_private_dir
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.setup_authorization import (
     MAX_AUTHORIZATION_SECONDS,
     MAX_PLAN_BYTES,
@@ -166,7 +166,7 @@ def _load_document(path: str | Path, *, code: SetupErrorCode) -> dict[str, objec
                 raise SetupVerificationError(code)
         finally:
             os.close(descriptor)
-        value = json.loads(
+        value = loads_document(
             payload.decode("utf-8"),
             object_pairs_hook=_unique_object,
             parse_constant=_invalid_constant,

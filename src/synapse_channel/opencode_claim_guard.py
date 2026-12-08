@@ -16,6 +16,7 @@ from typing import Any
 
 from synapse_channel.apply_patch_paths import ApplyPatchPathError, parse_apply_patch_paths
 from synapse_channel.claim_state import fetch_state_snapshot
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.file_claim_guard import (
     FileClaimGuardError,
     GuardVerdict,
@@ -87,7 +88,7 @@ def parse_hook_request(raw: str) -> ProviderClaimRequest:
             f"OpenCode hook input exceeds the {MAX_HOOK_EVENT_BYTES}-byte limit."
         )
     try:
-        decoded = json.loads(raw)
+        decoded = loads_document(raw)
     except (json.JSONDecodeError, TypeError) as exc:
         raise OpenCodeClaimGuardError("OpenCode hook input is not valid JSON.") from exc
     if not isinstance(decoded, dict):

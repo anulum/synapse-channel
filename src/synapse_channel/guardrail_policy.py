@@ -9,13 +9,13 @@
 
 from __future__ import annotations
 
-import json
 import re
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import ClassVar, Literal, cast
 
 from synapse_channel.core.aef_canonical import AefCanonicalizationError, canonicalize_json
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.guardrail_regex import lint_regex
 from synapse_channel.guardrail_text import (
     MAX_INPUT_BYTES,
@@ -255,7 +255,9 @@ def read_policy(raw: str | bytes) -> Policy:
     except AefCanonicalizationError:
         raise GuardrailError("invalid policy JSON") from None
     root = _object(
-        json.loads(canonical), {"schema", "name", "checks"}, frozenset({"normalize", "on_error"})
+        loads_document(canonical),
+        {"schema", "name", "checks"},
+        frozenset({"normalize", "on_error"}),
     )
     if root["schema"] != POLICY_SCHEMA:
         raise GuardrailError("unknown guardrail policy schema")

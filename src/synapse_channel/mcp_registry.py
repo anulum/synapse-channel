@@ -10,10 +10,10 @@
 from __future__ import annotations
 
 import hashlib
-import json
 from dataclasses import dataclass
 
 from synapse_channel.core.aef_canonical import canonical_json
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.mcp_registry_envelope import (
     REGISTRY_LIMIT as REGISTRY_LIMIT,
 )
@@ -58,7 +58,7 @@ class VerifiedRegistry:
         dict[str, object]
             Detached data whose mutation cannot alter this snapshot.
         """
-        value: dict[str, object] = json.loads(self.canonical)
+        value: dict[str, object] = loads_document(self.canonical)
         return value
 
 

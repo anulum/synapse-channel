@@ -32,6 +32,7 @@ from pathlib import Path
 from typing import Any
 
 from synapse_channel.claim_state import fetch_state_snapshot
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.file_claim_guard import (
     FileClaimGuardError,
     GuardVerdict,
@@ -67,7 +68,7 @@ def _required_string(data: Mapping[str, Any], key: str, *, location: str) -> str
 def parse_hook_request(raw: str) -> ProviderClaimRequest:
     """Parse and validate one Antigravity CLI ``PreToolUse`` mutation event."""
     try:
-        decoded = json.loads(raw)
+        decoded = loads_document(raw)
     except (json.JSONDecodeError, TypeError) as exc:
         raise AgyClaimGuardError("Antigravity CLI hook input is not valid JSON.") from exc
     if not isinstance(decoded, dict):

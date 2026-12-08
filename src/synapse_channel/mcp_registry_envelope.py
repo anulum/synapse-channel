@@ -11,10 +11,10 @@ from __future__ import annotations
 
 import base64
 import binascii
-import json
 
 from synapse_channel.core.aef_canonical import canonicalize_json
 from synapse_channel.core.mcp_config_signing import parse_ed25519_trust_bundle
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.mcp_registry_schema import object_fields, text, validate_document
 
 REGISTRY_LIMIT = 1_048_576
@@ -71,7 +71,7 @@ def registry_document(raw: bytes) -> tuple[bytes, dict[str, object], str, bytes]
     if len(raw) > REGISTRY_LIMIT:
         raise ValueError("registry exceeds its size limit")
     canonical = canonicalize_json(raw)
-    document = validate_document(json.loads(canonical))
+    document = validate_document(loads_document(canonical))
     signature = object_fields(document["signature"], {"version", "algorithm", "key_id", "value"})
     if (
         type(signature["version"]) is not int

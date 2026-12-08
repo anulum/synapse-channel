@@ -16,6 +16,7 @@ import stat
 from pathlib import Path
 from typing import NoReturn
 
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.dashboard_access import (
     DashboardAccessPolicy,
     DashboardCredential,
@@ -45,7 +46,7 @@ def load_dashboard_access_policy(
     policy_path = Path(path).expanduser()
     raw = _read_owner_file(policy_path, MAX_ACCESS_FILE_BYTES, "dashboard access file")
     try:
-        payload: object = json.loads(
+        payload: object = loads_document(
             raw.decode("utf-8"),
             object_pairs_hook=_unique_object,
             parse_constant=_reject_constant,

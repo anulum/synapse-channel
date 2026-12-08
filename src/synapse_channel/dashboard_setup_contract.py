@@ -27,6 +27,7 @@ from hashlib import sha256
 from typing import Any, Final, Literal, NoReturn, cast, get_args
 from uuid import UUID
 
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.setup_contract import (
     SetupEffectAuthority,
     SetupEffectDisposition,
@@ -400,7 +401,7 @@ def _strict_document(body: bytes) -> dict[str, object] | SetupContractRefusal:
         return SetupContractRefusal("body_size")
     try:
         text = body.decode("utf-8", errors="strict")
-        value = json.loads(
+        value = loads_document(
             text,
             object_pairs_hook=_object_without_duplicates,
             parse_constant=_reject_constant,

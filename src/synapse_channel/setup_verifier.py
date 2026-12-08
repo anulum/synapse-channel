@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-import json
 import os
 import platform
 import sqlite3
@@ -29,7 +28,7 @@ from urllib.parse import quote
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.journal import EventKind
-from synapse_channel.core.protocol import MessageType
+from synapse_channel.core.protocol import MessageType, loads_document
 from synapse_channel.setup_contract import SETUP_SCHEMA_VERSION, canonical_json, document_digest
 from synapse_channel.setup_inspector import inspect_setup
 from synapse_channel.setup_planner import setup_generation_from_inspection
@@ -200,7 +199,7 @@ def _json_object(payload: object) -> dict[str, object]:
     if not isinstance(payload, str) or len(payload.encode("utf-8")) > 1_048_576:
         raise VerificationProbeError("verification_replay_failed")
     try:
-        value = json.loads(payload)
+        value = loads_document(payload)
     except (TypeError, ValueError) as exc:
         raise VerificationProbeError("verification_replay_failed") from exc
     if not isinstance(value, dict):

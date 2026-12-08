@@ -23,6 +23,8 @@ from pathlib import Path
 from typing import Literal, cast
 from urllib.parse import urlsplit
 
+from synapse_channel.core.protocol import loads_document
+
 SETUP_SCHEMA_VERSION = "synapse-setup.v1"
 SETUP_RECEIPT_SCHEMA_VERSION = "synapse-setup-receipt.v2"
 """The application receipt's own version: v2 adds ``refusal``.
@@ -317,7 +319,7 @@ def _bounded_plain_text(value: object, maximum: int) -> bool:
 def setup_schema() -> dict[str, object]:
     """Load the packaged JSON Schema for setup documents."""
     resource = files("synapse_channel").joinpath("schemas").joinpath("synapse-setup-v1.schema.json")
-    return cast(dict[str, object], json.loads(resource.read_text(encoding="utf-8")))
+    return cast(dict[str, object], loads_document(resource.read_text(encoding="utf-8")))
 
 
 def setup_error_document(

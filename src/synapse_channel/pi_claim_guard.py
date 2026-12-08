@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from synapse_channel.claim_state import ClaimStateError, fetch_state_snapshot
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.file_claim_guard import (
     GuardVerdict,
     MutationRequest,
@@ -59,7 +60,7 @@ def _parse_event(raw: str, context: PiGuardContext) -> MutationRequest:
     if len(raw.encode("utf-8")) > MAX_PI_HOOK_BYTES:
         raise ValueError("pi hook event exceeds its byte limit")
     try:
-        event = json.loads(raw)
+        event = loads_document(raw)
     except json.JSONDecodeError as exc:
         raise ValueError("pi hook event must be JSON") from exc
     if not isinstance(event, dict) or event.get("event") != "tool_call":

@@ -10,7 +10,6 @@
 from __future__ import annotations
 
 import hashlib
-import json
 import os
 import tempfile
 from pathlib import Path
@@ -18,6 +17,7 @@ from pathlib import Path
 from synapse_channel.advisory_lock import locked
 from synapse_channel.core.aef_canonical import canonical_json, canonicalize_json
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.secret_files import read_secret_file
 from synapse_channel.core.secure_path import apply_owner_only_file
 from synapse_channel.durable_dir import sync_directory
@@ -61,7 +61,7 @@ class RegistryStore:
             self.path, flag="registry state", require_single_link=True, limit=4 * REGISTRY_LIMIT
         )
         record = object_fields(
-            json.loads(canonicalize_json(raw)),
+            loads_document(canonicalize_json(raw)),
             {"schema", "seed_digest", "generation", "digest", "registry", "trust"},
         )
         if (
@@ -134,7 +134,7 @@ class RegistryStore:
             if not held:
                 raise ValueError("registry state is busy")
             previous = self._read()
-            trust: object = json.loads(self.seed) if previous is None else previous[1]
+            trust: object = loads_document(self.seed) if previous is None else previous[1]
             if previous is not None and incoming_generation < previous[0].generation:
                 return previous[0], "stale"
             registry = verify_registry(raw, trust)

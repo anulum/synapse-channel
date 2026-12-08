@@ -9,7 +9,6 @@
 
 from __future__ import annotations
 
-import json
 import os
 import re
 import stat
@@ -19,6 +18,7 @@ from pathlib import Path
 from typing import Any, NoReturn, cast
 
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.setup_contract import (
     LOCAL_SINGLE_USER_URIS,
     SETUP_SCHEMA_VERSION,
@@ -173,7 +173,7 @@ def _load_json_document(path: str | Path, *, code: SetupErrorCode) -> dict[str, 
                 raise SetupAuthorizationError(code)
         finally:
             os.close(descriptor)
-        document = json.loads(
+        document = loads_document(
             payload.decode("utf-8"),
             object_pairs_hook=_unique_object,
             parse_constant=_invalid_constant,

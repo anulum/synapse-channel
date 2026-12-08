@@ -91,6 +91,12 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- The claim guards of every supported host, the setup authorisation and
+  verification readers, the dashboard access, grant, scope, setup and
+  operator-write readers, the guardrail policy and regex result readers and
+  the MCP registry stores (24 modules) refuse a JSON document nested deeper
+  than 512 levels before decoding, with their usual error: a claim guard
+  denies such a hook payload as invalid JSON before it queries the hub.
 - The weekly vendor discovery check no longer refuses whenever a large
   repository is among the 40 host trees it inspects (`tools/vendor_discovery.py`,
   `tools/vendor_host_inspection.py`, `docs/vendor-discovery.md`). A tree too
