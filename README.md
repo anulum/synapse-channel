@@ -1988,10 +1988,10 @@ an installed protected runtime or revocation fencing.
 | Classes | 1826 |
 | Wire message types | 139 |
 | CLI subcommands | 374 |
-| Test functions | 17327 |
+| Test functions | 17342 |
 | Benchmark harnesses | 17 |
-| Documentation pages | 107 |
-| GitHub Actions workflows | 30 |
+| Documentation pages | 108 |
+| GitHub Actions workflows | 31 |
 | Optional-dependency groups | 14 |
 
 This snapshot is a static inventory generated from the source tree. Performance and coverage claims have their own committed evidence — see `VALIDATION.md` and `benchmarks/`.

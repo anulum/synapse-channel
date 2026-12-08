@@ -404,6 +404,12 @@ installed authority, migration exclusion or recovery custody.
   npm lock file (`tools/run_osv_scanner.sh`). A known vulnerability fails the
   job; the fix is a dependency update, never an ignore entry. It runs in CI
   only.
+- **Lean proofs.** A change to `core/scoping.py` or `core/lifecycle.py` keeps
+  `formal/lean` in step: `tests/test_lean_conformance.py` fails when the Python
+  answers leave the model's, and the `formal` workflow fails when the model's
+  answers change without `formal/lean/conformance.json` being regenerated
+  (`lake exe conformance > conformance.json`). See
+  [formal verification](docs/formal-verification.md).
 - **Licensing.** Every new file carries the SPDX header block (see any existing
   file); `make reuse` must stay clean.
 - **Single responsibility.** One module is one responsibility; split rather than

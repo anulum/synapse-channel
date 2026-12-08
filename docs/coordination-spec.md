@@ -54,6 +54,11 @@ if a normative constant here disagrees with the implementation, if a `Pinned by`
 test file is missing, or if a model invariant is undocumented. Those checks do
 not prove that every prose assertion or runtime boundary is exercised.
 
+A `[lean]` tag means the invariant is also proved in Lean 4 about a model of its
+implementation (`formal/lean`); [formal verification](formal-verification.md) names
+the theorems, and `tests/test_lean_conformance.py` holds the Python implementation to
+the model over an exhaustive small domain.
+
 All times are wall-clock seconds. "Live" means a claim whose
 `lease_expires_at` is strictly greater than the current time; a claim at or past
 its expiry is not live.
@@ -93,7 +98,7 @@ in `core/state.py:SynapseState._scope_conflict` on both the claim and handoff pa
 
 **Pinned by.** `tests/test_scoping.py`, `tests/test_state_scopes.py`,
 `tests/test_state_scope_epoch.py`, `tests/test_handoff_scope_conflict.py`,
-`tests/test_invariant_properties.py`. `[model]`
+`tests/test_invariant_properties.py`, `tests/test_lean_conformance.py`. `[model]` `[lean]`
 
 ### INV-ME-3 — different worktrees never contend
 
@@ -104,7 +109,7 @@ their paths. Agents editing distinct checkouts are structurally independent.
 `worktree_a != worktree_b`.
 
 **Pinned by.** `tests/test_scoping.py`, `tests/test_state_scope_epoch.py`,
-`tests/test_invariant_properties.py`. `[model]`
+`tests/test_invariant_properties.py`, `tests/test_lean_conformance.py`. `[model]` `[lean]`
 
 ### INV-ME-4 — a whole-worktree claim excludes every other claim there
 
@@ -114,7 +119,7 @@ any other live claim (empty or not) in that worktree.
 **Implementation.** `core/scoping.py:scopes_conflict` (empty-set branch).
 
 **Pinned by.** `tests/test_scoping.py`, `tests/test_state_scopes.py`,
-`tests/test_invariant_properties.py`. `[model]`
+`tests/test_invariant_properties.py`, `tests/test_lean_conformance.py`. `[model]` `[lean]`
 
 ### INV-ME-5 — per-principal live-claim cap
 
@@ -1986,6 +1991,21 @@ MUST NOT be refused for its level. Without the option the rule is not claimed.
 **Implementation.** `core/handlers/operation_level_lower.py`.
 
 **Pinned by.** `tests/test_hub_operation_triggers.py`.
+
+## 11. Task status lifecycle
+
+### INV-TS-1 — a terminal task status is final
+
+**Normative.** A status update MUST name a known status (`claimed`, `working`,
+`input_required`, `done`, `failed`); any other target, and any move from an
+unknown status, MUST be refused. `done` and `failed` are terminal: a terminal
+task MUST NOT move to another status, though re-affirming its status is allowed.
+Every non-terminal status MUST be able to reach a terminal one.
+
+**Implementation.** `core/lifecycle.py:can_transition`.
+
+**Pinned by.** `tests/test_lifecycle.py`, `tests/test_invariant_properties.py`,
+`tests/test_lean_conformance.py`. `[lean]`
 
 ## Normative constants
 

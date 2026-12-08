@@ -20,6 +20,17 @@ execution evidence when carrying a release claim forward.
 
 ### Added
 
+- Lean 4 proofs of the claim-scope and task-status invariants
+  (`formal/lean`, [formal verification](docs/formal-verification.md)): paths
+  overlap exactly when their normalised scopes cover a common file, scopes in
+  different worktrees never conflict, a whole-worktree claim conflicts with
+  everything there, widening a scope never loses a conflict, and a terminal
+  task status is final. 22 theorems rest only on Lean's standard axioms. The
+  new `formal` workflow builds them, replays them through the kernel checker,
+  checks every theorem's axioms and rebuilds the model's answers over an
+  exhaustive small domain; `tests/test_lean_conformance.py` holds the Python
+  functions to those answers. The coordination spec gains `[lean]` tags and
+  INV-TS-1 for the task-status lifecycle.
 - The CI lint job scans every committed requirement profile and npm lock file
   with OSV-Scanner 2.7.1. `tools/install_osv_scanner.py` installs that one
   release only after its checksum document and its binary match two SHA-256

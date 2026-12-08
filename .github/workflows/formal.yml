@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SYNAPSE CHANNEL — Lean proofs of the coordination invariants (docs/formal-verification.md)
+name: formal
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'push' && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
+
+jobs:
+  lean:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Harden the runner (egress audit)
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Build the proofs and replay them through the kernel checker
+        uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee # v1.7.1
+        with:
+          lake-package-directory: formal/lean
+          auto-config: "false"
+          build: "true"
+          test: "false"
+          lint: "false"
+          leanchecker: "true"
+          use-github-cache: "false"
+      - name: Every claimed theorem rests only on Lean's standard axioms
+        working-directory: formal/lean
+        run: |
+          lake env lean Axioms.lean > "$RUNNER_TEMP/axioms.txt"
+          python3 ../../tools/check_lean_axioms.py --report "$RUNNER_TEMP/axioms.txt" --root .
+      - name: The committed conformance table is what the model computes
+        working-directory: formal/lean
+        run: |
+          lake exe conformance > "$RUNNER_TEMP/conformance.json"
+          diff -u conformance.json "$RUNNER_TEMP/conformance.json"

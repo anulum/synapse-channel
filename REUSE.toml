@@ -11,7 +11,7 @@ version = 1
 # --- Source, tests, and benchmarks (AGPL-3.0-or-later) ---
 
 [[annotations]]
-path = ["src/**", "tests/**", "benchmarks/**"]
+path = ["src/**", "tests/**", "benchmarks/**", "formal/**"]
 SPDX-FileCopyrightText = "1998-2026 Miroslav Šotek <protoscience@anulum.li>"
 SPDX-License-Identifier = "AGPL-3.0-or-later"
 
