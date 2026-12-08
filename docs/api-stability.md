@@ -50,6 +50,7 @@ fails CI rather than reaching a release:
 | Surface | What is frozen | Guard |
 | --- | --- | --- |
 | Public Python API | the exact package `__all__` export list | `tests/test_public_api.py` |
+| Public Python signatures | every public object griffe reads in `synapse_channel` (a name without a leading underscore, or one listed in its module's `__all__`): that it exists, its parameters and defaults, and its declared types, against the base of each push or pull request | `tools/check_api_breaks.py` in the CI lint job, held by `tests/test_check_api_breaks.py` |
 | Wire message vocabulary | every `MessageType` name→value pair, the envelope's reserved keys, and the wire-protocol version | `tests/test_wire_surface_freeze.py` |
 | Federation primitives | the deep `core.*` symbols out-of-tree consumers import — the persisted event shape, the multihub follower and its fetcher, claim forwarding, the federation store and its peer records, the TLS pin helper — with their required fields and parameters; and the name and kind (class, callable or value) of every Core symbol in the fleet tier's inventory, including the operation record projector, read-only store reader, Fleet mirror contract, and owner-only path validation names adopted in its retirement units (141 symbols in 44 modules) | `tests/test_federation_consumer_contract.py` |
 | Federation interface | `synapse_channel.federation_api`, the compatibility facade for out-of-tree federation consumers: the exact sorted list of names, equal to the federation inventory including the operation record projector, read-only store reader, Fleet mirror contract, and owner-only path validation names adopted in the fleet retirement units, the public event view a follower applies before it fingerprints a peer's events with its version, its released versions and withheld-event test, the release-receipt body-signature, content-digest and log-binding verifiers, and the row-MAC key-ring types and loader (109 at its introduction, now 151), each the defining module's own object and loaded on first use, so importing the module loads nothing else | `tests/test_federation_api.py`, `tests/test_federation_consumer_contract.py` |
@@ -160,6 +161,22 @@ and preserve authored refusal messages. Durable dashboard feed builders and
 JSON encoding otherwise map unexpected exceptions to a fixed HTTP 503;
 exception text cannot impersonate an authored query refusal. Successful feed
 documents, bearer checks and hub wire vocabulary retain their existing shape.
+
+### Declared breaks before 1.0
+
+The CI lint job compares the package with the base of each push (its previous
+tip) or pull request (the merge commit's first parent) through griffe. Both
+sides are read from source; nothing is imported. A break, such as a removed
+public object, a removed or newly required parameter or a changed default,
+passes only when `CHANGELOG.md` names the object's exact dotted path under
+`## [Unreleased]`, in `### Changed` or `### Removed`, with what a caller must
+change. Naming a module does not cover its members, a declaration in any other
+section or in a released version does not count, and no comment or
+configuration list waives a break. A base that cannot be resolved, or a side
+griffe cannot read, fails the job.
+
+At `1.0.0` this gate tightens: a break of the stable public Python API is then
+refused outside a major release, whatever the changelog says.
 
 ## Stability tiers
 

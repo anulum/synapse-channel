@@ -62,6 +62,15 @@ jobs:
           tools/run_semgrep.sh "$RUNNER_TEMP/semgrep/bin/semgrep"
       - name: Doctests of the documented examples
         run: python -m pytest --doctest-modules -p no:cacheprovider -o addopts= $(grep -v '^#' tools/doctest_modules.txt)
+      - name: Public API breaks are declared in the changelog
+        # griffe compares the package with the push's previous tip, or with HEAD^ (a
+        # pull request's base); a break must be named under [Unreleased] Changed or Removed.
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT_NAME" = "push" ]; then base="$PUSH_BEFORE"; else base="HEAD^"; fi
+          python tools/check_api_breaks.py --base "$base" --default-branch origin/main
       - name: OSV-Scanner over the committed lock files
         # The pinned release is checked against two SHA-256 pins before it runs.
         run: |

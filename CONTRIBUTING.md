@@ -396,6 +396,13 @@ installed authority, migration exclusion or recovery custody.
   listed in `tools/doctest_modules.txt`; `tests/test_doctest_modules.py` runs
   every listed example and fails when a module with an example is unlisted, and
   the CI lint job runs the list through `pytest --doctest-modules`.
+- **Public API breaks.** The CI lint job runs `tools/check_api_breaks.py`, which
+  compares the package with the push's previous tip (or a pull request's base)
+  through griffe. A removed public object, a removed or newly required
+  parameter or a changed default passes only when `CHANGELOG.md` names the
+  object's exact dotted path under `## [Unreleased]`, in `### Changed` or
+  `### Removed`, with what a caller must change. Run it locally with
+  `python tools/check_api_breaks.py --base origin/main`.
 - **Semgrep.** `tools/semgrep/synapse.yml` holds invariants the code keeps:
   no shell, no `eval`, no pickle-style loading, no switched-off TLS
   verification and the rest listed there. A new rule comes with `ruleid:` and

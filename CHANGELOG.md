@@ -20,6 +20,13 @@ execution evidence when carrying a release claim forward.
 
 ### Added
 
+- A public API break gate: `tools/check_api_breaks.py` compares the
+  package with the push's previous tip (or a pull request's base) through
+  griffe, reading both sides from source, and fails the CI lint job on a break
+  that `CHANGELOG.md` does not name by its exact dotted path under
+  `[Unreleased]` Changed or Removed. An unresolvable base or an unreadable
+  side fails closed. `docs/api-stability.md` states the rule and its
+  tightening at 1.0; `tests/test_check_api_breaks.py` holds it.
 - Continuous coverage-guided fuzzing with ClusterFuzzLite: the
   `clusterfuzzlite` workflow builds `tools/fuzz_protocol_decode.py` with
   Atheris and libFuzzer under AddressSanitizer (`.clusterfuzzlite/`, builder
@@ -121,6 +128,12 @@ execution evidence when carrying a release claim forward.
   failed, retries with its capped back-off and keeps a caught wake pending.
   A one-shot wait of an older synapse executable is stopped 30 seconds after
   its own timeout. 3 suppression comments go away with the direct calls.
+  The default `runner` of `synapse_channel.agent_tmux.start_session`,
+  `synapse_channel.agent_tmux.inject_wake`, `synapse_channel.agent_tmux.status`,
+  `synapse_channel.agent_tmux_wait.wait_and_wake` and
+  `synapse_channel.wake_adapters.pane_bridge.PaneBridgeAdapter.__init__` is now
+  `run_tmux_command` instead of `subprocess.run`. A caller that passes its own
+  runner is not affected.
 - Five more modules start their children through the audited launcher:
   the waker's service commands, the host-session tmux observer, the queued
   wake adapter's command, the pane bridge's wait, and the worker session's
