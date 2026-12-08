@@ -152,6 +152,12 @@ def digests(data: bytes) -> str:
     hashlib.md5(data)
     # ruleid: synapse-no-weak-hash-for-security
     hashlib.new("sha1", data)
+    # ruleid: synapse-no-weak-hash-for-security
+    hashlib.new("MD5", data)
+    # ruleid: synapse-no-weak-hash-for-security
+    hashlib.new("SHA-1", data)
+    # ok: synapse-no-weak-hash-for-security
+    hashlib.new("sha256", data)
     # ok: synapse-no-weak-hash-for-security
     hashlib.sha1(data, usedforsecurity=False)
     # ok: synapse-no-weak-hash-for-security
@@ -168,6 +174,16 @@ def remove_quietly(path: str) -> None:
     try:
         os.remove(path)
     except BaseException:
+        pass
+    # ruleid: synapse-no-silent-broad-except
+    try:
+        os.remove(path)
+    except Exception as _error:
+        pass
+    # ruleid: synapse-no-silent-broad-except
+    try:
+        os.remove(path)
+    except BaseException as _error:
         pass
     # ok: synapse-no-silent-broad-except
     try:

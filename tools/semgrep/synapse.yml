@@ -148,8 +148,11 @@ rules:
       - pattern-either:
           - pattern: hashlib.md5(...)
           - pattern: hashlib.sha1(...)
-          - pattern: hashlib.new("md5", ...)
-          - pattern: hashlib.new("sha1", ...)
+          - patterns:
+              - pattern: hashlib.new($NAME, ...)
+              - metavariable-regex:
+                  metavariable: $NAME
+                  regex: (?i)^["'](md5|sha1|sha-1)["']$
       - pattern-not: hashlib.$HASH(..., usedforsecurity=False, ...)
 
   - id: synapse-no-silent-broad-except
@@ -173,6 +176,16 @@ rules:
           try:
             ...
           except BaseException:
+            pass
+      - pattern: |
+          try:
+            ...
+          except Exception as $ERROR:
+            pass
+      - pattern: |
+          try:
+            ...
+          except BaseException as $ERROR:
             pass
 
   - id: synapse-no-bind-all-interfaces

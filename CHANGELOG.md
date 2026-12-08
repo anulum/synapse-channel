@@ -82,6 +82,10 @@ execution evidence when carrying a release claim forward.
 
 ### Changed
 
+- The Semgrep policy also refuses a broad `except` that binds the error and
+  only passes (`except Exception as error: pass`), and `hashlib.new` naming
+  MD5 or SHA-1 in any letter case (`"MD5"`, `"SHA-1"`) without
+  `usedforsecurity=False`. The code base has no such site.
 - The JSON depth check before decoding first counts the opening brackets at
   C speed and scans character by character only when there are more of them
   than the bound. Most frames and small documents now skip the scan: decoding
