@@ -11,9 +11,10 @@ from __future__ import annotations
 
 import os
 import selectors
-import subprocess  # nosec B404 # fixed argument vectors only, never a shell
 import time
 from dataclasses import dataclass
+
+from synapse_channel.core import process_launch
 
 
 @dataclass(frozen=True)
@@ -57,7 +58,7 @@ def _tmux_list_argv(socket: str | None) -> list[str]:
 
 
 def _read_tmux_stdout(
-    child: subprocess.Popen[bytes], deadline: float
+    child: process_launch.Popen[bytes], deadline: float
 ) -> tuple[bytearray, str | None]:
     """Read tmux stdout until EOF. A status means the read stopped early."""
     output = bytearray()
@@ -110,11 +111,10 @@ def observe_tmux(socket: str | None = None) -> tuple[tuple[PaneMetadata, ...], s
     """
     # The socket is one -S argument; commands and formats are package constants.
     try:
-        with subprocess.Popen(  # nosec B603 # argument vector, never a shell
+        with process_launch.spawn(
             _tmux_list_argv(socket),
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-            shell=False,
+            stdout=process_launch.PIPE,
+            stderr=process_launch.DEVNULL,
         ) as child:
             deadline = time.monotonic() + 0.5
             output, stopped = _read_tmux_stdout(child, deadline)
@@ -122,7 +122,7 @@ def observe_tmux(socket: str | None = None) -> tuple[tuple[PaneMetadata, ...], s
                 return (), stopped
             try:
                 code = child.wait(timeout=max(0.001, deadline - time.monotonic()))
-            except subprocess.TimeoutExpired:
+            except process_launch.TimeoutExpired:
                 child.kill()
                 child.wait()
                 return (), "partial"

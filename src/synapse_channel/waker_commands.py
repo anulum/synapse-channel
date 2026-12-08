@@ -13,7 +13,8 @@ import contextlib
 import math
 import os
 import signal
-import subprocess  # nosec B404 # fixed argument vectors only, never a shell
+
+from synapse_channel.core import process_launch
 
 DEFAULT_COMMAND_TIMEOUT = 30.0
 """Maximum seconds spent waiting for one service command, excluding process creation."""
@@ -39,7 +40,7 @@ def run_waker_command(
     text: bool = False,
     check: bool = False,
     timeout: float = DEFAULT_COMMAND_TIMEOUT,
-) -> subprocess.CompletedProcess[str]:
+) -> process_launch.CompletedProcess[str]:
     """Run a captured text command, terminating its group and reaping its direct child.
 
     Parameters
@@ -55,12 +56,12 @@ def run_waker_command(
 
     Returns
     -------
-    subprocess.CompletedProcess
+    process_launch.CompletedProcess
         Captured text and the process exit code.
 
     Raises
     ------
-    subprocess.TimeoutExpired
+    process_launch.TimeoutExpired
         The wait expired. The local process group is killed and its leader reaped; a job
         already accepted by systemd may still run.
     ValueError
@@ -72,7 +73,7 @@ def run_waker_command(
     if not capture_output or not text:
         raise ValueError("waker commands require captured text output")
     returncode, stdout, stderr = _run_captured_waker(args, limit)
-    result = subprocess.CompletedProcess(args, returncode, stdout, stderr)
+    result = process_launch.CompletedProcess(args, returncode, stdout, stderr)
     if check:
         result.check_returncode()
     return result
@@ -80,12 +81,11 @@ def run_waker_command(
 
 def _run_captured_waker(args: list[str], limit: float) -> tuple[int, str, str]:
     """Run one command and reap its group when the wait is interrupted."""
-    with subprocess.Popen(  # nosec B603 # argument vector, never a shell
+    with process_launch.spawn(
         args,
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
         text=True,
+        stdout=process_launch.PIPE,
+        stderr=process_launch.PIPE,
         start_new_session=True,
     ) as process:
         try:

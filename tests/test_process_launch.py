@@ -113,6 +113,45 @@ def test_a_relative_path_with_a_separator_is_taken_from_the_child_directory(
     assert launch.resolve_argv([relative]) == [str(tmp_path / "bin" / "tool")]
 
 
+def test_a_relative_search_entry_is_taken_from_the_directory_the_child_searches_in(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """POSIX searches after changing to ``cwd``; Windows searches regardless of it."""
+    child, parent = tmp_path / "child", tmp_path / "parent"
+    in_child = _tool(child / "bin", "probe-relative")
+    in_parent = _tool(parent / "bin", "probe-relative")
+    monkeypatch.chdir(parent)
+    resolved = launch.resolve_argv(["probe-relative"], env={"PATH": "bin"}, cwd=child)
+    expected = in_child if os.name == "posix" else in_parent
+    assert Path(resolved[0]).resolve() == expected.resolve()
+
+
+def test_an_empty_search_entry_names_the_directory_the_child_searches_in(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """On POSIX an empty ``PATH`` entry is the child's directory, ahead of later entries."""
+    child, parent, later = tmp_path / "child", tmp_path / "parent", tmp_path / "later"
+    in_child = _tool(child, "probe-empty")
+    in_later = _tool(later, "probe-empty")
+    parent.mkdir()
+    monkeypatch.chdir(parent)
+    search = os.pathsep.join(["", str(later)])
+    resolved = launch.resolve_argv(["probe-empty"], env={"PATH": search}, cwd=child)
+    expected = in_child if os.name == "posix" else in_later
+    assert Path(resolved[0]).resolve() == expected.resolve()
+
+
+def test_a_relative_child_directory_still_yields_an_absolute_executable(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The child changes to ``cwd`` first, so a relative result would be resolved twice."""
+    monkeypatch.chdir(tmp_path)
+    relative = f"bin{os.sep}tool"
+    assert launch.resolve_argv([relative], cwd="child") == [
+        str(tmp_path / "child" / "bin" / "tool")
+    ]
+
+
 @pytest.mark.parametrize("timeout", [0.0, -1.0, math.inf, math.nan, True])
 def test_a_run_needs_a_positive_finite_timeout(timeout: float) -> None:
     """A non-interactive run cannot wait for ever."""

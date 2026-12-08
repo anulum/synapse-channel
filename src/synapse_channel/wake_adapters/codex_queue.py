@@ -54,11 +54,11 @@ import os
 import re
 import signal
 import socket
-import subprocess  # nosec B404 # fixed argument vectors only, never a shell
 import sys
 import uuid
 from pathlib import Path
 
+from synapse_channel.core import process_launch
 from synapse_channel.wake_adapters import (
     ACCEPTED,
     REFUSED,
@@ -152,7 +152,7 @@ class CodexQueueAdapter:
             return WakeOutcome(REFUSED, "", f"not started: {type(exc).__name__}")
         try:
             output, errors = child.communicate(timeout=deadline_seconds)
-        except subprocess.TimeoutExpired:
+        except process_launch.TimeoutExpired:
             _end(owned, child, self._end_wait)
             return WakeOutcome(UNCERTAIN, "", "no answer within the time limit; it may be queued")
         finally:
@@ -178,14 +178,13 @@ class _NoCustody(OSError):
     """The command was created but could not be owned; it was ended before it ran."""
 
 
-def _popen(argv: list[str], *, creationflags: int = 0) -> subprocess.Popen[str]:
+def _popen(argv: list[str], *, creationflags: int = 0) -> process_launch.Popen[str]:
     """Create the command with no input and both outputs captured."""
-    return subprocess.Popen(  # nosec B603 # fixed path, argument vector
+    return process_launch.spawn(
         argv,
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
         text=True,
+        stdout=process_launch.PIPE,
+        stderr=process_launch.PIPE,
         start_new_session=True,
         creationflags=creationflags,
     )
@@ -272,7 +271,7 @@ if sys.platform == "win32":
         _kernel32.CloseHandle(snapshot)
         return resumed
 
-    def _start_owned(argv: list[str]) -> tuple[subprocess.Popen[str], object]:
+    def _start_owned(argv: list[str]) -> tuple[process_launch.Popen[str], object]:
         """Create the command suspended, put it into a job of its own, then let it run.
 
         The command executes nothing before the job holds it, so everything it
@@ -288,11 +287,11 @@ if sys.platform == "win32":
             _kernel32.TerminateJobObject(job, 1)
             _kernel32.CloseHandle(job)
         child.kill()
-        with contextlib.suppress(subprocess.TimeoutExpired):
+        with contextlib.suppress(process_launch.TimeoutExpired):
             child.communicate(timeout=END_WAIT_SECONDS)
         raise _NoCustody("the process tree could not be owned")
 
-    def _end_owned(owned: object, child: subprocess.Popen[str]) -> None:
+    def _end_owned(owned: object, child: process_launch.Popen[str]) -> None:
         """End every process of the job, also when the command itself has exited."""
         del child
         _kernel32.TerminateJobObject(owned, 1)
@@ -303,7 +302,7 @@ if sys.platform == "win32":
 
 else:
 
-    def _start_owned(argv: list[str]) -> tuple[subprocess.Popen[str], object]:
+    def _start_owned(argv: list[str]) -> tuple[process_launch.Popen[str], object]:
         """Start the command as the leader of a process group of its own.
 
         The group exists before the command's program is executed, so
@@ -312,7 +311,7 @@ else:
         child = _popen(argv)
         return child, child.pid
 
-    def _end_owned(owned: object, child: subprocess.Popen[str]) -> None:
+    def _end_owned(owned: object, child: process_launch.Popen[str]) -> None:
         """Kill the command's process group, also when the command itself has exited."""
         del owned
         # The group may already be gone; that is the wanted state.
@@ -324,7 +323,7 @@ else:
         del owned
 
 
-def _end(owned: object, child: subprocess.Popen[str], wait_seconds: float) -> None:
+def _end(owned: object, child: process_launch.Popen[str], wait_seconds: float) -> None:
     """End the child and what it started, and wait for it for a bounded time.
 
     A descendant that left the group or the job can keep the output pipes
@@ -335,8 +334,8 @@ def _end(owned: object, child: subprocess.Popen[str], wait_seconds: float) -> No
     _end_owned(owned, child)
     try:
         child.communicate(timeout=wait_seconds)
-    except subprocess.TimeoutExpired:
+    except process_launch.TimeoutExpired:
         for stream in filter(None, (child.stdout, child.stderr)):
             stream.close()
-        with contextlib.suppress(subprocess.TimeoutExpired):
+        with contextlib.suppress(process_launch.TimeoutExpired):
             child.wait(timeout=wait_seconds)

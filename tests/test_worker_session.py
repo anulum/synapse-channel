@@ -1103,3 +1103,43 @@ def test_a_direct_worker_writes_its_ledger_row(
     )
     assert start["holder"] is None and start["cwd"] == str(tmp_path)
     assert (end["row_id"], end["end_kind"], end["exit_status"]) == (start["row_id"], "exit", 3)
+
+
+def test_a_pane_tmux_does_not_report_in_time_leaves_no_record_and_says_so(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The pane query is bounded; a silent tmux costs the record, never the launch."""
+    from synapse_channel import worker_session
+    from synapse_channel.core import process_launch
+
+    asked: list[dict[str, object]] = []
+
+    def silent_tmux(argv: list[str], **options: object) -> object:
+        asked.append({"argv": list(argv), **options})
+        raise process_launch.TimeoutExpired(argv, float(str(options["timeout"])))
+
+    monkeypatch.setattr("synapse_channel.worker_session.process_launch.run", silent_tmux)
+    state = tmp_path / "state"
+    worker_session._record_started_pane(
+        identity="proj/agent",
+        command=["provider"],
+        env={"XDG_STATE_HOME": str(state)},
+        tmux_bin="tmux",
+        session="synapse-proj_agent",
+        cwd=tmp_path,
+    )
+
+    (call,) = asked
+    assert call["argv"] == [
+        "tmux",
+        "display-message",
+        "-p",
+        "-t",
+        "synapse-proj_agent",
+        "#{pane_pid}",
+    ]
+    assert call["timeout"] == worker_session.TMUX_PANE_QUERY_TIMEOUT_SECONDS == 10.0
+    assert _launch_records(state) == []
+    assert "tmux did not report the pane within 10 seconds" in capsys.readouterr().err

@@ -44,6 +44,14 @@ execution evidence when carrying a release claim forward.
   in both is still walked character by character. Long strings that carry
   brackets, such as code in a chat message or a stored document, no longer pay
   a character-by-character scan. The check decides every text as before.
+- Five more modules start their children through the audited launcher:
+  the waker's service commands, the host-session tmux observer, the queued
+  wake adapter's command, the pane bridge's wait, and the worker session's
+  wake waiter, arm sidecar, provider, tmux attach and pane query. Children
+  that read nothing get a closed standard input; the provider and the tmux
+  attach keep the terminal. The worker session's query for a new pane's pid
+  now stops after 10 seconds and then skips the launch record with a
+  notice. 14 suppression comments go away with the direct calls.
 - CI now tests the product on CPython 3.14 and 3.15 as well as 3.11, 3.12
   and 3.13: the timing job plans eight shards for each of the five lanes,
   and the coverage gate verifies all of them. The package declares 3.14 and
@@ -138,6 +146,10 @@ execution evidence when carrying a release claim forward.
   handler: `synapse work` then fails as an unknown command. A plugin that
   calls `sys.exit` while loading is skipped with a diagnostic like any other
   broken plugin; an interrupt is never caught.
+- On POSIX the launcher searches an empty or relative `PATH` entry from the
+  child's working directory, as the child itself does, instead of from this
+  process's directory. A relative executable path with a relative working
+  directory now resolves to an absolute path, so it is not applied twice.
 - The 21 readers that relied on the JSON decoder raising
   `RecursionError` to refuse deeply nested input now refuse it past 512
   levels before decoding (new `core.protocol.loads_document`). They read

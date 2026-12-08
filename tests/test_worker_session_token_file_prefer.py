@@ -58,7 +58,7 @@ def test_start_tmux_waiter_prefers_token_file_over_inline_token(
         proc.pid = 4242
         return proc
 
-    monkeypatch.setattr("synapse_channel.worker_session.subprocess.Popen", fake_popen)
+    monkeypatch.setattr("synapse_channel.worker_session.process_launch.spawn", fake_popen)
     worker_session._start_tmux_waiter(
         identity="proj/agent",
         session="synapse-proj_agent",
@@ -101,7 +101,7 @@ def test_a_waiter_that_ignores_terminate_is_killed(tmp_path: Path, monkeypatch: 
             raise OSError("cannot record the waiter")
         return original(self, data, encoding=encoding, errors=errors, newline=newline)
 
-    monkeypatch.setattr("synapse_channel.worker_session.subprocess.Popen", fake_popen)
+    monkeypatch.setattr("synapse_channel.worker_session.process_launch.spawn", fake_popen)
     monkeypatch.setattr(Path, "write_text", refuse_pid)
     with pytest.raises(OSError, match="cannot record the waiter"):
         worker_session._start_tmux_waiter(

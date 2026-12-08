@@ -17,10 +17,10 @@ within the same bound as before.
 
 from __future__ import annotations
 
-# The wait child is this module's controlled process boundary.
-import subprocess  # nosec B404 # fixed argument vectors only, never a shell
 from collections.abc import Callable, Mapping, Sequence
-from typing import Protocol
+from typing import Literal, Protocol
+
+from synapse_channel.core import process_launch
 
 DEFAULT_BRIDGE_WAIT_TIMEOUT = 300.0
 """Seconds one bridge wait stays connected before it is restarted after a fresh probe."""
@@ -30,7 +30,7 @@ DEFAULT_TERMINATE_GRACE = 2.0
 
 
 class WaitProcess(Protocol):
-    """The part of :class:`subprocess.Popen` that a probed wait uses."""
+    """The part of :class:`~synapse_channel.core.process_launch.Popen` that a probed wait uses."""
 
     returncode: int | None
 
@@ -56,7 +56,7 @@ class WaitProcess(Protocol):
 
 
 class WaitSpawner(Protocol):
-    """Callable compatible with :class:`subprocess.Popen` for the wait child."""
+    """Starts the wait child, as :func:`~synapse_channel.core.process_launch.spawn` does."""
 
     def __call__(
         self,
@@ -64,7 +64,7 @@ class WaitSpawner(Protocol):
         *,
         stdout: int,
         stderr: int,
-        text: bool,
+        text: Literal[True],
         env: Mapping[str, str],
     ) -> WaitProcess:
         """Start the wait child."""
@@ -72,13 +72,11 @@ class WaitSpawner(Protocol):
 
 
 def _popen(
-    args: Sequence[str], *, stdout: int, stderr: int, text: bool, env: Mapping[str, str]
+    args: Sequence[str], *, stdout: int, stderr: int, text: Literal[True], env: Mapping[str, str]
 ) -> WaitProcess:
-    """Start ``args`` with :class:`subprocess.Popen`."""
+    """Start ``args`` through the audited launcher, with standard input closed."""
     # The command is the fixed `synapse wait` argument vector built by the bridge.
-    return subprocess.Popen(  # nosec B603 # argument vector, never a shell
-        list(args), stdout=stdout, stderr=stderr, text=text, env=dict(env)
-    )
+    return process_launch.spawn(list(args), stdout=stdout, stderr=stderr, text=text, env=env)
 
 
 def stop_wait(process: WaitProcess, *, grace: float = DEFAULT_TERMINATE_GRACE) -> int:
@@ -100,7 +98,7 @@ def stop_wait(process: WaitProcess, *, grace: float = DEFAULT_TERMINATE_GRACE) -
         process.terminate()
         try:
             process.communicate(timeout=grace)
-        except subprocess.TimeoutExpired:
+        except process_launch.TimeoutExpired:
             process.kill()
             process.communicate()
     return process.wait()
@@ -114,7 +112,7 @@ def run_probed_wait(
     probe: Callable[[], int],
     heartbeat: Callable[[], None] | None = None,
     spawner: WaitSpawner = _popen,
-) -> tuple[subprocess.CompletedProcess[str], int]:
+) -> tuple[process_launch.CompletedProcess[str], int]:
     """Run one wait child while ``probe`` re-proves its target every ``interval`` seconds.
 
     Parameters
@@ -135,25 +133,27 @@ def run_probed_wait(
 
     Returns
     -------
-    tuple[subprocess.CompletedProcess[str], int]
+    tuple[process_launch.CompletedProcess[str], int]
         The finished wait and ``0``, or a timeout-shaped result (exit ``2``, no
         output) and the probe's refusal code when the target was lost and the
         wait was stopped.
     """
-    process = spawner(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env)
+    process = spawner(
+        command, stdout=process_launch.PIPE, stderr=process_launch.PIPE, text=True, env=env
+    )
     try:
         while True:
             try:
                 stdout, stderr = process.communicate(timeout=max(interval, 0.1))
-            except subprocess.TimeoutExpired:
+            except process_launch.TimeoutExpired:
                 if heartbeat is not None:
                     heartbeat()
                 refusal = probe()
                 if refusal:
                     stop_wait(process)
-                    return subprocess.CompletedProcess(command, 2, "", ""), refusal
+                    return process_launch.CompletedProcess(command, 2, "", ""), refusal
                 continue
-            return subprocess.CompletedProcess(command, process.wait(), stdout, stderr), 0
+            return process_launch.CompletedProcess(command, process.wait(), stdout, stderr), 0
     finally:
         if process.poll() is None:
             stop_wait(process)

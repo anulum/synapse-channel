@@ -11,9 +11,6 @@ from __future__ import annotations
 
 import os
 import shlex
-
-# Provider, tmux, and synapse subprocesses are this module's controlled boundary.
-import subprocess  # nosec B404 # fixed argument vectors only, never a shell
 import sys
 import threading
 from collections.abc import Mapping, Sequence
@@ -24,6 +21,7 @@ from synapse_channel.agent_tmux import start_session
 from synapse_channel.agent_tmux_provider import without_clean_environment
 from synapse_channel.agent_tmux_types import AgentTmuxConfig
 from synapse_channel.client.agent import DEFAULT_HUB_URI
+from synapse_channel.core import process_launch
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.execution_outcome import OutcomeState
 from synapse_channel.launch_record import (
@@ -37,6 +35,9 @@ from synapse_channel.worker_outcome import OPERATION_ID_ENV, WorkerExit, WorkerO
 
 SIDECAR_SHUTDOWN_TIMEOUT_SECONDS = 5.0
 """Seconds to wait for a wake sidecar to exit after graceful termination."""
+
+TMUX_PANE_QUERY_TIMEOUT_SECONDS = 10.0
+"""Seconds tmux gets to report a new session's pane pid before the launch record is skipped."""
 
 _PROVIDER_WAIT_SLICE_SECONDS = 0.05
 """How long one provider wait sleeps before looking again.
@@ -197,12 +198,12 @@ def _waiter_command(
     return wait_command
 
 
-def _stop_failed_waiter(waiter: subprocess.Popen[bytes]) -> None:
+def _stop_failed_waiter(waiter: process_launch.Popen[bytes]) -> None:
     """Stop a waiter whose pid file could not be written, and reap it."""
     waiter.terminate()
     try:
         waiter.wait(timeout=SIDECAR_SHUTDOWN_TIMEOUT_SECONDS)
-    except subprocess.TimeoutExpired:
+    except process_launch.TimeoutExpired:
         waiter.kill()
         waiter.wait()
 
@@ -231,7 +232,7 @@ def _start_tmux_waiter(
         return
 
     with logfile.open("ab") as log_handle:
-        waiter = subprocess.Popen(  # nosec B603 # argument vector, never a shell
+        waiter = process_launch.spawn(
             _waiter_command(
                 identity=identity,
                 session=session,
@@ -244,10 +245,9 @@ def _start_tmux_waiter(
                 token_file=token_file,
                 first_no_takeover=first_no_takeover,
             ),
-            env=dict(env),
-            stdin=subprocess.DEVNULL,
+            env=env,
             stdout=log_handle,
-            stderr=subprocess.STDOUT,
+            stderr=process_launch.STDOUT,
             start_new_session=True,
         )
     try:
@@ -266,9 +266,7 @@ def _attach_tmux_session(
 ) -> int:
     """Attach the current terminal to ``session``."""
     command = [tmux_bin, "switch-client" if env.get("TMUX") else "attach-session", "-t", session]
-    return subprocess.run(  # nosec B603 # argument vector, never a shell
-        command, env=dict(env), check=False
-    ).returncode
+    return process_launch.run_interactive(command, env=env).returncode
 
 
 def _record_launch(
@@ -292,7 +290,7 @@ def _record_launch(
         print(f"synapse worker-session: launch record not written: {exc}", file=sys.stderr)
 
 
-def _wait_for_provider(provider: subprocess.Popen[bytes]) -> int:
+def _wait_for_provider(provider: process_launch.Popen[bytes]) -> int:
     """Return the child's exit code unless a pending interrupt arrives first.
 
     ``Popen.wait`` without a timeout blocks in ``waitpid``. That call is
@@ -304,7 +302,7 @@ def _wait_for_provider(provider: subprocess.Popen[bytes]) -> int:
     while True:
         try:
             return provider.wait(timeout=_PROVIDER_WAIT_SLICE_SECONDS)
-        except subprocess.TimeoutExpired:
+        except process_launch.TimeoutExpired:
             continue
 
 
@@ -314,9 +312,8 @@ def _run_provider(
     """Observe one native child; confirmed exit never establishes external effect undo."""
     outcome.observe(OutcomeState.STARTED, "provider_launch_invoked")
     try:
-        provider = subprocess.Popen(  # nosec B603 # no shell
-            list(command), env=dict(env), cwd=cwd
-        )
+        # The provider is interactive: it keeps this terminal's input and output.
+        provider = process_launch.spawn(command, stdin=process_launch.INHERIT, env=env, cwd=cwd)
     except OSError:
         outcome.observe(OutcomeState.NOT_STARTED, "provider_launch_refused")
         raise
@@ -352,14 +349,23 @@ def _record_started_pane(
     session: str,
     cwd: Path,
 ) -> None:
-    """Record the pane pid when tmux reports one."""
-    pane = subprocess.run(  # nosec B603 # argv, never a shell
-        [tmux_bin, "display-message", "-p", "-t", session, "#{pane_pid}"],
-        env=dict(env),
-        capture_output=True,
-        text=True,
-        check=False,
-    ).stdout.strip()
+    """Record the pane pid when tmux reports one in time; the launch never waits longer."""
+    try:
+        pane = process_launch.run(
+            [tmux_bin, "display-message", "-p", "-t", session, "#{pane_pid}"],
+            timeout=TMUX_PANE_QUERY_TIMEOUT_SECONDS,
+            text=True,
+            stdout=process_launch.PIPE,
+            stderr=process_launch.PIPE,
+            env=env,
+        ).stdout.strip()
+    except process_launch.TimeoutExpired:
+        print(
+            "synapse worker-session: launch record not written: tmux did not report the pane "
+            f"within {TMUX_PANE_QUERY_TIMEOUT_SECONDS:g} seconds",
+            file=sys.stderr,
+        )
+        return
     if pane.isdigit():
         _record_launch(identity, command, int(pane), env, cwd=cwd)
 
@@ -530,7 +536,7 @@ def _open_arm_sidecar(
     uri: str,
     token: str | None,
     token_file: str | None,
-) -> subprocess.Popen[bytes]:
+) -> process_launch.Popen[bytes]:
     """Start the local arm sidecar and return it with its log already closed."""
     arm_cmd = [syn_bin, "arm", "--uri", uri]
     if token:
@@ -539,26 +545,25 @@ def _open_arm_sidecar(
         arm_cmd.extend(["--token-file", token_file])
     log_handle = _sidecar_log_path(env["SYN_IDENTITY"], env).open("ab")
     try:
-        return subprocess.Popen(  # nosec B603 # argument vector, never a shell
+        return process_launch.spawn(
             arm_cmd,
             env=env,
-            stdin=subprocess.DEVNULL,
             stdout=log_handle,
-            stderr=subprocess.STDOUT,
+            stderr=process_launch.STDOUT,
             start_new_session=True,
         )
     finally:
         log_handle.close()
 
 
-def _stop_arm_sidecar(sidecar: subprocess.Popen[bytes] | None, timeout: float) -> None:
+def _stop_arm_sidecar(sidecar: process_launch.Popen[bytes] | None, timeout: float) -> None:
     """Terminate a live arm sidecar, killing it when it ignores the request."""
     if sidecar is None or sidecar.poll() is not None:
         return
     sidecar.terminate()
     try:
         sidecar.wait(timeout=timeout)
-    except subprocess.TimeoutExpired:
+    except process_launch.TimeoutExpired:
         sidecar.kill()
         sidecar.wait()
 

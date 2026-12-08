@@ -39,10 +39,8 @@ _ALLOWED_SUBPROCESS_IMPORTERS = {
     "core/process_launch.py",
     "client/launcher.py",
     "ergonomics.py",
-    "host_sessions_tmux.py",
     "mutation_governance.py",
     "operations/runner.py",
-    "pane_bridge_wait.py",
     "participants/headless_kernel.py",
     "participants/headless_opencode.py",
     "participants/pty_participant.py",
@@ -53,10 +51,7 @@ _ALLOWED_SUBPROCESS_IMPORTERS = {
     "setup_executor.py",
     "setup_inspector.py",
     "setup_verifier.py",
-    "wake_adapters/codex_queue.py",
     "wake_adapters/pane_bridge.py",
-    "waker_commands.py",
-    "worker_session.py",
 }
 
 

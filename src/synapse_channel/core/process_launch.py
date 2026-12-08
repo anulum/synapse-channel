@@ -126,7 +126,8 @@ def resolve_argv(
         environment, on this process's ``PATH``.
     cwd : str or os.PathLike[str] or None, optional
         The child's working directory. A relative executable path with a
-        separator is taken relative to it.
+        separator is taken relative to it; on POSIX so are empty and relative
+        ``PATH`` entries, as the child searches them after changing to it.
 
     Returns
     -------
@@ -157,14 +158,22 @@ def resolve_argv(
 
 
 def _executable(name: str, *, env: Mapping[str, str] | None, cwd: PathText | None) -> str:
-    """Return the executable the child would start for ``name``."""
+    """Return the executable the child would start for ``name``.
+
+    On POSIX the child changes to ``cwd`` before it searches ``PATH``, so an
+    empty entry names that directory and a relative entry is taken below it,
+    exactly as for a relative executable path. Windows searches without
+    regard to ``cwd``.
+    """
     if os.path.isabs(name):
         return name
+    base = Path(cwd).absolute() if cwd is not None else Path.cwd()
     if any(separator in name for separator in (os.sep, os.altsep) if separator):
-        base = Path(cwd) if cwd is not None else Path.cwd()
         return str(base / name)
-    search_path = os.pathsep.join(os.get_exec_path(env))
-    found = shutil.which(name, path=search_path)
+    entries = os.get_exec_path(env)
+    if os.name == "posix":
+        entries = [os.path.join(base, entry) for entry in entries]
+    found = shutil.which(name, path=os.pathsep.join(entries))
     if found is None:
         raise FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), name)
     return found
