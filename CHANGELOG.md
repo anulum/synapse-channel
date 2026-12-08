@@ -115,6 +115,9 @@ execution evidence when carrying a release claim forward.
   moves, including the three added after Dependabot opened the update
   (`clusterfuzzlite.yml`, `formal.yml` and `python-next.yml`), and so do the
   four tests that hold the Harden-Runner pin.
+- The GitHub App's hash-locked development profile moves `cryptography` to
+  51.0.1, `filelock` to 4.3.3 and `idna` to 3.21 (Dependabot #190 and #191).
+  The hashes are the ones PyPI lists for each release.
 - A stock Ubuntu user's own directories and non-secret files now pass the
   write checks. Ubuntu's umask 0002 makes them 0775 and 0664, writable by the
   user's private group, so `synapse adapters install`, the OpenCode adapter,
