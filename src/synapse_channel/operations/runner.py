@@ -56,6 +56,7 @@ from pathlib import Path
 from typing import Any, NoReturn, TypeGuard, cast
 
 from synapse_channel.core.allowance_clock import ALLOWANCE_CLOCK_OPERATION, AllowanceClockRequest
+from synapse_channel.core.owner_private_group import write_bits_refusal
 from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.secret_files import SecretFileError, read_secret_file
 from synapse_channel.operations.catalogue import Catalogue
@@ -336,7 +337,7 @@ def _grant_file_text(path: Path, *, owner_only: bool) -> str:
     if (
         not stat.S_ISREG(info.st_mode)
         or info.st_uid != os.geteuid()
-        or info.st_mode & (stat.S_IWGRP | stat.S_IWOTH)
+        or write_bits_refusal(info, path, expected_uid=os.geteuid()) is not None
     ):
         raise OperationRunRefused("the grants file must be this user's, writable by no one else")
     return text
@@ -354,7 +355,10 @@ def load_grants(path: Path, *, owner_only: bool = False) -> list[dict[str, Any]]
 
     The file is ``{"grants": [{"subject", "permissions", "component",
     "expires_at"}]}`` and must be a regular file owned by this user and not
-    writable by group or others.
+    writable by group or others. Without ``owner_only``, a file writable by this
+    user's own private group alone, as Ubuntu's umask 0002 creates it, passes;
+    see :mod:`synapse_channel.core.owner_private_group`. With ``owner_only`` it
+    must be owner-only.
 
     Raises
     ------

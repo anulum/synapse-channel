@@ -24,6 +24,7 @@ from typing import Any
 from synapse_channel.client.agent import default_hub_uri
 from synapse_channel.codex_mcp_package import CodexPackageError, apply_codex_package
 from synapse_channel.core import process_launch
+from synapse_channel.core.owner_private_group import write_bits_refusal
 from synapse_channel.core.protocol import loads_document
 from synapse_channel.integration_catalog import HOSTS, HostCapability, host_capability
 from synapse_channel.participants.pi_process import PiRpcProcess
@@ -129,7 +130,13 @@ async def _pi_diagnose(args: argparse.Namespace, binary: Path) -> None:
         raise ValueError("pi diagnosis requires --pi-model and --pi-extension")
     extension = Path(args.pi_extension).expanduser().resolve(strict=True)
     metadata = extension.stat()
-    if not stat.S_ISREG(metadata.st_mode) or metadata.st_mode & 0o022:
+    # Group write passes only for this user's own private group (core.owner_private_group).
+    unsafe = (
+        write_bits_refusal(metadata, extension, expected_uid=os.geteuid()) is not None
+        if hasattr(os, "geteuid")
+        else bool(metadata.st_mode & 0o022)
+    )
+    if not stat.S_ISREG(metadata.st_mode) or unsafe:
         raise ValueError("pi extension must be an unmodified private regular file")
     environment = dict(
         os.environ,

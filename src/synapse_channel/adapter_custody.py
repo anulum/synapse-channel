@@ -24,7 +24,7 @@ from synapse_channel.adapter_custody_files import (
     replace_target,
     snapshot_value,
     validate_auxiliary,
-    validate_directory,
+    validate_private_directory,
     validate_target,
 )
 from synapse_channel.adapter_custody_store import CustodyStore, Ownership, PendingUpdate
@@ -142,7 +142,7 @@ def _preview(
     owned = None
     if directory.exists() or directory.is_symlink():
         # Validate the directory without tightening permissions during preview.
-        validate_directory(directory)
+        validate_private_directory(directory)
         with CustodyStore(journal, target, readonly=True) as store:
             owned, pending = store.load()
         if pending is not None or (directory / "replacement").exists():

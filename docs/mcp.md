@@ -653,8 +653,11 @@ the validated executable descriptor into a sealed Linux `memfd` and launches
 that exact immutable snapshot; a configured cwd is retained through its own
 descriptor. `command_sha256` is optional but recommended and is checked against
 the bytes that actually execute. `cwd` is required, must be outside the active
-repository, and must not be group/world-writable. The repository-local escape
-hatch relaxes only repository locality; it never relaxes the mode check.
+repository, and must not be writable by others or by a group shared with other
+accounts. A directory of your own that only your private group can write, as
+Ubuntu's umask 0002 creates it, passes (see the security policy's section on
+group-writable paths). The repository-local escape hatch relaxes only repository
+locality; it never relaxes the mode check.
 Low-level library callers that construct a spec without `cwd` are descriptor-bound
 to `/`, never to the caller's current directory.
 Executable/hash proof covers the configured command, not files named in its
@@ -790,8 +793,8 @@ trust bundle also fails closed. `synapse doctor --mcp-config FILE
 environment posture before an operator attempts a call. The explicit
 `--allow-repo-mcp-config` compatibility escape hatch keeps the owner-only and
 executable checks but accepts a repository-local config or trust bundle and
-reports each accepted override as a warning. It never accepts group/world-writable
-config, trust, or cwd paths.
+reports each accepted override as a warning. It never relaxes the write checks:
+config and trust files stay owner-only, and a cwd passes only as above.
 
 Subprocess startup and transport failures cross a stable operational-error
 boundary. The synthesized CLI error never reflects raw exception-group text.

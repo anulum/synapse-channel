@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Iterator
 from dataclasses import replace
 from pathlib import Path
 
@@ -19,6 +20,23 @@ from synapse_channel.adapter_custody import manage_adapter
 from synapse_channel.adapter_custody_files import AdapterCustodyError
 from synapse_channel.adapters import render_block, tool_for
 from synapse_channel.cli import main
+
+
+@pytest.fixture(autouse=True)
+def ci_umask() -> Iterator[None]:
+    """Pin the umask to 0o022 for each test, as on CI runners, and restore it afterwards.
+
+    These tests exercise custody behaviour on files and directories they create.
+    Under a group umask such as Ubuntu's 0o002, whether a 0775 directory passes
+    depends on the host's user database (a private group passes, a shared one
+    does not); ``tests/test_owner_private_group_call_sites.py`` covers that rule
+    under 0o002 with a fixed database.
+    """
+    previous = os.umask(0o022)
+    try:
+        yield
+    finally:
+        os.umask(previous)
 
 
 @pytest.mark.parametrize(

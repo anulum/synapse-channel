@@ -104,6 +104,18 @@ execution evidence when carrying a release claim forward.
 
 ### Changed
 
+- A stock Ubuntu user's own directories and non-secret files now pass the
+  write checks. Ubuntu's umask 0002 makes them 0775 and 0664, writable by the
+  user's private group, so `synapse adapters install`, the OpenCode adapter,
+  `synapse setup apply`, an MCP server's cwd, the pi extension and a grants
+  file read without `owner_only` refused them before. A group-writable path
+  now passes only when the group is provably the owner's alone: named as the
+  owner, with no other member and no other account using it as a primary
+  group, and with no POSIX or NFSv4 ACL attached
+  (`synapse_channel.core.owner_private_group`, `SECURITY.md`). Anything that
+  cannot be proven is refused, with the reason. What Synapse creates for
+  itself, the adapter custody directory and its files, token files,
+  owner-only grants files and protected-write objects, stays owner-only.
 - The Semgrep policy also refuses a broad `except` that binds the error and
   only passes (`except Exception as error: pass`), and `hashlib.new` naming
   MD5 or SHA-1 in any letter case (`"MD5"`, `"SHA-1"`) without

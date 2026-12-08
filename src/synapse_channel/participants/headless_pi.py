@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from synapse_channel.core import process_launch
+from synapse_channel.core.owner_private_group import write_bits_refusal
 from synapse_channel.participants.envelope import (
     TurnRequest,
     TurnResult,
@@ -86,6 +87,19 @@ def _require_resume_file(directory: Path, session_id: str) -> None:
         raise ValueError("pi resume session must be an owner-owned file")
     if stat.S_IMODE(info.st_mode) & 0o077:
         raise ValueError("pi resume session must be private")
+
+
+def _written_by_this_user_alone(path: Path, info: os.stat_result) -> bool:
+    """Return whether ``path`` is this user's regular file that nobody else may write.
+
+    A file writable by this user's own private group alone, as Ubuntu's umask
+    0002 creates it, counts; see :mod:`synapse_channel.core.owner_private_group`.
+    """
+    return (
+        stat.S_ISREG(info.st_mode)
+        and info.st_uid == os.getuid()
+        and write_bits_refusal(info, path, expected_uid=os.getuid()) is None
+    )
 
 
 class PiParticipant:
@@ -231,12 +245,7 @@ class PiParticipant:
                 ).validate()
                 extension = binding.extension.resolve(strict=True)
                 extension_info = extension.stat()
-                if (
-                    not stat.S_ISREG(extension_info.st_mode)
-                    or extension_info.st_uid != os.getuid()
-                    or stat.S_IMODE(extension_info.st_mode) & 0o022
-                    or not binding.uri
-                ):
+                if not _written_by_this_user_alone(extension, extension_info) or not binding.uri:
                     raise ValueError("pi extension and hub URI must be valid")
                 argv.extend(
                     ["--tools", "read,grep,find,ls,write,edit,bash", "--extension", str(extension)]

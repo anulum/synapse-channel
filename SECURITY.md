@@ -476,6 +476,39 @@ Several security-relevant features need an optional extra installed:
 Native WSS itself uses the standard-library `ssl` module and needs no extra; the
 `encryption` extra adds the cryptographic identity and pinning helpers on top.
 
+### Group-writable paths of your private group
+
+Ubuntu and Debian give each user a private group named after the user, whose
+only member is that user, and the default umask 0002: a directory such a user
+creates is 0775 and a file 0664. The checks of your own existing directories
+and non-secret files accept that case and no other
+(`synapse_channel.core.owner_private_group`): adapter parents and OpenCode
+adapter files, the setup command's managed directories, an MCP server's cwd,
+the pi extension file, and the operator grants file read without
+`owner_only`. A group-writable path passes only when all of these hold:
+
+- it is not writable by others;
+- it belongs to the user the check runs for (the effective user for an MCP
+  cwd, the setup directories and the grants file);
+- a regular file carries no set-id bit;
+- its group is the owner's primary group, named as the owner, with no member
+  other than the owner, and no other account has that group as its primary
+  group;
+- no POSIX or NFSv4 ACL is attached. An ACL mask reuses the group bits, so a
+  0775 directory with an ACL could grant another user write.
+
+Anything the user database or the ACL check cannot prove is refused, and the
+refusal names the reason. The account check enumerates the user database
+(`pwd.getpwall`): a directory service that does not enumerate cannot be proven,
+and its shared groups normally fail the name check. A platform without
+extended attributes (`os.getxattr`) refuses group write. On such hosts, use
+umask 0022 or `chmod g-w`.
+
+Paths Synapse creates for itself stay owner-only: new directories are created
+0700 and private files 0600, the adapter custody directory and its journal,
+lock and replacement files, hub token files, owner-only grants files, and every
+protected-write object and root.
+
 ### Runtime evidence map
 
 The following controls are shipped, but most are opt-in and none turns the
@@ -757,7 +790,8 @@ worth stating plainly:
   `memfd` and that exact descriptor snapshot is launched, with an optional
   SHA-256 pin checked against the executing bytes. Configured working directories
   are required, outside-repository by default, and retained through exact
-  descriptors; group/world-writable cwd paths are rejected, and low-level specs
+  descriptors; cwd paths writable by others or by a shared group are rejected
+  (a directory of your own private group passes, see below), and low-level specs
   that omit cwd are bound to `/`. The proof covers
   the command bytes, not auxiliary files named in
   arguments. Shebang scripts are rejected as commands because their interpreter

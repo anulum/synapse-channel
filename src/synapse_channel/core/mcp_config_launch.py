@@ -27,6 +27,7 @@ from pathlib import Path
 from types import ModuleType
 
 from synapse_channel.core.mcp_config import McpConfigError, McpServerSpec
+from synapse_channel.core.owner_private_group import write_bits_refusal
 from synapse_channel.core.secret_files import open_nofollow_descriptor
 
 _fcntl: ModuleType | None
@@ -307,10 +308,13 @@ def _open_working_directory(server: str, directory: Path) -> int:
     if not stat.S_ISDIR(metadata.st_mode):
         os.close(descriptor)
         raise McpConfigError(f"MCP server {server!r}: cwd {directory} is not a directory")
-    if metadata.st_mode & 0o022:
+    # A root-owned 0755 directory such as "/" has no group or other write bit and passes;
+    # group write passes only for a directory of this user's own private group.
+    refusal = write_bits_refusal(metadata, descriptor, expected_uid=os.geteuid())
+    if refusal is not None:
         os.close(descriptor)
         raise McpConfigError(
-            f"MCP server {server!r}: cwd {directory} must not be group/world-writable"
+            f"MCP server {server!r}: cwd {directory} must not be group/world-writable ({refusal})"
         )
     return descriptor
 

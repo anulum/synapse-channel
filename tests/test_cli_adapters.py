@@ -9,8 +9,9 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
@@ -18,6 +19,23 @@ import pytest
 import synapse_channel.cli_adapters as cli_adapters
 from synapse_channel.adapters import MARKER_BEGIN
 from synapse_channel.cli_adapters import _cmd_install, _cmd_list, add_parsers
+
+
+@pytest.fixture(autouse=True)
+def ci_umask() -> Iterator[None]:
+    """Pin the umask to 0o022 for each test, as on CI runners, and restore it afterwards.
+
+    These tests exercise custody behaviour on files and directories they create.
+    Under a group umask such as Ubuntu's 0o002, whether a 0775 directory passes
+    depends on the host's user database (a private group passes, a shared one
+    does not); ``tests/test_owner_private_group_call_sites.py`` covers that rule
+    under 0o002 with a fixed database.
+    """
+    previous = os.umask(0o022)
+    try:
+        yield
+    finally:
+        os.umask(previous)
 
 
 def _parser() -> argparse.ArgumentParser:

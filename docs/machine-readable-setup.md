@@ -170,7 +170,9 @@ The initial adapter is deliberately narrow:
 - all commands use fixed argv, a bounded timeout, and no shell;
 - setup directories are traversed component by component without following
   symlink leaves; each managed child directory must be owner-controlled and may
-  not be group- or world-writable;
+  not be writable by others or by a group shared with other accounts. A
+  directory only your private group can write, as Ubuntu's umask 0002 creates
+  it, passes (`SECURITY.md`, group-writable paths of your private group);
 - existing unit leaves must be bounded, regular, owner-controlled files.
 
 When a required directory is refused, the receipt names it in `refusal`, and
@@ -185,7 +187,8 @@ form. `refusal` is `null` on success. Otherwise it holds:
 - `remedy`: `remove_group_other_write` for a writable directory you own, and
   `none` otherwise. Nothing is ever changed on a directory that already exists.
 
-For example, on a host whose umask 0002 left `~/.local` at mode 0775:
+For example, on a host whose umask 0002 left `~/.local` at mode 0775 and whose
+primary group is shared with other accounts:
 
 ```text
 refused: /home/you/.local is writable by group or others (mode 0775); fix: chmod go-w -- /home/you/.local

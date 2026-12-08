@@ -14,6 +14,7 @@ import stat
 from pathlib import Path
 
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.owner_private_group import UNSAFE_WRITE_BITS, write_bits_refusal
 from synapse_channel.core.secure_path import (
     assert_owner_only_dir_path,
     assert_owner_only_file_path,
@@ -29,7 +30,11 @@ class AdapterCustodyError(SynapseError, ValueError):
 
 
 def validate_directory(path: Path) -> None:
-    """Validate an existing adapter directory without changing it.
+    """Validate an existing directory of the user's without changing it.
+
+    A directory that is writable by its owner's private group alone is accepted,
+    as a stock Ubuntu user creates it under umask 0002; see
+    :mod:`synapse_channel.core.owner_private_group`.
 
     Parameters
     ----------
@@ -39,17 +44,44 @@ def validate_directory(path: Path) -> None:
     Raises
     ------
     AdapterCustodyError, OSError, ValueError
-        The directory is linked, foreign-owned, writable by others or fails the
-        native Windows owner-only ACL floor.
+        The directory is linked, foreign-owned, writable by anyone but its owner
+        or fails the native Windows owner-only ACL floor.
     """
     info = path.lstat()
     if not stat.S_ISDIR(info.st_mode):
         raise AdapterCustodyError("Adapter parent is not a regular directory.")
     if hasattr(os, "geteuid"):
-        if info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) & 0o022:
+        if info.st_uid != os.geteuid():
             raise AdapterCustodyError("Adapter parent is not owner-controlled.")
+        refusal = write_bits_refusal(info, path, expected_uid=os.geteuid())
+        if refusal is not None:
+            raise AdapterCustodyError(f"Adapter parent is not owner-controlled: {refusal}.")
     else:
         assert_owner_only_dir_path(path, purpose="adapter parent")
+
+
+def validate_private_directory(path: Path) -> None:
+    """Validate a directory Synapse created for itself: owned and writable by its owner only.
+
+    Parameters
+    ----------
+    path : pathlib.Path
+        A private directory such as an adapter's custody directory.
+
+    Raises
+    ------
+    AdapterCustodyError, OSError, ValueError
+        The directory is linked, foreign-owned, writable by its group or others,
+        or fails the native Windows owner-only ACL floor.
+    """
+    info = path.lstat()
+    if not stat.S_ISDIR(info.st_mode):
+        raise AdapterCustodyError("Adapter custody directory is not a regular directory.")
+    if hasattr(os, "geteuid"):
+        if info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) & UNSAFE_WRITE_BITS:
+            raise AdapterCustodyError("Adapter custody directory is not owner-only.")
+    else:
+        assert_owner_only_dir_path(path, purpose="adapter custody")
 
 
 def validate_target(root: Path, relative: str, *, create: bool) -> Path:

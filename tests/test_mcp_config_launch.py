@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import errno
 import os
 import subprocess
 from pathlib import Path
@@ -19,6 +20,7 @@ from _platform_caps import requires_sealed_launch
 from _portable_exec import install_posix_tool
 from synapse_channel.core.mcp_config import McpConfigError, McpServerSpec
 from synapse_channel.core.mcp_config_launch import (
+    _open_working_directory,
     _sealed_executable_snapshot,
     _write_all,
     bind_mcp_server_launch,
@@ -48,7 +50,9 @@ def test_launch_validation_rejects_unpinned_path_forms(spec: McpServerSpec, matc
         validate_mcp_server_launch(spec)
 
 
-def test_launch_validation_rejects_symlink_mode_hash_and_cwd_drift(tmp_path: Path) -> None:
+def test_launch_validation_rejects_symlink_mode_hash_and_cwd_drift(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     executable, digest = _executable(tmp_path / "mcp-server")
     link = tmp_path / "server-link"
     link.symlink_to(executable)
@@ -83,6 +87,10 @@ def test_launch_validation_rejects_symlink_mode_hash_and_cwd_drift(tmp_path: Pat
     assert validate_mcp_server_launch(
         McpServerSpec(name="x", command=str(executable), cwd=str(cwd))
     )
+    # A shared group is never the runner's provable private group, whatever the host holds.
+    import grp
+
+    monkeypatch.setattr(grp, "getgrgid", lambda gid: grp.struct_group(("staff", "x", gid, [])))
     cwd.chmod(0o770)
     with pytest.raises(McpConfigError, match="must not be group/world-writable"):
         validate_mcp_server_launch(McpServerSpec(name="x", command=str(executable), cwd=str(cwd)))
@@ -91,6 +99,38 @@ def test_launch_validation_rejects_symlink_mode_hash_and_cwd_drift(tmp_path: Pat
         McpServerSpec(name="default-cwd", command=str(executable))
     ) as launch:
         assert os.path.samefile(launch.cwd, "/")
+
+
+def test_a_cwd_of_the_users_own_private_group_is_accepted_and_not_for_another_user(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Ubuntu's umask 0002 makes cwd 0775; it passes only as the owner's own private group."""
+    import grp
+    import pwd
+
+    executable, _digest = _executable(tmp_path / "mcp-server")
+    cwd = tmp_path / "cwd"
+    cwd.mkdir()
+    cwd.chmod(0o775)
+    euid = os.geteuid()
+    gid = cwd.stat().st_gid
+    owner = pwd.struct_passwd(("alice", "x", euid, gid, "", "/home/alice", "/bin/sh"))
+    monkeypatch.setattr(pwd, "getpwuid", lambda uid: owner)
+    monkeypatch.setattr(pwd, "getpwall", lambda: [owner])
+    monkeypatch.setattr(
+        grp, "getgrgid", lambda requested: grp.struct_group(("alice", "x", gid, []))
+    )
+
+    def no_acl(target: object, name: str, **_options: object) -> bytes:
+        raise OSError(errno.ENODATA, "no data")
+
+    monkeypatch.setattr(os, "getxattr", no_acl, raising=False)
+    spec = McpServerSpec(name="x", command=str(executable), cwd=str(cwd))
+    assert validate_mcp_server_launch(spec)
+    # As another effective user the same directory is foreign-owned and refused.
+    monkeypatch.setattr(os, "geteuid", lambda: euid + 1)
+    with pytest.raises(McpConfigError, match="owned by another user"):
+        _open_working_directory("x", cwd)
 
 
 def test_launch_validation_rejects_symlinked_ancestors_and_raw_tilde(tmp_path: Path) -> None:

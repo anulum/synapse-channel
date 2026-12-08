@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import asyncio
+import errno
 import json
 import os
 import platform
@@ -1059,8 +1060,20 @@ def test_apply_refuses_a_contended_host_lock(tmp_path: Path) -> None:
         _stop_manager_processes(systemctl)
 
 
+@pytest.fixture
+def shared_primary_group(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Give every group the name ``staff``, so no group is the runner's provable private group.
+
+    Group write is refused for a shared group on every host, whatever its real
+    user database holds.
+    """
+    import grp
+
+    monkeypatch.setattr(grp, "getgrgid", lambda gid: grp.struct_group(("staff", "x", gid, [])))
+
+
 def test_apply_recovers_without_effect_when_a_required_directory_is_group_writable(
-    tmp_path: Path,
+    tmp_path: Path, shared_primary_group: None
 ) -> None:
     systemctl = _manager(tmp_path)
     inspection = _inspection(systemctl, {"waiter": "fail"})
@@ -1597,9 +1610,9 @@ def test_apply_refuses_when_the_host_lock_mode_cannot_be_set(
 
 
 def test_apply_under_a_group_umask_names_an_existing_writable_local_and_changes_nothing(
-    tmp_path: Path,
+    tmp_path: Path, shared_primary_group: None
 ) -> None:
-    """Ubuntu's umask 0002 leaves ``~/.local`` at 0775: the receipt names it and its one fix."""
+    """Umask 0002 and a shared group leave ``~/.local`` at 0775: the receipt names it and a fix."""
     jsonschema = pytest.importorskip("jsonschema")
     systemctl = _manager(tmp_path)
     inspection = _inspection(systemctl, {"waiter": "fail"})
@@ -1713,7 +1726,8 @@ def test_the_first_reason_that_holds_wins_and_only_the_runners_own_directory_get
     euid = os.geteuid()
     uid = euid if owner == "self" else (0 if euid else 1)
     info = _stat_of(mode, uid)
-    assert _directory_refusal_reason(info, euid=euid) == reason
+    # Group 0 is never the runner's private group, so no descriptor is read (-1 is never used).
+    assert _directory_refusal_reason(info, -1, euid=euid) == reason
     refusal = _directory_refusal(Path("/somewhere/.local"), info, reason)
     assert refusal == {
         "path": "/somewhere/.local",
@@ -1725,8 +1739,41 @@ def test_the_first_reason_that_holds_wins_and_only_the_runners_own_directory_get
 
 def test_a_private_directory_has_no_refusal_reason() -> None:
     euid = os.geteuid()
-    assert _directory_refusal_reason(_stat_of(stat.S_IFDIR | 0o700, euid), euid=euid) is None
-    assert _directory_refusal_reason(_stat_of(stat.S_IFDIR | 0o755, euid), euid=euid) is None
+    assert _directory_refusal_reason(_stat_of(stat.S_IFDIR | 0o700, euid), -1, euid=euid) is None
+    assert _directory_refusal_reason(_stat_of(stat.S_IFDIR | 0o755, euid), -1, euid=euid) is None
+
+
+@pytest.mark.parametrize(("acl", "reason"), [(False, None), (True, "group_or_world_writable")])
+def test_a_directory_of_the_users_own_private_group_is_private(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, acl: bool, reason: str | None
+) -> None:
+    """Ubuntu's umask 0002 makes 0775 directories; a private group alone holds them."""
+    import grp
+    import pwd
+
+    directory = tmp_path / "config"
+    directory.mkdir()
+    directory.chmod(0o775)
+    euid = os.geteuid()
+    gid = directory.stat().st_gid
+    owner = pwd.struct_passwd(("alice", "x", euid, gid, "", "/home/alice", "/bin/sh"))
+    monkeypatch.setattr(pwd, "getpwuid", lambda uid: owner)
+    monkeypatch.setattr(pwd, "getpwall", lambda: [owner])
+    monkeypatch.setattr(
+        grp, "getgrgid", lambda requested: grp.struct_group(("alice", "x", gid, []))
+    )
+
+    def getxattr(target: object, name: str, **_options: object) -> bytes:
+        if acl:
+            return b"acl"
+        raise OSError(errno.ENODATA, "no data")
+
+    monkeypatch.setattr(os, "getxattr", getxattr, raising=False)
+    descriptor = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        assert _directory_refusal_reason(os.fstat(descriptor), descriptor, euid=euid) == reason
+    finally:
+        os.close(descriptor)
 
 
 def test_a_component_that_vanished_before_it_was_read_is_not_named(tmp_path: Path) -> None:

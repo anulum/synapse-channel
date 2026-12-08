@@ -25,6 +25,7 @@ from hashlib import sha256
 from pathlib import Path
 from typing import Protocol, cast
 
+from synapse_channel.core.owner_private_group import write_bits_refusal
 from synapse_channel.service_setup import render_arm_unit, render_hub_unit
 from synapse_channel.setup_authorization import (
     MAX_RESTART_PID,
@@ -220,18 +221,24 @@ def _escaped_waiter_unit(
     return unit
 
 
-def _directory_refusal_reason(info: os.stat_result, *, euid: int) -> DirectoryRefusalReason | None:
+def _directory_refusal_reason(
+    info: os.stat_result, descriptor: int, *, euid: int
+) -> DirectoryRefusalReason | None:
     """Return why a directory is not private to ``euid``, or ``None`` when it is.
 
     The first reason that holds wins: ``not_a_directory``, then ``foreign_owner``,
     then ``group_or_world_writable``. A root-owned directory of mode 0775 is
-    therefore ``foreign_owner``, and no remedy is offered for it.
+    therefore ``foreign_owner``, and no remedy is offered for it. A directory
+    writable by its owner's private group alone, as a stock Ubuntu user creates
+    it under umask 0002, is private; see
+    :mod:`synapse_channel.core.owner_private_group`. ``descriptor`` is the open
+    directory, so its ACL is read from the same object.
     """
     if not stat.S_ISDIR(info.st_mode):
         return "not_a_directory"
     if info.st_uid != euid:
         return "foreign_owner"
-    if info.st_mode & 0o022:
+    if write_bits_refusal(info, descriptor, expected_uid=euid) is not None:
         return "group_or_world_writable"
     return None
 
@@ -306,7 +313,7 @@ def _ensure_directory(root: Path, parts: tuple[str, ...], *, created: list[Path]
             os.close(descriptor)
             descriptor = child
             info = os.fstat(descriptor)
-            reason = _directory_refusal_reason(info, euid=euid)
+            reason = _directory_refusal_reason(info, descriptor, euid=euid)
             if reason is not None:
                 raise _EffectFailure(_directory_refusal(cursor, info, reason))
     except OSError as exc:

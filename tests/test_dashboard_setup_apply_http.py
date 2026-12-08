@@ -233,8 +233,17 @@ def test_a_failed_effect_that_was_recovered_is_refused_effect_failed(tmp_path: P
     assert not (host.home / ".config" / "systemd" / "user" / "synapse-hub.service").exists()
 
 
-def test_a_refused_directory_is_never_read_as_a_success(tmp_path: Path) -> None:
-    """The executor's version-2 receipt names the directory; the route still refuses the apply."""
+def test_a_refused_directory_is_never_read_as_a_success(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The executor's version-2 receipt names the directory; the route still refuses the apply.
+
+    The directory's group is shared (named ``staff``), so its group write is refused on
+    every host; a directory of the user's own private group would pass instead.
+    """
+    import grp
+
+    monkeypatch.setattr(grp, "getgrgid", lambda gid: grp.struct_group(("staff", "x", gid, [])))
     host = Host(tmp_path, fixture.HUB_AND_WAITER_DOWN)
     plan = _plan(host)
     unsafe = host.home / "synapse"

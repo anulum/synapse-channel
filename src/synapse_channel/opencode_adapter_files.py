@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.owner_private_group import write_bits_refusal
 
 DEFAULT_FILE_LIMIT = 1_048_576
 _UNSAFE_WRITE_BITS = stat.S_IWGRP | stat.S_IWOTH
@@ -60,9 +61,10 @@ def _validate_file(path: Path, info: os.stat_result) -> None:
             raise OpenCodeAdapterFileError(
                 f"OpenCode adapter path is not owned by this user: {path}"
             )
-        if stat.S_IMODE(info.st_mode) & _UNSAFE_WRITE_BITS:
+        refusal = write_bits_refusal(info, path, expected_uid=os.getuid())
+        if refusal is not None:
             raise OpenCodeAdapterFileError(
-                f"OpenCode adapter path is writable by group or others: {path}"
+                f"OpenCode adapter path is writable by group or others ({refusal}): {path}"
             )
     elif os.name == "nt":
         from synapse_channel.core.secure_path import SecurePathError, assert_owner_only_file_path
@@ -101,9 +103,11 @@ def _validate_directory_chain(path: Path) -> None:
                 )
         if hasattr(os, "getuid"):
             if info.st_uid == os.getuid():
-                if mode & _UNSAFE_WRITE_BITS:
+                refusal = write_bits_refusal(info, current, expected_uid=os.getuid())
+                if refusal is not None:
                     raise OpenCodeAdapterFileError(
-                        f"OpenCode adapter parent is writable by group or others: {current}"
+                        f"OpenCode adapter parent is writable by group or others ({refusal}): "
+                        f"{current}"
                     )
             else:
                 if mode & _UNSAFE_WRITE_BITS and not mode & stat.S_ISVTX:

@@ -7,5 +7,6 @@
 # SYNAPSE CHANNEL — modules whose documented examples run as doctests
 # (tests/test_doctest_modules.py and the CI lint job; every src module with a ">>>" example is listed)
 src/synapse_channel/core/lifecycle.py
+src/synapse_channel/core/owner_private_group.py
 src/synapse_channel/core/protocol.py
 src/synapse_channel/core/scoping.py
