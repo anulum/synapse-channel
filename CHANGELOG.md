@@ -20,6 +20,14 @@ execution evidence when carrying a release claim forward.
 
 ### Added
 
+- Continuous coverage-guided fuzzing with ClusterFuzzLite: the
+  `clusterfuzzlite` workflow builds `tools/fuzz_protocol_decode.py` with
+  Atheris and libFuzzer under AddressSanitizer (`.clusterfuzzlite/`, builder
+  image pinned by digest) and fuzzes it for five minutes on each pull request
+  and thirty minutes weekly. The harness now instruments the loaded modules
+  before it starts fuzzing, so libFuzzer gets coverage feedback from the
+  decoder; `tests/test_clusterfuzzlite_config.py` holds the build files and the
+  workflow to that setup.
 - Documented examples that run as doctests: `core.scoping` (`normalize_path`,
   `paths_overlap`, `scopes_conflict`, `normalize_paths`), `core.lifecycle`
   (`is_known`, `is_terminal`, `can_transition`) and `core.protocol`

@@ -1620,6 +1620,13 @@ reopen, cursor-walk, and deletion invariants. A discovered counterexample must
 be promoted to a committed `@example` regression so it survives the ephemeral CI
 Hypothesis database.
 
+The `clusterfuzzlite.yml` workflow runs the same harness as a coverage-guided
+fuzzer: ClusterFuzzLite builds it with Atheris and libFuzzer under
+AddressSanitizer in the OSS-Fuzz Python builder image pinned by digest in
+`.clusterfuzzlite/Dockerfile`, then fuzzes it for five minutes on every pull
+request, for thirty minutes in a weekly batch, and on manual dispatch. A crash
+fails the run. The corpus is not kept between runs.
+
 This is not an external protocol-conformance certification; it is automated
 local property-based coverage for malformed bytes, malformed JSON, quoted
 bracket runs, valid nested JSON, depth-limit rejection, and persistence

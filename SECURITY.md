@@ -1198,8 +1198,11 @@ identifiers and actual receipts to resolve ambiguous outcomes.
   adds 1,000-example Hypothesis properties over the production wire decoder and
   SQLite event-store reopen, cursor, and deletion paths. Falsifying examples are
   committed as explicit regressions rather than relying on CI's ephemeral
-  Hypothesis database. This automated property-based fuzzing is not an external
-  protocol-conformance certification.
+  Hypothesis database. ClusterFuzzLite (`.clusterfuzzlite/`,
+  `clusterfuzzlite.yml`) also fuzzes the same harness with Atheris and
+  libFuzzer under AddressSanitizer: five minutes on each pull request, thirty
+  minutes weekly, with no corpus kept between runs. This automated fuzzing is
+  not an external protocol-conformance certification.
 
 ## Dependency advisory exceptions
 

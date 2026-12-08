@@ -106,7 +106,7 @@ def run_seed_corpus(seeds: Sequence[bytes] | None = None) -> FuzzSmokeResult:
 
 
 def _run_atheris(argv: Sequence[str]) -> int:
-    """Start Atheris when it is installed, otherwise print an install hint."""
+    """Start coverage-guided Atheris when it is installed, otherwise print an install hint."""
     try:
         atheris_module: ModuleType = importlib.import_module("atheris")
     except ModuleNotFoundError:
@@ -117,8 +117,11 @@ def _run_atheris(argv: Sequence[str]) -> int:
         )
         return 2
 
+    instrument_all = cast(Callable[[], None], atheris_module.instrument_all)
     setup = cast(Callable[[list[str], Callable[[bytes], None]], None], atheris_module.Setup)
     fuzz = cast(Callable[[], None], atheris_module.Fuzz)
+    # Coverage guidance: instrument the loaded decoder before libFuzzer starts.
+    instrument_all()
     setup(list(argv), fuzz_one_input)
     fuzz()
     return 0
