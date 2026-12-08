@@ -176,6 +176,12 @@ class _UntilCancelledServer:
         await asyncio.Event().wait()
 
 
+# How long the stuck-transport test waits for the bridge to end the process. The stuck
+# transport ignores cancellation, so a timeout alone cannot end a run in which the bridge
+# never does; the test also releases the transport after this bound.
+_STUCK_TRANSPORT_BOUND = 10.0
+
+
 class _StuckServer:
     """A stdio transport that ignores cancellation, like the SDK's blocked stdin reader."""
 
@@ -234,23 +240,31 @@ async def test_a_transport_that_ignores_cancellation_ends_the_process_with_78(
         server.release.set()
         raise _ExitRequested(code)
 
-    async with running_hub(SynapseHub()) as (_hub, uri):
-        holder = await connect_agent("TEAM/held", uri)
-        try:
-            with pytest.raises(_ExitRequested) as requested:
-                await asyncio.wait_for(
-                    stdio_module.serve_stdio(
-                        uri=uri,
-                        name="TEAM/held",
-                        ready_timeout=2.0,
-                        server_builder=lambda _bridge: server,
-                        transport_stop_timeout=0.05,
-                        exit_process=end_process,
-                    ),
-                    timeout=10.0,
-                )
-        finally:
-            await close_agents(holder)
+    # asyncio.wait_for waits for its cancelled task to finish, and this transport never
+    # finishes on cancellation. Without the release after the bound, a bridge that fails
+    # to end the process would hang the event loop instead of failing this test.
+    watchdog = asyncio.get_running_loop().call_later(_STUCK_TRANSPORT_BOUND, server.release.set)
+    try:
+        async with running_hub(SynapseHub()) as (_hub, uri):
+            holder = await connect_agent("TEAM/held", uri)
+            try:
+                with pytest.raises(_ExitRequested) as requested:
+                    await asyncio.wait_for(
+                        stdio_module.serve_stdio(
+                            uri=uri,
+                            name="TEAM/held",
+                            ready_timeout=2.0,
+                            server_builder=lambda _bridge: server,
+                            transport_stop_timeout=0.05,
+                            exit_process=end_process,
+                        ),
+                        timeout=_STUCK_TRANSPORT_BOUND,
+                    )
+            finally:
+                await close_agents(holder)
+    finally:
+        watchdog.cancel()
+        server.release.set()
 
     assert requested.value.code == 78
     assert server.cancellations >= 1
