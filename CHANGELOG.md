@@ -20,6 +20,15 @@ execution evidence when carrying a release claim forward.
 
 ### Added
 
+- A weekly `python-next` workflow runs the whole suite on the next CPython
+  prerelease (now 3.16) and compares each test with the 3.15 shards of the
+  newest main commit that has a green `ci` run. It fails only when a test that
+  passed on 3.15 fails on the prerelease, when a test module fails to import
+  for a reason other than a missing dependency, or when a shard does not finish.
+  Dependencies without a prerelease wheel, the tests that need them, and the
+  tests that passed on 3.15 but skip themselves on the prerelease are listed by
+  name. The scope is recorded in `.github/ci-exception-ledger.json`
+  and expires at the prerelease's first release candidate.
 - `synapse work` is served by the separately installed `ordinantia`
   package through a `synapse.cli` entry point. Only allowlisted commands
   load, and only from the distribution the allowlist names, checked before

@@ -1,0 +1,238 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SYNAPSE CHANNEL — the full suite on the next CPython prerelease, compared with 3.15
+#
+# Governed by the python-next row of .github/ci-exception-ledger.json: not a required
+# check, and the row expires when 3.16 reaches its first release candidate (the census
+# step then fails until the row is renewed or this lane moves into ci). The run fails
+# only for a real 3.16 difference; see tools/python_next.py.
+name: python-next
+
+on:
+  schedule:
+    # Sunday 03:23 UTC, outside the push and release hours of the shared runner pool.
+    - cron: "23 3 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: python-next
+  cancel-in-progress: false
+
+jobs:
+  baseline:
+    name: Choose the commit and check the runner pool
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    outputs:
+      source: ${{ steps.choose.outputs.source }}
+      run_id: ${{ steps.choose.outputs.run_id }}
+      quiet: ${{ steps.choose.outputs.quiet }}
+    steps:
+      - name: Choose the newest main commit with a green ci run
+        id: choose
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          busy=$(gh run list -R "$REPO" --branch main --limit 50 --json status,workflowName \
+            --jq '[.[] | select(.status != "completed" and .workflowName != "python-next")] | length')
+          read -r source run_id < <(gh run list -R "$REPO" --workflow ci.yml --branch main \
+            --event push --status success --limit 1 --json headSha,databaseId \
+            --jq '.[0] | "\(.headSha) \(.databaseId)"')
+          quiet=true
+          if [ "$busy" != 0 ]; then quiet=false; fi
+          {
+            echo "source=$source"
+            echo "run_id=$run_id"
+            echo "quiet=$quiet"
+          } >> "$GITHUB_OUTPUT"
+          {
+            echo "Baseline: main \`$source\`, ci run $run_id."
+            if [ "$quiet" != true ]; then
+              echo "Deferred: $busy other main runs were in progress, so no shard started."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  census:
+    name: Census of the lock on the prerelease
+    needs: baseline
+    if: needs.baseline.outputs.quiet == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ needs.baseline.outputs.source }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.16"
+          allow-prereleases: true
+      - name: Install the pinned packaging library first
+        run: |
+          set -euo pipefail
+          python tools/python_next.py extract --lock .github/requirements/requirements-dev.txt \
+            --name packaging > packaging.txt
+          python -m pip install --require-hashes --no-deps -r packaging.txt
+      - name: Sort every pin into installable and missing
+        run: >-
+          python tools/python_next.py census
+          --lock .github/requirements/requirements-dev.txt
+          --report-lock .github/requirements/requirements-ci-tpm.txt
+          --ledger .github/ci-exception-ledger.json
+          --pure-sdist backrefs
+          --output census.json --filtered installable.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: python-next-census-${{ github.run_id }}
+          path: |
+            census.json
+            installable.txt
+          if-no-files-found: error
+
+  shards:
+    name: Shard ${{ matrix.shard }} on the prerelease
+    needs: [baseline, census]
+    if: needs.baseline.outputs.quiet == 'true'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - name: Harden the runner (egress audit)
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ needs.baseline.outputs.source }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.16"
+          allow-prereleases: true
+      # The same system packages as the ci test lanes, so a 3.16 result means what a 3.15 one does.
+      - name: Install SoftHSM and the software TPM
+        run: |
+          set -euo pipefail
+          timeout 300 bash -c '
+            set -euo pipefail
+            sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list \
+              /etc/apt/sources.list.d/azure-cli.list \
+              /etc/apt/sources.list.d/azure-cli.sources
+            sudo apt-get update
+            sudo apt-get install -y softhsm2 swtpm swtpm-tools tpm2-tools \
+              libtss2-dev tmux libseccomp2 bubblewrap dbus-user-session
+          '
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: python-next-census-${{ github.run_id }}
+          path: census
+      - name: Install every pin that has a 3.16 wheel, from the hash lock
+        run: python -m pip install --require-hashes --no-deps -r census/installable.txt
+      - name: Prepare and verify the native Linux test session
+        uses: ./.github/actions/native-user-session
+      - run: python -m pip install -e . --no-deps
+      - name: Prepare the native foreign-owner fixture
+        uses: ./.github/actions/native-file-owner
+      # A fixture or capability whose dependencies have no 3.16 wheel is recorded as not
+      # prepared; tests that then report its absence are listed as not run, by name.
+      - name: Prepare the published release fixtures where 3.16 wheels allow
+        run: |
+          set -uo pipefail
+          unavailable=()
+          for lock in requirements-legacy-release.txt requirements-release-admission.txt; do
+            if ! python -m pip download --require-hashes --no-deps --only-binary=:all: \
+              -r ".github/requirements/$lock" --dest .pytest_cache/legacy-release; then
+              unavailable=("legacy-release fixture")
+            fi
+          done
+          python - "${unavailable[@]}" <<'PY'
+          import json, sys
+          names = sorted(set(sys.argv[1:]))
+          with open("capabilities-${{ matrix.shard }}.json", "w", encoding="utf-8") as out:
+              json.dump({"unavailable": names}, out)
+          print("not prepared:", names or "none")
+          PY
+      - name: Install the TPM 2.0 test capability where it builds
+        run: >-
+          python -m pip install --require-hashes --no-build-isolation
+          -r .github/requirements/requirements-ci-tpm.txt
+          || echo "::notice::tpm2-pytss did not install on 3.16; its tests report the missing module"
+      - name: Run the shard and record every outcome
+        env:
+          SOURCE: ${{ needs.baseline.outputs.source }}
+          SHARD: ${{ matrix.shard }}
+        run: |
+          set -uo pipefail
+          files=$(python tools/python_next.py pytest-files --workflow .github/workflows/ci.yml)
+          GITHUB_SHA="$SOURCE" bash tools/run_delegated_tests.sh python -m pytest tests \
+            -p tools.pytest_shard -p tools.pytest_outcomes \
+            --shard-index="$SHARD" --shard-count=8 --shard-output="shard-$SHARD.json" \
+            --outcomes-output="outcomes-$SHARD.json" --continue-on-collection-errors \
+            -o "$files"
+          status=$?
+          # The comparison judges the outcomes; a shard without a record is incomplete.
+          test -s "outcomes-$SHARD.json" || exit 1
+          echo "pytest exit $status; judged by the comparison"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: python-next-shard-${{ github.run_id }}-${{ matrix.shard }}
+          path: |
+            outcomes-${{ matrix.shard }}.json
+            capabilities-${{ matrix.shard }}.json
+          if-no-files-found: warn
+
+  compare:
+    name: Compare with the green 3.15 lane
+    needs: [baseline, census, shards]
+    if: always() && needs.baseline.outputs.quiet == 'true' && needs.census.result == 'success'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ needs.baseline.outputs.source }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: python-next-*-${{ github.run_id }}*
+          path: next
+      - name: Download the 3.15 shard artifacts of the baseline ci run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ needs.baseline.outputs.run_id }}
+          SOURCE: ${{ needs.baseline.outputs.source }}
+        run: |
+          set -euo pipefail
+          mkdir -p baseline
+          gh run download "$RUN_ID" -R "$REPO" -p "pytest-shard-$SOURCE-3.15-*" -D baseline \
+            || echo "::warning::no 3.15 shard artifacts for $SOURCE"
+      - name: Compare and write the summary
+        env:
+          SOURCE: ${{ needs.baseline.outputs.source }}
+        run: >-
+          python tools/python_next.py compare
+          --census next/python-next-census-${{ github.run_id }}/census.json
+          --outcomes next --capabilities next --baseline baseline --expected-shards 8
+          --source "$SOURCE" --summary "$GITHUB_STEP_SUMMARY"

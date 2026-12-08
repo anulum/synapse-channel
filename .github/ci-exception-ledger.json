@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "exceptions": [
+    {
+      "workflow": ".github/workflows/python-next.yml",
+      "scope": "Weekly CPython 3.16 prerelease run of the full suite; not a required check.",
+      "fails_when": "A test that ran on 3.16 failed or errored and passed in the green 3.15 ci lane of the same commit; a test module failed to import for any reason other than a dependency without a 3.16 wheel; or a shard did not run to its end.",
+      "reported_not_failed": "Dependencies without a 3.16 wheel are not installed. Their modules and tests are listed by name as not run, in the run summary and the census artifact.",
+      "missing_wheels_at_record": [
+        "cffi",
+        "grpcio",
+        "librt",
+        "markupsafe",
+        "msgpack",
+        "pydantic-core",
+        "python-pkcs11",
+        "pyyaml",
+        "regex",
+        "rpds-py",
+        "sqlcipher3",
+        "tiktoken",
+        "tree-sitter",
+        "watchdog"
+      ],
+      "expires_at_release": "3.16.0rc1",
+      "recorded": "2026-12-07",
+      "decision": "Internal CEO ruling of 2026-12-07 on the prerelease lane."
+    }
+  ]
+}

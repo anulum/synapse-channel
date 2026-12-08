@@ -179,6 +179,27 @@ history is stored under its own profile.
 and the aggregate shell gate. Local Linux qualification does not certify native
 macOS behaviour; a successful hosted macOS run is required for that result.
 
+### The next CPython (`python-next`)
+
+`.github/workflows/python-next.yml` runs the whole suite once a week, and on demand,
+on the next CPython prerelease (now 3.16), in eight shards with the same system
+packages and native session as `ci`. It is not a required check. It tests the newest
+main commit that has a green `ci` run and compares each test with that run's 3.15
+shards (`tools/python_next.py`, with outcomes from `tools/pytest_outcomes.py`):
+
+- It **fails** when a test that ran failed on the prerelease but passed on 3.15,
+  when a test module failed to import for any other reason than a missing
+  dependency, or when a shard did not run to its end.
+- It **reports, without failing**, every dependency of the hash lock that has no
+  wheel for the prerelease yet, and every module or test that could not run without
+  it, by name, and every test that passed on 3.15 but skipped itself on the
+  prerelease. The lane adds no skip markers of its own.
+
+This scope is the `python-next` row of `.github/ci-exception-ledger.json`. The row
+expires at the prerelease's first release candidate: from then on the census step
+fails until the row is renewed by a new decision or the lane moves into `ci`. A red
+`python-next` run is a real interpreter difference and is fixed like any red run.
+
 ## Standards a change must meet
 
 A test must close every file, socket and child process it opens. The pytest
