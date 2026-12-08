@@ -23,9 +23,9 @@ from synapse_channel.core.protected_write_file_execution import (
     rename_retained_protected_file,
     unlink_retained_protected_file,
 )
-from test_protected_write_descriptors import _observe, root
+from test_protected_write_descriptors import _observe, owner_only_umask, root
 
-__all__ = ["root"]
+__all__ = ["owner_only_umask", "root"]
 
 
 def test_locks_survive_path_context_close_and_unlock_in_reverse_order(root: int) -> None:

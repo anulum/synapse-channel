@@ -39,6 +39,21 @@ def _observe(
     )
 
 
+@pytest.fixture(autouse=True)
+def owner_only_umask() -> Iterator[None]:
+    """Pin the umask to 0o022 for each test, as on CI runners, and restore it afterwards.
+
+    A protected object must not be group- or other-writable. Under a host umask
+    such as Ubuntu's 0o002, every file a test writes would be group-writable and
+    refused for that reason rather than the one the test is about.
+    """
+    previous = os.umask(0o022)
+    try:
+        yield
+    finally:
+        os.umask(previous)
+
+
 @pytest.fixture
 def root(tmp_path: Path) -> Iterator[int]:
     (tmp_path / "parent").mkdir(mode=0o700)
