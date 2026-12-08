@@ -37,6 +37,10 @@ jobs:
       run_id: ${{ steps.choose.outputs.run_id }}
       quiet: ${{ steps.choose.outputs.quiet }}
     steps:
+      - name: Harden the runner (egress audit)
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
       - name: Choose the newest main commit with a green ci run
         id: choose
         env:
@@ -75,6 +79,10 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
+      - name: Harden the runner (egress audit)
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ needs.baseline.outputs.source }}
@@ -211,6 +219,10 @@ jobs:
       actions: read
       contents: read
     steps:
+      - name: Harden the runner (egress audit)
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: ${{ needs.baseline.outputs.source }}
