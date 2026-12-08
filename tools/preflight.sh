@@ -47,6 +47,15 @@ run "commit trailer history" "$V/python" tools/check_commit_trailers.py
 run "bandit tooling audit" "$V/python" -m bandit -q tools/audit_dependency_tooling.py \
   tools/check_dev_dependency_drift.py
 # ci.yml: typecheck
+# Semgrep has its own environment (.github/requirements/requirements-semgrep.txt),
+# as in the CI lint job; set SEMGREP when its executable is not on PATH.
+if command -v "${SEMGREP:-semgrep}" >/dev/null 2>&1; then
+  run "semgrep policy"     tools/run_semgrep.sh "${SEMGREP:-semgrep}"
+else
+  printf '\n== semgrep policy ==\n  FAIL — semgrep not found; install .github/requirements/requirements-semgrep.txt into its own venv and set SEMGREP (mirrors the CI lint job)\n'
+  fails+=("semgrep policy")
+fi
+
 run "mypy (strict)"        "$V/mypy"
 # ci.yml: test (single-version; CI runs the 3.11-3.15 matrix)
 run "pytest + coverage"    "$V/python" -m pytest --cov=synapse_channel \

@@ -1,0 +1,198 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SYNAPSE CHANNEL — Semgrep policy: invariants the code keeps, enforced in CI.
+#
+# Every rule has cases in tests/semgrep/synapse.py (`ruleid:` must match,
+# `ok:` must not); `tools/run_semgrep.sh` runs those cases before the scan.
+
+rules:
+  - id: synapse-no-shell
+    message: >-
+      A command runs through a shell. Pass an argument vector instead and
+      start the child through synapse_channel.core.process_launch.
+    severity: ERROR
+    languages: [python]
+    pattern: $CALL(..., shell=True, ...)
+
+  - id: synapse-no-os-shell-or-exec
+    message: >-
+      os.system, os.popen, os.spawn* and os.exec* bypass the audited launcher.
+      Start the child through synapse_channel.core.process_launch.
+    severity: ERROR
+    languages: [python]
+    pattern-either:
+      - pattern: os.system(...)
+      - pattern: os.popen(...)
+      - patterns:
+          - pattern: os.$FUNCTION(...)
+          - metavariable-regex:
+              metavariable: $FUNCTION
+              regex: ^(spawn(l|le|lp|lpe|v|ve|vp|vpe)|exec(l|le|lp|lpe|v|ve|vp|vpe)|posix_spawnp?)$
+
+  - id: synapse-no-eval-or-exec
+    message: >-
+      eval and exec run text as code. Parse the input into data instead.
+    severity: ERROR
+    languages: [python]
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: exec(...)
+
+  - id: synapse-no-unsafe-deserialisation
+    message: >-
+      pickle, marshal, shelve and dill can run code while loading. Read JSON
+      with synapse_channel.core.protocol.loads_document instead.
+    severity: ERROR
+    languages: [python]
+    pattern-either:
+      - pattern: pickle.load(...)
+      - pattern: pickle.loads(...)
+      - pattern: pickle.Unpickler(...)
+      - pattern: marshal.load(...)
+      - pattern: marshal.loads(...)
+      - pattern: shelve.open(...)
+      - pattern: dill.load(...)
+      - pattern: dill.loads(...)
+
+  - id: synapse-no-unsafe-yaml-load
+    message: >-
+      This YAML loader can build arbitrary Python objects. Use yaml.safe_load,
+      or pass Loader=yaml.SafeLoader.
+    severity: ERROR
+    languages: [python]
+    pattern-either:
+      - pattern: yaml.unsafe_load(...)
+      - pattern: yaml.unsafe_load_all(...)
+      - pattern: yaml.full_load(...)
+      - pattern: yaml.full_load_all(...)
+      - patterns:
+          - pattern-either:
+              - pattern: yaml.load(...)
+              - pattern: yaml.load_all(...)
+          - pattern-not: yaml.$LOAD(..., Loader=yaml.SafeLoader, ...)
+          - pattern-not: yaml.$LOAD(..., Loader=yaml.CSafeLoader, ...)
+
+  - id: synapse-no-mktemp
+    message: >-
+      tempfile.mktemp returns a name another process can take first. Use
+      tempfile.mkstemp, NamedTemporaryFile or mkdtemp.
+    severity: ERROR
+    languages: [python]
+    pattern: tempfile.mktemp(...)
+
+  - id: synapse-no-stdlib-xml-parsing
+    message: >-
+      The standard-library XML parsers expand entities from untrusted input.
+      Parse XML with defusedxml.
+    severity: ERROR
+    languages: [python]
+    pattern-either:
+      - pattern: xml.etree.ElementTree.parse(...)
+      - pattern: xml.etree.ElementTree.fromstring(...)
+      - pattern: xml.etree.ElementTree.XML(...)
+      - pattern: xml.etree.ElementTree.iterparse(...)
+      - pattern: xml.dom.minidom.parse(...)
+      - pattern: xml.dom.minidom.parseString(...)
+      - pattern: xml.sax.parse(...)
+      - pattern: xml.sax.parseString(...)
+
+  - id: synapse-no-unverified-tls-shortcut
+    message: >-
+      This switches certificate verification off. Build an explicit SSL
+      context; a pinned peer is checked through synapse_channel.core.tls.
+    severity: ERROR
+    languages: [python]
+    pattern-either:
+      - pattern: ssl._create_unverified_context(...)
+      - pattern: $CALL(..., verify=False, ...)
+
+  - id: synapse-urlopen-needs-timeout
+    message: >-
+      urllib.request.urlopen without a timeout can wait forever. Pass timeout=.
+    severity: ERROR
+    languages: [python]
+    patterns:
+      - pattern: urllib.request.urlopen(...)
+      - pattern-not: urllib.request.urlopen(..., timeout=$TIMEOUT, ...)
+
+  - id: synapse-tar-extraction-needs-filter
+    message: >-
+      A tar member can name a path outside the destination. Pass filter="data"
+      (or a stricter filter) to extract and extractall.
+    severity: ERROR
+    languages: [python]
+    patterns:
+      - pattern-either:
+          - pattern-inside: |
+              with tarfile.open(...) as $ARCHIVE:
+                ...
+          - pattern-inside: |
+              $ARCHIVE = tarfile.open(...)
+              ...
+      - pattern-either:
+          - pattern: $ARCHIVE.extractall(...)
+          - pattern: $ARCHIVE.extract(...)
+      - pattern-not: $ARCHIVE.$EXTRACT(..., filter=$FILTER, ...)
+
+  - id: synapse-no-weak-hash-for-security
+    message: >-
+      MD5 and SHA-1 are broken for security use. Use SHA-256 or better, or pass
+      usedforsecurity=False where the digest is only an identifier.
+    severity: ERROR
+    languages: [python]
+    patterns:
+      - pattern-either:
+          - pattern: hashlib.md5(...)
+          - pattern: hashlib.sha1(...)
+          - pattern: hashlib.new("md5", ...)
+          - pattern: hashlib.new("sha1", ...)
+      - pattern-not: hashlib.$HASH(..., usedforsecurity=False, ...)
+
+  - id: synapse-no-silent-broad-except
+    message: >-
+      A broad except that only passes hides every failure, including bugs.
+      Catch the specific errors, or handle and record the failure.
+    severity: ERROR
+    languages: [python]
+    pattern-either:
+      - pattern: |
+          try:
+            ...
+          except:
+            pass
+      - pattern: |
+          try:
+            ...
+          except Exception:
+            pass
+      - pattern: |
+          try:
+            ...
+          except BaseException:
+            pass
+
+  - id: synapse-no-bind-all-interfaces
+    message: >-
+      A socket bound to every interface is reachable from the network. Bind
+      the loopback address, or take the address from configuration.
+    severity: ERROR
+    languages: [python]
+    pattern-either:
+      - pattern: $SOCKET.bind(("0.0.0.0", ...))
+      - pattern: $SOCKET.bind(("::", ...))
+      - pattern: $SOCKET.bind(("", ...))
+
+  - id: synapse-no-shared-random-generator
+    message: >-
+      The random module's shared generator is predictable. Use the secrets
+      module, or a random.Random(seed) instance where a sequence must repeat.
+    severity: ERROR
+    languages: [python]
+    patterns:
+      - pattern: random.$FUNCTION(...)
+      - pattern-not: random.Random(...)
+      - pattern-not: random.SystemRandom(...)

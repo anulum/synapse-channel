@@ -20,6 +20,17 @@ execution evidence when carrying a release claim forward.
 
 ### Added
 
+- A Semgrep policy (`tools/semgrep/synapse.yml`) runs in the CI lint job and
+  in the local preflight. Its 14 rules hold invariants the code already keeps:
+  no shell, `os.system`/`popen`/`spawn*`/`exec*`, `eval`/`exec`, pickle-style
+  loading, unsafe YAML loading, `tempfile.mktemp`, standard-library XML
+  parsing, switched-off TLS verification, `urlopen` without a timeout, tar
+  extraction without a filter, MD5/SHA-1 for security, silent broad `except`,
+  binding every interface or the shared `random` generator. Each rule has
+  cases in `tests/semgrep/synapse.py` that `semgrep --test` checks before the
+  scan. Semgrep 1.188.0 is hash-locked in its own environment
+  (`.github/requirements/requirements-semgrep.txt`), and
+  `tools/run_semgrep.sh` runs both steps.
 - A weekly `python-next` workflow runs the whole suite on the next CPython
   prerelease (now 3.16) and compares each test with the 3.15 shards of the
   newest main commit that has a green `ci` run. It fails only when a test that

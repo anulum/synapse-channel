@@ -386,6 +386,13 @@ installed authority, migration exclusion or recovery custody.
 - **Style.** Code is formatted with `ruff format` and linted with `ruff`
   (`E, F, I, B, UP, D` with the NumPy docstring convention). Public symbols carry
   NumPy-style docstrings.
+- **Semgrep.** `tools/semgrep/synapse.yml` holds invariants the code keeps:
+  no shell, no `eval`, no pickle-style loading, no switched-off TLS
+  verification and the rest listed there. A new rule comes with `ruleid:` and
+  `ok:` cases in `tests/semgrep/synapse.py`. A finding is fixed, never
+  suppressed. `tools/run_semgrep.sh` runs the cases and then the scan, as the
+  CI lint job does, with Semgrep installed from
+  `.github/requirements/requirements-semgrep.txt` into its own environment.
 - **Licensing.** Every new file carries the SPDX header block (see any existing
   file); `make reuse` must stay clean.
 - **Single responsibility.** One module is one responsibility; split rather than
