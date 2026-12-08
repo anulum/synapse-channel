@@ -191,7 +191,8 @@ def export_base(root: Path, base_commit: str, search: str, destination: Path) ->
     Raises
     ------
     ApiBreakRefusal
-        When Git cannot archive ``search`` at the base commit.
+        When Git cannot archive ``search`` at the base commit, or the archive
+        cannot be read or extracted (including a member the filter refuses).
     """
     done = subprocess.run(
         ["git", "-C", str(root), "archive", "--format=tar", base_commit, "--", search],
@@ -201,8 +202,13 @@ def export_base(root: Path, base_commit: str, search: str, destination: Path) ->
     if done.returncode != 0:
         reason = done.stderr.decode("utf-8", "replace").strip()
         raise ApiBreakRefusal(f"git archive {base_commit[:12]} -- {search} failed: {reason}")
-    with tarfile.open(fileobj=io.BytesIO(done.stdout), mode="r:") as archive:
-        archive.extractall(destination, filter="data")
+    try:
+        with tarfile.open(fileobj=io.BytesIO(done.stdout), mode="r:") as archive:
+            archive.extractall(destination, filter="data")
+    except tarfile.TarError as error:
+        raise ApiBreakRefusal(
+            f"the archive of {base_commit[:12]} -- {search} is unreadable: {error}"
+        ) from error
     return destination / search
 
 

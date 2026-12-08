@@ -18,6 +18,7 @@ from __future__ import annotations
 import os
 import re
 import subprocess
+import tarfile
 from pathlib import Path
 
 import pytest
@@ -201,6 +202,27 @@ def test_a_base_without_the_source_directory_refuses(
     root, base = _repository(tmp_path, "# Changelog\n")
     assert gate.check(root, base, "main", "pkg", "lib") == gate.EXIT_REFUSED
     assert "git archive" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [tarfile.ReadError("truncated"), tarfile.FilterError("outside")],
+    ids=["read", "filter"],
+)
+def test_an_unreadable_base_archive_refuses(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    failure: tarfile.TarError,
+) -> None:
+    root, base = _repository(tmp_path, "# Changelog\n")
+
+    def refuse(*_args: object, **_kwargs: object) -> None:
+        raise failure
+
+    monkeypatch.setattr(tarfile.TarFile, "extractall", refuse)
+    assert _run(root, base) == gate.EXIT_REFUSED
+    assert "is unreadable" in capsys.readouterr().err
 
 
 def test_a_missing_changelog_refuses(tmp_path: Path) -> None:
