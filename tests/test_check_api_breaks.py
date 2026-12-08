@@ -80,6 +80,11 @@ def _unreleased(section: str, entry: str) -> str:
     return f"# Changelog\n\n## [Unreleased]\n\n### {section}\n\n- {entry}\n\n## [0.1.0]\n"
 
 
+def test_the_exit_statuses_are_the_documented_ones() -> None:
+    """CI reads 0, 1 and 2; a refused comparison must never look like success."""
+    assert (gate.EXIT_DECLARED, gate.EXIT_UNDECLARED, gate.EXIT_REFUSED) == (0, 1, 2)
+
+
 def test_declaring_text_keeps_only_unreleased_changed_and_removed() -> None:
     changelog = (
         "# Changelog\n## [Unreleased]\n### Added\n- added\n### Changed\n- changed\n"
