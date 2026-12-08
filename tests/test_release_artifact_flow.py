@@ -19,6 +19,14 @@ PUBLISH_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "publish.yml"
 BUILD_RELEASE_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "build-release.yml"
 MCP_REGISTRY_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "mcp-registry.yml"
 SECURITY_POLICY = REPO_ROOT / "SECURITY.md"
+# The signing job's exact grant, level by level; the caller grants exactly this.
+ATTEST_PERMISSIONS = {
+    "actions": "read",
+    "artifact-metadata": "write",
+    "attestations": "write",
+    "contents": "read",
+    "id-token": "write",
+}
 
 
 def test_publish_and_release_reuse_one_digest_verified_artifact() -> None:
@@ -56,8 +64,9 @@ def test_publish_and_release_reuse_one_digest_verified_artifact() -> None:
 
     # The integrity gate installs the exact artifacts in clean environments,
     # loads every wheel console script from installed site-packages, and proves
-    # wheel/sdist parity before signing or publication. It never rebuilds, so
-    # the one verified build stays authoritative.
+    # wheel/sdist parity. It runs after the signer boundary and before
+    # publication, and never rebuilds, so the one signed build stays
+    # authoritative.
     assert "needs: build-release" in integrity
     assert "name: release-dist" in integrity
     assert "actions/download-artifact@" in integrity
@@ -242,14 +251,9 @@ def test_the_signer_boundary_takes_nothing_from_its_caller() -> None:
         for step in steps:
             if str(step.get("uses", "")).startswith("actions/checkout@"):
                 assert step["with"] == {"ref": "${{ github.sha }}", "persist-credentials": False}
-    signing = {"actions", "artifact-metadata", "attestations", "id-token"}
     for name, job in jobs.items():
-        permissions = job["permissions"]
-        assert isinstance(permissions, dict)
-        if name == "attest":
-            assert set(permissions) == signing | {"contents"}
-        else:
-            assert permissions == {"contents": "read"}, name
+        expected = ATTEST_PERMISSIONS if name == "attest" else {"contents": "read"}
+        assert job["permissions"] == expected, name
 
 
 def test_the_tag_workflow_calls_the_boundary_locally_with_a_superset_of_its_permissions() -> None:
@@ -258,7 +262,7 @@ def test_the_tag_workflow_calls_the_boundary_locally_with_a_superset_of_its_perm
     assert caller["uses"] == "./.github/workflows/build-release.yml"
     assert "secrets" not in caller and "with" not in caller
     granted = caller["permissions"]
-    assert isinstance(granted, dict)
+    assert granted == ATTEST_PERMISSIONS
     order = {"none": 0, "read": 1, "write": 2}
     for name, job in _jobs(BUILD_RELEASE_WORKFLOW).items():
         used = job["permissions"]
