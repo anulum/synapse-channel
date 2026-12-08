@@ -80,6 +80,11 @@ remain unchanged.
 
 ## Development workflow
 
+`.devcontainer/devcontainer.json` gives a container with the CI lint job's
+Python, the Node version every workflow pins, and the hash-locked development
+dependencies; its image and features are pinned by digest, and
+`tests/test_devcontainer.py` keeps it in step with CI.
+
 The `Makefile` wraps the common tasks (`make help` lists them):
 
 | Target | What it does |
@@ -766,7 +771,7 @@ Cutting a release is owner-gated and runs the mandatory release gate:
 
 1. **Bump** the version across every carrier — `pyproject.toml`,
    `src/synapse_channel/__init__.py`, `CITATION.cff`, `.zenodo.json`,
-   `server.json`, and the `README.md` citation — until
+   `codemeta.json`, `server.json`, and the `README.md` citation — until
    `python tools/check_version_sync.py` reports a single in-sync version;
    regenerate the capability snapshot and open the `CHANGELOG.md` `[X.Y.Z]`
    section. Land the bump on a CI-green base.

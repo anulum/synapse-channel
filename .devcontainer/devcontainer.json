@@ -1,0 +1,21 @@
+{
+  "name": "SYNAPSE CHANNEL",
+  "image": "mcr.microsoft.com/devcontainers/python:1-3.12-bookworm@sha256:7876580dc67fd460fd962f004cbeb480027e9bbc0657096f1087db11f9eaff39",
+  "features": {
+    "ghcr.io/devcontainers/features/node@sha256:20ac718cc67e7999a9d3fbb8387f1a3a5d53ecbd41fe7c075ebadb8e9b431b17": {
+      "version": "26.14.0"
+    }
+  },
+  "postCreateCommand": "python -m pip install --require-hashes -r .github/requirements/requirements-dev.txt && python -m pip install --no-deps -e .",
+  "remoteEnv": {
+    "PATH": "/home/vscode/.local/bin:${containerEnv:PATH}"
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-python.python",
+        "charliermarsh.ruff"
+      ]
+    }
+  }
+}

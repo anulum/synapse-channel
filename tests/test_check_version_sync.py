@@ -34,6 +34,7 @@ def test_discover_returns_every_surface() -> None:
         "README.md citation",
         "CITATION.cff",
         ".zenodo.json",
+        "codemeta.json",
         "server.json top-level",
         "server.json package synapse-channel",
     }
@@ -79,6 +80,7 @@ def test_main_fails_on_real_surface_drift(
         ),
         encoding="utf-8",
     )
+    (tmp_path / "codemeta.json").write_text('{"version": "1.2.3"}\n', encoding="utf-8")
     # The MCP registry metadata is a version surface too (0.99.2 lesson: the
     # release bump missed it because the checker did not know it).
     (tmp_path / "server.json").write_text(
@@ -110,6 +112,7 @@ def test_main_fails_when_nested_server_package_version_drifts(
     )
     (tmp_path / "CITATION.cff").write_text("version: 1.2.3\n", encoding="utf-8")
     (tmp_path / ".zenodo.json").write_text('{"version":"1.2.3"}\n', encoding="utf-8")
+    (tmp_path / "codemeta.json").write_text('{"version": "1.2.3"}\n', encoding="utf-8")
     (tmp_path / "server.json").write_text(
         dedent(
             """\
@@ -126,3 +129,28 @@ def test_main_fails_when_nested_server_package_version_drifts(
 
     assert cvs.main(tmp_path) == 1
     assert "server.json package synapse-channel='1.2.2'" in capsys.readouterr().out
+
+
+def test_main_fails_when_the_codemeta_version_drifts(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The CodeMeta record is a version surface like the citation and the archive record."""
+    (tmp_path / "src" / "synapse_channel").mkdir(parents=True)
+    (tmp_path / "pyproject.toml").write_text('[project]\nversion = "1.2.3"\n', encoding="utf-8")
+    (tmp_path / "src" / "synapse_channel" / "__init__.py").write_text(
+        '__version__ = "1.2.3"\n', encoding="utf-8"
+    )
+    (tmp_path / "README.md").write_text(
+        "@software{synapse_channel,\n  version = {1.2.3}\n}\n", encoding="utf-8"
+    )
+    (tmp_path / "CITATION.cff").write_text("version: 1.2.3\n", encoding="utf-8")
+    (tmp_path / ".zenodo.json").write_text('{"version":"1.2.3"}\n', encoding="utf-8")
+    (tmp_path / "codemeta.json").write_text('{"version": "1.2.2"}\n', encoding="utf-8")
+    (tmp_path / "server.json").write_text(
+        '{"version": "1.2.3", "packages": '
+        '[{"identifier": "synapse-channel", "version": "1.2.3"}]}\n',
+        encoding="utf-8",
+    )
+
+    assert cvs.main(tmp_path) == 1
+    assert "codemeta.json='1.2.2'" in capsys.readouterr().out

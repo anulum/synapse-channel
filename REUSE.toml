@@ -15,10 +15,10 @@ path = ["src/**", "tests/**", "benchmarks/**"]
 SPDX-FileCopyrightText = "1998-2026 Miroslav Šotek <protoscience@anulum.li>"
 SPDX-License-Identifier = "AGPL-3.0-or-later"
 
-# --- CI, templates, and tooling (AGPL-3.0-or-later) ---
+# --- CI, templates, tooling and the development container (AGPL-3.0-or-later) ---
 
 [[annotations]]
-path = [".github/**"]
+path = [".github/**", ".devcontainer/**"]
 SPDX-FileCopyrightText = "1998-2026 Miroslav Šotek <protoscience@anulum.li>"
 SPDX-License-Identifier = "AGPL-3.0-or-later"
 

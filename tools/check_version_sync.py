@@ -9,7 +9,8 @@
 """Fail when the project version drifts between its declared surfaces.
 
 ``pyproject.toml`` is the source of truth; the package ``__version__``, the README
-citation, ``CITATION.cff``, archive metadata, and both MCP registry version fields
+citation, ``CITATION.cff``, archive metadata, the CodeMeta record, and both MCP registry
+version fields
 must all match it. Run by pre-commit and CI so a release bump that misses one
 surface is caught before it ships a stale number.
 """
@@ -62,6 +63,7 @@ def discover(root: Path = ROOT) -> dict[str, str]:
         "README.md citation": _search(root, "README.md", r"version\s*=\s*\{([^}]+)\}"),
         "CITATION.cff": _search(root, "CITATION.cff", r'^version:\s*"?([^"\n]+?)"?\s*$'),
         ".zenodo.json": _search(root, ".zenodo.json", r'"version":\s*"([^"]+)"'),
+        "codemeta.json": _search(root, "codemeta.json", r'"version":\s*"([^"]+)"'),
         "server.json top-level": server_version,
         "server.json package synapse-channel": server_package_version,
     }

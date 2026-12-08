@@ -1,0 +1,39 @@
+{
+  "@context": "https://doi.org/10.5063/schema/codemeta-2.0",
+  "@type": "SoftwareSourceCode",
+  "author": [
+    {
+      "@id": "https://orcid.org/0009-0009-3560-0851",
+      "@type": "Person",
+      "affiliation": {
+        "@type": "Organization",
+        "name": "ANULUM CH & LI"
+      },
+      "familyName": "Šotek",
+      "givenName": "Miroslav"
+    }
+  ],
+  "codeRepository": "https://github.com/anulum/synapse-channel",
+  "description": "Mission-critical coordination for AI agent fleets: claims before action, operator approvals, an append-only journal and replay, local-first over one WebSocket hub",
+  "identifier": "https://doi.org/10.5281/zenodo.20801559",
+  "keywords": [
+    "multi-agent coordination",
+    "websocket",
+    "task claims",
+    "local-first",
+    "event sourcing",
+    "blackboard",
+    "agent orchestration"
+  ],
+  "license": "https://spdx.org/licenses/AGPL-3.0-or-later",
+  "name": "SYNAPSE CHANNEL",
+  "programmingLanguage": [
+    "Python",
+    "TypeScript"
+  ],
+  "softwareRequirements": [
+    "Python >=3.11"
+  ],
+  "url": "https://www.anulum.li",
+  "version": "0.99.74"
+}

@@ -20,6 +20,16 @@ execution evidence when carrying a release claim forward.
 
 ### Added
 
+- A CodeMeta 2.0 record (`codemeta.json`) states the name, version,
+  description, author, licence, DOI, repository and keywords that
+  `CITATION.cff` and `pyproject.toml` already state; `tests/test_codemeta.py`
+  fails on any drift from them, and `tools/check_version_sync.py` now treats
+  it as a version surface.
+- A development container (`.devcontainer/devcontainer.json`): the CI lint
+  job's Python 3.12 image and the Node 26.14.0 feature, both pinned by
+  digest, with the hash-locked development dependencies and the installed
+  commands (`synapse`, `syn-*`) on `PATH`; `tests/test_devcontainer.py` keeps
+  it in step with CI.
 - A Semgrep policy (`tools/semgrep/synapse.yml`) runs in the CI lint job and
   in the local preflight. Its 14 rules hold invariants the code already keeps:
   no shell, `os.system`/`popen`/`spawn*`/`exec*`, `eval`/`exec`, pickle-style
