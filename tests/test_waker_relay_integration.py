@@ -253,11 +253,16 @@ async def test_multilink_policy_is_refused_without_any_transport_effect(tmp_path
     assert not (tmp_path / "marks").exists()
 
 
-@pytest.mark.parametrize("desired", ["armed", "inhibited"])
+@pytest.mark.parametrize(("desired", "exit_code"), [("armed", 1), ("inhibited", 2)])
 async def test_pane_factory_reads_actual_lifecycle_binding_without_starting_a_provider(
-    tmp_path: Path, desired: str
+    tmp_path: Path, desired: str, exit_code: int
 ) -> None:
-    """Real durable control is honoured before the pane transport can be touched."""
+    """Real durable control is honoured before the pane transport can be touched.
+
+    An armed seat whose tmux executable is missing is simply not available: the
+    relay reports that no transport was invoked (exit 1). An inhibited one is
+    refused by its lifecycle binding (exit 2).
+    """
     home = tmp_path / "home"
     home.mkdir()
     config = WakerConfig(
@@ -272,7 +277,11 @@ async def test_pane_factory_reads_actual_lifecycle_binding_without_starting_a_pr
     save_waker_config(config, home=home)
     binding = _policy(tmp_path, adapters=["pane_bridge"])
     result = await _relay_cli(tmp_path, binding, 1)
-    assert result[0] == 2
+    assert result[0] == exit_code
+    if desired == "armed":
+        receipt = json.loads(result[1])
+        assert receipt["attempts"] == []
+        assert receipt["execution_outcome"]["observation"] == "no_transport_invoked"
     assert not (tmp_path / "pane-registry").exists()
     assert wake_marks.read(tmp_path / "marks", SEAT, 1) == ()
 

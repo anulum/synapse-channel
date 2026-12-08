@@ -61,8 +61,6 @@ PERMANENT = {
 
 #: Modules that still launch directly. Each migration batch removes its modules here.
 MIGRATING = {
-    "src/synapse_channel/agent_tmux.py": frozenset({"import subprocess"}),
-    "src/synapse_channel/agent_tmux_wait.py": frozenset({"import subprocess"}),
     "src/synapse_channel/cli_doctor.py": frozenset({"import subprocess"}),
     "src/synapse_channel/cli_label.py": frozenset({"import subprocess"}),
     "src/synapse_channel/cli_lock_process.py": frozenset({"asyncio.create_subprocess_exec"}),
@@ -93,13 +91,10 @@ MIGRATING = {
     "src/synapse_channel/setup_executor.py": frozenset({"import subprocess"}),
     "src/synapse_channel/setup_inspector.py": frozenset({"import subprocess"}),
     "src/synapse_channel/setup_verifier.py": frozenset({"import subprocess"}),
-    "src/synapse_channel/wake_adapters/pane_bridge.py": frozenset({"import subprocess"}),
 }
 
 #: Every source ``# nosec`` line, per file. A batch that removes markers lowers its counts.
 NOSEC_LINES = {
-    "src/synapse_channel/agent_tmux.py": 1,
-    "src/synapse_channel/agent_tmux_wait.py": 1,
     "src/synapse_channel/cli.py": 1,
     "src/synapse_channel/cli_doctor.py": 2,
     "src/synapse_channel/cli_label.py": 1,
@@ -127,7 +122,6 @@ NOSEC_LINES = {
     "src/synapse_channel/setup_verifier.py": 1,
     "src/synapse_channel/shell_integration.py": 1,
     "src/synapse_channel/update_check.py": 1,
-    "src/synapse_channel/wake_adapters/pane_bridge.py": 1,
 }
 
 

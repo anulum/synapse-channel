@@ -44,6 +44,16 @@ execution evidence when carrying a release claim forward.
   in both is still walked character by character. Long strings that carry
   brackets, such as code in a chat message or a stored document, no longer pay
   a character-by-character scan. The check decides every text as before.
+- The tmux wake path (the agent-tmux commands, their wait loop and the pane
+  bridge wake adapter) runs every tmux command through the audited launcher
+  and stops it after 10 seconds. A tmux that does not answer is never read as
+  a missing session: starting a session then creates nothing. Each
+  agent-tmux subcommand ends with one line and exit 2, as it now also does for
+  a missing tmux executable. The relay reports the bridge as unavailable, or
+  a wake already under way as uncertain. The wait loop counts the cycle as
+  failed, retries with its capped back-off and keeps a caught wake pending.
+  A one-shot wait of an older synapse executable is stopped 30 seconds after
+  its own timeout. 3 suppression comments go away with the direct calls.
 - Five more modules start their children through the audited launcher:
   the waker's service commands, the host-session tmux observer, the queued
   wake adapter's command, the pane bridge's wait, and the worker session's

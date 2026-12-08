@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import shlex
+import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import Protocol
@@ -32,6 +33,8 @@ from synapse_channel.agent_tmux_types import (
 )
 from synapse_channel.agent_tmux_wait import wait_and_wake
 from synapse_channel.client.agent import default_hub_uri
+from synapse_channel.core import process_launch
+from synapse_channel.terminal_text import terminal_text
 
 Starter = Callable[[AgentTmuxConfig], AgentTmuxWakeResult]
 Injector = Callable[[AgentTmuxConfig], AgentTmuxWakeResult]
@@ -106,8 +109,39 @@ def _cmd_agent_tmux(
     status_runner: StatusRunner = status,
     waiter: Waiter = wait_and_wake,
 ) -> int:
-    """Dispatch ``synapse agent-tmux`` / ``codex-tmux`` subcommands."""
+    """Dispatch ``synapse agent-tmux`` / ``codex-tmux`` subcommands.
+
+    A tmux that does not answer in time, or a missing executable, ends any
+    subcommand with one line on standard error and exit ``2``.
+    """
     config = _config_from_args(args)
+    try:
+        return _dispatch(
+            args,
+            config,
+            starter=starter,
+            injector=injector,
+            status_runner=status_runner,
+            waiter=waiter,
+        )
+    except process_launch.TimeoutExpired as exc:
+        print(f"agent-tmux: tmux did not answer within {exc.timeout:g} s", file=sys.stderr)
+    except FileNotFoundError as exc:
+        missing = terminal_text(str(exc.filename))
+        print(f"agent-tmux: {exc.strerror or 'not found'}: {missing}", file=sys.stderr)
+    return 2
+
+
+def _dispatch(
+    args: argparse.Namespace,
+    config: AgentTmuxConfig,
+    *,
+    starter: Starter,
+    injector: Injector,
+    status_runner: StatusRunner,
+    waiter: Waiter,
+) -> int:
+    """Run one subcommand and return its exit status."""
     if args.agent_tmux_command == "start":
         result = starter(config)
         _print_wake_result(result)

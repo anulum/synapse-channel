@@ -28,7 +28,6 @@ adapter may say:
 
 from __future__ import annotations
 
-import subprocess  # nosec B404 # fixed argument vectors only, never a shell
 import time
 from collections.abc import Callable
 
@@ -41,7 +40,9 @@ from synapse_channel.agent_tmux_types import (
     AgentTmuxConfig,
     CommandRunner,
     Sleeper,
+    run_tmux_command,
 )
+from synapse_channel.core import process_launch
 from synapse_channel.wake_adapters import (
     ACCEPTED,
     REFUSED,
@@ -71,7 +72,7 @@ class PaneBridgeAdapter:
         self,
         config_for: ConfigFor,
         *,
-        runner: CommandRunner = subprocess.run,
+        runner: CommandRunner = run_tmux_command,
         sleeper: Sleeper = time.sleep,
     ) -> None:
         self._config_for = config_for
@@ -88,11 +89,20 @@ class PaneBridgeAdapter:
         return config if config is not None and config.identity == target.seat else None
 
     def available(self, target: WakeTarget) -> Availability:
-        """Say whether the bridge can be asked without leaving a pending wake."""
+        """Say whether the bridge can be asked without leaving a pending wake.
+
+        The probe only reads the pane, so a tmux that does not answer in time, or is
+        not installed, makes the bridge unavailable; nothing is raised to the relay.
+        """
         config = self._config(target)
         if config is None:
             return Availability(False, "no tmux pane is configured for exactly this seat")
-        snapshot = status(config, runner=self._runner)
+        try:
+            snapshot = status(config, runner=self._runner)
+        except process_launch.TimeoutExpired:
+            return Availability(False, "tmux did not answer in time")
+        except FileNotFoundError:
+            return Availability(False, "the tmux executable is unavailable")
         if not snapshot.session_exists:
             return Availability(False, "the tmux session is missing")
         if not snapshot.binding_valid:
@@ -119,7 +129,16 @@ class PaneBridgeAdapter:
             return WakeOutcome(
                 REFUSED, "", "the bridge was not asked: seat or prompt is not its own"
             )
-        result = inject_wake(config, runner=self._runner, sleeper=self._sleeper)
+        try:
+            result = inject_wake(config, runner=self._runner, sleeper=self._sleeper)
+        except (process_launch.TimeoutExpired, FileNotFoundError) as exc:
+            # The bridge may have typed part of the wake before tmux stopped answering.
+            reason = (
+                "did not answer in time"
+                if isinstance(exc, process_launch.TimeoutExpired)
+                else "is unavailable"
+            )
+            return WakeOutcome(UNCERTAIN, "", f"tmux {reason}; the wake may have been typed")
         if result.injected:
             return WakeOutcome(ACCEPTED, PROVES, result.detail)
         return WakeOutcome(

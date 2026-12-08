@@ -19,7 +19,7 @@ import pytest
 
 from cli_e2e_helpers import _candidate_environment, isolated_hub, run_cli
 from synapse_channel import agent_tmux_wait
-from synapse_channel.agent_tmux_types import AgentTmuxConfig
+from synapse_channel.agent_tmux_types import AgentTmuxConfig, run_tmux_command
 from synapse_channel.agent_tmux_wait import (
     _bridge_wait,
     _retry_exit,
@@ -72,10 +72,10 @@ def test_an_old_synapse_keeps_the_bridge_on_the_one_shot_wait(
         synapse_bin=str(binary),
         pane_probe_interval=30.0,
     )
-    first, refusal = _bridge_wait(config, runner=subprocess.run, heartbeat=None)
+    first, refusal = _bridge_wait(config, runner=run_tmux_command, heartbeat=None)
     assert (first.returncode, refusal) == (2, 0)
     assert agent_tmux_wait._ONE_SHOT_WAIT_BINARIES == {str(binary)}
-    second, refusal = _bridge_wait(config, runner=subprocess.run, heartbeat=None)
+    second, refusal = _bridge_wait(config, runner=run_tmux_command, heartbeat=None)
     assert (second.returncode, refusal) == (2, 0)
     lines = calls.read_text(encoding="utf-8").splitlines()
     assert len(lines) == 3
@@ -115,7 +115,7 @@ def test_the_logged_refusal_shows_controls_instead_of_sending_them(
         pane_probe_interval=30.0,
     )
 
-    _bridge_wait(config, runner=subprocess.run, heartbeat=None)
+    _bridge_wait(config, runner=run_tmux_command, heartbeat=None)
 
     logged = capsys.readouterr().err
     assert "\x1b" not in logged and "\x07" not in logged

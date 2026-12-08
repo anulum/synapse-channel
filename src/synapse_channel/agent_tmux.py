@@ -26,9 +26,6 @@ text.
 from __future__ import annotations
 
 import shlex
-
-# Tmux and synapse subprocesses are this module's controlled process boundary.
-import subprocess  # nosec B404 # fixed argument vectors only, never a shell
 import time
 from collections.abc import Mapping, Sequence
 from functools import partial
@@ -62,8 +59,11 @@ from synapse_channel.agent_tmux_types import (
     AgentTmuxStatus,
     AgentTmuxWakeResult,
     CommandRunner,
+    CompletedProcess,
     Sleeper,
+    run_tmux_command,
 )
+from synapse_channel.core import process_launch
 from synapse_channel.tmux_server import start_own_server
 
 _pane_state = _pane_classification.pane_state
@@ -143,9 +143,7 @@ def _pane_is_safe_for_submit(
     return bound_screen_safety(config, provider, screen, runner=runner, required_text=required_text)
 
 
-def _send_enter(
-    config: AgentTmuxConfig, *, runner: CommandRunner
-) -> subprocess.CompletedProcess[str]:
+def _send_enter(config: AgentTmuxConfig, *, runner: CommandRunner) -> CompletedProcess[str]:
     """Send one Enter keystroke to ``config.session``."""
     return runner(
         [config.tmux_bin, "send-keys", "-t", config.session, "Enter"],
@@ -368,7 +366,7 @@ def _bounded_native_command(
     text: bool = False,
     check: bool = False,
     env: Mapping[str, str] | None = None,
-) -> subprocess.CompletedProcess[str]:
+) -> CompletedProcess[str]:
     """Keep native startup controls within the existing bounded process boundary."""
     from synapse_channel.opencode_composer_files import ComposerError
     from synapse_channel.waker_commands import run_waker_command
@@ -379,7 +377,7 @@ def _bounded_native_command(
         return run_waker_command(
             list(args), capture_output=capture_output, text=text, check=check, timeout=2.0
         )
-    except subprocess.SubprocessError as exc:
+    except process_launch.SubprocessError as exc:
         raise ComposerError("native startup control command did not complete") from exc
 
 
@@ -389,7 +387,7 @@ def _launch_tmux_session(
     provider_env: Sequence[str],
     *,
     runner: CommandRunner,
-) -> subprocess.CompletedProcess[str]:
+) -> CompletedProcess[str]:
     """Create one new managed session under the caller's selected target."""
     command = shlex.join(["env", *provider_env, *_managed_agent_command(config)])
     start_own_server(config.tmux_bin, runner=runner)
@@ -414,7 +412,7 @@ def _launch_tmux_session(
 def start_session(
     config: AgentTmuxConfig,
     *,
-    runner: CommandRunner = subprocess.run,
+    runner: CommandRunner = run_tmux_command,
 ) -> AgentTmuxWakeResult:
     """Start the tmux session running the agent when it is missing.
 
@@ -429,7 +427,9 @@ def start_session(
     config : AgentTmuxConfig
         Wake target whose ``agent_command`` is launched in a new detached session.
     runner : CommandRunner, optional
-        Subprocess runner; injectable for testing.
+        Tmux command runner: :func:`run_tmux_command` (bounded by
+        :data:`TMUX_COMMAND_TIMEOUT`) by default; injectable for testing. A tmux that
+        does not answer in time raises :class:`TimeoutExpired`, never read as absent.
 
     Returns
     -------
@@ -462,14 +462,14 @@ def start_session(
     if config.opencode_editor_readback:
         from synapse_channel.opencode_composer_startup import launch_editor_session
 
-        native_runner = _bounded_native_command if runner is subprocess.run else runner
+        native_runner = _bounded_native_command if runner is run_tmux_command else runner
         startup = launch_editor_session(
             config,
             provider_env,
             launch=partial(_launch_tmux_session, config, runner=native_runner),
             runner=native_runner,
         )
-        proc = subprocess.CompletedProcess(
+        proc = CompletedProcess(
             [], startup.returncode, stdout=startup.stdout, stderr=startup.stderr
         )
     else:
@@ -493,7 +493,7 @@ def start_session(
 def inject_wake(
     config: AgentTmuxConfig,
     *,
-    runner: CommandRunner = subprocess.run,
+    runner: CommandRunner = run_tmux_command,
     sleeper: Sleeper = time.sleep,
     unsafe_payload: str | None = None,
 ) -> AgentTmuxWakeResult:
@@ -516,7 +516,9 @@ def inject_wake(
     config : AgentTmuxConfig
         Wake target whose ``submit_delay`` paces the two-step send.
     runner : CommandRunner, optional
-        Subprocess runner; injectable for testing.
+        Tmux command runner: :func:`run_tmux_command` (bounded by
+        :data:`TMUX_COMMAND_TIMEOUT`) by default; injectable for testing. A tmux that
+        does not answer in time raises :class:`TimeoutExpired`, never read as absent.
     sleeper : Sleeper, optional
         Sleep callable used for the submit delay; injectable for testing.
     unsafe_payload : str or None, optional
@@ -594,7 +596,7 @@ def _probe_pane_commands(
 def status(
     config: AgentTmuxConfig,
     *,
-    runner: CommandRunner = subprocess.run,
+    runner: CommandRunner = run_tmux_command,
 ) -> AgentTmuxStatus:
     """Return the tmux session and agent pane status for ``config``.
 
@@ -603,7 +605,9 @@ def status(
     config : AgentTmuxConfig
         Wake target whose session and agent binary are probed.
     runner : CommandRunner, optional
-        Subprocess runner; injectable for testing.
+        Tmux command runner: :func:`run_tmux_command` (bounded by
+        :data:`TMUX_COMMAND_TIMEOUT`) by default; injectable for testing. A tmux that
+        does not answer in time raises :class:`TimeoutExpired`, never read as absent.
 
     Returns
     -------

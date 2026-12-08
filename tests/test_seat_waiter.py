@@ -34,7 +34,7 @@ import pytest
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from synapse_channel import agent_tmux_wait, cli_messaging_wait, seat_waiter
 from synapse_channel.agent_tmux_registry import record_waiter_stop, registry_path
-from synapse_channel.agent_tmux_types import AgentTmuxConfig
+from synapse_channel.agent_tmux_types import AgentTmuxConfig, run_tmux_command
 from synapse_channel.agent_tmux_wait import _wait_command
 from synapse_channel.cli_messaging_wait import registered_line
 from synapse_channel.client.agent import SynapseAgent
@@ -581,7 +581,7 @@ def test_the_bridge_runs_its_wait_through_the_threads_executor(tmp_path: Path) -
     config = _config(tmp_path, "ws://h", synapse_bin="/nonexistent/synapse")
     with agent_tmux_wait.wait_executor(executor):
         result, refusal = agent_tmux_wait._bridge_wait(
-            config, runner=subprocess.run, heartbeat=None
+            config, runner=run_tmux_command, heartbeat=None
         )
     assert (result.returncode, refusal) == (2, 7)
     assert calls and calls[0][1:3] == ["wait", "--name"]

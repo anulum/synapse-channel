@@ -12,13 +12,12 @@ from __future__ import annotations
 import math
 import os
 import random
-import subprocess  # nosec B404 # fixed argument vectors only, never a shell
 import sys
 import time
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from functools import partial
 from typing import Protocol
 
@@ -28,12 +27,16 @@ from synapse_channel.agent_tmux_types import (
     DEFAULT_WAIT_RETRY_BASE,
     DEFAULT_WAIT_RETRY_CAP,
     DEFAULT_WAIT_RETRY_JITTER,
+    TMUX_COMMAND_TIMEOUT,
     AgentTmuxConfig,
     AgentTmuxStatus,
     CommandRunner,
+    CompletedProcess,
     Sleeper,
+    run_tmux_command,
 )
 from synapse_channel.client.agent import DEFAULT_HUB_URI
+from synapse_channel.core import process_launch
 from synapse_channel.pane_bridge_wait import DEFAULT_BRIDGE_WAIT_TIMEOUT, run_probed_wait
 from synapse_channel.terminal_text import terminal_text
 from synapse_channel.waiter_identity import pane_waiter_name
@@ -80,8 +83,8 @@ NO_TAKEOVER_UNSUPPORTED_EXIT_CODE = 2
 
 
 def _first_registration(
-    config: AgentTmuxConfig, wait_proc: subprocess.CompletedProcess[str], refusal: int
-) -> tuple[AgentTmuxConfig, subprocess.CompletedProcess[str], int]:
+    config: AgentTmuxConfig, wait_proc: CompletedProcess[str], refusal: int
+) -> tuple[AgentTmuxConfig, CompletedProcess[str], int]:
     """Settle a waiter's first registration when it must not take its name over.
 
     With ``first_no_takeover`` each wait carries ``--no-takeover`` until one of
@@ -96,7 +99,7 @@ def _first_registration(
 
     Returns
     -------
-    tuple[AgentTmuxConfig, subprocess.CompletedProcess[str], int]
+    tuple[AgentTmuxConfig, CompletedProcess[str], int]
         The configuration for the next wait, the wait itself, and the refusal
         (``0`` to go on).
     """
@@ -212,12 +215,31 @@ _DELIVERED = -1
 No exit code is negative, so it never collides with a refusal, and
 :func:`wait_and_wake` consumes it and never returns it."""
 
+_TMUX_UNRESPONSIVE = -2
+"""Private probe result: tmux did not answer within :data:`TMUX_COMMAND_TIMEOUT`.
+
+A silent tmux is transient, not a refusal. The probe stops the running wait as any
+refused probe does, and :func:`wait_and_wake` retries with its capped back-off
+instead of returning; it never returns this value."""
+
+ONE_SHOT_WAIT_GRACE = 30.0
+"""Seconds beyond its own ``--timeout`` a one-shot ``synapse wait`` may take before
+the launcher stops it; the stop reads as an ordinary timed-out wait."""
+
+
+def _probe_target(config: AgentTmuxConfig, *, runner: CommandRunner) -> int:
+    """Return the target refusal, or :data:`_TMUX_UNRESPONSIVE` when tmux is silent."""
+    try:
+        return _target_refusal(status(config, runner=runner))
+    except process_launch.TimeoutExpired:
+        return _TMUX_UNRESPONSIVE
+
 
 def _retry_exit(
     failures: int,
     max_failures: int | None,
     false_wake: bool,
-    wait: subprocess.CompletedProcess[str],
+    wait: CompletedProcess[str],
 ) -> int | None:
     """Return the bridge exit code once consecutive failed waits reach the limit.
 
@@ -229,7 +251,7 @@ def _retry_exit(
         Limit; ``None`` retries indefinitely.
     false_wake : bool
         Whether the last wait was a provider-yield false wake.
-    wait : subprocess.CompletedProcess[str]
+    wait : CompletedProcess[str]
         The last wait.
 
     Returns
@@ -244,8 +266,14 @@ def _retry_exit(
 
 
 def _pending_attempt(config: AgentTmuxConfig, *, runner: CommandRunner, sleeper: Sleeper) -> int:
-    """Retry a pending wake once; return ``_DELIVERED``, ``0`` while queued, or its failure."""
-    wake = inject_wake(config, runner=runner, sleeper=sleeper)
+    """Retry a pending wake once; return ``_DELIVERED``, ``0`` while queued, or its failure.
+
+    A tmux that does not answer gives :data:`_TMUX_UNRESPONSIVE`; the wake stays pending.
+    """
+    try:
+        wake = inject_wake(config, runner=runner, sleeper=sleeper)
+    except process_launch.TimeoutExpired:
+        return _TMUX_UNRESPONSIVE
     if wake.returncode != 0:
         return wake.returncode
     return _DELIVERED if wake.injected else 0
@@ -257,7 +285,7 @@ def _pending_step(
     runner: CommandRunner,
     sleeper: Sleeper,
     heartbeat: Callable[[], None] | None,
-) -> tuple[subprocess.CompletedProcess[str], int]:
+) -> tuple[CompletedProcess[str], int]:
     """Run one pending-wake cycle: re-prove the target, retry the wake, then wait.
 
     The pane capability stays advertised while a modal, busy turn, or
@@ -268,14 +296,14 @@ def _pending_step(
 
     Returns
     -------
-    tuple[subprocess.CompletedProcess[str], int]
+    tuple[CompletedProcess[str], int]
         The wait and ``0``; or a timeout-shaped wait with ``_DELIVERED`` once the
         wake was injected, or with the target refusal or injection failure code.
     """
     attempt = partial(_pending_attempt, config, runner=runner, sleeper=sleeper)
-    refusal = _target_refusal(status(config, runner=runner)) or attempt()
+    refusal = _probe_target(config, runner=runner) or attempt()
     if refusal:
-        return subprocess.CompletedProcess(_wait_command(config), 2, "", ""), refusal
+        return CompletedProcess(_wait_command(config), 2, "", ""), refusal
     return _bridge_wait(config, runner=runner, heartbeat=heartbeat, attempt=attempt)
 
 
@@ -290,7 +318,7 @@ class ProbedWait(Protocol):
         interval: float,
         probe: Callable[[], int],
         heartbeat: Callable[[], None] | None = None,
-    ) -> tuple[subprocess.CompletedProcess[str], int]:
+    ) -> tuple[CompletedProcess[str], int]:
         """Run the wait ``command`` while ``probe`` re-proves its target every ``interval``."""
 
 
@@ -321,7 +349,7 @@ def _bridge_wait(
     runner: CommandRunner,
     heartbeat: Callable[[], None] | None,
     attempt: Callable[[], int] | None = None,
-) -> tuple[subprocess.CompletedProcess[str], int]:
+) -> tuple[CompletedProcess[str], int]:
     """Run one receiver wait and return it with a refusal code (``0`` when valid).
 
     With the real process runner the bridge keeps ONE wait connected for
@@ -354,10 +382,10 @@ def _bridge_wait(
 
     Returns
     -------
-    tuple[subprocess.CompletedProcess[str], int]
+    tuple[CompletedProcess[str], int]
         The finished wait and ``0``, or a timeout-shaped wait and the refusal code.
     """
-    if runner is not subprocess.run or config.synapse_bin in _ONE_SHOT_WAIT_BINARIES:
+    if runner is not run_tmux_command:
         one_shot = runner(
             _wait_command(config),
             capture_output=True,
@@ -366,9 +394,11 @@ def _bridge_wait(
             env=_wait_process_env(),
         )
         return one_shot, 0
+    if config.synapse_bin in _ONE_SHOT_WAIT_BINARIES:
+        return _one_shot_wait(config), 0
 
     def target() -> int:
-        return _target_refusal(status(config, runner=runner))
+        return _probe_target(config, runner=runner)
 
     def probe() -> int:
         refusal = target()
@@ -402,10 +432,140 @@ def _bridge_wait(
     return wait_proc, refusal
 
 
+def _one_shot_wait(config: AgentTmuxConfig) -> CompletedProcess[str]:
+    """Run one interval-bounded ``synapse wait`` for a binary too old for the long wait.
+
+    The wait ends itself at ``--timeout``; the launcher stops it
+    :data:`ONE_SHOT_WAIT_GRACE` seconds later at the latest, and that stop reads
+    as a timed-out wait (exit ``2``, no output), so a stopped wait never clears
+    the first registration's no-takeover flag.
+    """
+    command = _wait_command(config)
+    try:
+        return process_launch.run(
+            command,
+            timeout=max(config.pane_probe_interval, 0.1) + ONE_SHOT_WAIT_GRACE,
+            text=True,
+            stdout=process_launch.PIPE,
+            stderr=process_launch.PIPE,
+            env=_wait_process_env(),
+        )
+    except process_launch.TimeoutExpired:
+        return CompletedProcess(command, 2, "", "")
+
+
+@dataclass
+class _WaitLoop:
+    """The state of one :func:`wait_and_wake` run and its two kinds of cycle.
+
+    Each cycle returns ``None`` to keep looping, or the exit code that ends the run.
+    """
+
+    config: AgentTmuxConfig
+    pending: bool
+    runner: CommandRunner
+    sleeper: Sleeper
+    heartbeat: Callable[[], None] | None
+    max_wait_failures: int | None
+    backoff: Callable[[int], float]
+    failures: int = 0
+    wakes: int = 0
+
+    def silent_tmux(self) -> int | None:
+        """Count a cycle tmux did not answer as failed; return ``2`` once failures run out."""
+        self.failures += 1
+        if self.max_wait_failures is not None and self.failures >= self.max_wait_failures:
+            return 2
+        delay = self.backoff(self.failures)
+        print(
+            f"agent-tmux {terminal_text(self.config.identity)}: tmux did not answer within "
+            f"{TMUX_COMMAND_TIMEOUT:g} s; retrying in {delay:.1f} s",
+            file=sys.stderr,
+            flush=True,
+        )
+        self.sleeper(delay)
+        return None
+
+    def failed_wait(self, wait: CompletedProcess[str], false_wake: bool) -> int | None:
+        """Count a failed wait; return its exit code once failures run out, else back off."""
+        self.failures += 1
+        exit_code = _retry_exit(self.failures, self.max_wait_failures, false_wake, wait)
+        if exit_code is None:
+            self.sleeper(self.backoff(self.failures))
+        return exit_code
+
+    def pending_cycle(self) -> int | None:
+        """Re-prove the target, retry the pending wake, and wait while it stays pending."""
+        step = _pending_step(
+            self.config, runner=self.runner, sleeper=self.sleeper, heartbeat=self.heartbeat
+        )
+        self.config, wait, refusal = _first_registration(self.config, *step)
+        if refusal == _DELIVERED:
+            self.pending = False
+            self.wakes += 1
+            return None
+        if refusal == _TMUX_UNRESPONSIVE:
+            return self.silent_tmux()
+        if refusal:
+            return refusal
+        false_wake = wait.returncode == 0 and _is_provider_yield_stdout(wait.stdout)
+        if wait.returncode in {0, 2} and not false_wake:
+            self.failures = 0
+            return None
+        return self.failed_wait(wait, false_wake)
+
+    def bridge_cycle(self) -> int | None:
+        """Wait for a wake, re-prove the target, and inject the fixed prompt."""
+        wait, refusal = _bridge_wait(self.config, runner=self.runner, heartbeat=self.heartbeat)
+        self.config, wait, refusal = _first_registration(self.config, wait, refusal)
+        # A provider-yield exit is rc=0 with the plain-passive message. Treating
+        # that as a wake re-injects forever (false-wake loop). Count it as a
+        # failed wait so backoff applies and the pane stays quiet.
+        false_wake = wait.returncode == 0 and _is_provider_yield_stdout(wait.stdout)
+        if refusal == _TMUX_UNRESPONSIVE:
+            # A wake that arrived just before tmux went silent is kept for the retry.
+            self.pending = wait.returncode == 0 and not false_wake
+            return self.silent_tmux()
+        if refusal:
+            return refusal
+        if wait.returncode == 2 and not false_wake:
+            # A bounded wait timeout is the bridge's liveness checkpoint. The
+            # child has already disconnected, so prove the session, exact binding,
+            # and agent pane again before advertising a fresh pane receiver.
+            refusal = _probe_target(self.config, runner=self.runner)
+            if refusal == _TMUX_UNRESPONSIVE:
+                return self.silent_tmux()
+            if refusal:
+                return refusal
+            self.failures = 0
+            return None
+        if wait.returncode != 0 or false_wake:
+            return self.failed_wait(wait, false_wake)
+        self.failures = 0
+        return self.inject(wait.stdout)
+
+    def inject(self, payload: str) -> int | None:
+        """Type the wake; a wake tmux cut short stays pending, never lost or typed twice."""
+        try:
+            wake = inject_wake(
+                self.config, runner=self.runner, sleeper=self.sleeper, unsafe_payload=payload
+            )
+        except process_launch.TimeoutExpired:
+            self.pending = True
+            return self.silent_tmux()
+        if wake.returncode != 0:
+            return wake.returncode
+        if wake.injected:
+            self.wakes += 1
+        else:
+            self.pending = True
+        return None
+
+
 def wait_and_wake(
     config: AgentTmuxConfig,
     *,
-    runner: CommandRunner = subprocess.run,
+    runner: CommandRunner = run_tmux_command,
     max_wakes: int | None = None,
     sleeper: Sleeper = time.sleep,
     max_wait_failures: int | None = None,
@@ -428,7 +588,11 @@ def wait_and_wake(
     config : AgentTmuxConfig
         Wake target driving the ``synapse wait`` command and tmux injection.
     runner : CommandRunner, optional
-        Subprocess runner; injectable for testing.
+        Tmux command runner: :func:`run_tmux_command` (bounded by
+        :data:`TMUX_COMMAND_TIMEOUT`) by default; injectable for testing. A tmux that
+        does not answer in time is a failed cycle: it counts toward
+        ``max_wait_failures`` (exit ``2`` once reached) and is retried with the
+        same capped back-off. A wake caught by a silent tmux stays pending.
     max_wakes : int or None, optional
         Stop after this many successful wakes; ``None`` runs until interrupted.
     sleeper : Sleeper, optional
@@ -457,63 +621,21 @@ def wait_and_wake(
         ``max_wait_failures`` consecutive failures are reached, or the failing
         inject return code when a tmux send fails.
     """
-    wakes = 0
-    pending = _pending_wake(config)
-    consecutive_failures = 0
-    backoff = partial(_backoff_delay, base=retry_base, cap=retry_cap, jitter=retry_jitter, rng=rng)
-    while max_wakes is None or wakes < max_wakes:
+    loop = _WaitLoop(
+        config=config,
+        pending=_pending_wake(config),
+        runner=runner,
+        sleeper=sleeper,
+        heartbeat=heartbeat,
+        max_wait_failures=max_wait_failures,
+        backoff=partial(
+            _backoff_delay, base=retry_base, cap=retry_cap, jitter=retry_jitter, rng=rng
+        ),
+    )
+    while max_wakes is None or loop.wakes < max_wakes:
         if heartbeat is not None:
             heartbeat()
-        if pending:
-            config, wait_proc, refusal = _first_registration(
-                config, *_pending_step(config, runner=runner, sleeper=sleeper, heartbeat=heartbeat)
-            )
-            if refusal == _DELIVERED:
-                pending = False
-                wakes += 1
-                continue
-            if refusal:
-                return refusal
-            false_wake = wait_proc.returncode == 0 and _is_provider_yield_stdout(wait_proc.stdout)
-            if wait_proc.returncode in {0, 2} and not false_wake:
-                consecutive_failures = 0
-                continue
-            consecutive_failures += 1
-            exit_code = _retry_exit(consecutive_failures, max_wait_failures, false_wake, wait_proc)
-            if exit_code is not None:
-                return exit_code
-            sleeper(backoff(consecutive_failures))
-            continue
-        wait_proc, refusal = _bridge_wait(config, runner=runner, heartbeat=heartbeat)
-        config, wait_proc, refusal = _first_registration(config, wait_proc, refusal)
-        if refusal:
-            return refusal
-        # A provider-yield exit is rc=0 with the plain-passive message. Treating
-        # that as a wake re-injects forever (false-wake loop). Count it as a
-        # failed wait so backoff applies and the pane stays quiet.
-        false_wake = wait_proc.returncode == 0 and _is_provider_yield_stdout(wait_proc.stdout)
-        if wait_proc.returncode == 2 and not false_wake:
-            # A bounded wait timeout is the bridge's liveness checkpoint. The
-            # child has already disconnected, so prove the session, exact binding,
-            # and agent pane again before advertising a fresh pane receiver.
-            refusal = _target_refusal(status(config, runner=runner))
-            if refusal:
-                return refusal
-            consecutive_failures = 0
-            continue
-        if wait_proc.returncode != 0 or false_wake:
-            consecutive_failures += 1
-            exit_code = _retry_exit(consecutive_failures, max_wait_failures, false_wake, wait_proc)
-            if exit_code is not None:
-                return exit_code
-            sleeper(backoff(consecutive_failures))
-            continue
-        consecutive_failures = 0
-        wake = inject_wake(config, runner=runner, sleeper=sleeper, unsafe_payload=wait_proc.stdout)
-        if wake.returncode != 0:
-            return wake.returncode
-        if not wake.injected:
-            pending = True
-            continue
-        wakes += 1
+        exit_code = loop.pending_cycle() if loop.pending else loop.bridge_cycle()
+        if exit_code is not None:
+            return exit_code
     return 0

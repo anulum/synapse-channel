@@ -84,6 +84,70 @@ class CommandRunner(Protocol):
         """Run ``args`` and return the completed process."""
 
 
+TMUX_COMMAND_TIMEOUT = 10.0
+"""Seconds one tmux control command may take before it is stopped and refused.
+
+The same bound as the restore and worker-session tmux queries. A tmux server that
+does not answer by then is never read as "no session": the caller gets
+:class:`TimeoutExpired` and fails closed.
+"""
+
+
+def run_tmux_command(
+    args: Sequence[str],
+    *,
+    capture_output: bool = False,
+    text: bool = True,
+    check: bool = False,
+    env: Mapping[str, str] | None = None,
+) -> CompletedProcess[str]:
+    """Run one tmux control command through the audited launcher, within a deadline.
+
+    This is the production :class:`CommandRunner` of the tmux wake transport.
+    Standard input is closed; standard output and error are captured only when
+    ``capture_output`` is set and are otherwise shared with this process.
+
+    Parameters
+    ----------
+    args : Sequence[str]
+        The command, executable first; never a shell.
+    capture_output : bool, optional
+        Capture standard output and error.
+    text : bool, optional
+        Must stay true: every tmux control command is read as text.
+    check : bool, optional
+        Raise :class:`process_launch.CalledProcessError` on a non-zero exit.
+    env : Mapping[str, str] or None, optional
+        The child's complete environment; this process's when ``None``.
+
+    Returns
+    -------
+    CompletedProcess[str]
+        The exit status and any captured output.
+
+    Raises
+    ------
+    TimeoutExpired
+        When the command did not finish within :data:`TMUX_COMMAND_TIMEOUT`.
+    FileNotFoundError
+        When the executable does not exist.
+    ValueError
+        When ``text`` is false.
+    """
+    if not text:
+        raise ValueError("tmux control commands are read as text")
+    stream = process_launch.PIPE if capture_output else process_launch.INHERIT
+    return process_launch.run(
+        args,
+        timeout=TMUX_COMMAND_TIMEOUT,
+        text=True,
+        stdout=stream,
+        stderr=stream,
+        check=check,
+        env=env,
+    )
+
+
 @dataclass(frozen=True)
 class AgentTmuxConfig:
     """Configuration for one tmux-backed terminal-agent wake target.

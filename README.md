@@ -1985,10 +1985,10 @@ an installed protected runtime or revocation fencing.
 | Package version | 0.99.74 |
 | Public API exports | 70 |
 | Package modules | 1246 |
-| Classes | 1825 |
+| Classes | 1826 |
 | Wire message types | 139 |
 | CLI subcommands | 374 |
-| Test functions | 17259 |
+| Test functions | 17272 |
 | Benchmark harnesses | 17 |
 | Documentation pages | 107 |
 | GitHub Actions workflows | 29 |

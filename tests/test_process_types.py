@@ -31,8 +31,6 @@ from synapse_channel.terminal_label import TerminalDetails
 
 # Removing a direct import needs no change here. A new importer requires review.
 _ALLOWED_SUBPROCESS_IMPORTERS = {
-    "agent_tmux.py",
-    "agent_tmux_wait.py",
     "cli_doctor.py",
     "cli_label.py",
     # The audited launcher; tests/test_process_launch_guard.py holds the exact set.
@@ -51,7 +49,6 @@ _ALLOWED_SUBPROCESS_IMPORTERS = {
     "setup_executor.py",
     "setup_inspector.py",
     "setup_verifier.py",
-    "wake_adapters/pane_bridge.py",
 }
 
 
