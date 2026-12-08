@@ -110,6 +110,11 @@ execution evidence when carrying a release claim forward.
 
 ### Changed
 
+- Harden-Runner moves to 2.24.0 and `actions/setup-node` to 7.2.0 (Dependabot
+  #192), each pinned to the full commit of its release tag. Every workflow
+  moves, including the three added after Dependabot opened the update
+  (`clusterfuzzlite.yml`, `formal.yml` and `python-next.yml`), and so do the
+  four tests that hold the Harden-Runner pin.
 - A stock Ubuntu user's own directories and non-secret files now pass the
   write checks. Ubuntu's umask 0002 makes them 0775 and 0664, writable by the
   user's private group, so `synapse adapters install`, the OpenCode adapter,

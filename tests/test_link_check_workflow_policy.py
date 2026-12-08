@@ -17,7 +17,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / ".github" / "workflows" / "link-check.yml"
 
-_HARDEN_RUNNER_SHA = "aebdcf6156ab6691adf63218240e476564a1ed4c"
+_HARDEN_RUNNER_SHA = "a0aec960f8e7f7f2a0335a089fb53d28a4bedeab"
 _CHECKOUT_SHA = "3d3c42e5aac5ba805825da76410c181273ba90b1"
 _LYCHEE_SHA = "e7477775783ea5526144ba13e8db5eec57747ce8"
 _UPLOAD_SHA = "cf430e030ddbb5b0abf93d22962f4752f3646cd9"
