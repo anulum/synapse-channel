@@ -61,7 +61,10 @@ jobs:
             -r .github/requirements/requirements-semgrep.txt
           tools/run_semgrep.sh "$RUNNER_TEMP/semgrep/bin/semgrep"
       - name: Doctests of the documented examples
-        run: python -m pytest --doctest-modules -p no:cacheprovider -o addopts= $(grep -v '^#' tools/doctest_modules.txt)
+        run: |
+          mapfile -t modules < <(grep -v '^#' tools/doctest_modules.txt)
+          [ "${#modules[@]}" -gt 0 ] || { echo "::error::tools/doctest_modules.txt lists no module"; exit 1; }
+          python -m pytest --doctest-modules -p no:cacheprovider -o addopts= "${modules[@]}"
       - name: Public API breaks are declared in the changelog
         # griffe compares the package with the push's previous tip, or with HEAD^ (a
         # pull request's base); a break must be named under [Unreleased] Changed or Removed.

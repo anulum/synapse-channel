@@ -82,8 +82,12 @@ def test_the_ci_lint_job_runs_the_listed_doctests() -> None:
     assert job is not None
     step = (
         "      - name: Doctests of the documented examples\n"
-        "        run: python -m pytest --doctest-modules -p no:cacheprovider -o addopts= "
-        "$(grep -v '^#' tools/doctest_modules.txt)\n"
+        "        run: |\n"
+        "          mapfile -t modules < <(grep -v '^#' tools/doctest_modules.txt)\n"
+        '          [ "${#modules[@]}" -gt 0 ] || '
+        '{ echo "::error::tools/doctest_modules.txt lists no module"; exit 1; }\n'
+        "          python -m pytest --doctest-modules -p no:cacheprovider -o addopts= "
+        '"${modules[@]}"\n'
         "      - "
     )
     assert step in job.group(1)
