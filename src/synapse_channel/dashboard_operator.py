@@ -26,7 +26,6 @@ sender identity is a distinct operator name.
 from __future__ import annotations
 
 import asyncio
-import contextlib
 import threading
 import time
 from collections import deque
@@ -35,7 +34,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from synapse_channel.client.agent import SynapseAgent
-from synapse_channel.connect_failures import closed_after_ready
+from synapse_channel.client.owner_registration import close_owner, register_owner
 from synapse_channel.core.approvals import APPROVAL_NOTE_KIND, format_approval_note
 from synapse_channel.core.numeric_coercion import safe_float, safe_int
 from synapse_channel.core.operation_stops import ALREADY_STOPPED, STOP_RECORDED
@@ -567,26 +566,26 @@ class OperatorRelay:
     ) -> RelayOutcome:
         """Open the operator client, send one frame, and resolve the outcome.
 
-        The client is always torn down, even when readiness, the send, or the wait
+        Every relay connects under the operator's name, so the hub can still hold
+        the previous relay's socket when the next one arrives: an operator who
+        repeats a write at once would otherwise be refused with a name conflict.
+        Registration therefore retries that exact conflict within the readiness
+        bound, as every one-shot owner connection does, and fails on any other
+        refusal. The client is always torn down, even when the send or the wait
         raises, so a relay never leaks a socket into the roster.
         """
         agent = self.agent_factory(
             self.operator_name, collect, uri=self.uri, verbose=False, token=self.token
         )
-        conn_task = asyncio.create_task(agent.connect())
+        listener = await register_owner(agent, self.ready_timeout)
+        if listener is None:
+            reason = agent.last_close_reason or f"could not reach hub at {self.uri}"
+            return RelayOutcome(UNREACHABLE, str(reason))
         try:
-            if not await agent.wait_until_ready(timeout=self.ready_timeout):
-                return RelayOutcome(UNREACHABLE, f"could not reach hub at {self.uri}")
-            if await closed_after_ready(agent, timeout=self.ready_timeout):
-                reason = agent.last_close_reason or "connection closed after ready"
-                return RelayOutcome(UNREACHABLE, str(reason))
             await send(agent)
             return await self._await_outcome(resolve, timeout_detail)
         finally:
-            agent.running = False
-            conn_task.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await conn_task
+            await close_owner(agent, listener)
 
     async def _await_outcome(self, resolve: OutcomeResolver, timeout_detail: str) -> RelayOutcome:
         """Poll the resolver for a settled outcome within the response bound."""

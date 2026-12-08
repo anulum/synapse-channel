@@ -91,6 +91,13 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- An armed dashboard no longer answers `503` with "name conflict" when an
+  operator write follows another at once (`dashboard_operator.py`,
+  `docs/cli.md`). Every relay connects under the same relay identity, and the
+  hub could still hold the previous relay's socket; registration now retries
+  that exact conflict within the readiness bound, as other one-shot owner
+  connections do, and still fails at once on any other refusal. A repeated
+  stop with the same request key now reliably gets its replayed answer.
 - The claim guards of every supported host, the setup authorisation and
   verification readers, the dashboard access, grant, scope, setup and
   operator-write readers, the guardrail policy and regex result readers and

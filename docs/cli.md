@@ -991,7 +991,10 @@ replay, `/state-at`, and the signal stream like any other frame. The response is
 JSON — `200` when the hub delivered, dead-lettered, applied or recorded it, `403`
 when the ACL refuses it, `409` when the blackboard refuses the task on its own
 terms (unknown id, empty title, dependency cycle, unknown status) or the hub
-refuses the note, and `503` when the hub is unreachable.
+refuses the note, and `503` when the hub is unreachable. Every relay connects
+under the same relay identity, so the hub may still hold the previous relay's
+socket when a write repeats at once; the relay retries that exact name conflict
+within `--ready-timeout` instead of answering `503`.
 
 **Approval decisions.** `POST /approval/decide` records the note that
 `synapse approvals decide` records, a progress note of kind `approval` on

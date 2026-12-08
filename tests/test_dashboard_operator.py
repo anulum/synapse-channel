@@ -423,6 +423,64 @@ def test_relay_message_unreachable_when_closed_after_ready() -> None:
     assert "name conflict" in outcome.detail
 
 
+class _RetiringAgent(_FakeAgent):
+    """The hub still holds the previous relay's socket, so the first registration is refused."""
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self.connects = 0
+
+    async def connect(self) -> None:
+        # Like the real transport, every attempt re-arms the client and clears
+        # the previous close; the first one is then refused by name.
+        self.connects += 1
+        self.running = True
+        if self.connects == 1:
+            self.last_close_code, self.last_close_reason = 4009, "name conflict"
+            return
+        self.last_close_code = self.last_close_reason = None
+        await super().connect()
+
+
+def test_relay_operation_stop_retries_a_name_conflict_from_a_retiring_relay() -> None:
+    """A stop right after another relay waits out that socket instead of failing."""
+    agents: list[_RetiringAgent] = []
+
+    def factory(
+        name: str,
+        collect: Callable[[dict[str, Any]], Awaitable[None]],
+        *,
+        uri: str,
+        verbose: bool = False,
+        token: str | None = None,
+    ) -> _RetiringAgent:
+        agent = _RetiringAgent(
+            name,
+            collect,
+            uri=uri,
+            verbose=verbose,
+            token=token,
+            ready=True,
+            closed=True,
+            on_send=_record_stop,
+            on_task=None,
+        )
+        agents.append(agent)
+        return agent
+
+    outcome = asyncio.run(
+        _relay(cast(Callable[..., _FakeAgent], factory)).relay_operation_stop(
+            "installation", "hold the line", "k1"
+        )
+    )
+
+    assert outcome.status == "recorded"
+    assert outcome.confirm["answer"] == "stop_recorded"
+    (agent,) = agents
+    assert agent.connects == 2
+    assert [frame[0] for frame in agent.sent] == [MessageType.OPERATION_STOP]
+
+
 def test_relay_message_unreachable_on_no_outcome_in_time() -> None:
     # on_send=None → the hub never answers → the bounded wait expires.
     outcome = asyncio.run(_relay(_factory(on_send=None)).relay_message("x", "hi"))
