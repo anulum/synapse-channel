@@ -60,6 +60,8 @@ jobs:
           "$RUNNER_TEMP/semgrep/bin/python" -m pip install --require-hashes \
             -r .github/requirements/requirements-semgrep.txt
           tools/run_semgrep.sh "$RUNNER_TEMP/semgrep/bin/semgrep"
+      - name: Doctests of the documented examples
+        run: python -m pytest --doctest-modules -p no:cacheprovider -o addopts= $(grep -v '^#' tools/doctest_modules.txt)
       - name: OSV-Scanner over the committed lock files
         # The pinned release is checked against two SHA-256 pins before it runs.
         run: |

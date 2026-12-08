@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SYNAPSE CHANNEL — modules whose documented examples run as doctests
+# (tests/test_doctest_modules.py and the CI lint job; every src module with a ">>>" example is listed)
+src/synapse_channel/core/lifecycle.py
+src/synapse_channel/core/protocol.py
+src/synapse_channel/core/scoping.py

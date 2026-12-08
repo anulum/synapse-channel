@@ -391,6 +391,11 @@ installed authority, migration exclusion or recovery custody.
 - **Style.** Code is formatted with `ruff format` and linted with `ruff`
   (`E, F, I, B, UP, D` with the NumPy docstring convention). Public symbols carry
   NumPy-style docstrings.
+- **Doctests.** An `Examples` section with `>>>` lines states real behaviour,
+  including a refusal where the function has one. A module that gains one is
+  listed in `tools/doctest_modules.txt`; `tests/test_doctest_modules.py` runs
+  every listed example and fails when a module with an example is unlisted, and
+  the CI lint job runs the list through `pytest --doctest-modules`.
 - **Semgrep.** `tools/semgrep/synapse.yml` holds invariants the code keeps:
   no shell, no `eval`, no pickle-style loading, no switched-off TLS
   verification and the rest listed there. A new rule comes with `ruleid:` and

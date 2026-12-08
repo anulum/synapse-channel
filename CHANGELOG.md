@@ -20,6 +20,12 @@ execution evidence when carrying a release claim forward.
 
 ### Added
 
+- Documented examples that run as doctests: `core.scoping` (`normalize_path`,
+  `paths_overlap`, `scopes_conflict`, `normalize_paths`), `core.lifecycle`
+  (`is_known`, `is_terminal`, `can_transition`) and `core.protocol`
+  (`exceeds_json_depth`, `loads_bounded`, `loads_document`, including the
+  depth refusals). `tests/test_doctest_modules.py` and the CI lint job run them
+  from `tools/doctest_modules.txt`.
 - Lean 4 proofs of the claim-scope and task-status invariants
   (`formal/lean`, [formal verification](docs/formal-verification.md)): paths
   overlap exactly when their normalised scopes cover a common file, scopes in

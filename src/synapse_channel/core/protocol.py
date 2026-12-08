@@ -259,6 +259,13 @@ def exceeds_json_depth(text: str, max_depth: int) -> bool:
     -------
     bool
         ``True`` as soon as the nesting exceeds ``max_depth``.
+
+    Examples
+    --------
+    >>> exceeds_json_depth('{"a": [[1]]}', 2)
+    True
+    >>> exceeds_json_depth('{"a": "[[[["}', 1)
+    False
     """
     if text.count("[") + text.count("{") <= max_depth:
         return False
@@ -351,6 +358,15 @@ def loads_bounded(raw: str | bytes, max_depth: int = MAX_JSON_DEPTH) -> Any:
     json.JSONDecodeError
         When the frame is malformed, is not decodable text (a non-UTF-8 binary
         frame), or is nested deeper than ``max_depth``.
+
+    Examples
+    --------
+    >>> loads_bounded('{"type": "chat"}')
+    {'type': 'chat'}
+    >>> loads_bounded("[" * 65 + "]" * 65)
+    Traceback (most recent call last):
+        ...
+    json.decoder.JSONDecodeError: JSON nested deeper than 64 levels: line 1 column 1 (char 0)
     """
     text = raw if isinstance(raw, str) else raw.decode("utf-8", "replace")
     if exceeds_json_depth(text, max_depth):
@@ -447,6 +463,15 @@ def loads_document(
     TypeError
         When ``raw`` is not ``str``, ``bytes`` or ``bytearray``, as for :func:`json.loads`;
         no other value is coerced to bytes.
+
+    Examples
+    --------
+    >>> loads_document('{"a": [1, 2]}')
+    {'a': [1, 2]}
+    >>> loads_document("[" * 513 + "]" * 513)  # doctest: +ELLIPSIS
+    Traceback (most recent call last):
+        ...
+    synapse_channel.core.protocol.JSONDepthError: JSON nested deeper than 512 levels...
     """
     value: object = raw
     if isinstance(value, str):

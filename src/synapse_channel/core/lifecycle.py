@@ -57,12 +57,28 @@ _TRANSITIONS: dict[str, frozenset[str]] = {
 
 
 def is_known(status: str) -> bool:
-    """Return whether ``status`` is a recognised lifecycle value."""
+    """Return whether ``status`` is a recognised lifecycle value.
+
+    Examples
+    --------
+    >>> is_known("input_required")
+    True
+    >>> is_known("archived")
+    False
+    """
     return status in ALL_STATUSES
 
 
 def is_terminal(status: str) -> bool:
-    """Return whether ``status`` is a terminal (done/failed) state."""
+    """Return whether ``status`` is a terminal (done/failed) state.
+
+    Examples
+    --------
+    >>> is_terminal("failed")
+    True
+    >>> is_terminal("working")
+    False
+    """
     return status in TERMINAL_STATUSES
 
 
@@ -84,6 +100,17 @@ def can_transition(current: str, target: str) -> bool:
     -------
     bool
         ``True`` if the transition is legal.
+
+    Examples
+    --------
+    >>> can_transition("claimed", "working")
+    True
+    >>> can_transition("done", "working")
+    False
+    >>> can_transition("done", "done")
+    True
+    >>> can_transition("working", "archived")
+    False
     """
     if target not in ALL_STATUSES:
         return False

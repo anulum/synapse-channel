@@ -69,6 +69,15 @@ def normalize_path(path: str) -> str:
     -------
     str
         The normalised path (``""`` for a path that names the tree root).
+
+    Examples
+    --------
+    >>> normalize_path(" src//core/./scoping.py ")
+    'src/core/scoping.py'
+    >>> normalize_path("../etc/passwd")
+    ''
+    >>> normalize_path("/abs/path")
+    ''
     """
     normalised = path.strip().replace("\\", "/")
     if normalised.startswith("/"):
@@ -99,6 +108,15 @@ def paths_overlap(a: str, b: str) -> bool:
     -------
     bool
         ``True`` if the paths share at least one file.
+
+    Examples
+    --------
+    >>> paths_overlap("src", "src/core/scoping.py")
+    True
+    >>> paths_overlap("src/a", "src/ab")
+    False
+    >>> paths_overlap("", "docs")
+    True
     """
     na, nb = normalize_path(a), normalize_path(b)
     if na == nb:
@@ -132,6 +150,15 @@ def scopes_conflict(
     -------
     bool
         ``True`` if the two scopes contend for at least one file.
+
+    Examples
+    --------
+    >>> scopes_conflict("main", ["src"], "main", ["src/core"])
+    True
+    >>> scopes_conflict("main", ["src"], "feature", ["src"])
+    False
+    >>> scopes_conflict("main", [], "main", ["docs"])
+    True
     """
     if worktree_a != worktree_b:
         return False
@@ -162,6 +189,15 @@ def normalize_paths(paths: Iterable[str], max_declared_paths: int | None = None)
         names the tree root, is traversal-like, absolute, over-long
         (:data:`MAX_PATH_LENGTH`) or non-printable, or the distinct count exceeds
         the cap; ``()`` if the input is empty.
+
+    Examples
+    --------
+    >>> normalize_paths(["src/a", "./src/a", "docs"])
+    ('src/a', 'docs')
+    >>> normalize_paths(["src", "../outside"])
+    ('',)
+    >>> normalize_paths([])
+    ()
     """
     cap = MAX_DECLARED_PATHS if max_declared_paths is None else max(1, int(max_declared_paths))
     seen: set[str] = set()
