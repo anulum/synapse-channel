@@ -11,9 +11,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import yaml
+
 REPO_ROOT = Path(__file__).resolve().parents[1]
 RELEASE_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "release.yml"
 PUBLISH_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "publish.yml"
+BUILD_RELEASE_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "build-release.yml"
 MCP_REGISTRY_WORKFLOW = REPO_ROOT / ".github" / "workflows" / "mcp-registry.yml"
 SECURITY_POLICY = REPO_ROOT / "SECURITY.md"
 
@@ -21,20 +24,23 @@ SECURITY_POLICY = REPO_ROOT / "SECURITY.md"
 def test_publish_and_release_reuse_one_digest_verified_artifact() -> None:
     release = RELEASE_WORKFLOW.read_text(encoding="utf-8")
     publish = PUBLISH_WORKFLOW.read_text(encoding="utf-8")
+    build_release = BUILD_RELEASE_WORKFLOW.read_text(encoding="utf-8")
     mcp_registry = MCP_REGISTRY_WORKFLOW.read_text(encoding="utf-8")
     security = SECURITY_POLICY.read_text(encoding="utf-8")
-    build, after_build = publish.split("\n  integrity:", maxsplit=1)
-    integrity, after_integrity = after_build.split("\n  reproduce:", maxsplit=1)
-    reproduce, after_reproduce = after_integrity.split("\n  attest:", maxsplit=1)
-    attest, publish_job = after_reproduce.split("\n  publish:", maxsplit=1)
+    caller, after_caller = publish.split("\n  integrity:", maxsplit=1)
+    integrity, publish_job = after_caller.split("\n  publish:", maxsplit=1)
+    build, after_build = build_release.split("\n  reproduce:", maxsplit=1)
+    reproduce, attest = after_build.split("\n  attest:", maxsplit=1)
     recipe = "python tools/build_release_payload.py"
     pinned_tools = "pip install --require-hashes -r .github/requirements/requirements-tools.txt"
 
     # One recipe builds the payload (tools/build_release_payload.py: export under
     # umask 0022, pinned backend without isolation, commit-time SOURCE_DATE_EPOCH,
     # repacked sdist); no workflow calls the build frontend itself.
-    assert "python -m build" not in release + publish
-    assert publish.count(recipe) == 2
+    assert "python -m build" not in release + publish + build_release
+    assert recipe not in publish
+    assert build_release.count(recipe) == 2
+    assert "uses: ./.github/workflows/build-release.yml" in caller
     assert "python tools/capability_manifest.py --check" in build
     assert f"{recipe} --out release-artifact" in build
     assert build.index(pinned_tools) < build.index(recipe)
@@ -52,7 +58,7 @@ def test_publish_and_release_reuse_one_digest_verified_artifact() -> None:
     # loads every wheel console script from installed site-packages, and proves
     # wheel/sdist parity before signing or publication. It never rebuilds, so
     # the one verified build stays authoritative.
-    assert "needs: build" in integrity
+    assert "needs: build-release" in integrity
     assert "name: release-dist" in integrity
     assert "actions/download-artifact@" in integrity
     assert "import synapse_channel" in integrity
@@ -94,7 +100,7 @@ def test_publish_and_release_reuse_one_digest_verified_artifact() -> None:
     assert "name: release-provenance" in attest
     assert attest.index("sha256sum --check") < attest.index("actions/attest@")
 
-    assert "needs: [build, attest, integrity]" in publish_job
+    assert "needs: [build-release, integrity]" in publish_job
     assert "id-token: write" in publish_job
     assert "actions/download-artifact@" in publish_job
     assert "sha256sum --check --strict SHA256SUMS" in publish_job
@@ -102,7 +108,11 @@ def test_publish_and_release_reuse_one_digest_verified_artifact() -> None:
     assert "cp release-artifact/*.whl release-artifact/*.tar.gz publish-dist/" in publish_job
     assert "packages-dir: publish-dist/" in publish_job
     assert "skip-existing:" not in publish
+    # The caller grants the signing permissions to the called workflow, whose
+    # attest job alone uses them; the trusted-publish job needs its own token.
     assert publish.count("id-token: write") == 2
+    assert "id-token: write" in caller
+    assert build_release.count("id-token: write") == 1
     assert publish_job.index("actions/download-artifact@") < publish_job.index("sha256sum --check")
     assert publish_job.index("sha256sum --check") < publish_job.index("cp release-artifact/*.whl")
     assert publish_job.index("cp release-artifact/*.whl") < publish_job.index(
@@ -129,7 +139,8 @@ def test_publish_and_release_reuse_one_digest_verified_artifact() -> None:
     assert "gh attestation verify" in release
     assert '--bundle "$PROVENANCE_BUNDLE"' in release
     assert '--repo "$GITHUB_REPOSITORY"' in release
-    assert '"$GITHUB_REPOSITORY/.github/workflows/publish.yml"' in release
+    assert '"$GITHUB_REPOSITORY/.github/workflows/build-release.yml"' in release
+    assert "workflows/publish.yml" not in release
     assert '--source-ref "$SOURCE_REF"' in release
     assert '--source-digest "$SOURCE_SHA"' in release
     assert "--deny-self-hosted-runners" in release
@@ -198,9 +209,80 @@ def test_publish_and_release_reuse_one_digest_verified_artifact() -> None:
     assert 'bundle="synapse-channel-vX.Y.Z-provenance.sigstore.json"' in security
     assert 'gh attestation verify "$artifact"' in security
     assert "--repo anulum/synapse-channel" in security
+    assert (
+        "--signer-workflow anulum/synapse-channel/.github/workflows/build-release.yml" in security
+    )
     assert "--signer-workflow anulum/synapse-channel/.github/workflows/publish.yml" in security
+    assert "From the first release after\n  0.99.74" in security
     assert "--source-ref refs/tags/vX.Y.Z" in security
     assert "--deny-self-hosted-runners" in security
     assert "tools/build_release_payload.py --ref vX.Y.Z --out rebuilt" in security
     assert "--require-hashes -r release-tools.txt" in security
     assert "Not\n  claimed: the container image byte for byte" in security
+
+
+def _jobs(path: Path) -> dict[str, dict[str, object]]:
+    workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
+    jobs: dict[str, dict[str, object]] = workflow["jobs"]
+    return jobs
+
+
+def test_the_signer_boundary_takes_nothing_from_its_caller() -> None:
+    """build-release.yml has no inputs or secrets, refuses non-tag refs and checks out the tag."""
+    workflow = yaml.safe_load(BUILD_RELEASE_WORKFLOW.read_text(encoding="utf-8"))
+    # PyYAML reads the bare key ``on`` as the boolean true.
+    assert workflow[True] == {"workflow_call": None}
+    assert workflow["permissions"] == {"contents": "read"}
+    jobs = _jobs(BUILD_RELEASE_WORKFLOW)
+    assert set(jobs) == {"build", "reproduce", "attest"}
+    for name, job in jobs.items():
+        assert job["if"] == "startsWith(github.ref, 'refs/tags/v')", name
+        steps = job["steps"]
+        assert isinstance(steps, list)
+        for step in steps:
+            if str(step.get("uses", "")).startswith("actions/checkout@"):
+                assert step["with"] == {"ref": "${{ github.sha }}", "persist-credentials": False}
+    signing = {"actions", "artifact-metadata", "attestations", "id-token"}
+    for name, job in jobs.items():
+        permissions = job["permissions"]
+        assert isinstance(permissions, dict)
+        if name == "attest":
+            assert set(permissions) == signing | {"contents"}
+        else:
+            assert permissions == {"contents": "read"}, name
+
+
+def test_the_tag_workflow_calls_the_boundary_locally_with_a_superset_of_its_permissions() -> None:
+    """The call is local, passes no secrets and grants every permission a called job uses."""
+    caller = _jobs(PUBLISH_WORKFLOW)["build-release"]
+    assert caller["uses"] == "./.github/workflows/build-release.yml"
+    assert "secrets" not in caller and "with" not in caller
+    granted = caller["permissions"]
+    assert isinstance(granted, dict)
+    order = {"none": 0, "read": 1, "write": 2}
+    for name, job in _jobs(BUILD_RELEASE_WORKFLOW).items():
+        used = job["permissions"]
+        assert isinstance(used, dict)
+        for scope, level in used.items():
+            assert order[granted.get(scope, "none")] >= order[level], (name, scope)
+    assert set(_jobs(PUBLISH_WORKFLOW)) == {"build-release", "integrity", "publish"}
+
+
+def test_every_install_in_the_release_workflows_checks_hashes() -> None:
+    """Each pip install in publish.yml and build-release.yml runs with --require-hashes.
+
+    A new unhashed install in the signer boundary or the tag workflow would let
+    the index choose code that runs before signing or publication.
+    """
+    installs = 0
+    for path in (PUBLISH_WORKFLOW, BUILD_RELEASE_WORKFLOW):
+        for name, job in _jobs(path).items():
+            steps = job.get("steps", [])
+            assert isinstance(steps, list)
+            for step in steps:
+                command = str(step.get("run", "")).replace("\\\n", " ")
+                for line in command.splitlines():
+                    if "pip install" in line:
+                        installs += 1
+                        assert "--require-hashes" in line, (path.name, name, line)
+    assert installs == 9

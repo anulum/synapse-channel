@@ -20,6 +20,18 @@ execution evidence when carrying a release claim forward.
 
 ### Added
 
+- Release provenance is signed inside a reusable workflow,
+  `.github/workflows/build-release.yml`. The tag workflow calls it. It builds
+  the payload, rebuilds it independently on another Python, requires both
+  builds to match, and signs `SHA256SUMS` there (SLSA Build L3). It takes no
+  inputs or secrets, runs only for version tags, and checks out the tag's
+  commit. `release.yml` accepts only that signer. `SECURITY.md` gives the
+  `build-release.yml` command for releases after 0.99.74 and the
+  `publish.yml` command for earlier ones. The SBOM environment now installs
+  the wheel by its digest beside the hash-locked runtime dependencies
+  (`requirements-base-runtime.txt`), so nothing in the signed SBOM is resolved
+  from the index at release time. A test holds every `pip install` in both
+  release workflows to `--require-hashes`.
 - Commit subjects are Conventional Commits headers,
   `<type>[(<scope>)][!]: <description>`, with a type from a fixed set, a
   lower-case scope and no closing full stop. The `commit-msg` hook checks

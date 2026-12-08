@@ -81,6 +81,11 @@ jobs:
           diff -u \
             <(sed -E 's/^[0-9a-f]{64}  //' SHA256SUMS | sort) \
             <(find . -maxdepth 1 -type f ! -name SHA256SUMS -printf '%f\n' | sort)
+      # Provenance is signed by the reusable build-release.yml, the SLSA Build L3
+      # signer boundary, and only that signer is accepted. workflow_run always runs
+      # this file from the default branch, so re-running the publish workflow of a
+      # release signed by publish.yml (0.99.74 and earlier) fails here by design;
+      # SECURITY.md keeps the verification command for those releases.
       - name: Verify portable SLSA provenance before attaching assets
         env:
           PROVENANCE_BUNDLE: release-provenance/synapse-channel-${{ steps.tag.outputs.tag }}-provenance.sigstore.json
@@ -91,7 +96,7 @@ jobs:
             gh attestation verify "release-artifact/$artifact" \
               --repo "$GITHUB_REPOSITORY" \
               --bundle "$PROVENANCE_BUNDLE" \
-              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/publish.yml" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/build-release.yml" \
               --source-ref "$SOURCE_REF" \
               --source-digest "$SOURCE_SHA" \
               --deny-self-hosted-runners

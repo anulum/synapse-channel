@@ -855,11 +855,23 @@ worth stating plainly:
     gh attestation verify "$artifact" \
       --repo anulum/synapse-channel \
       --bundle "$bundle" \
-      --signer-workflow anulum/synapse-channel/.github/workflows/publish.yml \
+      --signer-workflow anulum/synapse-channel/.github/workflows/build-release.yml \
       --source-ref refs/tags/vX.Y.Z \
       --deny-self-hosted-runners
   done < SHA256SUMS
   ```
+
+  The signer workflow depends on the release. From the first release after
+  0.99.74, the provenance is signed by the reusable
+  `.github/workflows/build-release.yml`. The tag workflow calls it, and the
+  build, the independent rebuild, the digest comparison and the signature all
+  run inside it, so the signer is separate from the workflow that the tag
+  starts (SLSA Build L3). Releases up to and including 0.99.74 were signed by
+  the tag workflow itself; verify those with
+  `--signer-workflow anulum/synapse-channel/.github/workflows/publish.yml`
+  in the command above. The release workflow accepts only the new signer, so a
+  re-run of an older release's publication is refused rather than verified
+  against the old one.
 
   Release 0.99.3 predates this signing workflow and has checksums but no
   provenance bundle. A valid attestation binds bytes to the named repository,
