@@ -1,0 +1,59 @@
+{
+  "schema": 1,
+  "exceptions": [
+    {
+      "advisory": "GHSA-qx49-fqc8-xw99",
+      "lock": ".github/requirements/requirements-semgrep.txt",
+      "package": "mcp",
+      "version": "1.29.0",
+      "granted": "2026-12-08",
+      "expires": "2027-01-07",
+      "reason": "Semgrep 1.188.0, the newest release, pins mcp==1.29.0. The advisory is in mcp's client or server transports, which only Semgrep's MCP server uses; CI never starts it. Semgrep runs in its own environment over this repository's code. Owner decision 2026-12-08."
+    },
+    {
+      "advisory": "GHSA-5h93-6whr-6q8j",
+      "lock": ".github/requirements/requirements-semgrep.txt",
+      "package": "mcp",
+      "version": "1.29.0",
+      "granted": "2026-12-08",
+      "expires": "2027-01-07",
+      "reason": "Semgrep 1.188.0, the newest release, pins mcp==1.29.0. The advisory is in mcp's client or server transports, which only Semgrep's MCP server uses; CI never starts it. Semgrep runs in its own environment over this repository's code. Owner decision 2026-12-08."
+    },
+    {
+      "advisory": "GHSA-84m7-p3x7-pcfv",
+      "lock": ".github/requirements/requirements-semgrep.txt",
+      "package": "mcp",
+      "version": "1.29.0",
+      "granted": "2026-12-08",
+      "expires": "2027-01-07",
+      "reason": "Semgrep 1.188.0, the newest release, pins mcp==1.29.0. The advisory is in mcp's client or server transports, which only Semgrep's MCP server uses; CI never starts it. Semgrep runs in its own environment over this repository's code. Owner decision 2026-12-08."
+    },
+    {
+      "advisory": "GHSA-rwrf-2pqf-9j8j",
+      "lock": ".github/requirements/requirements-semgrep.txt",
+      "package": "mcp",
+      "version": "1.29.0",
+      "granted": "2026-12-08",
+      "expires": "2027-01-07",
+      "reason": "Semgrep 1.188.0, the newest release, pins mcp==1.29.0. The advisory is in mcp's client or server transports, which only Semgrep's MCP server uses; CI never starts it. Semgrep runs in its own environment over this repository's code. Owner decision 2026-12-08."
+    },
+    {
+      "advisory": "GHSA-w4fh-qvv9-3v23",
+      "lock": ".github/requirements/requirements-semgrep.txt",
+      "package": "mcp",
+      "version": "1.29.0",
+      "granted": "2026-12-08",
+      "expires": "2027-01-07",
+      "reason": "Semgrep 1.188.0, the newest release, pins mcp==1.29.0. The advisory is in mcp's client or server transports, which only Semgrep's MCP server uses; CI never starts it. Semgrep runs in its own environment over this repository's code. Owner decision 2026-12-08."
+    },
+    {
+      "advisory": "GHSA-53pm-wgxf-c6qf",
+      "lock": ".github/requirements/requirements-semgrep.txt",
+      "package": "wcmatch",
+      "version": "8.5.2",
+      "granted": "2026-12-08",
+      "expires": "2027-01-07",
+      "reason": "Semgrep 1.188.0, the newest release, requires wcmatch~=8.3. The ReDoS needs untrusted names matched against multi-star patterns; CI matches only this repository's own paths against Semgrep's rules. Owner decision 2026-12-08."
+    }
+  ]
+}

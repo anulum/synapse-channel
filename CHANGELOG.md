@@ -121,6 +121,14 @@ execution evidence when carrying a release claim forward.
   scan. Semgrep 1.188.0 is hash-locked in its own environment
   (`.github/requirements/requirements-semgrep.txt`), and
   `tools/run_semgrep.sh` runs both steps.
+- Python lock audits pass through `tools/pip_audit_gate.py`, which accepts an
+  advisory only under an entry in `.github/pip-audit-exceptions.json`. An entry
+  covers one advisory of one pinned package in one lock, for at most thirty
+  days, and its expiry fails the audit again. Six entries, granted on
+  2026-12-08 until 2027-01-07, cover Semgrep's own lock: Semgrep 1.188.0 pins
+  mcp 1.29.0 and wcmatch 8.5.2, whose advisories need Semgrep's MCP server or
+  untrusted glob input, and CI uses neither. OSV-Scanner leaves that lock to
+  the gate, which audits it against OSV.
 - A weekly `python-next` workflow runs the whole suite on the next CPython
   prerelease (now 3.16) and compares each test with the 3.15 shards of the
   newest main commit that has a green `ci` run. It fails only when a test that

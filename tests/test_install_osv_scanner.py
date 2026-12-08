@@ -260,7 +260,7 @@ def test_a_redirect_hop_to_a_release_host_is_followed() -> None:
     assert followed.full_url == hop
 
 
-def test_the_scan_script_passes_every_committed_lock_file(tmp_path: Path) -> None:
+def test_the_scan_script_passes_every_committed_lock_file_but_semgrep_s(tmp_path: Path) -> None:
     record = tmp_path / "arguments"
     stub = tmp_path / "osv-scanner"
     stub.write_text(f'#!/bin/sh\nprintf "%s\\n" "$@" > "{record}"\nexit 3\n', encoding="utf-8")
@@ -277,10 +277,14 @@ def test_the_scan_script_passes_every_committed_lock_file(tmp_path: Path) -> Non
         text=True,
         timeout=30,
     ).stdout.split()
+    semgrep = ".github/requirements/requirements-semgrep.txt"
+    assert semgrep in tracked
     expected = ["scan", "source"] + [
         f"--lockfile=requirements.txt:{path}" if path.endswith(".txt") else f"--lockfile={path}"
         for path in tracked
+        if path != semgrep
     ]
+    # tools/pip_audit_gate.py audits Semgrep's own lock against OSV in the same step.
     assert record.read_text(encoding="utf-8").split() == expected
     assert any(path.endswith("requirements-dev.txt") for path in tracked)
     assert any(path.endswith("package-lock.json") for path in tracked)
@@ -292,4 +296,8 @@ def test_the_ci_lint_job_installs_the_pinned_release_and_scans() -> None:
     assert job is not None
     install = 'python tools/install_osv_scanner.py --destination "$RUNNER_TEMP/osv/osv-scanner"'
     scan = 'tools/run_osv_scanner.sh "$RUNNER_TEMP/osv/osv-scanner"'
-    assert job.group(1).index(install) < job.group(1).index(scan)
+    semgrep_lock = (
+        "python tools/pip_audit_gate.py --exceptions .github/pip-audit-exceptions.json \\\n"
+        "            --vulnerability-service osv .github/requirements/requirements-semgrep.txt\n"
+    )
+    assert job.group(1).index(install) < job.group(1).index(scan) < job.group(1).index(semgrep_lock)

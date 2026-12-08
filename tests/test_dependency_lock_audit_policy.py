@@ -13,12 +13,16 @@ import subprocess
 from pathlib import Path
 
 from tools.npm_audit_gate import AUDIT_COMMAND
+from tools.pip_audit_gate import HASHED_FLAGS, audit_command
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW = ROOT / ".github/workflows/ci.yml"
 NODE_GATE = (
     "python3 {prefix}tools/npm_audit_gate.py"
     " --exceptions {prefix}.github/npm-audit-exceptions.json {lock}"
+)
+PYTHON_GATE = (
+    'python tools/pip_audit_gate.py --exceptions .github/pip-audit-exceptions.json "$lock"'
 )
 
 
@@ -61,14 +65,29 @@ def test_lock_audits_are_required_and_cannot_hide_failed_checks() -> None:
 def test_lock_audit_commands_inspect_pins_without_package_installation() -> None:
     """Pin advisory scans to the committed complete locks and every dependency scope."""
     text = WORKFLOW.read_text(encoding="utf-8")
-    assert "audit_flags=(--disable-pip --require-hashes)" in text
-    assert "audit_flags=()" in text
-    assert "if grep -q -- '--hash=' \"$lock\"; then" in text
-    assert 'python -m pip_audit "${audit_flags[@]}"' in text
-    assert '-r "$lock" --desc --progress-spinner=off' in text
+    assert PYTHON_GATE in text
+    hashed = audit_command(Path("requirements.txt"), hashed=True, service="pypi")
+    assert hashed[3:7] == [*HASHED_FLAGS, "-r", "requirements.txt"]
+    assert HASHED_FLAGS == ("--disable-pip", "--require-hashes")
+    plain = audit_command(Path("requirements.txt"), hashed=False, service="pypi")
+    assert plain[3:5] == ["-r", "requirements.txt"]
     assert NODE_GATE.format(prefix="", lock='"$lock"') in text
     assert 'done < "$RUNNER_TEMP/python-locks.list"' in text
     assert 'done < "$RUNNER_TEMP/node-locks.list"' in text
+
+
+def test_every_python_lock_audit_in_ci_goes_through_the_expiring_exception_gate() -> None:
+    """ci.yml reads Python locks only through the gate, so no audit bypasses its exceptions."""
+    text = WORKFLOW.read_text(encoding="utf-8")
+    assert "pip_audit -r" not in text and "pip-audit -r" not in text
+    assert "--ignore-vuln" not in text
+    calls = [
+        line
+        for line in text.splitlines()
+        if "tools/pip_audit_gate.py" in line and not line.lstrip().startswith(("- ", "#"))
+    ]
+    assert len(calls) == 2
+    assert all("--exceptions .github/pip-audit-exceptions.json" in line for line in calls)
 
 
 def test_every_npm_audit_goes_through_the_expiring_exception_gate() -> None:

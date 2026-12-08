@@ -1266,6 +1266,27 @@ warning. GitHub withdrew GHSA-fc5q-39xc-vjpf on 2026-11-18. npm audit no
 longer reports it for the cockpit, JavaScript client, or VS Code extension
 locks, and the picomatch exception has been removed.
 
+Every committed Python lock and requirement input is audited the same way.
+CI reads each one through `tools/pip_audit_gate.py`, which runs pip-audit over
+the lock's pins (without pip when the lock pins hashes) and fails on every
+advisory except one named in
+[`.github/pip-audit-exceptions.json`](.github/pip-audit-exceptions.json). An
+entry names one advisory, the one lock, package and pinned version it covers,
+and its reason, and lasts at most thirty days from its grant; it matches the
+advisory by its id or any alias. On its expiry date every Python lock audit
+fails until the entry is removed or granted anew, and a test of the committed
+entries fails with it. OSV-Scanner leaves a lock with such entries to the gate,
+which audits it against OSV in the same CI step.
+
+The current entries cover Semgrep's own lock, which only the CI Semgrep step
+installs. Semgrep 1.188.0, the newest release, pins `mcp==1.29.0` and requires
+`wcmatch~=8.3`. Five advisories affect mcp's client and server transports,
+which only Semgrep's MCP server uses, and CI never starts it. One is a wcmatch
+ReDoS that needs untrusted names; CI matches only this repository's paths. The
+owner granted these six on 2026-12-08, to expire on 2027-01-07. No other
+lock carries them: the package's `mcp` extra and the development lock pin
+mcp 2.3.0, and no other lock pins wcmatch.
+
 ## Licensing
 
 SYNAPSE CHANNEL is AGPL-3.0-or-later with a commercial licence available; see

@@ -437,9 +437,11 @@ installed authority, migration exclusion or recovery custody.
 - **OSV-Scanner.** The CI lint job installs one pinned OSV-Scanner release
   (`tools/install_osv_scanner.py` checks the checksum document and the binary
   against two SHA-256 pins) and scans every committed requirement profile and
-  npm lock file (`tools/run_osv_scanner.sh`). A known vulnerability fails the
-  job; the fix is a dependency update, never an ignore entry. It runs in CI
-  only.
+  npm lock file but Semgrep's own (`tools/run_osv_scanner.sh`), which
+  `tools/pip_audit_gate.py` audits against OSV in the same step. A known
+  vulnerability fails the job; the fix is a dependency update, never an ignore
+  entry. The one exception is an owner-granted entry of at most thirty days in
+  `.github/pip-audit-exceptions.json` (see SECURITY.md). It runs in CI only.
 - **Dependency review.** Every pull request to `main` runs
   `actions/dependency-review-action`, pinned by commit, with
   `fail-on-severity: moderate`: a pull request that adds or upgrades a
