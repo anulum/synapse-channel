@@ -61,6 +61,7 @@ from pathlib import Path
 
 from synapse_channel.advisory_lock import locked
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.durable_dir import private_dir, sync_directory
 from synapse_channel.wake_adapters import KIND_PATTERN, STATES, UNCERTAIN, WakeOutcome
 
@@ -200,7 +201,7 @@ def finish(
 def _outcome(path: Path) -> dict[str, object]:
     """Return an outcome mark's content; one that cannot be read says uncertain."""
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = loads_document(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {"state": UNCERTAIN, "detail": "the outcome mark cannot be read"}
     if not isinstance(data, dict) or data.get("state") not in STATES:
@@ -263,7 +264,7 @@ def resolution(directory: Path, seat: str, wake_id: int) -> dict[str, str] | Non
     if not path.is_file():
         return None
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = loads_document(path.read_text(encoding="utf-8"))
     except ValueError as exc:
         raise WakeMarkError("the resolution mark cannot be read") from exc
     keys = {"schema", "seat", "wake_id", "decision", "operator", "at"}
@@ -335,7 +336,7 @@ def attempt_time(directory: Path, seat: str, wake_id: int, mark: Mark) -> str:
     """Return when an attempt began, from its attempt mark; empty when it cannot be read."""
     path = _wake_dir(directory, seat, wake_id) / f"{mark.order:02d}-{mark.adapter}.attempt.json"
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = loads_document(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return ""
     return str(data.get("at") or "") if isinstance(data, dict) else ""
@@ -348,7 +349,7 @@ def seats(directory: Path) -> tuple[str, ...]:
         return ()
     for attempt in sorted(directory.glob("*/*/*.attempt.json")):
         try:
-            data = json.loads(attempt.read_text(encoding="utf-8"))
+            data = loads_document(attempt.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
         seat = data.get("seat") if isinstance(data, dict) else None

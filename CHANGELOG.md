@@ -133,6 +133,14 @@ execution evidence when carrying a release claim forward.
   the MCP registry stores (24 modules) refuse a JSON document nested deeper
   than 512 levels before decoding, with their usual error: a claim guard
   denies such a hook payload as invalid JSON before it queries the hub.
+- The tmux seat registry, the wake marks and ranking, the waker configuration
+  and transition records, the native message spool, the hub inbox cursor, the
+  session ledger and its collector, the work-state packet and worker-outcome
+  readers, and the dashboard's feed scope and live stream (13 modules) refuse
+  a JSON document nested deeper than 512 levels before decoding, with their
+  usual error: the session ledger skips such a line, the live stream reports
+  such a feed as invalid JSON, and a waker transition record reads as
+  uncertain.
 - The weekly vendor discovery check no longer refuses whenever a large
   repository is among the 40 host trees it inspects (`tools/vendor_discovery.py`,
   `tools/vendor_host_inspection.py`, `docs/vendor-discovery.md`). A tree too

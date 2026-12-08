@@ -16,6 +16,7 @@ from http import HTTPStatus
 from typing import Any, Final
 from urllib.parse import parse_qs
 
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.dashboard_feed_serving import FeedResponse
 
 LIVE_TRANSPORT_PATH: Final = "/live.ndjson"
@@ -114,7 +115,7 @@ def decode_feed_response(response: FeedResponse) -> tuple[str, object | None, st
     if response.status is not HTTPStatus.OK:
         return "error", None, response.body.decode("utf-8", errors="replace").strip()
     try:
-        document = json.loads(response.body)
+        document = loads_document(response.body)
     except (UnicodeDecodeError, json.JSONDecodeError):
         return "error", None, "feed returned invalid JSON"
     if not isinstance(document, dict):

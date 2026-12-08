@@ -109,6 +109,11 @@ def test_feed_response_preserves_live_absent_and_error_states() -> None:
         assert decode_feed_response(broken) == ("error", None, "feed returned invalid JSON")
 
 
+def test_a_feed_body_nested_past_the_document_bound_is_invalid_json() -> None:
+    deep = FeedResponse(HTTPStatus.OK, b"[" * 100_000 + b"]" * 100_000, "application/json")
+    assert decode_feed_response(deep) == ("error", None, "feed returned invalid JSON")
+
+
 def test_the_live_query_carries_an_optional_cycles_bound_and_scope_values() -> None:
     """The scope values are passed on unparsed; anything else is refused."""
     assert parse_live_query("") == (None, [])

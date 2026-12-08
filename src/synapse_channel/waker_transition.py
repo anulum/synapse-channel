@@ -20,6 +20,7 @@ from typing import Literal
 
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.private_dir import ensure_private_dir
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.secret_files import read_secret_file
 from synapse_channel.waker_config import clean_waker_text, waker_config_dir, waker_config_path
 
@@ -64,7 +65,7 @@ def _read(identity: str, home: Path | None) -> _Record | None:
         path.lstat()
     except FileNotFoundError:
         return None
-    document = json.loads(
+    document = loads_document(
         read_secret_file(path, flag="waker transition", require_single_link=True, limit=8192)
     )
     if not isinstance(document, dict) or set(document) != set(_Record.__dataclass_fields__):

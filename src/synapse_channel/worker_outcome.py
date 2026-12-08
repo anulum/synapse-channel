@@ -18,6 +18,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.secure_path import (
     assert_owner_only_file_path,
     read_owner_only_file_bytes,
@@ -395,7 +396,7 @@ def read_worker_outcome(path: Path) -> dict[str, object]:
     """
     raw = read_owner_only_file_bytes(path, purpose="worker outcome", max_bytes=MAX_REPORT_BYTES)
     try:
-        document: Any = json.loads(raw)
+        document: Any = loads_document(raw)
     except ValueError:
         raise ValueError("invalid worker outcome document") from None
     if not isinstance(document, dict) or document.get("evidence_class") != EVIDENCE_CLASS:

@@ -117,7 +117,6 @@ def _observed() -> dict[str, int]:
 #: A batch that moves a module's decodes lowers or removes its entry (C159).
 MIGRATING = {
     "src/synapse_channel/a2a_store.py": 1,
-    "src/synapse_channel/agent_tmux_registry.py": 6,
     "src/synapse_channel/build_identity.py": 2,
     "src/synapse_channel/claude_plugin_install.py": 1,
     "src/synapse_channel/claude_plugin_recipe.py": 2,
@@ -210,9 +209,6 @@ MIGRATING = {
     "src/synapse_channel/core/startup_witness.py": 1,
     "src/synapse_channel/core/token_set.py": 1,
     "src/synapse_channel/core/verdict_records.py": 1,
-    "src/synapse_channel/dashboard_feed_scope.py": 1,
-    "src/synapse_channel/dashboard_live_transport.py": 1,
-    "src/synapse_channel/hub_inbox_cursor.py": 1,
     "src/synapse_channel/mcp/gate_config.py": 2,
     "src/synapse_channel/mcp/http_config.py": 1,
     "src/synapse_channel/mcp/http_inbox_bound.py": 1,
@@ -223,25 +219,16 @@ MIGRATING = {
     "src/synapse_channel/mutation_governance.py": 1,
     "src/synapse_channel/native_record_hook.py": 1,
     "src/synapse_channel/native_seat_register.py": 1,
-    "src/synapse_channel/native_spool.py": 1,
     "src/synapse_channel/opencode_adapter.py": 1,
     "src/synapse_channel/opencode_composer_files.py": 1,
     "src/synapse_channel/restore_grace.py": 1,
     "src/synapse_channel/restore_pacing.py": 1,
     "src/synapse_channel/result_verification.py": 1,
     "src/synapse_channel/result_verification_effects.py": 2,
-    "src/synapse_channel/session_ledger.py": 3,
-    "src/synapse_channel/session_ledger_collect.py": 3,
     "src/synapse_channel/terminal_label.py": 2,
     "src/synapse_channel/terminal_label_tmux.py": 1,
     "src/synapse_channel/token_set_hub_status.py": 1,
     "src/synapse_channel/update_check.py": 2,
-    "src/synapse_channel/wake_marks.py": 4,
-    "src/synapse_channel/wake_ranking.py": 1,
-    "src/synapse_channel/waker_config.py": 1,
-    "src/synapse_channel/waker_transition.py": 1,
-    "src/synapse_channel/work_state.py": 1,
-    "src/synapse_channel/worker_outcome.py": 1,
 }
 
 

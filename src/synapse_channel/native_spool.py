@@ -82,6 +82,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.durable_dir import private_dir, sync_directory
 
 SCHEMA = "native-spool-entry-v1"
@@ -373,7 +374,7 @@ def pending_entries(directory: Path) -> list[Path]:
 
 def _load(path: Path) -> dict[str, Any] | None:
     try:
-        data = json.loads(path.read_text(encoding="utf-8", errors="surrogatepass"))
+        data = loads_document(path.read_text(encoding="utf-8", errors="surrogatepass"))
     except (OSError, ValueError):
         return None
     if not isinstance(data, dict) or data.get("schema") != SCHEMA:

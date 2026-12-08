@@ -75,6 +75,19 @@ def test_exception_retains_uncertainty_even_after_completion_request(
     assert transition_state(IDENTITY, home=tmp_path) == "idle"
 
 
+def test_a_record_nested_past_the_document_bound_reads_as_uncertain(tmp_path: Path) -> None:
+    """A record nested past 512 levels is refused before decoding and reads as uncertain.
+
+    The 8 KiB record limit still admits 4,000 levels, which some interpreters
+    decode and others refuse with a RecursionError; the bound decides first.
+    """
+    with waker_transition(IDENTITY, 1, "install", home=tmp_path) as operation:
+        operation.complete()
+    path = waker_config_path(IDENTITY, home=tmp_path).with_suffix(".transition.json")
+    path.write_text("[" * 4000 + "]" * 4000, encoding="utf-8")
+    assert transition_state(IDENTITY, home=tmp_path) == "uncertain"
+
+
 def test_controller_exit_leaves_orphaned_intent_not_readiness(tmp_path: Path) -> None:
     result = subprocess.run(
         [

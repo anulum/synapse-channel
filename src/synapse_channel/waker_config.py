@@ -22,6 +22,7 @@ from synapse_channel.agent_tmux_types import AgentTmuxConfig
 from synapse_channel.client.agent import DEFAULT_HUB_URI
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.private_dir import ensure_private_dir
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.secret_files import SecretFileError, read_secret_file
 from synapse_channel.durable_dir import sync_directory
 from synapse_channel.terminal_text import terminal_text
@@ -312,7 +313,7 @@ def load_waker_config(identity: str, *, home: Path | None = None) -> WakerConfig
     """Load and validate one same-owner, single-link configuration file."""
     path = waker_config_path(identity, home=home)
     try:
-        document = json.loads(
+        document = loads_document(
             read_secret_file(
                 path,
                 flag="waker configuration",

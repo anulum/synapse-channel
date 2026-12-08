@@ -219,6 +219,18 @@ def test_other_lines_are_not_read_as_v1(tmp_path: Path) -> None:
     assert _lines(tmp_path) == []
 
 
+def test_a_line_nested_past_the_document_bound_is_skipped_like_any_unreadable_line(
+    tmp_path: Path,
+) -> None:
+    """A line too deep for the decoder is refused before decoding, not raised mid-read."""
+    append_event({"event": "start", "row_id": "r"}, directory=tmp_path, boot=BOOT)
+    events = next(tmp_path.glob("events-*.jsonl"))
+    with events.open("ab") as stream:
+        stream.write(b"[" * 100_000 + b"]" * 100_000 + b"\n")
+    append_event({"event": "end", "row_id": "r"}, directory=tmp_path, boot=BOOT)
+    assert [line["event"] for line in _lines(tmp_path)] == ["start", "end"]
+
+
 def test_a_held_lock_costs_a_launcher_its_line_not_its_time(tmp_path: Path) -> None:
     """The wait is bounded; the line is given up and reported."""
     append_event({"event": "start", "row_id": "r"}, directory=tmp_path, boot=BOOT)

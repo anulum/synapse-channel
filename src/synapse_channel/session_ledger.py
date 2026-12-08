@@ -55,6 +55,7 @@ from typing import Any
 from synapse_channel.advisory_lock import locked
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.private_dir import ensure_private_dir
+from synapse_channel.core.protocol import loads_document
 
 SCHEMA = "synapse.session-ledger.v1"
 """The schema name on every v1 line and file."""
@@ -182,7 +183,7 @@ def _next_seq(directory: Path, boot: str) -> int:
     """Take the next per-boot number and store it before the line is written."""
     path = directory / "seq.json"
     try:
-        stored = json.loads(path.read_text(encoding="utf-8"))
+        stored = loads_document(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         stored = {}
     current = (
@@ -288,7 +289,7 @@ def read_file(path: Path) -> Iterator[dict[str, Any]]:
     data = path.read_bytes()
     for raw in data[: data.rfind(b"\n") + 1].splitlines():
         try:
-            event = json.loads(raw)
+            event = loads_document(raw)
         except ValueError:
             continue
         if isinstance(event, dict) and event.get("schema") == SCHEMA:
@@ -526,7 +527,7 @@ def read_v0(path: Path) -> Iterator[dict[str, Any]]:
     last_row: dict[str, str] = {}
     for raw in path.read_text(encoding="utf-8").splitlines():
         try:
-            event = json.loads(raw)
+            event = loads_document(raw)
         except ValueError:
             continue
         if not isinstance(event, dict) or event.get("schema") != V0_SCHEMA:

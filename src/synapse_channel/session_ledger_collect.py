@@ -45,6 +45,7 @@ from typing import Any, Protocol
 from synapse_channel.agent_tmux_provider import provider_family_of
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.private_dir import ensure_private_dir
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.session_ledger import (
     COLLECTOR_LOCK_WAIT_SECONDS,
     SCHEMA,
@@ -226,7 +227,7 @@ def _claude_session(tree: Iterable[int], home: Path | None) -> str | None:
     for member in tree:
         with contextlib.suppress(OSError, ValueError, KeyError, TypeError):
             text = (home / ".claude" / "sessions" / f"{member}.json").read_text(encoding="utf-8")
-            return str(json.loads(text)["sessionId"])
+            return str(loads_document(text)["sessionId"])
     return None
 
 
@@ -306,7 +307,7 @@ def _session_facts(tmux_bin: str, runner: Runner, session: str) -> dict[str, Any
         _tmux(tmux_bin, runner, "show", "-t", target, "-v", "-q", "@synapse_label_details") or []
     )
     try:
-        focus = json.loads("\t".join(details[0])).get("focus") if details else None
+        focus = loads_document("\t".join(details[0])).get("focus") if details else None
     except (ValueError, AttributeError):
         focus = None
     return {**env, "label": {"focus": focus, "now": None, "state": None}}
@@ -451,7 +452,7 @@ def _now() -> str:
 
 def _load(path: Path) -> dict[str, Any]:
     try:
-        loaded = json.loads(path.read_text(encoding="utf-8"))
+        loaded = loads_document(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
     return loaded if isinstance(loaded, dict) and loaded.get("schema") == SCHEMA else {}

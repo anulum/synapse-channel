@@ -42,6 +42,7 @@ from typing import Any
 
 from synapse_channel.core import process_launch
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.protocol import loads_document
 
 SCHEMA = "synapse.work-state.v1"
 """Version of the hand-off packet."""
@@ -327,7 +328,7 @@ def verify_packet(packet: Mapping[str, Any]) -> dict[str, Any]:
 def load_packet(path: Path) -> dict[str, Any]:
     """Read a packet file as UTF-8 JSON without validating it."""
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = loads_document(path.read_text(encoding="utf-8"))
     except UnicodeDecodeError as exc:
         raise WorkStateError(f"{path.name} is not UTF-8 text") from exc
     except json.JSONDecodeError as exc:

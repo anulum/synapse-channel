@@ -17,6 +17,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from synapse_channel.core.protocol import loads_document
+
 
 @dataclass(frozen=True)
 class HubInboxCursor:
@@ -84,7 +86,7 @@ def load_hub_inbox_cursor(path: Path) -> HubInboxCursor:
         When existing cursor state cannot be read.
     """
     try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
+        raw = loads_document(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
         return HubInboxCursor()
     if not isinstance(raw, dict) or type(raw.get("version")) is not int or raw["version"] != 1:

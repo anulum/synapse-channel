@@ -35,6 +35,7 @@ import statistics
 from collections.abc import Sequence
 from pathlib import Path
 
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.wake_adapters import KIND_PATTERN
 from synapse_channel.wake_marks import WakeMarkError, seat_key, seat_lock
 
@@ -54,7 +55,7 @@ def _path(directory: Path, seat: str) -> Path:
 def samples(directory: Path, seat: str) -> dict[str, tuple[float, ...]]:
     """Return the recorded seconds per adapter; nothing readable gives nothing."""
     try:
-        data = json.loads(_path(directory, seat).read_text(encoding="utf-8"))
+        data = loads_document(_path(directory, seat).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
     if not isinstance(data, dict):

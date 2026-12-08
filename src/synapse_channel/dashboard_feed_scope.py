@@ -26,7 +26,6 @@ the scope was not applied, so no local row is ever shown as the peer's.
 
 from __future__ import annotations
 
-import json
 import logging
 from collections.abc import Callable, Mapping
 from http import HTTPStatus
@@ -35,6 +34,7 @@ from typing import Any
 from urllib.parse import parse_qs
 
 from synapse_channel.core.identity_namespace import project_of
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.dashboard_feed_serving import FeedResponse, json_response, plain_response
 from synapse_channel.dashboard_scope import WHOLE_HUB, DashboardScope, parse_scope
 from synapse_channel.dashboard_scope_groups import ScopeGroups
@@ -168,7 +168,7 @@ def scoped_feed(
         or not response.content_type.startswith("application/json")
     ):
         return response
-    document = json.loads(response.body)
+    document = loads_document(response.body)
     if not isinstance(document, dict):
         return response
     if scope.kind == "peer":

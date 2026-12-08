@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from synapse_channel.agent_tmux_types import AgentTmuxConfig
+from synapse_channel.core.protocol import loads_document
 
 VALID_PANE_STATES = frozenset(
     {
@@ -200,7 +201,7 @@ def _resolve_classification_fields(
 def _load_existing_registry(path: Path) -> dict[str, object]:
     """Return the existing registry mapping on disk, or an empty mapping."""
     try:
-        loaded = json.loads(path.read_text(encoding="utf-8"))
+        loaded = loads_document(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return {}
     return loaded if isinstance(loaded, dict) else {}
@@ -293,7 +294,7 @@ def record_waiter_stop(config: AgentTmuxConfig, reason: str) -> None:
     """
     path = registry_path(config)
     try:
-        loaded = json.loads(path.read_text(encoding="utf-8"))
+        loaded = loads_document(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         loaded = {}
     entry = loaded if isinstance(loaded, dict) else {}
@@ -314,7 +315,7 @@ def _optional_int(value: object) -> int | None:
 def _pending_wake(config: AgentTmuxConfig) -> bool:
     """Return whether a consumed wake remains queued for safe pane delivery."""
     try:
-        payload = json.loads(registry_path(config).read_text(encoding="utf-8"))
+        payload = loads_document(registry_path(config).read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return False
     return isinstance(payload, dict) and payload.get("pending_wake") is True
@@ -323,7 +324,7 @@ def _pending_wake(config: AgentTmuxConfig) -> bool:
 def _pending_since(config: AgentTmuxConfig) -> float | None:
     """Return when the current queued wake first became pending."""
     try:
-        payload = json.loads(registry_path(config).read_text(encoding="utf-8"))
+        payload = loads_document(registry_path(config).read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return None
     value = payload.get("pending_since") if isinstance(payload, dict) else None
@@ -335,7 +336,7 @@ def _pending_since(config: AgentTmuxConfig) -> float | None:
 def _wake_prompt_staged(config: AgentTmuxConfig) -> bool:
     """Return whether the queued wake prompt is already present in the pane."""
     try:
-        payload = json.loads(registry_path(config).read_text(encoding="utf-8"))
+        payload = loads_document(registry_path(config).read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return False
     staged = (
@@ -353,7 +354,7 @@ def _wake_prompt_staged(config: AgentTmuxConfig) -> bool:
 def _submit_retried(config: AgentTmuxConfig) -> bool:
     """Return whether the currently staged wake has already used its one submit retry."""
     try:
-        payload = json.loads(registry_path(config).read_text(encoding="utf-8"))
+        payload = loads_document(registry_path(config).read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return False
     return (
