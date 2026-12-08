@@ -99,8 +99,12 @@ def test_seed_workspace_is_a_clean_main_branch_repository(tmp_path: Path) -> Non
     assert (tmp_path / "tests/test_shared.py").is_file()
 
 
-def test_git_failure_and_hub_receipt_validation_fail_closed(tmp_path: Path) -> None:
+def test_git_failure_and_hub_receipt_validation_fail_closed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Runtime boundary failures remain explicit rather than becoming success."""
+    # Git prints its errors in the user's language; the C locale keeps this one English.
+    monkeypatch.setenv("LC_ALL", "C")
     with pytest.raises(RuntimeError, match="not a git repository"):
         _run_git(tmp_path, "status", "--short")
     with pytest.raises(RuntimeError, match="did not return a release receipt"):

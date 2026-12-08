@@ -65,7 +65,11 @@ raise SystemExit(3)
     assert result.returncode == 0, result.stderr
 
 
-def test_default_git_runner_nonzero_uses_stderr(tmp_path: Path) -> None:
+def test_default_git_runner_nonzero_uses_stderr(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Git prints its errors in the user's language; the C locale keeps this one English.
+    monkeypatch.setenv("LC_ALL", "C")
     with _inside(tmp_path), pytest.raises(GitError, match="not a git repository"):
         _default_git_runner(["status"])
 
