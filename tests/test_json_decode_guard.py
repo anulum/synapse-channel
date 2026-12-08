@@ -27,6 +27,7 @@ from pathlib import Path
 
 import pytest
 
+from synapse_channel import guardrail_regex
 from synapse_channel.core.protocol import exceeds_json_depth
 from synapse_channel.guardrail_regex import MAX_PATTERN, worker_request
 
@@ -261,6 +262,23 @@ def test_the_regex_worker_request_nests_three_levels_whatever_it_carries() -> No
     decoded = json.loads(request)
     assert decoded[:2] == [hostile[:MAX_PATTERN], hostile]
     assert decoded[2][0] == [0, 1]
+
+
+def test_the_regex_worker_receives_exactly_the_pinned_request(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """``regex_spans`` sends the worker what ``worker_request`` builds, never its own request."""
+    sent: list[bytes] = []
+
+    def record(request: bytes) -> bytes:
+        sent.append(request)
+        return b"[[0, 1]]"
+
+    monkeypatch.setattr(guardrail_regex, "_worker_output", record)
+    markers = ((0, 1), (2, 3))
+    spans = list(guardrail_regex.regex_spans("a", "abc", markers, preserve_markers=True))
+    assert spans == [(0, 1)]
+    assert sent == [worker_request("a", "abc", markers, preserve_markers=True)]
 
 
 @pytest.mark.parametrize(
