@@ -25,7 +25,9 @@ import subprocess
 import sys
 import urllib.error
 import urllib.request
+from collections.abc import Callable
 from email.message import Message
+from http.client import HTTPMessage
 from pathlib import Path
 from typing import Any
 
@@ -158,6 +160,30 @@ class _Response(io.BytesIO):
         return self._url
 
 
+class _Opener:
+    """An opener stand-in that answers ``open`` with ``respond``."""
+
+    def __init__(self, respond: Callable[[Any, float], _Response]) -> None:
+        self._respond = respond
+
+    def open(self, request: Any, timeout: float) -> _Response:
+        return self._respond(request, timeout)
+
+
+def _serve(
+    monkeypatch: pytest.MonkeyPatch, respond: Callable[[Any, float], _Response]
+) -> list[object]:
+    """Make ``build_opener`` return a stand-in; return the handlers it was given."""
+    handlers: list[object] = []
+
+    def build(*given: object) -> _Opener:
+        handlers.extend(given)
+        return _Opener(respond)
+
+    monkeypatch.setattr(urllib.request, "build_opener", build)
+    return handlers
+
+
 @pytest.mark.parametrize(
     ("final_url", "length", "body", "message"),
     [
@@ -175,26 +201,63 @@ def test_a_download_off_github_or_over_its_bound_is_refused(
         assert timeout == 30
         return _Response(body, final_url, length)
 
-    monkeypatch.setattr(urllib.request, "urlopen", opened)
+    _serve(monkeypatch, opened)
     with pytest.raises(RuntimeError, match=message):
         installer.download("https://github.com/asset", 10)
 
 
 def test_a_download_within_bounds_returns_its_bytes(monkeypatch: pytest.MonkeyPatch) -> None:
     final = "https://release-assets.githubusercontent.com/asset"
-    monkeypatch.setattr(
-        urllib.request, "urlopen", lambda request, timeout: _Response(b"ok", final, "2")
-    )
+    handlers = _serve(monkeypatch, lambda request, timeout: _Response(b"ok", final, "2"))
     assert installer.download("https://github.com/asset", 10) == b"ok"
+    assert [type(handler) for handler in handlers] == [installer.ReleaseHostRedirects]
 
 
 def test_a_failed_request_is_a_runtime_error(monkeypatch: pytest.MonkeyPatch) -> None:
     def refused(request: Any, timeout: float) -> _Response:
         raise urllib.error.URLError("offline")
 
-    monkeypatch.setattr(urllib.request, "urlopen", refused)
+    _serve(monkeypatch, refused)
     with pytest.raises(RuntimeError, match="cannot retrieve"):
         installer.download("https://github.com/asset", 10)
+
+
+@pytest.mark.parametrize("url", ["http://github.com/asset", "https://example.test/asset"])
+def test_a_url_off_the_release_hosts_is_refused_before_any_connection(
+    monkeypatch: pytest.MonkeyPatch, url: str
+) -> None:
+    handlers = _serve(monkeypatch, lambda request, timeout: pytest.fail("connected"))
+    with pytest.raises(RuntimeError, match="URL is outside GitHub's release hosts"):
+        installer.download(url, 10)
+    assert handlers == []
+
+
+@pytest.mark.parametrize(
+    "hop",
+    ["https://example.test/asset", "http://release-assets.githubusercontent.com/asset"],
+    ids=["foreign-host", "plain-http"],
+)
+def test_a_redirect_hop_off_the_release_hosts_is_refused_before_it_is_followed(hop: str) -> None:
+    request = urllib.request.Request("https://github.com/asset")
+    with pytest.raises(urllib.error.HTTPError, match="outside GitHub's release hosts") as refused:
+        installer.ReleaseHostRedirects().redirect_request(
+            request, io.BytesIO(), 302, "Found", HTTPMessage(), hop
+        )
+    assert refused.value.url == hop
+
+
+def test_a_redirect_hop_to_a_release_host_is_followed() -> None:
+    hop = "https://release-assets.githubusercontent.com/asset"
+    followed = installer.ReleaseHostRedirects().redirect_request(
+        urllib.request.Request("https://github.com/asset"),
+        io.BytesIO(),
+        302,
+        "Found",
+        HTTPMessage(),
+        hop,
+    )
+    assert followed is not None
+    assert followed.full_url == hop
 
 
 def test_the_scan_script_passes_every_committed_lock_file(tmp_path: Path) -> None:

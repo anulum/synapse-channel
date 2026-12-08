@@ -55,7 +55,8 @@ execution evidence when carrying a release claim forward.
 - The CI lint job scans every committed requirement profile and npm lock file
   with OSV-Scanner 2.7.1. `tools/install_osv_scanner.py` installs that one
   release only after its checksum document and its binary match two SHA-256
-  pins, from GitHub's release hosts, bounded in size and atomically;
+  pins, from GitHub's release hosts only (every redirect hop is checked
+  before it is followed), bounded in size and atomically;
   `tools/run_osv_scanner.sh` passes each lock file to the scanner, whose exit
   status is the result.
 - A CodeMeta 2.0 record (`codemeta.json`) states the name, version,

@@ -9,9 +9,10 @@
 
 The release's checksum document and its binary are each pinned by SHA-256; the
 document must also name the binary with that same digest. Downloads come only
-from GitHub's release hosts, are bounded in size, and the executable is written
-to a new temporary file, synced, made owner-only and moved into place, so a
-failed or tampered download never leaves a runnable file behind.
+from GitHub's release hosts, each redirect hop checked before it is followed,
+and are bounded in size. The executable is written to a new temporary file,
+synced, made owner-only and moved into place, so a failed or tampered download
+never leaves a runnable file behind.
 """
 
 from __future__ import annotations
@@ -23,8 +24,9 @@ import stat
 import sys
 import urllib.error
 import urllib.request
+from http.client import HTTPMessage
 from pathlib import Path
-from typing import cast
+from typing import IO, cast
 from urllib.parse import urlparse
 
 OSV_SCANNER_VERSION = "2.7.1"
@@ -36,6 +38,32 @@ RELEASE_URL = f"https://github.com/google/osv-scanner/releases/download/v{OSV_SC
 MAX_CHECKSUM_BYTES = 16 * 1024
 MAX_BINARY_BYTES = 96 * 1024 * 1024
 ALLOWED_DOWNLOAD_HOSTS = frozenset({"github.com", "release-assets.githubusercontent.com"})
+
+
+def _on_release_host(url: str) -> bool:
+    """Return whether ``url`` is HTTPS on one of GitHub's release hosts."""
+    parsed = urlparse(url)
+    return parsed.scheme == "https" and parsed.hostname in ALLOWED_DOWNLOAD_HOSTS
+
+
+class ReleaseHostRedirects(urllib.request.HTTPRedirectHandler):
+    """Follow a redirect only to GitHub's release hosts, checked before connecting."""
+
+    def redirect_request(
+        self,
+        req: urllib.request.Request,
+        fp: IO[bytes],
+        code: int,
+        msg: str,
+        headers: HTTPMessage,
+        newurl: str,
+    ) -> urllib.request.Request | None:
+        """Refuse a hop off GitHub's release hosts before any connection is made to it."""
+        if not _on_release_host(newurl):
+            raise urllib.error.HTTPError(
+                newurl, code, "redirect outside GitHub's release hosts", headers, fp
+            )
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
 def sha256_hex(payload: bytes) -> str:
@@ -61,16 +89,20 @@ def download(url: str, maximum_bytes: int) -> bytes:
     Raises
     ------
     RuntimeError
-        When the request fails, redirects off GitHub's release hosts, or the body
-        is larger than ``maximum_bytes``.
+        When the URL or any redirect hop is off GitHub's release hosts (a hop is
+        refused before it is connected to), the request fails, or the body is
+        larger than ``maximum_bytes``.
     """
+    if not _on_release_host(url):
+        raise RuntimeError("OSV-Scanner download URL is outside GitHub's release hosts")
     request = urllib.request.Request(
         url, headers={"User-Agent": "synapse-channel-osv-scanner-installer/1"}
     )
+    opener = urllib.request.build_opener(ReleaseHostRedirects())
     try:
-        with urllib.request.urlopen(request, timeout=30) as response:
-            final = urlparse(response.geturl())
-            if final.scheme != "https" or final.hostname not in ALLOWED_DOWNLOAD_HOSTS:
+        with opener.open(request, timeout=30) as response:
+            # Each redirect hop was checked before it was followed; the final URL is checked again.
+            if not _on_release_host(response.geturl()):
                 raise RuntimeError("OSV-Scanner download redirected outside GitHub's release hosts")
             declared = response.headers.get("Content-Length")
             if declared is not None and int(declared) > maximum_bytes:
