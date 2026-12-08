@@ -14,15 +14,21 @@ decoder runs. The scan below counts every other way to decode: ``json.loads`` an
 ``json.JSONDecoder`` (and so its ``decode`` and ``raw_decode``), and an import of a
 third-party decoder. Modules still migrating are pinned with their exact count of
 such sites, so a batch that moves decodes must lower its counts in the same commit,
-and no new unbounded decode can appear meanwhile.
+and no new unbounded decode can appear meanwhile. A module that cannot import the
+bounded readers by design is exempt by name, with its reason and a test that pins why
+its input cannot be deep.
 """
 
 from __future__ import annotations
 
 import ast
+import json
 from pathlib import Path
 
 import pytest
+
+from synapse_channel.core.protocol import exceeds_json_depth
+from synapse_channel.guardrail_regex import MAX_PATTERN, worker_request
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = ROOT / "src" / "synapse_channel"
@@ -206,7 +212,6 @@ MIGRATING = {
     "src/synapse_channel/core/verdict_records.py": 1,
     "src/synapse_channel/dashboard_feed_scope.py": 1,
     "src/synapse_channel/dashboard_live_transport.py": 1,
-    "src/synapse_channel/guardrail_scan.py": 1,
     "src/synapse_channel/hub_inbox_cursor.py": 1,
     "src/synapse_channel/mcp/gate_config.py": 2,
     "src/synapse_channel/mcp/http_config.py": 1,
@@ -240,9 +245,35 @@ MIGRATING = {
 }
 
 
+#: Modules that decode without the bounded readers by design, each with why it is safe.
+EXEMPT = {
+    # The isolated regex worker runs as ``python -I`` and imports only the standard
+    # library, so it cannot reach ``loads_document``. It reads only the request its parent
+    # serialises (``guardrail_regex.worker_request``), which nests three levels by
+    # construction; the test below pins that.
+    "src/synapse_channel/guardrail_scan.py": 1,
+}
+
+
 def test_core_decodes_json_only_through_the_bounded_readers() -> None:
     """Every unbounded decode outside the protocol module is a listed, counted one."""
-    assert _observed() == MIGRATING
+    assert not MIGRATING.keys() & EXEMPT.keys()
+    assert _observed() == MIGRATING | EXEMPT
+
+
+def test_the_regex_worker_request_nests_three_levels_whatever_it_carries() -> None:
+    """The exempt worker's only input stays three levels deep for hostile text and patterns."""
+    hostile = '[{"\\' * 4096
+    markers = tuple((index, index + 1) for index in range(10_000))
+    request = worker_request(hostile[:MAX_PATTERN], hostile, markers, preserve_markers=True).decode(
+        "utf-8"
+    )
+    assert request.count("[") + request.count("{") > 3
+    assert exceeds_json_depth(request, 3) is False
+    assert exceeds_json_depth(request, 2) is True
+    decoded = json.loads(request)
+    assert decoded[:2] == [hostile[:MAX_PATTERN], hostile]
+    assert decoded[2][0] == [0, 1]
 
 
 @pytest.mark.parametrize(

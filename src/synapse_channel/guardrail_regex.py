@@ -104,11 +104,23 @@ def _worker_output(request: bytes) -> bytes:
         return executor.submit(lambda: asyncio.run(_run_worker(request))).result()
 
 
+def worker_request(
+    pattern: str, text: str, markers: tuple[Span, ...], *, preserve_markers: bool
+) -> bytes:
+    """Serialise the isolated worker's request: two strings, integer pairs, a flag and a limit.
+
+    The worker runs as ``python -I`` and decodes this with the standard library alone, so
+    the request's shape is its depth bound: whatever the pattern and the text hold, they
+    are JSON strings, and the request nests at most three levels.
+    """
+    return json.dumps((pattern, text, markers, preserve_markers, MAX_FINDINGS)).encode()
+
+
 def regex_spans(
     pattern: str, text: str, markers: tuple[Span, ...], *, preserve_markers: bool
 ) -> Iterator[Span]:
     """Evaluate a pattern over the input views without invoking the caller's main module."""
-    request = json.dumps((pattern, text, markers, preserve_markers, MAX_FINDINGS)).encode()
+    request = worker_request(pattern, text, markers, preserve_markers=preserve_markers)
     output = _worker_output(request)
     try:
         spans = loads_document(output)
