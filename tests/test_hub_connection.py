@@ -556,6 +556,27 @@ async def test_handler_open_hub_pumps_frames_then_unregisters() -> None:
     assert socket not in clients.connected_clients  # unregistered in the finally
 
 
+async def test_handler_cleans_up_when_welcome_transport_closes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    clients = _registry()
+    recorder = _Recorder()
+
+    async def disconnect_on_send(websocket: object, data: dict[str, Any]) -> None:
+        raise ConnectionClosed(None, None)
+
+    monkeypatch.setattr(recorder, "send_json", disconnect_on_send)
+    connection = _connection(clients, recorder=recorder)
+    closed: list[object] = []
+    connection.add_close_listener(closed.append)
+    socket = _Socket()
+
+    await connection.handler(socket)
+
+    assert socket not in clients.connected_clients
+    assert closed == [socket]
+
+
 async def test_handler_open_hub_times_out_without_registration() -> None:
     clients = _registry()
     conn = _connection(clients, authenticator=None, auth_timeout=0.05)

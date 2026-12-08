@@ -233,27 +233,40 @@ async def test_listen_max_reached_with_no_open_connection(
     assert "A: hi" in capsys.readouterr().out
 
 
-async def test_listen_exits_nonzero_on_post_welcome_name_conflict(
+@pytest.mark.parametrize(
+    ("name", "diagnostic"),
+    [("DUP", "name already online"), ("TEAM/SUB/EXTRA", "not a valid agent identifier")],
+)
+async def test_listen_exits_with_configuration_refusal(
+    name: str,
+    diagnostic: str,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """Close 4009 after welcome must not leave a silent exit-0 dead listener."""
     async with running_hub(SynapseHub()) as (_hub, uri):
         holder = await connect_agent("DUP", uri)
         try:
-            code = await cli_messaging._listen(uri=uri, name="DUP", ready_timeout=3.0)
+            code = await cli_messaging._listen(uri=uri, name=name, ready_timeout=3.0)
         finally:
             await close_agents(holder)
 
-    assert code == 1
-    out = capsys.readouterr().out
-    assert "code 4009" in out or "name conflict" in out
-    assert "name already online" in out
+    assert code == 78
+    assert diagnostic in capsys.readouterr().out
 
 
+@pytest.mark.parametrize(
+    ("close_reason", "expected"),
+    [("name switch", 1), ("name conflict", 78)],
+)
 async def test_listen_exits_nonzero_when_hub_closes_mid_stream(
+    close_reason: str,
+    expected: int,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """A hub-initiated death after a healthy listen session is terminal (nonzero)."""
+    """A hub-initiated death after a healthy session is terminal: 1, or 78 for a refusal.
+
+    A takeover by another session (``name switch``) is an ordinary loss; a name
+    conflict needs a changed configuration, so a supervisor must not restart it.
+    """
 
     class _DiesAfterReady:
         def __init__(self, name: str, callback: Any, **_kwargs: Any) -> None:
@@ -271,7 +284,7 @@ async def test_listen_exits_nonzero_when_hub_closes_mid_stream(
             # (not only closed_after_ready).
             await asyncio.sleep(0.4)
             self.last_close_code = 4009
-            self.last_close_reason = "name conflict"
+            self.last_close_reason = close_reason
             self.running = False
 
         async def wait_until_ready(self, timeout: float) -> bool:
@@ -285,6 +298,6 @@ async def test_listen_exits_nonzero_when_hub_closes_mid_stream(
         ready_timeout=1.0,
         agent_factory=cast("AgentFactory", _DiesAfterReady),
     )
-    assert code == 1
+    assert code == expected
     out = capsys.readouterr().out
-    assert "code 4009" in out or "name conflict" in out
+    assert "code 4009" in out or close_reason in out

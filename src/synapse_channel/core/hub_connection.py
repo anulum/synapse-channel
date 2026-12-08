@@ -273,8 +273,8 @@ class HubConnection:
         if self._authenticator is not None and self._clients.unauthenticated_at_capacity():
             await websocket.close(code=4014, reason="too many unauthenticated connections")
             return
-        await self.register(websocket)
         try:
+            await self.register(websocket)
             if self._authenticator is not None:
                 self._clients.add_unauthenticated(websocket)
                 try:

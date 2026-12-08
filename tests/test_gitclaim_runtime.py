@@ -11,6 +11,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from websockets.asyncio.server import ServerConnection, serve
 
 from cli_e2e_helpers import git_repo, git_run
 from hub_e2e_helpers import close_agents, connect_agent, free_port, running_hub
@@ -83,6 +84,30 @@ async def test_run_git_claim_surfaces_name_conflict_close(
     assert "already online" in out
     assert "code 4009" in out
     assert "no response from hub" not in out
+
+
+async def test_run_git_claim_reports_connected_hub_without_welcome(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _claim_repo(tmp_path, monkeypatch)
+
+    async def wait_for_client(websocket: ServerConnection) -> None:
+        await websocket.wait_closed()
+
+    async with serve(wait_for_client, "127.0.0.1", 0) as server:
+        uri = f"ws://127.0.0.1:{server.sockets[0].getsockname()[1]}"
+        code = await run_git_claim(
+            uri=uri,
+            name="me",
+            task_id="T1",
+            paths=["src/a.py"],
+            ready_timeout=0.5,
+        )
+
+    assert code == 1
+    assert f"Connected to hub at {uri}. No welcome arrived within 0.5s." in capsys.readouterr().out
 
 
 async def test_run_git_claim_surfaces_hub_at_capacity_close(

@@ -246,6 +246,27 @@ async def test_send_reports_unreachable_hub(capsys: pytest.CaptureFixture[str]) 
     assert "Could not reach hub" in capsys.readouterr().out
 
 
+async def test_send_reports_connected_hub_without_welcome(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    async def wait_for_client(websocket: ServerConnection) -> None:
+        await websocket.wait_closed()
+
+    async with serve(wait_for_client, "127.0.0.1", 0) as server:
+        uri = f"ws://127.0.0.1:{server.sockets[0].getsockname()[1]}"
+        code = await cli_messaging._send(
+            uri=uri,
+            name="USER",
+            target="all",
+            message="ping",
+            wait_seconds=0.0,
+            ready_timeout=0.5,
+        )
+
+    assert code == 1
+    assert f"Connected to hub at {uri}. No welcome arrived within 0.5s." in capsys.readouterr().out
+
+
 async def test_send_reports_hub_at_capacity_distinctly(
     capsys: pytest.CaptureFixture[str],
 ) -> None:

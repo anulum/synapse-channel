@@ -353,6 +353,39 @@ def test_child_exit_releases_native_identity(native_home: Path) -> None:
         assert name == f"PROJ/grok-{SESSION}"
 
 
+def test_a_refused_bridges_hard_exit_leaves_a_lock_the_same_session_retakes(
+    native_home: Path,
+) -> None:
+    """``exit_now`` skips the clean-exit unlink, yet the same UUID reacquires at once.
+
+    A stdio bridge refused for good ends with ``os._exit`` while its MCP client
+    keeps stdin open, so no ``finally`` runs and the lock file stays, as after a
+    crash. The OS has already released the advisory lock, so resuming the same
+    native session is not refused, and its clean exit then removes the file.
+    """
+    code = (
+        "from synapse_channel.mcp.native_session import native_stdio_session\n"
+        "from synapse_channel.mcp.stdio import exit_now\n"
+        "with native_stdio_session('PROJ/grok', (), 'grok'):\n"
+        "    exit_now(78)\n"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        env=_child_environment(),
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    assert result.returncode == 78, result.stderr
+    lock_name = hashlib.sha256(f"PROJ/grok-{SESSION}".encode()).hexdigest() + ".lock"
+    lock = native_home / "mcp-native-sessions" / lock_name
+    assert lock.is_file()
+    with native_stdio_session("PROJ/grok", (), "grok") as (name, _):
+        assert name == f"PROJ/grok-{SESSION}"
+    assert not lock.exists()
+
+
 @pytest.mark.parametrize(
     ("arguments", "fragment"),
     [

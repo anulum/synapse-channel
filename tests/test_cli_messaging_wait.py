@@ -1174,6 +1174,7 @@ class _ClosedAgentProbe:
         self.running = True
         self.last_close_code: int | None = code
         self.last_close_reason = reason
+        self.welcome_pending = False
         self._ready = ready
         _ClosedAgentProbe.built.append(kwargs)
 
@@ -1232,7 +1233,12 @@ async def test_wait_without_takeover_never_displaces_a_live_holder(
 
 
 async def test_wait_without_takeover_reports_a_conflict_before_readiness_as_live() -> None:
-    """A conflict refused at the handshake is "live" (6) without takeover, "unreachable" with it."""
+    """A conflict refused at the handshake is "live" (6) without takeover, "stop" (5) with it.
+
+    The hub answers a takeover by superseding the holder or with close 4014, so a
+    name conflict despite takeover means this hub will not hand the name over: the
+    waiter stops instead of re-arming into the same refusal, as after the welcome.
+    """
     _ClosedAgentProbe.built.clear()
     without = await cli_messaging._wait(
         uri="ws://unused",
@@ -1250,7 +1256,7 @@ async def test_wait_without_takeover_reports_a_conflict_before_readiness_as_live
         agent_factory=_closed_factory(4009, "name conflict", ready=False),
     )
     assert without == 6
-    assert with_takeover == 1
+    assert with_takeover == 5
     assert [built["takeover"] for built in _ClosedAgentProbe.built] == [False, True]
 
 
@@ -1264,7 +1270,7 @@ async def test_wait_without_takeover_never_reads_a_reserved_name_as_live() -> No
         takeover=False,
         agent_factory=_closed_factory(4009, "reserved identity", ready=False),
     )
-    assert code == 1
+    assert code == 5
 
 
 def test_a_conflict_after_the_welcome_is_live_only_without_takeover(
@@ -1276,7 +1282,7 @@ def test_a_conflict_after_the_welcome_is_live_only_without_takeover(
         cli_messaging_wait._closed_connection_code(agent, name="X-rx", uri="ws://h", takeover=False)
         == cli_messaging_wait.WAIT_NAME_LIVE_EXIT_CODE
     )
-    assert cli_messaging_wait._closed_connection_code(agent, name="X-rx", uri="ws://h") == 3
+    assert cli_messaging_wait._closed_connection_code(agent, name="X-rx", uri="ws://h") == 5
     assert "X-rx" in capsys.readouterr().out
 
 
@@ -1379,7 +1385,8 @@ async def test_a_name_refused_after_the_welcome_is_never_reported_held(
         (4013, "identity proof refused", True, 5),  # the key is refused: stop
         (4009, "name in use", False, 6),  # without takeover, a live holder: the name is live
         (4009, "name in use", True, 1),  # with takeover a conflict is no verdict on liveness
-        (4009, "reserved identity", False, 1),
+        (4009, "reserved identity", False, 5),
+        (4009, "invalid identity", True, 5),
         (None, "", False, 1),  # no close at all: the hub cannot be reached
     ],
 )

@@ -21,7 +21,11 @@ from websockets.exceptions import ConnectionClosed
 
 from synapse_channel.cli_messaging_types import AgentFactory
 from synapse_channel.client.agent import SynapseAgent
-from synapse_channel.connect_failures import closed_after_ready, describe_connect_failure
+from synapse_channel.connect_failures import (
+    closed_after_ready,
+    describe_attempt_failure,
+    describe_connect_failure,
+)
 from synapse_channel.core.dead_letters import is_directed_target
 from synapse_channel.core.payload_crypto import (
     PAYLOAD_PLACEHOLDER,
@@ -166,14 +170,7 @@ async def _send(
     conn_task = asyncio.create_task(agent.connect())
     try:
         if not await agent.wait_until_ready(timeout=ready_timeout):
-            print(
-                describe_connect_failure(
-                    sender_name,
-                    uri,
-                    close_code=agent.last_close_code,
-                    close_reason=agent.last_close_reason,
-                )
-            )
+            print(describe_attempt_failure(sender_name, uri, agent, ready_timeout=ready_timeout))
             return 1
         # The hub judges the sender only after the welcome: a name that conflicts
         # with a live identity (4009) or an identity proof it refuses (4013)

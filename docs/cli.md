@@ -2,6 +2,14 @@
 
 The `synapse` command exposes the following subcommands.
 
+`send`, `listen`, `wait`, `git-claim` and the stdio MCP bridge identify an
+open connection that reached its deadline without a welcome. `listen` and the
+stdio MCP bridge exit with status 78 when registration needs a configuration
+change. `wait` exits with its existing status 5 when the name cannot register as
+asked: a refused identity proof, an invalid or reserved name, or a live holder
+the hub will not let it take over. It exits with status 6 for a live holder when
+takeover was disabled.
+
 Captured console outputs below are historical examples, not a current-head
 benchmark, production qualification or proof of interoperability with every
 vendor. Reproduce the relevant command on your selected runtime and configuration.

@@ -74,6 +74,15 @@ def _section(unit_text: str, name: str) -> list[str]:
 # ---------------------------------------------------------------------------
 
 
+def test_presence_unit_never_restarts_after_a_registration_refusal() -> None:
+    fixed = (_DEPLOY / "synapse-presence@.service").read_text()
+    generated = render_presence_unit(synapse_bin=_SYN_BIN)
+    for unit in (fixed, generated):
+        directives = _section(unit, "Service")
+        assert "Restart=always" in directives
+        assert "RestartPreventExitStatus=78" in directives
+
+
 def test_delays_grow_by_the_systemd_rule_and_stop_at_the_maximum() -> None:
     budget = StartBudget(restart_sec=1, max_delay_sec=8, steps=3, burst=6, interval_sec=60)
 

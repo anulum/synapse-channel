@@ -251,6 +251,11 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- Clients identify a connected hub that did not send its welcome. A client
+  disconnect during the welcome is cleaned up normally. Presence listeners
+  and stdio MCP bridges exit with status 78 when their registration needs a
+  configuration change, and the presence unit does not restart on that status.
+
 - An adapter install of an existing 0664 file of the user's private group
   that is interrupted between the replacement taking the file's mode and its
   rename can be recovered again. `synapse adapters recover` refused the 0664

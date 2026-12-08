@@ -277,6 +277,11 @@ class SynapseAgent(AgentLifecycleMixin, AgentDispatchMixin, AgentOutboundMixin, 
         return self.transport.connection
 
     @property
+    def welcome_pending(self) -> bool:
+        """Whether the last attempt opened a socket without receiving a welcome."""
+        return self.transport.welcome_pending
+
+    @property
     def heartbeat_interval(self) -> float:
         """Seconds between keepalive heartbeats, floored at the minimum."""
         return self.transport.heartbeat_interval

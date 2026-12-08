@@ -18,7 +18,11 @@ from typing import Any, Final
 
 from synapse_channel.cli_messaging_types import AgentFactory, AsyncRunner, ListenRunner
 from synapse_channel.client.agent import SynapseAgent
-from synapse_channel.connect_failures import describe_connect_failure
+from synapse_channel.connect_failures import (
+    describe_attempt_failure,
+    describe_connect_failure,
+    registration_failure_exit_code,
+)
 from synapse_channel.core.payload_crypto import (
     PayloadContext,
     PayloadCryptoError,
@@ -83,11 +87,13 @@ async def _listen(
     int
         ``0`` when the listener stops intentionally (message cap or a clean
         client-side close after a successful session start with
-        ``max_messages=0``). ``1`` when the hub was unreachable, refused the
-        name (including post-welcome close ``4009`` name conflict), or the
-        connection died while listening for any other hub-initiated reason.
-        There is no silent dead listener: a lost socket always exits nonzero
-        with the close code and reason when the hub supplied them.
+        ``max_messages=0``). ``78`` when the hub refused the registration in a
+        way that needs a changed configuration (a name held by a live socket,
+        an invalid or reserved name, a refused identity proof), including a
+        post-welcome close ``4009`` name conflict. ``1`` when the hub was
+        unreachable or the connection died for any other hub-initiated reason,
+        such as another session taking the name over. A lost socket always
+        exits nonzero, with the close code and reason when the hub supplied them.
     """
     try:
         decrypt_key = load_payload_key(decrypt_key_file) if decrypt_key_file else None
@@ -138,15 +144,8 @@ async def _listen(
     conn_task = asyncio.create_task(agent.connect())
     try:
         if not await agent.wait_until_ready(timeout=ready_timeout):
-            print(
-                describe_connect_failure(
-                    name,
-                    uri,
-                    close_code=agent.last_close_code,
-                    close_reason=agent.last_close_reason,
-                )
-            )
-            return 1
+            print(describe_attempt_failure(name, uri, agent, ready_timeout=ready_timeout))
+            return registration_failure_exit_code(agent.last_close_code, agent.last_close_reason)
         # Finite zero-cap probe: connected successfully, then stop without listening.
         if max_messages == 0:
             intentional_stop = True
@@ -165,7 +164,7 @@ async def _listen(
                     close_reason=agent.last_close_reason,
                 )
             )
-            return 1
+            return registration_failure_exit_code(agent.last_close_code, agent.last_close_reason)
         await conn_task
         if intentional_stop:
             return 0
@@ -178,7 +177,7 @@ async def _listen(
                 close_reason=agent.last_close_reason,
             )
         )
-        return 1
+        return registration_failure_exit_code(agent.last_close_code, agent.last_close_reason)
     finally:
         if replay_guard is not None:
             replay_guard.close()

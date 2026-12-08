@@ -313,6 +313,7 @@ def render_presence_unit(*, synapse_bin: str) -> str:
         f"ExecStart={executable} listen --name=%I-presence --for=%I "
         "--uri=ws://localhost:8876\n"
         + LISTENER_START_BUDGET.service_directives()
+        + "RestartPreventExitStatus=78\n"
         + hardening_directives(write_paths=LISTENER_WRITE_PATHS, nofile=LISTENER_NOFILE)
         + "\n"
         "[Install]\n"

@@ -13,6 +13,7 @@ import asyncio
 from secrets import randbelow
 
 from synapse_channel.client.agent import SynapseAgent
+from synapse_channel.connect_failures import registration_requires_change
 
 _INITIAL_DELAY = 0.25
 _MAXIMUM_DELAY = 5.0
@@ -20,7 +21,7 @@ _STABLE_SECONDS = 1.0
 
 
 async def maintain_connection(agent: SynapseAgent) -> None:
-    """Reconnect one owned agent until its MCP transport shuts down.
+    """Reconnect one owned agent until shutdown or a terminal registration refusal.
 
     Parameters
     ----------
@@ -32,7 +33,7 @@ async def maintain_connection(agent: SynapseAgent) -> None:
     Returns
     -------
     None
-        The coroutine runs until cancelled; it never resubmits a tool call,
+        The coroutine stops on a registration that needs a change and never resubmits a tool call,
         mutation or application message.
 
     Raises
@@ -55,6 +56,8 @@ async def maintain_connection(agent: SynapseAgent) -> None:
     while True:
         started = loop.time()
         await agent.connect()
+        if registration_requires_change(agent.last_close_code, agent.last_close_reason):
+            return
         if loop.time() - started >= _STABLE_SECONDS:
             delay = _INITIAL_DELAY
         await asyncio.sleep(delay * (0.8 + randbelow(401) / 1000))

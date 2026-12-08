@@ -63,6 +63,7 @@ async def test_listen_declares_that_it_never_acts() -> None:
             self.running = True
             self.last_close_code = None
             self.last_close_reason = None
+            self.welcome_pending = False
 
         async def connect(self) -> None:
             return None

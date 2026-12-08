@@ -66,6 +66,13 @@ roles and mailbox cursor. Retry delay grows from 0.25 to five seconds, with
 The startup `--ready-timeout` still bounds initial admission, and transport
 shutdown cancels and joins its connection task.
 
+Retries stop for a live holder of the configured name, an invalid or reserved
+name, or refused identity proof. The stdio bridge exits 78 with that diagnostic,
+also while its MCP client keeps stdin open: an open hub welcomes a connection
+before the name binds, so the refusal usually ends a session that has started.
+A process supervisor can use `RestartPreventExitStatus=78`. The HTTP bridge
+stops reconnecting the affected principal and retains other admitted principals.
+
 The MCP protocol session can remain open while the hub is unavailable. Tools
 retain their bounded unavailable, refusal or unknown outcomes during that gap;
 an open stdio process or a successful tool-list request does not establish hub

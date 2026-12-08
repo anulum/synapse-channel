@@ -857,6 +857,10 @@ without end.
   unreachable, so it must outlast an ordinary hub restart or upgrade. The wake
   listener and the waker reconnect inside their process and use a start only
   when the process itself dies.
+- **Presence registration refusals stop the unit.** The shipped and generated
+  presence units use `RestartPreventExitStatus=78`. An occupied or invalid name,
+  a reserved name or a refused identity proof needs attention before restarting
+  the unit. Transient hub unavailability keeps the configured restart budget.
 - **A hub outage longer than the listener budget** leaves presence holders
   failed. After the hub is back, start them again (see below);
   [`synapse service status`](#seeing-what-needs-attention-synapse-service-status)

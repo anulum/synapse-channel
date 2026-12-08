@@ -21,12 +21,13 @@ from synapse_channel.cli_messaging_types import AgentFactory, JitterFunction
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.connect_failures import (
     closed_after_ready,
+    describe_attempt_failure,
     describe_connect_failure,
-    is_identity_refused_close,
     is_name_conflict_close,
     is_name_owned_close,
     is_superseded_close,
     is_takeover_refused_close,
+    registration_requires_change,
 )
 from synapse_channel.core.protocol import MessageType, is_directed, loads_document, wakes
 from synapse_channel.core.wake_capability import WAKE_PANE_BRIDGE, WAKE_PASSIVE
@@ -261,7 +262,7 @@ def _handshake_refusal_code(agent: SynapseAgent, *, takeover: bool) -> int:
     -------
     int
         ``4`` when the hub refused a takeover or an ownership lease refused the
-        name (yield), ``5`` when the identity pin or binding refused the key
+        name (yield), ``5`` when the name or identity proof cannot register
         (stop), ``6`` when a wait without takeover met a live holder of its
         name, and ``1`` when no registration refusal was recognised.
     """
@@ -276,15 +277,12 @@ def _handshake_refusal_code(agent: SynapseAgent, *, takeover: bool) -> int:
         # Without the lease token a retry can never succeed; yield instead of
         # hammering the refusal.
         return 4
-    if is_identity_refused_close(code, reason):
-        # The name is pinned to (or requires) another identity key.
-        # Distinguish this from an ordinary ownership yield so a service
-        # manager stops instead of crash-looping the refusal.
-        return 5
     if not takeover and is_name_conflict_close(code, reason):
         # Asked for no takeover and a live connection holds the name: report
         # it as live, never as an unreachable hub.
         return WAIT_NAME_LIVE_EXIT_CODE
+    if registration_requires_change(code, reason):
+        return 5
     return 1
 
 
@@ -310,9 +308,11 @@ def _closed_connection_code(
     -------
     int
         ``4`` when a newer waiter superseded this one or the hub refused a
-        takeover or ownership claim (yield), ``5`` when the identity pin or
-        binding refused the key (stop), ``6`` when a wait without takeover met
-        a live holder of its name, and ``3`` for any other drop (re-arm).
+        takeover or ownership claim (yield), ``5`` when the name cannot
+        register as asked: a refused identity proof or binding, an invalid or
+        reserved name, or a name conflict despite takeover (stop), ``6`` when a
+        wait without takeover met a live holder of its name, and ``3`` for any
+        other dropped connection (re-arm).
     """
     if is_superseded_close(agent.last_close_code, agent.last_close_reason):
         # A newer waiter took this name over. The newcomer is the
@@ -666,14 +666,7 @@ async def _wait(
     conn_task = asyncio.create_task(agent.connect())
     try:
         if not await _ready_and_held(agent, name=name, takeover=takeover, timeout=ready_timeout):
-            print(
-                describe_connect_failure(
-                    name,
-                    uri,
-                    close_code=agent.last_close_code,
-                    close_reason=agent.last_close_reason,
-                )
-            )
+            print(describe_attempt_failure(name, uri, agent, ready_timeout=ready_timeout))
             return _handshake_refusal_code(agent, takeover=takeover)
         card_kwargs = (
             _load_dispatch_card(capability_card_path) if capability_card_path is not None else None

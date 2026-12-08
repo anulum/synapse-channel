@@ -44,6 +44,7 @@ class AgentTransport:
         self.running = True
         self.last_close_code: int | None = None
         self.last_close_reason = ""
+        self._closed_before_welcome = False
         self._connect_active = False
         self._heartbeat_task: asyncio.Task[None] | None = None
 
@@ -63,6 +64,14 @@ class AgentTransport:
         self.ready_event.clear()
         self.last_close_code = None
         self.last_close_reason = ""
+        self._closed_before_welcome = False
+
+    @property
+    def welcome_pending(self) -> bool:
+        """Return whether this attempt opened a socket without receiving a welcome."""
+        if self.connection is None:
+            return self._closed_before_welcome
+        return not self.ready_event.is_set()
 
     def attach(self, connection: ClientConnection) -> None:
         """Remember the socket this attempt is reading."""
@@ -83,6 +92,7 @@ class AgentTransport:
         The connect flag stays set until the keepalive task has been awaited,
         so a second connect cannot start in between.
         """
+        self._closed_before_welcome = self.welcome_pending
         self.running = False
         self.ready_event.clear()
         self.connection = None

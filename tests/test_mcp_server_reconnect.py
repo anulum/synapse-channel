@@ -13,14 +13,17 @@ import asyncio
 import os
 import sys
 from pathlib import Path
+from typing import NoReturn
 
+import pytest
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
-from hub_e2e_helpers import close_agents, connect_agent
+from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from mcp_reconnect_helpers import stop_hub, wait_for_identity
 from synapse_channel import cli as cli_module
 from synapse_channel.core.hub import SynapseHub
+from synapse_channel.mcp import stdio as stdio_module
 
 
 async def test_stdio_recovers_twice_without_replaying_offline_sends(tmp_path: Path) -> None:
@@ -108,3 +111,164 @@ async def test_stdio_recovers_twice_without_replaying_offline_sends(tmp_path: Pa
                             await close_agents(sink)
     finally:
         await stop_hub(task)
+
+
+async def test_stdio_exits_when_its_configured_name_is_already_held(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    identity = "TEAM/mcp-held"
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    async with running_hub(SynapseHub()) as (_hub, uri):
+        holder = await connect_agent(identity, uri)
+        try:
+            env = {
+                "PATH": os.environ.get("PATH", ""),
+                "PYTHONPATH": str(Path(cli_module.__file__).resolve().parent.parent),
+                "XDG_CONFIG_HOME": str(tmp_path / "config"),
+                "XDG_DATA_HOME": str(tmp_path / "data"),
+                "XDG_STATE_HOME": str(tmp_path / "state"),
+                "XDG_CACHE_HOME": str(tmp_path / "cache"),
+                "SYNAPSE_AUTO_CONNECT": "0",
+            }
+            process = await asyncio.create_subprocess_exec(
+                sys.executable,
+                "-m",
+                "synapse_channel.cli",
+                "mcp",
+                "--uri",
+                uri,
+                "--name",
+                identity,
+                "--ready-timeout",
+                "1.0",
+                stdin=asyncio.subprocess.PIPE,
+                stdout=asyncio.subprocess.DEVNULL,
+                stderr=asyncio.subprocess.PIPE,
+                cwd=tmp_path,
+                env=env,
+            )
+            try:
+                assert process.stderr is not None
+                code = await asyncio.wait_for(process.wait(), timeout=6.0)
+                error = (await process.stderr.read()).decode()
+                assert code == 78
+                assert "name already online" in error
+            finally:
+                if process.returncode is None:
+                    process.kill()
+                    await process.wait()
+        finally:
+            await close_agents(holder)
+
+
+class _ExitRequested(Exception):
+    """Raised by a fake process exit so a test can observe the requested status."""
+
+    def __init__(self, code: int) -> None:
+        super().__init__(code)
+        self.code = code
+
+
+class _UntilCancelledServer:
+    """A stdio transport that stops on cancellation, like a client-closed MCP session."""
+
+    async def run_stdio_async(self) -> None:
+        await asyncio.Event().wait()
+
+
+class _StuckServer:
+    """A stdio transport that ignores cancellation, like the SDK's blocked stdin reader."""
+
+    def __init__(self) -> None:
+        self.release = asyncio.Event()
+        self.cancellations = 0
+
+    async def run_stdio_async(self) -> None:
+        while not self.release.is_set():
+            try:
+                await self.release.wait()
+            except asyncio.CancelledError:
+                self.cancellations += 1
+
+
+async def test_a_refused_name_stops_a_running_transport_and_returns_78(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """An open hub welcomes before the name binds, so the refusal ends a started session."""
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    exits: list[int] = []
+
+    def no_exit(code: int) -> NoReturn:
+        exits.append(code)
+        raise _ExitRequested(code)
+
+    async with running_hub(SynapseHub()) as (_hub, uri):
+        holder = await connect_agent("TEAM/held", uri)
+        try:
+            code = await asyncio.wait_for(
+                stdio_module.serve_stdio(
+                    uri=uri,
+                    name="TEAM/held",
+                    ready_timeout=2.0,
+                    server_builder=lambda _bridge: _UntilCancelledServer(),
+                    exit_process=no_exit,
+                ),
+                timeout=10.0,
+            )
+        finally:
+            await close_agents(holder)
+
+    assert code == 78
+    assert exits == []
+    assert "name already online" in capsys.readouterr().err
+
+
+async def test_a_transport_that_ignores_cancellation_ends_the_process_with_78(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A stdin reader that cannot be cancelled must not keep a refused bridge alive."""
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    server = _StuckServer()
+
+    def end_process(code: int) -> NoReturn:
+        server.release.set()
+        raise _ExitRequested(code)
+
+    async with running_hub(SynapseHub()) as (_hub, uri):
+        holder = await connect_agent("TEAM/held", uri)
+        try:
+            with pytest.raises(_ExitRequested) as requested:
+                await asyncio.wait_for(
+                    stdio_module.serve_stdio(
+                        uri=uri,
+                        name="TEAM/held",
+                        ready_timeout=2.0,
+                        server_builder=lambda _bridge: server,
+                        transport_stop_timeout=0.05,
+                        exit_process=end_process,
+                    ),
+                    timeout=10.0,
+                )
+        finally:
+            await close_agents(holder)
+
+    assert requested.value.code == 78
+    assert server.cancellations >= 1
+    assert "name already online" in capsys.readouterr().err
+
+
+def test_exit_now_flushes_the_diagnostic_and_exits_with_the_status(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The default process exit flushes stderr first, then ends with the given status."""
+
+    def fake_exit(code: int) -> NoReturn:
+        raise _ExitRequested(code)
+
+    monkeypatch.setattr(stdio_module, "_exit", fake_exit)
+    print("[TEAM/held] refused", file=sys.stderr)
+    with pytest.raises(_ExitRequested) as requested:
+        stdio_module.exit_now(78)
+
+    assert requested.value.code == 78
+    assert "[TEAM/held] refused" in capsys.readouterr().err

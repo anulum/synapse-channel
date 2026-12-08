@@ -37,6 +37,7 @@ Restart=always
 RestartSec=5
 RestartSteps=5
 RestartMaxDelaySec=60
+RestartPreventExitStatus=78
 NoNewPrivileges=yes
 UMask=0077
 PrivateTmp=yes

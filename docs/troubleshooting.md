@@ -20,6 +20,12 @@ In order of likelihood:
   (`synapse hub --port 8899`) and point clients at it.
 - **It is a secured hub and you sent no token** — see [authentication](#a-secured-hub-refuses-me) below.
 
+## `[NAME] Connected to hub at … No welcome arrived within …`
+
+The WebSocket opened, and the hub did not send its welcome before the client's
+readiness deadline. Inspect the hub's health, load and logs before retrying.
+A close or registration refusal has its own diagnostic.
+
 ## `[NAME] hub at capacity: too many connections … (code 4013)`
 
 The hub is up and serving every already-connected agent, but its connection
@@ -232,6 +238,10 @@ sender name, so a message to the project would evict the waiter. Arm it as `name
 (the wrapper does this by default). A re-arming waiter *takes over* its own name,
 evicting a ghost holder of `name-rx`; if a fresh send is refused with a name conflict,
 another live connection already holds that name.
+
+A presence listener or stdio MCP bridge exits 78 if a live holder already
+uses its name, the hub refuses the name, or its identity proof is refused.
+Correct the name or identity configuration before restarting the client.
 
 ## A secured hub refuses me
 

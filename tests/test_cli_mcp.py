@@ -64,7 +64,7 @@ def test_parser_mcp_accepts_owner_only_token_file() -> None:
 def test_cmd_mcp_reports_unreachable_hub(capsys: pytest.CaptureFixture[str]) -> None:
     assert cli_mcp._cmd_mcp(mcp_namespace()) == 1
     err = capsys.readouterr().err
-    assert "could not reach hub" in err
+    assert "Could not reach hub at ws://" in err
     assert "bridge" in err
 
 
@@ -72,7 +72,7 @@ def test_cmd_mcp_preserves_distinct_name_in_unreachable_report(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     assert cli_mcp._cmd_mcp(mcp_namespace(name="adapter")) == 1
-    assert "[adapter] could not reach hub" in capsys.readouterr().err
+    assert "[adapter] Could not reach hub at ws://" in capsys.readouterr().err
 
 
 def test_cmd_mcp_reports_a_missing_mcp_extra(

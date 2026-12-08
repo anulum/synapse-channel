@@ -19,7 +19,7 @@ from synapse_channel.client.claim_confirmation import ClaimIntent, confirm_claim
 from synapse_channel.client.owner_registration import close_owner, register_owner
 from synapse_channel.connect_failures import (
     closed_after_ready,
-    describe_connect_failure,
+    describe_attempt_failure,
     explain_silent_outcome,
 )
 from synapse_channel.core.protocol import MessageType
@@ -92,14 +92,7 @@ async def claim_outcome(
 
     try:
         if conn_task is None or await closed_after_ready(agent, timeout=ready_timeout):
-            print(
-                describe_connect_failure(
-                    intent.owner,
-                    uri,
-                    close_code=agent.last_close_code,
-                    close_reason=agent.last_close_reason,
-                )
-            )
+            print(describe_attempt_failure(intent.owner, uri, agent, ready_timeout=ready_timeout))
             return 1, False
         if not confirm_only:
             reply = await await_reply(

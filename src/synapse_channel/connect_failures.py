@@ -16,8 +16,8 @@ hub was healthy and serving every already-connected agent, which sent operators
 hunting for a dead process instead of raising ``--max-clients`` or retrying.
 
 :func:`describe_connect_failure` maps the close code the client recorded onto a
-specific, actionable sentence while preserving the original generic line for the
-"no socket at all" case.
+specific, actionable sentence. It distinguishes a missing welcome from a
+connection that never opened.
 """
 
 from __future__ import annotations
@@ -48,6 +48,10 @@ name may violate the ASCII identifier grammar (``reason="invalid identity"``).
 Disambiguate on the reason text so an operator is not told to retry a name that can
 never register.
 """
+
+
+REGISTRATION_REFUSED_EXIT_CODE = 78
+"""Exit status for a managed client whose registration needs operator action."""
 
 
 ACCEPTANCE_TIMEOUT_SECONDS = 5.0
@@ -244,6 +248,26 @@ def is_name_conflict_close(code: int | None, reason: str) -> bool:
     )
 
 
+def registration_requires_change(code: int | None, reason: str) -> bool:
+    """Return whether re-registering the same supervised client should stop.
+
+    A held name, invalid or reserved name, and refused identity proof require
+    a changed configuration or a new start. Capacity and unknown close reasons
+    retain their existing retry policy.
+    """
+    return is_identity_refused_close(code, reason) or (
+        code == NAME_CONFLICT_CLOSE_CODE
+        and reason.lower() in {"name conflict", "invalid identity", "reserved identity"}
+    )
+
+
+def registration_failure_exit_code(code: int | None, reason: str) -> int:
+    """Return 78 for registration requiring a change, or 1 for other failures."""
+    if registration_requires_change(code, reason):
+        return REGISTRATION_REFUSED_EXIT_CODE
+    return 1
+
+
 def _guidance_for(code: int, reason: str) -> str | None:
     """Return actionable guidance for a hub close, disambiguating reused codes.
 
@@ -324,6 +348,7 @@ def describe_connect_failure(
     *,
     close_code: int | None = None,
     close_reason: str = "",
+    welcome_timeout: float | None = None,
 ) -> str:
     """Return a command-line message explaining why a hub connection failed.
 
@@ -341,17 +366,25 @@ def describe_connect_failure(
         Close reason text the hub supplied, appended verbatim when it adds detail
         beyond the recognised guidance. With no close code it is the refusal
         :func:`closed_after_ready` recorded for an open socket.
+    welcome_timeout : float or None, optional
+        Seconds allowed for the welcome, when this attempt opened a socket and
+        the welcome did not arrive. A recorded close or refusal takes precedence.
 
     Returns
     -------
     str
         A specific, actionable line for a recognised deliberate close, the
-        recorded refusal for an open socket, otherwise the generic
-        ``Could not reach hub`` line for an absent or silent hub.
+        recorded refusal for an open socket, a missing-welcome diagnostic,
+        or the generic ``Could not reach hub`` line when the socket did not open.
     """
     if close_code is None:
         if close_reason:
             return f"[{name}] Hub refused this sender without closing: {close_reason}."
+        if welcome_timeout is not None:
+            return (
+                f"[{name}] Connected to hub at {uri}. "
+                f"No welcome arrived within {welcome_timeout:g}s."
+            )
         return f"[{name}] Could not reach hub at {uri}."
     guidance = _guidance_for(close_code, close_reason)
     if guidance is None:
@@ -360,6 +393,53 @@ def describe_connect_failure(
     reason = close_reason.strip()
     suffix = f" (hub said: {reason})" if reason and reason not in guidance else ""
     return f"[{name}] {guidance} (code {close_code}){suffix}."
+
+
+class ConnectionAttempt(Protocol):
+    """The close and welcome state a client records for its latest connection attempt."""
+
+    @property
+    def last_close_code(self) -> int | None:
+        """The close code of the latest connection, or ``None``."""
+
+    @property
+    def last_close_reason(self) -> str:
+        """The close reason the hub supplied, or an empty string."""
+
+    @property
+    def welcome_pending(self) -> bool:
+        """Whether the latest attempt opened a socket without receiving a welcome."""
+
+
+def describe_attempt_failure(
+    name: str, uri: str, attempt: ConnectionAttempt, *, ready_timeout: float
+) -> str:
+    """Return :func:`describe_connect_failure` for ``attempt``'s recorded close and welcome.
+
+    Parameters
+    ----------
+    name : str
+        The client name, shown in the message.
+    uri : str
+        The hub address, shown in the message.
+    attempt : ConnectionAttempt
+        The client whose latest attempt failed.
+    ready_timeout : float
+        Seconds the client allowed for the welcome; reported, at least 0.1, when a
+        socket opened and no welcome arrived.
+
+    Returns
+    -------
+    str
+        The same line :func:`describe_connect_failure` gives for those fields.
+    """
+    return describe_connect_failure(
+        name,
+        uri,
+        close_code=attempt.last_close_code,
+        close_reason=attempt.last_close_reason,
+        welcome_timeout=max(ready_timeout, 0.1) if attempt.welcome_pending else None,
+    )
 
 
 def explain_silent_outcome(

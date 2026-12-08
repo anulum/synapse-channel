@@ -52,7 +52,9 @@ def test_an_attempt_attaches_a_socket_and_then_detaches_it() -> None:
     transport = _transport(token="secret")
     socket = cast(ClientConnection, object())
     transport.start_attempt("seat")
+    assert not transport.welcome_pending
     transport.attach(socket)
+    assert transport.welcome_pending
     task: asyncio.Task[None] = cast(asyncio.Task[None], object())
     transport.bind_heartbeat(task)
     assert transport.connection is socket
@@ -67,6 +69,9 @@ def test_an_attempt_attaches_a_socket_and_then_detaches_it() -> None:
     transport.release_attempt()
     assert transport._connect_active is False
     assert (transport.last_close_code, transport.last_close_reason) == (4008, "policy")
+    assert transport.welcome_pending
+    transport.reset_attempt()
+    assert not transport.welcome_pending
 
 
 def test_a_second_attempt_is_refused_until_the_first_releases() -> None:
@@ -111,6 +116,7 @@ def test_the_agent_facade_reads_the_transport_and_keeps_three_setters() -> None:
     assert agent.ping_timeout == 9.0
     assert agent.connection is None
     assert agent.ready_event is agent.transport.ready_event
+    assert not agent.welcome_pending
     agent.running = False
     assert agent.transport.running is False
     agent.last_close_code = 4009

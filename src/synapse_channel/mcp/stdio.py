@@ -12,10 +12,15 @@ from __future__ import annotations
 import asyncio
 import sys
 from collections.abc import Callable, Iterable
+from os import _exit
 from pathlib import Path
-from typing import Any
+from typing import Any, NoReturn
 
 from synapse_channel.client.agent import DEFAULT_HUB_URI, SynapseAgent
+from synapse_channel.connect_failures import (
+    describe_attempt_failure,
+    registration_failure_exit_code,
+)
 from synapse_channel.mcp.bridge import (
     DEFAULT_BRIDGE_NAME,
     DEFAULT_REQUEST_TIMEOUT,
@@ -24,6 +29,25 @@ from synapse_channel.mcp.bridge import (
 )
 from synapse_channel.mcp.connection import maintain_connection
 from synapse_channel.mcp.registration import build_mcp_server
+
+TRANSPORT_STOP_SECONDS = 1.0
+"""Seconds a refused bridge waits for the stdio transport to stop before ending the process."""
+
+
+def exit_now(code: int) -> NoReturn:
+    """Flush the diagnostic and end the process at once with ``code``.
+
+    The MCP SDK reads stdin in a worker thread that cancellation cannot interrupt and
+    interpreter shutdown joins, so while the MCP client keeps stdin open only an
+    immediate exit ends a bridge whose registration was refused for good.
+
+    Parameters
+    ----------
+    code : int
+        The process exit status.
+    """
+    sys.stderr.flush()
+    _exit(code)
 
 
 async def serve_stdio(
@@ -38,6 +62,8 @@ async def serve_stdio(
     inbox_cursor: str | Path | None = None,
     agent_factory: AgentFactory = SynapseAgent,
     server_builder: Callable[[SynapseHubBridge], Any] = build_mcp_server,
+    transport_stop_timeout: float = TRANSPORT_STOP_SECONDS,
+    exit_process: Callable[[int], NoReturn] = exit_now,
 ) -> int:
     """Connect to the hub and run the MCP server over stdio until the client closes.
 
@@ -63,11 +89,21 @@ async def serve_stdio(
         Factory for the hub client; injectable for testing.
     server_builder : Callable, optional
         Builds the MCP server from the bridge; injectable for testing.
+    transport_stop_timeout : float, optional
+        Seconds to wait for the stdio transport to stop after the hub refuses the
+        registration for good. Defaults to :data:`TRANSPORT_STOP_SECONDS`.
+    exit_process : Callable, optional
+        Ends the process with the refusal status when the transport does not stop
+        in time; injectable for testing. Defaults to :func:`exit_now`.
 
     Returns
     -------
     int
-        ``0`` once the MCP client disconnects, ``1`` when the hub is unreachable.
+        ``0`` once the MCP client disconnects, ``1`` when readiness fails, and
+        ``78`` when registration requires a change. An open hub welcomes a socket
+        before the name binds, so a refused name usually ends a running session:
+        the bridge then reports the refusal and stops the transport, and when the
+        SDK's stdin reader holds it, ``exit_process`` ends the process instead.
     """
     bridge = SynapseHubBridge(
         uri=uri,
@@ -79,15 +115,35 @@ async def serve_stdio(
         inbox_feed=inbox_feed,
         inbox_cursor=inbox_cursor,
     )
-    conn_task = asyncio.create_task(maintain_connection(bridge.agent))
+    agent = bridge.agent
+
+    def report_connection_failure() -> int:
+        print(
+            describe_attempt_failure(name, uri, agent, ready_timeout=ready_timeout), file=sys.stderr
+        )
+        return registration_failure_exit_code(agent.last_close_code, agent.last_close_reason)
+
+    conn_task = asyncio.create_task(maintain_connection(agent))
+    tasks = {conn_task}
     try:
-        if not await bridge.agent.wait_until_ready(timeout=ready_timeout):
-            print(f"[{name}] could not reach hub at {uri}", file=sys.stderr)
-            return 1
+        if not await agent.wait_until_ready(timeout=ready_timeout):
+            return report_connection_failure()
         server = server_builder(bridge)
-        await server.run_stdio_async()
+        stdio_task: asyncio.Task[None] = asyncio.create_task(server.run_stdio_async())
+        tasks.add(stdio_task)
+        finished, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+        if conn_task in finished:
+            conn_task.result()
+            code = report_connection_failure()
+            stdio_task.cancel()
+            stopped, _ = await asyncio.wait({stdio_task}, timeout=transport_stop_timeout)
+            if not stopped:
+                exit_process(code)
+            return code
+        stdio_task.result()
         return 0
     finally:
-        bridge.agent.running = False
-        conn_task.cancel()
-        await asyncio.gather(conn_task, return_exceptions=True)
+        agent.running = False
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)

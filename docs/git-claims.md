@@ -34,6 +34,10 @@ of the same bound for the hub's verdict on the sender.
 | `2` | Invalid command/deadline | None |
 | `3` | Claim outcome unknown; no confirmed live lease | None |
 
+If the WebSocket opens without receiving a welcome by the registration
+deadline, the command reports that separately from an unreachable hub.
+The claim request has not been sent in either case.
+
 For exit `3`, repeat the original identity, task, resolved paths, base and release
 policy with `--confirm-only`:
 
