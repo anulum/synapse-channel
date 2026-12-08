@@ -1,5 +1,7 @@
 # Build identity
 
+This page describes the build identity that SYNAPSE CHANNEL reports: the package version, the source commit, the wheel digest and the declared profile.
+
 `synapse --version` and `synapse doctor` print one artefact:
 
 - the package version;

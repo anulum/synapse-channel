@@ -81,6 +81,8 @@ jobs:
           tools/run_osv_scanner.sh "$RUNNER_TEMP/osv/osv-scanner"
       - name: Capability snapshot drift
         run: python tools/capability_manifest.py --check
+      - name: llms.txt drift
+        run: python tools/generate_llms_txt.py --check
       - name: External transport effective-policy drift
         run: python tools/audit_external_transport_policy.py --check
       - name: Test taxonomy inventory (docs_contract / e2e honesty)

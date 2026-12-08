@@ -415,6 +415,11 @@ installed authority, migration exclusion or recovery custody.
   imports to exist. A `runs` block may not name a hub URI with a literal host,
   so it can never act on a hub running on your machine. An unclassified fence
   or an unknown comment fails the test.
+- **`docs/llms.txt`.** The site's llmstxt.org index is generated from
+  `mkdocs.yml` and the pages: `python tools/generate_llms_txt.py --update`. A
+  page in `nav` needs an H1 followed by a prose paragraph whose first sentence
+  says what the page is about. The pre-commit hook and the CI lint job run
+  `--check`, which fails while the file is stale.
 - **Public API breaks.** The CI lint job runs `tools/check_api_breaks.py`, which
   compares the package with the push's previous tip (or a pull request's base)
   through griffe. A removed public object, a removed or newly required

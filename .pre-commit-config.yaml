@@ -80,6 +80,13 @@ repos:
         stages: [pre-commit]
         always_run: true
         pass_filenames: false
+      - id: llms-txt
+        name: docs/llms.txt is current before commit
+        entry: python tools/generate_llms_txt.py --check
+        language: system
+        stages: [pre-commit]
+        pass_filenames: false
+        files: ^(mkdocs\.yml|docs/.*\.(md|txt)|tools/generate_llms_txt\.py)$
       - id: invariant-conformance
         name: invariant conformance registry is current before commit
         entry: python tools/invariant_conformance.py --check

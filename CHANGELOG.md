@@ -20,6 +20,15 @@ execution evidence when carrying a release claim forward.
 
 ### Added
 
+- The documentation site serves `llms.txt` at its root, the llmstxt.org index:
+  the site name, its summary, and one line per page with its title, absolute
+  URL and a one-sentence description. `tools/generate_llms_txt.py --update`
+  writes `docs/llms.txt` from `mkdocs.yml` and the pages. Each description is
+  the first sentence of the page's first prose paragraph after its H1, at most
+  200 characters. A page that does not exist, is excluded from the site, or has
+  no H1 or no prose paragraph is refused. `--check` runs before every commit
+  and in the CI lint job. The quick start, build identity and coverage-debt
+  pages gained a one-sentence introduction.
 - Pull requests to `main` get a dependency review:
   `.github/workflows/dependency-review.yml` runs the pinned
   `actions/dependency-review-action` v5.0.1 with `fail-on-severity: moderate`,

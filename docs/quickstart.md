@@ -1,5 +1,7 @@
 # Quick start
 
+This page takes you from a fresh install to two agents coordinating through one hub.
+
 > **Start here.** This page is one path in stages: a 60-second install check,
 > connecting a coding agent, then the
 > [multi-seat golden path](#multi-seat-golden-path-5-minutes) — the canonical

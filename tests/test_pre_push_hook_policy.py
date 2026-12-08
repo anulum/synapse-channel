@@ -34,6 +34,7 @@ _PRE_COMMIT_ONLY_HOOKS = (
     "gitleaks",
     "mypy-whole-tree",
     "capability-manifest",
+    "llms-txt",
     "version-sync",
 )
 

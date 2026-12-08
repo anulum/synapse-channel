@@ -10,6 +10,8 @@ SYNAPSE CHANNEL — files below 100 % real coverage
 
 # SYNAPSE CHANNEL main at e3d2e02f: files below 100 % real coverage
 
+This page lists every file of SYNAPSE CHANNEL main below 100 % real coverage, as measured by the hosted coverage report.
+
 - **Source:** `e3d2e02f2e552355844746f4005d596afed699ca`.
 - **Measured by:** the hosted combined Linux and Windows coverage report. [CI run 47701268353](https://github.com/anulum/synapse-channel/actions/runs/47701268353)
 - **Report SHA-256:** `2414f04bfcbf4f482fbc070b222e6dcfb2df2c250ad7d051288d28fd6d162fbc` for `coverage.json`.

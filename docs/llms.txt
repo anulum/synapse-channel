@@ -1,0 +1,108 @@
+# SYNAPSE CHANNEL
+
+> Local-first multi-agent coordination bus
+
+## Documentation
+
+- [Home](https://anulum.github.io/synapse-channel/): Mission-critical coordination for AI agent fleets.
+- [Why SYNAPSE](https://anulum.github.io/synapse-channel/why-synapse/): A five-minute read for anyone deciding whether this belongs in their stack: what SYNAPSE CHANNEL is, the problem it removes, what you build on it, how it differs from the tools next to it, and where…
+- [Mission-critical workflows](https://anulum.github.io/synapse-channel/mission-critical/): Mission-critical coordination for AI agent fleets.
+- [Group and project map](https://anulum.github.io/synapse-channel/ecosystem/): Agentic Coordination, Assurance and Continuity Systems builds independent projects for running AI agents as accountable engineering participants.
+- [Terminal label](https://anulum.github.io/synapse-channel/terminal-label/): With several agent terminals open, a tab that says tmux tells you nothing.
+- [Wake relay](https://anulum.github.io/synapse-channel/wake-relay/): A message waits in the recipient's mailbox on the hub.
+- [Execution outcomes](https://anulum.github.io/synapse-channel/execution-outcomes/): A transport reply, wake acknowledgement or process exit establishes a result at that boundary.
+- [Integrator contract](https://anulum.github.io/synapse-channel/integrator-contract/): An integrator connects its own executor, an agent runner, a CI job or a deployment tool, to SYNAPSE CHANNEL.
+- [Effect-safety suite](https://anulum.github.io/synapse-channel/effect-suite/): The effect-safety suite asks one question of a coordinated system: is its effect controlled?
+- [Operations catalogue](https://anulum.github.io/synapse-channel/operations/): An agent client can be asked to do things beyond exchanging messages: list sessions, read a setting, queue a message into a session.
+- [Contract conflicts](https://anulum.github.io/synapse-channel/contract-conflicts/): Path and symbol claims find a conflict only when two tasks touch the same file.
+- [Narrow-waist contracts](https://anulum.github.io/synapse-channel/narrow-waist-contracts/): Synapse Channel defines six narrow-waist contract families plus one shared signature-suite annex so Core, Fleet, policy planes, custody services, and polyglot verifiers evolve independently without…
+- [Installation](https://anulum.github.io/synapse-channel/installation/): SYNAPSE CHANNEL requires Python 3.11 or newer.
+- [Build identity](https://anulum.github.io/synapse-channel/build-identity/): This page describes the build identity that SYNAPSE CHANNEL reports: the package version, the source commit, the wheel digest and the declared profile.
+- [Machine-readable setup](https://anulum.github.io/synapse-channel/machine-readable-setup/): synapse setup gives an LLM agent a versioned description of what Synapse needs, a read-only host inspection, an immutable plan, a short-lived authorization, a fail-closed executor for the initial…
+- [Quick start](https://anulum.github.io/synapse-channel/quickstart/): This page takes you from a fresh install to two agents coordinating through one hub.
+- [Tutorial](https://anulum.github.io/synapse-channel/tutorial/): The fastest way to understand SYNAPSE CHANNEL is to watch it stop a collision and hand work over cleanly — then read what each step taught you.
+- [Use cases](https://anulum.github.io/synapse-channel/use-cases/): SYNAPSE earns its place the moment more than one agent acts at the same time and their work can overlap.
+- [How it compares](https://anulum.github.io/synapse-channel/comparison/): The most common question is "how is this different from CrewAI / LangGraph / AutoGen?".
+- [Integration demos](https://anulum.github.io/synapse-channel/integration-demos/): This page gives narrow, repeatable demos for common ways to place SYNAPSE under existing agent tools.
+- [Official-client interop lane](https://anulum.github.io/synapse-channel/interop/): The interop workflow runs the official MCP and A2A client libraries against real Synapse processes.
+- [Go client](https://anulum.github.io/synapse-channel/go-client/): The official Go client lives in clients/go/synapse.
+- [TypeScript/JavaScript client](https://anulum.github.io/synapse-channel/js-client/): The official TypeScript/JavaScript client lives in clients/js.
+- [Cross-agent adapter kits](https://anulum.github.io/synapse-channel/cross-agent-adapter-kits/): The adapter installer writes claim conventions for named coding tools.
+- [OpenCode bridge](https://anulum.github.io/synapse-channel/opencode/): SYNAPSE CHANNEL integrates OpenCode through seven separate surfaces.
+- [pi participant](https://anulum.github.io/synapse-channel/pi/): The optional pi participant targets the pinned @earendil-works/pi-coding-agent 0.87.1 RPC host as a child process.
+- [Vendor compatibility watch](https://anulum.github.io/synapse-channel/vendor-watch/): The read-only vendor watch compares official release evidence with the exact versions accepted by Synapse integrations.
+- [Vendor and provider discovery](https://anulum.github.io/synapse-channel/vendor-discovery/): Discovery is a read-only candidate intake.
+- [Model provider matrix](https://anulum.github.io/synapse-channel/provider_matrix/): The historical local Ollama probe reported on 2026-09-19 UTC listed eight models and returned OK.
+- [Provider pricing and budgets](https://anulum.github.io/synapse-channel/provider_pricing/): Quote validity is limited to seven days from observation.
+- [Provider file-edit claim hooks](https://anulum.github.io/synapse-channel/claim-guard-hooks/): Synapse can stop a supported native mutation call before it runs unless the configured identity owns the required live claim.
+- [Coordination model](https://anulum.github.io/synapse-channel/coordination-model/): The hub composes a handful of independent mechanisms into one coordination plane.
+- [Coordination specification](https://anulum.github.io/synapse-channel/coordination-spec/): This document is the normative specification of the SYNAPSE CHANNEL coordination core.
+- [Formal verification](https://anulum.github.io/synapse-channel/formal-verification/): Some of Core's coordination invariants are proved in Lean 4.
+- [Invariant conformance](https://anulum.github.io/synapse-channel/invariant-conformance/): SYNAPSE CHANNEL maintains a machine-checked conformance registry for six coordination boundaries.
+- [Guarantee register](https://anulum.github.io/synapse-channel/guarantee-register/): This page shows, for each listed capability, the last stage it has reached.
+- [Agent Air Traffic Control](https://anulum.github.io/synapse-channel/agent-air-traffic-control/): Agent Air Traffic Control (ATC) is the umbrella that names what Synapse's shipped parts already do together: give autonomous agents in one repository or a whole ecosystem shared declared-work state…
+- [Wire protocol](https://anulum.github.io/synapse-channel/protocol/): Every message is a JSON envelope with a small, fixed shape: sender, target, type, payload, and a timestamp; hub-originated messages also carry a hub_id.
+- [Delivery journal recovery](https://anulum.github.io/synapse-channel/delivery-journal-recovery/): A forwarded delivery has two hub identities.
+- [Delivery matrix](https://anulum.github.io/synapse-channel/delivery-matrix/): This page answers, for every request type a client can send to a hub, five questions: how often it takes effect, what makes a retry safe, which clock it depends on, where the rule is enforced, and…
+- [Checking the coverage figure](https://anulum.github.io/synapse-channel/coverage/): The coverage gate requires 99.76 % line and branch coverage of src/synapse_channel ([tool.coverage.report] in pyproject.toml).
+- [Files below 100 % coverage](https://anulum.github.io/synapse-channel/coverage-debt/): This page lists every file of SYNAPSE CHANNEL main below 100 % real coverage, as measured by the hosted coverage report.
+- [Scoped attachments](https://anulum.github.io/synapse-channel/attachments/): Attachments are an optional, local WebSocket API for small evidence objects.
+- [API and wire stability](https://anulum.github.io/synapse-channel/api-stability/): SYNAPSE CHANNEL is in its pre-1.0 (0.x) line.
+- [Migration to 1.0](https://anulum.github.io/synapse-channel/migration-1.0/): Current 0.x releases do not promise backward compatibility across minor releases.
+- [Bounded streaming responses](https://anulum.github.io/synapse-channel/streaming/): A single chat reply is right for a short answer.
+- [Declarative workflows](https://anulum.github.io/synapse-channel/workflows/): Synapse workflows declare a multi-step plan as blackboard tasks.
+- [Cockpit user guide](https://anulum.github.io/synapse-channel/cockpit/): The React cockpit is SYNAPSE CHANNEL's dense, read-mostly operator interface.
+- [Local attention queue](https://anulum.github.io/synapse-channel/attention/): synapse attention projects approval requests, failed delivery and recovery from a hub event store.
+- [Review feedback to the author](https://anulum.github.io/synapse-channel/review-feedback/): The local review workflow ties one signed GitHub review or inline diff comment to an exact repository, commit diff, task, author seat and native session.
+- [Verdicts and corrections](https://anulum.github.io/synapse-channel/verdicts/): A review is bound to the object it accepted, usually by hash.
+- [Studio](https://anulum.github.io/synapse-channel/studio/): The Synapse dashboard is growing from a read-only cockpit into an operator Studio: a control plane that answers, in one glance, what is happening, what is at risk, what is safe to do next, and who…
+- [CLI reference](https://anulum.github.io/synapse-channel/cli/): The synapse command exposes the following subcommands.
+- [Participant memory recall](https://anulum.github.io/synapse-channel/participant-memory/): Participant memory recall is an optional read seam between the Participant Fabric and REMANENTIA.
+- [Local account and quota ledger](https://anulum.github.io/synapse-channel/entitlements/): synapse entitlements stores account and quota evidence in a separate owner-only SQLite ledger at $XDG_STATE_HOME/synapse-channel/entitlements/ledger.sqlite3 (normally…
+- [Public surface and stability](https://anulum.github.io/synapse-channel/public-surface/): The CLI has dozens of subcommands, and they do not all carry the same weight.
+- [MCP server](https://anulum.github.io/synapse-channel/mcp/): The Model Context Protocol (MCP) is the emerging standard that lets an agent host — Claude Desktop, Claude Code, an editor assistant — discover and call external tools.
+- [HTTP MCP](https://anulum.github.io/synapse-channel/mcp-http/): synapse mcp --transport streamable-http exposes the existing coordination actions through a private HTTPS listener.
+- [MCP bearer gate](https://anulum.github.io/synapse-channel/mcp-gate/): The authenticated HTTP MCP listener accepts only issuer tokens that live at most an hour.
+- [Signed MCP registry](https://anulum.github.io/synapse-channel/mcp-registry/): The registry describes pinned MCP servers and tool descriptors.
+- [Remote Grok connector](https://anulum.github.io/synapse-channel/grok-remote/): A Grok client is one Synapse seat.
+- [Git-native claims](https://anulum.github.io/synapse-channel/git-claims/): A work claim can be scoped to the git branch the work happens on.
+- [Policy engine](https://anulum.github.io/synapse-channel/policy-engine/): The policy engine is the decision layer that reads existing Synapse evidence and answers one narrow question: is a task or branch ready to proceed under the operator's declared rules?
+- [Agent trust graph](https://anulum.github.io/synapse-channel/agent-trust-graph/): The agent trust graph makes reliability and routing evidence easier to inspect without turning agents into hidden scores.
+- [Paranoid mode](https://anulum.github.io/synapse-channel/paranoid-mode/): synapse hub --paranoid is an operator switch that tightens local hub startup settings and reports missing hardening hooks.
+- [Team-secure mode](https://anulum.github.io/synapse-channel/team-secure/): synapse hub --team-secure is the multi-seat trust profile for a local fleet of coding agents that share one hub.
+- [Secure mode](https://anulum.github.io/synapse-channel/secure-mode/): synapse hub --secure is a strict multi-seat runtime preset.
+- [At-rest encryption](https://anulum.github.io/synapse-channel/at-rest-encryption/): At-rest encryption optionally protects local Synapse storage when an operator's disk, backup target, or support workflow requires a stronger confidentiality boundary than file permissions alone.
+- [Encrypted channels](https://anulum.github.io/synapse-channel/end-to-end-encrypted-channels/): End-to-end encrypted channels now have an implemented runtime tranche for selected chat payloads.
+- [Private channels](https://anulum.github.io/synapse-channel/private-channels/): Private channels route selected coordination messages to a smaller namespace than the default public channel.
+- [Differential privacy blackboard](https://anulum.github.io/synapse-channel/differential-privacy-blackboard/): Differential-privacy blackboard controls are a design target for multi-organisation blackboard views where one operator wants to share useful coordination signals without exposing every raw task…
+- [Signed events and mTLS](https://anulum.github.io/synapse-channel/signed-events-mtls/): Signed events and mutual TLS now have a first runtime enforcement layer for selected coordination events and trusted multi-host deployments.
+- [Verifying AEF evidence offline](https://anulum.github.io/synapse-channel/aef-verification/): A hub started with --aef-signing-key (and --db, --hub-id) writes a native AEF v0.1 receipt for each mapped coordination decision.
+- [Crypto agility](https://anulum.github.io/synapse-channel/crypto-agility/): Synapse signs with Ed25519.
+- [Exporting the journal](https://anulum.github.io/synapse-channel/export/): synapse export copies a hub store's journal and AEF receipts into plain files, checks them, and turns them into an ordinary SQLite file.
+- [Per-message authentication](https://anulum.github.io/synapse-channel/per-message-authentication/): Per-message authentication is implemented for mutating hub frames as an opt-in HMAC-SHA256 runtime.
+- [Identity and ACL](https://anulum.github.io/synapse-channel/identity-and-acl/): Per-agent identity and ACL enforcement grew out of a design target for deployments that need more than shared-token mode and the caller-name model.
+- [Signed capability cards](https://anulum.github.io/synapse-channel/signed-capability-cards/): SYNAPSE can attach a domain-separated Ed25519 signature to an agent capability advertisement and verify it before projecting the card into manifests, directories, dashboards, MCP resources, or A2A…
+- [Sandboxed tools and marketplace](https://anulum.github.io/synapse-channel/sandboxed-tools-and-marketplace/): Synapse runs operator-approved WebAssembly modules with resource limits and filesystem preopens.
+- [WASM sandbox getting started](https://anulum.github.io/synapse-channel/wasm-sandbox-getting-started/): This walkthrough takes one small tool from source to a capability-limited run.
+- [WASM sandbox threat model](https://anulum.github.io/synapse-channel/sandbox-threat-model/): The synapse sandbox commands run an untrusted WebAssembly tool under a capability manifest the operator approved.
+- [Federated trust model](https://anulum.github.io/synapse-channel/federated-trust-model/): Synapse is local-first and operator-managed: one hub, one operator, loopback by default, with optional shared tokens, file permissions, per-agent identity, signed events, mutual TLS, and release…
+- [Multi-hub sync (CRDT) research](https://anulum.github.io/synapse-channel/multi-hub-sync/): Synapse today is single-hub authoritative: one hub owns presence, claims, the board, and the durable event log, and every agent talks to it.
+- [Managed GitHub App](https://anulum.github.io/synapse-channel/managed-github-app/): This page pins down what a managed GitHub App for cross-PR file-scope conflict prediction does and — more importantly — where the line falls between the local-first core and the managed layer.
+- [Recipes](https://anulum.github.io/synapse-channel/recipes/): The case the bus is built for: several agents (or developers) editing the same repository at once without stepping on each other, coordinating directly instead of through a human relay.
+- [Local guardrails](https://anulum.github.io/synapse-channel/guardrails/): Use guardrails to check text against a policy or replace selected matches before sharing the text.
+- [Examples](https://anulum.github.io/synapse-channel/examples/): Three self-contained, runnable demos live in the examples/ directory.
+- [Deployment](https://anulum.github.io/synapse-channel/deployment/): The hub is the only required shared long-running piece; workers and human clients connect to it.
+- [Observability](https://anulum.github.io/synapse-channel/observability/): SYNAPSE does not ship its own Grafana — it makes the hub a first-class citizen of the observability stack you already run.
+- [Retained-log observations](https://anulum.github.io/synapse-channel/compliance/): synapse compliance reads an existing local event journal and emits a record bundle, a calendar retention observation, or both.
+- [Advisory agent ranking](https://anulum.github.io/synapse-channel/reputation/): Invoke synapse reputation explicitly to order agents for human triage using retained coordination evidence.
+- [A2A validation receipts](https://anulum.github.io/synapse-channel/a2a-validation-receipts/): The local A2A bridge is a local-first HTTP+JSON edge for Synapse.
+- [A2A deployment threat model](https://anulum.github.io/synapse-channel/a2a-deployment-threat-model/): This review covers the synapse a2a-serve HTTP+JSON edge and its optional gRPC listener.
+- [A2A conformance matrix](https://anulum.github.io/synapse-channel/a2a-conformance/): synapse a2a-conformance prints the local Agent2Agent bridge matrix.
+- [Protocol conformance tests](https://anulum.github.io/synapse-channel/protocol-conformance-tests/): This page lists the A2A and MCP protocol versions and features that repository tests exercise on a real surface, and names each test.
+- [Benchmarks](https://anulum.github.io/synapse-channel/benchmarks/): Benchmarks are runnable, committed scripts under benchmarks/, with their results checked in under benchmarks/results/.
+- [API reference](https://anulum.github.io/synapse-channel/api/): The main coordination API lives on the top-level synapse_channel package surface.
+- [Troubleshooting](https://anulum.github.io/synapse-channel/troubleshooting/): Symptoms, diagnostics and recovery steps for common problems.
+- [FAQ](https://anulum.github.io/synapse-channel/faq/): A local-first coordination bus for a fleet of AI agents working in parallel: a single WebSocket hub is the shared source of truth for presence, file-scoped work claims, chat, task status, a shared…
+- [Glossary](https://anulum.github.io/synapse-channel/glossary/): The vocabulary SYNAPSE uses, in one place.
+- [Changelog](https://anulum.github.io/synapse-channel/changelog/): The full, versioned changelog is maintained in the repository's CHANGELOG.md, following Semantic Versioning.
+- [Commercial use](https://anulum.github.io/synapse-channel/commercial/): SYNAPSE CHANNEL is dual-licensed.
