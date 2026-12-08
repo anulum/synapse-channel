@@ -36,6 +36,7 @@ communication between turns. Advisory board intent alone is not a granted lease.
    grant-time coordination, not a filesystem sandbox
    (`examples/coding_agents_demo.py` shows the supported path):
 
+    <!-- example: illustrates live-hub -->
     ```python
     """Example of confirmed lease admission and release through the Python client."""
 

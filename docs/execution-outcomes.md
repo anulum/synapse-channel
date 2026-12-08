@@ -255,6 +255,7 @@ exit separately and reports its worker outcome as unknown; attachment return
 does not establish the persistent provider's exit. An interrupted direct wait
 can confirm only the stop of the child that the launcher killed and joined.
 
+<!-- example: illustrates external-store -->
 ```python
 from pathlib import Path
 from synapse_channel.worker_session import run_worker_session

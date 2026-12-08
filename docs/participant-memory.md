@@ -116,6 +116,7 @@ so it composes with exchange, convene, continuity, and orchestration without a
 provider-specific branch. Assuming `base_participant` is any existing
 `Participant`:
 
+<!-- example: illustrates fragment -->
 ```python
 from synapse_channel.participants import (
     MemoryAugmentedParticipant,

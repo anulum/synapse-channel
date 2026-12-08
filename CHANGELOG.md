@@ -20,6 +20,12 @@ execution evidence when carrying a release claim forward.
 
 ### Added
 
+- The Python examples in `docs/` are checked: each fenced block is marked
+  `runs` (run in an isolated interpreter that must exit 0) or `illustrates`
+  with a reason from a closed set (compiled, with every `synapse_channel`
+  import resolved). `tools/docs_examples.py` collects them, indented ones
+  included, and refuses an unclassified block or a `runs` block that names a
+  hub URI; `tests/test_docs_examples.py` holds the 20 current examples.
 - A public API break gate: `tools/check_api_breaks.py` compares the
   package with the push's previous tip (or a pull request's base) through
   griffe, reading both sides from source, and fails the CI lint job on a break

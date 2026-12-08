@@ -130,6 +130,7 @@ any law.
 
 ## Python API and compatibility
 
+<!-- example: illustrates external-store -->
 ```python
 from synapse_channel.core.compliance import build_report, report_to_json
 

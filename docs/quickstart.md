@@ -336,6 +336,7 @@ Start a hub in another terminal first — `synapse hub --port 8876` — then con
 to it from your code. Connecting to an already-running hub keeps the example free
 of the in-process startup race between binding the server and dialling it:
 
+<!-- example: illustrates live-hub -->
 ```python
 """Confirm a claim, checkpoint, status update and release on a local hub."""
 

@@ -308,6 +308,7 @@ receipt whose `refusal` is `null`.
 
 ## Validate output from an installed wheel
 
+<!-- example: illustrates cli-subprocess -->
 ```python
 import json
 import subprocess

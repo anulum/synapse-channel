@@ -74,6 +74,7 @@ claim-time guarantee from Step 2 — a request overlapping another live claim is
 refused — is one method; edit enforcement remains a separate hook, staged-index,
 or worktree boundary:
 
+<!-- example: illustrates live-hub -->
 ```python
 import asyncio
 

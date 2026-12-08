@@ -39,6 +39,7 @@ recipient address alone is insufficient.
 
 The explicit offline Python API is:
 
+<!-- example: runs -->
 ```python
 from synapse_channel.core.persistence import EventStore
 

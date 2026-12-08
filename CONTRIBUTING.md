@@ -396,6 +396,17 @@ installed authority, migration exclusion or recovery custody.
   listed in `tools/doctest_modules.txt`; `tests/test_doctest_modules.py` runs
   every listed example and fails when a module with an example is unlisted, and
   the CI lint job runs the list through `pytest --doctest-modules`.
+- **Examples in `docs/`.** Every fenced `python` block carries, on the line
+  directly above it, `<!-- example: runs -->` or
+  `<!-- example: illustrates REASON -->`, where REASON is `live-hub`,
+  `external-store`, `fragment` or `cli-subprocess`.
+  `tests/test_docs_examples.py` runs each `runs` block in a fresh isolated
+  interpreter, in an empty directory with its own home and no `SYN*` or
+  `SYNAPSE*` variables, and requires exit 0. It compiles each other block,
+  top-level `await` allowed, and requires every `synapse_channel` name it
+  imports to exist. A `runs` block may not name a hub URI with a literal host,
+  so it can never act on a hub running on your machine. An unclassified fence
+  or an unknown comment fails the test.
 - **Public API breaks.** The CI lint job runs `tools/check_api_breaks.py`, which
   compares the package with the push's previous tip (or a pull request's base)
   through griffe. A removed public object, a removed or newly required

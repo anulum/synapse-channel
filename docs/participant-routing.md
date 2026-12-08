@@ -52,6 +52,7 @@ candidate, a free candidate and a candidate with an unknown price need no refere
 
 ## Choose uncertainty policy
 
+<!-- example: illustrates fragment -->
 ```python
 from synapse_channel.participants import (
     ModelCandidate,

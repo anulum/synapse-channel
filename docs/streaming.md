@@ -54,6 +54,7 @@ abort frame when an iterator, send or bound check fails.
 
 A worker or agent streams a reply with one call:
 
+<!-- example: illustrates live-hub -->
 ```python
 stream_id = await agent.stream_reply(
     ["partial ", "answer ", "text"],
@@ -63,6 +64,7 @@ stream_id = await agent.stream_reply(
 
 A receiver reassembles the frames it sees:
 
+<!-- example: illustrates fragment -->
 ```python
 from synapse_channel.core.streaming import StreamConsumer, parse_stream_frame
 

@@ -303,6 +303,7 @@ and `--opencode-allow-insecure-http` is the explicit remote-cleartext opt-out.
 
 Applications can construct the participant directly as well:
 
+<!-- example: runs -->
 ```python
 from synapse_channel.participants import OpenCodeApiParticipant
 

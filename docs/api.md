@@ -60,6 +60,7 @@ Almost every integration uses one of two classes:
   usually from the `synapse hub` CLI, but embeddable in-process for tests or
   bundled deployments. Configure it with **`HubConfig`**.
 
+<!-- example: runs -->
 ```python
 from synapse_channel import SynapseAgent, SynapseHub, HubConfig
 ```
@@ -69,6 +70,7 @@ from synapse_channel import SynapseAgent, SynapseHub, HubConfig
 This loop connects, waits for a matched claim grant, records a checkpoint,
 updates the task and confirms release. Each operation has a bounded wait:
 
+<!-- example: illustrates live-hub -->
 ```python
 """Confirm a claim, checkpoint, status update and release on a local hub."""
 
@@ -211,6 +213,7 @@ or pass a `HubConfig` directly to `SynapseHub`. Family records own defaults;
 normalized settings. Existing writable names such as `hub.max_clients` update
 that hub's record without changing a record shared with another hub.
 
+<!-- example: runs -->
 ```python
 from synapse_channel import HubConfig
 from synapse_channel.core.hub_factory import build_hub
@@ -250,6 +253,7 @@ Supplied journal, attachment and replay stores remain caller-owned.
 For an embedded disposable hub, pass port `0` and wait for the live address;
 this keeps socket selection and binding atomic:
 
+<!-- example: runs -->
 ```python
 import asyncio
 
@@ -364,6 +368,7 @@ that a vendor processed them.
 tables and columns, sets the journal mode and records the store format. An
 offline reader of a live journal opens `EventLogReader` instead:
 
+<!-- example: illustrates external-store -->
 ```python
 from synapse_channel.core.persistence_reader import EventLogReader
 
@@ -405,6 +410,7 @@ Merkle checkpoint verification and the multihub peer fetcher make (`iter_events`
 A memory consumer reads the live hub's findings and marked chat through its own
 authenticated connection, never by opening the journal:
 
+<!-- example: illustrates live-hub -->
 ```python
 import asyncio
 
@@ -459,6 +465,7 @@ never continue. The frames are described in
 
 Use the explicit storage module for one directed chat's durable receipt:
 
+<!-- example: runs -->
 ```python
 from synapse_channel.core.persistence_receipt_view import read_delivery_receipt
 
@@ -502,6 +509,7 @@ that a model read or acted on the message.
 Host monitoring uses explicit module imports; it does not add process-control
 methods or top-level package exports:
 
+<!-- example: runs -->
 ```python
 import os
 
