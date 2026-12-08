@@ -216,6 +216,12 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- An adapter install of an existing 0664 file of the user's private group
+  that is interrupted between the replacement taking the file's mode and its
+  rename can be recovered again. `synapse adapters recover` refused the 0664
+  scratch replacement as not owner-only. A replacement may now carry group
+  write under the same private-group rule as its target; the custody lock and
+  journal stay owner-only.
 - An armed dashboard no longer answers `503` with "name conflict" when an
   operator write follows another at once (`dashboard_operator.py`,
   `docs/cli.md`). Every relay connects under the same relay identity, and the

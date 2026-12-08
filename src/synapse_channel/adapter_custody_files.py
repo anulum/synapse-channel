@@ -145,8 +145,10 @@ def validate_auxiliary(path: Path, *, allow_readable: bool = False) -> None:
     path : pathlib.Path
         A lock, journal or replacement file in the private custody directory.
     allow_readable : bool, optional
-        Accept a prepared replacement's original read permissions, never write
-        access by another user. Its private containing directory remains required.
+        Accept a prepared replacement's original permissions, never write
+        access by another user: read access for anyone, and group write only
+        when the group is provably the owner's private group, as for the target
+        it replaces. Its private containing directory remains required.
 
     Raises
     ------
@@ -157,8 +159,13 @@ def validate_auxiliary(path: Path, *, allow_readable: bool = False) -> None:
     if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
         raise AdapterCustodyError("Unsafe adapter custody file.")
     if hasattr(os, "geteuid"):
-        forbidden = 0o022 if allow_readable else 0o077
-        if info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) & forbidden:
+        euid = os.geteuid()
+        if allow_readable:
+            # A replacement keeps its target's mode, which may be 0664 under a private group.
+            exposed = write_bits_refusal(info, path, expected_uid=euid) is not None
+        else:
+            exposed = bool(stat.S_IMODE(info.st_mode) & 0o077)
+        if info.st_uid != euid or exposed:
             raise AdapterCustodyError("Adapter custody file is not owner-only.")
     else:
         assert_owner_only_file_path(path, purpose="adapter custody")
