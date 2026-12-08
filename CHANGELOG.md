@@ -20,6 +20,12 @@ execution evidence when carrying a release claim forward.
 
 ### Added
 
+- Commit subjects are Conventional Commits headers,
+  `<type>[(<scope>)][!]: <description>`, with a type from a fixed set, a
+  lower-case scope and no closing full stop. The `commit-msg` hook checks
+  every new subject. The `commit-trailers` history audit checks the commits
+  whose own copy of `tools/check_commit_trailers.py` carries the rule, so
+  published history stays valid. `CONTRIBUTING.md` lists the types.
 - The Python examples in `docs/` are checked: each fenced block is marked
   `runs` (run in an isolated interpreter that must exit 0) or `illustrates`
   with a reason from a closed set (compiled, with every `synapse_channel`

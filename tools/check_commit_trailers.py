@@ -6,7 +6,7 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE CHANNEL — forward-only commit-message policy
-"""Enforce seat, authorship, subject-language and hook-use rules on new commits.
+"""Enforce seat, authorship, subject and hook-use rules on new commits.
 
 With a message-file argument, this module is the local ``commit-msg`` hook.
 Without one, it audits every commit after the policy baseline. CI may pass an
@@ -28,6 +28,11 @@ A message may name the work items it serves in ``Work-Item: <NS>-<N>[/<shard>]``
 trailers. The closing trailers form one paragraph that ends the message, in
 the order ``Work-Item:`` lines, the optional stamp, ``Seat:``, then the
 authorship line.
+
+The subject is a Conventional Commits header, ``<type>[(<scope>)][!]: <description>``.
+The type is one of :data:`CONVENTIONAL_TYPES`, the scope is lower case, and the
+description neither starts with a space nor ends with a full stop. A revert is
+``revert: …``; Git's default ``Revert "…"`` subject is refused.
 
 A commit message is a public surface, so its body is checked as well. It may
 not carry an attribution trailer that a vendor tool injects, an agent seat
@@ -141,6 +146,27 @@ FIRST_BODY_POLICY_MARKER = "commit-body-policy-v1"
 # order to a commit only when that commit's own copy of this tool carries this
 # marker, so history published before the rule keeps its old closing lines.
 TRAILER_ORDER_POLICY_MARKER = "commit-trailer-order-v1"
+# The audit applies the Conventional Commits subject rule to a commit only when
+# that commit's own copy of this tool carries this marker.
+SUBJECT_POLICY_MARKER = "commit-subject-policy-v1"
+CONVENTIONAL_TYPES = (
+    "bench",
+    "build",
+    "chore",
+    "ci",
+    "docs",
+    "feat",
+    "fix",
+    "perf",
+    "refactor",
+    "release",
+    "revert",
+    "style",
+    "test",
+)
+CONVENTIONAL_SUBJECT_RE = re.compile(
+    r"^(?P<type>[a-z]+)(?:\((?P<scope>[a-z0-9][a-z0-9._/-]*)\))?!?: (?P<description>\S.*)$"
+)
 INJECTED_TRAILER_RE = re.compile(
     r"^\s*(Co-Authored-By|Claude-Session|Signed-Off-By-Agent|Agent-Model|Generated with \[?Claude"
     r"|\N{ROBOT FACE} Generated with)",
@@ -273,6 +299,23 @@ def _message_violations(message: str) -> list[str]:
     return violations
 
 
+def subject_violations(message: str) -> list[str]:
+    """Return why the subject is not a Conventional Commits header of an allowed type."""
+    subject = _subject(message)
+    match = CONVENTIONAL_SUBJECT_RE.fullmatch(subject)
+    if match is None:
+        return [
+            "subject is not a Conventional Commits header "
+            f"`<type>[(<scope>)][!]: <description>`: '{subject}'"
+        ]
+    violations: list[str] = []
+    if match.group("type") not in CONVENTIONAL_TYPES:
+        violations.append(f"unknown Conventional Commits type '{match.group('type')}'")
+    if subject.endswith("."):
+        violations.append("the subject description ends with a full stop")
+    return violations
+
+
 def locked_trailer_violations(message: str) -> list[str]:
     """Return why ``Work-Item:`` trailers or the closing trailer order break the locked rule."""
     lines = message.splitlines()
@@ -364,7 +407,10 @@ def _check_message_file(path: Path, *, stamp: bool = False) -> int:
         print(f"cannot read commit message {path}: {exc}", file=sys.stderr)
         return 2
     violations = (
-        _message_violations(message) + locked_trailer_violations(message) + body_violations(message)
+        _message_violations(message)
+        + subject_violations(message)
+        + locked_trailer_violations(message)
+        + body_violations(message)
     )
     if not violations:
         if not stamp:
@@ -435,7 +481,7 @@ def _stamp_violations(git: str, root: Path, commit: str, message: str) -> list[s
 
 
 def _versioned_policy_violations(git: str, root: Path, commit: str, message: str) -> list[str]:
-    """Return body and trailer-order violations under the rules of ``commit``'s tool copy."""
+    """Return subject, body and trailer-order violations under ``commit``'s tool copy."""
     tool = subprocess.run(
         [git, "-C", str(root), "show", f"{commit}:{TOOL_PATH}"],
         check=False,
@@ -444,6 +490,8 @@ def _versioned_policy_violations(git: str, root: Path, commit: str, message: str
     if tool.returncode != 0:
         return []
     violations: list[str] = []
+    if SUBJECT_POLICY_MARKER.encode() in tool.stdout:
+        violations += subject_violations(message)
     if TRAILER_ORDER_POLICY_MARKER.encode() in tool.stdout:
         violations += locked_trailer_violations(message)
     if BODY_POLICY_MARKER.encode() in tool.stdout:

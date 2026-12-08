@@ -673,3 +673,80 @@ def test_stamp_message_inserts_between_work_item_and_seat() -> None:
         "Seat: 23696",
         AUTHORSHIP,
     ]
+
+
+@pytest.mark.parametrize(
+    "subject",
+    [
+        *(f"{kind}: change the gate" for kind in GATE.CONVENTIONAL_TYPES),
+        "feat(cli): add a command",
+        "fix(core/tools): keep the slash scope",
+        "build(v0.99.x): keep the dotted scope",
+        "feat!: break the wire format",
+        "refactor(api)!: rename a public function",
+    ],
+)
+def test_conventional_commits_subjects_are_accepted(tmp_path: Path, subject: str) -> None:
+    message = _message(subject=subject)
+    assert GATE.subject_violations(message) == []
+    assert GATE.main([str(_message_file(tmp_path, message))]) == 0
+
+
+@pytest.mark.parametrize(
+    ("subject", "expected"),
+    [
+        ("fix the gate", "not a Conventional Commits header"),
+        ("fix:", "not a Conventional Commits header"),
+        ("fix:  two spaces", "not a Conventional Commits header"),
+        ("fix(): empty scope", "not a Conventional Commits header"),
+        ("fix(API): upper-case scope", "not a Conventional Commits header"),
+        ("Fix: upper-case type", "not a Conventional Commits header"),
+        ("Merge branch 'feature' into main", "not a Conventional Commits header"),
+        ('Revert "fix: the gate"', "not a Conventional Commits header"),
+        ("feature: an unknown type", "unknown Conventional Commits type 'feature'"),
+        ("fix: ends with a full stop.", "ends with a full stop"),
+    ],
+    ids=[
+        "no-colon",
+        "empty",
+        "leading-space",
+        "empty-scope",
+        "upper-scope",
+        "upper-type",
+        "merge",
+        "git-revert",
+        "unknown-type",
+        "full-stop",
+    ],
+)
+def test_other_subjects_are_refused_by_the_hook(
+    tmp_path: Path, subject: str, expected: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    message = _message(subject=subject)
+    violations = GATE.subject_violations(message)
+    assert len(violations) == 1 and expected in violations[0]
+    assert GATE.main([str(_message_file(tmp_path, message))]) == 1
+    assert expected in capsys.readouterr().err
+
+
+def test_history_audit_applies_the_subject_rule_only_where_the_commit_carries_it(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Subjects published before the rule stay valid; a commit carrying the rule is checked."""
+    repo = _repo(tmp_path)
+    baseline = _commit(repo, "historical baseline", "base")
+    _commit_tool(repo, "# a tool copy from before the subject rule\n")
+    older = _commit(repo, _message(subject="Tighten the gate"), "older")
+    _commit_tool(repo, f"# carries {GATE.SUBJECT_POLICY_MARKER}\n")
+    current = _commit(repo, _message(subject="Tighten the gate"), "current")
+
+    assert GATE._audit_range(f"{baseline}..{older}", repo=repo) == 0
+    capsys.readouterr()
+    assert GATE._audit_range(f"{older}..{current}", repo=repo) == 1
+    output = capsys.readouterr().out
+    assert current[:12] in output
+    assert "not a Conventional Commits header" in output
+
+
+def test_the_repository_tool_carries_the_subject_rule_marker() -> None:
+    assert GATE.SUBJECT_POLICY_MARKER in TOOL_PATH.read_text(encoding="utf-8")

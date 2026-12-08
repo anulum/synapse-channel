@@ -60,6 +60,14 @@ remain unchanged.
    are not installed cannot be pushed. Run `make install-hooks` in every
    worktree, and never land commits through a temporary index.
 
+   The subject is a Conventional Commits header,
+   `<type>[(<scope>)][!]: <description>`. The type is one of `bench`, `build`,
+   `chore`, `ci`, `docs`, `feat`, `fix`, `perf`, `refactor`, `release`, `revert`,
+   `style` and `test`. The scope is lower case, and the description does not
+   end with a full stop. Write a revert as `revert: …`, not Git's default
+   `Revert "…"`. The hook checks every new subject; the history audit checks
+   the commits made after the rule was introduced.
+
    A commit message is public, so the same hook also reads its subject and
    body. It refuses attribution trailers that a tool adds by default
    (`Co-Authored-By`, `Claude-Session`, "Generated with …") and internal
