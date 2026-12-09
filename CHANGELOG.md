@@ -263,6 +263,11 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- The vendor discovery and GitHub host inspection tools refuse a JSON feed
+  nested more than 512 levels deep before they decode it. They had relied
+  on the decoder running out of recursion, which CPython 3.14 and 3.15 no
+  longer do on a hosted runner's 16 MiB stack, so a 100 000-level feed
+  decoded instead of being recorded as unavailable.
 - The `formal` workflow's kernel replay names the Lean library it checks
   (`leanchecker SynapseFormal`). Without an argument, `leanchecker` took the
   package name `synapse_formal` as a module, found no compiled files and

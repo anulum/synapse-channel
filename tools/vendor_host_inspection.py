@@ -69,6 +69,55 @@ class ResponseTooLarge(InspectionError):
     """GitHub answered with more than the bounded response size; a retry cannot help."""
 
 
+MAX_JSON_DEPTH = 512
+"""Deepest array or object nesting a public JSON response may have."""
+_JSON_STRING = re.compile(r'"(?:[^"\\]|\\.)*"', re.DOTALL)
+
+
+class JSONTooDeep(ValueError):
+    """A public JSON response nests deeper than its bound."""
+
+
+def loads_bounded_json(body: bytes, max_depth: int = MAX_JSON_DEPTH) -> object:
+    """Decode ``body`` as JSON after refusing nesting deeper than ``max_depth``.
+
+    The bound is checked before the decoder runs, so a response is refused the same
+    way on every interpreter. How deep :func:`json.loads` itself recurses depends on
+    the Python version and the thread's stack: CPython 3.14 decodes far deeper
+    nesting on a 16 MiB stack than 3.12 does.
+
+    Parameters
+    ----------
+    body : bytes
+        The response body, in any encoding :func:`json.loads` accepts.
+    max_depth : int, optional
+        Deepest array or object nesting accepted outside strings.
+
+    Returns
+    -------
+    object
+        The decoded JSON value.
+
+    Raises
+    ------
+    JSONTooDeep
+        When the nesting outside strings exceeds ``max_depth``, or the decoder
+        still runs out of recursion.
+    UnicodeError, ValueError
+        When ``body`` is not valid JSON text, as from :func:`json.loads`.
+    """
+    text = body.decode(json.detect_encoding(body), "surrogatepass")
+    depth = 0
+    for bracket in re.findall(r"[\[\]{}]", _JSON_STRING.sub("", text)):
+        depth += 1 if bracket in "[{" else -1
+        if depth > max_depth:
+            raise JSONTooDeep(f"JSON nested deeper than {max_depth} levels")
+    try:
+        return json.loads(text)
+    except RecursionError as exc:
+        raise JSONTooDeep("JSON nested too deep to decode") from exc
+
+
 _InspectionResult = TypeVar("_InspectionResult")
 
 
@@ -142,10 +191,10 @@ def fetch_github_json(url: str) -> dict[str, Any]:
     if len(body) > MAX_RESPONSE_BYTES:
         raise ResponseTooLarge("GitHub metadata exceeded byte limit")
     try:
-        value = json.loads(body)
-    except (UnicodeError, ValueError, RecursionError) as exc:
-        # A body nested deeper than the decoder recurses is refused like malformed JSON,
-        # so it is recorded as unavailable instead of escaping the whole scan.
+        value = loads_bounded_json(body)
+    except (UnicodeError, ValueError) as exc:
+        # A body nested past the bound (JSONTooDeep is a ValueError) is refused like
+        # malformed JSON, so it is recorded as unavailable instead of escaping the scan.
         raise InspectionError("GitHub metadata JSON is invalid") from exc
     if not isinstance(value, dict):
         raise InspectionError("GitHub metadata root is invalid")

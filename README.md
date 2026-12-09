@@ -1988,7 +1988,7 @@ an installed protected runtime or revocation fencing.
 | Classes | 1827 |
 | Wire message types | 139 |
 | CLI subcommands | 374 |
-| Test functions | 17475 |
+| Test functions | 17479 |
 | Benchmark harnesses | 17 |
 | Documentation pages | 108 |
 | GitHub Actions workflows | 34 |

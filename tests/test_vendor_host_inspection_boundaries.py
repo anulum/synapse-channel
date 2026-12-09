@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import base64
 import io
+import json
 import time
 from collections.abc import Mapping
 from email.message import Message
@@ -496,3 +497,52 @@ def test_owner_history_and_release_digest_are_bounded() -> None:
     no_release = inspection.host_provenance(_host(name), fetch=missing_release)
     assert no_release["owner_public_repos"] == 1
     assert no_release["release_digest_present"] is False
+
+
+@pytest.mark.parametrize(
+    ("body", "depth", "accepted"),
+    [
+        (b"[" * 4 + b"]" * 4, 4, True),
+        (b"[" * 5 + b"]" * 5, 4, False),
+        (b'{"a": "[[[[[[{{{{"}', 1, True),
+        (b'{"a": "\\"[[[[[["}', 1, True),
+        (b'{"a": {"b": {"c": 1}}}', 2, False),
+        ("[[1]]".encode("utf-16"), 2, True),
+    ],
+    ids=["at-bound", "past-bound", "brackets-in-string", "escaped-quote", "objects", "utf-16"],
+)
+def test_bounded_json_counts_only_nesting_outside_strings(
+    body: bytes, depth: int, accepted: bool
+) -> None:
+    """Nesting is measured outside strings and refused past the bound before decoding."""
+    if accepted:
+        assert inspection.loads_bounded_json(body, depth) == json.loads(body)
+    else:
+        with pytest.raises(inspection.JSONTooDeep, match=f"deeper than {depth} levels"):
+            inspection.loads_bounded_json(body, depth)
+
+
+def test_bounded_json_refuses_deep_nesting_whatever_the_decoder_could_reach() -> None:
+    """100 000 levels are refused at the bound, not left to the interpreter's stack."""
+    nested = b'{"a":' + b"[" * 100_000 + b"]" * 100_000 + b"}"
+    with pytest.raises(inspection.JSONTooDeep, match="deeper than 512 levels"):
+        inspection.loads_bounded_json(nested)
+
+
+def test_bounded_json_turns_a_decoder_recursion_error_into_too_deep(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An interpreter whose decoder stops before the bound still refuses with the typed error."""
+
+    def recursion(text: str) -> object:
+        raise RecursionError("maximum recursion depth exceeded")
+
+    monkeypatch.setattr("json.loads", recursion)
+    with pytest.raises(inspection.JSONTooDeep, match="too deep to decode"):
+        inspection.loads_bounded_json(b"[1]")
+
+
+def test_bounded_json_passes_malformed_text_on_as_the_decoder_error() -> None:
+    """A body that is not JSON keeps json.loads's own error, which callers already refuse."""
+    with pytest.raises(json.JSONDecodeError):
+        inspection.loads_bounded_json(b'{"a": }')
