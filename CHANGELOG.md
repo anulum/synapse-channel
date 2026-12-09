@@ -259,6 +259,10 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- The `formal` workflow's kernel replay names the Lean library it checks
+  (`leanchecker SynapseFormal`). Without an argument, `leanchecker` took the
+  package name `synapse_formal` as a module, found no compiled files and
+  failed the job after the proofs had built.
 - Clients identify a connected hub that did not send its welcome. A client
   disconnect during the welcome is cleaned up normally. Presence listeners
   and stdio MCP bridges exit with status 78 when their registration needs a

@@ -39,7 +39,8 @@ statement, and the two are tied together by a test rather than by a proof.
 Every theorem below depends only on Lean's standard axioms (`propext`,
 `Classical.choice`, `Quot.sound`). The `formal` workflow checks this with
 `#print axioms` (`formal/lean/Axioms.lean` and `tools/check_lean_axioms.py`), and
-replays the whole environment through Lean's kernel checker. A `sorry`, `admit`,
+replays every module of the `SynapseFormal` library through Lean's kernel checker
+(`leanchecker SynapseFormal`). A `sorry`, `admit`,
 `native_decide` or a declared `axiom` fails it.
 
 | Invariant | Theorems | Python |

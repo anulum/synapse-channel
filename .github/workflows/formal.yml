@@ -41,6 +41,9 @@ jobs:
           test: "false"
           lint: "false"
           leanchecker: "true"
+          # Without a module, leanchecker looks for the package name (synapse_formal)
+          # as a module and finds no oleans; name the library it must replay.
+          leanchecker-args: "SynapseFormal"
           use-github-cache: "false"
       - name: Every claimed theorem rests only on Lean's standard axioms
         working-directory: formal/lean
