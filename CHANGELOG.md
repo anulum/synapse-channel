@@ -158,6 +158,10 @@ execution evidence when carrying a release claim forward.
   moves, including the three added after Dependabot opened the update
   (`clusterfuzzlite.yml`, `formal.yml` and `python-next.yml`), and so do the
   four tests that hold the Harden-Runner pin.
+- The GitHub App's hash-locked development profile moves `synapse-channel`
+  from 0.99.71 to 0.99.74, the current release (Dependabot #193 proposed
+  0.99.73). The hashes are the ones PyPI lists for 0.99.74; nothing else in
+  the lock moves.
 - The GitHub App's hash-locked development profile moves `cryptography` to
   51.0.1, `filelock` to 4.3.3 and `idna` to 3.21 (Dependabot #190 and #191).
   The hashes are the ones PyPI lists for each release.
