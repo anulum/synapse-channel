@@ -23,6 +23,11 @@ different places; this module reads the ones that a process does not hold open:
 * **OpenCode** keeps them in its SQLite database, table ``session``, with the
   directory and the creation time.
 
+Claude writes its per-process sessions file when the agent starts, but
+resumes only a session with a transcript (``~/.claude/projects/<dir>/<id>.jsonl``):
+it refuses any other id ("No conversation found"). A Claude id therefore
+counts only once its transcript exists, wherever it was read.
+
 Only Grok's file names the process. For the others, a session belongs to an
 agent when it was started in the agent's working directory after the agent
 started, and an id is returned only when exactly one session fits: two
@@ -151,6 +156,34 @@ def flag_session(vendor: str | None, argvs: Iterable[Sequence[str]]) -> str | No
             if flag in flags and is_session_id(vendor, value):
                 return value
     return None
+
+
+def resumable(vendor: str | None, session: str, home: Path | None) -> bool:
+    """Return whether the vendor would resume ``session``.
+
+    Claude resumes only a session with a transcript under its projects
+    directory; every other vendor's id is taken as read. Without a home no
+    transcript can be found, so no Claude id is resumable.
+
+    Parameters
+    ----------
+    vendor : str or None
+        The agent's vendor.
+    session : str
+        The id read for the agent.
+    home : pathlib.Path or None
+        The user's home.
+
+    Returns
+    -------
+    bool
+        ``False`` only for a Claude id of the wrong shape or without a transcript.
+    """
+    if vendor != "claude":
+        return True
+    if home is None or not is_session_id("claude", session):
+        return False
+    return any((home / ".claude" / "projects").glob(f"*/{session}.jsonl"))
 
 
 @dataclass(frozen=True)

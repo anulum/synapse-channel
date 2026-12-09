@@ -74,7 +74,10 @@ execution evidence when carrying a release claim forward.
   session database, which name only a working directory and a start time: an
   id is recorded only when exactly one session of that directory began after
   the agent did, and a Gemini chat counts only once the model has replied in
-  it, because Gemini resumes no empty chat. Each vendor's own session options
+  it, because Gemini resumes no empty chat. A Claude id counts only once
+  Claude has written its transcript: Claude writes its per-process sessions
+  file at launch but refuses to resume an id without a transcript ("No
+  conversation found"). Each vendor's own session options
   are read from its argument vector (`--session-id` included), and never when
   the vector forks the session. `ledger restore` resumes Gemini with
   `gemini --resume`, Kimi with `kimi --session` and OpenCode with

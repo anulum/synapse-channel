@@ -211,12 +211,22 @@ def test_open_files_are_read_and_a_vanished_one_is_skipped(tmp_path: Path) -> No
 # --- native session ids --------------------------------------------------------------------
 
 
+def _transcript(home: Path, session: str) -> None:
+    """Claude's transcript of a session, which it needs to resume it."""
+    folder = home / ".claude" / "projects" / "-work"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / f"{session}.jsonl").write_text("{}\n", encoding="utf-8")
+
+
 def test_a_claude_session_comes_from_its_per_process_file(tmp_path: Path) -> None:
     procs = {600: Proc(600, 1, ("claude",), 60)}
     sessions = tmp_path / ".claude" / "sessions"
     sessions.mkdir(parents=True)
     (sessions / "600.json").write_text(json.dumps({"sessionId": SID}), encoding="utf-8")
     kids = session_ledger_collect.children(procs)
+    # Claude writes the file at launch; with no transcript yet it would not resume the id.
+    assert native_session("claude", 600, procs, kids, home=tmp_path) == (None, None)
+    _transcript(tmp_path, SID)
     assert native_session("claude", 600, procs, kids, home=tmp_path) == (
         SID,
         "claude_sessions_file",
@@ -231,8 +241,13 @@ def test_a_claude_session_comes_from_its_per_process_file(tmp_path: Path) -> Non
 
 def test_a_resume_flag_names_the_session(tmp_path: Path) -> None:
     kids = session_ledger_collect.children(PROCS)
-    found = native_session("claude", 500, PROCS, kids, home=None, proc_root=tmp_path)
+    found = native_session("claude", 500, PROCS, kids, home=tmp_path, proc_root=tmp_path)
+    assert found == (None, None)  # no transcript yet
+    _transcript(tmp_path, SID)
+    found = native_session("claude", 500, PROCS, kids, home=tmp_path, proc_root=tmp_path)
     assert found == (SID, "argv_resume_flag")
+    found = native_session("claude", 500, PROCS, kids, home=None, proc_root=tmp_path)
+    assert found == (None, None)  # no home: no transcript can be found
 
 
 def test_an_open_codex_rollout_names_the_session(tmp_path: Path) -> None:
@@ -495,6 +510,7 @@ def test_a_tmux_that_cannot_run_stops(tmp_path: Path) -> None:
 
 
 def test_sessions_and_agents_are_observed(tmp_path: Path) -> None:
+    _transcript(tmp_path / "home", SID)
     runner = _tmux()
     rows = observe_host(_host(tmp_path, runner))
     by_pid = {row["pid"]: row for row in rows.values()}

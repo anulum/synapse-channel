@@ -33,6 +33,7 @@ from synapse_channel.session_ledger_vendors import (
     is_session_id,
     kimi_session,
     opencode_session,
+    resumable,
     store_session,
 )
 
@@ -449,3 +450,19 @@ def test_a_store_is_read_only_for_its_vendor_and_its_exactness(tmp_path: Path) -
     fresh = _kimi_dir(tmp_path, KIMI_A, STARTED + 5)
     _kimi(tmp_path, [{"sessionId": KIMI_A, "sessionDir": fresh, "workDir": CWD}])
     assert store_session("kimi", AGENT, tmp_path, exact=False) == (KIMI_A, "kimi_session_index")
+
+
+# --- what a vendor would resume ------------------------------------------------------------
+
+
+def test_claude_resumes_only_a_session_with_a_transcript(tmp_path: Path) -> None:
+    assert not resumable("claude", UUID_A, tmp_path)
+    folder = tmp_path / ".claude" / "projects" / "-home-user-work"
+    folder.mkdir(parents=True)
+    (folder / f"{UUID_A}.jsonl").write_text("{}\n", encoding="utf-8")
+    assert resumable("claude", UUID_A, tmp_path)
+    assert not resumable("claude", UUID_B, tmp_path)
+    assert not resumable("claude", UUID_A, None)  # no home: no transcript to find
+    assert not resumable("claude", "*", tmp_path)  # never a pattern
+    for vendor in ("codex", "grok", "gemini", "agy", "kimi", "opencode", None):
+        assert resumable(vendor, UUID_B, None)  # their ids are taken as read

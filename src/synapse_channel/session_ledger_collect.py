@@ -59,7 +59,7 @@ from synapse_channel.session_ledger import (
     row_id,
     sync_directory,
 )
-from synapse_channel.session_ledger_vendors import Agent, flag_session, store_session
+from synapse_channel.session_ledger_vendors import Agent, flag_session, resumable, store_session
 
 UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 INTERPRETER = re.compile(r"python[0-9.]*|node|nodejs|bun|deno")
@@ -269,8 +269,25 @@ def native_session(
     own in an argument vector, a file the agent holds open (a Codex rollout, an
     agy conversation), and last a store that names only the directory and the
     time a session started (Gemini, Kimi, OpenCode), trusted only when exactly
-    one session fits.
+    one session fits. An id its vendor would not resume (a Claude session
+    without a transcript) is no id.
     """
+    found = _native_source(vendor, pid, procs, kids, home=home, proc_root=proc_root)
+    if found[0] is not None and not resumable(vendor, found[0], home):
+        return None, None
+    return found
+
+
+def _native_source(
+    vendor: str | None,
+    pid: int,
+    procs: Mapping[int, Proc],
+    kids: Mapping[int, list[int]],
+    *,
+    home: Path | None,
+    proc_root: Path,
+) -> tuple[str | None, str | None]:
+    """Return the first id a source names for the agent, and the source."""
     tree = [pid] + [d for d in descendants(pid, kids) if agent_vendor(procs[d].argv) == vendor]
     claude = _claude_session(tree, home) if vendor == "claude" else None
     if claude:

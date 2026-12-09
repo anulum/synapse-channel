@@ -173,7 +173,9 @@ class Host:
         if word == "capture-pane":
             shown = self.restored and "not-resumed" not in self.breaks
             return self._done(args, 0, f"RESUMED --resume {self.session_id}\n" if shown else "")
-        if word == "display-message":
+        if word == "display-message":  # only a running server can say its socket
+            if not (self.alive or self.restored):
+                return self._done(args, 1, "no server running\n")
             socket_file = self.tmp / ("synapse-drill-x" if "foreign" not in self.breaks else "x")
             socket_file.write_text("")
             return self._done(args, 0, f"{socket_file}\n")
@@ -256,10 +258,23 @@ def test_a_hub_that_will_not_stop_is_killed_and_a_foreign_socket_is_left(tmp_pat
     assert (tmp_path / "x").exists()  # not the drill's: never removed
 
 
-def test_a_tmux_that_cannot_say_its_socket_still_ends(tmp_path: Path) -> None:
-    result, host, _lines = _drill(tmp_path, "display-message")
+@pytest.mark.parametrize("breaks", [("display-message",), ("raise display-message",)])
+def test_a_tmux_that_cannot_say_its_socket_still_ends(
+    tmp_path: Path, breaks: tuple[str, ...]
+) -> None:
+    result, host, _lines = _drill(tmp_path, *breaks)
     assert result.ok
     assert host.commands[-1][1] == "kill-server"
+
+
+def test_the_socket_learnt_at_the_start_is_removed_when_the_server_is_gone(
+    tmp_path: Path,
+) -> None:
+    result, host, _lines = _drill(tmp_path, "ledger restore")  # nothing runs after the cut
+    assert result.step == "restore"
+    asked = [c for c in host.commands if c[1] == "display-message"]
+    assert len(asked) == 2  # at the start, and in vain at the end
+    assert not (tmp_path / "synapse-drill-x").exists()
 
 
 def test_a_drill_that_cannot_even_prepare_leaves_nothing(tmp_path: Path) -> None:

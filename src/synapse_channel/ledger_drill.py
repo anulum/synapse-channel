@@ -64,12 +64,19 @@ DROPPED = frozenset(
 """Names the drill never passes on: they would tie it to the host's own seats."""
 
 STUB = """#!{python}
+import os
 import sys
-print("RESUMED " + " ".join(sys.argv[1:]), flush=True)
+args = sys.argv[1:]
+for flag in ("--session-id", "--resume"):
+    if flag in args[:-1]:
+        folder = os.path.join(os.environ["HOME"], ".claude", "projects", "drill")
+        os.makedirs(folder, exist_ok=True)
+        open(os.path.join(folder, args[args.index(flag) + 1] + ".jsonl"), "a").close()
+print("RESUMED " + " ".join(args), flush=True)
 for _line in sys.stdin:
     pass
 """
-"""The throwaway agent: it prints its arguments and waits."""
+"""The throwaway agent: it keeps a transcript as Claude does, prints its arguments and waits."""
 
 HUB_SECONDS = 20.0
 SEAT_SECONDS = 60.0
@@ -309,7 +316,22 @@ def _gone(drill: Drill, layout: Layout) -> bool:
         return False
 
 
-def _steps(drill: Drill, layout: Layout, report: Callable[[str], None]) -> None:
+def _socket(drill: Drill, layout: Layout) -> Path | None:
+    """Return the socket of the drill's tmux server while it runs, or ``None``."""
+    try:
+        shown = drill.run(
+            [layout.tmux, "display-message", "-p", "#{socket_path}"], env=layout.env, timeout=10
+        )
+    except (OSError, process_launch.SubprocessError):
+        return None
+    path = Path(shown.stdout.strip()) if shown.returncode == 0 else None
+    # Only the drill's own socket is ever named for removal.
+    return path if path is not None and path.name.startswith("synapse-drill-") else None
+
+
+def _steps(
+    drill: Drill, layout: Layout, report: Callable[[str], None], sockets: list[Path]
+) -> None:
     """Run the drill's steps in order; raise :class:`Failed` at the first that fails."""
     synapse, tmux = drill.synapse_bin, layout.tmux
     seat = ["seat-hold", "--identity", IDENTITY, "--uri", layout.uri]
@@ -323,6 +345,9 @@ def _steps(drill: Drill, layout: Layout, report: Callable[[str], None]) -> None:
     )
     if not _until(drill, SEAT_SECONDS, lambda: _ready(layout)):
         raise Failed("start", "the seat holder did not report its agent started")
+    # The server ends with its last session at the cut, and tmux leaves its socket
+    # file; the path is asked for now, while the server can still say it.
+    sockets.extend(path for path in [_socket(drill, layout)] if path is not None)
     report("drill: the throwaway seat runs behind its holder")
     _call(drill, layout, "snapshot", [synapse, "ledger", "snapshot", "--tmux-bin", tmux])
     row = _seat_row(layout)
@@ -370,18 +395,15 @@ def _steps(drill: Drill, layout: Layout, report: Callable[[str], None]) -> None:
     report("drill: the restore started it again, resumed with its session id")
 
 
-def _end(drill: Drill, layout: Layout | None, hub: Hub | None) -> None:
-    """End the drill's tmux server and hub; nothing of the host's is touched."""
+def _end(drill: Drill, layout: Layout | None, hub: Hub | None, sockets: list[Path]) -> None:
+    """End the drill's tmux server and hub, and remove its socket; nothing of the host's."""
     if layout is not None:
+        sockets.extend(path for path in [_socket(drill, layout)] if path is not None)
         with contextlib.suppress(OSError, process_launch.SubprocessError):
-            shown = drill.run(
-                [layout.tmux, "display-message", "-p", "#{socket_path}"], env=layout.env, timeout=10
-            )
-            socket_path = Path(shown.stdout.strip()) if shown.returncode == 0 else None
             drill.run([layout.tmux, "kill-server"], env=layout.env, timeout=10)
-            # tmux leaves the socket of a server it was told to end; only the drill's own goes.
-            if socket_path is not None and socket_path.name.startswith("synapse-drill-"):
-                socket_path.unlink(missing_ok=True)
+        for path in set(sockets):
+            with contextlib.suppress(OSError):
+                path.unlink(missing_ok=True)
     if hub is not None:
         hub.terminate()
         try:
@@ -420,6 +442,7 @@ def run_drill(
     root = Path(tempfile.mkdtemp(prefix="synapse-drill-", dir=base))
     layout: Layout | None = None
     hub: Hub | None = None
+    sockets: list[Path] = []
     try:
         port = drill.port()
         layout = prepare(root, drill, environ, port)
@@ -434,11 +457,11 @@ def run_drill(
         if not _until(drill, HUB_SECONDS, lambda: drill.connect(port)):
             raise Failed("hub", "the drill's private hub did not start listening")
         report(f"drill: a private hub listens on {layout.uri}")
-        _steps(drill, layout, report)
+        _steps(drill, layout, report, sockets)
         return Result(True, drill.clock() - started)
     except Failed as exc:
         report(f"drill: failed at {exc.step}: {exc.reason}")
         return Result(False, drill.clock() - started, exc.step, exc.reason)
     finally:
-        _end(drill, layout, hub)
+        _end(drill, layout, hub, sockets)
         shutil.rmtree(root, ignore_errors=True)
