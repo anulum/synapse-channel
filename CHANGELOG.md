@@ -216,6 +216,11 @@ execution evidence when carrying a release claim forward.
 
 ### Changed
 
+- `synapse_channel.restore_plan.held_back(entry, row, *, cwd_exists,
+  tmux_taken)` is now `held_back(entry, *, profiled, cwd_exists,
+  tmux_taken)`. A caller drops `row` and passes `profiled`: false when the
+  seat has a permission profile that this host does not define for its
+  vendor, which holds the seat back as "needs profile".
 - Harden-Runner moves to 2.24.0 and `actions/setup-node` to 7.2.0 (Dependabot
   #192), each pinned to the full commit of its release tag. Every workflow
   moves, including the three added after Dependabot opened the update
@@ -323,6 +328,17 @@ execution evidence when carrying a release claim forward.
   saying it ended. Release verification records an argument the launcher
   refuses, such as one with a NUL byte, as a failed command instead of
   stopping the run.
+
+### Removed
+
+- `synapse_channel.restore_plan.SESSION_ID`, the one plain-token pattern for
+  every vendor's session id. A caller checks an id with
+  `synapse_channel.session_ledger_vendors.is_session_id(vendor, value)`, which
+  matches the shape that vendor's resume option takes.
+- `synapse_channel.session_ledger_collect.RESUME_FLAGS`, one set of resume
+  options for every vendor. A caller reads each vendor's own options from
+  `synapse_channel.session_ledger_vendors.SESSION_FLAGS`, or the session an
+  argument vector names from `flag_session(vendor, argvs)`.
 
 ### Fixed
 
