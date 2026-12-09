@@ -28,29 +28,35 @@ neither fenced nor addressed.
 
 A row that would start is still held back when it cannot come back as the
 same session: no native session id, an id carried over rather than read, an
-id that is not a plain token, or a vendor without a resume form ("no resume
-handle"); a permission profile the restore cannot apply yet ("needs
+id not of the shape its vendor's resume option takes, or a vendor without a
+resume form ("no resume handle"); a permission profile the restore cannot apply yet ("needs
 profile"); a working directory that is gone; or a tmux session name in use.
 A fresh, unresumed session would not be the seat that was lost.
 """
 
 from __future__ import annotations
 
-import re
 from collections.abc import Callable, Collection, Iterable, Mapping
 from dataclasses import dataclass, replace
 from typing import Any
 
 from synapse_channel.reap import safe_key
 from synapse_channel.session_ledger import END_KINDS, UNOBSERVED_END_KINDS, Row
+from synapse_channel.session_ledger_vendors import is_session_id
 
 RESUME_FORMS: Mapping[str, tuple[str, ...]] = {
     "claude": ("claude", "--resume"),
     "codex": ("codex", "resume"),
     "grok": ("grok", "--resume"),
     "agy": ("agy", "--conversation"),
+    "gemini": ("gemini", "--resume"),
+    "kimi": ("kimi", "--session"),
+    "opencode": ("opencode", "--session"),
 }
 """Each vendor's resume command, to which the native session id is appended.
+
+Gemini looks a session up among those of the working directory it starts in,
+which the restore starts it in.
 
 No form carries a permission flag: a restored seat gets exactly the
 permissions its vendor's own configuration gives it.
@@ -61,9 +67,6 @@ LAUNCHERS = frozenset({"seat-hold", "worker-session"})
 
 FAILURES_BEFORE_ATTENTION = 2
 """Restores in a row that could not start the agent before a row needs attention."""
-
-SESSION_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:-]{0,127}")
-"""A native session id the restore passes on: a plain token, never a flag."""
 
 START = "start"
 LIVE = "live"
@@ -189,13 +192,14 @@ def failures(row: Row) -> int:
 
 def resume_command(row: Row) -> tuple[str, ...]:
     """Return the vendor's resume command for the row, or ``()`` without a usable handle."""
-    form = RESUME_FORMS.get(str(row.start.get("vendor")))
+    vendor = str(row.start.get("vendor"))
+    form = RESUME_FORMS.get(vendor)
     native = latest(row, "native_session_id")
     if (
         form is None
         or latest(row, "native_session_id_source") == "carried"
         or not isinstance(native, str)
-        or not SESSION_ID.fullmatch(native)
+        or not is_session_id(vendor, native)
     ):
         return ()
     return (*form, native)

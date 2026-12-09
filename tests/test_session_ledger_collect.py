@@ -309,6 +309,60 @@ def test_an_unknown_vendor_has_no_session(tmp_path: Path) -> None:
     assert native_session(None, 800, procs, kids, home=None, proc_root=tmp_path) == (None, None)
 
 
+def _agent_root(tmp_path: Path, pid: int, cwd: Path) -> Path:
+    """A ``/proc`` with the boot time and one process's working directory."""
+    root = tmp_path / "proc"
+    (root / str(pid)).mkdir(parents=True, exist_ok=True)
+    (root / str(pid) / "cwd").symlink_to(cwd)
+    (root / "stat").write_text("cpu  1 2 3\nbtime 1700000000\n", encoding="ascii")
+    return root
+
+
+def test_a_grok_session_listed_for_the_process_comes_before_its_flag(tmp_path: Path) -> None:
+    procs = {900: Proc(900, 1, ("grok", "--resume", PARENT), 90)}
+    kids = session_ledger_collect.children(procs)
+    listing = tmp_path / "home" / ".grok" / "active_sessions.json"
+    listing.parent.mkdir(parents=True)
+    listing.write_text(json.dumps([{"session_id": SID, "pid": 900, "pid_start": 90}]))
+    found = native_session("grok", 900, procs, kids, home=tmp_path / "home", proc_root=tmp_path)
+    assert found == (SID, "grok_active_sessions")
+    listing.write_text("[]", encoding="utf-8")  # not listed yet: the flag names it
+    found = native_session("grok", 900, procs, kids, home=tmp_path / "home", proc_root=tmp_path)
+    assert found == (PARENT, "argv_resume_flag")
+
+
+def test_a_kimi_session_is_inferred_from_its_index_only_after_every_other_source(
+    tmp_path: Path,
+) -> None:
+    work = tmp_path / "work"
+    work.mkdir()
+    root = _agent_root(tmp_path, 950, work)
+    started = 1_700_000_000 + 500 / os.sysconf("SC_CLK_TCK")
+    session = f"session_{SID}"
+    folder = tmp_path / "home" / ".kimi-code" / "sessions" / "wd_work_0123456789ab" / session
+    folder.mkdir(parents=True)
+    os.utime(folder, (started + 5, started + 5))
+    entry = {"sessionId": session, "sessionDir": str(folder), "workDir": str(work)}
+    index = tmp_path / "home" / ".kimi-code" / "session_index.jsonl"
+    index.write_text(json.dumps(entry) + "\n", encoding="utf-8")
+    procs = {950: Proc(950, 1, ("kimi",), 500)}
+    kids = session_ledger_collect.children(procs)
+    found = native_session("kimi", 950, procs, kids, home=tmp_path / "home", proc_root=root)
+    assert found == (session, "kimi_session_index")
+    named = {950: Proc(950, 1, ("kimi", "--session", f"session_{PARENT}"), 500)}
+    found = native_session(
+        "kimi",
+        950,
+        named,
+        session_ledger_collect.children(named),
+        home=tmp_path / "home",
+        proc_root=root,
+    )
+    assert found == (f"session_{PARENT}", "argv_resume_flag")
+    found = native_session("kimi", 950, procs, kids, home=None, proc_root=root)
+    assert found == (None, None)
+
+
 # --- tmux ----------------------------------------------------------------------------------
 
 

@@ -240,8 +240,12 @@ def test_only_restricts_the_run_to_the_named_identities() -> None:
     [
         (None, "claude_sessions_file", "claude"),  # no native id
         (SID, "carried", "claude"),  # carried over, not read from this session
-        (SID, "claude_sessions_file", "opencode"),  # a vendor without a resume form
+        (SID, "claude_sessions_file", "unlisted"),  # a vendor without a resume form
         (SID, "claude_sessions_file", None),
+        (SID, "kimi_session_index", "kimi"),  # not the shape Kimi's option takes
+        (SID, "opencode_session_db", "opencode"),
+        ("latest", "argv_resume_flag", "gemini"),  # Gemini's other values are not ids
+        (f"session_{SID}", "argv_resume_flag", "claude"),
         ("--dangerously-skip-permissions", "argv_resume_flag", "claude"),  # never a flag
         ("-r", "argv_resume_flag", "claude"),
         ("a b", "argv_resume_flag", "claude"),
@@ -256,6 +260,29 @@ def test_a_seat_without_a_usable_resume_handle_is_not_started(
     events = [opened, _native(opened["row_id"], native, source), _end(opened["row_id"], "boot_cut")]
     (entry,) = _plan(events)
     assert (entry.state, entry.command) == (NO_HANDLE, ())
+
+
+@pytest.mark.parametrize(
+    ("vendor", "native", "command"),
+    [
+        ("grok", SID, ("grok", "--resume", SID)),
+        ("gemini", SID, ("gemini", "--resume", SID)),
+        ("agy", SID, ("agy", "--conversation", SID)),
+        ("kimi", f"session_{SID}", ("kimi", "--session", f"session_{SID}")),
+        (
+            "opencode",
+            "ses_eb4a3c45bffetFRSAJVp55",
+            ("opencode", "--session", "ses_eb4a3c45bffetFRSAJVp55"),
+        ),
+    ],
+)
+def test_each_vendor_resumes_with_its_own_form_and_id(
+    vendor: str, native: str, command: tuple[str, ...]
+) -> None:
+    opened = _start(PREV, 10, vendor=vendor)
+    events = [opened, _native(opened["row_id"], native), _end(opened["row_id"], "boot_cut")]
+    (entry,) = _plan(events)
+    assert (entry.state, entry.command) == (START, command)
 
 
 def test_a_native_id_read_at_the_start_is_used_when_nothing_was_observed() -> None:

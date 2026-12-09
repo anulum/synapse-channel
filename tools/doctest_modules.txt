@@ -10,3 +10,4 @@ src/synapse_channel/core/lifecycle.py
 src/synapse_channel/core/owner_private_group.py
 src/synapse_channel/core/protocol.py
 src/synapse_channel/core/scoping.py
+src/synapse_channel/session_ledger_vendors.py

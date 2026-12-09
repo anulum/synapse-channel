@@ -20,6 +20,19 @@ execution evidence when carrying a release claim forward.
 
 ### Added
 
+- The session ledger reads a running agent's session for every vendor it
+  starts again: Gemini, Kimi and OpenCode join Claude, Codex, Grok and agy.
+  `ledger snapshot` reads Grok's list of active sessions, which names the
+  process, and Gemini's chat files, Kimi's session index and OpenCode's
+  session database, which name only a working directory and a start time: an
+  id is recorded only when exactly one session of that directory began after
+  the agent did, and a Gemini chat counts only once the model has replied in
+  it, because Gemini resumes no empty chat. Each vendor's own session options
+  are read from its argument vector (`--session-id` included), and never when
+  the vector forks the session. `ledger restore` resumes Gemini with
+  `gemini --resume`, Kimi with `kimi --session` and OpenCode with
+  `opencode --session`, and passes an id on only in the shape its vendor's
+  option takes (a UUID; `session_<uuid>` for Kimi; `ses_…` for OpenCode).
 - The documentation site serves `llms.txt` at its root, the llmstxt.org index:
   the site name, its summary, and one line per page with its title, absolute
   URL and a one-sentence description. `tools/generate_llms_txt.py --update`

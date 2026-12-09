@@ -56,11 +56,11 @@ from synapse_channel.session_ledger import (
     row_id,
     sync_directory,
 )
+from synapse_channel.session_ledger_vendors import Agent, flag_session, store_session
 
 UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 INTERPRETER = re.compile(r"python[0-9.]*|node|nodejs|bun|deno")
 """Executables that run an agent's script; the script then names the agent."""
-RESUME_FLAGS = frozenset({"--resume", "-r", "--conversation", "resume"})
 NO_SERVER_MARKERS = ("no server running", "error connecting to")
 """tmux's words for "there is no server", which is not an error for a collector."""
 
@@ -231,16 +231,6 @@ def _claude_session(tree: Iterable[int], home: Path | None) -> str | None:
     return None
 
 
-def _resume_flag(tree: Iterable[int], procs: Mapping[int, Proc]) -> str | None:
-    """Return the session id a resume flag names in an argument vector, read in memory only."""
-    for member in tree:
-        argv = procs[member].argv
-        for flag, value in zip(argv, argv[1:], strict=False):
-            if flag in RESUME_FLAGS and UUID.fullmatch(value):
-                return value
-    return None
-
-
 def _open_file_session(vendor: str | None, names: Iterable[str]) -> tuple[str | None, str | None]:
     """Return the id an open Codex rollout file or agy conversation database names."""
     if vendor == "codex":
@@ -269,17 +259,32 @@ def native_session(
 ) -> tuple[str | None, str | None]:
     """Return the agent's resumable session id and where it was read, or ``(None, None)``.
 
-    The sources, in order: Claude's per-process sessions file, a resume flag in
-    an argument vector, and an open Codex rollout file or agy conversation.
+    The sources, in order: a file that names the process (Claude's per-process
+    sessions file, Grok's list of active sessions), an option of the vendor's
+    own in an argument vector, a file the agent holds open (a Codex rollout, an
+    agy conversation), and last a store that names only the directory and the
+    time a session started (Gemini, Kimi, OpenCode), trusted only when exactly
+    one session fits.
     """
     tree = [pid] + [d for d in descendants(pid, kids) if agent_vendor(procs[d].argv) == vendor]
     claude = _claude_session(tree, home) if vendor == "claude" else None
     if claude:
         return claude, "claude_sessions_file"
-    flagged = _resume_flag(tree, procs)
+    agent = Agent(
+        {member: procs[member].start_ticks for member in tree},
+        _started_epoch(procs[pid], proc_root),
+        _cwd(pid, proc_root),
+    )
+    exact = store_session(vendor, agent, home, exact=True)
+    if exact[0]:
+        return exact
+    flagged = flag_session(vendor, (procs[member].argv for member in tree))
     if flagged:
         return flagged, "argv_resume_flag"
-    return _open_file_session(vendor, open_files(tree, proc_root))
+    held = _open_file_session(vendor, open_files(tree, proc_root))
+    if held[0]:
+        return held
+    return store_session(vendor, agent, home, exact=False)
 
 
 def _tmux(tmux_bin: str, runner: Runner, *args: str) -> list[list[str]] | None:
@@ -313,8 +318,8 @@ def _session_facts(tmux_bin: str, runner: Runner, session: str) -> dict[str, Any
     return {**env, "label": {"focus": focus, "now": None, "state": None}}
 
 
-def _started_at(proc: Proc, proc_root: Path) -> str | None:
-    """Return when a process started, from the boot time and its start ticks.
+def _started_epoch(proc: Proc, proc_root: Path) -> float | None:
+    """Return when a process started, in seconds since the epoch, or ``None``.
 
     The boot time is the kernel's ``btime`` in ``/proc/stat``, fixed for a
     boot, so the same process always gets the same start time. The clock and
@@ -326,8 +331,21 @@ def _started_at(proc: Proc, proc_root: Path) -> str | None:
         btime = next(int(line.split()[1]) for line in lines if line.startswith("btime "))
     except (OSError, ValueError, IndexError, StopIteration):
         return None
-    started = btime + proc.start_ticks / os.sysconf("SC_CLK_TCK")
-    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(started))
+    return btime + proc.start_ticks / os.sysconf("SC_CLK_TCK")
+
+
+def _cwd(pid: int, proc_root: Path) -> str | None:
+    """Return the process's working directory, or ``None`` when it cannot be read."""
+    try:
+        return os.readlink(proc_root / str(pid) / "cwd")
+    except OSError:
+        return None
+
+
+def _started_at(proc: Proc, proc_root: Path) -> str | None:
+    """Return when a process started, as UTC to the second, or ``None``."""
+    started = _started_epoch(proc, proc_root)
+    return None if started is None else time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(started))
 
 
 @dataclass
@@ -350,10 +368,7 @@ def _observation(
     native, source = native_session(
         vendor, pid, host.procs, kids, home=host.home, proc_root=host.proc_root
     )
-    try:
-        cwd: str | None = os.readlink(host.proc_root / str(pid) / "cwd")
-    except OSError:
-        cwd = None
+    cwd = _cwd(pid, host.proc_root)
     return {
         "row_id": row_id(host.boot, pid, proc.start_ticks),
         "identity": facts.get("SYN_IDENTITY"),

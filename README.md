@@ -1984,11 +1984,11 @@ an installed protected runtime or revocation fencing.
 |---|---:|
 | Package version | 0.99.74 |
 | Public API exports | 70 |
-| Package modules | 1247 |
-| Classes | 1827 |
+| Package modules | 1248 |
+| Classes | 1828 |
 | Wire message types | 139 |
 | CLI subcommands | 374 |
-| Test functions | 17480 |
+| Test functions | 17503 |
 | Benchmark harnesses | 17 |
 | Documentation pages | 108 |
 | GitHub Actions workflows | 34 |
