@@ -18,6 +18,18 @@ execution evidence when carrying a release claim forward.
 
 ## [Unreleased]
 
+## [0.99.75] - 2026-12-09
+
+Synapse Channel 0.99.75 lets the session ledger restore a seat of every
+agent vendor it starts: Claude, Codex, Grok, Gemini, Kimi, OpenCode and agy.
+The ledger also gains a packaged snapshot timer, per-host permission
+profiles, optional window placement, opt-in screens and a restore drill.
+Release provenance is now signed inside a reusable workflow, the
+documentation site serves `llms.txt`, and CI tests on CPython 3.11 to 3.15.
+JSON readers refuse documents nested past their bound on every interpreter,
+refused HTTP responses are closed at once, and more commands start their
+children through the audited launcher.
+
 ### Added
 
 - `synapse ledger drill` proves the restore path works before it is needed.
