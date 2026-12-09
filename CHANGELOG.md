@@ -263,6 +263,10 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- The OSV-Scanner installer closes a refused redirect or an error response
+  before it fails, instead of leaving it to the garbage collector. CPython
+  3.14 and 3.15 warn about such an unclosed response, and under the test
+  suite's warning rules that failed whichever test ran next.
 - The vendor discovery and GitHub host inspection tools refuse a JSON feed
   nested more than 512 levels deep before they decode it. They had relied
   on the decoder running out of recursion, which CPython 3.14 and 3.15 no

@@ -109,6 +109,10 @@ def download(url: str, maximum_bytes: int) -> bytes:
                 raise RuntimeError("OSV-Scanner release asset exceeds its byte bound")
             payload = cast(bytes, response.read(maximum_bytes + 1))
     except (OSError, ValueError, urllib.error.URLError) as exc:
+        if isinstance(exc, urllib.error.HTTPError):
+            # An error status or a refused redirect hop holds the response open; close
+            # it now, not at garbage collection (CPython 3.14 warns about the latter).
+            exc.close()
         raise RuntimeError("cannot retrieve the pinned OSV-Scanner release asset") from exc
     if len(payload) > maximum_bytes:
         raise RuntimeError("OSV-Scanner release asset exceeds its byte bound")

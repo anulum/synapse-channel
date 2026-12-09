@@ -222,6 +222,29 @@ def test_a_failed_request_is_a_runtime_error(monkeypatch: pytest.MonkeyPatch) ->
         installer.download("https://github.com/asset", 10)
 
 
+def test_a_refused_response_is_closed_before_the_download_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An error status or a refused hop is closed at once, never left to the collector."""
+    body = io.BytesIO(b"redirect body")
+    refusal = urllib.error.HTTPError(
+        "https://example.test/asset",
+        302,
+        "redirect outside GitHub's release hosts",
+        HTTPMessage(),
+        body,
+    )
+
+    def refuse(request: Any, timeout: float) -> _Response:
+        raise refusal
+
+    _serve(monkeypatch, refuse)
+    with pytest.raises(RuntimeError, match="cannot retrieve") as failed:
+        installer.download("https://github.com/asset", 10)
+    assert failed.value.__cause__ is refusal
+    assert body.closed
+
+
 @pytest.mark.parametrize("url", ["http://github.com/asset", "https://example.test/asset"])
 def test_a_url_off_the_release_hosts_is_refused_before_any_connection(
     monkeypatch: pytest.MonkeyPatch, url: str
@@ -244,6 +267,7 @@ def test_a_redirect_hop_off_the_release_hosts_is_refused_before_it_is_followed(h
             request, io.BytesIO(), 302, "Found", HTTPMessage(), hop
         )
     assert refused.value.url == hop
+    refused.value.close()
 
 
 def test_a_redirect_hop_to_a_release_host_is_followed() -> None:
