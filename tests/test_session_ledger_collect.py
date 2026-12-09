@@ -27,6 +27,7 @@ import pytest
 
 from synapse_channel import cli_ledger, session_ledger_collect
 from synapse_channel.ledger_placement import Placement
+from synapse_channel.ledger_screens import Screens, read_screen
 from synapse_channel.session_ledger import LedgerError, append_event, fold, read_events
 from synapse_channel.session_ledger_collect import (
     CollectError,
@@ -433,6 +434,40 @@ def test_a_placement_is_recorded_once_and_never_cleared(tmp_path: Path) -> None:
     assert row.observed["placement"]["tab_title"] == "P a"
 
 
+# --- screens --------------------------------------------------------------------------------
+
+
+def test_a_writing_snapshot_keeps_each_tmux_seats_screen_where_the_host_asks(
+    tmp_path: Path,
+) -> None:
+    directory = tmp_path / "ledger"
+    runner = _tmux(**{"capture-pane": (0, "the pane's last lines\n", "")})
+    host = Host(
+        dict(PROCS),
+        runner=runner,
+        home=tmp_path / "home",
+        proc_root=_proc_root(tmp_path),
+        boot=BOOT,
+        screens=Screens(lines=7),
+    )
+    survey(directory, host)  # a dry run captures nothing
+    assert not [call for call in runner.calls if call[1] == "capture-pane"]
+    collect(directory, host)
+    (codex,) = [key for key, row in fold(read_events(directory)).items() if row.start["tmux"]]
+    assert read_screen(directory, codex) == "the pane's last lines\n"
+    assert [p.name for p in (directory / "screens").iterdir()] == [
+        f"{codex.replace(':', '_')}.screen"
+    ]
+    assert ["-S", "-7"] == [call for call in runner.calls if call[1] == "capture-pane"][0][-2:]
+
+
+def test_without_screens_no_pane_is_ever_captured(tmp_path: Path) -> None:
+    runner = _tmux()
+    collect(tmp_path / "ledger", _host(tmp_path, runner))
+    assert not [call for call in runner.calls if call[1] == "capture-pane"]
+    assert not (tmp_path / "ledger" / "screens").exists()
+
+
 # --- tmux ----------------------------------------------------------------------------------
 
 
@@ -660,7 +695,12 @@ def test_a_placement_file_in_error_never_stops_the_snapshot(
     seen: list[Placement] = []
 
     def host(
-        procs: dict[int, Proc], *, tmux_bin: str, home: Path | None, placement: Placement
+        procs: dict[int, Proc],
+        *,
+        tmux_bin: str,
+        home: Path | None,
+        placement: Placement,
+        screens: Screens | None,
     ) -> Host:
         seen.append(placement)
         return real_host(procs, runner=_tmux(), proc_root=_proc_root(tmp_path), boot=BOOT)
@@ -673,6 +713,36 @@ def test_a_placement_file_in_error_never_stops_the_snapshot(
     assert seen == [Placement()]
 
 
+def test_a_screens_file_in_error_never_stops_the_snapshot(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    config = tmp_path / "config" / "synapse"
+    config.mkdir(parents=True)
+    (config / "screens.json").write_text('{"hosts": []}', encoding="utf-8")
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    monkeypatch.setattr(cli_ledger, "ledger_dir", lambda: tmp_path / "ledger")
+    monkeypatch.setattr(session_ledger_collect, "read_procs", lambda: dict(PROCS))
+    real_host = session_ledger_collect.Host
+    seen: list[Screens | None] = []
+
+    def host(
+        procs: dict[int, Proc],
+        *,
+        tmux_bin: str,
+        home: Path | None,
+        placement: Placement,
+        screens: Screens | None,
+    ) -> Host:
+        seen.append(screens)
+        return real_host(procs, runner=_tmux(), proc_root=_proc_root(tmp_path), boot=BOOT)
+
+    monkeypatch.setattr(session_ledger_collect, "Host", host)
+    assert cli_ledger._cmd_snapshot(argparse.Namespace(tmux_bin="tmux")) == 0
+    out = capsys.readouterr().out.splitlines()
+    assert out[0].startswith("synapse ledger: no screens kept: ")
+    assert seen == [None]
+
+
 def test_the_snapshot_command_reports_and_refuses(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -682,7 +752,12 @@ def test_the_snapshot_command_reports_and_refuses(
     real_host = session_ledger_collect.Host
 
     def host(
-        procs: dict[int, Proc], *, tmux_bin: str, home: Path | None, placement: Placement
+        procs: dict[int, Proc],
+        *,
+        tmux_bin: str,
+        home: Path | None,
+        placement: Placement,
+        screens: Screens | None,
     ) -> Host:
         return real_host(
             procs,
@@ -701,7 +776,12 @@ def test_the_snapshot_command_reports_and_refuses(
     )
 
     def failing(
-        procs: dict[int, Proc], *, tmux_bin: str, home: Path | None, placement: Placement
+        procs: dict[int, Proc],
+        *,
+        tmux_bin: str,
+        home: Path | None,
+        placement: Placement,
+        screens: Screens | None,
     ) -> Host:
         return real_host(
             procs,

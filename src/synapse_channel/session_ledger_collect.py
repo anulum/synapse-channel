@@ -48,6 +48,7 @@ from synapse_channel.core.private_dir import ensure_private_dir
 from synapse_channel.core.protocol import loads_document
 from synapse_channel.ledger_placement import NO_PLACEMENT, Placement, run_kitty, seat_placements
 from synapse_channel.ledger_placement import Runner as KittyRunner
+from synapse_channel.ledger_screens import Screens, capture, keep
 from synapse_channel.session_ledger import (
     COLLECTOR_LOCK_WAIT_SECONDS,
     SCHEMA,
@@ -357,7 +358,8 @@ class Host:
     """What a collector reads: processes, tmux, the user's home, ``/proc``, and placement.
 
     ``placement`` is the host's placement adapter; ``kitty_runner`` runs its
-    kitty remote-control commands.
+    kitty remote-control commands. ``screens`` is set only where the host
+    keeps the last lines of its seats' panes.
     """
 
     procs: dict[int, Proc]
@@ -368,6 +370,7 @@ class Host:
     boot: str = field(default_factory=boot_id)
     placement: Placement = NO_PLACEMENT
     kitty_runner: KittyRunner = run_kitty
+    screens: Screens | None = None
 
 
 def _observation(
@@ -612,6 +615,9 @@ def collect(directory: Path, host: Host) -> Collected:
         append_event(event, directory=directory, wait=COLLECTOR_LOCK_WAIT_SECONDS, boot=host.boot)
     _write_json(directory / "current.json", snapshot)
     _write_json(directory / "boots" / f"{host.boot or 'unknown'}.json", snapshot)
+    if host.screens is not None:
+        rows = snapshot["rows"]
+        keep(directory, capture(rows, host.screens, host.tmux_bin, host.runner), rows, host.screens)
     kinds = [event["event"] for event in events]
     return Collected(
         len(snapshot["rows"]),

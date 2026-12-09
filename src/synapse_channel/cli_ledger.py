@@ -36,7 +36,7 @@ HOST_UNREADABLE_EXIT_CODE = 3
 
 
 def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register ``ledger``: ``show``, ``snapshot``, ``restore``, ``install-timer``, ``read-v0``."""
+    """Register ``ledger``: show, snapshot, screen, restore, install-timer and read-v0."""
     from synapse_channel.cli_ledger_restore import add_restore_parser
 
     parser = subparsers.add_parser("ledger", help="Show this host's session ledger.")
@@ -51,6 +51,11 @@ def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser])
     )
     snapshot.add_argument("--tmux-bin", default="tmux", help="The tmux executable to read.")
     snapshot.set_defaults(func=_cmd_snapshot)
+    screen = nested.add_parser(
+        "screen", help="Print the last lines a seat's pane showed, where this host keeps them."
+    )
+    screen.add_argument("row_id", help="The ledger row (BOOT:PID:TICKS), as `ledger show` lists.")
+    screen.set_defaults(func=_cmd_screen)
     add_restore_parser(nested)
     timer = nested.add_parser(
         "install-timer",
@@ -115,6 +120,7 @@ def _cmd_show(args: argparse.Namespace) -> int:
 def _cmd_snapshot(args: argparse.Namespace) -> int:
     """Record what runs on this host now; on a failed read, write nothing."""
     from synapse_channel.ledger_placement import NO_PLACEMENT, load_placement, placement_path
+    from synapse_channel.ledger_screens import load_screens, screens_path
     from synapse_channel.session_ledger_collect import CollectError, Host, collect, read_procs
 
     try:
@@ -123,6 +129,12 @@ def _cmd_snapshot(args: argparse.Namespace) -> int:
         # A placement file in error never stops the ledger: no placement is recorded.
         print(f"synapse ledger: no placement recorded: {exc}")
         placement = NO_PLACEMENT
+    try:
+        screens = load_screens(screens_path(os.environ), socket.gethostname())
+    except ValueError as exc:
+        # Neither does a screens file in error: no screen is kept.
+        print(f"synapse ledger: no screens kept: {exc}")
+        screens = None
     try:
         directory = ledger_dir()
         home = os.environ.get("HOME")
@@ -133,6 +145,7 @@ def _cmd_snapshot(args: argparse.Namespace) -> int:
                 tmux_bin=args.tmux_bin,
                 home=Path(home) if home else None,
                 placement=placement,
+                screens=screens,
             ),
         )
     except CollectError as exc:
@@ -145,6 +158,23 @@ def _cmd_snapshot(args: argparse.Namespace) -> int:
         f"synapse ledger: {found.rows} session(s); {found.started} started, "
         f"{found.observed} observed, {found.ended} ended"
     )
+    return 0
+
+
+def _cmd_screen(args: argparse.Namespace) -> int:
+    """Print one row's kept screen; exit 1 when this host keeps none for it."""
+    from synapse_channel.ledger_screens import read_screen
+
+    try:
+        directory = ledger_dir()
+    except LedgerError as exc:
+        print(f"synapse ledger: {exc}")
+        return USAGE_EXIT_CODE
+    text = read_screen(directory, args.row_id)
+    if text is None:
+        print(f"synapse ledger: no screen is kept for {args.row_id}")
+        return 1
+    sys.stdout.write(text)
     return 0
 
 

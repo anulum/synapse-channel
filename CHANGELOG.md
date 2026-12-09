@@ -20,6 +20,15 @@ execution evidence when carrying a release claim forward.
 
 ### Added
 
+- A host may opt in to keep its seats' screens. With an entry in
+  `~/.config/synapse/screens.json` (lines to keep, 1 to 2000, and hours to
+  keep them, 1 to 168), each writing `ledger snapshot` captures the last lines
+  of every tmux seat's pane into the ledger's own private directory (0700,
+  files 0600), one file per row, replaced whole. A dry run captures nothing.
+  A row's screen is removed once the row has not been seen running for the
+  hours kept. `synapse ledger screen ROW_ID` prints one. Screens are off by
+  default, never enter a git or coordination tree and are never sent to the
+  hub. A screens file in error never stops a snapshot.
 - The session ledger can record and restore where a seat's window was, through
   an optional placement adapter chosen per host in
   `~/.config/synapse/placement.json`. `none`, the default, keeps the ledger
