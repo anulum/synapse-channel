@@ -20,6 +20,17 @@ execution evidence when carrying a release claim forward.
 
 ### Added
 
+- The session ledger can record and restore where a seat's window was, through
+  an optional placement adapter chosen per host in
+  `~/.config/synapse/placement.json`. `none`, the default, keeps the ledger
+  headless. With `kitty`, `ledger snapshot` records the kitty OS window
+  (by its name) and tab that show each seat's tmux session; a placement is
+  only ever recorded, never cleared. After `ledger restore --execute` has
+  started a seat that nobody is attached to, it opens a tab for it in the
+  live OS window of that name, or a new OS window of that name in a running
+  kitty, in the recorded tab order. It never moves or arranges windows and
+  never starts a kitty; without one it prints the attach command. A placement
+  file in error stops a restore, but never a snapshot.
 - `synapse ledger restore` applies permission profiles. The shipped resume
   forms still carry no permission option. A host's owner names profiles in
   `~/.config/synapse/permissions.json` (per host: each profile's options per

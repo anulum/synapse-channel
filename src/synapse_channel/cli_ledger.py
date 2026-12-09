@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import socket
 import sys
 from pathlib import Path
 
@@ -113,14 +114,26 @@ def _cmd_show(args: argparse.Namespace) -> int:
 
 def _cmd_snapshot(args: argparse.Namespace) -> int:
     """Record what runs on this host now; on a failed read, write nothing."""
+    from synapse_channel.ledger_placement import NO_PLACEMENT, load_placement, placement_path
     from synapse_channel.session_ledger_collect import CollectError, Host, collect, read_procs
 
+    try:
+        placement = load_placement(placement_path(os.environ), socket.gethostname())
+    except ValueError as exc:
+        # A placement file in error never stops the ledger: no placement is recorded.
+        print(f"synapse ledger: no placement recorded: {exc}")
+        placement = NO_PLACEMENT
     try:
         directory = ledger_dir()
         home = os.environ.get("HOME")
         found = collect(
             directory,
-            Host(read_procs(), tmux_bin=args.tmux_bin, home=Path(home) if home else None),
+            Host(
+                read_procs(),
+                tmux_bin=args.tmux_bin,
+                home=Path(home) if home else None,
+                placement=placement,
+            ),
         )
     except CollectError as exc:
         print(f"synapse ledger: the host could not be read, nothing was written: {exc}")

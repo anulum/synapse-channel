@@ -348,6 +348,21 @@ def test_a_profile_never_gives_a_seat_without_a_handle_a_command() -> None:
     assert (entry.state, entry.command) == (NO_HANDLE, ())
 
 
+def test_a_seats_recorded_placement_is_carried_to_its_entry() -> None:
+    opened = _start(PREV, 10)
+    place = {"adapter": "kitty", "os_window": "Seats-A", "tab": 2, "tab_title": "P a"}
+    observed = {"event": "observe", "row_id": opened["row_id"], "placement": place}
+    (entry,) = _plan(
+        [opened, _native(opened["row_id"]), observed, _end(opened["row_id"], "boot_cut")]
+    )
+    assert entry.placement == place
+    observed["placement"] = "not a place"
+    (entry,) = _plan(
+        [opened, _native(opened["row_id"]), observed, _end(opened["row_id"], "boot_cut")]
+    )
+    assert entry.placement is None
+
+
 def test_a_native_id_read_at_the_start_is_used_when_nothing_was_observed() -> None:
     opened = {**_start(PREV, 10, vendor="codex"), "native_session_id": SID}
     (entry,) = _plan([opened, _end(opened["row_id"], "boot_cut")])

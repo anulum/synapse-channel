@@ -40,6 +40,7 @@ from typing import Any
 from synapse_channel.client.agent import default_hub_uri
 from synapse_channel.core import process_launch
 from synapse_channel.core.private_dir import ensure_private_dir
+from synapse_channel.ledger_placement import Placement, load_placement, open_seats, placement_path
 from synapse_channel.restore_grace import HubGrace
 from synapse_channel.restore_pacing import Limits, config_path, describe, load_limits, read_host
 from synapse_channel.restore_plan import START, Entry, Scope, plan, previous_boot
@@ -142,6 +143,26 @@ def process_alive(row: Row) -> bool:
     """Return whether the row's process runs, by its PID and start ticks."""
     pid, ticks = row.start.get("pid"), row.start.get("pid_starttime")
     return isinstance(pid, int) and ticks is not None and pid_starttime(pid) == ticks
+
+
+def tmux_attached(tmux_bin: str, name: str) -> bool:
+    """Return whether a tmux client shows session ``name``.
+
+    A tmux server that does not answer in time may have a client on it, so
+    the session counts as shown and no window is opened for it.
+    """
+    try:
+        done = process_launch.run(
+            [tmux_bin, "list-clients", "-t", f"={name}", "-F", "#{client_pid}"],
+            stdout=process_launch.PIPE,
+            stderr=process_launch.PIPE,
+            timeout=TMUX_PROBE_TIMEOUT_SECONDS,
+        )
+    except OSError:
+        return False
+    except process_launch.TimeoutExpired:
+        return True
+    return done.returncode == 0 and bool(done.stdout.strip())
 
 
 def tmux_taken(tmux_bin: str, name: str) -> bool:
@@ -276,6 +297,7 @@ def _print_plan(
         if stale is None
         else f"stale token files: {stale}"
     )
+    print(f"placement: {head['placement']}")
     print(f"{sum(entry.state == START for entry in entries)} to start")
 
 
@@ -301,6 +323,7 @@ def _cmd_restore(args: argparse.Namespace) -> int:
         directory = ledger_dir()
         limits, notes = load_limits(config_path(os.environ), host_name)
         profiles = load_profiles(profiles_path(os.environ), host_name)
+        placement = load_placement(placement_path(os.environ), host_name)
     except (LedgerError, ValueError) as exc:
         print(f"synapse ledger restore: {exc}")
         return USAGE_EXIT_CODE
@@ -312,6 +335,7 @@ def _cmd_restore(args: argparse.Namespace) -> int:
         "limits": asdict(limits),
         "notes": notes,
         "environment": environment_summary(os.environ, args.token),
+        "placement": placement.adapter,
     }
     if not args.execute:
         head["stale_token_files"] = _sweep_token_files(execute=False)
@@ -320,7 +344,9 @@ def _cmd_restore(args: argparse.Namespace) -> int:
         ensure_private_dir(directory, parents=True, purpose="session ledger")
         with restore_lock(directory):
             head["stale_token_files"] = _sweep_token_files(execute=True)
-            return _execute(args, directory, host_name, head, limits, synapse_bin, profiles)
+            return _execute(
+                args, directory, host_name, head, limits, synapse_bin, profiles, placement
+            )
     except RestoreBusyError as exc:
         print(f"synapse ledger restore: {exc}; this run stops")
         return SEAT_LIVE_EXIT_CODE
@@ -366,6 +392,7 @@ def _execute(
     limits: Limits,
     synapse_bin: str,
     profiles: Profiles,
+    placement: Placement,
 ) -> int:
     taken = functools.partial(tmux_taken, args.tmux_bin)
 
@@ -407,6 +434,15 @@ def _execute(
         if any(e.state == START for e in entries)
         else (0, [])
     )
+    started = {outcome.identity for outcome in outcomes if outcome.state == "started"}
+    for line in open_seats(
+        [(entry.session, entry.placement) for entry in entries if entry.identity in started],
+        placement=placement,
+        argvs={pid: proc.argv for pid, proc in read_procs().items()} if started else {},
+        attached=functools.partial(tmux_attached, args.tmux_bin),
+        tmux_bin=args.tmux_bin,
+    ):
+        report(line)
     if args.json:
         document = _document(args, scope, entries, head)
         document.update({"outcomes": [asdict(item) for item in outcomes], "exit_code": code})

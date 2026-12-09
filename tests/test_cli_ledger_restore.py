@@ -648,3 +648,80 @@ def test_a_tmux_server_that_does_not_answer_holds_the_name(
     started = time.monotonic()
     assert cli_ledger_restore.tmux_taken(str(hung), "s")
     assert time.monotonic() - started < 10
+
+
+# --- placement -----------------------------------------------------------------------------
+
+
+def _clients(tmp_path: Path, output: str) -> str:
+    script = tmp_path / "tmux-clients"
+    script.write_text(f"#!/bin/sh\nprintf '{output}'\n", encoding="utf-8")
+    script.chmod(0o755)
+    return str(script)
+
+
+def test_a_session_is_shown_only_when_tmux_lists_a_client(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert cli_ledger_restore.tmux_attached(_clients(tmp_path, "4242\\n"), "s")
+    assert not cli_ledger_restore.tmux_attached(_clients(tmp_path, ""), "s")
+    assert not cli_ledger_restore.tmux_attached(_tmux(tmp_path), "s")  # tmux refuses
+    assert not cli_ledger_restore.tmux_attached(str(tmp_path / "no-tmux"), "s")
+    hung = tmp_path / "tmux-hung"
+    hung.write_text("#!/bin/sh\nexec sleep 30\n", encoding="utf-8")
+    hung.chmod(0o755)
+    monkeypatch.setattr(cli_ledger_restore, "TMUX_PROBE_TIMEOUT_SECONDS", 0.2)
+    assert cli_ledger_restore.tmux_attached(str(hung), "s")  # may have a client: none opened
+
+
+def _placement(tmp_path: Path, entry: object) -> None:
+    config = tmp_path / "config" / "synapse"
+    config.mkdir(parents=True, exist_ok=True)
+    document = {"hosts": {socket.gethostname(): entry}}
+    (config / "placement.json").write_text(json.dumps(document), encoding="utf-8")
+
+
+def test_the_plan_names_the_hosts_placement_adapter(
+    tmp_path: Path, ledger: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert _restore(tmp_path) == 0
+    assert capsys.readouterr().out.splitlines()[-2] == "placement: none"
+    _placement(tmp_path, {"adapter": "kitty"})
+    assert _restore(tmp_path, "--json") == 0
+    assert json.loads(capsys.readouterr().out)["placement"] == "kitty"
+
+
+def test_a_placement_file_not_as_described_stops_the_restore(
+    tmp_path: Path, ledger: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _placement(tmp_path, {"adapter": "wezterm"})
+    assert _restore(tmp_path) == 2
+    assert "the adapter must be one of" in capsys.readouterr().out
+
+
+def test_after_the_starts_only_the_started_seats_are_placed(
+    tmp_path: Path,
+    ledger: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    _placement(tmp_path, {"adapter": "kitty"})
+    seen: dict[str, Any] = {}
+
+    async def fake_execute(entries: Sequence[Entry], run: Run) -> tuple[int, list[Outcome]]:
+        return 0, [
+            Outcome("P/a", entries[0].row_id, "started", 0, "ok", "new-row"),
+            Outcome("P/b", entries[1].row_id, "live", 75),
+        ]
+
+    def fake_open(seats: Sequence[tuple[str, Any]], **options: Any) -> list[str]:
+        seen["seats"], seen["options"] = list(seats), options
+        return ["placement: synapse-P_a opened in a tab in Seats-A"]
+
+    monkeypatch.setattr(cli_ledger_restore, "execute", fake_execute)
+    monkeypatch.setattr(cli_ledger_restore, "open_seats", fake_open)
+    assert _restore(tmp_path, "--execute", "--uri", "ws://127.0.0.1:9") == 0
+    assert seen["seats"] == [("synapse-P_a", None)]
+    assert seen["options"]["placement"].adapter == "kitty"
+    assert seen["options"]["argvs"] == {}  # this test's process table is empty
+    assert "placement: synapse-P_a opened in a tab in Seats-A" in capsys.readouterr().out

@@ -118,6 +118,7 @@ class Entry:
     started_at: str = ""
     failures: int = 0
     profile: str | None = None
+    placement: Mapping[str, Any] | None = None
 
     def as_dict(self) -> dict[str, Any]:
         """Return the entry as plain data for ``--json``."""
@@ -257,6 +258,7 @@ def entry_for(
         row.start.get("cwd"),
         row.start.get("project"),
     )
+    placement = latest(row, "placement")
     return Entry(
         identity=identity,
         row_id=row.row_id,
@@ -270,6 +272,7 @@ def entry_for(
         started_at=str(row.start.get("started_at") or ""),
         failures=failures(row),
         profile=profile,
+        placement=placement if isinstance(placement, Mapping) else None,
     )
 
 

@@ -26,6 +26,7 @@ from typing import Any
 import pytest
 
 from synapse_channel import cli_ledger, session_ledger_collect
+from synapse_channel.ledger_placement import Placement
 from synapse_channel.session_ledger import LedgerError, append_event, fold, read_events
 from synapse_channel.session_ledger_collect import (
     CollectError,
@@ -363,6 +364,75 @@ def test_a_kimi_session_is_inferred_from_its_index_only_after_every_other_source
     assert found == (None, None)
 
 
+# --- placement ------------------------------------------------------------------------------
+
+
+def _kitty(shown: bool) -> Any:
+    """A kitty that shows tmux client 5002 in tab 0 of OS window Seats-A, or answers nothing."""
+    layout = [
+        {
+            "wm_name": "Seats-A",
+            "tabs": [
+                {
+                    "id": 1,
+                    "title": "P a",
+                    "windows": [{"pid": 5001, "foreground_processes": [{"pid": 5002}]}],
+                }
+            ],
+        }
+    ]
+
+    def run(args: list[str], *, timeout: float) -> subprocess.CompletedProcess[str]:
+        return subprocess.CompletedProcess(args, 0 if shown else 1, json.dumps(layout), "")
+
+    return run
+
+
+def _placed_host(tmp_path: Path, *, shown: bool, clients: str = "5002\tsynapse-P_a\nbad\n") -> Host:
+    return Host(
+        {**PROCS, 950: Proc(950, 1, ("kitty",), 95)},
+        runner=_tmux(**{"list-clients": (0, clients, "")}),
+        home=tmp_path / "home",
+        proc_root=_proc_root(tmp_path),
+        boot=BOOT,
+        placement=Placement("kitty"),
+        kitty_runner=_kitty(shown),
+    )
+
+
+def test_a_kitty_window_showing_a_seats_session_is_recorded_as_its_placement(
+    tmp_path: Path,
+) -> None:
+    rows = observe_host(_placed_host(tmp_path, shown=True))
+    (codex,) = [row for row in rows.values() if row["vendor"] == "codex"]
+    assert codex["placement"] == {
+        "adapter": "kitty",
+        "os_window": "Seats-A",
+        "tab": 0,
+        "tab_title": "P a",
+    }
+    (claude,) = [row for row in rows.values() if row["vendor"] == "claude"]
+    assert "placement" not in claude  # outside tmux: no window shows it
+
+
+def test_without_an_adapter_tmux_clients_are_never_asked(tmp_path: Path) -> None:
+    runner = _tmux()
+    rows = observe_host(_host(tmp_path, runner))
+    assert all("placement" not in row for row in rows.values())
+    assert not [call for call in runner.calls if call[1] == "list-clients"]
+
+
+def test_a_placement_is_recorded_once_and_never_cleared(tmp_path: Path) -> None:
+    directory = tmp_path / "ledger"
+    collect(directory, _placed_host(tmp_path, shown=True))
+    collect(directory, _placed_host(tmp_path, shown=False))  # kitty ended before tmux
+    collect(directory, _placed_host(tmp_path, shown=True, clients=""))  # nobody attached
+    placed = [event for event in read_events(directory) if "placement" in event]
+    assert len(placed) == 1 and placed[0]["placement"]["os_window"] == "Seats-A"
+    (row,) = [row for row in fold(read_events(directory)).values() if row.observed.get("placement")]
+    assert row.observed["placement"]["tab_title"] == "P a"
+
+
 # --- tmux ----------------------------------------------------------------------------------
 
 
@@ -577,6 +647,32 @@ def test_an_earlier_view_of_another_schema_is_ignored(tmp_path: Path) -> None:
 # --- the command ------------------------------------------------------------------------------
 
 
+def test_a_placement_file_in_error_never_stops_the_snapshot(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    config = tmp_path / "config" / "synapse"
+    config.mkdir(parents=True)
+    (config / "placement.json").write_text("{", encoding="utf-8")
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    monkeypatch.setattr(cli_ledger, "ledger_dir", lambda: tmp_path / "ledger")
+    monkeypatch.setattr(session_ledger_collect, "read_procs", lambda: dict(PROCS))
+    real_host = session_ledger_collect.Host
+    seen: list[Placement] = []
+
+    def host(
+        procs: dict[int, Proc], *, tmux_bin: str, home: Path | None, placement: Placement
+    ) -> Host:
+        seen.append(placement)
+        return real_host(procs, runner=_tmux(), proc_root=_proc_root(tmp_path), boot=BOOT)
+
+    monkeypatch.setattr(session_ledger_collect, "Host", host)
+    assert cli_ledger._cmd_snapshot(argparse.Namespace(tmux_bin="tmux")) == 0
+    out = capsys.readouterr().out.splitlines()
+    assert out[0].startswith("synapse ledger: no placement recorded: ")
+    assert out[1].startswith("synapse ledger: 2 session(s)")
+    assert seen == [Placement()]
+
+
 def test_the_snapshot_command_reports_and_refuses(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -585,10 +681,13 @@ def test_the_snapshot_command_reports_and_refuses(
     monkeypatch.setattr(session_ledger_collect, "read_procs", lambda: dict(PROCS))
     real_host = session_ledger_collect.Host
 
-    def host(procs: dict[int, Proc], *, tmux_bin: str, home: Path | None) -> Host:
+    def host(
+        procs: dict[int, Proc], *, tmux_bin: str, home: Path | None, placement: Placement
+    ) -> Host:
         return real_host(
             procs,
             tmux_bin=tmux_bin,
+            placement=placement,
             runner=_tmux(),
             home=home,
             proc_root=_proc_root(tmp_path),
@@ -601,7 +700,9 @@ def test_the_snapshot_command_reports_and_refuses(
         capsys.readouterr().out == "synapse ledger: 2 session(s); 2 started, 2 observed, 0 ended\n"
     )
 
-    def failing(procs: dict[int, Proc], *, tmux_bin: str, home: Path | None) -> Host:
+    def failing(
+        procs: dict[int, Proc], *, tmux_bin: str, home: Path | None, placement: Placement
+    ) -> Host:
         return real_host(
             procs,
             runner=_tmux(**{"list-panes": (1, "", "lost")}),

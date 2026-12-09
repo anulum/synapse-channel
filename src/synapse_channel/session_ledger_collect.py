@@ -46,6 +46,8 @@ from synapse_channel.agent_tmux_provider import provider_family_of
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.private_dir import ensure_private_dir
 from synapse_channel.core.protocol import loads_document
+from synapse_channel.ledger_placement import NO_PLACEMENT, Placement, run_kitty, seat_placements
+from synapse_channel.ledger_placement import Runner as KittyRunner
 from synapse_channel.session_ledger import (
     COLLECTOR_LOCK_WAIT_SECONDS,
     SCHEMA,
@@ -65,7 +67,9 @@ NO_SERVER_MARKERS = ("no server running", "error connecting to")
 """tmux's words for "there is no server", which is not an error for a collector."""
 
 NAMED_KEYS = ("SYN_IDENTITY", "SYN_PROJECT")
-OBSERVED_FIELDS = ("native_session_id", "native_session_id_source", "label", "tmux")
+OBSERVED_FIELDS = ("native_session_id", "native_session_id_source", "label", "tmux", "placement")
+STICKY_FIELDS = frozenset({"placement"})
+"""Fields only ever recorded, never cleared: a window closing first must not erase a placement."""
 
 
 class CollectError(SynapseError):
@@ -350,7 +354,11 @@ def _started_at(proc: Proc, proc_root: Path) -> str | None:
 
 @dataclass
 class Host:
-    """What a collector reads: processes, tmux, the user's home and ``/proc``."""
+    """What a collector reads: processes, tmux, the user's home, ``/proc``, and placement.
+
+    ``placement`` is the host's placement adapter; ``kitty_runner`` runs its
+    kitty remote-control commands.
+    """
 
     procs: dict[int, Proc]
     tmux_bin: str = "tmux"
@@ -358,6 +366,8 @@ class Host:
     home: Path | None = None
     proc_root: Path = Path("/proc")
     boot: str = field(default_factory=boot_id)
+    placement: Placement = NO_PLACEMENT
+    kitty_runner: KittyRunner = run_kitty
 
 
 def _observation(
@@ -425,7 +435,26 @@ def observe_host(host: Host) -> dict[str, dict[str, Any]]:
             continue
         found = _observation(host, pid, kids, named_environ(pid, host.proc_root))
         rows[found["row_id"]] = found
+    _place(host, rows)
     return rows
+
+
+def _place(host: Host, rows: Mapping[str, dict[str, Any]]) -> None:
+    """Add the place its window shows each tmux row, when the host chose an adapter."""
+    if host.placement.adapter == "none":
+        return
+    lines = (
+        _tmux(host.tmux_bin, host.runner, "list-clients", "-F", "#{client_pid}\t#{session_name}")
+        or []
+    )
+    clients = {int(line[0]): line[1] for line in lines if len(line) == 2 and line[0].isdigit()}
+    argvs = {pid: proc.argv for pid, proc in host.procs.items()}
+    places = seat_placements(argvs, clients, host.placement, host.kitty_runner)
+    for row in rows.values():
+        tmux = row.get("tmux")
+        session = tmux.get("session") if isinstance(tmux, dict) else None
+        if session in places:
+            row["placement"] = places[session]
 
 
 START_FIELDS = (
@@ -533,7 +562,10 @@ def _news(
             )
         before = before_rows.get(key, {})
         changed = {
-            name: now.get(name) for name in OBSERVED_FIELDS if now.get(name) != before.get(name)
+            name: now.get(name)
+            for name in OBSERVED_FIELDS
+            if now.get(name) != before.get(name)
+            and not (name in STICKY_FIELDS and now.get(name) is None)
         }
         if changed:
             events.append({"event": "observe", "row_id": key, **changed})
