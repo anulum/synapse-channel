@@ -20,6 +20,15 @@ execution evidence when carrying a release claim forward.
 
 ### Added
 
+- `synapse ledger install-timer` packages the session ledger's snapshot as
+  systemd user units: `synapse-ledger.service` takes one `ledger snapshot`
+  pass at the lowest CPU and I/O priority, and `synapse-ledger.timer` starts it
+  every 60 s (`--interval`, 60 to 3600) and two minutes after boot. The
+  service keeps the real `/tmp` and `/proc`, because the snapshot must see the
+  shared tmux server and every process; `--tmux-bin` names the tmux it reads.
+  `--start` reloads systemd and enables the timer, and reports the first
+  `systemctl` that fails. Nothing is written for an unsafe executable or an
+  interval out of range.
 - The session ledger reads a running agent's session for every vendor it
   starts again: Gemini, Kimi and OpenCode join Claude, Codex, Grok and agy.
   `ledger snapshot` reads Grok's list of active sessions, which names the

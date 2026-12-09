@@ -25,6 +25,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
+from synapse_channel.service_templates import (
+    LEDGER_SERVICE,
+    LEDGER_TIMER,
+    render_ledger_service,
+    render_ledger_timer,
+)
 from synapse_channel.service_templates import render_arm_unit as render_arm_unit
 from synapse_channel.service_templates import render_hub_unit as render_hub_unit
 from synapse_channel.service_templates import render_presence_unit as render_presence_unit
@@ -165,6 +171,76 @@ def install_arm_service(
         ["systemctl", "--user", "enable", "--now", arm_unit],
     ):
         _proc, failure = _run_service_command(command, runner=runner)
+        if failure:
+            lines.append(failure)
+            return ArmServiceInstallResult(False, tuple(lines))
+        lines.append(f"ok: {' '.join(command)}")
+    return ArmServiceInstallResult(True, tuple(lines))
+
+
+def install_ledger_timer(
+    *,
+    synapse_bin: str | None = None,
+    tmux_bin: str = "tmux",
+    interval: int = 60,
+    start: bool = False,
+    home: Path | None = None,
+    runner: CommandRunner = subprocess.run,
+) -> ArmServiceInstallResult:
+    """Install the session ledger's snapshot service and timer, and optionally enable the timer.
+
+    Both units are rendered before either is written, so an invalid executable
+    or interval writes nothing. Without ``start`` the result names the two
+    ``systemctl --user`` commands to run; with it they run, and the first one
+    that fails is returned instead of a success.
+
+    Parameters
+    ----------
+    synapse_bin : str or None, optional
+        The ``synapse`` executable the service runs; the one on ``PATH`` by default.
+    tmux_bin : str, optional
+        The tmux executable the snapshot reads, ``tmux`` by default.
+    interval : int, optional
+        Seconds between snapshots, within ``LEDGER_INTERVAL_RANGE``.
+    start : bool, optional
+        Run ``daemon-reload`` and ``enable --now`` for the timer.
+    home : pathlib.Path or None, optional
+        Home directory override for tests.
+    runner : CommandRunner, optional
+        Command runner override for tests.
+
+    Returns
+    -------
+    ArmServiceInstallResult
+        Whether it succeeded, and one line per action or follow-up command.
+    """
+    synapse = synapse_bin or default_synapse_bin()
+    unit_dir = user_systemd_dir(home=home)
+    try:
+        units = {
+            LEDGER_SERVICE: render_ledger_service(synapse_bin=synapse, tmux_bin=tmux_bin),
+            LEDGER_TIMER: render_ledger_timer(interval=interval),
+        }
+    except ValueError as exc:
+        return ArmServiceInstallResult(False, (f"nothing written — {exc}",))
+    lines = [f"ensured {unit_dir}"]
+    try:
+        unit_dir.mkdir(parents=True, exist_ok=True)
+        for filename, body in units.items():
+            (unit_dir / filename).write_text(body, encoding="utf-8")
+            lines.append(f"wrote {unit_dir / filename}")
+    except OSError as exc:
+        lines.append(f"failed to write in {unit_dir} — {exc}")
+        return ArmServiceInstallResult(False, tuple(lines))
+    commands = (
+        ["systemctl", "--user", "daemon-reload"],
+        ["systemctl", "--user", "enable", "--now", LEDGER_TIMER],
+    )
+    if not start:
+        lines.extend(f"run: {' '.join(command)}" for command in commands)
+        return ArmServiceInstallResult(True, tuple(lines))
+    for command in commands:
+        _proc, failure = _run_service_command(list(command), runner=runner)
         if failure:
             lines.append(failure)
             return ArmServiceInstallResult(False, tuple(lines))

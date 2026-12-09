@@ -394,3 +394,73 @@ def render_waker_unit(*, synapse_bin: str) -> str:
         "[Install]\n"
         "WantedBy=default.target\n"
     )
+
+
+LEDGER_SERVICE = "synapse-ledger.service"
+"""The session ledger's one-pass snapshot unit."""
+
+LEDGER_TIMER = "synapse-ledger.timer"
+"""The timer that starts :data:`LEDGER_SERVICE` on a fixed interval."""
+
+LEDGER_INTERVAL_RANGE = (60, 3600)
+"""The seconds a host may set between snapshots; a pass may take up to 50 s."""
+
+LEDGER_OWNS = (
+    "one snapshot pass and the tmux and /proc reads it makes; "
+    "never the tmux server or any agent session"
+)
+"""Processes a ledger snapshot owns and kills when it stops."""
+
+LEDGER_TIMER_OWNS = "no process; it starts synapse-ledger.service on schedule"
+"""What the ledger timer owns."""
+
+
+def render_ledger_service(*, synapse_bin: str, tmux_bin: str = "tmux") -> str:
+    """Render the session ledger's snapshot service, one pass per start.
+
+    The snapshot reads every process in ``/proc`` and the shared tmux server's
+    socket under ``/tmp``. It therefore gets no private ``/tmp`` and no hidden
+    ``/proc``: with either, the tmux server would look absent and every seat in
+    it would be recorded as ended. It runs at the lowest CPU and I/O priority.
+    """
+    executable = validate_systemd_executable(synapse_bin)
+    tmux = validate_systemd_executable(tmux_bin)
+    return (
+        _header("generated user service for the session ledger's snapshot", LEDGER_OWNS)
+        + "[Unit]\n"
+        "Description=SYNAPSE CHANNEL session ledger snapshot (one pass)\n"
+        "Documentation=https://github.com/anulum/synapse-channel\n\n"
+        "[Service]\n"
+        "Type=oneshot\n"
+        f"ExecStart={executable} ledger snapshot --tmux-bin={tmux}\n"
+        "# Reads /proc and the tmux socket under /tmp: no PrivateTmp, no ProtectProc.\n"
+        "Nice=19\n"
+        "IOSchedulingClass=idle\n"
+        "TimeoutStartSec=50\n"
+        "NoNewPrivileges=yes\n"
+    )
+
+
+def render_ledger_timer(*, interval: int = 60) -> str:
+    """Render the timer that takes a ledger snapshot every ``interval`` seconds.
+
+    Raises
+    ------
+    ValueError
+        When ``interval`` is outside :data:`LEDGER_INTERVAL_RANGE`.
+    """
+    low, high = LEDGER_INTERVAL_RANGE
+    if isinstance(interval, bool) or not isinstance(interval, int) or not low <= interval <= high:
+        raise ValueError(f"the snapshot interval must be whole seconds from {low} to {high}")
+    return (
+        _header("generated user timer for the session ledger's snapshot", LEDGER_TIMER_OWNS)
+        + "[Unit]\n"
+        f"Description=SYNAPSE CHANNEL session ledger snapshot every {interval} s\n"
+        "Documentation=https://github.com/anulum/synapse-channel\n\n"
+        "[Timer]\n"
+        "OnBootSec=2min\n"
+        f"OnUnitActiveSec={interval}s\n"
+        "AccuracySec=5s\n\n"
+        "[Install]\n"
+        "WantedBy=timers.target\n"
+    )

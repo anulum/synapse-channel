@@ -5,13 +5,17 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — `synapse ledger`: show the session ledger, snapshot the host, restore seats
-"""``synapse ledger``: show, snapshot and restore this host's sessions; read the v0 files."""
+"""``synapse ledger``: show, snapshot and restore this host's sessions; install its timer.
+
+The v0 files of the interim tool can be read as v1 events.
+"""
 
 from __future__ import annotations
 
 import argparse
 import json
 import os
+import sys
 from pathlib import Path
 
 from synapse_channel.session_ledger import (
@@ -31,7 +35,7 @@ HOST_UNREADABLE_EXIT_CODE = 3
 
 
 def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register ``ledger`` with ``show``, ``snapshot``, ``restore`` and ``read-v0``."""
+    """Register ``ledger``: ``show``, ``snapshot``, ``restore``, ``install-timer``, ``read-v0``."""
     from synapse_channel.cli_ledger_restore import add_restore_parser
 
     parser = subparsers.add_parser("ledger", help="Show this host's session ledger.")
@@ -47,6 +51,21 @@ def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser])
     snapshot.add_argument("--tmux-bin", default="tmux", help="The tmux executable to read.")
     snapshot.set_defaults(func=_cmd_snapshot)
     add_restore_parser(nested)
+    timer = nested.add_parser(
+        "install-timer",
+        help="Write the user units that take a snapshot on a timer (Linux, systemd).",
+    )
+    timer.add_argument(
+        "--synapse-bin", default=None, help="The synapse executable the units run; PATH lookup."
+    )
+    timer.add_argument("--tmux-bin", default="tmux", help="The tmux executable the snapshot reads.")
+    timer.add_argument(
+        "--interval", type=int, default=60, help="Seconds between snapshots, 60 to 3600."
+    )
+    timer.add_argument(
+        "--start", action="store_true", help="Then daemon-reload and enable the timer now."
+    )
+    timer.set_defaults(func=_cmd_install_timer)
     v0 = nested.add_parser(
         "read-v0", help="Read an interim v0 event file as v1 events; writes nothing."
     )
@@ -114,6 +133,24 @@ def _cmd_snapshot(args: argparse.Namespace) -> int:
         f"{found.observed} observed, {found.ended} ended"
     )
     return 0
+
+
+def _cmd_install_timer(args: argparse.Namespace) -> int:
+    """Write the snapshot service and timer; enable the timer with ``--start``."""
+    from synapse_channel.service_setup import install_ledger_timer
+
+    if not sys.platform.startswith("linux"):
+        print("synapse ledger: the timer is a systemd user unit; this host is not Linux")
+        return USAGE_EXIT_CODE
+    result = install_ledger_timer(
+        synapse_bin=args.synapse_bin,
+        tmux_bin=args.tmux_bin,
+        interval=args.interval,
+        start=args.start,
+    )
+    for line in result.lines:
+        print(line)
+    return 0 if result.ok else 1
 
 
 def _cmd_read_v0(args: argparse.Namespace) -> int:

@@ -153,6 +153,8 @@ SKIP_LEDGER: dict[str, tuple[int, str]] = {
     "tests/test_restore_journeys.py": (1, "platform-guard"),
     # Each resume form is checked against the vendor's installed CLI, where there is one.
     "tests/test_restore_plan.py": (1, "installed-cli-guard"),
+    # systemd-analyze verifies the ledger's units only on a Linux host with systemd.
+    "tests/test_ledger_timer.py": (1, "platform-guard + installed-cli-guard"),
     "tests/test_path_identity_inode_reuse.py": (3, "platform-guard"),
     "tests/test_token_set.py": (1, "platform-guard"),
     # The subprocess test writes a collection-skip fixture and checks both packers.
