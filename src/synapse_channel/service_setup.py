@@ -26,8 +26,12 @@ from pathlib import Path
 from typing import Protocol
 
 from synapse_channel.service_templates import (
+    DRILL_SERVICE,
+    DRILL_TIMER,
     LEDGER_SERVICE,
     LEDGER_TIMER,
+    render_drill_service,
+    render_drill_timer,
     render_ledger_service,
     render_ledger_timer,
 )
@@ -184,6 +188,7 @@ def install_ledger_timer(
     tmux_bin: str = "tmux",
     interval: int = 60,
     start: bool = False,
+    drill: bool = False,
     home: Path | None = None,
     runner: CommandRunner = subprocess.run,
 ) -> ArmServiceInstallResult:
@@ -204,6 +209,8 @@ def install_ledger_timer(
         Seconds between snapshots, within ``LEDGER_INTERVAL_RANGE``.
     start : bool, optional
         Run ``daemon-reload`` and ``enable --now`` for the timer.
+    drill : bool, optional
+        Also install the restore drill's service and its daily timer.
     home : pathlib.Path or None, optional
         Home directory override for tests.
     runner : CommandRunner, optional
@@ -221,6 +228,9 @@ def install_ledger_timer(
             LEDGER_SERVICE: render_ledger_service(synapse_bin=synapse, tmux_bin=tmux_bin),
             LEDGER_TIMER: render_ledger_timer(interval=interval),
         }
+        if drill:
+            units[DRILL_SERVICE] = render_drill_service(synapse_bin=synapse)
+            units[DRILL_TIMER] = render_drill_timer()
     except ValueError as exc:
         return ArmServiceInstallResult(False, (f"nothing written — {exc}",))
     lines = [f"ensured {unit_dir}"]
@@ -232,9 +242,10 @@ def install_ledger_timer(
     except OSError as exc:
         lines.append(f"failed to write in {unit_dir} — {exc}")
         return ArmServiceInstallResult(False, tuple(lines))
+    timers = [LEDGER_TIMER, DRILL_TIMER] if drill else [LEDGER_TIMER]
     commands = (
         ["systemctl", "--user", "daemon-reload"],
-        ["systemctl", "--user", "enable", "--now", LEDGER_TIMER],
+        ["systemctl", "--user", "enable", "--now", *timers],
     )
     if not start:
         lines.extend(f"run: {' '.join(command)}" for command in commands)

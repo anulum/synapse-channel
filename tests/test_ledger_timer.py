@@ -21,10 +21,16 @@ import pytest
 from synapse_channel import cli_ledger
 from synapse_channel.service_setup import install_ledger_timer
 from synapse_channel.service_templates import (
+    DRILL_OWNS,
+    DRILL_SERVICE,
+    DRILL_TIMER,
+    DRILL_TIMER_OWNS,
     LEDGER_OWNS,
     LEDGER_SERVICE,
     LEDGER_TIMER,
     LEDGER_TIMER_OWNS,
+    render_drill_service,
+    render_drill_timer,
     render_ledger_service,
     render_ledger_timer,
 )
@@ -126,20 +132,44 @@ def test_systemd_accepts_both_units(tmp_path: Path) -> None:
         render_ledger_service(synapse_bin=sys.executable), encoding="utf-8"
     )
     (tmp_path / LEDGER_TIMER).write_text(render_ledger_timer(), encoding="utf-8")
+    (tmp_path / DRILL_SERVICE).write_text(
+        render_drill_service(synapse_bin=sys.executable), encoding="utf-8"
+    )
+    (tmp_path / DRILL_TIMER).write_text(render_drill_timer(), encoding="utf-8")
+    units = [
+        str(tmp_path / name) for name in (LEDGER_SERVICE, LEDGER_TIMER, DRILL_SERVICE, DRILL_TIMER)
+    ]
     checked = subprocess.run(
-        [
-            "systemd-analyze",
-            "--user",
-            "verify",
-            str(tmp_path / LEDGER_SERVICE),
-            str(tmp_path / LEDGER_TIMER),
-        ],
+        ["systemd-analyze", "--user", "verify", *units],
         capture_output=True,
         text=True,
         timeout=60,
         check=False,
     )
     assert checked.returncode == 0, checked.stderr
+
+
+def test_the_drill_runs_once_a_day_and_owns_everything_it_starts() -> None:
+    service = render_drill_service(synapse_bin=SYN_BIN)
+    assert service.splitlines()[7] == f"# Owns: {DRILL_OWNS}"
+    assert _section(service, "Service") == [
+        "Type=oneshot",
+        f"ExecStart={SYN_BIN} ledger drill",
+        "Nice=19",
+        "IOSchedulingClass=idle",
+        "TimeoutStartSec=900",
+        "KillMode=control-group",
+        "NoNewPrivileges=yes",
+    ]
+    timer = render_drill_timer()
+    assert timer.splitlines()[7] == f"# Owns: {DRILL_TIMER_OWNS}"
+    assert _section(timer, "Timer") == [
+        "OnCalendar=daily",
+        "RandomizedDelaySec=6h",
+        "Persistent=true",
+    ]
+    with pytest.raises(ValueError):
+        render_drill_service(synapse_bin="relative/synapse")
 
 
 # --- installing them -----------------------------------------------------------------------
@@ -168,6 +198,19 @@ def test_with_start_the_timer_is_enabled(tmp_path: Path) -> None:
         ["systemctl", "--user", "enable", "--now", LEDGER_TIMER],
     ]
     assert result.lines[-1] == f"ok: systemctl --user enable --now {LEDGER_TIMER}"
+
+
+def test_the_drill_is_installed_and_enabled_beside_the_snapshot(tmp_path: Path) -> None:
+    runner = Runner()
+    result = install_ledger_timer(
+        synapse_bin=SYN_BIN, start=True, drill=True, home=tmp_path, runner=runner
+    )
+    unit_dir = tmp_path / ".config" / "systemd" / "user"
+    assert result.ok
+    assert sorted(path.name for path in unit_dir.iterdir()) == sorted(
+        [LEDGER_SERVICE, LEDGER_TIMER, DRILL_SERVICE, DRILL_TIMER]
+    )
+    assert runner.calls[-1] == ["systemctl", "--user", "enable", "--now", LEDGER_TIMER, DRILL_TIMER]
 
 
 def test_a_failed_systemctl_is_a_failure_and_stops(tmp_path: Path) -> None:
@@ -215,8 +258,11 @@ def test_the_command_installs_into_the_users_home(
 ) -> None:
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setattr("sys.platform", "linux")
-    args = _parse(["ledger", "install-timer", "--synapse-bin", SYN_BIN, "--interval", "300"])
+    args = _parse(
+        ["ledger", "install-timer", "--synapse-bin", SYN_BIN, "--interval", "300", "--drill"]
+    )
     assert args.func(args) == 0
+    assert (tmp_path / ".config" / "systemd" / "user" / DRILL_TIMER).is_file()
     timer = tmp_path / ".config" / "systemd" / "user" / LEDGER_TIMER
     assert "OnUnitActiveSec=300s" in timer.read_text(encoding="utf-8")
     assert f"run: systemctl --user enable --now {LEDGER_TIMER}" in capsys.readouterr().out

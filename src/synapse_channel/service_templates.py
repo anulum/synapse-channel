@@ -414,6 +414,21 @@ LEDGER_OWNS = (
 LEDGER_TIMER_OWNS = "no process; it starts synapse-ledger.service on schedule"
 """What the ledger timer owns."""
 
+DRILL_SERVICE = "synapse-ledger-drill.service"
+"""The restore drill's unit: a throwaway seat started, cut and restored."""
+
+DRILL_TIMER = "synapse-ledger-drill.timer"
+"""The timer that runs :data:`DRILL_SERVICE` once a day."""
+
+DRILL_OWNS = (
+    "the drill and everything it starts: its private hub, its private tmux server "
+    "and its throwaway seat; never the host's own tmux server or seats"
+)
+"""Processes the drill owns and kills when it stops."""
+
+DRILL_TIMER_OWNS = "no process; it starts synapse-ledger-drill.service once a day"
+"""What the drill timer owns."""
+
 
 def render_ledger_service(*, synapse_bin: str, tmux_bin: str = "tmux") -> str:
     """Render the session ledger's snapshot service, one pass per start.
@@ -461,6 +476,45 @@ def render_ledger_timer(*, interval: int = 60) -> str:
         "OnBootSec=2min\n"
         f"OnUnitActiveSec={interval}s\n"
         "AccuracySec=5s\n\n"
+        "[Install]\n"
+        "WantedBy=timers.target\n"
+    )
+
+
+def render_drill_service(*, synapse_bin: str) -> str:
+    """Render the restore drill's service: one drill per start, at the lowest priority.
+
+    The drill makes its own private hub, tmux server and directory; the unit
+    stops all of them when it stops. It needs the real ``/tmp`` for tmux.
+    """
+    executable = validate_systemd_executable(synapse_bin)
+    return (
+        _header("generated user service for the session ledger's restore drill", DRILL_OWNS)
+        + "[Unit]\n"
+        "Description=SYNAPSE CHANNEL restore drill (a throwaway seat started, cut, restored)\n"
+        "Documentation=https://github.com/anulum/synapse-channel\n\n"
+        "[Service]\n"
+        "Type=oneshot\n"
+        f"ExecStart={executable} ledger drill\n"
+        "Nice=19\n"
+        "IOSchedulingClass=idle\n"
+        "TimeoutStartSec=900\n"
+        "KillMode=control-group\n"
+        "NoNewPrivileges=yes\n"
+    )
+
+
+def render_drill_timer() -> str:
+    """Render the timer that runs the restore drill once a day, at a random hour."""
+    return (
+        _header("generated user timer for the session ledger's restore drill", DRILL_TIMER_OWNS)
+        + "[Unit]\n"
+        "Description=SYNAPSE CHANNEL restore drill once a day\n"
+        "Documentation=https://github.com/anulum/synapse-channel\n\n"
+        "[Timer]\n"
+        "OnCalendar=daily\n"
+        "RandomizedDelaySec=6h\n"
+        "Persistent=true\n\n"
         "[Install]\n"
         "WantedBy=timers.target\n"
     )

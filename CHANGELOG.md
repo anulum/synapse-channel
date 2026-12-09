@@ -20,6 +20,15 @@ execution evidence when carrying a release claim forward.
 
 ### Added
 
+- `synapse ledger drill` proves the restore path works before it is needed.
+  In a private directory with its own hub, tmux server and ledger, it starts
+  a throwaway seat behind `seat-hold` with a stub agent. It then checks that
+  a snapshot records it with its session id, kills the holder outright,
+  checks that the snapshot records it as gone, and checks that
+  `ledger restore --execute` starts it again, resumed with that id.
+  Everything it started is ended and removed, pass or fail. It exits 0 or
+  1 and appends the result to `drills.jsonl` in the ledger.
+  `ledger install-timer --drill` also installs a daily drill timer.
 - A host may opt in to keep its seats' screens. With an entry in
   `~/.config/synapse/screens.json` (lines to keep, 1 to 2000, and hours to
   keep them, 1 to 168), each writing `ledger snapshot` captures the last lines

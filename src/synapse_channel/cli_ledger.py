@@ -36,7 +36,7 @@ HOST_UNREADABLE_EXIT_CODE = 3
 
 
 def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
-    """Register ``ledger``: show, snapshot, screen, restore, install-timer and read-v0."""
+    """Register ``ledger``: show, snapshot, screen, restore, install-timer, drill, read-v0."""
     from synapse_channel.cli_ledger_restore import add_restore_parser
 
     parser = subparsers.add_parser("ledger", help="Show this host's session ledger.")
@@ -71,7 +71,17 @@ def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser])
     timer.add_argument(
         "--start", action="store_true", help="Then daemon-reload and enable the timer now."
     )
+    timer.add_argument(
+        "--drill", action="store_true", help="Also install the daily restore drill and its timer."
+    )
     timer.set_defaults(func=_cmd_install_timer)
+    drill = nested.add_parser(
+        "drill",
+        help="Start, cut and restore a throwaway seat in isolation (Linux, tmux), about a minute.",
+    )
+    drill.add_argument("--synapse-bin", default="synapse", help="The synapse executable to drill.")
+    drill.add_argument("--tmux-bin", default="tmux", help="The tmux executable to drill with.")
+    drill.set_defaults(func=_cmd_drill)
     v0 = nested.add_parser(
         "read-v0", help="Read an interim v0 event file as v1 events; writes nothing."
     )
@@ -190,9 +200,67 @@ def _cmd_install_timer(args: argparse.Namespace) -> int:
         tmux_bin=args.tmux_bin,
         interval=args.interval,
         start=args.start,
+        drill=args.drill,
     )
     for line in result.lines:
         print(line)
+    return 0 if result.ok else 1
+
+
+def _record_drill(result: dict[str, object]) -> str | None:
+    """Append the drill's result to ``drills.jsonl`` in the ledger; return why not, if not."""
+    from synapse_channel.core.private_dir import ensure_private_dir
+
+    try:
+        directory = ledger_dir()
+        ensure_private_dir(directory, parents=True, purpose="session ledger")
+        fd = os.open(directory / "drills.jsonl", os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+    except (LedgerError, OSError) as exc:
+        return str(exc)
+    try:
+        os.write(fd, (json.dumps(result, sort_keys=True) + "\n").encode("utf-8"))
+    finally:
+        os.close(fd)
+    return None
+
+
+def _cmd_drill(args: argparse.Namespace) -> int:
+    """Run one restore drill; exit 0 when it passed, 1 when it failed, 2 when it cannot run."""
+    import shutil
+    import tempfile
+    import time
+
+    from synapse_channel.ledger_drill import Drill, run_drill
+    from synapse_channel.session_ledger import shared_tree
+
+    if not sys.platform.startswith("linux"):
+        print("synapse ledger drill: the seat holder needs Linux; this host is not Linux")
+        return USAGE_EXIT_CODE
+    synapse, tmux = shutil.which(args.synapse_bin), shutil.which(args.tmux_bin)
+    if synapse is None or tmux is None:
+        missing = args.synapse_bin if synapse is None else args.tmux_bin
+        print(f"synapse ledger drill: {missing} is not an executable on PATH")
+        return USAGE_EXIT_CODE
+    base = Path(tempfile.gettempdir())
+    if shared_tree(base.resolve()) is not None:
+        print(f"synapse ledger drill: {base} lies in a git or coordination tree; set TMPDIR")
+        return USAGE_EXIT_CODE
+    result = run_drill(
+        Drill(synapse, tmux),
+        base=base,
+        environ=os.environ,
+        report=lambda line: print(line, flush=True),
+    )
+    record = {
+        "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "host": socket.gethostname(),
+        **result.as_dict(),
+    }
+    why = _record_drill(record)
+    if why:
+        print(f"synapse ledger drill: the result was not recorded: {why}")
+    verdict = "passed" if result.ok else f"FAILED at {result.step}"
+    print(f"synapse ledger drill: {verdict} in {result.seconds:.0f} s")
     return 0 if result.ok else 1
 
 
