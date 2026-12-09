@@ -29,9 +29,10 @@ neither fenced nor addressed.
 A row that would start is still held back when it cannot come back as the
 same session: no native session id, an id carried over rather than read, an
 id not of the shape its vendor's resume option takes, or a vendor without a
-resume form ("no resume handle"); a permission profile the restore cannot apply yet ("needs
-profile"); a working directory that is gone; or a tmux session name in use.
-A fresh, unresumed session would not be the seat that was lost.
+resume form ("no resume handle"); a permission profile this host does not
+define for the seat's vendor ("needs profile"); a working directory that is
+gone; or a tmux session name in use. A fresh, unresumed session would not be
+the seat that was lost.
 """
 
 from __future__ import annotations
@@ -41,6 +42,7 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from synapse_channel.reap import safe_key
+from synapse_channel.restore_profiles import NO_PROFILES, Profiles
 from synapse_channel.session_ledger import END_KINDS, UNOBSERVED_END_KINDS, Row
 from synapse_channel.session_ledger_vendors import is_session_id
 
@@ -58,8 +60,9 @@ RESUME_FORMS: Mapping[str, tuple[str, ...]] = {
 Gemini looks a session up among those of the working directory it starts in,
 which the restore starts it in.
 
-No form carries a permission flag: a restored seat gets exactly the
-permissions its vendor's own configuration gives it.
+No form carries a permission flag: a restored seat gets the permissions its
+vendor's own configuration gives it, plus only the options of the permission
+profile its host's owner gave it (see :mod:`synapse_channel.restore_profiles`).
 """
 
 LAUNCHERS = frozenset({"seat-hold", "worker-session"})
@@ -114,6 +117,7 @@ class Entry:
     priority: int | None = None
     started_at: str = ""
     failures: int = 0
+    profile: str | None = None
 
     def as_dict(self) -> dict[str, Any]:
         """Return the entry as plain data for ``--json``."""
@@ -190,8 +194,12 @@ def failures(row: Row) -> int:
     return count if isinstance(count, int) else 0
 
 
-def resume_command(row: Row) -> tuple[str, ...]:
-    """Return the vendor's resume command for the row, or ``()`` without a usable handle."""
+def resume_command(row: Row, options: tuple[str, ...] = ()) -> tuple[str, ...]:
+    """Return the vendor's resume command for the row, or ``()`` without a usable handle.
+
+    ``options``, a permission profile's, follow the vendor's executable, where
+    each CLI takes its own permission options.
+    """
     vendor = str(row.start.get("vendor"))
     form = RESUME_FORMS.get(vendor)
     native = latest(row, "native_session_id")
@@ -202,7 +210,7 @@ def resume_command(row: Row) -> tuple[str, ...]:
         or not is_session_id(vendor, native)
     ):
         return ()
-    return (*form, native)
+    return (form[0], *options, *form[1:], native)
 
 
 def session_name(row: Row, identity: str) -> str:
@@ -214,15 +222,19 @@ def session_name(row: Row, identity: str) -> str:
 
 def held_back(
     entry: Entry,
-    row: Row,
     *,
+    profiled: bool,
     cwd_exists: Callable[[str], bool],
     tmux_taken: Callable[[str], bool],
 ) -> str:
-    """Return why a candidate cannot start as the same session, or ``START``."""
+    """Return why a candidate cannot start as the same session, or ``START``.
+
+    ``profiled`` is false when the seat has a permission profile that this
+    host does not define for its vendor.
+    """
     if not entry.command:
         return NO_HANDLE
-    if latest(row, "permission_profile"):
+    if not profiled:
         return NEEDS_PROFILE
     if entry.cwd is None or not cwd_exists(entry.cwd):
         return CWD_GONE
@@ -231,7 +243,14 @@ def held_back(
     return START
 
 
-def entry_for(identity: str, row: Row, state: str) -> Entry:
+def entry_for(
+    identity: str,
+    row: Row,
+    state: str,
+    *,
+    profile: str | None = None,
+    options: tuple[str, ...] = (),
+) -> Entry:
     """Return the entry for one identity's last row, with the state it was judged."""
     priority, cwd, project = (
         row.start.get("restore_priority"),
@@ -244,12 +263,13 @@ def entry_for(identity: str, row: Row, state: str) -> Entry:
         state=state,
         vendor=row.start.get("vendor"),
         project=project if isinstance(project, str) else None,
-        command=resume_command(row),
+        command=resume_command(row, options),
         cwd=cwd if isinstance(cwd, str) and cwd else None,
         session=session_name(row, identity),
         priority=priority if isinstance(priority, int) else None,
         started_at=str(row.start.get("started_at") or ""),
         failures=failures(row),
+        profile=profile,
     )
 
 
@@ -261,11 +281,13 @@ def plan(
     alive: Callable[[Row], bool],
     cwd_exists: Callable[[str], bool],
     tmux_taken: Callable[[str], bool],
+    profiles: Profiles = NO_PROFILES,
 ) -> list[Entry]:
     """Return one entry per identity, those that start first, in the order they start.
 
     ``live`` holds the identities the current snapshot sees running; ``alive``
     proves a row's process runs by its PID and start ticks (same boot only).
+    ``profiles`` are this host's permission profiles and the seats given one.
     Entries that start are ordered by ``restore_priority`` (lower first), then
     rows without one in the order they started.
     """
@@ -278,9 +300,19 @@ def plan(
             if identity in live
             else judged(row, scope, end_kind(row, scope.current_boot, alive))
         )
-        entry = entry_for(identity, row, state)
+        vendor = row.start.get("vendor")
+        name = profiles.name_for(identity, latest(row, "permission_profile"))
+        options = (
+            profiles.options(name, vendor if isinstance(vendor, str) else None) if name else ()
+        )
+        entry = entry_for(identity, row, state, profile=name, options=options or ())
         if state == START:
-            held = held_back(entry, row, cwd_exists=cwd_exists, tmux_taken=tmux_taken)
+            held = held_back(
+                entry,
+                profiled=options is not None,
+                cwd_exists=cwd_exists,
+                tmux_taken=tmux_taken,
+            )
             entry = replace(entry, state=held)
         entries.append(entry)
     return sorted(entries, key=_order)

@@ -43,6 +43,7 @@ from synapse_channel.core.private_dir import ensure_private_dir
 from synapse_channel.restore_grace import HubGrace
 from synapse_channel.restore_pacing import Limits, config_path, describe, load_limits, read_host
 from synapse_channel.restore_plan import START, Entry, Scope, plan, previous_boot
+from synapse_channel.restore_profiles import NO_PROFILES, Profiles, load_profiles, profiles_path
 from synapse_channel.restore_run import (
     Outcome,
     RestoreBusyError,
@@ -171,8 +172,9 @@ def build_plan(
     boot: str | None,
     only: list[str],
     taken: Callable[[str], bool],
+    profiles: Profiles = NO_PROFILES,
 ) -> tuple[list[Entry], Scope]:
-    """Return the plan for this view and the scope it was made for."""
+    """Return the plan for this view and the scope it was made for, with this host's profiles."""
     chosen = boot or previous_boot(view.rows.values(), view.boot)
     scope = Scope(host_name, view.boot, chosen, by_default=boot is None, only=frozenset(only))
     entries = plan(
@@ -182,6 +184,7 @@ def build_plan(
         alive=process_alive,
         cwd_exists=os.path.isdir,
         tmux_taken=taken,
+        profiles=profiles,
     )
     return entries, scope
 
@@ -245,7 +248,8 @@ def _entry_line(entry: Entry) -> str:
         if entry.state == START
         else ""
     )
-    return f"{entry.identity}  {entry.state}  {entry.vendor or '-'}  {entry.row_id}{start}"
+    profile = f"  profile {entry.profile}" if entry.profile else ""
+    return f"{entry.identity}  {entry.state}  {entry.vendor or '-'}  {entry.row_id}{start}{profile}"
 
 
 def _print_plan(
@@ -296,6 +300,7 @@ def _cmd_restore(args: argparse.Namespace) -> int:
     try:
         directory = ledger_dir()
         limits, notes = load_limits(config_path(os.environ), host_name)
+        profiles = load_profiles(profiles_path(os.environ), host_name)
     except (LedgerError, ValueError) as exc:
         print(f"synapse ledger restore: {exc}")
         return USAGE_EXIT_CODE
@@ -310,19 +315,23 @@ def _cmd_restore(args: argparse.Namespace) -> int:
     }
     if not args.execute:
         head["stale_token_files"] = _sweep_token_files(execute=False)
-        return _dry_run(args, directory, host_name, head)
+        return _dry_run(args, directory, host_name, head, profiles)
     try:
         ensure_private_dir(directory, parents=True, purpose="session ledger")
         with restore_lock(directory):
             head["stale_token_files"] = _sweep_token_files(execute=True)
-            return _execute(args, directory, host_name, head, limits, synapse_bin)
+            return _execute(args, directory, host_name, head, limits, synapse_bin, profiles)
     except RestoreBusyError as exc:
         print(f"synapse ledger restore: {exc}; this run stops")
         return SEAT_LIVE_EXIT_CODE
 
 
 def _dry_run(
-    args: argparse.Namespace, directory: Path, host_name: str, head: Mapping[str, Any]
+    args: argparse.Namespace,
+    directory: Path,
+    host_name: str,
+    head: Mapping[str, Any],
+    profiles: Profiles,
 ) -> int:
     taken = functools.partial(tmux_taken, args.tmux_bin)
     try:
@@ -331,7 +340,7 @@ def _dry_run(
         print(f"synapse ledger restore: the host could not be read: {exc}")
         return HOST_UNREADABLE_EXIT_CODE
     entries, scope = build_plan(
-        view, host_name=host_name, boot=args.boot, only=args.only, taken=taken
+        view, host_name=host_name, boot=args.boot, only=args.only, taken=taken, profiles=profiles
     )
     _print_plan(args, scope, entries, head)
     if args.json:
@@ -356,6 +365,7 @@ def _execute(
     head: Mapping[str, Any],
     limits: Limits,
     synapse_bin: str,
+    profiles: Profiles,
 ) -> int:
     taken = functools.partial(tmux_taken, args.tmux_bin)
 
@@ -369,7 +379,7 @@ def _execute(
         print(f"synapse ledger restore: the host could not be read or recorded: {exc}")
         return HOST_UNREADABLE_EXIT_CODE
     entries, scope = build_plan(
-        view, host_name=host_name, boot=args.boot, only=args.only, taken=taken
+        view, host_name=host_name, boot=args.boot, only=args.only, taken=taken, profiles=profiles
     )
     _print_plan(args, scope, entries, head)
     from synapse_channel.client.agent import SynapseAgent

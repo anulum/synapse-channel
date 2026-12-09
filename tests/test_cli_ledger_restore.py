@@ -255,6 +255,37 @@ def test_a_ledger_in_a_shared_tree_or_a_bad_configuration_is_refused(
     assert "shared or versioned tree" in capsys.readouterr().out
 
 
+def _permissions(tmp_path: Path, entry: object) -> Path:
+    config = tmp_path / "config" / "synapse"
+    config.mkdir(parents=True, exist_ok=True)
+    path = config / "permissions.json"
+    path.write_text(json.dumps({"hosts": {socket.gethostname(): entry}}), encoding="utf-8")
+    path.chmod(0o600)
+    return path
+
+
+def test_the_dry_run_shows_a_seats_permission_profile_and_its_options(
+    tmp_path: Path, ledger: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    profile = {"claude": ["--permission-mode", "acceptEdits"]}
+    _permissions(tmp_path, {"profiles": {"edits": profile}, "seats": {"P/a": "edits"}})
+    assert _restore(tmp_path) == 0
+    lines = capsys.readouterr().out.splitlines()
+    (seat_a,) = [line for line in lines if line.startswith("P/a ")]
+    (seat_b,) = [line for line in lines if line.startswith("P/b ")]
+    assert f"claude --permission-mode acceptEdits --resume {SID}" in seat_a
+    assert seat_a.endswith("  profile edits")
+    assert "profile" not in seat_b and f"claude --resume {SID}" in seat_b
+
+
+def test_a_profile_file_not_as_described_stops_the_restore(
+    tmp_path: Path, ledger: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _permissions(tmp_path, {"profiles": {"edits": {"claude": []}}})
+    assert _restore(tmp_path) == 2
+    assert "list of 1 to 16" in capsys.readouterr().out
+
+
 def test_a_synapse_executable_that_cannot_be_found_is_refused(
     tmp_path: Path, ledger: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

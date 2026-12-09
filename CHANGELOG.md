@@ -20,6 +20,15 @@ execution evidence when carrying a release claim forward.
 
 ### Added
 
+- `synapse ledger restore` applies permission profiles. The shipped resume
+  forms still carry no permission option. A host's owner names profiles in
+  `~/.config/synapse/permissions.json` (per host: each profile's options per
+  vendor, and the profile each seat identity gets). The restore puts a
+  seat's profile options right after the vendor's executable, and the dry run
+  shows the profile with the full command. A seat whose profile the host does
+  not define for its vendor is still held back as "needs profile". The file
+  must belong to this user and be writable by nobody else, and a file that is
+  not as described stops the restore before anything is planned.
 - `synapse ledger install-timer` packages the session ledger's snapshot as
   systemd user units: `synapse-ledger.service` takes one `ledger snapshot`
   pass at the lowest CPU and I/O priority, and `synapse-ledger.timer` starts it

@@ -37,6 +37,7 @@ from synapse_channel.restore_plan import (
     plan,
     previous_boot,
 )
+from synapse_channel.restore_profiles import NO_PROFILES, Profiles
 from synapse_channel.session_ledger import Row, fold
 
 HOST = "ws"
@@ -108,6 +109,7 @@ def _plan(
     alive: Callable[[Row], bool] = lambda _row: False,
     cwd_ok: bool = True,
     taken: Collection[str] = (),
+    profiles: Profiles = NO_PROFILES,
 ) -> list[Entry]:
     return plan(
         fold(events),
@@ -116,6 +118,7 @@ def _plan(
         alive=alive,
         cwd_exists=lambda _cwd: cwd_ok,
         tmux_taken=lambda name: name in taken,
+        profiles=profiles,
     )
 
 
@@ -283,6 +286,66 @@ def test_each_vendor_resumes_with_its_own_form_and_id(
     events = [opened, _native(opened["row_id"], native), _end(opened["row_id"], "boot_cut")]
     (entry,) = _plan(events)
     assert (entry.state, entry.command) == (START, command)
+
+
+# --- permission profiles -------------------------------------------------------------------
+
+PROFILES = Profiles(
+    {
+        "owner-bypass": {
+            "agy": ("--dangerously-skip-permissions",),
+            "codex": ("--dangerously-bypass-approvals-and-sandbox",),
+        }
+    },
+    {"P/a": "owner-bypass"},
+)
+
+
+@pytest.mark.parametrize(
+    ("vendor", "command"),
+    [
+        ("agy", ("agy", "--dangerously-skip-permissions", "--conversation", SID)),
+        ("codex", ("codex", "--dangerously-bypass-approvals-and-sandbox", "resume", SID)),
+    ],
+)
+def test_a_seat_the_host_gives_a_profile_resumes_with_its_options(
+    vendor: str, command: tuple[str, ...]
+) -> None:
+    (entry,) = _plan(_seat(PREV, 10, "boot_cut", vendor=vendor), profiles=PROFILES)
+    assert (entry.state, entry.command, entry.profile) == (START, command, "owner-bypass")
+    assert entry.as_dict()["profile"] == "owner-bypass"
+
+
+def test_a_profile_without_options_for_the_seats_vendor_holds_it_back() -> None:
+    (entry,) = _plan(_seat(PREV, 10, "boot_cut", vendor="claude"), profiles=PROFILES)
+    assert (entry.state, entry.profile) == (NEEDS_PROFILE, "owner-bypass")
+    assert entry.command == ("claude", "--resume", SID)  # shown, never with another's options
+
+
+def test_a_recorded_profile_wins_and_an_undefined_one_holds_the_seat_back() -> None:
+    events = _seat(PREV, 10, "boot_cut", vendor="agy", profile="owner-bypass")
+    other = Profiles(PROFILES.profiles, {"P/a": "nothing-defined"})
+    (entry,) = _plan(events, profiles=other)
+    assert entry.command == ("agy", "--dangerously-skip-permissions", "--conversation", SID)
+    (entry,) = _plan(
+        _seat(PREV, 10, "boot_cut", vendor="agy", profile="unknown"), profiles=PROFILES
+    )
+    assert (entry.state, entry.profile) == (NEEDS_PROFILE, "unknown")
+
+
+def test_a_seat_without_a_profile_gets_no_options() -> None:
+    (entry,) = _plan(_seat(PREV, 10, "boot_cut", identity="P/b", vendor="agy"), profiles=PROFILES)
+    assert (entry.state, entry.command, entry.profile) == (
+        START,
+        ("agy", "--conversation", SID),
+        None,
+    )
+
+
+def test_a_profile_never_gives_a_seat_without_a_handle_a_command() -> None:
+    opened = _start(PREV, 10, vendor="agy")
+    (entry,) = _plan([opened, _end(opened["row_id"], "boot_cut")], profiles=PROFILES)
+    assert (entry.state, entry.command) == (NO_HANDLE, ())
 
 
 def test_a_native_id_read_at_the_start_is_used_when_nothing_was_observed() -> None:
