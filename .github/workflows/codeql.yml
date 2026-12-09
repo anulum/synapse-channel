@@ -35,4 +35,9 @@ jobs:
       - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4
         with:
           languages: python
+          # tests/semgrep holds the Semgrep policy's rule cases: deliberately unsafe
+          # code each rule must catch, never code that runs.
+          config: |
+            paths-ignore:
+              - tests/semgrep
       - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4

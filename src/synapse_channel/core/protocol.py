@@ -208,11 +208,14 @@ levels; the bound stays below every decoder's own limit.
 """
 
 
-_JSON_STRING_LITERAL = re.compile(r'"[^"\\]*(?:\\[\s\S][^"\\]*)*(?:"|\\?\Z)')
+_JSON_STRING_LITERAL = re.compile(r'"[^"\\]*+(?:\\[\s\S][^"\\]*+)*+(?:"|\\?\Z)')
 """One JSON string literal with its escapes, or the unterminated rest of one.
 
 It matches at every ``"``: after the escapes and plain characters, the next
 character is a closing quote, a lone backslash at the very end, or the end.
+Plain characters and escapes never overlap, so every quantifier is possessive
+(``*+``): the expression never backtracks and runs in time linear in the text,
+whatever the text holds.
 """
 
 _ASCII_NOT_A_BRACKET = dict.fromkeys(code for code in range(128) if chr(code) not in "[]{}")

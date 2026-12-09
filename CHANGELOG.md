@@ -228,6 +228,8 @@ children through the audited launcher.
 
 ### Changed
 
+- CodeQL no longer analyses `tests/semgrep`, the Semgrep policy's rule cases:
+  deliberately unsafe code that each rule must catch, never code that runs.
 - `synapse_channel.restore_plan.held_back(entry, row, *, cwd_exists,
   tmux_taken)` is now `held_back(entry, *, profiled, cwd_exists,
   tmux_taken)`. A caller drops `row` and passes `profiled`: false when the
@@ -354,6 +356,10 @@ children through the audited launcher.
 
 ### Fixed
 
+- The JSON depth check's expression for string literals uses possessive
+  quantifiers. Its plain characters and escapes never overlap, so the output
+  is unchanged, but the expression can no longer backtrack and stays linear
+  in any text (CodeQL `py/polynomial-redos`).
 - The OSV-Scanner installer closes a refused redirect or an error response
   before it fails, instead of leaving it to the garbage collector. CPython
   3.14 and 3.15 warn about such an unclosed response, and under the test
