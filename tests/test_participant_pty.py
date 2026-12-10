@@ -7,10 +7,9 @@
 # SYNAPSE_CHANNEL — tests for the PTY-channel participant
 """Tests for :mod:`synapse_channel.participants.pty_participant`.
 
-A PTY participant is driven with a fake bus agent (so the relay runs without a hub) and a fake
-tmux runner (so the wake injection is asserted without a real tmux). The suite proves a turn is
-relayed and woken through the pane, that the peer's structured reply flows back, that the session
-is only started when asked, and that health reflects the resolvable binaries.
+The relay and injection tests use controlled bus and tmux responses. The deadline test runs a
+real Hub and a slow child at the tmux command boundary. The suite also checks structured replies,
+optional session startup, and how health reports the available binaries.
 """
 
 from __future__ import annotations
@@ -18,13 +17,16 @@ from __future__ import annotations
 import asyncio
 import shutil
 import subprocess
+import sys
 from collections.abc import Awaitable, Callable, Mapping
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 import pytest
 
-from synapse_channel import agent_tmux
+from hub_e2e_helpers import running_hub
+from synapse_channel import agent_tmux, agent_tmux_types
 from synapse_channel.agent_tmux_types import AgentTmuxConfig
 from synapse_channel.participants.envelope import (
     TurnRequest,
@@ -217,6 +219,37 @@ async def test_ensure_session_false_skips_session_start(tmp_path: Path) -> None:
     assert h.agent is not None
     await h.agent.deliver({"sender": _PEER, "payload": _structured_payload()})
     await task
+
+
+async def test_tmux_deadline_returns_a_correlated_turn_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A real slow child hits the default deadline and leaves no late completion."""
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(agent_tmux_types, "TMUX_COMMAND_TIMEOUT", 1.0)
+    (tmp_path / "has-session").write_text(
+        "import time\n"
+        "from pathlib import Path\n"
+        "Path('probe-started').touch()\n"
+        "time.sleep(2)\n"
+        "Path('probe-finished').touch()\n",
+        encoding="utf-8",
+    )
+    request = TurnRequest(topic_id=_TOPIC, prompt="report", model="declared-model")
+    async with running_hub() as (_hub, uri):
+        seat = PtyParticipant(
+            config=replace(_config(tmp_path), tmux_bin=sys.executable),
+            sender_identity=_SENDER,
+            settings=RelaySettings(uri=uri, ready_timeout=5.0, reply_timeout=0.1),
+        )
+        result = await seat.take_turn(request)
+
+    assert result["is_error"] and result["topic_id"] == _TOPIC
+    assert result["participant"] == _PEER and result["channel"] == ParticipantChannel.PTY.value
+    assert result["model"] == request.model
+    assert result["reason"] == "tmux did not answer within 1 s; pane delivery unconfirmed"
+    assert (tmp_path / "probe-started").is_file()
+    assert not (tmp_path / "probe-finished").exists()
 
 
 def test_health_available_when_both_binaries_resolve(

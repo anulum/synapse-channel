@@ -29,10 +29,6 @@ from __future__ import annotations
 
 import asyncio
 import shutil
-
-# The tmux wake is driven through agent_tmux's injected subprocess runner; this module never
-# spawns a process directly.
-import subprocess  # nosec B404 # fixed argument vectors only, never a shell
 from typing import TYPE_CHECKING
 
 from synapse_channel.agent_tmux import (
@@ -40,8 +36,10 @@ from synapse_channel.agent_tmux import (
     start_session,
 )
 from synapse_channel.agent_tmux_provider import agent_binary
-from synapse_channel.agent_tmux_types import CommandRunner
+from synapse_channel.agent_tmux_types import CommandRunner, run_tmux_command
 from synapse_channel.client.agent import SynapseAgent
+from synapse_channel.core.process_launch import TimeoutExpired
+from synapse_channel.participants.envelope import error_turn_result
 from synapse_channel.participants.participant import (
     ParticipantChannel,
     ParticipantHealth,
@@ -72,8 +70,7 @@ class PtyParticipant:
     agent_factory : AgentFactory, optional
         Factory for the relay's bus client; injectable so tests drive a turn without a hub.
     tmux_runner : CommandRunner, optional
-        Subprocess runner for the tmux wake; injectable so tests assert the pane injection
-        without a real tmux.
+        Runner for the tmux wake, defaulting to the shared bounded tmux runner.
     ensure_session : bool, optional
         When true (the default), the wake hook starts the tmux session if it is missing before
         injecting the prompt, so a peer whose pane has not been launched yet is brought up.
@@ -86,7 +83,7 @@ class PtyParticipant:
         sender_identity: str,
         settings: RelaySettings | None = None,
         agent_factory: AgentFactory = SynapseAgent,
-        tmux_runner: CommandRunner = subprocess.run,
+        tmux_runner: CommandRunner = run_tmux_command,
         ensure_session: bool = True,
     ) -> None:
         self._config = config
@@ -145,7 +142,7 @@ class PtyParticipant:
         -------
         TurnResult
             The peer's structured result, a degraded free-text result, or an error result when
-            the hub is unreachable or the peer never replies. A provider failure is never raised.
+            the hub is unreachable, tmux hits a command deadline, or the peer never replies.
         """
 
         async def wake() -> None:
@@ -155,13 +152,21 @@ class PtyParticipant:
                 await asyncio.to_thread(start_session, self._config, runner=self._tmux_runner)
             await asyncio.to_thread(inject_wake, self._config, runner=self._tmux_runner)
 
-        return await relay_turn(
-            request,
-            target=self._config.identity,
-            participant=self._config.identity,
-            channel=ParticipantChannel.PTY,
-            sender_identity=self._sender_identity,
-            wake=wake,
-            settings=self._settings,
-            agent_factory=self._agent_factory,
-        )
+        try:
+            return await relay_turn(
+                request,
+                target=self._config.identity,
+                participant=self._config.identity,
+                channel=ParticipantChannel.PTY,
+                sender_identity=self._sender_identity,
+                wake=wake,
+                settings=self._settings,
+                agent_factory=self._agent_factory,
+            )
+        except TimeoutExpired as exc:
+            return error_turn_result(
+                participant=self.identity,
+                channel=self.channel,
+                request=request,
+                reason=f"tmux did not answer within {exc.timeout:g} s; pane delivery unconfirmed",
+            )

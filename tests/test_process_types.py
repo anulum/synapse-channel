@@ -41,7 +41,6 @@ _ALLOWED_SUBPROCESS_IMPORTERS = {
     "operations/runner.py",
     "participants/headless_kernel.py",
     "participants/headless_opencode.py",
-    "participants/pty_participant.py",
     "result_verification.py",
     "seat_hold.py",
     "service_setup.py",
