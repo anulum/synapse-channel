@@ -140,7 +140,12 @@ def _get(home: Path, mode: str) -> None:
         command = "other"
     if mode == "get-wrong-args":
         cmd_args = ["nope"]
-    print(json.dumps({"transport": {"type": "stdio", "command": command, "args": cmd_args}}))
+    response = json.dumps({"transport": {"type": "stdio", "command": command, "args": cmd_args}})
+    if mode in {"get-note-at-limit", "get-note-over-limit"}:
+        arrays = 511 if mode == "get-note-at-limit" else 512
+        note = "[" * arrays + '"inventory"' + "]" * arrays
+        response = response[:-1] + ',"note":' + note + "}"
+    print(response)
 
 
 def _remove(home: Path, mode: str) -> None:

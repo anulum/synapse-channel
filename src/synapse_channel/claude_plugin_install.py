@@ -27,6 +27,7 @@ from synapse_channel.claude_plugin_recipe import mcp_arguments, owned_native_mod
 from synapse_channel.cli_claim_hook_common import resolve_synapse_binary
 from synapse_channel.cli_claude_claim_hook import render_hook_config
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.secret_files import read_secret_file
 from synapse_channel.core.secure_path import apply_owner_only_dir, create_owner_only_file
 
@@ -172,7 +173,7 @@ def inspect_plugin(config_root: Path) -> PluginInspection:
     try:
         if marker.stat().st_size > 65_536:
             raise ValueError("oversized marker")
-        state = json.loads(marker.read_text(encoding="utf-8"))
+        state = loads_document(marker.read_text(encoding="utf-8"))
         version = state["version"]
         digests = state["files"]
         if state["schema"] != "synapse-claude-plugin-install.v1":

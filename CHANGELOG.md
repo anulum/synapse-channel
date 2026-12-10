@@ -60,6 +60,8 @@ execution evidence when carrying a release claim forward.
 - Apply the 512-level JSON depth limit to installed build identity metadata.
 - Apply the 512-level JSON depth limit to session restore resource limits
   and to the Hub health response used for restore grace.
+- Apply the 512-level JSON depth limit to managed Claude Code and Codex
+  integration ownership records, upgrade recipes and MCP diagnosis.
 
 ## [0.99.75] - 2026-12-09
 

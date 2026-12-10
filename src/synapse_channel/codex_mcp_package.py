@@ -21,6 +21,7 @@ from urllib.parse import urlsplit
 
 from synapse_channel.core import process_launch
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.protocol import loads_document
 
 TESTED_CODEX_VERSION = "0.156.0"
 MARKER_NAME = ".synapse-codex-mcp.json"
@@ -158,7 +159,7 @@ def inspect_codex_package(profile: Path, host: Path) -> CodexPackageInspection:
         state = "foreign"
     else:
         try:
-            marker = json.loads(marker_path.read_text(encoding="utf-8"))
+            marker = loads_document(marker_path.read_text(encoding="utf-8"))
         except (OSError, UnicodeError, ValueError) as exc:
             raise CodexPackageError("Codex ownership marker is invalid") from exc
         if not isinstance(marker, dict) or marker.get("schema") != "synapse-codex-mcp.v1":
@@ -193,7 +194,7 @@ def apply_codex_package(
         if observed.returncode:
             raise CodexPackageError("Codex MCP validator refused the entry")
         try:
-            decoded = json.loads(observed.stdout)
+            decoded = loads_document(observed.stdout)
         except ValueError as exc:
             raise CodexPackageError("Codex MCP validator returned invalid JSON") from exc
         if not isinstance(decoded, dict) or not isinstance(decoded.get("transport"), dict):

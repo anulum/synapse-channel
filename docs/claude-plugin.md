@@ -131,6 +131,8 @@ synapse adapters claude-plugin uninstall
 Upgrade validates a newly staged plugin before replacing the owned package.
 Uninstall removes only the intact, checksummed plugin directory. Both refuse
 unexpected or edited files so user work remains available for manual review.
+Synapse also refuses ownership markers and paired upgrade recipes nested
+more than 512 JSON levels.
 Neither command rewrites `settings.json`, other skills, plugins, or project
 configuration. Restart Claude Code or use `/reload-plugins` to pick up a
 changed MCP server or hook. A local install does not publish to a marketplace.

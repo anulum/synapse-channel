@@ -25,6 +25,8 @@ from synapse_channel.claude_plugin_install import (
     inspect_plugin,
     plugin_path,
 )
+from synapse_channel.claude_plugin_recipe import owned_native_mode
+from synapse_channel.core.protocol import MAX_DOCUMENT_DEPTH, JSONDepthError
 
 
 def _install(root: Path) -> Path:
@@ -60,6 +62,36 @@ def test_an_oversized_marker_makes_the_plugin_foreign(tmp_path: Path) -> None:
     with pytest.raises(ClaudePluginInstallError, match="foreign or modified"):
         apply_plugin("uninstall", config_root=root)
     assert marker.is_file()
+
+
+def test_a_deep_marker_is_foreign_and_leaves_the_profile_intact(tmp_path: Path) -> None:
+    """Inspection uses the shallow ownership record and refuses excessive nesting."""
+    root = tmp_path / "profile"
+    target = _install(root)
+    marker = target / ".synapse-install.json"
+    original = marker.read_text(encoding="utf-8")
+    prefix = original.rstrip()[:-1] + ',"note":'
+    note = "[" * (MAX_DOCUMENT_DEPTH - 1) + '"inventory"' + "]" * (MAX_DOCUMENT_DEPTH - 1)
+    marker.write_text(prefix + note + "}", encoding="utf-8")
+    assert inspect_plugin(root).state == "owned"
+
+    extended = prefix + "[" + note + "]}"
+    marker.write_text(extended, encoding="utf-8")
+    assert inspect_plugin(root).state == "foreign"
+    assert marker.read_text(encoding="utf-8") == extended
+
+
+@pytest.mark.parametrize("recipe", (".mcp.json", "hooks/hooks.json"))
+def test_plugin_recipe_reads_bound_both_settings_documents(tmp_path: Path, recipe: str) -> None:
+    """Read an installed recipe pair, then refuse a limit violation before mode selection."""
+    target = _install(tmp_path / "profile")
+    assert owned_native_mode(target) is False
+    file = target / recipe
+    document = file.read_text(encoding="utf-8").rstrip()
+    note = "[" * MAX_DOCUMENT_DEPTH + '"inventory"' + "]" * MAX_DOCUMENT_DEPTH
+    file.write_text(document[:-1] + ',"note":' + note + "}", encoding="utf-8")
+    with pytest.raises(JSONDepthError, match="JSON nested deeper than 512 levels"):
+        owned_native_mode(target)
 
 
 @pytest.fixture

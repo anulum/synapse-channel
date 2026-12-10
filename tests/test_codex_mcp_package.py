@@ -27,6 +27,7 @@ from synapse_channel.codex_mcp_package import (
     apply_codex_package,
     inspect_codex_package,
 )
+from synapse_channel.core.protocol import MAX_DOCUMENT_DEPTH
 
 
 def _malformed_peer(tmp_path: Path, mode: str) -> Path:
@@ -853,6 +854,52 @@ def test_cli_diagnose_accepts_only_the_recorded_stdio_transport(
         assert _command(profile, host, "diagnose") == 2
         assert expected in json.loads(capsys.readouterr().out)["reason"]
         assert (profile / MARKER_NAME).read_bytes() == marker
+
+
+def test_cli_inspect_bounds_the_codex_ownership_marker(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Inspect retains its marker diagnostic and does not write the profile."""
+    host = _contract_peer(tmp_path)
+    profile = tmp_path / "profile"
+    assert _install(profile, host) == 0
+    capsys.readouterr()
+    marker = profile / MARKER_NAME
+    config = profile / "config.toml"
+    recorded_config = config.read_bytes()
+    prefix = marker.read_text(encoding="utf-8").rstrip()[:-1] + ',"note":'
+    note = "[" * (MAX_DOCUMENT_DEPTH - 1) + '"inventory"' + "]" * (MAX_DOCUMENT_DEPTH - 1)
+    marker.write_text(prefix + note + "}", encoding="utf-8")
+    assert _command(profile, host, "inspect") == 0
+    assert json.loads(capsys.readouterr().out)["state"] == "owned"
+
+    extended = prefix + "[" + note + "]}"
+    marker.write_text(extended, encoding="utf-8")
+    assert _command(profile, host, "inspect") == 2
+    assert "ownership marker is invalid" in json.loads(capsys.readouterr().out)["reason"]
+    assert config.read_bytes() == recorded_config
+    assert marker.read_text(encoding="utf-8") == extended
+
+
+def test_cli_diagnose_bounds_the_codex_response(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An ordinary child response at the limit verifies the real installed entry."""
+    host = _contract_peer(tmp_path)
+    profile = tmp_path / "profile"
+    assert _install(profile, host) == 0
+    capsys.readouterr()
+    marker = (profile / MARKER_NAME).read_bytes()
+    config = (profile / "config.toml").read_bytes()
+    monkeypatch.setenv("SYNAPSE_CODEX_PEER", "get-note-at-limit")
+    assert _command(profile, host, "diagnose") == 0
+    assert json.loads(capsys.readouterr().out)["state"] == "owned"
+
+    monkeypatch.setenv("SYNAPSE_CODEX_PEER", "get-note-over-limit")
+    assert _command(profile, host, "diagnose") == 2
+    assert "validator returned invalid JSON" in json.loads(capsys.readouterr().out)["reason"]
+    assert (profile / MARKER_NAME).read_bytes() == marker
+    assert (profile / "config.toml").read_bytes() == config
 
 
 def test_cli_uninstall_removes_only_a_committed_owned_entry(

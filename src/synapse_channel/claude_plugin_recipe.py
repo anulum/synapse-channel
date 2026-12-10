@@ -9,10 +9,10 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Any
 
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.native_session_identity import validate_native_prefix
 
 
@@ -180,6 +180,6 @@ def owned_native_mode(directory: Path) -> bool:
     OSError
         If either recipe can no longer be read.
     """
-    mcp = json.loads((directory / ".mcp.json").read_bytes())
-    hooks = json.loads((directory / "hooks/hooks.json").read_bytes())
+    mcp = loads_document((directory / ".mcp.json").read_bytes())
+    hooks = loads_document((directory / "hooks/hooks.json").read_bytes())
     return _mode_for_pair(mcp, hooks)
