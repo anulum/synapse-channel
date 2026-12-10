@@ -118,7 +118,6 @@ def _observed() -> dict[str, int]:
 #: A batch that moves a module's decodes lowers or removes its entry (C159).
 MIGRATING = {
     "src/synapse_channel/a2a_store.py": 1,
-    "src/synapse_channel/build_identity.py": 2,
     "src/synapse_channel/claude_plugin_install.py": 1,
     "src/synapse_channel/claude_plugin_recipe.py": 2,
     "src/synapse_channel/codex_mcp_package.py": 2,

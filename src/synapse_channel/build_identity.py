@@ -26,6 +26,7 @@ from pathlib import Path
 
 from synapse_channel import __version__
 from synapse_channel.core import process_launch
+from synapse_channel.core.protocol import loads_document
 
 PACKAGE_DEFAULT_PROFILE = "loopback"
 PROFILE_ENV = "SYNAPSE_QUALIFIED_PROFILE"
@@ -236,6 +237,27 @@ def development_mark_lines(
     )
 
 
+def _direct_url_metadata(document: str) -> dict[str, object]:
+    """Read a bounded PEP 610 object, treating unreadable metadata as absent."""
+    try:
+        payload = loads_document(document)
+    except json.JSONDecodeError:
+        return {}
+    return payload if isinstance(payload, dict) else {}
+
+
+def _recorded_wheel_digest(payload: Mapping[str, object]) -> str | None:
+    """Return the recorded archive sha256, if that field is nonempty text."""
+    archive = payload.get("archive_info")
+    if not isinstance(archive, dict):
+        return None
+    hashes = archive.get("hashes")
+    if not isinstance(hashes, dict):
+        return None
+    digest = hashes.get("sha256")
+    return digest if isinstance(digest, str) and digest else None
+
+
 def wheel_digest_from_direct_url(document: str) -> str | None:
     """Return only the sha256 recorded in PEP 610 ``archive_info``.
 
@@ -247,48 +269,10 @@ def wheel_digest_from_direct_url(document: str) -> str | None:
     Returns
     -------
     str or None
-        The recorded sha256, or ``None`` when the file does not record one.
+        The recorded sha256, or ``None`` when the metadata cannot supply one.
         A ``file:`` URL is never opened or hashed.
     """
-    try:
-        payload = json.loads(document)
-    except json.JSONDecodeError:
-        return None
-    if not isinstance(payload, dict):
-        return None
-    archive = payload.get("archive_info")
-    if not isinstance(archive, dict):
-        return None
-    hashes = archive.get("hashes")
-    if not isinstance(hashes, dict):
-        return None
-    digest = hashes.get("sha256")
-    if isinstance(digest, str) and digest:
-        return digest
-    return None
-
-
-def _directory_install(document: str) -> bool:
-    """Return whether PEP 610 metadata names a local directory, not an archive.
-
-    Parameters
-    ----------
-    document : str
-        JSON text of ``direct_url.json``.
-
-    Returns
-    -------
-    bool
-        ``True`` when ``dir_info`` is an object. Editable and local directory
-        installs are not wheels, including when packaging also wrote ``WHEEL``.
-    """
-    try:
-        payload = json.loads(document)
-    except json.JSONDecodeError:
-        return False
-    if not isinstance(payload, dict):
-        return False
-    return isinstance(payload.get("dir_info"), dict)
+    return _recorded_wheel_digest(_direct_url_metadata(document))
 
 
 def installed_wheel_report(distribution: str = DISTRIBUTION) -> tuple[str, str | None]:
@@ -315,10 +299,11 @@ def installed_wheel_report(distribution: str = DISTRIBUTION) -> tuple[str, str |
         return "not_a_wheel", None
     document = dist.read_text("direct_url.json")
     if document is not None:
-        digest = wheel_digest_from_direct_url(document)
+        origin = _direct_url_metadata(document)
+        digest = _recorded_wheel_digest(origin)
         if digest is not None:
             return "recorded", digest
-        if _directory_install(document):
+        if isinstance(origin.get("dir_info"), dict):
             return "not_a_wheel", None
     if dist.read_text("WHEEL") is not None:
         return "digest_not_recorded", None

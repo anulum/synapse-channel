@@ -36,6 +36,7 @@ from synapse_channel.build_identity import (
 from synapse_channel.cli import main
 from synapse_channel.cli_doctor import _cmd_doctor
 from synapse_channel.client.diagnostics import Diagnosis
+from synapse_channel.core.protocol import MAX_DOCUMENT_DEPTH
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -118,6 +119,40 @@ def test_a_real_dist_info_names_a_recorded_wheel_and_an_unrecorded_one(
         profile_source="package default",
     )
     assert f"wheel digest: {WHEEL_NOT_RECORDED}" in unrecorded_lines
+
+
+@pytest.mark.parametrize(
+    ("origin", "report"),
+    [
+        ({"archive_info": {"hashes": {"sha256": "a" * 64}}}, ("recorded", "a" * 64)),
+        ({"dir_info": {"editable": True}}, ("not_a_wheel", None)),
+    ],
+)
+def test_wheel_discovery_bounds_real_distribution_metadata(
+    origin: dict[str, object],
+    report: tuple[str, str | None],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Read both real metadata shapes at the limit and fall back just beyond it."""
+    name = "build-identity-depth-fixture"
+    dist_info = tmp_path / "build_identity_depth_fixture-1.0.dist-info"
+    dist_info.mkdir()
+    (dist_info / "METADATA").write_text(f"Name: {name}\nVersion: 1.0\n", encoding="utf-8")
+    (dist_info / "WHEEL").write_text("Wheel-Version: 1.0\n", encoding="utf-8")
+    monkeypatch.syspath_prepend(str(tmp_path))
+    path = dist_info / "direct_url.json"
+    header = json.dumps(origin)[:-1] + ',"note":'
+    at_limit = "[" * (MAX_DOCUMENT_DEPTH - 1) + '"note"' + "]" * (MAX_DOCUMENT_DEPTH - 1)
+    text = header + at_limit + "}"
+    path.write_text(text, encoding="utf-8")
+    assert installed_wheel_report(name) == report
+    assert wheel_digest_from_direct_url(text) == report[1]
+
+    deeper = header + "[" + at_limit + "]}"
+    path.write_text(deeper, encoding="utf-8")
+    assert installed_wheel_report(name) == ("digest_not_recorded", None)
+    assert wheel_digest_from_direct_url(deeper) is None
 
 
 async def _quiet_diagnose(**_kwargs: object) -> tuple[int, list[str], list[Diagnosis]]:

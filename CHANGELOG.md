@@ -57,6 +57,7 @@ execution evidence when carrying a release claim forward.
   HTTP inbox pages when the transport shortens them.
 - Apply the 512-level JSON depth limit to terminal label profiles,
   stored label details and saved tmux settings.
+- Apply the 512-level JSON depth limit to installed build identity metadata.
 
 ## [0.99.75] - 2026-12-09
 

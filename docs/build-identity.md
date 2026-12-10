@@ -12,7 +12,8 @@ This page describes the build identity that SYNAPSE CHANNEL reports: the package
   wheel (digest not recorded)` when the install has ``WHEEL`` metadata but no
   recorded digest; `not a wheel` for an editable or local directory install,
   including one whose packaging metadata also contains ``WHEEL``. A `file:`
-  URL is never opened or hashed;
+  URL is never opened or hashed. Metadata nested more than 512 levels is
+  unreadable and the report falls back to whether `WHEEL` metadata exists;
 - the declared profile. The package default is `loopback`, printed as
   `declared profile: loopback (package default)`. A known
   `SYNAPSE_QUALIFIED_PROFILE` (`loopback`, `team-secure`, `paranoid`, or
