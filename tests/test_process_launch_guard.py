@@ -62,7 +62,6 @@ PERMANENT = {
 #: Modules that still launch directly. Each migration batch removes its modules here.
 MIGRATING = {
     "src/synapse_channel/cli_lock_process.py": frozenset({"asyncio.create_subprocess_exec"}),
-    "src/synapse_channel/commit.py": frozenset({"asyncio.create_subprocess_exec"}),
     "src/synapse_channel/guardrail_regex.py": frozenset({"asyncio.create_subprocess_exec"}),
     "src/synapse_channel/mcp/wake_dispatch.py": frozenset({"asyncio.create_subprocess_exec"}),
     "src/synapse_channel/operations/allowance_clock_transport.py": frozenset(

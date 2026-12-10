@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import subprocess
+import sys
 import tomllib
 from collections.abc import Awaitable, Callable, Sequence
 from pathlib import Path
@@ -18,6 +19,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
+from hub_e2e_helpers import running_hub
 from synapse_channel import commit as commit_command
 from synapse_channel.ergonomics import Identity
 
@@ -126,6 +128,73 @@ def test_main_returns_usage_error_before_lock(capsys: pytest.CaptureFixture[str]
     assert commit_command.main(_identity(), ["README.md"], lock_runner=lock_runner) == 2
     assert "syn commit needs -m/--message" in capsys.readouterr().err
     lock_runner.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_cancelled_syn_commit_stops_child_before_releasing_lease(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A cancelled commit stops its real child before another writer can hold the lease."""
+    _init_repo(tmp_path)
+    (tmp_path / "a.txt").write_text("updated\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    connection: asyncio.Future[tuple[asyncio.StreamReader, asyncio.StreamWriter]] = (
+        asyncio.get_running_loop().create_future()
+    )
+
+    def connected(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        """Record the real child socket so EOF can prove the child stopped."""
+        if connection.done():
+            writer.close()
+        else:
+            connection.set_result((reader, writer))
+
+    async with await asyncio.start_server(connected, "127.0.0.1", 0) as listener:
+        assert listener.sockets
+        port = str(listener.sockets[0].getsockname()[1])
+
+        class WaitingCommit(commit_command.CommitRequest):
+            """Hold the commit process in a real interruptible socket read."""
+
+            def commit_command(self) -> list[str]:
+                """Use a disposable child so the lease test is portable across Git shells."""
+                return [
+                    sys.executable,
+                    "-c",
+                    "import socket, sys\n"
+                    "with socket.create_connection(('127.0.0.1', int(sys.argv[1]))) as peer:\n"
+                    "    peer.sendall(b'ready')\n"
+                    "    peer.recv(1)\n",
+                    port,
+                ]
+
+        async with running_hub() as (hub, uri):
+            request = WaitingCommit(
+                name="lease-test/owner",
+                lock_id="lease-test:git",
+                paths=("a.txt",),
+                message="fixture",
+                wait_timeout=0,
+                uri=uri,
+            )
+            task = asyncio.create_task(commit_command.run_request(request))
+            try:
+                reader, _ = await asyncio.wait_for(connection, 10)
+                assert await asyncio.wait_for(reader.readexactly(5), 2) == b"ready"
+                assert hub.state.claims[request.lock_id].owner == request.name
+
+                task.cancel()
+                with pytest.raises(asyncio.CancelledError):
+                    await asyncio.wait_for(task, 8)
+                assert await asyncio.wait_for(reader.read(1), 1) == b""
+                assert request.lock_id not in hub.state.claims
+            finally:
+                if connection.done() and not connection.cancelled():
+                    _, writer = connection.result()
+                    writer.close()
+                    await writer.wait_closed()
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
 
 
 def test_stage_failure_stops_before_commit(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

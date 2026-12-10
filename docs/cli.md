@@ -1501,7 +1501,8 @@ the current identity, acquires the `<project>:git` lease, runs `git add -A --`
 only for the supplied paths, and runs `git commit -m <message> --` for the same
 paths. Unrelated staged or modified files stay outside that commit. The command
 rejects empty, absolute, parent-traversal, and `.git` paths before contacting the
-hub.
+hub. On interruption, the lease stays held until the active Git child has
+stopped. On POSIX, cancellation also stops the child's process group.
 
 ## Getting woken on a message
 

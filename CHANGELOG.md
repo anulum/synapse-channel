@@ -33,6 +33,7 @@ execution evidence when carrying a release claim forward.
 - Report the repository's pre-commit gate consistently when
   `adapters mutation-status` inspects a subdirectory.
 - Keep `synapse team` hub and worker logs visible while closing their stdin.
+- Stop an interrupted `syn commit` Git command before releasing its lease.
 
 ## [0.99.75] - 2026-12-09
 

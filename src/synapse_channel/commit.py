@@ -23,6 +23,7 @@ from dataclasses import dataclass
 from pathlib import PurePosixPath
 from typing import Any, Protocol
 
+from synapse_channel.cli_lock_process import run_locked_subprocess
 from synapse_channel.cli_locking import _lock
 from synapse_channel.client.agent import DEFAULT_HUB_URI, default_hub_uri
 
@@ -172,9 +173,8 @@ def build_request(
 
 
 async def _run_command(command: Sequence[str]) -> int:
-    """Run ``command`` without a shell and return its exit code."""
-    proc = await asyncio.create_subprocess_exec(*command)
-    return await proc.wait()
+    """Run a Git command and finish its cleanup before the lease can be released."""
+    return await run_locked_subprocess(list(command))
 
 
 async def stage_then_commit(
