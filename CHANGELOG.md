@@ -86,6 +86,53 @@ execution evidence when carrying a release claim forward.
   private composer-protocol documents.
 - Apply the 512-level depth limit when reading delivery requests, events
   and outbox notifications from the journal.
+- Give the tmux commands of a PTY participant's wake a ten-second deadline.
+  A paused tmux server now yields a correlated error that reports the wake as
+  unconfirmed, instead of a hung turn.
+- Fetch update metadata, Hub health, Ollama turns and model discovery through
+  one request-scoped opener with a socket timeout and a response-size ceiling.
+  Release metadata stays on HTTPS, and a redirect cannot leave HTTPS. Plain HTTP
+  stays available only for the configured local Ollama and Hub endpoints.
+- Bound `synapse setup` service commands to thirty seconds. After the deadline,
+  the systemd state is reported as unconfirmed and the following commands are
+  not run.
+- Validate the migration table and column names again inside the read-only
+  SQLite migration lookup, and quote them, before any SQL runs.
+
+### Changed
+
+- Process and HTTP defaults now go through the audited launcher and the bounded
+  opener. A caller that passes its own runner, `popen` or opener is unaffected.
+  A caller that relied on the old default object, `subprocess.run`,
+  `subprocess.Popen` or `urllib.request.urlopen`, now gets the audited helper:
+  - `synapse_channel.client.launcher.run_team`: `popen` defaults to
+    `process_launch.spawn`.
+  - `synapse_channel.client.launcher.detect_model`: `opener` defaults to `None`,
+    meaning the bounded opener.
+  - `synapse_channel.service_setup.install_arm_service`,
+    `synapse_channel.service_setup.install_ledger_timer`,
+    `synapse_channel.service_setup.escaped_instance` and
+    `synapse_channel.service_setup.install_user_services`: `runner` defaults to
+    `run_waker_command`.
+  - `synapse_channel.setup_executor.apply_setup` and
+    `synapse_channel.setup_verifier.SystemdVerificationAdapter.__init__`:
+    `runner` defaults to `None`, meaning the audited launcher with its deadline.
+  - `synapse_channel.session_ledger_collect.Host.__init__` and
+    `synapse_channel.participants.pty_participant.PtyParticipant.__init__`: the
+    tmux runner defaults to `run_tmux_command`, which has a ten-second deadline.
+  - `synapse_channel.participants.headless_opencode.OpenCodeParticipant.__init__`:
+    `runner` defaults to `None`, meaning the audited launcher.
+- `synapse_channel.shell_integration.render_shell_hook`,
+  `synapse_channel.shell_integration.render_rc_block` and
+  `synapse_channel.shell_integration.install_shell_hook` take `dialect=` in place
+  of the keyword `shell=`. A caller renames the keyword. The `--shell` CLI
+  option and the generated hook text are unchanged.
+
+### Removed
+
+- `synapse_channel.session_ledger_collect.NO_SERVER_MARKERS`. The collector
+  recognises tmux's no-server diagnostics itself. A caller that matched tmux
+  stderr against it keeps its own copy of the two phrases.
 
 ## [0.99.75] - 2026-12-09
 
