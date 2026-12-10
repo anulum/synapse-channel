@@ -19,7 +19,7 @@ from pathlib import Path
 from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.qualification_receipt import verify_receipt
 from synapse_channel.core.signature_suite import SignatureSuiteError, unb64
-from synapse_channel.participants.headless_kernel import DEFAULT_COMMAND_RUNNER
+from synapse_channel.git.git_runtime import GitError, run_git
 
 
 @dataclass
@@ -37,16 +37,12 @@ def _qualify_git(
     capture_output: bool,
     text: bool,
 ) -> _GitOutput:
-    """Run git from the path resolved on this machine."""
+    """Run the receipt's read-only Git command with the shared Git deadline."""
+    del check, capture_output, text  # The receipt always requests captured text without check.
     resolved = shutil.which("git")
     if resolved is None:
         return _GitOutput(127, "")
-    completed = DEFAULT_COMMAND_RUNNER(
-        [resolved, *argv[1:]],
-        check=check,
-        capture_output=capture_output,
-        text=text,
-    )
+    completed = run_git(resolved, Path(argv[2]), list(argv[3:]))
     output = completed.stdout or ""
     return _GitOutput(completed.returncode, output)
 
@@ -71,14 +67,18 @@ def verify_command(args: argparse.Namespace) -> int:
     except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
         print(f"qualification receipt: {exc}")
         return 2
-    verdict = verify_receipt(
-        document,
-        artefact=Path(args.artefact),
-        report=report,
-        public_key=public_key,
-        target_platform=args.platform,
-        git_runner=_qualify_git,
-    )
+    try:
+        verdict = verify_receipt(
+            document,
+            artefact=Path(args.artefact),
+            report=report,
+            public_key=public_key,
+            target_platform=args.platform,
+            git_runner=_qualify_git,
+        )
+    except (GitError, OSError) as exc:
+        print(f"qualification receipt: {exc}")
+        return 1
     if verdict.verified:
         print("qualification receipt: verified")
         return 0

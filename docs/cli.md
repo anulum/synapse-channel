@@ -25,7 +25,7 @@ everything, since they need the whole command table.
 
 | Command | What it does |
 | --- | --- |
-| `synapse qualify verify RECEIPT --artefact PATH --junit FILE --public-key FILE --platform OS` | Recompute a qualification receipt offline. The receipt is an evidence-bundle profile. A wheel digest or a clean git tree must match, the JUnit report must match its digest and name the same tests, and a receipt from one operating system does not qualify another. Exits 1 when verification fails and 2 when a file cannot be read. |
+| `synapse qualify verify RECEIPT --artefact PATH --junit FILE --public-key FILE --platform OS` | Recompute a qualification receipt offline. The receipt is an evidence-bundle profile. A wheel digest or a clean git tree must match, the JUnit report must match its digest and name the same tests, and a receipt from one operating system does not qualify another. Each Git read has a 30-second deadline. Exits 1 when verification fails and 2 when a file cannot be read. |
 | `synapse compliance export\|retention\|report DB` | Read one existing snapshot, commit payload-free metadata and observe calendar retention; see [record observations](compliance.md). |
 | `synapse hub` | Run the coordination hub. Exits 2 when startup is refused, and 78 when `--db` names an event log that needs a newer store format than this release reads; the log is left unchanged and the hub unit does not restart on 78 (see [Store format and the way back](deployment.md#store-format-and-the-way-back)). |
 | `synapse progress beat\|sweep` | Record one strictly increasing execution step, or judge whether that claim has stalled. The default stall action is notify. See [Execution progress](#execution-progress). |
@@ -4451,6 +4451,10 @@ on refusal). Grok coordination installs through
 guard recipe.
 `--model`
 is required for `ollama` and `ollama-api` (their drivers configure no default).
+
+The shared launcher captures output and applies the turn deadline for Claude,
+Codex, Gemini, Grok, Kimi, Antigravity and the native Ollama CLI. Claude inherits
+standard input. The other six receive an empty input stream.
 
 Participant memory recall is optional and disabled by default. Supplying
 `--memory-url` wraps every seat in the command with the same bounded, read-only

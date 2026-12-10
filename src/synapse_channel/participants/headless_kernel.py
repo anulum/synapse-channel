@@ -19,10 +19,11 @@ from __future__ import annotations
 
 import asyncio
 import shutil
-import subprocess  # nosec B404 # fixed argument vectors only, never a shell
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from typing import Literal
 
+from synapse_channel.core import process_launch
 from synapse_channel.participants.envelope import (
     TurnRequest,
     TurnResult,
@@ -37,14 +38,38 @@ from synapse_channel.participants.process_error import (
 )
 from synapse_channel.participants.stream_json import StreamOutcome
 
-CommandRunner = Callable[..., subprocess.CompletedProcess[str]]
+CommandRunner = Callable[..., process_launch.CompletedProcess[str]]
 """Callable compatible with :func:`subprocess.run` for injectable tests."""
 
-DEFAULT_COMMAND_RUNNER: CommandRunner = subprocess.run
-"""The production runner, :func:`subprocess.run`, for a driver that needs no import of its own."""
+
+def _run_command(
+    argv: Sequence[str],
+    *,
+    capture_output: bool,
+    text: Literal[True],
+    check: bool,
+    timeout: float,
+    input: str | None = None,
+) -> process_launch.CompletedProcess[str]:
+    """Run one provider through the audited launcher and preserve its stdin mode."""
+    stream = process_launch.PIPE if capture_output else process_launch.INHERIT
+    return process_launch.run(
+        argv,
+        timeout=timeout,
+        text=text,
+        check=check,
+        input=input,
+        stdin=process_launch.INHERIT,
+        stdout=stream,
+        stderr=stream,
+    )
 
 
-CompletedParser = Callable[[subprocess.CompletedProcess[str]], StreamOutcome]
+DEFAULT_COMMAND_RUNNER: CommandRunner = _run_command
+"""The audited runner used by the production headless drivers."""
+
+
+CompletedParser = Callable[[process_launch.CompletedProcess[str]], StreamOutcome]
 """Provider-owned adapter from a completed process to one stream outcome."""
 
 
@@ -122,14 +147,14 @@ class HeadlessExecutionKernel:
             kwargs["input"] = ""
         try:
             completed = self.runner(argv, **kwargs)
-        except subprocess.TimeoutExpired:
+        except process_launch.TimeoutExpired:
             return error_turn_result(
                 participant=self.identity,
                 channel=self.channel,
                 request=request,
                 reason=f"{self.timeout_subject} turn exceeded {self.timeout:g}s timeout",
             )
-        except (OSError, subprocess.SubprocessError) as exc:
+        except (OSError, ValueError, process_launch.SubprocessError) as exc:
             return error_turn_result(
                 participant=self.identity,
                 channel=self.channel,

@@ -22,6 +22,7 @@ from synapse_channel.participants.headless_agy import (
     AgyParticipant,
     build_agy_argv,
 )
+from synapse_channel.participants.headless_kernel import DEFAULT_COMMAND_RUNNER
 from synapse_channel.participants.participant import ParticipantChannel
 
 _FIXTURES = Path(__file__).parent / "fixtures" / "agy_stream"
@@ -105,9 +106,10 @@ def test_health_reports_missing_and_resolved_binary(monkeypatch: pytest.MonkeyPa
     assert found.channel is ParticipantChannel.HEADLESS
 
 
-def test_the_default_runner_is_subprocess_run() -> None:
+def test_the_default_runner_is_the_audited_headless_runner() -> None:
+    """Antigravity uses the same production launch boundary as the other CLI drivers."""
     default = inspect.signature(AgyParticipant).parameters["runner"].default
-    assert default is subprocess.run
+    assert default is DEFAULT_COMMAND_RUNNER
 
 
 def test_identity_and_channel_properties() -> None:

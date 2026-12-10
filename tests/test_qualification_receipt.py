@@ -33,6 +33,7 @@ from synapse_channel.core.qualification_receipt import (
     verify_receipt,
 )
 from synapse_channel.core.signature_suite import SUITE_ED25519, b64, preimage
+from synapse_channel.git.git_runtime import GitError
 
 _NODE = "tests/test_sample.py::test_one"
 _REPORT = (
@@ -248,7 +249,7 @@ def test_a_clean_git_tree_verifies_and_a_dirty_tree_is_refused(
     capsys: pytest.CaptureFixture[str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A commit receipt recomputes HEAD^{tree} and refuses a dirty directory."""
+    """A commit receipt refuses dirty directories and an unavailable or stalled Git."""
     directory = _repository(tmp_path)
     private = Ed25519PrivateKey.generate()
     document = _document(kind="commit", digest=_tree(directory))
@@ -273,6 +274,14 @@ def test_a_clean_git_tree_verifies_and_a_dirty_tree_is_refused(
     refused = _verify(document, public, directory)
     assert not refused.verified
     assert "dirty" in refused.reason
+
+    def stalled_git(_git: str, _repository: Path, _args: list[str]) -> _Out:
+        """Report the bounded Git runner's deadline as a receipt failure."""
+        raise GitError("git status did not finish within 30 seconds")
+
+    monkeypatch.setattr("synapse_channel.cli_qualify.run_git", stalled_git)
+    assert verify_command(command) == 1
+    assert "git status did not finish within 30 seconds" in capsys.readouterr().out
     monkeypatch.setattr("synapse_channel.cli_qualify.shutil.which", lambda _name: None)
     assert verify_command(command) == 1
     assert "git directory" in capsys.readouterr().out
