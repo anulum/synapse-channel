@@ -66,7 +66,6 @@ MIGRATING = {
     "src/synapse_channel/commit.py": frozenset({"asyncio.create_subprocess_exec"}),
     "src/synapse_channel/guardrail_regex.py": frozenset({"asyncio.create_subprocess_exec"}),
     "src/synapse_channel/mcp/wake_dispatch.py": frozenset({"asyncio.create_subprocess_exec"}),
-    "src/synapse_channel/mutation_governance.py": frozenset({"import subprocess"}),
     "src/synapse_channel/operations/allowance_clock_transport.py": frozenset(
         {"asyncio.create_subprocess_exec"}
     ),
@@ -97,7 +96,6 @@ NOSEC_LINES = {
     "src/synapse_channel/core/at_rest_format.py": 1,
     "src/synapse_channel/core/policy_engine.py": 1,
     "src/synapse_channel/core/process_launch.py": 3,
-    "src/synapse_channel/mutation_governance.py": 2,
     "src/synapse_channel/operations/runner.py": 2,
     "src/synapse_channel/participants/api_ollama.py": 1,
     "src/synapse_channel/participants/headless_kernel.py": 1,

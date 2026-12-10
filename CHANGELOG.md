@@ -30,6 +30,8 @@ execution evidence when carrying a release claim forward.
   An unreadable tmux server leaves the last ledger snapshot intact.
 - Give the `syn` repository probe a two-second deadline so a stuck Git
   process falls back to the working-directory identity when needed.
+- Report the repository's pre-commit gate consistently when
+  `adapters mutation-status` inspects a subdirectory.
 
 ## [0.99.75] - 2026-12-09
 

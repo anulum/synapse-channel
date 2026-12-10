@@ -21,13 +21,13 @@ import os
 import shlex
 import shutil
 import stat
-import subprocess  # nosec B404 # fixed argument vectors only, never a shell
 import tomllib
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Literal
 
 from synapse_channel.claude_plugin_install import plugin_path
+from synapse_channel.core import process_launch
 from synapse_channel.kimi_hook_config_file import (
     KimiHookConfigFileError,
     read_config_snapshot,
@@ -326,20 +326,18 @@ class _GitInspectionLimit(ValueError):
 
 
 def _run_git(project: Path, *arguments: str) -> str:
-    command = ["git", "-C", str(project), *arguments]
-    # The command is a fixed Git executable with structured arguments and no shell.
-    completed = subprocess.run(  # nosec B603 # argument vector, never a shell
-        command,
-        capture_output=True,
-        check=False,
-        text=True,
+    """Read one Git path with a five-second deadline and a 64 KiB response limit."""
+    completed = process_launch.run(
+        ["git", "-C", str(project), *arguments],
+        stdout=process_launch.PIPE,
+        stderr=process_launch.PIPE,
         timeout=5,
     )
     if completed.returncode != 0:
         raise ValueError("not a readable Git repository")
-    if len(completed.stdout.encode("utf-8")) > 65_536:
+    if len(completed.stdout) > 65_536:
         raise _GitInspectionLimit("Git response exceeded the inspection limit")
-    return completed.stdout.strip()
+    return completed.stdout.decode("utf-8", errors="surrogateescape").strip()
 
 
 def _contains_staged_gate_config(text: str) -> bool:
@@ -385,7 +383,7 @@ def _repository_paths(project: Path) -> tuple[Path, Path] | HookState:
         hook_raw = Path(_run_git(project, "rev-parse", "--git-path", "hooks/pre-commit"))
     except _GitInspectionLimit:
         return "inspection-limit"
-    except (OSError, subprocess.SubprocessError, ValueError):
+    except (OSError, process_launch.SubprocessError, ValueError):
         return "not-a-repository"
     return root, hook_raw
 
@@ -398,7 +396,8 @@ def _inspect_staged_gate(project: Path) -> StagedGatePosture:
     root, hook_raw = located
 
     root = _lexical_absolute(root)
-    hook_path = hook_raw if hook_raw.is_absolute() else root / hook_raw
+    # Git reports a relative hook path from the directory passed to -C.
+    hook_path = project / hook_raw
     config_path = root / ".pre-commit-config.yaml"
     configuration: ConfigurationState = "not-configured"
     hook_state: HookState = "not-installed"

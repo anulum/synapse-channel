@@ -393,6 +393,15 @@ def test_real_generated_provider_configs_and_precommit_gate_are_detected(
         assert gate["hook_state"] == "invalid"
         assert gate["gate_status"] == "incomplete"
         assert gate["enforcement_status"] == "not-configured"
+    nested = repo / "nested" / "workspace"
+    nested.mkdir(parents=True)
+    nested_gate = _report(home, nested)["staged_gate"]
+    assert isinstance(nested_gate, dict)
+    assert nested_gate == {**gate, "inspected_paths": nested_gate["inspected_paths"]}
+    assert [Path(path).resolve() for path in nested_gate["inspected_paths"]] == [
+        precommit_config.resolve(),
+        (repo / ".git" / "hooks" / "pre-commit").resolve(),
+    ]
     assert before == {
         path: (path.read_bytes(), path.stat().st_mtime_ns, path.stat().st_mode)
         for path in guarded_files

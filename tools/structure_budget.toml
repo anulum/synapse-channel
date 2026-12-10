@@ -317,7 +317,6 @@ names = ["argparse._SubParsersAction"]
 "src/synapse_channel/mcp/http_arguments.py::HttpArgumentPolicy.authorize" = 22
 "src/synapse_channel/mcp/http_auth.py::HttpTokenVerifier.authenticate" = 23
 "src/synapse_channel/mcp/http_config.py::HttpAuthConfig.validate_trust" = 17
-"src/synapse_channel/mutation_governance.py::_inspect_staged_gate" = 16
 "src/synapse_channel/participants/delivery_bridge.py::DeliveryParticipantBridge._valid_offer" = 16
 "src/synapse_channel/participants/delivery_bridge.py::DeliveryParticipantBridge.on_message" = 23
 "src/synapse_channel/participants/gemini_stream.py::parse_gemini_stream" = 16

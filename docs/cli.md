@@ -4149,7 +4149,9 @@ and enforcement as separate facts. A provider executable on `PATH` is only
 `detected`; an exact Synapse hook recipe is only `configured`; provider
 enforcement remains `not-verified` until separately exercised. The staged Git
 gate is likewise `ready-not-exercised` when both its configuration and executable
-pre-commit hook are present. Use `--json` for the stable
+pre-commit hook are present. A subdirectory passed with `--project` reports the
+same staged Git gate as its repository root. Each Git query has a five-second
+deadline. Use `--json` for the stable
 `synapse.mutation-governance.v1` report. The command writes nothing and always
 lists the unsupported custom, MCP, direct-filesystem, crash/timeout, incomplete
 interception, and external-side-effect residuals. For Claude, the command reads
