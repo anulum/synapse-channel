@@ -9,8 +9,10 @@
 from __future__ import annotations
 
 import argparse
+import asyncio
 import json
 import os
+import shlex
 import subprocess
 import sys
 from collections.abc import Callable
@@ -22,6 +24,7 @@ import pytest
 
 from _platform_caps import requires_sealed_launch
 from _portable_exec import install_posix_tool
+from cli_e2e_helpers import run_cli
 from hub_e2e_helpers import close_agents, connect_agent, free_port, running_hub
 from synapse_channel import cli, cli_doctor
 from synapse_channel.client.diagnostics import Diagnosis
@@ -808,6 +811,49 @@ def test_run_doctor_notify_pipes_findings_and_uri_to_the_sink(tmp_path: Path) ->
     )
 
 
+@pytest.mark.parametrize("json_report", [True, False])
+async def test_doctor_notify_sink_preserves_the_report_stream(
+    tmp_path: Path, json_report: bool
+) -> None:
+    """Deliver a live finding to a real sink and keep its output apart from JSON."""
+    sink = tmp_path / "notification sink.py"
+    sink.write_text(
+        "import json, os, pathlib, sys\n"
+        "pathlib.Path(sys.argv[1]).write_text(json.dumps({\n"
+        "    'uri': os.environ['SYNAPSE_DOCTOR_URI'], 'findings': sys.stdin.read(),\n"
+        "}), encoding='utf-8')\n"
+        "print('notification delivered')\n",
+        encoding="utf-8",
+    )
+    receipt = tmp_path / "notification receipt.json"
+    args = [
+        "doctor",
+        "--project",
+        "DIAGNOSTIC",
+        "--identity",
+        "DIAGNOSTIC/reporter",
+        "--notify-cmd",
+        shlex.join([sys.executable, str(sink), str(receipt)]),
+    ]
+    if json_report:
+        args.append("--json")
+    async with running_hub(SynapseHub()) as (_, uri):
+        result = await asyncio.to_thread(run_cli, *args, uri=uri)
+
+    assert result.returncode == 0, result.output
+    observed = json.loads(receipt.read_text(encoding="utf-8"))
+    assert observed["uri"] == uri
+    assert "warn waiter:" in observed["findings"]
+    assert " | remedy: " in observed["findings"]
+    if json_report:
+        payload = json.loads(result.stdout)
+        assert payload["healthy"] is True
+        assert "notification delivered" in result.stderr
+    else:
+        assert "notification delivered" in result.stdout
+        assert "notification delivered" not in result.stderr
+
+
 def test_run_doctor_notify_reports_a_missing_sink_without_raising(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -881,7 +927,7 @@ def test_cmd_doctor_notify_composes_with_json(capsys: pytest.CaptureFixture[str]
     code = cli_doctor._cmd_doctor(
         ns,
         diagnose_runner=diagnose,
-        notify_runner=lambda _cmd, findings, *, uri: calls.append(findings),
+        notify_runner=lambda _cmd, findings, *, uri, stdout_to_stderr=False: calls.append(findings),
     )
 
     assert code == 1

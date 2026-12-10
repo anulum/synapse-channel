@@ -22,6 +22,8 @@ execution evidence when carrying a release claim forward.
 
 - Bound each tmux control request made by `synapse label` to ten seconds, so
   a silent server cannot block the command indefinitely.
+- Keep `synapse doctor --json --notify-cmd` output parseable by sending
+  the notification command's output to stderr.
 
 ## [0.99.75] - 2026-12-09
 

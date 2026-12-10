@@ -259,10 +259,10 @@ as fact.
 to the sink command's stdin — one line each, remedy attached, hub URI in
 `SYNAPSE_DOCTOR_URI` — turning the diagnostics into a proactive alert: a
 healthy run sends nothing, under `--fix` the sink sees the state *after* the
-repair, and it composes with `--json` (stdout stays one document). Same
-contract as `cross-repo --notify-cmd`: split without a shell (wrap in
-`sh -c '…'` for pipes), best-effort, a failing sink never changes the exit
-code.
+repair. With `--json` the sink's output goes to stderr so stdout contains one
+JSON document. As with `cross-repo --notify-cmd`, the command is split without
+a shell. Wrap it in `sh -c '…'` if you need pipes. A failing sink does not
+change the exit code.
 `synapse doctor --token-set FILE` adds a `token-set` check over the hubs that
 follow that set (`synapse hub --token-set FILE`). It passes only when a hub
 runs and every running hub has the file on disk in force; the pass line

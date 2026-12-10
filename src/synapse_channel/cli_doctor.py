@@ -25,7 +25,6 @@ import json
 import os
 import shlex
 import shutil
-import subprocess  # nosec B404 # fixed argument vectors only, never a shell
 import sys
 from collections.abc import Awaitable, Callable, Coroutine, Mapping
 from pathlib import Path
@@ -71,6 +70,7 @@ from synapse_channel.client.diagnostics import (
     check_waiter,
     summarise,
 )
+from synapse_channel.core import process_launch
 from synapse_channel.ops_redeploy import build_redeploy_checklist, render_redeploy_checklist
 from synapse_channel.service_setup import (
     install_user_services,
@@ -117,7 +117,9 @@ def finding_lines(diagnoses: list[Diagnosis]) -> list[str]:
     ]
 
 
-def run_doctor_notify(command: str, findings: list[str], *, uri: str) -> None:
+def run_doctor_notify(
+    command: str, findings: list[str], *, uri: str, stdout_to_stderr: bool = False
+) -> None:
     """Run the operator's notify command with the findings on stdin.
 
     The same contract as ``cross-repo --notify-cmd``: the command is split
@@ -126,6 +128,17 @@ def run_doctor_notify(command: str, findings: list[str], *, uri: str) -> None:
     ``SYNAPSE_DOCTOR_URI``, and a failing or hanging sink is reported on
     stderr without changing the doctor's exit code — notification is
     best-effort, the report is the record.
+
+    Parameters
+    ----------
+    command : str
+        Operator-provided sink command line.
+    findings : list[str]
+        One rendered finding per line.
+    uri : str
+        Hub URI exported to the sink.
+    stdout_to_stderr : bool, optional
+        Send the sink's stdout to stderr to keep the JSON report isolated.
     """
     payload = "\n".join(findings) + "\n"
     try:
@@ -134,15 +147,15 @@ def run_doctor_notify(command: str, findings: list[str], *, uri: str) -> None:
         # inside -c payloads). CreateProcess accepts forward-slash paths.
         to_split = command.replace("\\", "/") if os.name == "nt" else command
         argv = shlex.split(to_split, posix=True)
-        completed = subprocess.run(  # nosec B603 # argument vector, never a shell
+        completed = process_launch.run(
             argv,
             input=payload,
             text=True,
             timeout=NOTIFY_TIMEOUT_SECONDS,
             env={**os.environ, "SYNAPSE_DOCTOR_URI": uri},
-            check=False,
+            stdout=sys.stderr if stdout_to_stderr else process_launch.INHERIT,
         )
-    except (OSError, ValueError, subprocess.TimeoutExpired) as exc:
+    except (OSError, ValueError, process_launch.TimeoutExpired) as exc:
         print(f"notify command failed: {exc}", file=sys.stderr)
         return
     if completed.returncode != 0:
@@ -599,7 +612,7 @@ def _cmd_doctor(
     diagnostics become a proactive alert instead of a report someone must
     remember to read. A healthy run sends nothing; under ``--fix`` the sink
     receives the state *after* the repair; the sink composes with ``--json``
-    (stdout stays one JSON document, the sink gets its own stream).
+    (stdout stays one JSON document and the sink's output goes to stderr).
     """
     mcp_argument_error = validate_mcp_config_doctor_args(args)
     if mcp_argument_error:
@@ -685,7 +698,7 @@ def _cmd_doctor(
         notify_cmd = getattr(args, "notify_cmd", None)
         findings = finding_lines(diagnoses)
         if notify_cmd and findings:
-            notify_runner(notify_cmd, findings, uri=args.uri)
+            notify_runner(notify_cmd, findings, uri=args.uri, stdout_to_stderr=True)
         return code
 
     install_requested = getattr(args, "install_user_services", False) or getattr(
