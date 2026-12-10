@@ -25,6 +25,7 @@ execution evidence when carrying a release claim forward.
 - Check container build recipes with Hadolint in CI and local preflight.
   The Hub image declares its existing unprivileged UID numerically.
 - Check YAML, Markdown and TOML with the same hooks locally and in CI.
+- Check Markdown prose with Vale through the same hook locally and in CI.
 - Bound each tmux control request made by `synapse label` to ten seconds, so
   a silent server cannot block the command indefinitely.
 - Keep `synapse doctor --json --notify-cmd` output parseable by sending
@@ -11909,7 +11910,7 @@ start to finish and makes the cockpit the dashboard's front door.
   100% line+branch.
 - Added a channel selector that chooses how to drive a provider. `select_channel` reads a small
   capabilities descriptor — whether the peer is reachable over MCP, the name of its headless
-  binary, whether a tmux session is configured — and returns the most robust available channel in
+  binary, whether a tmux session is configured — and returns the first available channel in
   the `MCP > HEADLESS > PTY` order, with the headless rung counting only when its binary resolves
   on `PATH`. A provider that exposes no usable channel selects nothing, so a caller reports it as
   undrivable rather than guessing. 100% line+branch.
@@ -11927,8 +11928,8 @@ start to finish and makes the cockpit the dashboard's front door.
   JSON reply, capturing the API-reported token counts straight into the usage accounting. The
   transport is the Python standard library, so no dependency is added, and the request is made
   through an injectable poster so the path is tested without the network. A new `api` channel value
-  joins the selection order as `MCP > API > HEADLESS > PTY` — a direct HTTP call is more robust than
-  spawning a subprocess — and the channel selector gains an API rung. A model name is required, the
+  joins the selection order as `MCP > API > HEADLESS > PTY`. The API makes a direct HTTP call
+  without spawning a subprocess. A model name is required, the
   endpoint is stateless (continuity rides the conversation's fenced context), and a local turn has
   no cost; a transport failure or malformed body becomes an error result. 100% line+branch, with a
   gated real smoke against a running local server.

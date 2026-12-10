@@ -40,8 +40,8 @@ remain unchanged.
    4013. Keep one data home for every command that must present that key.
    `synapse doctor` names this holder in the `machine-key-home` check.
 
-3. Install Taplo 0.10.0 and put it on `PATH`. The Markdown hook uses
-   Node.js 22 or newer. Then install the git hooks:
+3. Install Taplo 0.10.0 and Vale 3.30.0 and put them on `PATH`. The Markdown
+   formatting hook uses Node.js 22 or newer. Then install the git hooks:
 
    ```bash
    make install-hooks
@@ -412,6 +412,9 @@ installed authority, migration exclusion or recovery custody.
   Markdownlint and Taplo locally and on the tracked tree in CI. Run them on
   demand with `pre-commit run <hook> --all-files` using the IDs `yamllint`,
   `markdownlint` and `taplo`. The hooks report issues without rewriting files.
+- **Documentation prose.** Vale checks the language in tracked Markdown.
+  Run `pre-commit run vale --all-files` to check it before committing.
+  The checked-in rules apply to prose, with code examples parsed separately.
 - **Doctests.** An `Examples` section with `>>>` lines states real behaviour,
   including a refusal where the function has one. A module that gains one is
   listed in `tools/doctest_modules.txt`; `tests/test_doctest_modules.py` runs

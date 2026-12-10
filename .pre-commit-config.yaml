@@ -69,6 +69,11 @@ repos:
         entry: node .github/markdownlint/node_modules/markdownlint-cli2/markdownlint-cli2-bin.mjs --
         language: system
         types: [markdown]
+      - id: vale
+        name: Documentation prose
+        entry: vale --no-global --config=.vale.ini --output=line --
+        language: system
+        types: [markdown]
       - id: taplo
         name: TOML formatting
         entry: bash tools/check_toml_format.sh

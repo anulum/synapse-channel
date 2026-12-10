@@ -70,8 +70,8 @@ run "pip-audit"            "$V/python" -m pip_audit --skip-editable --desc --pro
 run "mkdocs (strict)"      "$V/python" -m mkdocs build --strict
 rm -rf site coverage.xml
 
-# Replay the configuration lint hooks against the same tracked files as CI.
-for hook in yamllint markdownlint taplo; do
+# Replay the configuration and prose lint hooks on the same tracked files as CI.
+for hook in yamllint markdownlint taplo vale; do
   run "$hook" env "PATH=$PWD/$V:$PATH" "$V/python" -m pre_commit run "$hook" --all-files
 done
 
