@@ -31,6 +31,7 @@ from pathlib import Path
 from typing import Any, Final
 
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.secure_path import (
     SecurePathError,
     assert_owner_only_dir_path,
@@ -334,7 +335,7 @@ def _decode_strict_record(
 ) -> GenerationRecord:
     """Decode ``raw`` and enforce exact key set, slot match, and canonical byte equality."""
     try:
-        parsed = json.loads(raw.decode("ascii"))
+        parsed = loads_document(raw.decode("ascii"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise GenerationChainCorruptionError(
             f"generation slot {target} is not valid ASCII JSON"

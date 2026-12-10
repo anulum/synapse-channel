@@ -47,6 +47,8 @@ execution evidence when carrying a release claim forward.
   bundles, and route-capability floors in durable card history.
 - Apply the 512-level JSON depth limit to identity inventories, trust
   bundles, enrolment stores, and durable name-to-key pin files.
+- Apply the 512-level JSON depth limit to deployment health reports,
+  generation slots, service start records, and startup witness receipts.
 
 ## [0.99.75] - 2026-12-09
 

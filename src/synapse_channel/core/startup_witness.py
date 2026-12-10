@@ -20,6 +20,8 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
+from synapse_channel.core.protocol import loads_document
+
 ALLOW = "allow"
 """Startup may continue. The witness was reached and does not show a rollback."""
 
@@ -116,7 +118,7 @@ def read_filesystem_witness(path: Path) -> WitnessView:
     if not receipt_path.is_file():
         return WitnessView(reachable=True, receipt=None)
     try:
-        document = json.loads(receipt_path.read_text(encoding="utf-8"))
+        document = loads_document(receipt_path.read_text(encoding="utf-8"))
     except (OSError, UnicodeError, json.JSONDecodeError):
         return WitnessView(reachable=False, receipt=None)
     if not isinstance(document, dict):

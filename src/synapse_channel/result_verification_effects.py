@@ -44,6 +44,7 @@ from synapse_channel.core.generation_chain import (
     chain_head,
     read_generation,
 )
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.result_verification_record import is_valid_verification_attempt_id
 from synapse_channel.core.sqlite_schema import schema_digest as _schema_digest
 from synapse_channel.result_verification import ResultVerification
@@ -231,7 +232,7 @@ def _no_duplicate_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
 def _decode_start_record(raw: bytes) -> ServiceStartRecord:
     """Strictly decode ``raw`` and enforce exact keys and canonical ASCII JSON bytes."""
     text = raw.decode("ascii")
-    parsed = json.loads(text, object_pairs_hook=_no_duplicate_keys)
+    parsed = loads_document(text, object_pairs_hook=_no_duplicate_keys)
     if not isinstance(parsed, dict) or set(parsed) != _START_RECORD_KEYS:
         raise ValueError("start record keys do not match synapse-service-start.v1")
     record = ServiceStartRecord(
@@ -442,7 +443,7 @@ def _verify_report_deployment(
     except UnicodeDecodeError:
         return record("unknown", "not_checked", "report_not_recognised")
     try:
-        document = json.loads(text)
+        document = loads_document(text)
     except json.JSONDecodeError:
         return record("unknown", "not_checked", "report_not_recognised")
     if not isinstance(document, dict):

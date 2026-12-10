@@ -107,6 +107,35 @@ def test_deployment_accepts_only_the_requested_healthy_revision(tmp_path: Path) 
     assert verified.evidence["report_mtime_ns"] == str(report.stat().st_mtime_ns)
 
 
+def test_deployment_cli_refuses_a_report_past_the_document_depth_limit(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Report an unrecognised health document beyond the decoder depth limit."""
+    health = tmp_path / "health.json"
+    health.write_text(
+        '{"revision":"other","health":"ok","context":' + "[" * 512 + "null" + "]" * 512 + "}",
+        encoding="utf-8",
+    )
+    status = main(
+        [
+            "verify-result",
+            "deployment",
+            "--revision",
+            "abc123",
+            "--report",
+            str(health),
+            "--operation-id",
+            "op",
+        ]
+    )
+    result = json.loads(capsys.readouterr().out)
+    assert (status, result["result"], result["observation"]) == (
+        3,
+        "not_checked",
+        "report_not_recognised",
+    )
+
+
 def test_deployment_does_not_treat_an_unreadable_report_as_a_result(tmp_path: Path) -> None:
     """A link, a directory, a huge file, or a non-object is not a health report."""
     target = tmp_path / "real.json"

@@ -421,6 +421,10 @@ maintenance procedure:
 5. Verify the installed version, active service, fresh PID, zero unexpected
    restart loop, roster/waiter reconnect, durable replay, and hook wiring.
 
+The JSON readers for deployment health reports, generation slots, service
+start records and filesystem startup witness receipts refuse nesting beyond
+512 object or array levels.
+
 These steps describe verification of an operator-selected local upgrade.
 They do not grant authority to restart services or interrupt active applications;
 use the deployment operator's approved maintenance procedure.
