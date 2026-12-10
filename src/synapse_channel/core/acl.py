@@ -29,7 +29,7 @@ from typing import Any
 
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.identity_namespace import project_of
-from synapse_channel.core.protocol import GLOB_CHARACTERS
+from synapse_channel.core.protocol import GLOB_CHARACTERS, loads_document
 
 MESSAGE = "message"
 CLAIM = "claim"
@@ -462,7 +462,7 @@ def load_acl_policy(path: str | Path) -> AclPolicy:
     except FileNotFoundError as exc:
         raise AclError(f"ACL policy file does not exist: {target}") from exc
     try:
-        data = json.loads(raw)
+        data = loads_document(raw)
     except json.JSONDecodeError as exc:
         raise AclError(f"invalid ACL JSON: {exc}") from exc
     if not isinstance(data, dict) or not isinstance(data.get("rules"), list):

@@ -31,6 +31,7 @@ from pathlib import Path
 from typing import Any
 
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.protocol import loads_document
 
 PASS = "pass"  # nosec B105 # decision status name, not a secret
 WARN = "warn"
@@ -169,7 +170,7 @@ def _parse_policy_bytes(raw: bytes, suffix: str) -> Any:
     """Parse policy bytes as JSON or TOML, choosing by file suffix."""
     if suffix == ".json":
         try:
-            return json.loads(raw.decode("utf-8"))
+            return loads_document(raw.decode("utf-8"))
         except (json.JSONDecodeError, UnicodeDecodeError) as exc:
             raise PolicyError(f"invalid JSON policy: {exc}") from exc
     if suffix == ".toml":

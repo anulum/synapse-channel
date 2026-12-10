@@ -40,6 +40,11 @@ overlapping definition of "secure".
 `team_secure.py` and `paranoid.py` remain the single authorities for their own
 checks; the umbrella turns both on and reports once instead of twice.
 
+JSON configuration for ACLs, role grants, token sets, mailbox custodians,
+approval rules, and multi-Hub serving accepts up to 512 nested objects or
+arrays. The same limit applies to signed and unsigned workflow policy JSON
+and outbound MCP configuration.
+
 ## Flood limits
 
 `--secure` bounds aggregate traffic. When a rate is left disabled it receives the

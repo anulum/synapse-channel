@@ -38,6 +38,7 @@ from pathlib import Path
 
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.identity_namespace import project_of
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.role_mailbox import mailbox_role, presence_holder_project
 
 ANY_NAME = "*"
@@ -135,7 +136,7 @@ def load_mailbox_custodians(path: str | Path) -> MailboxCustodians:
     if not file.is_file():
         return MailboxCustodians({})
     try:
-        data = json.loads(file.read_text(encoding="utf-8"))
+        data = loads_document(file.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise MailboxCustodianError(f"custodian map is not valid JSON: {exc}") from exc
     return parse_mailbox_custodians(data)

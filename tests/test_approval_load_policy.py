@@ -19,7 +19,7 @@ from typing import Any
 
 import pytest
 
-from synapse_channel.cli import build_parser
+from synapse_channel.cli import build_parser, main
 from synapse_channel.cli_hub_auth import load_approval_load_policy_for_hub
 from synapse_channel.cli_hub_startup import HubStartupRefused
 from synapse_channel.core.approval_load import ApprovalLoad
@@ -32,6 +32,7 @@ from synapse_channel.core.approval_load_policy import (
     parse_approval_load_policy,
 )
 from synapse_channel.core.hub_config import HubConfig
+from synapse_channel.core.protocol import MAX_DOCUMENT_DEPTH
 
 RULE = {"request_rate": 3, "window_seconds": 60, "min_review_seconds": 5, "max_batch": 2}
 
@@ -218,3 +219,30 @@ def test_hub_startup_loads_the_policy_or_refuses_to_start(
     args = build_parser().parse_args(["hub", "--approval-load-policy", str(good)])
     assert args.approval_load_policy == str(good)
     assert build_parser().parse_args(["hub"]).approval_load_policy == ""
+
+
+def test_hub_reports_the_approval_policy_depth_limit(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Route an over-limit policy through the real Hub startup command."""
+    nested: object = None
+    for _ in range(MAX_DOCUMENT_DEPTH):
+        nested = [nested]
+    policy = _write(tmp_path / "approval.json", _document(roles=nested))
+    result = main(
+        [
+            "hub",
+            "--host",
+            "127.0.0.1",
+            "--port",
+            "0",
+            "--db",
+            str(tmp_path / "hub.db"),
+            "--approval-load-policy",
+            str(policy),
+        ]
+    )
+    assert result == 2
+    error = capsys.readouterr().err
+    assert "approval-load policy" in error
+    assert f"JSON nested deeper than {MAX_DOCUMENT_DEPTH} levels" in error

@@ -48,6 +48,7 @@ from typing import Any, Protocol
 from synapse_channel.core.auth import _QUOTA_PRINCIPAL_DOMAIN, TokenAuthenticator
 from synapse_channel.core.deferred_writes import DeferredSetObserver, DeferredWrites
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.secret_files import SecretFileError, read_secret_file
 from synapse_channel.core.utc_instants import parse_utc_instant
 
@@ -226,7 +227,7 @@ def parse_token_set(text: str) -> tuple[TokenEntry, ...]:
         identifier or digest.
     """
     try:
-        document = json.loads(text)
+        document = loads_document(text)
     except json.JSONDecodeError as exc:
         raise TokenSetError(f"token set is not valid JSON (line {exc.lineno})") from None
     if not isinstance(document, dict) or set(document) != {"version", "tokens"}:

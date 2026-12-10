@@ -42,6 +42,7 @@ from typing import Any
 
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.identifiers import is_valid_role, is_valid_subject_pattern
+from synapse_channel.core.protocol import loads_document
 
 DEFAULT_STORE_PATH = "~/.synapse/role-grants.json"
 """Conventional store location, mirroring ``synapse federation``'s ``~/.synapse`` home."""
@@ -195,7 +196,7 @@ def load_role_grants(path: str | Path) -> RoleGrants:
     if not file.is_file():
         return RoleGrants({})
     try:
-        data = json.loads(file.read_text(encoding="utf-8"))
+        data = loads_document(file.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         raise RoleGrantError(f"role-grant store is not valid JSON: {exc}") from exc
     if not isinstance(data, Mapping) or not isinstance(data.get("grants"), Mapping):

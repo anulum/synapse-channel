@@ -57,6 +57,7 @@ from pathlib import Path
 from typing import Any
 
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.secure_path import SecurePathError, assert_owner_only_file_path
 
 APPROVAL_LOAD_POLICY_SCHEMA = "synapse-approval-load-policy.v1"
@@ -341,7 +342,7 @@ def load_approval_load_policy(path: str | Path) -> ApprovalLoadPolicy:
             f"approval-load policy {file} exceeds {MAX_POLICY_BYTES} bytes"
         )
     try:
-        data = json.loads(raw.decode("utf-8"))
+        data = loads_document(raw.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise ApprovalLoadPolicyError(
             f"approval-load policy {file} is not UTF-8 JSON: {exc}"

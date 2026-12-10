@@ -27,6 +27,7 @@ from synapse_channel.core.mcp_config_launch import (
     validate_mcp_server_launch,
 )
 from synapse_channel.core.mcp_config_signing import verify_mcp_config_signature
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.repository_boundary import (
     discover_repository_root as discover_repository_root,
 )
@@ -198,7 +199,7 @@ def _read_owner_json(path: Path, *, label: str) -> dict[str, Any]:
         return result
 
     try:
-        decoded = json.loads(text, object_pairs_hook=reject_duplicates)
+        decoded = loads_document(text, object_pairs_hook=reject_duplicates)
     except McpConfigError:
         raise
     except json.JSONDecodeError as exc:

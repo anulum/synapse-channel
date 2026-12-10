@@ -41,6 +41,7 @@ from synapse_channel.core.multihub_serving import (
     MultiHubServingGrant,
     MultiHubServingPolicy,
 )
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.secret_files import SecretFileError, read_secret_file
 from synapse_channel.core.tls import MTLSPeerTrustBundle, MTLSTrustedPeer
 
@@ -142,7 +143,7 @@ def _resolved_path(value: object, *, label: str, base: Path) -> Path:
 def _parse_document(raw: bytes) -> dict[str, object]:
     """Decode strict UTF-8 JSON with duplicate and non-finite rejection."""
     try:
-        decoded: object = json.loads(
+        decoded: object = loads_document(
             raw,
             object_pairs_hook=_unique_object,
             parse_constant=lambda value: (_ for _ in ()).throw(

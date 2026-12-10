@@ -35,6 +35,7 @@ from typing import TYPE_CHECKING, Any
 from synapse_channel.core.frame_canonical import FrameCanonicalError, frame_canonical_json
 from synapse_channel.core.mcp_config_signing import parse_ed25519_trust_bundle
 from synapse_channel.core.policy_engine import PolicyError
+from synapse_channel.core.protocol import loads_document
 
 if TYPE_CHECKING:
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -117,7 +118,7 @@ def load_policy_document(path: str | Path) -> dict[str, Any]:
     except FileNotFoundError as exc:
         raise PolicySigningError(f"policy file does not exist: {target}") from exc
     try:
-        document = json.loads(raw, object_pairs_hook=_unique_members)
+        document = loads_document(raw, object_pairs_hook=_unique_members)
     except json.JSONDecodeError as exc:
         raise PolicySigningError(f"invalid policy JSON: {exc}") from exc
     if not isinstance(document, dict):
