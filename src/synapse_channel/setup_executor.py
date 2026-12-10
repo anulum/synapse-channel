@@ -14,9 +14,6 @@ import errno
 import os
 import platform
 import stat
-
-# All subprocess calls below use fixed argv and a ten-second timeout.
-import subprocess  # nosec B404 # fixed argument vectors only, never a shell
 import tempfile
 import time
 from collections.abc import Awaitable, Callable, Iterator, Mapping, Sequence
@@ -25,6 +22,7 @@ from hashlib import sha256
 from pathlib import Path
 from typing import Protocol, cast
 
+from synapse_channel.core import process_launch
 from synapse_channel.core.owner_private_group import write_bits_refusal
 from synapse_channel.service_setup import render_arm_unit, render_hub_unit
 from synapse_channel.setup_authorization import (
@@ -67,7 +65,7 @@ class SetupCommandRunner(Protocol):
         text: bool,
         check: bool,
         timeout: float,
-    ) -> subprocess.CompletedProcess[str]:
+    ) -> process_launch.CompletedProcess[str]:
         """Run one fixed-argv command."""
 
 
@@ -139,10 +137,19 @@ def _completion_time(clock: Clock, *, started_at: int) -> int:
 
 
 def _run(
-    runner: SetupCommandRunner,
+    runner: SetupCommandRunner | None,
     argv: list[str],
-) -> subprocess.CompletedProcess[str]:
+) -> process_launch.CompletedProcess[str]:
+    """Run one fixed service command under the application deadline."""
     try:
+        if runner is None:
+            return process_launch.run(
+                argv,
+                stdout=process_launch.PIPE,
+                stderr=process_launch.PIPE,
+                text=True,
+                timeout=_COMMAND_TIMEOUT_SECONDS,
+            )
         return runner(
             argv,
             capture_output=True,
@@ -150,11 +157,12 @@ def _run(
             check=False,
             timeout=_COMMAND_TIMEOUT_SECONDS,
         )
-    except (OSError, subprocess.TimeoutExpired) as exc:
+    except (OSError, process_launch.TimeoutExpired) as exc:
         raise _EffectFailure from exc
 
 
-def _run_ok(runner: SetupCommandRunner, argv: list[str]) -> None:
+def _run_ok(runner: SetupCommandRunner | None, argv: list[str]) -> None:
+    """Require a successful service command before continuing the effect."""
     if _run(runner, argv).returncode != 0:
         raise _EffectFailure
 
@@ -163,8 +171,9 @@ def _systemctl_state(
     systemctl: str,
     unit: str,
     *,
-    runner: SetupCommandRunner,
+    runner: SetupCommandRunner | None,
 ) -> tuple[bool, bool]:
+    """Read the unit's active and enabled flags for application or recovery."""
     active = _run(runner, [systemctl, "--user", "is-active", "--quiet", "--", unit])
     enabled = _run(runner, [systemctl, "--user", "is-enabled", "--quiet", "--", unit])
     if active.returncode not in {0, 1, 3, 4} or enabled.returncode not in {0, 1, 3, 4}:
@@ -176,8 +185,9 @@ def _systemctl_pid(
     systemctl: str,
     unit: str,
     *,
-    runner: SetupCommandRunner,
+    runner: SetupCommandRunner | None,
 ) -> int | None:
+    """Return a valid MainPID from the exact unit, when available."""
     completed = _run(
         runner,
         [
@@ -201,8 +211,9 @@ def _escaped_waiter_unit(
     identity: str,
     *,
     systemctl: str,
-    runner: SetupCommandRunner,
+    runner: SetupCommandRunner | None,
 ) -> str:
+    """Escape the bound identity using the service manager's companion binary."""
     executable = str(Path(systemctl).with_name("systemd-escape"))
     completed = _run(
         runner,
@@ -450,8 +461,9 @@ def _restore_service_state(
     snapshots: Sequence[_UnitSnapshot],
     *,
     systemctl: str,
-    runner: SetupCommandRunner,
+    runner: SetupCommandRunner | None,
 ) -> None:
+    """Reinstate the saved units and verify their service state."""
     if not snapshots:
         return
     for snapshot in reversed(snapshots):
@@ -631,7 +643,7 @@ async def apply_setup(
     receipt_path: str | Path | None = None,
     env: Mapping[str, str] | None = None,
     ledger_directory: str | Path | None = None,
-    runner: SetupCommandRunner = subprocess.run,
+    runner: SetupCommandRunner | None = None,
     inspection_runner: SetupInspectionRunner = inspect_setup,
     probe: PidProbe = pid_is_live_process,
     clock: Clock = time.time,

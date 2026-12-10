@@ -169,7 +169,8 @@ The initial adapter is deliberately narrow:
 - `establish_identity_waiter` atomically installs `synapse-arm@.service`,
   escapes the exact identity through the generation-adjacent `systemd-escape`,
   and enables only that instance;
-- all commands use fixed argv, a bounded timeout, and no shell;
+- each systemd command runs without a shell, with fixed argv, closed stdin
+  and a ten-second subprocess deadline;
 - setup directories are traversed component by component without following
   symlink leaves; each managed child directory must be owner-controlled and may
   not be writable by others or by a group shared with other accounts. A

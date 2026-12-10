@@ -29,6 +29,7 @@ from synapse_channel.cli_arm import pid_alive
 from synapse_channel.setup_authorization import build_setup_authorization
 from synapse_channel.setup_contract import setup_schema
 from synapse_channel.setup_executor import (
+    SetupCommandRunner,
     SetupExecutionError,
     SetupInspectionRunner,
     _directory_refusal,
@@ -52,6 +53,8 @@ import sys
 from pathlib import Path
 
 root = Path(sys.argv[0]).parent
+if (root / "require-closed-stdin").exists():
+    assert os.path.samestat(os.fstat(sys.stdin.fileno()), os.stat(os.devnull))
 state_path = root / "manager-state.json"
 log_path = root / "manager-log.jsonl"
 fail_path = root / "manager-fail"
@@ -271,6 +274,7 @@ def _run_apply(
     protected_pids: tuple[int, ...] = (),
     receipt: Path | None = None,
     clock: Callable[[], float] = lambda: 101.0,
+    runner: SetupCommandRunner | None = None,
 ) -> dict[str, object]:
     return asyncio.run(
         apply_setup(
@@ -282,6 +286,7 @@ def _run_apply(
             env={"HOME": str(home)},
             ledger_directory=ledger,
             inspection_runner=_inspection_runner(inspection),
+            runner=runner,
             clock=clock,
         )
     )
@@ -387,15 +392,37 @@ def test_apply_refuses_a_reported_non_linux_platform(
     assert list(tmp_path.iterdir()) == []
 
 
-def test_apply_executes_both_allowlisted_effects_and_replay_is_inert(tmp_path: Path) -> None:
+@pytest.mark.parametrize("use_explicit_runner", [False, True])
+def test_apply_executes_both_allowlisted_effects_and_replay_is_inert(
+    tmp_path: Path, use_explicit_runner: bool
+) -> None:
+    """Apply both effects through either runner and make replay inert."""
     jsonschema = pytest.importorskip("jsonschema")
     systemctl = _manager(tmp_path)
+    (tmp_path / "require-closed-stdin").touch()
     inspection = _inspection(systemctl, {"hub": "fail", "waiter": "fail"})
     plan = build_setup_plan(_profile(), inspection)
     authorization = _authorization(plan)
     home = tmp_path / "home"
     home.mkdir()
     receipt_path = tmp_path / "receipt.json"
+    explicit_calls: list[list[str]] = []
+
+    def explicit_runner(
+        args: list[str], *, capture_output: bool, text: bool, check: bool, timeout: float
+    ) -> subprocess.CompletedProcess[str]:
+        """Check the public runner options and launch the real fixture."""
+        assert capture_output and text and not check and timeout == 10.0
+        explicit_calls.append(args)
+        return subprocess.run(
+            args,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=timeout,
+        )
+
     try:
         with _process() as protected:
             receipt = _run_apply(
@@ -406,8 +433,10 @@ def test_apply_executes_both_allowlisted_effects_and_replay_is_inert(tmp_path: P
                 ledger=tmp_path / "ledger",
                 protected_pids=(protected.pid,),
                 receipt=receipt_path,
+                runner=explicit_runner if use_explicit_runner else None,
             )
             assert protected.poll() is None
+        assert bool(explicit_calls) is use_explicit_runner
         assert receipt["outcome"] == "applied"
         assert (receipt["schema_version"], receipt["refusal"]) == ("synapse-setup-receipt.v2", None)
         effects = cast(list[dict[str, object]], receipt["effects"])
