@@ -88,7 +88,8 @@ words, keeping a first word of at most four letters whole
 `not declared` and the tab label starts with the project.
 
 A profile file that exists but cannot be read as this shape is an error (exit
-status 2), not an empty profile.
+status 2), not an empty profile. The same error applies to JSON nested
+more than 512 levels.
 
 ## Width and wrapping
 
@@ -131,6 +132,10 @@ the command reports the failure and leaves the session unchanged.
 The status lines replace the session's usual status content, the window list.
 The values the session had before the first call are saved, and
 `synapse label --restore` puts them back exactly and removes the hooks.
+Stored details and saved settings have the same JSON depth limit as the
+profile. An unreadable details document gives default labels. If the saved
+settings are unreadable, restore reports the problem and leaves the session
+unchanged.
 
 To switch the feature off for a terminal, set `SYNAPSE_TERMINAL_LABEL=off` in
 its environment.

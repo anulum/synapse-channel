@@ -191,8 +191,6 @@ MIGRATING = {
     "src/synapse_channel/restore_grace.py": 1,
     "src/synapse_channel/restore_pacing.py": 1,
     "src/synapse_channel/result_verification.py": 1,
-    "src/synapse_channel/terminal_label.py": 2,
-    "src/synapse_channel/terminal_label_tmux.py": 1,
     "src/synapse_channel/token_set_hub_status.py": 1,
     "src/synapse_channel/update_check.py": 2,
 }

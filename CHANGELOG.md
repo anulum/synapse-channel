@@ -55,6 +55,8 @@ execution evidence when carrying a release claim forward.
   stream recovery rows and archive manifests.
 - Apply the 512-level JSON depth limit to MCP relay inbox rows and to
   HTTP inbox pages when the transport shortens them.
+- Apply the 512-level JSON depth limit to terminal label profiles,
+  stored label details and saved tmux settings.
 
 ## [0.99.75] - 2026-12-09
 

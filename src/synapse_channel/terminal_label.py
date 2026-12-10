@@ -35,6 +35,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.protocol import loads_document
 
 NOT_DECLARED = "not declared"
 """Shown for a detail that nobody declared; the product never guesses one."""
@@ -97,9 +98,9 @@ class TerminalDetails:
 
     @classmethod
     def from_json(cls, text: str) -> TerminalDetails:
-        """Return details stored by :meth:`to_json`; unknown or malformed input gives defaults."""
+        """Read stored details, using defaults if the document cannot be decoded."""
         try:
-            data = json.loads(text)
+            data = loads_document(text)
         except (TypeError, ValueError):
             return cls()
         if not isinstance(data, dict):
@@ -192,7 +193,7 @@ def load_profile(path: Path | None = None) -> tuple[Group, ...]:
     except (OSError, UnicodeDecodeError) as exc:
         raise ProfileError(f"cannot read {source}: {exc}") from exc
     try:
-        data = json.loads(text)
+        data = loads_document(text)
     except ValueError as exc:
         raise ProfileError(f"{source} is not JSON: {exc}") from exc
     groups = data.get("groups") if isinstance(data, dict) else None

@@ -35,6 +35,7 @@ from typing import Protocol
 
 from synapse_channel.core import process_launch
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.terminal_label import (
     MAX_STATUS_LINES,
     NOT_DECLARED,
@@ -426,7 +427,7 @@ def restore(tmux_bin: str, session: str, *, runner: CommandRunner) -> LabelResul
     if text is None:
         return LabelResult(False, "nothing was saved for this session")
     try:
-        saved = json.loads(text)
+        saved = loads_document(text)
     except ValueError:
         saved = None
     if not isinstance(saved, dict):

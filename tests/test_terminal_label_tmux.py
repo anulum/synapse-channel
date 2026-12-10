@@ -37,8 +37,10 @@ import pytest
 
 from cli_e2e_helpers import run_cli
 from synapse_channel.cli import main as cli_main
+from synapse_channel.core.protocol import MAX_DOCUMENT_DEPTH
 from synapse_channel.terminal_label import NOT_DECLARED, TerminalDetails
 from synapse_channel.terminal_label_tmux import (
+    DETAILS_OPTION,
     SAVED_OPTION,
     TITLE_OWNER_OPTION,
     TITLE_WRITTEN_OPTION,
@@ -75,6 +77,7 @@ _DETAILS = TerminalDetails(
     terminal_identity="user/terminal-1485372",
 )
 _NO_REFRESH = ["true"]
+_NESTED_NOTE = "[" * (MAX_DOCUMENT_DEPTH - 1) + '"note"' + "]" * (MAX_DOCUMENT_DEPTH - 1)
 
 
 def test_the_refresh_hook_prints_nothing_and_keeps_errors(tmp_path: Path) -> None:
@@ -775,6 +778,74 @@ def test_the_command_labels_shows_adds_details_and_restores(
     assert cli_main([*base, "--restore"]) == 0
     assert "restored" in capsys.readouterr().out
     assert server.options(name) == before
+
+
+def test_label_profile_reports_an_overdepth_document(
+    server: Server, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A profile at the limit works, while a deeper one leaves the session unchanged."""
+    name = server.session("work")
+    profile = tmp_path / "profile.json"
+    command = [
+        "label",
+        f"--session={name}",
+        f"--tmux-bin={server.tmux_bin}",
+        f"--profile={profile}",
+        "--identity=APP/seat",
+        "--show",
+    ]
+    profile.write_text(
+        '{"groups":{"APP":{"abbreviation":"AP"}},"note":' + _NESTED_NOTE + "}", encoding="utf-8"
+    )
+    before = server.options(name)
+    assert cli_main(command) == 0
+    assert "group: APP (AP)" in capsys.readouterr().out
+    profile.write_text(
+        '{"groups":{"APP":{"abbreviation":"AP"}},"note":[' + _NESTED_NOTE + "]}", encoding="utf-8"
+    )
+
+    assert cli_main(command) == 2
+    assert "JSON nested deeper than 512 levels" in capsys.readouterr().out
+    assert server.options(name) == before
+
+
+def test_label_show_uses_defaults_for_overdepth_details(
+    server: Server, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Showing unreadable session details uses defaults and preserves the option."""
+    name = server.session("work")
+    monkeypatch.delenv("SYN_IDENTITY", raising=False)
+    value = '{"focus":"archived label","note":[' + _NESTED_NOTE + "]}"
+    server.tmux("set-option", "-t", f"={name}:", DETAILS_OPTION, value)
+    before = server.options(name)
+
+    assert cli_main(["label", f"--session={name}", f"--tmux-bin={server.tmux_bin}", "--show"]) == 0
+    assert f"focus: {NOT_DECLARED}" in capsys.readouterr().out
+    assert server.options(name) == before
+
+
+def test_label_restore_leaves_overdepth_settings_in_place(
+    server: Server, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The command refuses an unreadable snapshot and can restore its valid replacement."""
+    name = server.session("work")
+    target = f"={name}:"
+    server.tmux("set-option", "-t", target, "set-titles-string", "original title")
+    original = server.options(name)
+    assert _apply(server, name).applied
+    saved = server.option(name, SAVED_OPTION)
+    value = saved[:-1] + ',"note":[' + _NESTED_NOTE + "]}"
+    server.tmux("set-option", "-t", target, SAVED_OPTION, value)
+    before = server.options(name)
+    command = ["label", f"--session={name}", f"--tmux-bin={server.tmux_bin}", "--restore"]
+
+    assert cli_main(command) == 1
+    assert "the saved options are unreadable" in capsys.readouterr().out
+    assert server.options(name) == before
+    server.tmux("set-option", "-t", target, SAVED_OPTION, saved)
+    assert cli_main(command) == 0
+    assert "were restored" in capsys.readouterr().out
+    assert server.options(name) == original
 
 
 def test_the_command_is_silent_outside_tmux_and_reports_what_it_cannot_do(
