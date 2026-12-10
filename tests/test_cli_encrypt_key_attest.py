@@ -109,6 +109,24 @@ def test_public_attest_cli_reports_software_scope_on_repeated_verification(
         assert "hardware quote and freshness not verified" in output
 
 
+def test_public_attest_cli_reports_document_depth_limit(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Report the document limit through the attestation verification command."""
+    policy = tmp_path / "policy.json"
+    evidence = tmp_path / "evidence.json"
+    # The list also fails ordinary policy shape validation.
+    policy.write_text("[" * 513 + "null" + "]" * 513, encoding="utf-8")
+
+    assert (
+        cli.main(
+            ["encrypt-key", "attest-verify", "--policy", str(policy), "--evidence", str(evidence)]
+        )
+        == 2
+    )
+    assert "JSON nested deeper than 512 levels" in capsys.readouterr().out
+
+
 def test_public_attest_cli_rejects_wrong_measurement_and_missing_custody(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

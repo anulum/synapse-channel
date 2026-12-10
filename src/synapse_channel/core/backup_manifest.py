@@ -27,6 +27,7 @@ from typing import Any
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.persistence_sqlcipher import connect_event_store
 from synapse_channel.core.persistence_store_format import read_journal_instance
+from synapse_channel.core.protocol import loads_document
 
 MANIFEST_NAME = "manifest.json"
 """File name of the manifest written beside the snapshot."""
@@ -166,7 +167,7 @@ def create_backup(database: Path, destination: Path) -> Path:
 def _load_manifest(path: Path) -> dict[str, Any]:
     """Return a manifest document, or raise when it is not the expected object."""
     try:
-        document = json.loads(path.read_text(encoding="utf-8"))
+        document = loads_document(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
         raise BackupError("backup manifest cannot be read") from exc
     if not isinstance(document, dict) or document.get("manifest") != _MANIFEST_KIND:

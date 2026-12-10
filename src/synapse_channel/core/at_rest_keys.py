@@ -39,6 +39,7 @@ from synapse_channel.core.at_rest_format import (
     SCRYPT_SALT_BYTES,
     WRAPPED_KEY_SCHEMA,
 )
+from synapse_channel.core.protocol import loads_document
 
 
 class AtRestKeyExhausted(RuntimeError):
@@ -329,7 +330,7 @@ def _read_wrapped_key_document(path: Path) -> tuple[str, dict[str, Any], bytes]:
     ValueError
         When the file is not a wrapped key file or its top-level fields are malformed.
     """
-    raw: Any = json.loads(path.read_text(encoding="utf-8"))
+    raw: Any = loads_document(path.read_text(encoding="utf-8"))
     if not isinstance(raw, dict) or raw.get("schema") != WRAPPED_KEY_SCHEMA:
         raise ValueError(f"not a Synapse wrapped at-rest key file: {path}")
     backend = raw.get("backend")

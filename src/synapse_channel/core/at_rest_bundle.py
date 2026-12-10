@@ -38,6 +38,7 @@ from synapse_channel.core.at_rest_format import (
     LEGACY_BACKUP_MANIFEST_SCHEMAS,
 )
 from synapse_channel.core.at_rest_keys import write_owner_only
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.secure_path import open_nofollow_leaf
 
 if TYPE_CHECKING:
@@ -204,7 +205,7 @@ def read_bundle_manifest(manifest_path: Path, cipher: AtRestCipher) -> tuple[Bun
         a missing file list, a malformed entry, a missing seal, a seal made with
         another key, or an entry list changed after it was sealed.
     """
-    raw: Any = json.loads(manifest_path.read_text(encoding="utf-8"))
+    raw: Any = loads_document(manifest_path.read_text(encoding="utf-8"))
     schema = raw.get("schema_version") if isinstance(raw, dict) else None
     if schema in LEGACY_BACKUP_MANIFEST_SCHEMAS:
         raise ValueError(

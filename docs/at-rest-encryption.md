@@ -352,6 +352,10 @@ deployment would need inter-process file locking, which is out of scope here.
 
 ## Backup recovery
 
+JSON readers for backup manifests, wrapped-key metadata, escrow documents,
+and software attestation policy and evidence files refuse nesting beyond 512
+array or object levels.
+
 Backup recovery must be boring and documented:
 
 - A backup bundle includes encrypted store files and `manifest.json`.

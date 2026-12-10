@@ -37,6 +37,8 @@ execution evidence when carrying a release claim forward.
 - Refuse operator policy JSON nested more than 512 levels. The limit applies to
   ACLs, role grants, token sets, mailbox custodians, approval rules, multi-Hub
   serving rules, workflow policies, and outbound MCP configurations.
+- Apply the 512-level JSON depth limit to backup manifests, wrapped-key
+  metadata, escrow shares and manifests, and attestation files.
 
 ## [0.99.75] - 2026-12-09
 

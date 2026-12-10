@@ -56,6 +56,7 @@ from synapse_channel.core.at_rest_format import KEY_BYTES
 from synapse_channel.core.at_rest_keys import _write_new_key_file, check_key_file, load_key_file
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.event_row_mac import RowMacRing, load_row_mac_key
+from synapse_channel.core.protocol import loads_document
 
 logger = logging.getLogger("synapse.at_rest_escrow")
 
@@ -604,7 +605,7 @@ def _parse_int_field(raw: Mapping[str, Any], key: str, path: Path) -> int:
 def load_escrow_share(path: str | Path) -> EscrowShare:
     """Load and validate one version-1 or version-2 escrow share document."""
     target = Path(path)
-    raw: Any = json.loads(target.read_text(encoding="utf-8"))
+    raw: Any = loads_document(target.read_text(encoding="utf-8"))
     if not isinstance(raw, dict):
         raise ValueError(f"not a Synapse at-rest escrow share: {target}")
     schema = raw.get("schema")
@@ -655,7 +656,7 @@ def load_escrow_share(path: str | Path) -> EscrowShare:
 def load_escrow_manifest(path: str | Path) -> EscrowManifest:
     """Load and validate a non-secret ``synapse-at-rest-escrow-manifest.v2`` document."""
     target = Path(path)
-    raw: Any = json.loads(target.read_text(encoding="utf-8"))
+    raw: Any = loads_document(target.read_text(encoding="utf-8"))
     if not isinstance(raw, dict) or raw.get("schema") != ESCROW_MANIFEST_SCHEMA:
         raise EscrowIntegrityError(f"not a Synapse at-rest escrow manifest: {target}")
     group_id = raw.get("group_id")

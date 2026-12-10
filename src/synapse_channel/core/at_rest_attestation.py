@@ -37,6 +37,7 @@ from typing import Any
 
 from synapse_channel.core.at_rest_format import KEY_BYTES
 from synapse_channel.core.at_rest_keys import _write_new_key_file
+from synapse_channel.core.protocol import loads_document
 
 ATTESTATION_POLICY_SCHEMA = "synapse-at-rest-attestation-policy.v1"
 """Schema marker for an at-rest attestation policy document."""
@@ -290,7 +291,7 @@ def write_policy_file(path: str | Path, policy: AttestationPolicy) -> Path:
 
 def load_policy_file(path: str | Path) -> AttestationPolicy:
     """Load and validate an attestation policy document."""
-    raw: Any = json.loads(Path(path).read_text(encoding="utf-8"))
+    raw: Any = loads_document(Path(path).read_text(encoding="utf-8"))
     if not isinstance(raw, dict) or raw.get("schema") != ATTESTATION_POLICY_SCHEMA:
         raise ValueError(f"not a Synapse at-rest attestation policy: {path}")
     try:
@@ -321,7 +322,7 @@ def write_evidence_file(path: str | Path, evidence: AttestationEvidence) -> Path
 
 def load_evidence_file(path: str | Path) -> AttestationEvidence:
     """Load and validate an attestation evidence document."""
-    raw: Any = json.loads(Path(path).read_text(encoding="utf-8"))
+    raw: Any = loads_document(Path(path).read_text(encoding="utf-8"))
     if not isinstance(raw, dict) or raw.get("schema") != ATTESTATION_EVIDENCE_SCHEMA:
         raise ValueError(f"not a Synapse at-rest attestation evidence: {path}")
     try:
