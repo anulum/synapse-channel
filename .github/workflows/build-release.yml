@@ -102,8 +102,77 @@ jobs:
           path: reproduced/SHA256SUMS
           if-no-files-found: error
 
-  attest:
+      - name: Preserve the independently built package bytes
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: reproduced-dist
+          path: |
+            reproduced/*.whl
+            reproduced/*.tar.gz
+          if-no-files-found: error
+
+  compare:
     needs: [build, reproduce]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Harden the runner (egress audit)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: release-dist
+          path: release-artifact/
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: reproduced-dist
+          path: reproduced-dist/
+      - name: Compare the two independently built package payloads
+        id: comparison
+        run: |
+          bash tools/compare_release_payloads.sh release-artifact reproduced-dist "$RUNNER_TEMP/reproducibility"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        if: ${{ failure() && steps.comparison.outcome == 'failure' }}
+        id: diagnostic-python
+        with:
+          python-version: "3.12"
+      - name: Install hash-locked diffoscope for diagnostics
+        if: ${{ failure() && steps.diagnostic-python.outcome == 'success' }}
+        id: diagnostic-tool
+        run: |
+          python -m pip install --require-hashes -r .github/requirements/requirements-tools.txt
+          python -m pip install --require-hashes --no-build-isolation -r .github/requirements/requirements-diffoscope.txt
+      - name: Explain package differences with diffoscope
+        if: ${{ failure() && steps.diagnostic-tool.outcome == 'success' }}
+        run: |
+          mkdir -- "$RUNNER_TEMP/canonical-packages"
+          cp -- release-artifact/*.whl release-artifact/*.tar.gz "$RUNNER_TEMP/canonical-packages/"
+          status=0
+          timeout 120s diffoscope --text "$RUNNER_TEMP/reproducibility/diffoscope.txt" \
+            "$RUNNER_TEMP/canonical-packages" reproduced-dist || status=$?
+          printf '%s\n' "$status" > "$RUNNER_TEMP/reproducibility/diffoscope-exit-code.txt"
+          if [ "$status" -gt 1 ]; then exit "$status"; fi
+      - name: Record the compared source revision
+        if: ${{ !cancelled() && steps.comparison.outcome != 'skipped' }}
+        run: printf '%s\n' "$GITHUB_SHA" > "$RUNNER_TEMP/reproducibility/revision.txt"
+      - name: Preserve the reproducibility record
+        if: ${{ !cancelled() && steps.comparison.outcome != 'skipped' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: release-reproducibility
+          path: ${{ runner.temp }}/reproducibility/
+          if-no-files-found: error
+
+  attest:
+    needs: [build, reproduce, compare]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:

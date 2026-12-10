@@ -33,6 +33,7 @@ execution evidence when carrying a release claim forward.
 - Test the installed wheel with the lowest compatible direct dependencies
   across the supported Python versions.
 - Publish a CI report of Python dead-code candidates for maintainer review.
+- Keep the independent release build comparison and diagnose differences before signing.
 - Check Python function complexity with Ruff and reject new or increased
   scores above the recorded ceilings.
 - Randomise test order inside each planned CI shard and log the seed for

@@ -38,7 +38,8 @@ def test_publish_and_release_reuse_one_digest_verified_artifact() -> None:
     caller, after_caller = publish.split("\n  integrity:", maxsplit=1)
     integrity, publish_job = after_caller.split("\n  publish:", maxsplit=1)
     build, after_build = build_release.split("\n  reproduce:", maxsplit=1)
-    reproduce, attest = after_build.split("\n  attest:", maxsplit=1)
+    reproduce, after_reproduce = after_build.split("\n  compare:", maxsplit=1)
+    comparison, attest = after_reproduce.split("\n  attest:", maxsplit=1)
     recipe = "python tools/build_release_payload.py"
     pinned_tools = "pip install --require-hashes -r .github/requirements/requirements-tools.txt"
 
@@ -90,7 +91,15 @@ def test_publish_and_release_reuse_one_digest_verified_artifact() -> None:
     assert "path: reproduced/SHA256SUMS" in reproduce
     assert "id-token: write" not in reproduce
 
-    assert "needs: [build, reproduce]" in attest
+    assert "name: reproduced-dist" in reproduce
+    assert "needs: [build, reproduce]" in comparison
+    assert "name: release-dist" in comparison
+    assert "name: reproduced-dist" in comparison
+    assert "bash tools/compare_release_payloads.sh" in comparison
+    assert "timeout 120s diffoscope --text" in comparison
+    assert "name: release-reproducibility" in comparison
+    assert "id-token: write" not in comparison
+    assert "needs: [build, reproduce, compare]" in attest
     assert "name: reproduced-digests" in attest
     assert 'echo "$name built $built reproduced $rebuilt"' in attest
     assert 'if [ "$built" != "$rebuilt" ]; then status=1; fi' in attest
@@ -243,7 +252,7 @@ def test_the_signer_boundary_takes_nothing_from_its_caller() -> None:
     assert workflow[True] == {"workflow_call": None}
     assert workflow["permissions"] == {"contents": "read"}
     jobs = _jobs(BUILD_RELEASE_WORKFLOW)
-    assert set(jobs) == {"build", "reproduce", "attest"}
+    assert set(jobs) == {"build", "reproduce", "compare", "attest"}
     for name, job in jobs.items():
         assert job["if"] == "startsWith(github.ref, 'refs/tags/v')", name
         steps = job["steps"]
@@ -289,4 +298,4 @@ def test_every_install_in_the_release_workflows_checks_hashes() -> None:
                     if "pip install" in line:
                         installs += 1
                         assert "--require-hashes" in line, (path.name, name, line)
-    assert installs == 9
+    assert installs == 11

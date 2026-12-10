@@ -409,6 +409,12 @@ installed authority, migration exclusion or recovery custody.
   `PYTHONPATH=src lint-imports --no-cache --no-logo .importlinter` to check it
   directly. The core dependency hook also checks type-only imports and literal
   dynamic imports.
+- **Release reproducibility.** The release build compares the wheel and source
+  archive from two independent runners. The `release-reproducibility` artifact
+  records their revision, file names and digests. A difference prevents signing
+  and adds a diffoscope report from the comparison job. To compare two local
+  outputs from `tools/build_release_payload.py`, run
+  `bash tools/compare_release_payloads.sh CANONICAL REBUILT NEW_REPORT_DIRECTORY`.
 - **Dead-code review.** The Python dead-code job uploads a Vulture report for
   `src/` and the scanned commit. Install the tool with
   `python -m pip install --require-hashes --only-binary=:all: --no-deps -r .github/requirements/requirements-vulture.txt`.
