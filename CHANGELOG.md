@@ -58,6 +58,8 @@ execution evidence when carrying a release claim forward.
 - Apply the 512-level JSON depth limit to terminal label profiles,
   stored label details and saved tmux settings.
 - Apply the 512-level JSON depth limit to installed build identity metadata.
+- Apply the 512-level JSON depth limit to session restore resource limits
+  and to the Hub health response used for restore grace.
 
 ## [0.99.75] - 2026-12-09
 

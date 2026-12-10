@@ -28,12 +28,13 @@ A value looser than the default is ignored and named, never applied.
 
 from __future__ import annotations
 
-import json
 import os
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, fields, replace
 from pathlib import Path
 from typing import Any
+
+from synapse_channel.core.protocol import loads_document
 
 GIB = 1024**3
 
@@ -80,12 +81,12 @@ def load_limits(path: Path | None, host: str) -> tuple[Limits, list[str]]:
     Raises
     ------
     ValueError
-        When the file exists but is not a JSON object.
+        When the file exists but cannot supply a bounded JSON object.
     """
     if path is None or not path.exists():
         return DEFAULT_LIMITS, []
     try:
-        document = json.loads(path.read_text(encoding="utf-8"))
+        document = loads_document(path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
         raise ValueError(f"{path} cannot be read: {exc}") from exc
     hosts = document.get("hosts") if isinstance(document, dict) else None

@@ -441,6 +441,13 @@ A lapsed claim retains its declared checkpoint in the state projection; a new
 grant can carry that checkpoint. The caller must interpret it and restore its
 actual work. A normal release clears the retained task checkpoint.
 
+When planning a session restore, `synapse ledger restore` reads this host's
+stricter resource limits from `$XDG_CONFIG_HOME/synapse/restore.json` when
+present. A file nested more than 512 JSON levels causes the command to exit
+with status 2 before planning. During execution, an unreadable Hub
+`/health` response, including JSON above that depth, leaves the ordinary
+connection grace period in effect.
+
 `synapse who`, `synapse status`, `synapse state`, and `synapse dashboard` can add
 an opt-in observed peer layer with repeatable `--observed-peer HUB=URI`. The peer
 URI is pulled through the same multi-hub event-log request path as

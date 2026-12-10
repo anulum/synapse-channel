@@ -30,7 +30,7 @@ from http_server_helpers import LocalHttpResponder
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.client.agent_dispatch import MessageCallback
-from synapse_channel.core.protocol import MessageType
+from synapse_channel.core.protocol import MAX_DOCUMENT_DEPTH, MessageType
 from synapse_channel.restore_grace import (
     RESTORE_GRACE_SECONDS,
     HubGrace,
@@ -315,6 +315,19 @@ def test_a_server_that_serves_health_is_still_not_read_for_another_scheme(scheme
 
 def test_health_from_no_listener_is_none() -> None:
     assert health_reading(f"wss://127.0.0.1:{free_port()}", timeout=1.0) is None
+
+
+def test_health_reading_uses_the_document_depth_limit() -> None:
+    """Ordinary health is usable at the limit and unavailable just past it."""
+    prefix = '{"hub_id":"hub-a","uptime_seconds":61,"note":'
+    note = "[" * (MAX_DOCUMENT_DEPTH - 1) + '"inventory"' + "]" * (MAX_DOCUMENT_DEPTH - 1)
+    for suffix, expected in ((note + "}", ("hub-a", 61.0)), ("[" + note + "]}", None)):
+        body = (prefix + suffix).encode()
+        with LocalHttpResponder(body=body) as server:
+            assert health_reading(server.url.replace("http://", "ws://")) == expected
+            assert [(request.method, request.path) for request in server.requests] == [
+                ("GET", "/health")
+            ]
 
 
 def test_health_reading_rejects_a_large_response() -> None:

@@ -25,6 +25,7 @@ import pytest
 
 from synapse_channel import cli_ledger_restore
 from synapse_channel.cli import main as cli_main
+from synapse_channel.core.protocol import MAX_DOCUMENT_DEPTH
 from synapse_channel.restore_plan import Entry
 from synapse_channel.restore_run import Outcome, RestoreBusyError, Run, restore_lock
 from synapse_channel.seat_hold import (
@@ -160,6 +161,27 @@ def test_a_dry_run_writes_nothing_at_all(
         "tmux synapse-P_a"
     )
     assert out[-1] == "2 to start"
+
+
+def test_restore_reads_bounded_host_limits(
+    tmp_path: Path, ledger: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A valid profile tightens the plan, and unreadable limits refuse it."""
+    profile = tmp_path / "config" / "synapse" / "restore.json"
+    profile.parent.mkdir(parents=True)
+    chosen = {"hosts": {socket.gethostname(): {"min_available_gib": 8}}}
+    document = json.dumps(chosen)[:-1] + ',"note":'
+    note = "[" * (MAX_DOCUMENT_DEPTH - 1) + '"inventory"' + "]" * (MAX_DOCUMENT_DEPTH - 1)
+    profile.write_text(document + note + "}", encoding="utf-8")
+    before = _tree(ledger)
+    assert _restore(tmp_path) == 0
+    assert "headroom: MemAvailable >= max(8 GiB," in capsys.readouterr().out
+
+    profile.write_text(document + "[" + note + "]}", encoding="utf-8")
+    assert _restore(tmp_path) == 2
+    diagnostic = capsys.readouterr().out
+    assert str(profile) in diagnostic and "JSON nested deeper than 512 levels" in diagnostic
+    assert _tree(ledger) == before
 
 
 def test_a_dry_run_of_a_host_with_no_ledger_creates_none(
