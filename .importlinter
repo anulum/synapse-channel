@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SYNAPSE CHANNEL — trusted-core import graph contract
+
+[importlinter]
+root_package = synapse_channel
+# Analyse runtime edges. The core AST hook separately checks TYPE_CHECKING
+# imports, including imports of individual names from the package facade.
+exclude_type_checking_imports = true
+
+[importlinter:contract:trusted-core]
+name = Trusted core depends on no edge module
+type = forbidden
+source_modules =
+    synapse_channel.core
+forbidden_modules =
+    synapse_channel.*
+
+[importlinter:contract:git-path-identity]
+name = Git path identity stays below the claim command
+type = forbidden
+source_modules =
+    synapse_channel.git.path_identity
+forbidden_modules =
+    synapse_channel.git.gitclaim
+
+[importlinter:contract:hub-configuration]
+name = Hub configuration stays below the Hub runtime
+type = forbidden
+source_modules =
+    synapse_channel.core.hub_config
+    synapse_channel.core.hub_config_auth
+    synapse_channel.core.hub_config_limits
+    synapse_channel.core.hub_config_metrics
+    synapse_channel.core.hub_config_routing
+forbidden_modules =
+    synapse_channel.core.hub

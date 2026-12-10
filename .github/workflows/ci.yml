@@ -52,6 +52,10 @@ jobs:
       - run: python -m pip install -e . --no-deps
       - run: ruff check src tests benchmarks examples
       - run: ruff format --check src tests benchmarks examples
+      - name: Check Python import contracts
+        run: |
+          python -m pip install --require-hashes --only-binary=:all: -r .github/requirements/requirements-import-linter.txt
+          PYTHONPATH=src lint-imports --no-cache --no-logo .importlinter
       - name: Check tracked shell scripts with ShellCheck
         shell: bash
         run: git ls-files -z -- '*.sh' '*.bash' '*.zsh' | xargs -0 shellcheck --

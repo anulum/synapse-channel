@@ -26,6 +26,8 @@ execution evidence when carrying a release claim forward.
   The Hub image declares its existing unprivileged UID numerically.
 - Check YAML, Markdown and TOML with the same hooks locally and in CI.
 - Check Markdown prose with Vale through the same hook locally and in CI.
+- Check the trusted core, Git path identity and Hub configuration import
+  boundaries in CI and local preflight.
 - Bound each tmux control request made by `synapse label` to ten seconds, so
   a silent server cannot block the command indefinitely.
 - Keep `synapse doctor --json --notify-cmd` output parseable by sending

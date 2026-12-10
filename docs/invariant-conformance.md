@@ -52,6 +52,14 @@ checked; an import whose module name is computed at run time cannot be read
 statically. The check runs as a pre-commit and pre-push hook, and the
 repository test suite runs it against the shipped tree.
 
+Import Linter checks the runtime import graph in CI and local preflight.
+It refuses paths from the trusted core to any sibling module or package,
+including indirect imports through the public package facade. It also
+keeps Git path identity independent of the claim command and Hub
+configuration independent of the Hub runtime. The contracts live in
+`.importlinter` and can be run from the repository root with
+`PYTHONPATH=src lint-imports --no-cache --no-logo .importlinter`.
+
 ### Modules the authority and truth guarantees depend on
 
 The boundary `sources` above cover the distributed guarantees. Authority and

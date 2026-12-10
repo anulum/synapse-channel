@@ -30,6 +30,7 @@ remain unchanged.
    . .venv/bin/activate
    pip install -e ".[dev,benchmark]"
    python -m pip install --require-hashes -r .github/requirements/requirements-config-lint.txt
+   python -m pip install --require-hashes --only-binary=:all: -r .github/requirements/requirements-import-linter.txt
    npm ci --prefix .github/markdownlint --ignore-scripts
    ```
 
@@ -402,6 +403,11 @@ installed authority, migration exclusion or recovery custody.
 - **Style.** Code is formatted with `ruff format` and linted with `ruff`
   (`E, F, I, B, UP, D` with the NumPy docstring convention). Public symbols carry
   NumPy-style docstrings.
+- **Import contracts.** CI and local preflight use Import Linter to verify
+  the Python runtime import graph. Run
+  `PYTHONPATH=src lint-imports --no-cache --no-logo .importlinter` to check it
+  directly. The core dependency hook also checks type-only imports and literal
+  dynamic imports.
 - **Shell scripts.** The CI lint job and local preflight run ShellCheck on all
   tracked `.sh`, `.bash` and `.zsh` files. Install ShellCheck to run the same
   check locally.
