@@ -24,6 +24,7 @@ from synapse_channel.core.capability_card_trust import (
     CapabilityCardHistoryResult,
     CapabilityCardTrustError,
 )
+from synapse_channel.core.protocol import loads_document
 
 CAPABILITY_CARD_HISTORY_SCHEMA_VERSION = 1
 """Current on-disk signed-card history schema."""
@@ -294,7 +295,7 @@ def _decode_capabilities(value: object, *, binding: tuple[str, str]) -> frozense
     if len(value.encode("utf-8")) > MAX_CAPABILITY_CARD_HISTORY_CAPABILITIES_BYTES:
         raise CapabilityCardTrustError(f"history row {binding!r} capability floor is too large")
     try:
-        parsed: object = json.loads(value)
+        parsed: object = loads_document(value)
     except json.JSONDecodeError as exc:
         raise CapabilityCardTrustError(
             f"history row {binding!r} has invalid capability JSON"

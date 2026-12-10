@@ -128,6 +128,8 @@ receipt-signing material. The public JSON shape is:
 Agent and project arrays are mandatory and non-empty. There is no wildcard and
 no trust-on-first-use. Duplicate key ids, malformed base64, non-Ed25519 keys,
 non-finite expiry, and malformed revocation state fail hub startup.
+Card files and trust bundles refuse JSON nesting beyond 512 object or array
+levels.
 
 ## Signing profile
 
@@ -189,6 +191,7 @@ the current user with mode `0600`. Startup validates the schema, retained rows,
 configured capacity, and SQLite quick check; ambiguity or corruption stops the
 hub before it binds. A runtime lock, I/O, or validation failure rolls back the
 transaction and projects `history_unavailable` instead of `valid`.
+Stored route-capability floors are subject to the same 512-level JSON limit.
 
 The database contains card identities, key ids, sequence floors, route-capability
 floors, digests, and timestamps. It contains no private signing key, but it is

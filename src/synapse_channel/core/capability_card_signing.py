@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.protocol import loads_document
 
 if TYPE_CHECKING:
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -153,7 +154,7 @@ def load_capability_card_json(path: str | Path) -> dict[str, Any]:
 
     try:
         raw = read_regular_file_bytes(file, label="capability-card")
-        loaded = json.loads(raw.decode("utf-8"), object_pairs_hook=object_from_pairs)
+        loaded = loads_document(raw.decode("utf-8"), object_pairs_hook=object_from_pairs)
     except SecretFileError as exc:
         # Preserve "does not exist" wording when the open fails for a missing path.
         reason = str(exc)

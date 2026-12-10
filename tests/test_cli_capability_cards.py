@@ -372,6 +372,21 @@ def test_cli_verify_distinguishes_invalid_card_from_bad_input(
     assert "verify error" in capsys.readouterr().err
 
 
+@pytest.mark.parametrize("input_kind", ["card", "trust"])
+def test_cli_verify_reports_document_depth_limit(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], input_kind: str
+) -> None:
+    """Report the same JSON depth limit for both verification inputs."""
+    _key, trust = _keygen(tmp_path)
+    card = _card(tmp_path / "card.json")
+    capsys.readouterr()
+    document = card if input_kind == "card" else trust
+    document.write_text("[" * 513 + "null" + "]" * 513, encoding="utf-8")
+
+    assert cli.main(["capability-card", "verify", str(card), "--trust", str(trust)]) == 2
+    assert "JSON nested deeper than 512 levels" in capsys.readouterr().err
+
+
 def test_cli_verify_requires_bindings_when_card_omits_them(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

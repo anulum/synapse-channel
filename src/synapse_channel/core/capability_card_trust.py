@@ -29,6 +29,7 @@ from typing import Any
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.member_text import MemberText
 from synapse_channel.core.message_auth import EventSignatureKey
+from synapse_channel.core.protocol import loads_document
 
 DEFAULT_CAPABILITY_CARD_CLOCK_SKEW_SECONDS = 30.0
 """Default tolerated future/past clock skew for card signatures."""
@@ -247,7 +248,7 @@ def _load_bundle_mapping(path: str | Path) -> tuple[Path, Mapping[str, Any]]:
         return result
 
     try:
-        data = json.loads(file.read_text(encoding="utf-8"), object_pairs_hook=object_from_pairs)
+        data = loads_document(file.read_text(encoding="utf-8"), object_pairs_hook=object_from_pairs)
     except FileNotFoundError as exc:
         raise CapabilityCardTrustError(
             f"capability-card trust bundle does not exist: {file}"
