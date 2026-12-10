@@ -501,8 +501,28 @@ async def test_systemd_adapter_real_canary_consumption_and_restart_replay(
         )
         waiter_task = asyncio.create_task(waiter.connect())
         assert await waiter.wait_until_ready(3.0)
-        runner = PidRunner(first_hub.pid)
-        adapter = SystemdVerificationAdapter(runner=runner, probe=pid_is_live_process)
+        pid_file = tmp_path / "main-pid"
+        pid_file.write_text(str(first_hub.pid), encoding="ascii")
+        restart_marker = tmp_path / "restart-requested"
+        systemctl = tmp_path / "systemctl"
+        systemctl.write_text(
+            f"#!{sys.executable}\n"
+            "import sys\n"
+            "from pathlib import Path\n"
+            "assert sys.stdin.buffer.read() == b''\n"
+            "args = sys.argv[1:]\n"
+            "show = ['--user', 'show', '--property=MainPID', '--value']\n"
+            "unit = ['--', 'synapse-hub.service']\n"
+            "if args == show + unit:\n"
+            f"    print(Path({str(pid_file)!r}).read_text(encoding='ascii'))\n"
+            "else:\n"
+            "    assert args == ['--user', 'restart'] + unit\n"
+            f"    Path({str(restart_marker)!r}).write_text('requested', encoding='ascii')\n",
+            encoding="utf-8",
+        )
+        systemctl.chmod(0o700)
+        adapter = SystemdVerificationAdapter(probe=pid_is_live_process)
+        assert adapter.current_hub_pid(str(systemctl)) == first_hub.pid
         evidence = await adapter.issue_canary(
             target=target,
             canary_id="0123456789abcdef0123456789abcdef",
@@ -533,6 +553,8 @@ async def test_systemd_adapter_real_canary_consumption_and_restart_replay(
         finally:
             await close_agents(writer)
         await _close_agent(waiter, waiter_task)
+        adapter.restart_hub(str(systemctl))
+        assert restart_marker.read_text(encoding="ascii") == "requested"
         old_pid = first_hub.pid
         _stop_process(first_hub)
 
@@ -540,14 +562,14 @@ async def test_systemd_adapter_real_canary_consumption_and_restart_replay(
             port=port, database=database, startup_delay=startup_delay
         )
         try:
-            runner.pid = replay_hub.pid
+            pid_file.write_text(str(replay_hub.pid), encoding="ascii")
             new_pid = await adapter.prove_replay(
                 target=target,
                 canary_id="0123456789abcdef0123456789abcdef",
                 database=database,
                 evidence=evidence,
                 old_pid=old_pid,
-                systemctl="/usr/bin/systemctl",
+                systemctl=str(systemctl),
                 timeout=3.0,
             )
             assert new_pid == replay_hub.pid

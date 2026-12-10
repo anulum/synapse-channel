@@ -270,7 +270,9 @@ authorization before its first write. It then:
   credential or user payload;
 - requires the durable chat row and the target waiter's exact
   `mailbox_watermark` ACK;
-- restarts only `synapse-hub.service` through fixed argv;
+- restarts only `synapse-hub.service` through fixed argv. Verification's
+  systemd queries and restart request each have a ten-second subprocess
+  deadline and run with stdin closed;
 - requires a different live `MainPID`, a hub history snapshot containing the
   exact canary, and unchanged durable event digests;
 - freshly re-inspects the target and bound executable generation;

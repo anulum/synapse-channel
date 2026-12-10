@@ -15,7 +15,6 @@ import os
 import platform
 import sqlite3
 import stat
-import subprocess  # nosec B404 # fixed argument vectors only, never a shell
 import tempfile
 import time
 from collections.abc import Awaitable, Callable, Mapping, Sequence
@@ -26,6 +25,7 @@ from typing import Any, Protocol, cast
 from urllib.parse import quote
 
 from synapse_channel.client.agent import SynapseAgent
+from synapse_channel.core import process_launch
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.journal import EventKind
 from synapse_channel.core.protocol import MessageType, loads_document
@@ -78,7 +78,7 @@ class VerificationCommandRunner(Protocol):
         text: bool,
         check: bool,
         timeout: float,
-    ) -> subprocess.CompletedProcess[str]:
+    ) -> process_launch.CompletedProcess[str]:
         """Run one bounded command."""
 
 
@@ -157,10 +157,19 @@ class VerificationProbeError(SynapseError, RuntimeError):
 
 
 def _run(
-    runner: VerificationCommandRunner,
+    runner: VerificationCommandRunner | None,
     argv: list[str],
-) -> subprocess.CompletedProcess[str]:
+) -> process_launch.CompletedProcess[str]:
+    """Run one bounded systemd command and normalise its launch failures."""
     try:
+        if runner is None:
+            return process_launch.run(
+                argv,
+                stdout=process_launch.PIPE,
+                stderr=process_launch.PIPE,
+                text=True,
+                timeout=_COMMAND_TIMEOUT_SECONDS,
+            )
         return runner(
             argv,
             capture_output=True,
@@ -168,14 +177,15 @@ def _run(
             check=False,
             timeout=_COMMAND_TIMEOUT_SECONDS,
         )
-    except (OSError, subprocess.TimeoutExpired) as exc:
+    except (OSError, process_launch.TimeoutExpired) as exc:
         raise VerificationProbeError("verification_restart_failed") from exc
 
 
 def _systemctl_pid(
-    runner: VerificationCommandRunner,
+    runner: VerificationCommandRunner | None,
     systemctl: str,
 ) -> int | None:
+    """Read the managed hub PID from systemd's fixed MainPID query."""
     completed = _run(
         runner,
         [
@@ -291,7 +301,7 @@ class SystemdVerificationAdapter:
     def __init__(
         self,
         *,
-        runner: VerificationCommandRunner = subprocess.run,
+        runner: VerificationCommandRunner | None = None,
         agent_factory: Callable[..., VerificationAgent] = SynapseAgent,
         probe: PidProbe = pid_is_live_process,
         clock: Clock = time.monotonic,
