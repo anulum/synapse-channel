@@ -20,7 +20,7 @@ write set. Synapse never guesses write paths by parsing shell text.
 |---|---|---|---|---|
 | Antigravity CLI (`agy`) | `write_file`, `edit_file`, `run_command` on `PreToolUse` | relative or absolute `toolCall.args.Path`; whole worktree for `run_command` | `edit_file` only | named `hooks.json` fragment (`~/.gemini/config/hooks.json` or `.agents/hooks.json`) |
 | Claude Code | `Edit`, `Write`; `Bash` | absolute `tool_input.file_path`; whole worktree for `Bash` | `Edit` only | `settings.json` fragment |
-| Codex | `apply_patch` (matcher aliases `Edit|Write`); intercepted `Bash` | every add, update, delete, and move path in `tool_input.command`; whole worktree for `Bash` | no; patch payload requires whole-file claims | `hooks.json` fragment |
+| Codex | `apply_patch` (matcher aliases <code>Edit&#124;Write</code>); intercepted `Bash` | every add, update, delete, and move path in `tool_input.command`; whole worktree for `Bash` | no; patch payload requires whole-file claims | `hooks.json` fragment |
 | Gemini CLI | `replace`, `write_file`, `run_shell_command` on the native `BeforeTool` event | relative or absolute `tool_input.file_path`; whole worktree for shell | `replace` only | `settings.json` `hooks` fragment |
 | Grok | `search_replace` (plus `Edit` / `Write` / `MultiEdit` compatibility aliases and the older `write` spelling), `run_terminal_command` | relative or absolute `toolInput.path`; whole worktree for terminal commands | `search_replace`, `Edit`, and `MultiEdit` | global `~/.grok/hooks/*.json` fragment |
 | Kimi Code | `Edit`, `Write`; `Bash` | relative or absolute `tool_input.path`; whole worktree for `Bash` | `Edit` only | `config.toml` fragment |

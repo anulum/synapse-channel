@@ -156,7 +156,6 @@ act only as constraints on routing. They carry no spending authority. The
 export creates a new owner-only file beside the chosen register, with the
 account's observed hosts, seats, bucket/model mappings and reset history.
 
-
 For first-request renewal accounts, an owner may opt in to a clock start
 with `"clock_start": {"host": "lab-host", "seat": "LAB/owner", "bucket": "codex:primary"}`
 inside the account's allowance binding. The default is off. This records the
@@ -366,6 +365,7 @@ shares one pool, by the owner's choice only, in redacted form. `--dry-run`
 prints exactly what would be sent.
 
 **What the advertisement shares:**
+
 - the alias, never the pool id, account id, account label, credential
   reference, products or source references;
 - the unit, the resource kind, and the capabilities, data classes and eligible
@@ -378,6 +378,7 @@ prints exactly what would be sent.
   state and the confidence.
 
 **What the hub requires:**
+
 - a durable journal (`--db`);
 - a cryptographically proven sender;
 - the `entitlement-advertise` ACL grant for the alias (target kind
@@ -387,7 +388,6 @@ The advertisement becomes an audit-only journal row with the advertiser and the
 hub id. It is never broadcast to connected seats. Operators and fleet mirrors
 read it from the journal, so a seat without journal access cannot see it.
 Advertising again records a newer row; nothing is removed.
-
 
 ## Task-class model recommendation
 

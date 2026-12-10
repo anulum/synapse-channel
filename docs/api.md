@@ -637,7 +637,6 @@ runner and MCP bridge/tool. Unknown CLI outcomes exit `3`; confirmation persists
 only the fence of an exact live lease and never replays the mutation.
 See [claim outcomes and recovery](git-claims.md#claim-outcomes-and-recovery).
 
-
 ## Coordination handler stages
 
 `core.handlers.messaging.route_chat` retains its existing signature and result

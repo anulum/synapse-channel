@@ -74,6 +74,7 @@ missing`. Receiver sidecars that send `ack` need the per-message key as well.
 
 For an upgrade window, `--message-auth-coverage legacy` keeps the first tranche
 only:
+
 - **It needs `--require-message-auth`.** Without it, startup is refused.
 - **It warns** when `--require-acl` or `--require-role-claim` is set, because
   ACL and role decisions on the unsigned frames then rest on the connection's

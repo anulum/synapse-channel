@@ -435,7 +435,7 @@ The sequence is on the startup record for that row:
 - A row that fails authentication is printed on standard error as
   `synapse hub: WARNING N event row(s) failed row authentication and are quarantined (seq SEQ); the hub serves read-only until an operator removes them or restores the log from a trusted copy`.
   The sequences are in that line. When more than ten rows fail, the line adds
-  ` and N more`. `synapse compact --drop-corrupt` does not select these rows.
+  a space followed by `and N more`. `synapse compact --drop-corrupt` does not select these rows.
   No command deletes them by sequence. Restore the log from a trusted copy,
   which is the recovery that line names.
 

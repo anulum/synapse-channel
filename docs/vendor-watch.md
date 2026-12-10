@@ -97,6 +97,7 @@ resume. The compatibility matrix now accepts 0.86.0 for these paths and keeps
 On 2026-11-14, Claude Code 2.1.311 passed the plugin's checks, with 2.1.284 as its
 rollback version. 2.1.311 is the vendor's stable release, published 2026-10-26, and
 was at least 14 days old when it was admitted. The checks were:
+
 - the strict plugin validator;
 - isolated plugin load;
 - install, upgrade and removal;

@@ -207,7 +207,6 @@ CHANGELOG entry; a wire change also bumps `WIRE_PROTOCOL_VERSION`. After `1.0.0`
 a stable surface is removed only across a major version, with the prior behaviour
 kept for a deprecation window where feasible.
 
-
 ### Recipient-granted attachment peer API
 
 Wire version six adds `attachment_peer_request` and `attachment_peer_result`.
@@ -253,7 +252,6 @@ recovery and exit `3` uncertainty when the old hub cannot prove the operation.
 The wire extension remains additive. Low-level Python/JS sends, MCP receipt
 matching, `lock` teardown and non-blocking Git hooks have separate unchanged
 contracts; their successful sends do not prove this manual CLI journey.
-
 
 ## Public federation capability modules
 

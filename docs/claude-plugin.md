@@ -19,6 +19,7 @@ or change Claude Code's model, account, or project settings.
 
 On 2026-11-14, Claude Code 2.1.311 passed the same profile on Linux. It is the
 vendor's stable release, published 2026-10-26. The checks were:
+
 - the host's strict plugin validator;
 - an isolated host profile;
 - install, upgrade and removal;

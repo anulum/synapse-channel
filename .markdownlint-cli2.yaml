@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SYNAPSE CHANNEL — Markdown lint policy
+
+noProgress: true
+config:
+  MD010:
+    # Go snippets and terminal captures retain their tabs.
+    code_blocks: false
+  MD013: false
+  MD024:
+    siblings_only: true
+  MD026:
+    # Keep the punctuation of branded headings in every translation.
+    punctuation: ",;:!，；：！"
+  # Example annotations must remain directly above their fences.
+  MD031: false
+  MD033:
+    allowed_elements: [a, br, code, details, div, em, img, p, picture, source, strong, summary]
+  # Prose tables use compact cells, while periodic reports align columns.
+  MD060: false
+
+overrides:
+  # The HTML brand block supplies the title on these README surfaces.
+  - filter: ["README.md", "docs/readme/README.*.md", "clients/vscode/README.md"]
+    combine: merge
+    config:
+      MD041: false
+  # GitHub supplies the title and places the form beneath it.
+  - filter: [".github/PULL_REQUEST_TEMPLATE.md"]
+    combine: merge
+    config:
+      MD041:
+        level: 2
+
+  # Generic CommonMark treats MkDocs admonition bodies as indented code.
+  - filter: ["docs/cockpit.md"]
+    combine: merge
+    config:
+      MD046: false

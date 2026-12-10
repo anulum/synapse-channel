@@ -83,7 +83,6 @@ intended; the content remains outside the public repository and public Hub
 surfaces. Large datasets, checkpoints, and model weights belong on
 owner-controlled storage, not in this bounded API or a public release.
 
-
 ## Recipient-granted cross-hub reads (wire version 6)
 
 Enable `--attachment-recipient-policy FILE` alongside the complete local attachment
@@ -150,7 +149,6 @@ The caller validates the assembled length and complete SHA-256 digest before com
 store; interrupted local Core uploads still require a new session-bound token.
 Fleet transfer staging and resumability are separate consumer responsibilities.
 Older peers and clients keep their earlier local attachment and forwarding APIs.
-
 
 ### Private owner read audit
 

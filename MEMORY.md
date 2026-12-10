@@ -21,7 +21,7 @@ handlers parse record metadata, enforce declaration floors and quotas, and
 stamp the admitted origin. They do not independently verify a statement or
 fetch its evidence. External memory adapters are optional.
 
-```
+```text
  write-side (this repo)                          read-side (a separate adapter)
  ────────────────────────                        ──────────────────────────────
  record_finding() ─► emit gate ─► durable log ─► read_since(seq, MEMORY_KINDS) ─► index ─► recall

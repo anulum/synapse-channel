@@ -88,7 +88,7 @@
 - [Federated trust model](https://anulum.github.io/synapse-channel/federated-trust-model/): Synapse is local-first and operator-managed: one hub, one operator, loopback by default, with optional shared tokens, file permissions, per-agent identity, signed events, mutual TLS, and release…
 - [Multi-hub sync (CRDT) research](https://anulum.github.io/synapse-channel/multi-hub-sync/): Synapse today is single-hub authoritative: one hub owns presence, claims, the board, and the durable event log, and every agent talks to it.
 - [Managed GitHub App](https://anulum.github.io/synapse-channel/managed-github-app/): This page pins down what a managed GitHub App for cross-PR file-scope conflict prediction does and — more importantly — where the line falls between the local-first core and the managed layer.
-- [Recipes](https://anulum.github.io/synapse-channel/recipes/): The case the bus is built for: several agents (or developers) editing the same repository at once without stepping on each other, coordinating directly instead of through a human relay.
+- [Recipes](https://anulum.github.io/synapse-channel/recipes/): These recipes show how to coordinate coding teams and turn-based agents on a shared hub.
 - [Local guardrails](https://anulum.github.io/synapse-channel/guardrails/): Use guardrails to check text against a policy or replace selected matches before sharing the text.
 - [Examples](https://anulum.github.io/synapse-channel/examples/): Three self-contained, runnable demos live in the examples/ directory.
 - [Deployment](https://anulum.github.io/synapse-channel/deployment/): The hub is the only required shared long-running piece; workers and human clients connect to it.

@@ -737,6 +737,7 @@ a row.
 
 With `--feeds-db`, the queue also reads the newest 200 declared operations from
 `/operations.json`, every 30 seconds, and adds two kinds of row:
+
 - **operation refused:** one per operation whose state is `refused: <answer>`.
   The row names the hub's answer exactly, such as `refused: not_approved`.
 - **operation silent:** one per operation whose state is `attempt open, silent`.

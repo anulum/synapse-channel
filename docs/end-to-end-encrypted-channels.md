@@ -70,6 +70,7 @@ and the sender's `created_at_ms`. The receiver admits each envelope once, after
 the AAD and the GCM tag verify, into a durable, owner-only ledger. The ledger
 key is the receiver's key fingerprint, the hub-visible sender and the
 `message_id`.
+
 - **Refused:** a repeated id, an envelope older than the 24-hour window (the
   ledger forgets ids after it), and one dated more than 5 minutes ahead of the
   receiver.

@@ -262,7 +262,6 @@ Admission does not decide whether a person must be present; a row's
 `interactive` value says so, for whatever runs the operation. Admission is
 also not authority: `synapse ops run` checks the caller's grants itself.
 
-
 ## Starting a first-use allowance window
 
 `account.limits.start` is an execution operation for one explicitly enabled

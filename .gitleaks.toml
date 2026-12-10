@@ -24,15 +24,15 @@ SHA-256 of these public JSON tuples: \
 Only those three exact digests are exempted; they cannot authenticate a connection. \
 Build artefacts and bytecode mirror the same source lines and are gitignored."""
 regexes = [
-    '''^Ed25519PrivateKey$''',
-    '''^atelier-signing-2026$''',
-    '''^generate-wrapped-pkcs11$''',
-    '''^generate-wrapped-tpm2$''',
-    '''^373fa7a2e6b5c33ba404344b2b7d86c4a2bfb10bee578944c4d55131d2060c6d$''',
-    '''^62b99fe4cb3d477adc29c4218850f8aa51b9f2555d55c5e7b78fed64166bf1a1$''',
-    '''^6785d98fa2cc2bfcbf4fa07919358491d032034fd4deb3736566aaca42e7e0e5$''',
+  '''^Ed25519PrivateKey$''',
+  '''^atelier-signing-2026$''',
+  '''^generate-wrapped-pkcs11$''',
+  '''^generate-wrapped-tpm2$''',
+  '''^373fa7a2e6b5c33ba404344b2b7d86c4a2bfb10bee578944c4d55131d2060c6d$''',
+  '''^62b99fe4cb3d477adc29c4218850f8aa51b9f2555d55c5e7b78fed64166bf1a1$''',
+  '''^6785d98fa2cc2bfcbf4fa07919358491d032034fd4deb3736566aaca42e7e0e5$''',
 ]
 paths = [
-    '''^build/''',
-    '''__pycache__/''',
+  '''^build/''',
+  '''__pycache__/''',
 ]

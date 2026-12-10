@@ -360,6 +360,7 @@ owner-only file read fail-closed, which requires `--db`. With no policy declared
 the posture is unchanged.
 
 **What the policy changes:**
+
 - **Who can be asked how often.** An approval request that names its addressee
   (`approver=` or `approver_role=`) is counted against the per-approver and
   per-role rates the policy declares. A request addressed to a person also counts
@@ -376,6 +377,7 @@ the posture is unchanged.
   never finds a request without its row, nor a row without its request.
 
 **What the policy is not:**
+
 - **Not an authentication control.** It counts the identity the hub bound to the
   connection, and is only as strong as that binding: pair it with `--token` and
   `--require-message-auth` on an exposed hub.
@@ -388,6 +390,7 @@ the posture is unchanged.
   digest (`summary=`), and the application keeps the bytes.
 
 **What stays a residual:**
+
 - **A large backward clock step.** The recount after a restart finds the window by
   a binary search over sequence numbers that assumes the clock moved forward,
   with a 300 s slack. A backward step larger than the slack can leave admissions

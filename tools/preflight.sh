@@ -70,10 +70,12 @@ run "pip-audit"            "$V/python" -m pip_audit --skip-editable --desc --pro
 run "mkdocs (strict)"      "$V/python" -m mkdocs build --strict
 rm -rf site coverage.xml
 
-# pre-commit.yml is a SEPARATE push gate, not part of ci.yml. Its ruff/format hooks are
-# already covered above; the remaining gap is the typos spell-check, mirrored here so a
-# green preflight implies a green pre-commit run too (typos splits on hyphens, so a
-# legitimate hyphenated prefix can trip it — catch it locally, not in CI).
+# Replay the configuration lint hooks against the same tracked files as CI.
+for hook in yamllint markdownlint taplo; do
+  run "$hook" env "PATH=$PWD/$V:$PATH" "$V/python" -m pre_commit run "$hook" --all-files
+done
+
+# Check spelling before the separate pre-commit workflow runs.
 if command -v typos >/dev/null 2>&1; then
   run "typos"              typos --config _typos.toml
 else

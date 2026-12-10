@@ -20,27 +20,27 @@ fo = "fo"
 
 [files]
 extend-exclude = [
-    "*.db",
-    "*.ndjson",
-    "benchmarks/results/*.json",
-    # Signatures are opaque base64url and cannot be spell-corrected.
-    "tests/fixtures/aef_receipt_v0_1.json",
-    "tests/fixtures/aef_sth_v0_1.json",
-    "tests/fixtures/signature_suite_v0_1.json",
-    # The approval and forensic-bundle vectors hold signatures and digests in base64url.
-    "tests/fixtures/waist/approval_v1_vectors.json",
-    "tests/fixtures/waist/forensic_bundle_v1_vectors.json",
-    # Translated READMEs are non-English by definition; the checker's English
-    # dictionary misreads legitimate foreign words (e.g. French "sur") as typos.
-    "docs/readme/*.md",
-    # The vendored cockpit build is minified and generated; CI checks it against a fresh build.
-    "src/synapse_channel/dashboard_assets/cockpit/**",
-    # The typed cockpit catalogues contain complete Slovak, German, Spanish, and French copy;
-    # catalogue-parity and production-browser gates validate these surfaces.
-    "clients/cockpit/src/lib/i18n/catalogues/german.ts",
-    "clients/cockpit/src/lib/i18n/catalogues/french.ts",
-    "clients/cockpit/src/lib/i18n/catalogues/slovak.ts",
-    "clients/cockpit/src/lib/i18n/catalogues/spanish.ts",
+  "*.db",
+  "*.ndjson",
+  "benchmarks/results/*.json",
+  # Signatures are opaque base64url and cannot be spell-corrected.
+  "tests/fixtures/aef_receipt_v0_1.json",
+  "tests/fixtures/aef_sth_v0_1.json",
+  "tests/fixtures/signature_suite_v0_1.json",
+  # The approval and forensic-bundle vectors hold signatures and digests in base64url.
+  "tests/fixtures/waist/approval_v1_vectors.json",
+  "tests/fixtures/waist/forensic_bundle_v1_vectors.json",
+  # Translated READMEs are non-English by definition; the checker's English
+  # dictionary misreads legitimate foreign words (e.g. French "sur") as typos.
+  "docs/readme/*.md",
+  # The vendored cockpit build is minified and generated; CI checks it against a fresh build.
+  "src/synapse_channel/dashboard_assets/cockpit/**",
+  # The typed cockpit catalogues contain complete Slovak, German, Spanish, and French copy;
+  # catalogue-parity and production-browser gates validate these surfaces.
+  "clients/cockpit/src/lib/i18n/catalogues/german.ts",
+  "clients/cockpit/src/lib/i18n/catalogues/french.ts",
+  "clients/cockpit/src/lib/i18n/catalogues/slovak.ts",
+  "clients/cockpit/src/lib/i18n/catalogues/spanish.ts",
 ]
 
 [type.iban-registry]

@@ -29,6 +29,8 @@ remain unchanged.
    python -m venv .venv
    . .venv/bin/activate
    pip install -e ".[dev,benchmark]"
+   python -m pip install --require-hashes -r .github/requirements/requirements-config-lint.txt
+   npm ci --prefix .github/markdownlint --ignore-scripts
    ```
 
    The pinned machine key lives under `XDG_DATA_HOME` (`$XDG_DATA_HOME/synapse/identity/machine.pem`,
@@ -38,7 +40,8 @@ remain unchanged.
    4013. Keep one data home for every command that must present that key.
    `synapse doctor` names this holder in the `machine-key-home` check.
 
-3. Install the git hooks so style and hygiene checks run on every commit:
+3. Install Taplo 0.10.0 and put it on `PATH`. The Markdown hook uses
+   Node.js 22 or newer. Then install the git hooks:
 
    ```bash
    make install-hooks
@@ -405,6 +408,10 @@ installed authority, migration exclusion or recovery custody.
 - **Container build recipes.** CI and local preflight run `tools/run_hadolint.sh`
   over the tracked Dockerfiles and Containerfiles, including the fuzz builder.
   Install Hadolint 2.16.1 to run the same check locally.
+- **Configuration and Markdown.** The same pre-commit hooks run yamllint,
+  Markdownlint and Taplo locally and on the tracked tree in CI. Run them on
+  demand with `pre-commit run <hook> --all-files` using the IDs `yamllint`,
+  `markdownlint` and `taplo`. The hooks report issues without rewriting files.
 - **Doctests.** An `Examples` section with `>>>` lines states real behaviour,
   including a refusal where the function has one. A module that gains one is
   listed in `tools/doctest_modules.txt`; `tests/test_doctest_modules.py` runs
@@ -727,6 +734,7 @@ grows a second responsibility, prefer extracting a new module over widening it.
 ### Starting child processes
 
 A child process starts only through `synapse_channel.core.process_launch`.
+
 - It takes an argument vector, never a shell.
 - It resolves the executable on the `PATH` of the environment the child gets.
 - It closes standard input unless the caller passes input or `INHERIT`.
@@ -864,7 +872,7 @@ Cutting a release is owner-gated and runs the mandatory release gate:
 Signing a release tag lets a consumer verify it came from a maintainer. The
 lowest-burden option is **SSH signing** with the key you already push with:
 
-```
+```bash
 git config --global gpg.format ssh
 git config --global user.signingkey ~/.ssh/id_ed25519.pub
 ```
@@ -872,7 +880,7 @@ git config --global user.signingkey ~/.ssh/id_ed25519.pub
 Register that public key on GitHub as a **Signing Key** (Settings → SSH and GPG
 keys → New SSH key → key type *Signing Key*), then cut the tag with `-s`:
 
-```
+```bash
 git tag -s vX.Y.Z <commit>
 git verify-tag vX.Y.Z
 ```
@@ -885,7 +893,7 @@ badge works from the registered Signing Key alone, but the local check does not,
 and without it `git verify-tag` fails with `no principal matched`. Configure it
 before wiring the CI enforcement:
 
-```
+```bash
 git config --global gpg.ssh.allowedSignersFile ~/.config/git/allowed_signers
 # each allowed_signers line: <signer-email-or-principal> <key-type> <public-key>
 ```

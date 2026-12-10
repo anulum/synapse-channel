@@ -134,6 +134,7 @@ then denies a missing, revoked, wrongly pinned, or out-of-scope identity.
 
 A grant may also name an `identity_key_id`. That peer then proves its sender
 without a client certificate:
+
 - The hub must run with `--identity-trust FILE --require-identity-binding`.
 - That bundle must hold the key, unrevoked, bound to the grant's `sender`.
   Otherwise the hub refuses to start, because the grant could never be met.
@@ -665,7 +666,6 @@ deliberately conservative.
   the cross-host pull is observe-only. Multi-host mutual exclusion requires an explicit,
   consistent namespace-owner map plus the standing watch; the durable transition events
   evidence that posture but do not replace it with consensus.
-
 
 ## Private attachment reads
 

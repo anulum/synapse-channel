@@ -937,7 +937,7 @@ recorded observation edge; absence of an edge does not prove concurrency.
 
 Malformed parent documents are refused before a task or durable operation is
 created. Only deliberately authored validation reasons reach the requesting
-connection, prefixed with `Malformed frame: `. An unexpected parser fault
+connection, prefixed with `Malformed frame:` and a space. An unexpected parser fault
 instead returns the private `error` sentence
 `Causal parent validation failed; task was not changed.`; its traceback stays
 in the hub log. No refusal is broadcast or changes the board. The connection
@@ -1223,6 +1223,7 @@ Once a copy from a directly connected sender reaches a live recipient (or a peer
 hub's forward outbox), the hub remembers its `(sender, client_msg_id)` with a
 digest of the chat's content. That memory lasts up to 24 hours and 4096 pairs and
 lives only in the hub process.
+
 - **Same pair, same content:** a retry is not stored, journalled or delivered
   again. The sender receives a `system` frame with `duplicate: true`,
   `client_msg_id`, and the first copy's `msg_id`, plus `seq`, `channel` or
@@ -1632,7 +1633,6 @@ local property-based coverage for malformed bytes, malformed JSON, quoted
 bracket runs, valid nested JSON, depth-limit rejection, and persistence
 round-trips.
 
-
 ## Cross-hub attachment reads (wire version 6)
 
 `attachment_peer_request` names `action: "info"` or `"read"`, `scope` and `digest`;
@@ -1766,12 +1766,12 @@ An optional version-one activity query shares the history envelope and the
 exact-recipient mailbox ACL. It returns routing metadata for direct messages,
 new plan assignments and handoffs:
 
-~~~json
+```json
 {"type":"history_request","sender":"PROJ/reader","target":"System",
  "request_id":"activity-unique-request",
  "activity_query":{"version":1,"identity":"PROJ/reader","hub_id":"",
                    "since_seq":0,"limit":50}}
-~~~
+```
 
 The query contains exactly those five fields. Identity and hub bindings are
 strings of at most 256 characters. Sequence and page limits follow the durable
@@ -1878,7 +1878,6 @@ content-free refusal. Invalid or oversized correlation identifiers are omitted.
 Advancing the scan cursor does not acknowledge a message, accept a task, prove
 model processing or establish an exactly-once business effect. Retention bounds
 recovery.
-
 
 ### Current-owned business work
 

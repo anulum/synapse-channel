@@ -94,6 +94,7 @@ Each receipt is checked in the published AEF order: structure, version and
 type, domain, log trust, key policy (revocation, validity window, sender
 scope), content identity, signature, and expiry against `--now-ms` (default:
 the current time). Receipts in one run share a replay index:
+
 - a receipt seen twice is `REPLAYED`;
 - a different receipt for a `(log_id, seq)` already taken is `CHAIN_CONFLICT`.
 

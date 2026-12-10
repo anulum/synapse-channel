@@ -144,6 +144,7 @@ numbers establish no production throughput claim. Reproduce with
 ### Key-set rotation and the serving loop
 
 `--workload key-set` runs a real hub with a journal and a per-message key set.
+
 - **Load:** claims signed with one key arrive every 20 ms, each released after its grant.
 - **Probe:** a loop-lag probe sleeps 5 ms and records how late it wakes.
 - **Runs:** once with no key change, and once while another key's secret file is
@@ -325,7 +326,6 @@ coordination evidence: conflict rate, claim latency, release cleanup, and replay
 recovery. It does not measure model latency, editor integration latency, remote
 coding-agent services, GitHub PR throughput, or external A2A/MCP conformance.
 
-
 ## Contract conflict benchmark
 
 `benchmarks/contract_conflict_benchmark.py` measures `synapse contracts check`
@@ -406,7 +406,6 @@ is Python; optional receipt metadata remains opaque to the other language SDKs.
 The decomposition changes the two original handler modules (2,262 lines)
 to five modules (2,981 lines, including native documentation and typed
 stage boundaries). Shorter procedures do not imply fewer source lines.
-
 
 ## Hot path profile and the Rust core decision
 
@@ -499,7 +498,6 @@ by these numbers. Full distributions, source and harness digests, the load
 before each run and the host are retained in
 `external_surfaces_benchmark.json`; no observation was discarded. The pane
 wake time includes the fixed 0.4-second submit delay.
-
 
 ### Provider pane classification extraction
 

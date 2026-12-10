@@ -7,13 +7,17 @@ ORCID: 0009-0009-3560-0851
 Contact: www.anulum.li | protoscience@anulum.li
 -->
 
-# Recipe: parallel coding agents on one repository
+# Coordination recipes
+
+These recipes show how to coordinate coding teams and turn-based agents on a shared hub.
+
+## Recipe: parallel coding agents on one repository
 
 The case the bus is built for: several agents (or developers) editing the same
 repository at once without stepping on each other, coordinating directly instead
 of through a human relay.
 
-## The shape
+### The shape
 
 Run one hub for the repo (see the [deployment guide](deployment.md)). Each worker
 can keep a connection for live messages. A lease is governed by its expiry,
@@ -22,7 +26,7 @@ does not require a continuously connected model process. Turn-based assistants
 can use the CLI or MCP claim flow with persistent mailbox/wake processes for
 communication between turns. Advisory board intent alone is not a granted lease.
 
-## The loop each agent runs
+### The loop each agent runs
 
 1. **Catch up.** Read the messages addressed to you and the shared plan:
 
@@ -169,7 +173,7 @@ communication between turns. Advisory board intent alone is not a granted lease.
     `git commit`, so unrelated staged or modified files remain outside the new
     commit.
 
-## Evidence-gated release (default closeout)
+### Evidence-gated release (default closeout)
 
 The recommended multi-seat closeout is: **run checks → write a receipt → release
 with that receipt**. Evidence is optional unless an explicit policy requires it;
@@ -200,7 +204,7 @@ decide.
 Wire this into the multi-seat golden path in [quick start](quickstart.md): after
 Studio shows a live claim, finish with verify → receipt → release.
 
-## Why it holds
+### Why it holds
 
 - **Declared scope coordination:** the hub rejects conflicting scopes held by
   another owner. Covered provider hooks and the staged Git gate enforce their
@@ -231,14 +235,14 @@ cd ./demo-fleet
 python run_demo.py
 ```
 
-# Recipe: a fleet of turn-based agents
+## Recipe: a fleet of turn-based agents
 
 The other shape: not long-running worker processes but *turn-based assistants* — the
 kind that run in a terminal and cannot hold a socket open between turns. Several of
 them, across several projects, coordinating on one hub. (This is how SYNAPSE itself
 is built.)
 
-## The wake loop
+### The wake loop
 
 A turn-based agent can use `synapse wait` as a background task. When a qualifying
 message arrives, `wait` exits; a separately configured harness must observe that
@@ -300,7 +304,7 @@ The discipline that makes it reliable:
   exact PID needs cleanup. It removes dead pidfiles and signals only a verified
   `synapse arm --name <identity>-rx --for <project>` waiter; it never pattern-kills.
 
-## Talking to the fleet without a stampede
+### Talking to the fleet without a stampede
 
 A global priority or CEO broadcast can wake every general-purpose directed-only
 waiter at once, so automation may invoke the model provider in a burst.
@@ -320,7 +324,7 @@ To roll an update across the whole fleet, send **directed and staggered** rather
 than one `--target all`, so the wakes spread out instead of stampeding; the receiver
 side is covered by `synapse wait --wake-jitter` (default 8s).
 
-## Why it holds
+### Why it holds
 
 - **Retained-message recovery:** configured durable feed/mailbox replay can
   recover admitted retained directed messages after reconnect. Retention,

@@ -106,7 +106,7 @@ claim, conflict, handoff and receipt story.
 > five-minute read on what it is, what you build on it, how it differs from the
 > tools next to it, and why coordination becomes the bottleneck once you run more
 > than one agent.
-
+>
 > **Project lineage:** SYNAPSE CHANNEL dates back to **September 2025**.
 
 The bus requires Python 3.11 or newer and is transport-light (`websockets`),
@@ -2274,7 +2274,6 @@ If you use SYNAPSE CHANNEL in your work, please cite it. Metadata is in
   year     = {2026}
 }
 ```
-
 
 ### Explicit advisory agent ranking
 

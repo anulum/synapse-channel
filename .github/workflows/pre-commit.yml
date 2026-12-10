@@ -36,6 +36,27 @@ jobs:
           -r .github/requirements/requirements-pkcs11-bootstrap.txt
       - run: python -m pip install --require-hashes -r .github/requirements/requirements-dev.txt
       - run: python -m pip install -e . --no-deps
+      - name: Install the hash-locked configuration linters
+        run: python -m pip install --require-hashes -r .github/requirements/requirements-config-lint.txt
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26.14.0"
+      - name: Install Markdownlint from its lock
+        run: npm ci --prefix .github/markdownlint --ignore-scripts
+      - name: Install Taplo 0.10.0
+        shell: bash
+        env:
+          TAPLO_SHA256: 8fe196b894ccf9072f98d4e1013a180306e17d244830b03986ee5e8eabeb6156
+        run: |
+          url="https://github.com/tamasfe/taplo/releases/download/0.10.0/taplo-linux-x86_64.gz"
+          archive="$RUNNER_TEMP/taplo.gz"
+          curl --fail --location --proto '=https' --proto-redir '=https' \
+            --tlsv1.2 --retry 3 --connect-timeout 15 --max-time 120 --output "$archive" "$url"
+          printf '%s  %s\n' "$TAPLO_SHA256" "$archive" | sha256sum --check --strict
+          gzip -dc "$archive" > "$RUNNER_TEMP/taplo"
+          chmod 0755 "$RUNNER_TEMP/taplo"
+          "$RUNNER_TEMP/taplo" --version
+          printf '%s\n' "$RUNNER_TEMP" >> "$GITHUB_PATH"
       - run: python -m pre_commit run --all-files --show-diff-on-failure
       # The pre-commit gitleaks hook scans staged changes, which an
       # --all-files CI run leaves empty; this sweep covers the whole

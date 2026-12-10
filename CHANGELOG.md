@@ -24,6 +24,7 @@ execution evidence when carrying a release claim forward.
   The documentation demo recorder reports frame extraction failures.
 - Check container build recipes with Hadolint in CI and local preflight.
   The Hub image declares its existing unprivileged UID numerically.
+- Check YAML, Markdown and TOML with the same hooks locally and in CI.
 - Bound each tmux control request made by `synapse label` to ten seconds, so
   a silent server cannot block the command indefinitely.
 - Keep `synapse doctor --json --notify-cmd` output parseable by sending
@@ -2174,7 +2175,6 @@ states every executing client's duty to recompose the intent before an attempt.
   stays live until its release, as before. The advisory observed-claim view drops a lapsed
   claim the same way.
 
-
 ## [0.99.65] - 2026-11-25
 
 Core 0.99.65 closes authorisation and storage defects found in review, and adds read-only
@@ -3124,6 +3124,7 @@ task's project only at creation, and keeps a verification's 32-hex attempt id.
 - A verification record keeps a 32-hex `attempt_id` with its other digest-shaped
   evidence. A 32-hex value under any other key is still dropped, as is every
   value that is not 40 or 64 lower-case hex.
+
 ## [0.99.58] - 2026-11-19
 
 Core 0.99.58 adds a hard-linked generation chain for conditional deployments and
@@ -6294,7 +6295,6 @@ start to finish and makes the cockpit the dashboard's front door.
   reply arrives, instead of silently returning `0`. The diagnostic explains
   that a write may already have committed; no automatic retry is performed.
 
-
 - `synapse lock` now returns `1` for refused cleanup or `3` for uncertain cleanup
   after a successful child. Nonzero child exits remain unchanged. Diagnostics
   retain the child status and exact read-only recovery command without exposing
@@ -8305,13 +8305,13 @@ start to finish and makes the cockpit the dashboard's front door.
 
 ### Fixed
 
- - Keep `synapse who` usable when its requested subject is pinned to a retired
+- Keep `synapse who` usable when its requested subject is pinned to a retired
    machine key: the read-only query retries under a bounded identity derived
    from the current Ed25519 public key without removing or replacing the stale
    pin. A permanent `synapse arm` now returns a distinct identity-recovery
    verdict, and generated/checked-in systemd arm units use `Restart=on-failure`
    so a fail-closed `4013` stop cannot become a restart storm.
- - Preserve every advisory wait edge when one agent waits on tasks held by
+- Preserve every advisory wait edge when one agent waits on tasks held by
    several peers, so adding a later safe wait cannot erase an earlier edge and
    let a real multi-hop deadlock evade cycle detection.
 - Block publication unless the exact built wheel is installed in a clean
@@ -8888,7 +8888,6 @@ start to finish and makes the cockpit the dashboard's front door.
   alternate-tool limits. `adapters install grok` writes the separate
   kebab-case `~/.grok/skills/synapse/SKILL.md` contract required by the
   installed CLI, without changing Kimi's distinct skill schema.
-
 
 - The generic tmux waker's default pane detection now recognises every
   first-class provider binary out of the box: `grok` and `gemini` join
@@ -9666,12 +9665,14 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.98.24] - 2026-07-09
 
 ### Release integrity
+
 - The 0.98.23 notes described the Cloud HSM / KMS KEK backend, threshold
   escrow, hardware attestation gate, `synapse sqlcipher rekey`/`migrate`, and
   the Studio operator-actions panel, but the 0.98.23 tag predates those
   commits — they ship in this release.
 
 ### Added
+
 - Pinned-TLS multi-hub pull: `synapse multihub follow --pin sha256:<hex>` and
   `core.multihub_transport.pinned_connector` accept a self-signed or private-CA
   `wss://` peer by live certificate pin, mirroring the `federation fetch --pin`
@@ -9686,6 +9687,7 @@ start to finish and makes the cockpit the dashboard's front door.
   `wss://` peer by certificate pin; a pin naming an unfetched hub is refused.
 
 ### Changed
+
 - CI installs `sqlcipher3-binary` in the test matrix so the SQLCipher at-rest
   suite runs instead of skipping.
 - Dashboard HTML rendering extracted from the server module into
@@ -9693,6 +9695,7 @@ start to finish and makes the cockpit the dashboard's front door.
   hand-off); `dashboard.py` keeps the snapshot model, HTTP handler, and server.
 
 ### Fixed
+
 - Remaining ad-hoc numeric coercions on untrusted fields moved to
   `safe_int`/`safe_float` with each site's fallback semantics preserved: A2A
   task-timeout sweep and store retention stamps (a hostile `updatedAt` mapping,
@@ -9705,6 +9708,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.98.23] - 2026-07-09
 
 ### Added
+
 - Cloud HSM / cloud KMS KEK backend for at-rest wrapped keys
   (`synapse encrypt-key generate-wrapped-cloud-hsm`): `local-aes-kw` master-key
   file for offline use and `aws-kms` via optional `boto3`
@@ -9726,13 +9730,15 @@ start to finish and makes the cockpit the dashboard's front door.
   the operator-actions and sessions feed URLs when `--feeds-db` is set.
 
 ### Documentation
+
 - README documents SQLCipher as a first-class at-rest feature: install extra,
   hub `--db-key-file`, migrate/rekey, analysis/doctor readers, complementary
   whole-file AES-GCM envelopes, and honest limits (replaces “planned” wording).
   Scrypt cost flags (`--scrypt-n`/`--scrypt-r`/`--scrypt-p`) called out for
   passphrase key generation.
 
-### Added
+### Additional features
+
 - SQLCipher `--db-key-file` on `reliability` and `workflow contention`
   (core `run_reliability_report` / `run_yield_advice` already accepted
   `key_file`; CLIs now pass it through).
@@ -9754,6 +9760,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.98.22] - 2026-07-09
 
 ### Changed
+
 - Multi-seat golden path default closeout is evidence-gated release:
   `synapse verify-release` → receipt → `synapse release --receipt` (quickstart
   step 6 + recipes section). Bare release remains for emergency drops only.
@@ -9763,6 +9770,7 @@ start to finish and makes the cockpit the dashboard's front door.
   gains a multi-seat golden path ending in Studio.
 
 ### Added
+
 - SQLCipher `--db-key-file` on analysis CLIs: `event-query`,
   `postmortem`, `merkle root`/`prove` (core run_* accept `key_file`).
 - `synapse a2a-interop-trace`: independent stdlib HTTP client against a live
@@ -9832,6 +9840,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.98.21] - 2026-07-09
 
 ### Fixed
+
 - The quickstart `SynapseAgent` code sample now waits for `checkpoint_saved`
   and `release_granted` hub replies before shutting down, and its E2E test polls
   the durable timeline for claim/checkpoint/release evidence to avoid CI timing
@@ -9840,6 +9849,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.98.20] - 2026-07-09
 
 ### Added
+
 - `synapse doctor` now accepts `--federation-path PEER=MODE` for proxy-path
   diagnostics. Direct mTLS/WSS, TLS passthrough, and tailnet paths are reported
   as valid federation shapes, while TLS-terminating reverse proxies are flagged
@@ -9848,6 +9858,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.98.19] - 2026-07-09
 
 ### Added
+
 - `synapse federation list` now shows each imported peering's bundle expiry
   distance and credential rotation state (`steady`, `overlap`, or
   `incomplete`). The dashboard federation feed exposes the same lifecycle fields
@@ -9857,6 +9868,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.98.18] - 2026-07-09
 
 ### Added
+
 - Multi-hub peer pulls now measure local-minus-peer clock skew from the peer
   `welcome` timestamp and carry it through `network_fetcher`,
   `MultiHubFollower`, observed-peer snapshots, `who`, and `status` JSON/human
@@ -9867,6 +9879,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.98.17] - 2026-07-09
 
 ### Changed
+
 - The A2A bridge now carries `a2aTaskId` and `a2aContextId` in structured
   SYNAPSE chat metadata instead of appending inline `[A2A-TASK:...]` markers to
   message text. Inbound marker-looking text is treated as reply content, while
@@ -9882,6 +9895,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.98.16] - 2026-07-09
 
 ### Added
+
 - `synapse who`, `synapse status`, `synapse state`, and `synapse dashboard` now accept
   repeatable `--observed-peer HUB=URI` flags. Each peer is fetched through the existing
   multi-hub event-log pull, folded into an advisory `observed@HUB` view, and rendered as
@@ -9891,6 +9905,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.98.15] - 2026-07-09
 
 ### Fixed
+
 - Numeric input coercion now uses the shared `safe_int`/`safe_float` helpers across hub config,
   channel history limits, mailbox cursors, claim TTLs, resource/capability bounds, semantic and
   memory query limits, dead-letter snapshots, and dashboard write-rate windows. Non-finite,
@@ -9920,6 +9935,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.98.14] - 2026-07-09
 
 ### Fixed
+
 - `agent-tmux` now strips the provider-only `SYN_TMUX_PROVIDER` marker from its
   one-shot `synapse wait` subprocess. Without this, the wait child took the
   shell-hook provider-yield path, exited successfully without a real message,
@@ -9928,6 +9944,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.98.13] - 2026-07-08
 
 ### Fixed
+
 - Provider tmux sessions now pass `SYN_PROJECT`, `SYN_IDENTITY`,
   `SYN_TMUX_PROVIDER`, and `SYNAPSE_AUTO_CONNECT` through tmux `new-session -e`
   flags before the pane shell starts. This prevents Fish startup hooks from
@@ -9937,6 +9954,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.98.12] - 2026-07-08
 
 ### Fixed
+
 - `synapse doctor` now suggests exact-identity waiter arming for missing `-rx`
   waiters, so terminal/provider identities no longer see a broad-project
   `--for <project>` hint after the wake-loop hotfix.
@@ -9951,6 +9969,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.98.11] - 2026-07-08
 
 ### Fixed
+
 - Shell-hook and `syn arm` generated receivers now wait on the exact terminal identity rather than
   the broad project lane, preventing `user/*` traffic from waking every terminal-side passive
   receiver.
@@ -9961,6 +9980,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.98.10] - 2026-07-08
 
 ### Added
+
 - Receiver wake capability is now explicit in roster and receipt surfaces: direct agents, passive
   socket waiters, and pane-bridge waiters are distinguished so operators can tell "socket
   delivered" apart from an agent pane that can actually be woken.
@@ -9969,6 +9989,7 @@ start to finish and makes the cockpit the dashboard's front door.
   owns the long-lived `-rx` listener for the identity.
 
 ### Fixed
+
 - Directed delivery receipts now count a live `identity-rx` waiter as delivery to the logical
   `identity`, closing the gap where a message reached the sidecar but was still reported as
   undelivered to the sender.
@@ -9981,6 +10002,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.98.9] - 2026-07-08
 
 ### Added
+
 - Opt-in stale-recipient warning (`synapse hub --warn-stale-recipients`): a directed message to a
   recipient that is present but not proven wake-capable — no live `-rx` waiter sidecar and no
   genuine reaction within `--recipient-liveness-window` seconds (default 90) — draws a private
@@ -10000,11 +10022,13 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.98.8] - 2026-07-07
 
 ### Added
+
 - The capped board snapshot now carries the applied bound as `task_cap`, alongside the existing
   `total_tasks` and `truncated`, so a dashboard or cockpit can render a "kept / cap" gauge
   instead of only knowing the page was trimmed. Absent when the board is served without a cap.
 
 ### Changed
+
 - `syn-wait` now enables `--mailbox` by default, so every waiter launched through the alias
   recovers the directed messages that arrived while it was disconnected (a reconnect or re-arm
   gap) instead of leaving them unread until an unrelated wake. Pass `--no-mailbox` to opt a
@@ -10014,6 +10038,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.98.7] - 2026-07-07
 
 ### Fixed
+
 - `syn-wait` now waits for a single directed message and then exits, so a harness that
   re-invokes an agent when its background task ends is actually woken. The alias previously
   mapped to `synapse arm` with no wake limit, which re-arms internally and never exits: the
@@ -10024,6 +10049,7 @@ start to finish and makes the cockpit the dashboard's front door.
   only a real wake ends the wait. `syn arm` is unaffected and stays persistently armed.
 
 ### Added
+
 - Directed-message backlog replay on reconnect: a client that declares `mailbox: true` and a
   `since_seq` cursor on its registration heartbeat is delivered the directed messages it missed
   while offline, replayed from the durable journal as ordinary chat frames marked `replayed` —
@@ -10072,6 +10098,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.98.6] - 2026-07-07
 
 ### Added
+
 - Role-based addressing: an identity can answer to one or more `<project>/<role>` roles in
   addition to its instance name, so a directed message to a role (for example
   `SYNAPSE-CHANNEL/coordinator`) reaches whichever instance currently holds it. A waiter,
@@ -10097,6 +10124,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.98.5] - 2026-07-07
 
 ### Fixed
+
 - The participant turn-result parser and the relay-log reader are now hardened against non-finite and
   double-overflowing numbers. `turn_result_from_payload` reads a participant's `cost_usd`, token counts,
   and rate-limit signal off an untrusted bus payload with a bare `json.loads` (which accepts the
@@ -10191,6 +10219,7 @@ start to finish and makes the cockpit the dashboard's front door.
   a completed-but-invalid request. Found by live fault-injection testing of the hub.
 
 ### Added
+
 - An **API and wire stability** policy (`docs/api-stability.md`): what counts as a stable surface, the
   test that guards each one against accidental change (the public `__all__`, the complete wire
   `MessageType` vocabulary, the federation primitives out-of-tree consumers import, and the tiered CLI),
@@ -10216,6 +10245,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.98.4] - 2026-07-06
 
 ### Added
+
 - Dead-letter escalation can now forward across hubs, end to end. When a blackholed directed
   target's namespace is owned by a peer hub — resolved through the same namespace-ownership and
   relay routes the operator relay uses — an escalation forwards a pointer to that owning hub (the
@@ -10256,6 +10286,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.98.3] - 2026-07-06
 
 ### Added
+
 - The armed auto-action policy is now durable, so the terminal and a live orchestration loop share
   one source of truth. `synapse auto-action arm compact,log` and `disarm log` add or remove
   actions in a JSON policy file in the coordination home (`$SYN_HOME` or `~/synapse`, overridable
@@ -10266,6 +10297,7 @@ start to finish and makes the cockpit the dashboard's front door.
   an armed action fires only when its signal is raised at runtime and a handler was supplied.
 
 ### Security
+
 - The cross-hub operator relay can now require two-person approval: a hub started with
   `require_two_person_relay` records an authorised relay pending instead of applying it, and
   carries it out only when a second, different operator relays the same action, namespace, and
@@ -10322,6 +10354,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.98.2] - 2026-07-05
 
 ### Added
+
 - Cross-hub operator relay — `synapse federation relay release` relays a governed
   operator action to a peer hub over the existing federation transport, the first
   being a force-release of a stuck lease the peer holds. The peer authorises the
@@ -10409,6 +10442,7 @@ start to finish and makes the cockpit the dashboard's front door.
   library API) is now exposed on the CLI. New `generate_key_file_from_passphrase`.
 
 ### Security
+
 - `AtRestCipher` now enforces the AES-GCM per-key safety bound for random 96-bit
   nonces. It counts the messages it seals (exposed as `encrypted_count`), logs a
   one-time rekey warning once it passes fifteen-sixteenths of the `GCM_MESSAGE_LIMIT`
@@ -10421,6 +10455,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.98.1] - 2026-07-05
 
 ### Fixed
+
 - The CLI-launched hub now reports a real `config_epoch`. `synapse hub`
   constructs `SynapseHub(...)` directly rather than through `from_config`, so the
   configuration-posture fingerprint added in 0.98.0 stayed empty on the actual
@@ -10436,6 +10471,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.98.0] - 2026-07-05
 
 ### Added
+
 - Hub pinning indicator — the hub now reports a `config_epoch` alongside its
   `version`, a short deterministic fingerprint of its configuration posture (the
   scalar limits and the armed/disarmed state of each optional subsystem: auth,
@@ -10497,6 +10533,7 @@ start to finish and makes the cockpit the dashboard's front door.
   hard-requires an optional library.
 
 ### Changed
+
 - Removed the hub's `register` / `unregister` / `_authenticate_or_close` methods —
   thin wrappers over the `HubConnection` collaborator that no live path or test
   reached once the socket lifecycle moved behind the `handler` entry point. The
@@ -10572,6 +10609,7 @@ start to finish and makes the cockpit the dashboard's front door.
   client-certificate verification and cryptographic per-agent identity.
 
 ### Fixed
+
 - A dashboard store feed (`/state-at.json`, `/merkle-proof.json`, `/events.json`,
   `/causality.json`) crashed with an unhandled `OverflowError` when a `?seq=` or
   `?limit=` query carried an integer beyond SQLite's signed 64-bit range — an
@@ -10580,6 +10618,7 @@ start to finish and makes the cockpit the dashboard's front door.
   instead of a `500`. Found by the new query-feed fuzz test.
 
 ### Tests
+
 - Fuzz coverage for the dashboard store-feed query parsers: hostile `?seq=`,
   `?task=`, `?direction=`, and `?limit=` values (non-numeric, negative, huge,
   duplicated, percent-encoded, multi-kilobyte) are thrown at every feed and the
@@ -10593,6 +10632,7 @@ start to finish and makes the cockpit the dashboard's front door.
   takes a forbidden lifecycle transition — least of all out of a terminal state.
 
 ### Documentation
+
 - `SECURITY.md` gains a deployment-profile matrix (local-dev, single-user
   workstation, team LAN, internet-exposed) mapping each profile to its required
   controls, plus a capability→extra map, and its paranoid-mode summary is updated
@@ -10601,6 +10641,7 @@ start to finish and makes the cockpit the dashboard's front door.
   `core/*` hot-path ownership note.
 
 ### Security
+
 - Every dashboard and cockpit HTTP response now carries browser-hardening headers:
   `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`,
   `X-Frame-Options: DENY`, and a same-origin `Content-Security-Policy`
@@ -10617,6 +10658,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.97.0] - 2026-07-04
 
 ### Added
+
 - `SynapsePersistentDeadLetters` Prometheus alert — fires when
   `synapse_dead_letter_targets` stays above zero for an hour, catching a name
   left blackholed and undrained where `SynapseDeadLettersGrowing` catches only
@@ -10675,15 +10717,16 @@ start to finish and makes the cockpit the dashboard's front door.
   enabler for an installable, mobile-responsive cockpit PWA.
 
 ### Changed
+
 - Commercial pricing documentation reconciled to a single value-ladder
   (Community, Commercial Licence, Pro, Team, Business / Enterprise) priced in
   USD; the retired pay-what-you-want tier is dropped from `docs/commercial.md`,
   `COMMERCIAL-LICENSE.md`, and the README.
 
-
 ## [0.96.0] - 2026-07-04
 
 ### Fixed
+
 - The CLI no longer aborts with `UnicodeEncodeError` on a non-UTF-8
   console (Windows `cp1250` and friends): the entry point reconfigures
   stdout/stderr to UTF-8, so the arrows, bullets, and sparkline glyphs
@@ -10691,8 +10734,8 @@ start to finish and makes the cockpit the dashboard's front door.
   whole command. Found on the first Windows run of `synapse doctor`;
   harmless where the streams are already UTF-8.
 
-
 ### Added
+
 - `synapse causality health --since TS` — bound the scan to recent
   events on a large log, mirroring the trust graph's `--since`; a task
   whose entire recorded lifecycle predates the window is not assessed,
@@ -10764,6 +10807,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.95.0] - 2026-07-03
 
 ### Added
+
 - The cockpit reads the raw event tail in two requests on any log size
   and states why a causality trace is empty, riding the `since=latest`
   shortcut and the absence notes below.
@@ -10795,6 +10839,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.94.0] - 2026-07-03
 
 ### Added
+
 - The cockpit grew from a read-only viewer into a query surface: the
   activity spine is brushable from mouse and keyboard (arrows seed and
   move the window, brackets resize), a brushed window correlates the
@@ -10828,6 +10873,7 @@ start to finish and makes the cockpit the dashboard's front door.
   trimmed — the cap bounds one reply, not the plan.
 
 ### Fixed
+
 - The docs workflow retries its GitHub Pages deployment once after a
   five-minute wait: the Pages backend intermittently refuses a first
   attempt with "Deployment failed, try again later" and accepts a
@@ -10842,6 +10888,7 @@ start to finish and makes the cockpit the dashboard's front door.
   wait, with the lease TTL remaining the backstop.
 
 ### Security
+
 - The chat backend client refuses a `base_url` whose scheme is not
   `http`/`https` at construction — a `file://` or custom scheme smuggled
   in through configuration is a `ValueError`, not a silently opened
@@ -10857,6 +10904,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.93.0] - 2026-07-03
 
 ### Added
+
 - `synapse fleet-init` — empty machine to working fleet in one command,
   bundling the existing first-run pieces in their right order: the real
   `doctor` (optionally `--fix`; a failing report is a printed remedy,
@@ -10967,6 +11015,7 @@ start to finish and makes the cockpit the dashboard's front door.
   signals — never a score.
 
 ### Security
+
 - The last four unpinned tool installs in CI are now hash-locked: the
   pre-commit, release, publish, and reuse workflow jobs install
   `pre-commit`, `build`, `twine`, and `reuse` from a new
@@ -10978,6 +11027,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.92.0] - 2026-07-03
 
 ### Added
+
 - Federation-bundle exchange over the network, replacing the out-of-band
   file copy while keeping the trust decision with the operator: a hub
   started with `--federation-offer FILE` serves its own operator-authored
@@ -11074,6 +11124,7 @@ start to finish and makes the cockpit the dashboard's front door.
   collector side; a failing tick stops the watch with its exit code.
 
 ### Fixed
+
 - `A2ATaskEvents.has_subscribers` reports whether a live local
   subscription is registered for a task, so a publisher can sequence an
   update after a subscriber is known to be listening instead of racing
@@ -11081,6 +11132,7 @@ start to finish and makes the cockpit the dashboard's front door.
   subscription lifecycle test, which now synchronises on it.
 
 ### Security
+
 - The hub federation gate now denies a frame signed with a peered key whose
   live certificate pin fails to resolve to a single peered domain (reason
   `peer_domain_unresolved`), matching the existing refusal of a peered key
@@ -11092,6 +11144,7 @@ start to finish and makes the cockpit the dashboard's front door.
   still logged for the operator.
 
 ### Documentation
+
 - New README "Security posture" section: the loopback-first default and
   the opt-in, deny-by-default runtime controls (connect and per-message
   authentication, Ed25519 signature trust, mTLS pins, ACL policy,
@@ -11106,6 +11159,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.91.0] - 2026-07-02
 
 ### Added
+
 - `synapse causality otel` projects the coordination-causality graph onto
   OpenTelemetry spans: one trace per task (a root span covering the task's
   recorded lifetime, one child span per coordination event) with cross-task
@@ -11131,6 +11185,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.90.0] - 2026-07-02
 
 ### Added
+
 - CI installs its dev, benchmark, and docs toolchain from a hash-locked
   requirements file (`--require-hashes`), making every workflow's
   dependency set byte-reproducible; the universal resolution carries
@@ -11170,6 +11225,7 @@ start to finish and makes the cockpit the dashboard's front door.
   constraint text.
 
 ### Fixed
+
 - `--token-file` naming a missing or unreadable file now fails with a clean
   `cannot read token file` message and exit code `2` instead of an unhandled
   traceback.
@@ -11177,6 +11233,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.89.0] - 2026-07-02
 
 ### Added
+
 - `synapse benchmark` measures the installed package on the operator's
   machine: probes for durable event-store appends, journal replay, lite
   relay encoding, and `who` plus claim-to-grant round-trips over a real
@@ -11218,6 +11275,7 @@ start to finish and makes the cockpit the dashboard's front door.
   keyword surface and every CLI flag remain unchanged.
 
 ### Changed
+
 - `import synapse_channel` now resolves its public names lazily (PEP 562):
   the submodule behind a name is imported on first attribute access, cutting
   the bare package import from roughly one second to under ten milliseconds
@@ -11232,7 +11290,8 @@ start to finish and makes the cockpit the dashboard's front door.
   unit to the exact commands it provides and to help output identical to the
   full build.
 
-### Added
+### Additional operator tools
+
 - `synapse status --watch` refreshes the one-line hub summary every
   `--interval` seconds (default 2) as an operator dashboard. Each refresh
   opens its own probe connection, so a hub restart shows as an honest offline
@@ -11276,6 +11335,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.88.0] - 2026-07-02
 
 ### Added
+
 - The Participant Fabric gained its operator surface: `synapse participant list`
   reports each registered provider driver's readiness (claude, codex, kimi, ollama,
   ollama-api, grok) without taking a turn, and `synapse participant ask` runs exactly
@@ -11316,6 +11376,7 @@ start to finish and makes the cockpit the dashboard's front door.
   `synapse completions` and `synapse install-shell-hook`.
 
 ### Fixed
+
 - Both multi-hub transports now decode peer-hub replies with the same
   depth-bounded JSON loader the hub applies to its own inbound frames, so a
   deeply nested reply from a malicious or compromised peer fails the poll (or
@@ -11329,6 +11390,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.87.0] - 2026-07-02
 
 ### Added
+
 - `syn reap --stale` sweeps every shell-hook pidfile and reaps the verified waiters
   whose owner shell or terminal process is dead (recorded `--owner-pid`, or the
   terminal PID embedded in the identity), keeping live and unjudgeable ones and never
@@ -11336,6 +11398,7 @@ start to finish and makes the cockpit the dashboard's front door.
   reports the verdicts without acting.
 
 ### Fixed
+
 - `synapse who` and `synapse status` no longer count `-rx` wake-listener sidecars as
   agents: the roster reads `N agents · M waiters` with the waiters listed apart, so a
   workstation's agent count matches the terminals actually running instead of every
@@ -11351,6 +11414,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.86.0] - 2026-07-02
 
 ### Fixed
+
 - The on-channel model worker now awaits the survivor task it cancels on shutdown, so
   stopping the worker no longer leaks a pending task into event-loop teardown.
 - A lock release that fails during waiter teardown is now logged at debug level instead
@@ -11359,6 +11423,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.85.0] - 2026-07-01
 
 ### Added
+
 - Release receipts can commit the coordination log: `synapse verify-release --merkle-db`
   embeds the log's RFC 6962 Merkle root (root, tree size, sequence range) into the receipt
   as both machine detail and an evidence line, binding the release to the exact
@@ -11369,6 +11434,7 @@ start to finish and makes the cockpit the dashboard's front door.
   renumbered since the receipt.
 
 ### Changed
+
 - Building the causality graph is now bounded-memory: `synapse causality` streams only the
   coordination event kinds off the store cursor — the kind filter runs inside SQLite, so
   bulk chat on a long-lived hub never reaches Python — and folds them under a fail-closed
@@ -11383,6 +11449,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.84.0] - 2026-07-01
 
 ### Added
+
 - `synapse completions <shell>` prints a static tab-completion script for bash, zsh, or
   fish. The script is generated from the installed CLI's live argument parser — top-level
   subcommands, nested subcommands, and long options — so it cannot drift from the surface
@@ -11391,6 +11458,7 @@ start to finish and makes the cockpit the dashboard's front door.
   after an upgrade to refresh it.
 
 ### Changed
+
 - `synapse doctor --fix` now auto-repairs the safely repairable findings instead of only
   printing setup commands: when the default local hub does not answer or the identity's
   waiter is missing, it installs and starts the local hub, presence, and wake-arming user
@@ -11410,6 +11478,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.83.0] - 2026-07-01
 
 ### Added
+
 - `synapse status` prints a one-line hub summary — online agents and active claims (and live resource
   offers when any exist) — sized for a shell prompt or a tmux status bar. It draws the roster from the
   live connection set rather than the cumulative last-seen ledger, and its exit code doubles as a prompt
@@ -11424,6 +11493,7 @@ start to finish and makes the cockpit the dashboard's front door.
   authentication guide.
 
 ### Fixed
+
 - `docker compose up` now starts a working hub. A container must bind `0.0.0.0` for its published port to
   reach it, which the hub refuses without a token, so the shipped compose command crash-looped on
   "Refusing to bind". The command now passes `--insecure-off-loopback` — safe because the port is
@@ -11433,11 +11503,13 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.82.0] - 2026-07-01
 
 ### Added
+
 - `synapse commands` prints every subcommand grouped by its stability tier (stable core, adapters,
   read-only analysis, advisory governance, experimental) with a one-line summary of each tier, so the
   surface can be scanned by responsibility instead of read as one flat `synapse --help` list.
 
 ### Fixed
+
 - The federation gate now degrades to the local frame path when reading the peer's live certificate
   raises, instead of letting the exception crash the connection's frame handler. A certificate read can
   fail on a socket that has closed or never completed its TLS handshake; such a frame is now handled
@@ -11446,6 +11518,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.81.0] - 2026-07-01
 
 ### Changed
+
 - The CLI reference now lists every subcommand in its command table and adds worked examples for the
   setup and integration commands (`init`, `install-shell-hook`, `shell-hook`, `arm`, `adapters`,
   `worker-session`), the advisory governance commands (`identity audit`, `acl shadow`, `policy-check`,
@@ -11455,6 +11528,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.80.0] - 2026-07-01
 
 ### Added
+
 - `synapse merkle verify --json` writes a `{"valid", "seq", "root"}` verdict to stdout (with a
   `reason` when the proof is rejected), giving offline proof verification the same machine-readable
   stdout payload that `merkle root` and `merkle prove` already carry. Without the flag, verification
@@ -11463,12 +11537,14 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.79.0] - 2026-07-01
 
 ### Added
+
 - `SYNAPSE_URI` selects the hub for every CLI command. An operator working against a non-default
   hub — a remote coordinator, or a second local hub on another port — now sets it once instead of
   repeating `--uri` on each command. An explicit `--uri` still overrides it for a single call, and
   a blank or unset variable falls back to the loopback default `ws://localhost:8876`.
 
 ### Fixed
+
 - The "Coordinate from code" quickstart example started a hub in the same process and connected an
   agent to it without waiting for the server to bind, so the agent could abandon a refused
   connection and every following verb would act on a closed one. The example now connects to a
@@ -11477,6 +11553,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.78.0] - 2026-07-01
 
 ### Added
+
 - `synapse merkle root|prove|verify ./hub.db` commits the durable event log to a Merkle root: a
   single SHA-256 fingerprint of every event, so two operators — or two federated hubs — holding
   the same log derive the same root and a mismatch proves the logs differ. `merkle prove SEQ`
@@ -11491,6 +11568,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.77.0] - 2026-07-01
 
 ### Added
+
 - `synapse debug ./hub.db --fork-at SEQ` forks a task's reconstructed state at a sequence
   point: it folds the durable log back into the exact claim state the task held there — owner,
   status, declared paths, and the saved resume checkpoint — and prints the resume manifest an
@@ -11514,6 +11592,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.76.0] - 2026-06-30
 
 ### Added
+
 - A hub can now load its federation policy from an imported store at startup with
   `synapse hub --federation-store FILE`, so a peering imported with `synapse federation
   import` takes effect on the next start. The store's peerings — including revoked or expired
@@ -11549,6 +11628,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.75.0] - 2026-06-30
 
 ### Added
+
 - Added runtime partition detection to claim routing. The ownership gate now consults an optional
   feed of the hubs observed asserting authority over a namespace, so a partition — a peer seen
   holding a claim in a namespace this hub also believes it owns — refuses every grant until
@@ -11617,6 +11697,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.74.0] - 2026-06-30
 
 ### Added
+
 - Added `synapse multihub follow`, the network counterpart of `synapse multihub observe`. Where
   `observe` reads a peer hub's event-store file, `follow` pulls the peer's log over a real
   connection (`--peer-uri ws://… | wss://…`), folds it through the same read-only follower, and
@@ -11667,6 +11748,7 @@ start to finish and makes the cockpit the dashboard's front door.
   bus binding both accept this dispatch and record the actions taken per round.
 
 ### Changed
+
 - Clarified the Grok participant's support status: the driver is built and unit-tested, so the
   integration is ready to enable, but it is not recommended until xAI ships a stable Grok CLI.
   The CLI is not yet stable, so its streaming-json output schema could not be captured at source
@@ -11678,6 +11760,7 @@ start to finish and makes the cockpit the dashboard's front door.
   The schema-verification gate remains.)
 
 ### Fixed
+
 - Fixed the multi-hub network fetcher not catching a fetch timeout on Python 3.10, where the
   timeout error is a distinct type from the built-in. A timed-out fetch now fails closed
   uniformly across supported Python versions.
@@ -11685,6 +11768,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.73.0] - 2026-06-30
 
 ### Added
+
 - Made the Participant Fabric's session telemetry durable. A session's running operational
   metrics (turns, errors, abstentions, cumulative tokens, spend, latency, and the highest
   rate-limit utilisation) can now be recorded to the progress ledger as an opt-in
@@ -11714,6 +11798,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.72.0] - 2026-06-30
 
 ### Added
+
 - Added the Participant Fabric (`synapse_channel.participants`) — an optional layer, on top
   of the bus and never in core, that drives a provider CLI session as a uniform bus
   participant. A `Participant` answers a typed `TurnRequest` with a typed `TurnResult`
@@ -11913,6 +11998,7 @@ start to finish and makes the cockpit the dashboard's front door.
   renderable snapshot. 100% line+branch.
 
 ### Changed
+
 - Extracted the hub's idempotency cache, durable-finding quota, and message-id counter
   into `core/hub_ledger_guard.py` (`HubLedgerGuard`): the at-most-once replay guard, the
   per-agent finding quota, and the strictly increasing message id now live in one class
@@ -11949,6 +12035,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.71.0] - 2026-06-29
 
 ### Added
+
 - Added the `synapse sandbox` CLI (experimental) — the operator face of the WebAssembly
   sandbox. `sandbox validate <manifest>` checks a capability manifest and prints its
   normalised, deny-by-default grants; `sandbox run <tool.wasm> --manifest <m> [--input
@@ -12024,6 +12111,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.70.0] - 2026-06-29
 
 ### Added
+
 - Added the A2A bridge [validation receipts](docs/a2a-validation-receipts.md) template:
   the community A2A validation track is now a set of reproducible receipts that survive
   the bridge boundary — discovery, task lifecycle, webhook, proxy/TLS, replay, and
@@ -12079,6 +12167,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.69.0] - 2026-06-29
 
 ### Fixed
+
 - The hub now damps a **takeover oscillation**: two waiters launched for the same
   identity each take the name back from the other about once per cooldown, an
   eviction war the short cooldown only rate-limited rather than ended. When one name
@@ -12093,6 +12182,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.68.0] - 2026-06-29
 
 ### Added
+
 - Added workflow fan-out / map-join ([docs](docs/workflows.md)): a step with a
   `for_each` list compiles to one parallel task per item (`<workflow>/<step>#<item>`),
   and any dependency on that step expands to a join over every expanded task — a map
@@ -12140,6 +12230,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.67.0] - 2026-06-29
 
 ### Added
+
 - Added the [managed GitHub App design](docs/managed-github-app.md) for hosted
   cross-PR file-scope conflict prediction. It pins the boundary: the prediction
   reuses the existing local-core conflict finder, while webhooks, GitHub auth, the
@@ -12174,6 +12265,7 @@ start to finish and makes the cockpit the dashboard's front door.
   [docs/streaming.md](docs/streaming.md).
 
 ### Fixed
+
 - `synapse send` (and `syn say`), `synapse accounting record`, and `synapse
   approval request`/`decide` no longer silently drop their message when the sender
   name conflicts with a live identity. The hub accepts the welcome handshake and
@@ -12186,7 +12278,8 @@ start to finish and makes the cockpit the dashboard's front door.
   arm as `<identity>-rx`, never the bare `<identity>`, or an agent's own sends
   conflict with its own presence.)
 
-### Added
+### Additional design and tooling
+
 - Added the [sandboxed tools and marketplace research](docs/sandboxed-tools-and-marketplace.md)
   design: a capability-limited WebAssembly sandbox (no ambient authority;
   deny-by-default filesystem, network, and resource grants as ACL scopes) as the
@@ -12220,6 +12313,7 @@ start to finish and makes the cockpit the dashboard's front door.
   scheduler: only claims gate a mutation, everything else is read-only or advisory.
 
 ### Changed
+
 - `synapse event-query` now reads selectively instead of loading the whole event
   store for every query: each query pushes its sequence/time window and required
   event kinds into SQLite (`EventStore.read_window`), so memory is bounded by the
@@ -12230,6 +12324,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.66.0] - 2026-06-29
 
 ### Added
+
 - Added signed-event trust bundles and mutual-TLS enforcement for multi-host hub
   deployments: operator trust bundles verify event signatures, certificate pins,
   project scope, replay windows, and signing-key ids, with explicit
@@ -12273,12 +12368,14 @@ start to finish and makes the cockpit the dashboard's front door.
   runtime dependencies, and keeps a server-rendered `<noscript>` fallback.
 
 ### Changed
+
 - Event-signing and mutual-TLS modules import `cryptography` lazily, so the base
   client, hub, and CLI install and import with only the `websockets` runtime
   dependency; signing, mTLS, at-rest, and payload encryption pull the optional
   `encryption` extra only when those features are used.
 
 ### Security
+
 - Updated the JS client dev toolchain (vitest 3.x, vite 7.x, esbuild 0.28.x) to
   clear five npm advisories in `clients/js`, including a critical vitest UI
   arbitrary-file read/execute and a high vite `server.fs.deny` bypass on Windows.
@@ -12286,6 +12383,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.65.0] - 2026-06-29
 
 ### Added
+
 - Added an outbound MCP client so a Synapse operator can call tools on an
   external MCP server, the independent counterpart to the inbound `synapse mcp`
   server. `synapse mcp-tools <server> --config <file>` lists and `synapse mcp-call
@@ -12298,6 +12396,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.64.0] - 2026-06-28
 
 ### Added
+
 - Added an official typed TypeScript/JavaScript WebSocket client in `clients/js`
   (npm `@anulum/synapse-channel`). Unlike the read-only Go client it speaks the
   mutation protocol — chat, claims, releases, board reads, presence, and receipts
@@ -12309,6 +12408,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.63.0] - 2026-06-28
 
 ### Added
+
 - Added opt-in identity/ACL runtime enforcement. `synapse hub --acl-policy
   <file> --require-acl` maps each mutating frame (chat, claim, release, task
   update, handoff, checkpoint, board, finding) to the structured ACL accesses it
@@ -12324,6 +12424,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.62.0] - 2026-06-28
 
 ### Added
+
 - Added an identity/ACL shadow-mode tranche (observe-only, non-blocking).
   `synapse identity audit --identities <file>` inventories declared agent
   identities and flags rollout blockers (duplicate audit subjects, missing
@@ -12338,6 +12439,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.61.0] - 2026-06-28
 
 ### Added
+
 - Added `synapse verify-release`, which runs declared verification commands,
   records observed stdout/stderr digests, artifact hashes, Git state, and writes
   receipt JSON for `synapse release --receipt`.
@@ -12353,6 +12455,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.60.0] - 2026-06-28
 
 ### Added
+
 - Added a first tranche of private channels: audience-scoped recipient sets that
   deliver a chat only to a channel's online members instead of broadcasting it.
   `synapse channel create/join/leave/list` manages membership and
@@ -12374,6 +12477,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.59.0] - 2026-06-28
 
 ### Added
+
 - Added opt-in HMAC-SHA256 per-message authentication for selected mutating hub
   frames after WebSocket connect authentication. `synapse hub --message-auth-key
   KEY_ID:SECRET:SENDER[,SENDER...] --require-message-auth` now enforces signed
@@ -12387,6 +12491,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.58.1] - 2026-06-28
 
 ### Fixed
+
 - The shell hook no longer collides with a worker-session tmux waker on the
   `<identity>-rx` name. The prompt auto-arm and the interactive provider's own
   tmux waker both tried to own that waiter; the passive one won the name while
@@ -12399,6 +12504,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.58.0] - 2026-06-28
 
 ### Added
+
 - Generalised the tmux wake transport to any terminal coding agent — Codex,
   Kimi K2, Claude Code — through `synapse agent-tmux {start,wake,status,wait}`
   with `--agent-command`. The pane-activity probe now derives the agent binary
@@ -12408,6 +12514,7 @@ start to finish and makes the cockpit the dashboard's front door.
   compatibility surface over the new `agent_tmux` module.
 
 ### Fixed
+
 - The connection-failure classifier now disambiguates the close codes the hub
   reuses. Code `4010` is emitted for both a takeover (`superseded`) and an
   authentication refusal (`auth denied`/`auth required`), and `4014` for both a
@@ -12420,6 +12527,7 @@ start to finish and makes the cockpit the dashboard's front door.
   one synchronised burst.
 
 ### Repository hygiene
+
 - The PyPI publish workflow now triggers on the release tag push instead of
   `release: published`. A GitHub Release created by `GITHUB_TOKEN` does not fire
   downstream workflows, so the publish never ran automatically and each release
@@ -12428,6 +12536,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.57.0] - 2026-06-28
 
 ### Fixed
+
 - The Codex tmux wake transport now types the wake prompt and presses Enter as
   two separate `tmux send-keys` calls with a configurable `--submit-delay`
   pause. A single combined call left the prompt unsent in the Codex input
@@ -12449,6 +12558,7 @@ start to finish and makes the cockpit the dashboard's front door.
   the full window.
 
 ### Changed
+
 - Raised the default hub connection ceiling (`--max-clients`) from 64 to 256 so
   a multi-project fleet, where each terminal holds a command socket and a
   persistent waiter, does not exhaust the table and reject new connections with
@@ -12457,6 +12567,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.56.0] - 2026-06-28
 
 ### Added
+
 - Added first-class semantic selector ergonomics to `synapse git-claim`:
   `--module`, `--symbol`, `--api`, `--source`, `--test`, `--generated`, and
   `--migration` resolve locally into ordinary claim paths, while
@@ -12497,6 +12608,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.55.0] - 2026-06-28
 
 ### Added
+
 - Added `synapse hub` blackboard retention controls:
   `--max-progress`, `--max-progress-per-author`, `--max-progress-per-task`, and
   `--max-findings-per-agent`. The hub applies the same bounds during live
@@ -12536,6 +12648,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.54.0] - 2026-06-28
 
 ### Added
+
 - Added `synapse dashboard` for a loopback-only read-only HTML/JSON view of the
   live roster, claims, board tasks, progress notes, and capability cards.
 - Added native hub `wss://` support with `--tls-certfile` and `--tls-keyfile`
@@ -12563,6 +12676,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.53.0] - 2026-06-27
 
 ### Changed
+
 - Added explicit scalability benchmark indexing-decision metadata and refreshed
   the committed scan evidence for when to keep or revisit the linear
   scope-conflict scan.
@@ -12589,6 +12703,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.52.0] - 2026-06-27
 
 ### Added
+
 - Added historical-cadence stall detection to the LLM-free supervisor, with
   operator controls for disabling or tuning the predictive supplement.
 - Added `synapse event-query` for read-only temporal event-log queries over the
@@ -12607,6 +12722,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.51.0] - 2026-06-27
 
 ### Added
+
 - `synapse compact` can write an owner-only static HTML archive report with
   event-kind counts, compaction removal counts, board tasks, release receipt
   notes, and a bounded coordination timeline from the pre-compaction event
@@ -12622,6 +12738,7 @@ start to finish and makes the cockpit the dashboard's front door.
   with JSON, source filtering, and explicit required-ownership checks.
 
 ### Changed
+
 - `synapse conflicts` now ignores branch-claim pairs with different merge bases,
   renders the real shared base in predicted-conflict output, and lets
   `--check-diff` refine directory-scoped and whole-worktree claims to the common
@@ -12630,6 +12747,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.50.0] - 2026-06-27
 
 ### Added
+
 - `tools/audit_mcp_surface.py` checks the registered MCP tools/resources against
   `docs/mcp.md` and pins the documented adapter, authentication, and
   optional-dependency boundaries in the local validation gate.
@@ -12642,6 +12760,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.49.0] - 2026-06-27
 
 ### Added
+
 - `synapse release` can attach evidence-backed release receipts with repeated
   evidence, artifact, changed-file, generated-artifact, approval, known-failure,
   confidence, and freshness fields. The hub echoes the receipt on
@@ -12649,6 +12768,7 @@ start to finish and makes the cockpit the dashboard's front door.
   prints the receipt for automation.
 
 ### Changed
+
 - Public interoperability docs now position the MCP and A2A adapters as edge
   interop surfaces for existing frameworks and coding agents, not replacements
   for LangGraph, CrewAI, AutoGen, Copilot, Claude Code, Codex, Cursor, Aider,
@@ -12657,6 +12777,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.48.0] - 2026-06-27
 
 ### Changed
+
 - `synapse --version` no longer performs the PyPI newer-release check by default.
   Set `SYNAPSE_UPDATE_CHECK=1` to opt in; `SYNAPSE_NO_UPDATE_CHECK=1` still
   suppresses the check.
@@ -12672,6 +12793,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.47.0] - 2026-06-27
 
 ### Added
+
 - `synapse doctor` now reports local filesystem pressure and exposes
   `--disk-path`, `--disk-warn-used-percent`, and `--disk-warn-free-mib` for
   workspace-specific checks.
@@ -12680,6 +12802,7 @@ start to finish and makes the cockpit the dashboard's front door.
   provider startup.
 
 ### Changed
+
 - `synapse worker-session` now defaults to persistent tmux terminal mode for
   interactive providers launched from a real terminal, with
   `SYNAPSE_PROVIDER_TMUX=0` or `--terminal-tmux off` as the direct-execution
@@ -12688,23 +12811,27 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.46.0] - 2026-06-27
 
 ### Added
+
 - `synapse codex-tmux` adds a local tmux-backed wake transport for an existing
   Codex terminal session. The command can start, inspect, wake, or wait-and-wake
   a named tmux session while injecting only a fixed prompt that tells Codex to
   read its Synapse inbox.
 
 ### Changed
+
 - Package metadata and public release notes now mark the `0.x` line as
   pre-1.0 development releases and reserve `1.0.0` for the first stable
   commercial release line.
 
 ### Fixed
+
 - The `syn commit` packaging/documentation test now uses the configured
   Python 3.10 TOML fallback, keeping the full CI matrix green.
 
 ## [0.45.0] - 2026-06-26
 
 ### Added
+
 - `synapse shell-hook` and `synapse install-shell-hook` now provide opt-in
   Bash/Fish/Zsh auto-arming for fresh terminals. The installed hook now keeps
   unassigned terminals on a neutral lane unless `SYN_PROJECT`/`SYN_IDENTITY` is
@@ -12727,6 +12854,7 @@ start to finish and makes the cockpit the dashboard's front door.
   frame-rate limits.
 
 ### Changed
+
 - The A2A HTTP edge, A2A CLI, MCP registration surface, read-only query CLI,
   messaging CLI, process CLI, state indexing, finding schema helpers, and client
   outbound/lifecycle internals were split into focused modules while keeping the
@@ -12735,6 +12863,7 @@ start to finish and makes the cockpit the dashboard's front door.
   and 1394 test functions.
 
 ### Security
+
 - A2A protected routes now compare Bearer tokens with constant-time comparison.
 - A2A HTTP JSON bodies use the bounded parser for depth limits before bridge
   dispatch.
@@ -12748,6 +12877,7 @@ start to finish and makes the cockpit the dashboard's front door.
   pre-auth socket pressure is counted too.
 
 ### Fixed
+
 - Fish shell auto-arm integration keeps the wake sidecar alive and is skipped in
   the shell syntax test when Fish is not installed.
 - `syn say` preserves an exact `SYN_IDENTITY` by default, while `--as-project`
@@ -12760,6 +12890,7 @@ start to finish and makes the cockpit the dashboard's front door.
   and recovers stale working tasks on restart.
 
 ### Documentation
+
 - README, quickstart, CLI, examples, recipes, deployment, troubleshooting,
   SECURITY, validation, and benchmark docs now describe the installed demo path,
   coding-fleet workflow, per-host connection cap, `who --me`, A2A bounded local
@@ -12769,6 +12900,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.44.1] - 2026-06-26
 
 ### Added
+
 - `synapse arm` now keeps a worker listener armed across repeated wakes and
   reconnects. The ergonomic `syn arm` and `syn-wait` wrappers use this persistent
   path instead of the one-shot `synapse wait` wake primitive.
@@ -12780,12 +12912,14 @@ start to finish and makes the cockpit the dashboard's front door.
   runs.
 
 ### Security
+
 - `synapse a2a-serve` now refuses a non-loopback bind unless Bearer auth and
   `--a2a-token` are configured, or unless the operator explicitly passes
   `--insecure-off-loopback`. This mirrors the hub's exposed-bind posture for the
   A2A HTTP edge and keeps unauthenticated network exposure opt-in.
 
 ### Fixed
+
 - The client now classifies multi-address `OSError` connection refusals as a
   refused hub connection and keeps quiet mode quiet, matching the documented
   non-running-hub behaviour across Python versions.
@@ -12801,6 +12935,7 @@ start to finish and makes the cockpit the dashboard's front door.
   terminate to kill, so shutdown returns only after the subprocess has exited.
 
 ### Documentation
+
 - SECURITY.md, README.md, and the benchmark notes now state the current exposure
   and token behavior: metrics tokens use the `Authorization: Bearer` header by
   default, query-string metrics tokens require `--metrics-query-token-ok`, A2A is
@@ -12811,6 +12946,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.44.0] - 2026-06-25
 
 ### Added
+
 - `synapse doctor` checks for the coordination misconfigs that quietly cost an
   agent its messages: an identity derived by accident (the home directory, a system
   path) or fragile (the working directory); a send name like `<project>-keeper`
@@ -12851,6 +12987,7 @@ start to finish and makes the cockpit the dashboard's front door.
   about third-party A2A conformance or real webhook/network latency.
 
 ### Changed
+
 - The hub now **refuses to start** on a non-loopback address (e.g. `--host 0.0.0.0`)
   when it would be reachable without a token — and, with `--metrics`, without a
   `--metrics-token` — instead of only printing a warning and exposing the bus anyway.
@@ -12862,6 +12999,7 @@ start to finish and makes the cockpit the dashboard's front door.
   so racing requests with the same `taskId` create one task and reject the duplicate.
 
 ### Security
+
 - A2A webhook URLs now reject localhost, loopback, private, and link-local IP
   targets, and reject embedded credentials before push configuration enters bridge
   state.
@@ -12872,6 +13010,7 @@ start to finish and makes the cockpit the dashboard's front door.
   characters, and duplicate caller task ids are rejected before task creation.
 
 ### Upgrade notes
+
 - If you intentionally run an unauthenticated hub off loopback, add the new
   `synapse hub --insecure-off-loopback` flag to keep the previous warn-and-bind
   behaviour. The recommended fix is to set a token (`--token`, and `--metrics-token`
@@ -12879,6 +13018,7 @@ start to finish and makes the cockpit the dashboard's front door.
   that already sets a token need no change.
 
 ### Documentation
+
 - The README leads with the file-safety promise and adds a "Use it with your coding
   agent" quickstart with one recipe each for Claude Code / Claude Desktop / Cursor
   (via MCP) and Aider or any non-MCP tool (via `git-init` + branch-scoped claims).
@@ -12892,6 +13032,7 @@ start to finish and makes the cockpit the dashboard's front door.
   validation work as a validation lane, not a bug report.
 
 ### CI
+
 - CI now installs the auto-release hooks in a scratch repo and runs `synapse git-hook
   test` on every push (asserting both that a hookless repo fails and that an installed
   one passes), so a regression in the hook install-or-resolve path is caught up front.
@@ -12899,6 +13040,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.43.0] - 2026-06-25
 
 ### Added
+
 - `synapse worker` prints a loud egress warning to stderr before starting whenever
   the chosen backend will send channel context off the local machine — the `openai`
   provider (which also forwards the API key read from `--api-key-env`) or any provider
@@ -12927,6 +13069,7 @@ start to finish and makes the cockpit the dashboard's front door.
   aggregators; human-readable text stays the default.
 
 ### Security
+
 - A declared claim path that is over-long (more than 4096 characters) or carries
   non-printable characters now widens the claim to its whole worktree rather than being
   trusted or scanned, consistent with the existing path-count bound. Claims stay
@@ -12955,11 +13098,13 @@ start to finish and makes the cockpit the dashboard's front door.
   `--auth-timeout`. A connect over the cap is closed with code `4014`.
 
 ### Changed
+
 - `VALIDATION.md` no longer hard-codes a module count or raw statement/branch totals
   that drift as the package grows; it defers the live counts to the CI-synced README
   capability inventory and states the gate-enforced 100% coverage instead.
 
 ### Upgrade notes
+
 - No breaking API or wire changes; an in-place upgrade is safe. Every new hub knob
   (`--max-claims-per-agent` / `--max-offers-per-agent` / `--max-paths-per-claim`,
   `--takeover-cooldown`, `--compact-hint-threshold`) defaults to the previous behaviour.
@@ -12971,6 +13116,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.42.0] - 2026-06-24
 
 ### Fixed
+
 - A directed-only waiter (`synapse wait --directed-only`) is no longer woken by a
   priority or CEO message addressed to a *different* agent. The priority flag and a
   priority sender now elevate only a message that still reaches the waiter — a broadcast,
@@ -12985,6 +13131,7 @@ start to finish and makes the cockpit the dashboard's front door.
   `--for <project>` (the default for the `syn-wait` wrapper).
 
 ### Changed
+
 - The README and the documentation site now carry a "Commercial use" section with the
   licence tiers and a direct link to the pricing/checkout page, plus a "Releases" note
   describing the release cadence.
@@ -12992,6 +13139,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.41.0] - 2026-06-24
 
 ### Added
+
 - The `/health` document now also reports the package `version` and
   `uptime_seconds` (alongside the existing `status`, `hub_id`, online-agent, and
   active-claim fields), so a probe can surface what is running and for how long.
@@ -13000,6 +13148,7 @@ start to finish and makes the cockpit the dashboard's front door.
   format drift is caught without taking a runtime dependency on the client.
 
 ### Security
+
 - Logs and at-rest files are tightened. A message payload logged at INFO is now
   truncated past 120 characters (with a count of what was elided), so one large
   message cannot bloat the log; and the durable event store and the relay-log
@@ -13036,6 +13185,7 @@ start to finish and makes the cockpit the dashboard's front door.
   (tokenless) hub is unchanged — it welcomes on connect as before.
 
 ### Changed
+
 - The scalability benchmark now measures the heap-based lease expiry honestly. It
   was still framed around the pre-0.40.0 linear claim scan (and populated claims in
   a way that bypassed the lease heap), so its numbers no longer described the code.
@@ -13052,6 +13202,7 @@ start to finish and makes the cockpit the dashboard's front door.
   pairwise-overlap cost — conservative, so a conflict is never missed.
 
 ### Fixed
+
 - Corrected two stale "Known limitations" entries in the README that 0.40.0 had
   made false: per-mutation cost is no longer linear in the active claim count (the
   lease-expiry sweep is heap-based since 0.40.0), and the hub does have an opt-in
@@ -13059,6 +13210,7 @@ start to finish and makes the cockpit the dashboard's front door.
   now states the opt-in, no-authentication, loopback-only posture honestly.
 
 ### Upgrade notes
+
 - No breaking API or wire changes; an in-place upgrade is safe. Two operator
   notes for a hub exposed off-loopback: a **secured** hub (`--token`) now requires
   the first frame to authenticate before it is welcomed or counted (tune the grace
@@ -13068,6 +13220,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.40.0] - 2026-06-24
 
 ### Changed
+
 - Lease expiry no longer scans every claim on each mutation. The state keeps a
   min-heap of leases keyed by expiry, so an expiry pass pops only the leases that
   have actually lapsed instead of walking the whole claim table on every
@@ -13083,6 +13236,7 @@ start to finish and makes the cockpit the dashboard's front door.
   the fully trimmed one.
 
 ### Added
+
 - An optional HTTP observability endpoint on the hub. With `synapse hub
   --metrics` (or `SynapseHub(enable_metrics=True)`) the same port also answers
   `GET /metrics` in the Prometheus text exposition format — connected clients,
@@ -13105,6 +13259,7 @@ start to finish and makes the cockpit the dashboard's front door.
   state. `EventStore` gains `max_seq()`, `delete(seqs)`, and `vacuum()` to support it.
 
 ### Fixed
+
 - The idempotency guard now survives a hub restart. The cache that makes a retried
   mutation a no-op — so a reconnecting agent that resends a claim or release it is
   unsure landed replays the original response instead of applying it twice — was
@@ -13116,6 +13271,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.39.0] - 2026-06-24
 
 ### Added
+
 - A sequence-cursored ingest seam over the durable event store, for an optional
   persistent-memory adapter. `EventStore.read_since(after_seq, kinds=..., limit=...)`
   returns events whose monotonic sequence is above a cursor, optionally filtered to
@@ -13141,6 +13297,7 @@ start to finish and makes the cockpit the dashboard's front door.
   in one place, correctly.
 
 ### Documentation
+
 - `MEMORY.md` — the persistent-memory write-side architecture: the two-sided model,
   the three honesty axes (evidence kind / claim status / freshness), the emit-gate
   invariants, hub-attested provenance, the durable kinds + `MEMORY_KINDS`, the
@@ -13148,6 +13305,7 @@ start to finish and makes the cockpit the dashboard's front door.
   read-side honesty contract.
 
 ### Fixed
+
 - Honest auto-release feedback. A `git-claim --auto-release-on commit|merge` is
   enacted only by the client-side git hook, never by the hub, so a claim made
   without `synapse git-hook` installed would sit held while the banner implied an
@@ -13163,6 +13321,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.38.0] - 2026-06-24
 
 ### Added
+
 - A `finding` event — the durable spine of the optional persistent-memory layer.
   A `finding` message and `SynapseAgent.record_finding(...)` author one memory
   atom (a codebase fact, lesson, decision, dead-end, or outcome) and place its
@@ -13195,6 +13354,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.37.0] - 2026-06-24
 
 ### Added
+
 - A recall query-stream primitive for an optional persistent-memory layer. A
   `recall_log` message and `SynapseAgent.log_recall(...)` record each lookup the
   fleet makes — the query and its outcome (returned ids, whether the answer was
@@ -13207,6 +13367,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.36.0] - 2026-06-24
 
 ### Fixed
+
 - Cross-repository lease bleed. A `synapse lock <id> -- <cmd>` with no explicit
   `--paths` claimed the shared default worktree, so every keyless lock contended with
   every other claim regardless of its name — one repository's `:git` push-lock could
@@ -13218,6 +13379,7 @@ start to finish and makes the cockpit the dashboard's front door.
   while overlaps within one repository are still detected.
 
 ### Added
+
 - `synapse release <task> --name <owner>` — manually drop a claim you own. This is the
   escape hatch for a claim no commit or merge will auto-release (a
   `git-claim --auto-release-on manual`), which previously had no command-line release
@@ -13226,6 +13388,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.35.1] - 2026-06-23
 
 ### Fixed
+
 - Bare-project message routing. `is_recipient` — and so `is_directed`/`wakes` — now
   routes a bare `<project>` target to that project's `<project>/<id>` agents, mirroring
   `addresses_project`. An agent connected under a sub-identity no longer misses
@@ -13237,16 +13400,19 @@ start to finish and makes the cockpit the dashboard's front door.
   arrived — is detected and the connection returns instead of blocking indefinitely.
 
 ### Added
+
 - A daily PyPI download tracker (`tools/pypi_downloads.py` and a scheduled workflow)
   that records the `without_mirrors` download series to a side `metrics` branch, so
   real installs can be watched above the CI/mirror baseline.
 
 ### Changed
+
 - Bump `codecov/codecov-action` to v7.0.0.
 
 ## [0.35.0] - 2026-06-23
 
 ### Changed
+
 - The package is reorganised into subpackages. The flat modules now live under
   `synapse_channel.core` (the hub, its state, journal, protocol, ledger, and the
   coordination primitives), `synapse_channel.client` (the agent and its on-channel
@@ -13263,6 +13429,7 @@ start to finish and makes the cockpit the dashboard's front door.
   entry and one handler function. The wire protocol and hub behaviour are unchanged.
 
 ### Added
+
 - A measured scalability benchmark (`benchmarks/scalability_benchmark.py`, run with
   `make bench`) and a documented limits section quantifying the per-mutation lease-expiry
   scan from 10 to 100000 live claims.
@@ -13271,6 +13438,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.34.0] - 2026-06-23
 
 ### Added
+
 - Git-native claims. A work claim can be scoped to the git branch it happens on:
   `synapse git-claim TASK --paths … --base … --auto-release-on …` resolves the current
   branch client-side, and `synapse state` shows it. `synapse git-hook install` writes
@@ -13284,6 +13452,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.33.0] - 2026-06-23
 
 ### Added
+
 - `synapse mcp` runs a Model Context Protocol server over stdio that bridges to the
   hub: any MCP-compatible agent (Claude Desktop/Code, an editor assistant) claims and
   releases work, sends messages, hands off and declares/updates tasks, and reads the
@@ -13294,6 +13463,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.32.0] - 2026-06-22
 
 ### Added
+
 - `synapse hub --max-clients N` and `--max-msg-kb K` cap concurrent connections and
   inbound frame size, so one host or one oversized message cannot exhaust the hub.
 - `synapse health` probes a hub (exit 0 reachable, 1 not), wired as a Docker HEALTHCHECK.
@@ -13301,11 +13471,13 @@ start to finish and makes the cockpit the dashboard's front door.
   environment variable instead of `--token`, which is visible in the process list.
 
 ### Changed
+
 - The hub drains on SIGTERM/SIGINT (graceful shutdown) instead of running on a bare
   future; a name is protected from an eviction storm by a takeover cooldown.
 - The Docker image is pinned to `python:3.13-slim`, the highest version CI exercises.
 
 ### Security
+
 - SECURITY.md documents the advisory file-scope model (the hub never reads the
   filesystem, so claim paths are not a traversal surface), the new caps, and that
   state is plaintext at rest on the local machine.
@@ -13313,6 +13485,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.31.0] - 2026-06-22
 
 ### Added
+
 - A best-effort update notice: `synapse --version` checks PyPI (cached once a day,
   silenced by `SYNAPSE_NO_UPDATE_CHECK=1`) and prints a one-line upgrade hint when a
   newer release exists; every network or cache failure is non-fatal and silent.
@@ -13323,6 +13496,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.30.0] - 2026-06-22
 
 ### Added
+
 - `synapse wait --wake-jitter <seconds>` (default 8): a broadcast wakes every
   terminal at once, so their agents all re-invoke and hit the model-provider API in
   the same instant — and the provider rate-limits the burst. The waiter now adds a
@@ -13333,6 +13507,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.29.0] - 2026-06-22
 
 ### Added
+
 - Name takeover for re-arming waiters: `synapse wait` registers with a takeover flag,
   so a re-arming waiter evicts a stale holder of its `<name>-rx` (a ghost connection
   left by an uncleanly-killed waiter) and rebinds the name immediately, instead of
@@ -13343,6 +13518,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.28.1] - 2026-06-22
 
 ### Fixed
+
 - `synapse wait` now exits (code 3) when its connection drops — a hub restart,
   supersede, or network blip — instead of looping forever on the dead socket. A
   `--timeout 0` waiter that silently stayed up after a hub restart was exactly how an
@@ -13352,6 +13528,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.28.0] - 2026-06-22
 
 ### Changed
+
 - `synapse wait --directed-only` now also wakes on a **priority broadcast** and on
   any message from **`CEO`**, not only on directed messages — so an important `all`
   broadcast reaches a quiet waiter promptly while routine peer chatter stays
@@ -13362,9 +13539,11 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.27.2] - 2026-06-21
 
 ### Security
+
 - Require `pytest>=9.0.3` (dev) to clear GHSA-6w46-j5rx-g56g (pytest tmpdir handling).
 
 ### Changed
+
 - Bump CI actions (docker/setup-buildx-action v4, docker/login-action v4,
   docker/metadata-action v6, docker/build-push-action v7), the container base image
   (python 3.14-slim), and the `tomli` floor (>=2.4.1).
@@ -13372,6 +13551,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.27.1] - 2026-06-21
 
 ### Added
+
 - A `synapse-presence@.service` systemd template and its deployment guide: a
   per-project presence holder that keeps a project reachable on the hub even when
   its agent is down or rate limited (restarted by systemd if it dies, no model, no
@@ -13381,6 +13561,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.27.0] - 2026-06-21
 
 ### Fixed
+
 - `synapse wait` no longer holds the bare identity it waits for: when the connection
   name would equal the waited-for name, it connects as `<name>-rx`, so an agent's
   own sends under that identity are no longer refused with a name conflict (a bare
@@ -13391,6 +13572,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.26.0] - 2026-06-21
 
 ### Added
+
 - Recovery after a restart: `synapse state [--owner <name>]` prints the live claims
   and their resume checkpoints, and `synapse relay --project <name>` (backed by a
   new exported `addresses_project` predicate) keeps a project-stable inbox that
@@ -13401,6 +13583,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.25.0] - 2026-06-21
 
 ### Added
+
 - `synapse lock <id> -- <command>` holds a single live lease on `<id>` while it
   runs the command and releases it after, so several agents on one repo serialise
   operations that must not overlap — above all commits (`synapse lock
@@ -13410,6 +13593,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.24.0] - 2026-06-21
 
 ### Added
+
 - Composite identities and group addressing: a `target` may be a group glob
   (`quantum/*` for every agent on a project, `quantum/claude-*` for one role),
   matched by `is_recipient`/`is_directed`, so several agents can share a project
@@ -13422,6 +13606,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.23.1] - 2026-06-21
 
 ### Fixed
+
 - `synapse wait` no longer wakes on the waiting agent's own messages: a chat whose
   sender is the waited-for identity is ignored, so the wake loop is not
   self-triggered by the agent's own sends.
@@ -13429,6 +13614,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.23.0] - 2026-06-21
 
 ### Added
+
 - `synapse wait --for <name>`: block on the hub until a message addressed to that
   name arrives (one, a group, or a broadcast), then print it and exit — a wake
   trigger a turn-based agent runs as a background task so it reacts to a message
@@ -13437,6 +13623,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.22.0] - 2026-06-21
 
 ### Added
+
 - A "parallel coding agents on one repository" recipe (`docs/recipes.md`) and a
   worked `examples/coding_agents_demo.py`: two agents lease disjoint file scopes,
   the hub refuses an overlapping live claim, the configured mutation guard denies
@@ -13446,6 +13633,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.21.0] - 2026-06-21
 
 ### Added
+
 - Deployment support: a container image (`Dockerfile` + `docker-compose.yml`,
   published to `ghcr.io/anulum/synapse-channel` on release by a `docker`
   workflow), a systemd user unit (`deploy/synapse-hub.service`), and a deployment
@@ -13455,6 +13643,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.20.0] - 2026-06-21
 
 ### Added
+
 - Multi-recipient messages: `--target A,B` addresses several agents at once
   (alongside `all` for a broadcast and a single name for one).
 - `synapse relay --for <name>` and `synapse listen --for <name>` show only the
@@ -13465,6 +13654,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.19.0] - 2026-06-21
 
 ### Added
+
 - `synapse task {declare,update,progress}` drives the shared blackboard plan from
   the command line: declare tasks with dependencies, mark a task done so its
   dependents unblock, and post progress notes — without writing a client.
@@ -13475,21 +13665,25 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.18.0] - 2026-06-21
 
 ### Added
+
 - `synapse worker --prefix` and `synapse team --prefix` namespace a worker's
   registered identity (for example `remanentia/FAST`), so the same role can run
   under several projects on one hub without a name clash.
 
 ### Changed
+
 - The offline `RuleBasedClient` acknowledgement no longer embeds the sender name;
   the wire envelope already records the author, so every reader renders the name
   exactly once.
 
 ### Removed
+
 - `RuleBasedClient` no longer takes an `agent_name` argument.
 
 ## [0.17.0] - 2026-06-20
 
 ### Added
+
 - Task-class routing (`routing` module): `classify` is an LLM-free, deterministic
   policy that sorts a prompt into `rule`, `slm`, or `heavy` by its length and a
   small keyword set, and `TieredChatClient` is a chat backend that dispatches
@@ -13507,6 +13701,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.16.0] - 2026-06-20
 
 ### Added
+
 - Capability cards and a hub manifest (`capability` module): an agent advertises
   a small, A2A-shaped card — its description, skills, and the task classes it can
   take — and the hub keeps one card per agent in a `CapabilityRegistry`, exposed
@@ -13522,6 +13717,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.15.0] - 2026-06-20
 
 ### Added
+
 - Resumable task checkpoints: an owner can save an opaque resume token on a held
   task (`checkpoint`), and it survives lease expiry — when the lease lapses the
   checkpoint is retained, and the next agent to claim the same task inherits it
@@ -13536,6 +13732,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.14.0] - 2026-06-20
 
 ### Added
+
 - LLM-free supervisor (`supervisor` module): a rule-based agent that watches the
   shared blackboard and re-offers stalled work, with no model in the default
   path. `detect_stalls` is the pure policy — an `in_progress` task with no
@@ -13550,6 +13747,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.13.0] - 2026-06-20
 
 ### Added
+
 - Atomic task handoff: an owner can transfer a held task to another online agent
   in one hub operation (`handoff`), with no release/re-claim window in which a
   third agent could grab it. The moved task keeps its file scope, status, and
@@ -13563,6 +13761,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.12.0] - 2026-06-20
 
 ### Added
+
 - Proportionate connect authentication (`auth` module): an optional
   `TokenAuthenticator` validates a shared-secret token a connecting agent
   presents on its first message, optionally bound to a set of permitted agent
@@ -13579,6 +13778,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.11.0] - 2026-06-20
 
 ### Added
+
 - Shared blackboard (`ledger` module): a task ledger plus an append-only,
   bounded progress ledger, kept separate from the lease registry. A `LedgerTask`
   declares a unit of work — title, description, and dependencies — so any agent
@@ -13599,6 +13799,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.10.0] - 2026-06-20
 
 ### Added
+
 - First-class lite/heavy relay codec (`relay` module): `encode_lite` packs a full
   envelope into a short-key form and `decode_lite` reconstructs it, sharing one
   key schema. Both are exported from the package.
@@ -13615,12 +13816,14 @@ start to finish and makes the cockpit the dashboard's front door.
   with a labelled fallback estimate when it is absent.
 
 ### Changed
+
 - The lite relay encoder/decoder were renamed from `compact_event` to the
   symmetric `encode_lite`/`decode_lite` pair.
 
 ## [0.9.0] - 2026-06-20
 
 ### Added
+
 - Hold-and-wait deadlock detection (`deadlock` module): an agent may register an
   advisory wait for a task another agent holds (`wait_request`); the hub maintains
   the wait-for graph and refuses (`wait_denied`) a wait that would close a cycle,
@@ -13630,6 +13833,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.8.0] - 2026-06-20
 
 ### Added
+
 - Typed task lifecycle (`lifecycle` module): a claim moves through
   `claimed → working → input_required → done/failed`; the hub rejects an illegal
   transition instead of accepting any free-form status.
@@ -13640,10 +13844,12 @@ start to finish and makes the cockpit the dashboard's front door.
 - `SynapseAgent.update_task(...)` client helper.
 
 ### Changed
+
 - Task status is now a checked lifecycle value, not a free-form string; the
   initial status remains `claimed`. A re-claim resets the version.
 
-### Added
+### Additional safeguards
+
 - Per-agent rate limiting: an optional token-bucket limiter (`ratelimit` module)
   refuses non-heartbeat messages from an agent over its sustained rate, so one
   runaway agent cannot swamp the single hub. `synapse hub --rate/--burst` enable it.
@@ -13653,13 +13859,15 @@ start to finish and makes the cockpit the dashboard's front door.
 - Inbound backpressure: the WebSocket server runs with a bounded per-connection
   receive queue.
 
-### Changed
+### Additional lifecycle changes
+
 - `SynapseHub` accepts `rate_limiter` and `max_history`; agents' rate buckets are
   dropped on disconnect.
 
 ## [0.6.0] - 2026-06-20
 
 ### Added
+
 - Idempotent mutations: a state-mutating message may carry an `idem_key`; the hub
   caches the response of each applied mutation (`idempotency` module, bounded LRU)
   and replays it on a repeated key instead of applying twice, so a reconnect retry
@@ -13669,11 +13877,13 @@ start to finish and makes the cockpit the dashboard's front door.
   fixed-size history window. `SynapseAgent.request_resume(since)` drives it.
 
 ### Changed
+
 - `claim` and `release` accept an optional `idem_key`.
 
 ## [0.5.0] - 2026-06-20
 
 ### Added
+
 - Durable persistence: an append-only SQLite event log (`persistence` module,
   WAL mode, standard-library only). The hub records every authoritative mutation
   and rebuilds its state on start-up by replaying the log (`journal` module), so a
@@ -13681,6 +13891,7 @@ start to finish and makes the cockpit the dashboard's front door.
 - `synapse hub --db PATH` enables persistence; without it the hub stays in-memory.
 
 ### Changed
+
 - Durability is split by workload: the lease/claim path commits at
   `synchronous=FULL` (survives an OS crash); the high-volume chat/history path
   commits at `synchronous=NORMAL` (survives an application crash).
@@ -13688,6 +13899,7 @@ start to finish and makes the cockpit the dashboard's front door.
 ## [0.4.0] - 2026-06-20
 
 ### Added
+
 - File-scoped work claims: a claim may declare a `worktree` and a set of `paths`,
   and the hub refuses a claim whose file scope overlaps another agent's live
   claim (`scoping` module; claims in different worktrees never contend).
@@ -13696,12 +13908,14 @@ start to finish and makes the cockpit the dashboard's front door.
   act on a dead lease.
 
 ### Changed
+
 - `claim` gains `worktree`/`paths`; `release`/`update_task` accept an optional
   `epoch`. Claim grants now broadcast `worktree`, `paths`, and `epoch`.
 
 ## [0.3.0] - 2026-06-20
 
 ### Added
+
 - `src/` layout installable package `synapse_channel` with a public API surface.
 - Unified `synapse` console command with `hub`, `worker`, `team`, `send`, and
   `listen` subcommands.
@@ -13709,6 +13923,7 @@ start to finish and makes the cockpit the dashboard's front door.
 - Strict typing and NumPy-convention docstrings across every public symbol.
 
 ### Changed
+
 - Hub routing state moved from module globals into a `SynapseHub` instance,
   allowing multiple hubs per process and deterministic testing.
 - Message-envelope construction and message-type names consolidated into a single
@@ -13719,5 +13934,6 @@ start to finish and makes the cockpit the dashboard's front door.
 - Default worker role names changed to `FAST` and `REASON`.
 
 ### Removed
+
 - Pre-package experimental scripts (gateways, daemons, relay bridges, terminal
   UI) moved out of the package surface pending a later hardening pass.

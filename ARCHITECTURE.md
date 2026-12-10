@@ -292,7 +292,6 @@ the default. Replies expose source, availability and remaining pages to
 control interfaces; the current dashboard does not configure per-client
 inbox sources.
 
-
 ### Chat and lease handler stages
 
 Chat admission keeps semantic validation, hub timestamps, retry handling and

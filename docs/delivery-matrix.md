@@ -21,6 +21,7 @@ the hub's verb registry.
 ## Legend
 
 **Delivery.**
+
 - **at-least-once**: a retry can take effect again unless the retry key below
   suppresses it.
 - **apply-once with `idem_key`**: with an `idem_key`, the committed effect and
@@ -29,6 +30,7 @@ the hub's verb registry.
 - **read**: changes nothing.
 
 **Durable record with `--db`.** What the hub has committed before it answers:
+
 - **FULL**: committed at SQLite `synchronous=FULL`. It survives a process kill
   and an operating-system crash.
 - **NORMAL**: committed at `synchronous=NORMAL` in WAL mode. It survives a

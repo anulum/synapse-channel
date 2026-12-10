@@ -306,7 +306,7 @@ the grant and how widely it is scoped are the owner's ratification, not a defaul
 4. **Reclaim each stale name**, giving the exact key id observed in the pin file
    (the compare-and-swap guard) and a reason for the audit trail:
 
-   ```
+   ```bash
    synapse identity reclaim <stale-name> \
      --operator recovery-ops/<agent> \
      --expected-key-id <old-key-id> \

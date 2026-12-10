@@ -122,7 +122,7 @@ opening a pull request.
 ## Buy / contact
 
 - Plans and purchase contact: **<https://anulum.github.io/synapse-channel/commercial/>**.
-- Custom, OEM, academic, or non-profit terms: **protoscience@anulum.li**.
+- Custom, OEM, academic, or non-profit terms: **<protoscience@anulum.li>**.
 - For custom evaluation, include the legal entity, product/service name,
   deployment shape, source availability, support expectations, compliance needs,
   and target version line.

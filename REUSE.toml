@@ -26,16 +26,27 @@ SPDX-License-Identifier = "AGPL-3.0-or-later"
 
 [[annotations]]
 path = [
-    "*.md", "*.txt", "*.json", "*.yaml", "*.yml", "*.toml",
-    "*.cfg", "*.ini", "*.in",
+  "*.md",
+  "*.txt",
+  "*.json",
+  "*.yaml",
+  "*.yml",
+  "*.toml",
+  "*.cfg",
+  "*.ini",
+  "*.in",
 ]
 SPDX-FileCopyrightText = "1998-2026 Miroslav Šotek <protoscience@anulum.li>"
 SPDX-License-Identifier = "AGPL-3.0-or-later"
 
 [[annotations]]
 path = [
-    ".editorconfig", ".gitignore", ".gitattributes", ".dockerignore",
-    "CITATION.cff", "Makefile",
+  ".editorconfig",
+  ".gitignore",
+  ".gitattributes",
+  ".dockerignore",
+  "CITATION.cff",
+  "Makefile",
 ]
 SPDX-FileCopyrightText = "1998-2026 Miroslav Šotek <protoscience@anulum.li>"
 SPDX-License-Identifier = "AGPL-3.0-or-later"
@@ -103,10 +114,10 @@ SPDX-License-Identifier = "AGPL-3.0-or-later"
 path = ["src/synapse_channel/dashboard_assets/cockpit/assets/*.js"]
 precedence = "override"
 SPDX-FileCopyrightText = [
-    "1998-2026 Miroslav Šotek <protoscience@anulum.li>",
-    "Meta Platforms, Inc. and affiliates",
-    "2019-present, VoidZero Inc. and Vite contributors",
-    "2024-present VoidZero Inc. & Contributors",
+  "1998-2026 Miroslav Šotek <protoscience@anulum.li>",
+  "Meta Platforms, Inc. and affiliates",
+  "2019-present, VoidZero Inc. and Vite contributors",
+  "2024-present VoidZero Inc. & Contributors",
 ]
 SPDX-License-Identifier = "AGPL-3.0-or-later AND MIT"
 
@@ -114,9 +125,9 @@ SPDX-License-Identifier = "AGPL-3.0-or-later AND MIT"
 path = ["src/synapse_channel/dashboard_assets/cockpit/assets/*.css"]
 precedence = "override"
 SPDX-FileCopyrightText = [
-    "1998-2026 Miroslav Šotek <protoscience@anulum.li>",
-    "2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)",
-    "2020 The Space Grotesk Project Authors (https://github.com/floriankarsten/space-grotesk)",
+  "1998-2026 Miroslav Šotek <protoscience@anulum.li>",
+  "2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)",
+  "2020 The Space Grotesk Project Authors (https://github.com/floriankarsten/space-grotesk)",
 ]
 SPDX-License-Identifier = "AGPL-3.0-or-later AND OFL-1.1"
 

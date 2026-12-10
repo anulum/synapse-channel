@@ -109,7 +109,6 @@ VS Code packaging command through an npm override. This removes its older
 stack exhaustion vulnerability (GHSA-vfj7-8cjw-p6xm). Keep the override tied to
 the direct packager pin and verify both CLIs and real VSIX packaging on updates.
 
-
 Install the exact artifact in VS Code:
 
 ```bash

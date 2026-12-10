@@ -55,7 +55,7 @@ blackboard, a dependent task stays blocked, a worker claims a file scope, an
 overlapping claim is refused, the plan task finishes so the dependent unblocks,
 and the task is handed off — all against a live hub. Expected output:
 
-```
+```text
 • Two agents are online: PLANNER and WORKER.
 • PLANNER declared BUILD and TEST (TEST depends on BUILD).
 • Board ready set: ['BUILD']  (TEST waits on BUILD)

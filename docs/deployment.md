@@ -646,8 +646,8 @@ A worked example with [Caddy](https://github.com/caddyserver/caddy) terminating 
 front of a loopback hub (`reverse_proxy` speaks WebSocket without extra
 directives). The hub runs privately with its token:
 
-```console
-$ synapse hub --port 8899 --token "$SYNAPSE_TOKEN" --db ~/synapse/hub.db
+```bash
+synapse hub --port 8899 --token "$SYNAPSE_TOKEN" --db ~/synapse/hub.db
 ```
 
 and this `Caddyfile` publishes it as `wss://` on 8443:
@@ -697,11 +697,13 @@ WebSocket frame, so their proof passes through the proxy.
 
 A peer hub's client certificate stops at the proxy. A peer hub can instead sign
 its frames the same way:
+
 - Start it with `--peer-identity-key FILE --peer-identity-key-id ID`.
 - Enrol that key on this hub for the peer's `--hub-id`, for example with
   `synapse identity machine-key --sender PEER-HUB-ID --trust FILE`.
 
 What a signature carries through the proxy:
+
 - It proves the peer's id, so an identity-bound hub admits its registration.
 - Admission alone serves nothing. The hub serves its log, and applies forwarded
   claims, messages, operator relays and dead-letter forwards, only to a

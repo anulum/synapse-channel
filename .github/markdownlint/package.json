@@ -1,0 +1,15 @@
+{
+  "name": "synapse-channel-config-lint",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "markdownlint-cli2": "0.23.3"
+  },
+  "overrides": {
+    "katex": "0.19.1",
+    "markdown-it": "15.0.3",
+    "smol-toml": "1.9.1"
+  }
+}

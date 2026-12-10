@@ -125,7 +125,7 @@ two repositories that declare identically named paths never contend, while two
 claims in the *same* repository still detect an overlap. `synapse state` then
 shows the branch alongside the claim:
 
-```
+```text
 Active claims (1):
   TASK-1 [claimed] owner=USER paths=src/auth.py checkpoint=- git=feature/x->main
 ```
@@ -508,7 +508,7 @@ This is a committed-diff advisory view: it does not observe future edits or
 uncommitted work in other checkouts, reserve paths, establish behavioural
 independence, or replace a real merge and its tests.
 
-```
+```text
 Predicted conflicts (1):
   A@feature/x vs B@feature/y (both -> main): src/auth.py
 ```
