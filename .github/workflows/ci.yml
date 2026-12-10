@@ -408,6 +408,10 @@ jobs:
         run: |
           mkdir -p native-kernel-coverage "$RUNNER_TEMP/coverage-data"
           echo "COVERAGE_FILE=$RUNNER_TEMP/coverage-data/.coverage" >> "$GITHUB_ENV"
+      - name: Install the hash-locked test order plugin
+        run: |
+          python -m pip install --require-hashes --only-binary=:all: --no-deps -r .github/requirements/requirements-random-order.txt
+          printf 'Pytest order seed %s\n' "$GITHUB_RUN_NUMBER"
       - name: Run a complete indexed coverage shard
         if: matrix.python-version == '3.12'
         env:
@@ -421,6 +425,7 @@ jobs:
           -p tools.pytest_shard -p tools.pytest_native_coverage
           --shard-index=${{ matrix.shard }} --shard-count=${{ needs.test-timings.outputs.count }} --shard-output=shard-main.json
           --shard-lane=linux-${{ matrix.python-version }} --shard-plan=planning/linux-${{ matrix.python-version }}.json
+          --randomly-seed="$GITHUB_RUN_NUMBER" --randomly-dont-reset-seed
           --junitxml=worker.xml -o junit_family=xunit1 -o junit_duration_report=total
           -o "$CI_PYTEST_FILES"
           --cov=synapse_channel --cov-report= --cov-fail-under=0
@@ -430,18 +435,19 @@ jobs:
           bash tools/run_delegated_tests.sh python -m pytest tests -p tools.pytest_shard
           --shard-index=${{ matrix.shard }} --shard-count=${{ needs.test-timings.outputs.count }} --shard-output=shard-main.json
           --shard-lane=linux-${{ matrix.python-version }} --shard-plan=planning/linux-${{ matrix.python-version }}.json
+          --randomly-seed="$GITHUB_RUN_NUMBER" --randomly-dont-reset-seed
           --junitxml=worker.xml -o junit_family=xunit1 -o junit_duration_report=total
           -o "$CI_PYTEST_FILES"
       - name: Native Linux metadata refusal with accumulated coverage
         if: matrix.python-version == '3.12' && matrix.shard == 0
         run: >-
-          python -m pytest tests/fixtures/opencode/metadata_denial_linux.py -p tools.pytest_shard
+          python -m pytest tests/fixtures/opencode/metadata_denial_linux.py -p no:randomly -p tools.pytest_shard
           --shard-index=0 --shard-count=1 --shard-output=shard-native.json
           --cov=synapse_channel --cov-append --cov-report= --cov-fail-under=0
       - name: Native Linux metadata refusal across Python versions
         if: matrix.python-version != '3.12' && matrix.shard == 0
         run: >-
-          python -m pytest tests/fixtures/opencode/metadata_denial_linux.py -p tools.pytest_shard
+          python -m pytest tests/fixtures/opencode/metadata_denial_linux.py -p no:randomly -p tools.pytest_shard
           --shard-index=0 --shard-count=1 --shard-output=shard-native.json
       - name: Import check
         run: python -c "import synapse_channel; assert synapse_channel.__version__"
@@ -659,6 +665,12 @@ jobs:
           name: pytest-windows-plan-${{ github.sha }}-${{ github.run_id }}
           path: planning/win32-3.12.json
           if-no-files-found: error
+      - name: Install the hash-locked test order plugin
+        shell: pwsh
+        run: |
+          python -m pip install --require-hashes --only-binary=:all: --no-deps -r .github/requirements/requirements-random-order.txt
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Write-Host "Pytest order seed $env:GITHUB_RUN_NUMBER"
       - name: Run the Windows coverage part
         env:
           PYTHONUNBUFFERED: "1"
@@ -670,6 +682,7 @@ jobs:
           python -m pytest -q -p no:cacheprovider -p tools.pytest_shard `
             --shard-index=0 --shard-count=$env:SHARD_COUNT --shard-output=shard-windows.json `
             --shard-lane=win32-3.12 --shard-plan=planning/win32-3.12.json `
+            "--randomly-seed=$env:GITHUB_RUN_NUMBER" --randomly-dont-reset-seed `
             --junitxml=worker-windows.xml -o junit_family=xunit1 -o junit_duration_report=total `
             --cov=synapse_channel --cov-report= --cov-fail-under=0 -- @files
           if ($LASTEXITCODE) { exit $LASTEXITCODE }

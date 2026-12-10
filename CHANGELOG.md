@@ -32,6 +32,8 @@ execution evidence when carrying a release claim forward.
   in CI and local preflight.
 - Test the installed wheel with the lowest compatible direct dependencies
   across the supported Python versions.
+- Randomise test order inside each planned CI shard and log the seed for
+  reproducible retries.
 - Bound each tmux control request made by `synapse label` to ten seconds, so
   a silent server cannot block the command indefinitely.
 - Keep `synapse doctor --json --notify-cmd` output parseable by sending

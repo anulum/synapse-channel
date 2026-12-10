@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SYNAPSE CHANNEL — hash-locked pytest random-order plugin
+# Install after requirements-dev.txt with --require-hashes --no-deps.
+pytest-randomly==5.1.0 --hash=sha256:fb9004e6821422291087d0294fd62f45ff304094db11fbdff8f2fe1ed20764d8

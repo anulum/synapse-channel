@@ -409,6 +409,12 @@ installed authority, migration exclusion or recovery custody.
   `PYTHONPATH=src lint-imports --no-cache --no-logo .importlinter` to check it
   directly. The core dependency hook also checks type-only imports and literal
   dynamic imports.
+- **Test order.** Indexed Linux and Windows runs randomise order within the
+  existing shard assignments. CI logs the run-number seed and reuses it on
+  retries. To reproduce an order in a dev environment, install
+  `.github/requirements/requirements-random-order.txt` with
+  `pip install --require-hashes --no-deps`, then add
+  `--randomly-seed=<seed> --randomly-dont-reset-seed` to the pytest command.
 - **Dependency declarations.** Run `deptry src` to compare Python runtime
   imports with project dependencies and extras. CI and preflight run the same
   check. Review each finding against its loader and installation profile before
