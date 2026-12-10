@@ -129,6 +129,7 @@ def test_drained_attach_stream_is_the_enqueued_answer() -> None:
 
 
 def test_real_cli_jsonl_emitter_and_acp_handshake(tmp_path: Path) -> None:
+    """Verify the pinned emitter, installed participant command, and ACP handshake."""
     binary = find_opencode()
     home = tmp_path / "home"
     home.mkdir()
@@ -156,6 +157,30 @@ def test_real_cli_jsonl_emitter_and_acp_handshake(tmp_path: Path) -> None:
         assert outcome.answer == "real OpenCode JSONL"
         assert outcome.session_id
         assert [request["model"] for request in llm.prompt_requests] == ["test-model"]
+
+        llm.enqueue_text("Synapse OpenCode answer")
+        participant = run_cli(
+            "participant",
+            "ask",
+            "opencode",
+            "emit a response through the Synapse participant",
+            "--model",
+            TEST_MODEL,
+            "--opencode-binary",
+            binary,
+            "--opencode-directory",
+            str(tmp_path),
+            "--json",
+            cwd=tmp_path,
+            env=environment,
+            timeout=60,
+        )
+        _assert_success(participant.returncode, participant.stdout, participant.stderr)
+        turn = json.loads(participant.stdout)
+        assert turn["is_error"] is False
+        assert turn["answer"] == "Synapse OpenCode answer"
+        assert turn["session"]
+        assert [request["model"] for request in llm.prompt_requests] == ["test-model", "test-model"]
 
         response, stderr = acp_initialize(binary, cwd=tmp_path, env=environment)
         assert stderr == ""

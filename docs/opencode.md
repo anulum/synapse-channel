@@ -349,7 +349,8 @@ as a successful answer.
 
 The Synapse headless participant can be constructed with `attach=…` and an
 owner-only `password_file`; it passes Basic-auth values through the child
-environment rather than command-line arguments. Its parser still fails closed
+environment. The audited launcher uses an empty standard input, a bounded
+version probe, and the configured turn deadline. The parser returns an error
 when the expected JSONL completion is absent.
 
 ## ACP and IDE integration

@@ -12,11 +12,11 @@ from __future__ import annotations
 import asyncio
 import os
 import shutil
-import subprocess  # nosec B404 # fixed argument vectors only, never a shell
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Protocol
 
+from synapse_channel.core import process_launch
 from synapse_channel.participants.envelope import (
     TurnRequest,
     TurnResult,
@@ -58,7 +58,7 @@ class CommandRunner(Protocol):
         input: str | None = None,
         cwd: str | None = None,
         env: Mapping[str, str] | None = None,
-    ) -> subprocess.CompletedProcess[str]:
+    ) -> process_launch.CompletedProcess[str]:
         """Run one argv without a shell and return its completed process."""
 
 
@@ -111,7 +111,7 @@ class OpenCodeParticipant:
         password_file: str | None = None,
         allow_insecure_http: bool = False,
         thinking: bool = False,
-        runner: CommandRunner = subprocess.run,
+        runner: CommandRunner | None = None,
         timeout: float = DEFAULT_TIMEOUT,
     ) -> None:
         self._identity = identity
@@ -137,17 +137,36 @@ class OpenCodeParticipant:
         """Return the headless transport channel."""
         return ParticipantChannel.HEADLESS
 
-    def _version(self) -> str:
-        completed = self._runner(
-            [self._binary, "--version"],
+    def _run_cli(
+        self, argv: Sequence[str], *, timeout: float, env: Mapping[str, str] | None = None
+    ) -> process_launch.CompletedProcess[str]:
+        """Capture an OpenCode command with empty stdin in the project directory."""
+        cwd = str(self._directory)
+        if self._runner is None:
+            return process_launch.run(
+                argv,
+                timeout=timeout,
+                text=True,
+                input="",
+                stdout=process_launch.PIPE,
+                stderr=process_launch.PIPE,
+                cwd=cwd,
+                env=env,
+            )
+        return self._runner(
+            argv,
             capture_output=True,
             text=True,
             check=False,
-            timeout=min(self._timeout, 10.0),
+            timeout=timeout,
             input="",
-            cwd=str(self._directory),
-            env=None,
+            cwd=cwd,
+            env=env,
         )
+
+    def _version(self) -> str:
+        """Read the renderer version within the version probe deadline."""
+        completed = self._run_cli([self._binary, "--version"], timeout=min(self._timeout, 10.0))
         return (completed.stdout or "").strip() if completed.returncode == 0 else ""
 
     def health(self) -> ParticipantHealth:
@@ -159,7 +178,7 @@ class OpenCodeParticipant:
             )
         try:
             version = self._version()
-        except (OSError, subprocess.SubprocessError):
+        except (OSError, ValueError, process_launch.SubprocessError):
             version = ""
         available = OPENCODE_SCHEMA_VERIFIED and version == OPENCODE_SCHEMA_VERSION
         detail = (
@@ -203,7 +222,7 @@ class OpenCodeParticipant:
         """Run one exact-version JSONL turn and normalize its typed result."""
         try:
             version = self._version()
-        except (OSError, subprocess.SubprocessError) as exc:
+        except (OSError, ValueError, process_launch.SubprocessError) as exc:
             return error_turn_result(
                 participant=self._identity,
                 channel=self.channel,
@@ -225,24 +244,15 @@ class OpenCodeParticipant:
             return built
         argv = built
         try:
-            completed = self._runner(
-                argv,
-                capture_output=True,
-                text=True,
-                check=False,
-                timeout=self._timeout,
-                input="",
-                cwd=str(self._directory),
-                env=self._environment(),
-            )
-        except subprocess.TimeoutExpired:
+            completed = self._run_cli(argv, timeout=self._timeout, env=self._environment())
+        except process_launch.TimeoutExpired:
             return error_turn_result(
                 participant=self._identity,
                 channel=self.channel,
                 request=request,
                 reason=f"headless turn exceeded {self._timeout:g}s timeout",
             )
-        except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        except (OSError, ValueError, process_launch.SubprocessError) as exc:
             return error_turn_result(
                 participant=self._identity,
                 channel=self.channel,

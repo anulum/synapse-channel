@@ -63,7 +63,6 @@ PERMANENT = {
 MIGRATING = {
     "src/synapse_channel/mcp/wake_dispatch.py": frozenset({"asyncio.create_subprocess_exec"}),
     "src/synapse_channel/participants/headless_kernel.py": frozenset({"import subprocess"}),
-    "src/synapse_channel/participants/headless_opencode.py": frozenset({"import subprocess"}),
     "src/synapse_channel/seat_hold.py": frozenset(
         {"asyncio.create_subprocess_exec", "import subprocess"}
     ),
@@ -80,7 +79,6 @@ NOSEC_LINES = {
     "src/synapse_channel/core/process_launch.py": 3,
     "src/synapse_channel/participants/api_ollama.py": 1,
     "src/synapse_channel/participants/headless_kernel.py": 1,
-    "src/synapse_channel/participants/headless_opencode.py": 1,
     "src/synapse_channel/restore_grace.py": 1,
     "src/synapse_channel/result_verification_effects.py": 1,
     "src/synapse_channel/seat_hold.py": 1,

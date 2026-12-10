@@ -39,7 +39,6 @@ _ALLOWED_SUBPROCESS_IMPORTERS = {
     "ergonomics.py",
     "mutation_governance.py",
     "participants/headless_kernel.py",
-    "participants/headless_opencode.py",
     "result_verification.py",
     "seat_hold.py",
     "service_setup.py",

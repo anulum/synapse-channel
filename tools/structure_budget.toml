@@ -183,7 +183,6 @@ names = ["argparse._SubParsersAction"]
 "src/synapse_channel/participants/delivery_bridge.py::DeliveryParticipantBridge._run" = 69
 "src/synapse_channel/participants/delivery_bridge.py::DeliveryParticipantBridge.on_message" = 68
 "src/synapse_channel/participants/gemini_stream.py::parse_gemini_stream" = 63
-"src/synapse_channel/participants/headless_opencode.py::OpenCodeParticipant.run_turn" = 64
 "src/synapse_channel/participants/headless_pi.py::PiParticipant.take_turn" = 152
 "src/synapse_channel/participants/opencode_stream.py::parse_opencode_stream" = 65
 "src/synapse_channel/participants/orchestration.py::orchestrate_session" = 86
