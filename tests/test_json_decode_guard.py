@@ -136,7 +136,6 @@ MIGRATING = {
     "src/synapse_channel/core/entitlement_store.py": 2,
     "src/synapse_channel/core/execution_progress.py": 1,
     "src/synapse_channel/core/federation_store.py": 1,
-    "src/synapse_channel/core/forensic_bundle.py": 1,
     "src/synapse_channel/core/generation_chain.py": 1,
     "src/synapse_channel/core/handlers/federation_offer.py": 1,
     "src/synapse_channel/core/hub_atomic_operations.py": 1,

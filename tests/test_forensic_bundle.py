@@ -339,6 +339,48 @@ def test_all_seven_acceptance_tamper_and_malformed_verifications(tmp_path: Path)
         verify_forensic_bundle(c_empty_entries, _trusted(key))
 
 
+@pytest.mark.parametrize(
+    ("depth", "opening", "closing", "diagnostic"),
+    [
+        (512, "[", "]", "disclosed event leaf hash mismatch"),
+        (513, '{"item":', "}", "disclosed event_json exceeds the JSON depth limit"),
+    ],
+)
+def test_bundle_cli_checks_disclosed_event_depth(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    depth: int,
+    opening: str,
+    closing: str,
+    diagnostic: str,
+) -> None:
+    """Check the nesting limit before verifying the unchanged leaf commitment."""
+    key = SuiteKey(SUITE_ED25519, _SEED)
+    store = _seed_store(tmp_path / "depth.db")
+    try:
+        bundle = export_forensic_bundle(
+            store, scope="task:T-1", level=LEVEL_AUTHORITATIVE, signing_key=key
+        )
+    finally:
+        store.close()
+    entries = cast("list[dict[str, object]]", bundle["entries"])
+    text = json.dumps('quoted " bracket [ and escaped slash \\' * 24)
+    entries[0]["event_json"] = (
+        '{"seq":1,"kind":"claim","payload":{"sample":'
+        + opening * (depth - 2)
+        + text
+        + closing * (depth - 2)
+        + "}}"
+    )
+    trust_path = tmp_path / "trust.json"
+    trust_path.write_text(trust_document(key), encoding="utf-8")
+    bundle_path = tmp_path / "bundle.json"
+    bundle_path.write_text(json.dumps(bundle), encoding="utf-8")
+
+    assert cli.main(["bundle", "verify", str(bundle_path), "--trust-file", str(trust_path)]) == 1
+    assert diagnostic in capsys.readouterr().err
+
+
 def test_export_errors_secret_refusal_range_gaps_and_cli_roundtrip(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],

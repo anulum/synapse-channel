@@ -20,6 +20,7 @@ export const FORENSIC_BUNDLE_DOMAIN = "synapse.evidence-bundle.v1";
 const HEX64 = /^[0-9a-f]{64}$/;
 const CONTRACT_RE = /^([a-z][a-z0-9-]*(?:\.[a-z][a-z0-9-]*)*)\.v([1-9][0-9]*)(?:\.(0|[1-9][0-9]*))?$/;
 const URLSAFE_B64 = /^[A-Za-z0-9_-]+={0,2}$/;
+const MAX_EVENT_JSON_DEPTH = 512;
 
 const KNOWN_FIELDS = new Set([
   "contract",
@@ -179,6 +180,27 @@ async function rootFromPath(
   return sha256Bytes(concatBytes(prefix, last, right));
 }
 
+/** Check the Core document limit without counting delimiters inside JSON strings. */
+function exceedsEventJsonDepth(text: string): boolean {
+  if (text.length <= MAX_EVENT_JSON_DEPTH) return false;
+  let depth = 0;
+  let quoted = false;
+  for (let at = 0; at < text.length; at += 1) {
+    const character = text[at];
+    if (character === '"') {
+      quoted = !quoted;
+    } else if (quoted) {
+      if (character === "\\") at += 1;
+    } else if (character === "[" || character === "{") {
+      depth += 1;
+      if (depth > MAX_EVENT_JSON_DEPTH) return true;
+    } else if (character === "]" || character === "}") {
+      depth = Math.max(0, depth - 1);
+    }
+  }
+  return false;
+}
+
 function containsSecretKey(value: unknown): boolean {
   if (Array.isArray(value)) return value.some((item) => containsSecretKey(item));
   if (isPlainObject(value)) {
@@ -306,6 +328,7 @@ export async function verifyForensicBundle(
     } else {
       const eventJson = entry["event_json"];
       if (typeof eventJson !== "string" || !eventJson) return { ok: false, reason: "invalid_entry" };
+      if (exceedsEventJsonDepth(eventJson)) return { ok: false, reason: "invalid_entry" };
       let parsed: unknown;
       try {
         parsed = JSON.parse(eventJson);

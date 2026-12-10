@@ -43,6 +43,7 @@ from synapse_channel.core.merkle import (
     verify_inclusion,
 )
 from synapse_channel.core.persistence import EventStore, StoredEvent
+from synapse_channel.core.protocol import JSONDepthError, loads_document
 from synapse_channel.core.reproduce import AUTHORITATIVE_KINDS
 from synapse_channel.core.signature_suite import (
     SignatureSuiteError,
@@ -178,14 +179,15 @@ def _event_leaf_hex(event_json: str) -> str:
 
 def _contains_secret_key(value: object) -> bool:
     """Return whether ``value`` contains any forbidden secret-key material key."""
-    if isinstance(value, Mapping):
-        for key, inner in value.items():
-            if isinstance(key, str) and key.lower() in FORBIDDEN_SECRET_KEYS:
+    pending = [value]
+    while pending:
+        item = pending.pop()
+        if isinstance(item, Mapping):
+            if any(isinstance(key, str) and key.lower() in FORBIDDEN_SECRET_KEYS for key in item):
                 return True
-            if _contains_secret_key(inner):
-                return True
-    elif isinstance(value, list):
-        return any(_contains_secret_key(item) for item in value)
+            pending.extend(item.values())
+        elif isinstance(item, list):
+            pending.extend(item)
     return False
 
 
@@ -435,7 +437,11 @@ def _check_disclosed_event(event_json: object, *, seq: int, kind: str, leaf_hex:
     if not isinstance(event_json, str) or not event_json:
         raise ForensicBundleError("disclosed entry missing event_json", reason="invalid_entry")
     try:
-        parsed = json.loads(event_json)
+        parsed = loads_document(event_json)
+    except JSONDepthError as exc:
+        raise ForensicBundleError(
+            "disclosed event_json exceeds the JSON depth limit", reason="invalid_entry"
+        ) from exc
     except json.JSONDecodeError as exc:
         raise ForensicBundleError(
             "disclosed event_json is not JSON", reason="invalid_entry"

@@ -39,6 +39,8 @@ execution evidence when carrying a release claim forward.
   serving rules, workflow policies, and outbound MCP configurations.
 - Apply the 512-level JSON depth limit to backup manifests, wrapped-key
   metadata, escrow shares and manifests, and attestation files.
+- Apply the 512-level JSON depth limit to disclosed events during offline
+  forensic bundle verification in Python and TypeScript.
 
 ## [0.99.75] - 2026-12-09
 

@@ -153,6 +153,28 @@ describe("synapse.evidence-bundle.v1 (forensic) refusals on a freshly signed bun
 
   const clone = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 
+  it("checks disclosed event nesting before verifying the unchanged leaf commitment", async () => {
+    const { bundle, trust } = await fixtureBundle();
+    const text = JSON.stringify('quoted " bracket [ and escaped slash \\'.repeat(24));
+    const cases = [
+      { depth: 512, opening: "[", closing: "]", reason: "leaf_hash_mismatch" },
+      { depth: 513, opening: '{"item":', closing: "}", reason: "invalid_entry" },
+    ];
+    for (const { depth, opening, closing, reason } of cases) {
+      const candidate = clone(bundle);
+      candidate.entries[0]!["event_json"] =
+        '{"seq":1,"kind":"claim","payload":{"sample":'
+        + opening.repeat(depth - 2)
+        + text
+        + closing.repeat(depth - 2)
+        + "}}";
+      expect(await verifyForensicBundle(candidate, trust), `depth ${depth}`).toMatchObject({
+        ok: false,
+        reason,
+      });
+    }
+  });
+
   it("verifies the fresh bundle and covers the canonical JSON edges", async () => {
     const { bundle, trust } = await fixtureBundle();
     const result = await verifyForensicBundle(bundle, trust);
