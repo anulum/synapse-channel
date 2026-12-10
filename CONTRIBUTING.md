@@ -415,6 +415,16 @@ installed authority, migration exclusion or recovery custody.
   changing a declaration. The Deptry settings in `pyproject.toml` record the
   optional engines loaded at runtime and the operator-provided SQLCipher
   fallback.
+- **Lowest direct dependencies.** The compatibility workflow builds the wheel
+  once and tests it on Python 3.11 through 3.15 with the lowest compatible
+  direct versions from the `all` and `a2a-grpc` extras. It runs the live Hub
+  smoke and exercises the installed optional runtimes. For local replay,
+  install `.github/requirements/requirements-lowest-dependencies.txt` with
+  `pip install --require-hashes` in a separate tooling environment. The runner
+  also needs the TSS2 development libraries, Software TPM and SoftHSM packages
+  listed in the workflow. Invoke
+  `tools/run_lowest_dependencies.sh WHEEL NEW_OUTPUT_DIR [PYTHON]`
+  with a built wheel and an unused output path.
 - **Shell scripts.** The CI lint job and local preflight run ShellCheck on all
   tracked `.sh`, `.bash` and `.zsh` files. Install ShellCheck to run the same
   check locally.

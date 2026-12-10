@@ -30,6 +30,8 @@ execution evidence when carrying a release claim forward.
   boundaries in CI and local preflight.
 - Check Python runtime imports against the project's declared dependencies
   in CI and local preflight.
+- Test the installed wheel with the lowest compatible direct dependencies
+  across the supported Python versions.
 - Bound each tmux control request made by `synapse label` to ten seconds, so
   a silent server cannot block the command indefinitely.
 - Keep `synapse doctor --json --notify-cmd` output parseable by sending
@@ -289,6 +291,8 @@ children through the audited launcher.
 
 ### Changed
 
+- The `wasm` extra requires Wasmtime 27.0.1 or newer for the fuel and filesystem
+  permission APIs used by the sandbox.
 - The `mcp` extra declares its direct AnyIO, Pydantic and Starlette dependencies,
   and the `otel` extra declares its direct OpenTelemetry API dependency.
   The development and `all` profiles include both sets.
