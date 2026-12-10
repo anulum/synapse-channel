@@ -24,6 +24,8 @@ execution evidence when carrying a release claim forward.
   a silent server cannot block the command indefinitely.
 - Keep `synapse doctor --json --notify-cmd` output parseable by sending
   the notification command's output to stderr.
+- Close stdin for the read-only systemd probes in `synapse setup inspect`
+  so they cannot consume the caller's input.
 
 ## [0.99.75] - 2026-12-09
 

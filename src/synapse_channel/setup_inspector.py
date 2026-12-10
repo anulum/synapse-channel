@@ -12,7 +12,6 @@ from __future__ import annotations
 import os
 import platform
 import shutil
-import subprocess  # nosec B404 # fixed argument vectors only, never a shell
 import sys
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
@@ -21,6 +20,7 @@ from pathlib import Path
 from synapse_channel import __version__
 from synapse_channel.cli_doctor import _diagnose
 from synapse_channel.client.diagnostics import Diagnosis
+from synapse_channel.core import process_launch
 from synapse_channel.setup_contract import SETUP_SCHEMA_VERSION, SetupCheck
 from synapse_channel.setup_profiles import SetupProfile
 
@@ -53,19 +53,18 @@ def current_platform() -> PlatformSnapshot:
 
 def _systemd_user_query(
     executable: str, *arguments: str
-) -> subprocess.CompletedProcess[str] | None:
+) -> process_launch.CompletedProcess[str] | None:
     """Run a read-only user-manager query with a two-second deadline and captured output."""
     try:
-        completed = subprocess.run(  # nosec B603 # argument vector, never a shell
+        return process_launch.run(
             [executable, "--user", *arguments],
-            capture_output=True,
-            text=True,
-            check=False,
             timeout=2.0,
+            text=True,
+            stdout=process_launch.PIPE,
+            stderr=process_launch.PIPE,
         )
-    except (OSError, subprocess.TimeoutExpired):
+    except (OSError, process_launch.TimeoutExpired):
         return None
-    return completed
 
 
 def systemd_user_manager_available(executable: str) -> bool:

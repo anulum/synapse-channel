@@ -22,6 +22,7 @@ from synapse_channel.cli import main
 from synapse_channel.cli_query_transport import _query_hub
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.client.diagnostics import Diagnosis
+from synapse_channel.core import process_launch
 from synapse_channel.core.protocol import MessageType
 from synapse_channel.setup_contract import setup_schema
 from synapse_channel.setup_inspector import (
@@ -63,11 +64,16 @@ async def test_inspection_is_ready_deterministic_and_schema_valid(
 
     def read_service(argv: list[str], **options: object) -> CompletedProcess[str]:
         """Record the exact query and return a successful systemd response."""
-        assert options == {"capture_output": True, "text": True, "check": False, "timeout": 2.0}
+        assert options == {
+            "timeout": 2.0,
+            "text": True,
+            "stdout": process_launch.PIPE,
+            "stderr": process_launch.PIPE,
+        }
         commands.append(argv)
         return CompletedProcess(argv, 0, stdout="4321\n")
 
-    monkeypatch.setattr("synapse_channel.setup_inspector.subprocess.run", read_service)
+    monkeypatch.setattr("synapse_channel.setup_inspector.process_launch.run", read_service)
 
     async def inspect() -> dict[str, object]:
         return await inspect_setup(
@@ -163,12 +169,12 @@ def test_systemd_probe_reports_success_nonzero_and_execution_failure(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(
-        "synapse_channel.setup_inspector.subprocess.run",
+        "synapse_channel.setup_inspector.process_launch.run",
         lambda *_args, **_kwargs: CompletedProcess([], 0),
     )
     assert systemd_user_manager_available("/usr/bin/systemctl") is True
     monkeypatch.setattr(
-        "synapse_channel.setup_inspector.subprocess.run",
+        "synapse_channel.setup_inspector.process_launch.run",
         lambda *_args, **_kwargs: CompletedProcess([], 1),
     )
     assert systemd_user_manager_available("/usr/bin/systemctl") is False
@@ -176,7 +182,7 @@ def test_systemd_probe_reports_success_nonzero_and_execution_failure(
     def unavailable(*_args: Any, **_kwargs: Any) -> CompletedProcess[str]:
         raise OSError("not executable")
 
-    monkeypatch.setattr("synapse_channel.setup_inspector.subprocess.run", unavailable)
+    monkeypatch.setattr("synapse_channel.setup_inspector.process_launch.run", unavailable)
     assert systemd_user_manager_available("/usr/bin/systemctl") is False
 
 
@@ -184,22 +190,22 @@ def test_systemd_hub_pid_probe_requires_a_successful_positive_pid(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(
-        "synapse_channel.setup_inspector.subprocess.run",
+        "synapse_channel.setup_inspector.process_launch.run",
         lambda *_args, **_kwargs: CompletedProcess([], 0, stdout="4321\n"),
     )
     assert systemd_user_hub_pid("/usr/bin/systemctl") == 4321
     monkeypatch.setattr(
-        "synapse_channel.setup_inspector.subprocess.run",
+        "synapse_channel.setup_inspector.process_launch.run",
         lambda *_args, **_kwargs: CompletedProcess([], 1, stdout="4321\n"),
     )
     assert systemd_user_hub_pid("/usr/bin/systemctl") is None
     monkeypatch.setattr(
-        "synapse_channel.setup_inspector.subprocess.run",
+        "synapse_channel.setup_inspector.process_launch.run",
         lambda *_args, **_kwargs: CompletedProcess([], 0, stdout="0\n"),
     )
     assert systemd_user_hub_pid("/usr/bin/systemctl") is None
     monkeypatch.setattr(
-        "synapse_channel.setup_inspector.subprocess.run",
+        "synapse_channel.setup_inspector.process_launch.run",
         lambda *_args, **_kwargs: CompletedProcess([], 0, stdout="invalid\n"),
     )
     assert systemd_user_hub_pid("/usr/bin/systemctl") is None

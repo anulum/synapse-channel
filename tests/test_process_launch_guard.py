@@ -87,7 +87,6 @@ MIGRATING = {
     "src/synapse_channel/service_setup.py": frozenset({"import subprocess"}),
     "src/synapse_channel/session_ledger_collect.py": frozenset({"import subprocess"}),
     "src/synapse_channel/setup_executor.py": frozenset({"import subprocess"}),
-    "src/synapse_channel/setup_inspector.py": frozenset({"import subprocess"}),
     "src/synapse_channel/setup_verifier.py": frozenset({"import subprocess"}),
 }
 
@@ -114,7 +113,6 @@ NOSEC_LINES = {
     "src/synapse_channel/service_setup.py": 1,
     "src/synapse_channel/session_ledger_collect.py": 1,
     "src/synapse_channel/setup_executor.py": 1,
-    "src/synapse_channel/setup_inspector.py": 2,
     "src/synapse_channel/setup_verifier.py": 1,
     "src/synapse_channel/shell_integration.py": 1,
     "src/synapse_channel/update_check.py": 1,

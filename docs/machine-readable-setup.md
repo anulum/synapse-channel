@@ -55,6 +55,8 @@ The `inspection` document reports:
   `MainPID`, when one exists.
 
 The command uses the same identity and hub diagnostics as `synapse doctor`.
+On Linux, each systemd query has a two-second deadline and runs with stdin
+closed, so inspection leaves any piped input available to the caller.
 With `--json`, stdout contains one inspection or error document. Connection
 diagnostics go to stderr.
 `--project`, `--id`, and `--uri` select non-secret inputs. A secured hub may use
