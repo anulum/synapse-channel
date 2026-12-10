@@ -38,6 +38,9 @@ the bearer after it.
 
 ## Configuration
 
+The gate configuration, bearer records and seat-token claims refuse JSON
+nesting beyond 512 object or array levels.
+
 The configuration is an owner-only JSON file, `synapse-mcp-gate.v1`:
 
 ```json

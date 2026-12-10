@@ -9,7 +9,6 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -18,6 +17,7 @@ from cryptography.hazmat.primitives.serialization import load_pem_public_key
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.secret_files import SecretFileError, read_secret_file
 from synapse_channel.mcp.wake_http import WakeEndpoint
 
@@ -203,7 +203,7 @@ def parse_http_auth_config(raw: bytes) -> HttpAuthConfig:
     try:
         if len(raw) > 65536:
             raise ValueError("remote MCP configuration exceeds its byte budget")
-        json.loads(raw, object_pairs_hook=_unique_object)
+        loads_document(raw, object_pairs_hook=_unique_object)
         return HttpAuthConfig.model_validate_json(raw)
     except (ValidationError, ValueError, TypeError, UnicodeError) as exc:
         raise HttpConfigError("remote MCP authentication configuration is invalid") from exc

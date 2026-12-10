@@ -183,8 +183,6 @@ MIGRATING = {
     "src/synapse_channel/core/review_feedback_store.py": 2,
     "src/synapse_channel/core/spend_ledger.py": 6,
     "src/synapse_channel/core/verdict_records.py": 1,
-    "src/synapse_channel/mcp/gate_config.py": 2,
-    "src/synapse_channel/mcp/http_config.py": 1,
     "src/synapse_channel/mcp/http_inbox_bound.py": 1,
     "src/synapse_channel/mcp/inbox.py": 1,
     "src/synapse_channel/mcp/wake_observation.py": 2,

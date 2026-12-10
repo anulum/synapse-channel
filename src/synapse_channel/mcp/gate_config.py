@@ -31,6 +31,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.protocol import JSONDepthError, loads_document
 from synapse_channel.core.secure_path import SecurePathError, read_owner_only_file_bytes
 
 GATE_CONFIG_SCHEMA = "synapse-mcp-gate.v1"
@@ -142,7 +143,9 @@ def _read_json(path: Path, purpose: str) -> Mapping[str, object]:
     except (OSError, SecurePathError) as exc:
         raise GateConfigError(f"cannot read the {purpose}: {exc}") from exc
     try:
-        document = json.loads(raw, object_pairs_hook=_strict_object)
+        document = loads_document(raw, object_pairs_hook=_strict_object)
+    except JSONDepthError as exc:
+        raise GateConfigError(f"the {purpose} exceeds the JSON depth limit") from exc
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise GateConfigError(f"the {purpose} must be a UTF-8 JSON object") from exc
     if not isinstance(document, dict):
@@ -421,7 +424,7 @@ def read_seat_token(path: Path, *, now: datetime | None = None) -> bytes:
         raise SeatTokenError("the seat token is not an issuer token")
     payload = match.group(1)
     try:
-        claims = json.loads(base64.urlsafe_b64decode(payload + b"=" * (-len(payload) % 4)))
+        claims = loads_document(base64.urlsafe_b64decode(payload + b"=" * (-len(payload) % 4)))
     except (binascii.Error, UnicodeDecodeError, json.JSONDecodeError):
         raise SeatTokenError("the seat token is not an issuer token") from None
     expiry = claims.get("exp") if isinstance(claims, dict) else None

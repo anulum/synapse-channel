@@ -67,6 +67,16 @@ def test_serve_runs_the_gate_on_a_valid_configuration(tmp_path: Path) -> None:
     assert cli_mcp_gate._cmd_serve(_args("serve", "--config", str(config)), runner=interrupted) == 0
 
 
+def test_serve_reports_gate_configuration_depth_limit(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Report the JSON document limit before the server starts."""
+    config = owner_file(tmp_path / "gate.json", "[" * 513 + "null" + "]" * 513)
+
+    assert cli.main(["mcp-gate", "serve", "--config", str(config)]) == 2
+    assert "the gate configuration exceeds the JSON depth limit" in capsys.readouterr().err
+
+
 def test_serve_refuses_a_seat_with_work_changing_grants_or_no_bearer(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

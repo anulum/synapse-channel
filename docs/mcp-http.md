@@ -69,8 +69,9 @@ is no plaintext or WebSocket MCP endpoint.
 
 ## Issuer and grant contract
 
-`--http-auth-file` is a JSON document with the following fields. Unknown fields,
-duplicate JSON keys, invalid keys and shared seat assignments are refused.
+`--http-auth-file` is a JSON document with the following fields. The reader
+refuses unknown fields, duplicate JSON keys, nesting beyond 512 object or
+array levels, invalid keys and shared seat assignments.
 
 | Field | Contract |
 | --- | --- |
