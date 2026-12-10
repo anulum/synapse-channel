@@ -34,6 +34,7 @@ run() {
 run "ruff format"          "$V/ruff" format --check src tests benchmarks examples
 run "ruff lint"            "$V/ruff" check src tests benchmarks examples
 run "import layer contracts" env PYTHONPATH=src "$V/lint-imports" --no-cache --no-logo .importlinter
+run "dependency declarations" "$V/deptry" src
 run "shellcheck"           bash -o pipefail -c 'git ls-files -z -- "*.sh" "*.bash" "*.zsh" | xargs -0 shellcheck --'
 run "hadolint"             tools/run_hadolint.sh
 run "capability manifest"  "$V/python" tools/capability_manifest.py --check

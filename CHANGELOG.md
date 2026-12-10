@@ -28,6 +28,8 @@ execution evidence when carrying a release claim forward.
 - Check Markdown prose with Vale through the same hook locally and in CI.
 - Check the trusted core, Git path identity and Hub configuration import
   boundaries in CI and local preflight.
+- Check Python runtime imports against the project's declared dependencies
+  in CI and local preflight.
 - Bound each tmux control request made by `synapse label` to ten seconds, so
   a silent server cannot block the command indefinitely.
 - Keep `synapse doctor --json --notify-cmd` output parseable by sending
@@ -287,6 +289,9 @@ children through the audited launcher.
 
 ### Changed
 
+- The `mcp` extra declares its direct AnyIO, Pydantic and Starlette dependencies,
+  and the `otel` extra declares its direct OpenTelemetry API dependency.
+  The development and `all` profiles include both sets.
 - CodeQL no longer analyses `tests/semgrep`, the Semgrep policy's rule cases:
   deliberately unsafe code that each rule must catch, never code that runs.
 - `synapse_channel.restore_plan.held_back(entry, row, *, cwd_exists,

@@ -31,6 +31,7 @@ remain unchanged.
    pip install -e ".[dev,benchmark]"
    python -m pip install --require-hashes -r .github/requirements/requirements-config-lint.txt
    python -m pip install --require-hashes --only-binary=:all: -r .github/requirements/requirements-import-linter.txt
+   python -m pip install --require-hashes --only-binary=:all: -r .github/requirements/requirements-deptry.txt
    npm ci --prefix .github/markdownlint --ignore-scripts
    ```
 
@@ -408,6 +409,12 @@ installed authority, migration exclusion or recovery custody.
   `PYTHONPATH=src lint-imports --no-cache --no-logo .importlinter` to check it
   directly. The core dependency hook also checks type-only imports and literal
   dynamic imports.
+- **Dependency declarations.** Run `deptry src` to compare Python runtime
+  imports with project dependencies and extras. CI and preflight run the same
+  check. Review each finding against its loader and installation profile before
+  changing a declaration. The Deptry settings in `pyproject.toml` record the
+  optional engines loaded at runtime and the operator-provided SQLCipher
+  fallback.
 - **Shell scripts.** The CI lint job and local preflight run ShellCheck on all
   tracked `.sh`, `.bash` and `.zsh` files. Install ShellCheck to run the same
   check locally.
