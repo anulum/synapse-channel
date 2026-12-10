@@ -39,6 +39,7 @@ from typing import Any
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.identity_binding import parse_identity_trust_document
 from synapse_channel.core.message_auth import EventSignatureKey, EventSignatureTrustBundle
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.secure_path import apply_owner_only_file, read_owner_only_file_bytes
 
 ENROLLER_ROLE = "identity-enroller"
@@ -83,7 +84,7 @@ def load_enrolled_keys(path: str | Path) -> dict[str, EventSignatureKey]:
         raw = read_owner_only_file_bytes(
             file, purpose="identity enrolment store", max_bytes=MAX_ENROLLMENT_STORE_BYTES
         )
-        return parse_identity_trust_document(json.loads(raw.decode("utf-8")))
+        return parse_identity_trust_document(loads_document(raw.decode("utf-8")))
     except (OSError, ValueError) as exc:
         raise IdentityEnrollmentError(f"identity enrolment store {file}: {exc}") from exc
 

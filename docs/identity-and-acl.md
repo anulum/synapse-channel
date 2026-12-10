@@ -27,6 +27,9 @@ authentication, does not replace signed events, and does not sandbox agents.
 
 ## Implemented (TOFU, shadow tools, and opt-in enforcement)
 
+Identity inventories, trust bundles, enrolment stores, and durable name-to-key
+pin files refuse JSON nesting beyond 512 object or array levels.
+
 The ACL model and its evaluation are implemented in
 :mod:`synapse_channel.core.identity`, :mod:`synapse_channel.core.acl`, and
 :mod:`synapse_channel.core.acl_enforcement`:

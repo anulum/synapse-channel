@@ -100,6 +100,17 @@ def test_identity_audit_malformed_returns_two(
     assert "identity error" in capsys.readouterr().out
 
 
+def test_identity_audit_reports_inventory_depth_limit(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Report the JSON depth limit through the public inventory audit."""
+    inventory = tmp_path / "ids.json"
+    inventory.write_text('{"entry":' * 513 + "null" + "}" * 513, encoding="utf-8")
+
+    assert _run(["identity", "audit", "--identities", str(inventory)]) == 2
+    assert "JSON nested deeper than 512 levels" in capsys.readouterr().out
+
+
 # --- identity keygen -------------------------------------------------------
 
 

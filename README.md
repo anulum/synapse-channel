@@ -1992,7 +1992,7 @@ an installed protected runtime or revocation fencing.
 | Classes | 1841 |
 | Wire message types | 139 |
 | CLI subcommands | 377 |
-| Test functions | 17616 |
+| Test functions | 17617 |
 | Benchmark harnesses | 17 |
 | Documentation pages | 108 |
 | GitHub Actions workflows | 34 |

@@ -40,6 +40,8 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+from synapse_channel.core.protocol import loads_document
+
 logger = logging.getLogger("synapse.hub")
 
 _ED25519_RAW_PUBLIC_KEY_BYTES = 32
@@ -182,7 +184,7 @@ def _validate_public_key(public_key: str) -> None:
 def _load_pins(path: Path) -> dict[str, IdentityPin]:
     """Parse a pin file, refusing a malformed one loudly."""
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = loads_document(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         raise ValueError(f"invalid identity pin file {path}: {exc}") from exc
     if not isinstance(data, dict) or not isinstance(data.get("pins"), dict):

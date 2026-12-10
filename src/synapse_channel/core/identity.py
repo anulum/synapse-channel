@@ -25,6 +25,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.protocol import loads_document
 
 
 class IdentityError(SynapseError, ValueError):
@@ -119,7 +120,7 @@ class IdentityInventory:
         except FileNotFoundError as exc:
             raise IdentityError(f"identity file does not exist: {target}") from exc
         try:
-            data = json.loads(raw)
+            data = loads_document(raw)
         except json.JSONDecodeError as exc:
             raise IdentityError(f"invalid identity JSON: {exc}") from exc
         if not isinstance(data, list):

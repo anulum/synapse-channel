@@ -49,6 +49,7 @@ from synapse_channel.core.message_auth import (
     SignedEventVerificationResult,
     verify_event_signature,
 )
+from synapse_channel.core.protocol import loads_document
 
 _ED25519_RAW_PUBLIC_KEY_BYTES = 32
 DEFAULT_IDENTITY_REPLAY_CAPACITY = 4096
@@ -161,7 +162,7 @@ def load_identity_trust_bundle(
     except FileNotFoundError as exc:
         raise IdentityBindingError(f"identity trust bundle does not exist: {file}") from exc
     try:
-        data = json.loads(raw)
+        data = loads_document(raw)
     except json.JSONDecodeError as exc:
         raise IdentityBindingError(f"invalid identity trust JSON: {exc}") from exc
     return EventSignatureTrustBundle(
@@ -225,7 +226,7 @@ def _load_raw_keys(file: Path) -> list[Any]:
     if not file.is_file():
         return []
     try:
-        data = json.loads(file.read_text(encoding="utf-8"))
+        data = loads_document(file.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         raise IdentityBindingError(f"invalid identity trust JSON: {exc}") from exc
     if not isinstance(data, Mapping) or not isinstance(data.get("keys"), list):
