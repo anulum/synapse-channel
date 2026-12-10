@@ -113,6 +113,7 @@ from synapse_channel.cli_argparse_introspection import (
     snapshot_subparsers,
 )
 from synapse_channel.console_streams import replace_closed_standard_streams
+from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.secret_files import SecretFileError, read_secret_file
 
 
@@ -651,7 +652,13 @@ def main(argv: list[str] | None = None) -> int:
             print(f"cannot read token file: {exc}", file=sys.stderr)
             return 2
     handler: Callable[[argparse.Namespace], int] = args.func
-    return handler(args)
+    try:
+        return handler(args)
+    except SynapseError as exc:
+        if exc.code != "service_command_timeout":
+            raise
+        print(f"synapse {args.command}: {exc}", file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":

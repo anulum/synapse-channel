@@ -40,6 +40,9 @@ synapse init --project myproject --identity myproject/worker
 It prints exact `systemctl --user` commands. `synapse git-init` accepts the same
 `--install-user-services` and `--start-user-services` flags, so claim-aware git
 setup can also write/start the hub, presence, and passive wake-listener units.
+Each service command has a 30-second deadline. On timeout, Synapse stops
+sending subsequent setup commands. The user manager may still be carrying
+out a request it received, so check the affected units before retrying.
 The active provider bridge is intentionally separate and requires an explicit
 `synapse waker install` for each exact seat.
 

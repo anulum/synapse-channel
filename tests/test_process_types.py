@@ -40,7 +40,6 @@ _ALLOWED_SUBPROCESS_IMPORTERS = {
     "mutation_governance.py",
     "result_verification.py",
     "seat_hold.py",
-    "service_setup.py",
     "session_ledger_collect.py",
     "setup_executor.py",
     "setup_inspector.py",

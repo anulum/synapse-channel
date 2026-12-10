@@ -20,11 +20,12 @@ install services.
 from __future__ import annotations
 
 import shutil
-import subprocess  # nosec B404 # fixed argument vectors only, never a shell
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
+from synapse_channel.core import process_launch
+from synapse_channel.core.errors import SynapseError
 from synapse_channel.service_templates import (
     DRILL_SERVICE,
     DRILL_TIMER,
@@ -43,6 +44,13 @@ from synapse_channel.service_templates import (
     validate_systemd_executable as validate_systemd_executable,
 )
 from synapse_channel.terminal_text import shell_command_arg, terminal_text
+from synapse_channel.waker_commands import run_waker_command
+
+
+class ServiceCommandTimeoutError(SynapseError, RuntimeError):
+    """A service setup command stopped waiting before it could confirm its result."""
+
+    code = "service_command_timeout"
 
 
 class CommandRunner(Protocol):
@@ -55,7 +63,7 @@ class CommandRunner(Protocol):
         capture_output: bool = False,
         text: bool = False,
         check: bool = False,
-    ) -> subprocess.CompletedProcess[str]:
+    ) -> process_launch.CompletedProcess[str]:
         """Run a command and return its completed process."""
 
 
@@ -95,14 +103,27 @@ def _ensure_writable_dirs(home: Path | None) -> tuple[Path, ...]:
     return directories
 
 
+def _call_service_command(
+    command: list[str], *, runner: CommandRunner
+) -> process_launch.CompletedProcess[str]:
+    """Capture a setup command and report an unconfirmed result on timeout."""
+    try:
+        return runner(command, capture_output=True, text=True, check=False)
+    except process_launch.TimeoutExpired as exc:
+        detail = f"{command[0]} did not answer within {exc.timeout:g} seconds."
+        if command[0] == "systemctl":
+            detail += " The user service manager may still be carrying out the request."
+        raise ServiceCommandTimeoutError(detail) from exc
+
+
 def _run_service_command(
     command: list[str], *, runner: CommandRunner
-) -> tuple[subprocess.CompletedProcess[str] | None, str]:
+) -> tuple[process_launch.CompletedProcess[str] | None, str]:
     """Run one fixed service command and normalize its failure description."""
     rendered = " ".join(command)
     try:
-        proc = runner(command, capture_output=True, text=True, check=False)
-    except OSError as exc:
+        proc = _call_service_command(command, runner=runner)
+    except (OSError, ServiceCommandTimeoutError) as exc:
         return None, f"failed: {rendered} — {exc}"
     if proc.returncode == 0:
         return proc, ""
@@ -119,7 +140,7 @@ def install_arm_service(
     token_file: str | None = None,
     start: bool = False,
     home: Path | None = None,
-    runner: CommandRunner = subprocess.run,
+    runner: CommandRunner = run_waker_command,
 ) -> ArmServiceInstallResult:
     """Install only the permanent waiter unit and optionally enable it.
 
@@ -190,7 +211,7 @@ def install_ledger_timer(
     start: bool = False,
     drill: bool = False,
     home: Path | None = None,
-    runner: CommandRunner = subprocess.run,
+    runner: CommandRunner = run_waker_command,
 ) -> ArmServiceInstallResult:
     """Install the session ledger's snapshot service and timer, and optionally enable the timer.
 
@@ -260,19 +281,17 @@ def install_ledger_timer(
 
 
 def escaped_instance(
-    identity: str, *, template: str, runner: CommandRunner = subprocess.run
+    identity: str, *, template: str, runner: CommandRunner = run_waker_command
 ) -> str:
     """Return a systemd-safe unit instance name for ``identity``.
 
     ``systemd-escape`` is used when available so identities containing ``/`` or
     other special characters work. A conservative fallback keeps simple project
-    names usable on systems without systemd.
+    names usable when the command returns without a usable name. A timeout
+    raises :class:`ServiceCommandTimeoutError` before any instance can be selected.
     """
-    proc = runner(
-        ["systemd-escape", f"--template={template}", "--", identity],
-        capture_output=True,
-        text=True,
-        check=False,
+    proc = _call_service_command(
+        ["systemd-escape", f"--template={template}", "--", identity], runner=runner
     )
     if proc.returncode == 0 and proc.stdout.strip():
         return proc.stdout.strip()
@@ -310,7 +329,7 @@ def install_user_services(
     synapse_bin: str | None = None,
     start: bool = False,
     home: Path | None = None,
-    runner: CommandRunner = subprocess.run,
+    runner: CommandRunner = run_waker_command,
 ) -> list[str]:
     """Install local-first user services and optionally start them.
 
@@ -333,6 +352,11 @@ def install_user_services(
     -------
     list[str]
         Human-readable actions taken or exact follow-up commands.
+
+    Raises
+    ------
+    ServiceCommandTimeoutError
+        The current command did not confirm its result. Later commands are withheld.
     """
     synapse = synapse_bin or default_synapse_bin()
     units = {
@@ -374,7 +398,7 @@ def install_user_services(
         ["systemctl", "--user", "enable", "--now", arm_unit],
     ]
     for command in commands:
-        proc = runner(command, capture_output=True, text=True, check=False)
+        proc = _call_service_command(command, runner=runner)
         rendered = " ".join(command)
         if proc.returncode == 0:
             lines.append(f"ok: {rendered}")

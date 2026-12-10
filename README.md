@@ -1989,10 +1989,10 @@ an installed protected runtime or revocation fencing.
 | Package version | 0.99.75 |
 | Public API exports | 70 |
 | Package modules | 1252 |
-| Classes | 1839 |
+| Classes | 1840 |
 | Wire message types | 139 |
 | CLI subcommands | 377 |
-| Test functions | 17599 |
+| Test functions | 17601 |
 | Benchmark harnesses | 17 |
 | Documentation pages | 108 |
 | GitHub Actions workflows | 34 |

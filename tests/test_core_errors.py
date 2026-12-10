@@ -298,6 +298,11 @@ FROZEN_ERROR_CODES: dict[str, tuple[str, str, type[BaseException]]] = {
         "native_seat_register",
         ValueError,
     ),
+    "ServiceCommandTimeoutError": (
+        "synapse_channel.service_setup",
+        "service_command_timeout",
+        RuntimeError,
+    ),
     "ServiceQueryError": (
         "synapse_channel.service_dependencies",
         "service_query",

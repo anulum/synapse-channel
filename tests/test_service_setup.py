@@ -8,12 +8,17 @@
 
 from __future__ import annotations
 
+import argparse
 import shutil
 import subprocess
+from functools import partial
 from pathlib import Path
 
 import pytest
 
+from synapse_channel import cli_services
+from synapse_channel.cli import main
+from synapse_channel.core.errors import SynapseError
 from synapse_channel.service_setup import (
     default_synapse_bin,
     escaped_instance,
@@ -328,14 +333,21 @@ def test_install_arm_service_rejects_empty_escaped_instance(tmp_path: Path) -> N
     assert result.lines[-1] == "failed: systemd-escape returned an empty unit name"
 
 
-def test_install_arm_service_reports_systemctl_failure(tmp_path: Path) -> None:
+@pytest.mark.parametrize("timed_out", [False, True])
+def test_install_arm_service_reports_systemctl_failure(tmp_path: Path, timed_out: bool) -> None:
+    """A failed or unconfirmed reload leaves the waiter disabled by the installer."""
+    calls: list[list[str]] = []
+
     def runner(
         args: list[str], *, capture_output: bool = False, text: bool = False, check: bool = False
     ) -> subprocess.CompletedProcess[str]:
+        calls.append(list(args))
         if args[0] == "systemd-escape":
             return subprocess.CompletedProcess(
                 args, 0, stdout="synapse-arm@repo.service\n", stderr=""
             )
+        if timed_out:
+            raise subprocess.TimeoutExpired(args, 30)
         return subprocess.CompletedProcess(args, 1, stdout="", stderr="no user bus")
 
     result = install_arm_service(
@@ -346,7 +358,12 @@ def test_install_arm_service_reports_systemctl_failure(tmp_path: Path) -> None:
     )
 
     assert result.ok is False
-    assert result.lines[-1] == "failed: systemctl --user daemon-reload — no user bus"
+    assert len(calls) == 2
+    if timed_out:
+        assert "systemctl did not answer within 30 seconds." in result.lines[-1]
+        assert "manager may still be carrying out the request" in result.lines[-1]
+    else:
+        assert result.lines[-1] == "failed: systemctl --user daemon-reload — no user bus"
 
 
 def test_install_arm_service_reports_enable_failure(tmp_path: Path) -> None:
@@ -617,6 +634,56 @@ def test_install_user_services_reports_systemctl_failures(tmp_path: Path) -> Non
         "failed: systemctl --user enable --now synapse-hub.service" in line for line in lines
     )
     assert any("unit failed" in line for line in lines)
+
+
+@pytest.mark.parametrize(
+    ("slow_command", "attempted"),
+    [
+        ("systemd-escape", ["systemd-escape"]),
+        ("systemctl", ["systemd-escape", "systemd-escape", "systemctl"]),
+    ],
+)
+def test_init_stops_on_a_service_command_deadline(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    slow_command: str,
+    attempted: list[str],
+) -> None:
+    """The CLI reports an unconfirmed command without attempting later steps."""
+    calls: list[str] = []
+
+    def runner(
+        args: list[str], *, capture_output: bool = False, text: bool = False, check: bool = False
+    ) -> subprocess.CompletedProcess[str]:
+        """Return an escaped unit until the selected command stops answering."""
+        calls.append(args[0])
+        if args[0] == slow_command:
+            raise subprocess.TimeoutExpired(args, 30)
+        return subprocess.CompletedProcess(args, 0, "escaped.service\n", "")
+
+    installer = partial(install_user_services, runner=runner, home=tmp_path)
+    monkeypatch.setattr(
+        cli_services, "_cmd_init", partial(cli_services._cmd_init, service_installer=installer)
+    )
+    assert main(["init", "--project", "repo", "--start-user-services"]) == 1
+    assert calls == attempted
+    assert f"{slow_command} did not answer within 30 seconds." in capsys.readouterr().err
+    assert (tmp_path / ".config" / "systemd" / "user" / "synapse-hub.service").is_file()
+
+
+def test_command_dispatch_preserves_other_domain_failures(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The service timeout boundary leaves unrelated exceptions with their callers."""
+    problem = SynapseError("other handler failure")
+
+    def broken(_args: argparse.Namespace) -> int:
+        """Raise the original error from dispatch."""
+        raise problem
+
+    monkeypatch.setattr(cli_services, "_cmd_init", broken)
+    with pytest.raises(SynapseError) as failure:
+        main(["init"])
+    assert failure.value is problem
 
 
 def test_escaped_instance_falls_back_when_systemd_escape_fails() -> None:

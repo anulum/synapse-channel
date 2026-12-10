@@ -4171,6 +4171,11 @@ hooks come from the inspected project's `.claude` directory.
 commands. It supports Linux systemd user services; native Windows installation
 is not claimed, so use WSL with systemd enabled.
 
+The local service installers give each service command 30 seconds. If the
+client times out while waiting for `systemctl`, the user service manager may
+still be carrying out the request. Read the affected unit status before
+retrying.
+
 Generated shell wrappers, git hooks, and systemd units bind long-option values
 with `=` so an identity such as `--help` remains data, not a new option. Copyable
 operator commands additionally shell-quote terminal-safe values and place `--`
