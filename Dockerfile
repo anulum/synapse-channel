@@ -36,7 +36,7 @@ RUN python -m pip install --no-cache-dir --no-compile --no-deps \
         -r /tmp/requirements-container.txt \
     && python -m pip install --no-cache-dir --no-compile --no-deps --no-index /tmp/*.whl \
     && rm -f /tmp/*.whl /tmp/requirements-container.txt
-USER synapse
+USER 10001
 WORKDIR /home/synapse
 EXPOSE 8876
 VOLUME ["/data"]

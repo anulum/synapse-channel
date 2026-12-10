@@ -477,6 +477,10 @@ set -gx SYNAPSE_AUTO_CONNECT 0  # Fish
 
 ## Container
 
+The standalone image defaults to the unprivileged UID 10001 and the
+primary group of its `synapse` account. Compose selects the owner UID and
+GID of the mounted files.
+
 The canonical Compose profile is production-oriented and fails before startup
 unless you provide owner-controlled paths for its token, SQLCipher key, TLS
 certificate/key, identity trust bundle, health-probe key, and data directory.

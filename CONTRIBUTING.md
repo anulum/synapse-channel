@@ -402,6 +402,9 @@ installed authority, migration exclusion or recovery custody.
 - **Shell scripts.** The CI lint job and local preflight run ShellCheck on all
   tracked `.sh`, `.bash` and `.zsh` files. Install ShellCheck to run the same
   check locally.
+- **Container build recipes.** CI and local preflight run `tools/run_hadolint.sh`
+  over the tracked Dockerfiles and Containerfiles, including the fuzz builder.
+  Install Hadolint 2.16.1 to run the same check locally.
 - **Doctests.** An `Examples` section with `>>>` lines states real behaviour,
   including a refusal where the function has one. A module that gains one is
   listed in `tools/doctest_modules.txt`; `tests/test_doctest_modules.py` runs

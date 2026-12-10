@@ -55,6 +55,19 @@ jobs:
       - name: Check tracked shell scripts with ShellCheck
         shell: bash
         run: git ls-files -z -- '*.sh' '*.bash' '*.zsh' | xargs -0 shellcheck --
+      - name: Check tracked container build recipes with Hadolint
+        shell: bash
+        env:
+          HADOLINT_SHA256: a61d39d96e6567f80066a978f37374116392ebae7024f1e09130eb1c96402244
+          HADOLINT_URL: https://github.com/hadolint/hadolint/releases/download/v2.16.1/hadolint-linux-x86_64
+        run: |
+          tool="$RUNNER_TEMP/hadolint-2.16.1"
+          curl --fail --location --proto '=https' --proto-redir '=https' \
+            --tlsv1.2 --retry 3 --connect-timeout 15 --max-time 120 \
+            --output "$tool" "$HADOLINT_URL"
+          printf '%s  %s\n' "$HADOLINT_SHA256" "$tool" | sha256sum --check --strict
+          chmod 0755 "$tool"
+          tools/run_hadolint.sh "$tool"
       - run: python -m bandit -q -r src -c pyproject.toml
       - name: Semgrep policy (rule cases, then the scan)
         # Semgrep has its own hash-locked environment, apart from the dev tools.
