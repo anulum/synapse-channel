@@ -314,12 +314,20 @@ sys.stdin.read()
 
 
 async def test_child_starts_once_and_drains_stderr(tmp_path: Path) -> None:
-    """A noisy provider cannot block RPC, and starting twice cannot orphan a child."""
-    noisy = _RESPONDER.replace("import json,sys", "import json,sys\nsys.stderr.write('x'*200000)")
+    """Keep an isolated launch context and drain diagnostics before accepting RPC."""
+    directory = tmp_path / "pi workspace"
+    directory.mkdir()
+    noisy = (
+        "import os, sys\n"
+        "from pathlib import Path\n"
+        "assert Path.cwd() == Path(sys.argv[1]).resolve()\n"
+        "assert os.environ['PI_OFFLINE'] == '1'\n"
+        "sys.stderr.write('x' * 200000)\n" + _RESPONDER
+    )
     async with PiRpcProcess(
-        [sys.executable, "-u", "-c", noisy],
-        cwd=tmp_path,
-        environment=os.environ,
+        [sys.executable, "-u", "-c", noisy, str(directory)],
+        cwd=directory,
+        environment={**os.environ, "PI_OFFLINE": "1"},
         timeout=5,
     ) as child:
         with pytest.raises(PiRpcError, match="already started"):

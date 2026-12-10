@@ -135,7 +135,9 @@ before each supported mutation, while another process may still change the
 workspace afterward. Run untrusted models or extensions under an independent
 OS-enforced sandbox when stronger custody is required.
 
-Pi RPC uses LF-delimited UTF-8 JSON records. A command response acknowledges
+Pi RPC uses LF-delimited UTF-8 JSON records. The child runs in the
+participant's working directory with its configured environment. RPC uses
+stdin and stdout, and Synapse drains stderr separately. A command response acknowledges
 receipt only; Synapse waits for `agent_settled` after tool calls, retries and
 queued follow-ups before returning the participant result. A terminated child,
 malformed/oversize frame or timeout yields an error, and the owned process

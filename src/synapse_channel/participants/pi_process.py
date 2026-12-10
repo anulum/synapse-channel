@@ -20,6 +20,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
 
+from synapse_channel.core.process_launch import PIPE, spawn_async
 from synapse_channel.participants.pi_rpc import (
     PiRpcDecoder,
     PiRpcError,
@@ -91,14 +92,15 @@ class PiRpcProcess:
         """Start once with argv and an isolated process group, without a shell."""
         if self._process is not None:
             raise PiRpcError("pi RPC child already started")
-        self._process = await asyncio.create_subprocess_exec(
-            *self._argv,
-            stdin=asyncio.subprocess.PIPE,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
+        self._process = await spawn_async(
+            self._argv,
+            stdin=PIPE,
+            stdout=PIPE,
+            stderr=PIPE,
             cwd=self._cwd,
             env=self._environment,
             start_new_session=True,
+            native_executable_search=True,
         )
         self._reader = asyncio.create_task(self._read_stdout())
         self._stderr = asyncio.create_task(self._drain_stderr())
