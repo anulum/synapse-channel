@@ -1122,7 +1122,8 @@ must reach everyone immediately.
 
 `synapse lock` acquires a finite hub lease before starting its command. The hub
 grants one live lease per id, so participating contenders wait while that lease
-remains live:
+remains live. The command uses the host's executable search and inherits the
+caller's standard input, output and error streams.
 
 ```bash
 synapse lock quantum:git -- git push          # acquire quantum:git before pushing

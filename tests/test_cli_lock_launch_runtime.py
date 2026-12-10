@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import sys
 from pathlib import Path
 
@@ -79,8 +80,10 @@ async def test_launch_failure_releases_durable_lock(tmp_path: Path, failure: str
                 "--",
                 sys.executable,
                 "-c",
+                "import sys; assert sys.stdin.read() == 'caller input\\n'; "
                 "print('next-holder-ran'); raise SystemExit(7)",
                 uri=uri,
+                stdin="caller input\n",
             )
             assert next_holder.returncode == 7, next_holder.output
             assert next_holder.stdout.strip() == "next-holder-ran"
@@ -92,5 +95,30 @@ async def test_launch_failure_releases_durable_lock(tmp_path: Path, failure: str
                 "launch/first",
                 "launch/next",
             ]
+
+            if failure == "permission" and os.name == "posix":
+                named_task = "launch-permission-in-path"
+                search_path = os.pathsep.join((str(tmp_path), os.environ.get("PATH", os.defpath)))
+                denied = await asyncio.to_thread(
+                    run_cli,
+                    "lock",
+                    named_task,
+                    "--name",
+                    "launch/named",
+                    "--",
+                    executable.name,
+                    uri=uri,
+                    cwd=tmp_path,
+                    env={"PATH": search_path, "LC_ALL": "C"},
+                )
+                assert denied.returncode == 126, denied.output
+                assert "Permission denied" in denied.stderr
+                assert named_task not in hub.state.claims
+                named_events = [
+                    row.kind
+                    for row in journal.iter_events()
+                    if row.payload.get("task_id") == named_task
+                ]
+                assert named_events == ["claim", "release"]
     finally:
         journal.close()

@@ -15,6 +15,8 @@ import os
 import signal
 import sys
 
+from synapse_channel.core import process_launch
+
 
 async def _reap_direct_child(proc: asyncio.subprocess.Process) -> None:
     """Wait until the direct child has a status."""
@@ -99,7 +101,12 @@ async def run_locked_subprocess(command: list[str]) -> int:
         After interrupted process termination and reaping have completed.
     """
     try:
-        proc = await asyncio.create_subprocess_exec(*command, start_new_session=os.name != "nt")
+        proc = await process_launch.spawn_async(
+            command,
+            stdin=process_launch.INHERIT,
+            start_new_session=os.name != "nt",
+            native_executable_search=True,
+        )
     except OSError as exc:
         print(f"lock: cannot execute {command[0]!r}: {exc.strerror}", file=sys.stderr)
         return 127 if isinstance(exc, FileNotFoundError) else 126

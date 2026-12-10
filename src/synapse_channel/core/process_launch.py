@@ -7,13 +7,15 @@
 # SYNAPSE_CHANNEL — the one audited module that starts child processes
 """Start child processes through one audited set of rules.
 
-Every launch takes an argument vector and never a shell. The executable is
-resolved once, as the child would resolve it: a bare name is searched on the
+Every launch takes an argument vector and never a shell. By default, the launcher
+resolves the executable as the child would: a bare name is searched on the
 ``PATH`` of the environment the child receives, a path with a separator is taken
 relative to the child's working directory, and a name that resolves to nothing
 raises :class:`FileNotFoundError` exactly as a failed launch does. An argument
 vector given as one string, an empty vector, an empty executable name and an
-argument with a NUL byte are refused before anything starts.
+argument with a NUL byte are refused before anything starts. Asynchronous
+operator commands can request the platform's executable search to preserve
+its native launch errors.
 
 Standard input is closed unless the caller passes input or explicitly shares
 this process's stream with :data:`INHERIT`. A non-interactive :func:`run` needs a
@@ -107,6 +109,19 @@ Stream: TypeAlias = int | IO[Any] | _Inherit
 PathText: TypeAlias = str | os.PathLike[str]
 
 
+def _validated_argv(argv: Sequence[str]) -> list[str]:
+    """Copy an argument vector and reject inputs the subprocess cannot use."""
+    if isinstance(argv, (str, bytes, bytearray)):
+        raise TypeError("argv must be a sequence of arguments, not one string")
+    arguments = list(argv)
+    if not arguments or arguments[0] == "":
+        raise ValueError("argv must name an executable")
+    for argument in arguments:
+        if "\x00" in argument:
+            raise ValueError("argv elements must not contain a NUL byte")
+    return arguments
+
+
 def resolve_argv(
     argv: Sequence[str],
     *,
@@ -145,14 +160,7 @@ def resolve_argv(
     FileNotFoundError
         If a bare executable name is not found on the search path.
     """
-    if isinstance(argv, (str, bytes, bytearray)):
-        raise TypeError("argv must be a sequence of arguments, not one string")
-    arguments = list(argv)
-    if not arguments or arguments[0] == "":
-        raise ValueError("argv must name an executable")
-    for argument in arguments:
-        if "\x00" in argument:
-            raise ValueError("argv elements must not contain a NUL byte")
+    arguments = _validated_argv(argv)
     arguments[0] = _executable(arguments[0], env=env, cwd=cwd)
     return arguments
 
@@ -484,6 +492,7 @@ async def spawn_async(
     process_group: int | None = None,
     pass_fds: Collection[int] = (),
     limit: int | None = None,
+    native_executable_search: bool = False,
 ) -> Process:
     """Start a child on the running event loop and return without waiting.
 
@@ -498,13 +507,18 @@ async def spawn_async(
     limit : int or None, optional
         Byte ceiling of each piped stream's buffer (asyncio's default when
         ``None``); a longer line raises when read.
+    native_executable_search : bool, optional
+        Let the platform resolve the validated executable. Operator commands
+        use this to preserve native launch errors such as permission denied.
 
     Returns
     -------
     Process
         The running child. The caller waits for it.
     """
-    arguments = resolve_argv(argv, env=env, cwd=cwd)
+    arguments = (
+        _validated_argv(argv) if native_executable_search else resolve_argv(argv, env=env, cwd=cwd)
+    )
     options = _common(
         env=env,
         cwd=cwd,
