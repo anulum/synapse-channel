@@ -64,9 +64,6 @@ MIGRATING = {
     "src/synapse_channel/guardrail_regex.py": frozenset({"asyncio.create_subprocess_exec"}),
     "src/synapse_channel/mcp/wake_dispatch.py": frozenset({"asyncio.create_subprocess_exec"}),
     "src/synapse_channel/operations/runner.py": frozenset({"import subprocess"}),
-    "src/synapse_channel/participants/allowance_read.py": frozenset(
-        {"asyncio.create_subprocess_exec"}
-    ),
     "src/synapse_channel/participants/headless_kernel.py": frozenset({"import subprocess"}),
     "src/synapse_channel/participants/headless_opencode.py": frozenset({"import subprocess"}),
     "src/synapse_channel/participants/pi_process.py": frozenset({"asyncio.create_subprocess_exec"}),

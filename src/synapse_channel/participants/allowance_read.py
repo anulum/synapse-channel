@@ -12,7 +12,6 @@ from __future__ import annotations
 import asyncio
 import json
 import os
-from asyncio import create_subprocess_exec
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
 from typing import Final, cast
@@ -20,6 +19,7 @@ from typing import Final, cast
 from synapse_channel import __version__
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.owned_process import kill_owned_process
+from synapse_channel.core.process_launch import DEVNULL, PIPE, spawn_async
 from synapse_channel.participants.allowance import AllowanceWindow, Reader, cli_version
 from synapse_channel.participants.allowance_adapters import (
     allowance_windows,
@@ -42,13 +42,14 @@ async def _child(
     argv: tuple[str, ...], *, interactive: bool = False
 ) -> AsyncIterator[asyncio.subprocess.Process]:
     """Own one bounded vendor child and discard its unfiltered diagnostics."""
-    process = await create_subprocess_exec(
-        *argv,
-        stdin=asyncio.subprocess.PIPE if interactive else asyncio.subprocess.DEVNULL,
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.DEVNULL,
+    process = await spawn_async(
+        argv,
+        stdin=PIPE if interactive else DEVNULL,
+        stdout=PIPE,
+        stderr=DEVNULL,
         limit=ALLOWANCE_INPUT_LIMIT,
         start_new_session=os.name == "posix",
+        native_executable_search=True,
     )
     try:
         yield process

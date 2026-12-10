@@ -4777,6 +4777,9 @@ Agy reports plan buckets through its usage command. Grok reports
 ``unknown`` pending verification of its plan response with a running
 Grok leader. Reading an allowance leaves model turns and the spend
 ledger untouched.
+Live readers use the seat's executable search path and discard vendor
+stderr. Version and usage commands receive closed stdin. The Codex
+app-server uses a private pipe for its read-only requests.
 
 For Claude, use ``claude-statusline`` with a captured status-line JSON
 record or ``claude-stream`` with an existing stream of rate-limit events.

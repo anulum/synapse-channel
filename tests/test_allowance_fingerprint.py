@@ -13,6 +13,7 @@ import asyncio
 import json
 import os
 import sys
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -33,6 +34,7 @@ from synapse_channel.core.allowance_snapshot import (
     AllowanceSnapshotError,
     parse_reported_allowance,
 )
+from synapse_channel.core.process_launch import spawn_async
 from synapse_channel.participants import allowance_identity, allowance_read
 from synapse_channel.participants.allowance import AllowanceIdentity, AllowanceWindow, snapshot
 from synapse_channel.participants.allowance_identity import (
@@ -305,13 +307,11 @@ print(json.dumps({"id": req["id"], "result": {"account": {"type": "apiKey"},
             encoding="utf-8",
         )
 
-        async def launch(binary: str, *args: str, **kwargs: Any) -> asyncio.subprocess.Process:
-            assert binary == "codex"
-            return await asyncio.create_subprocess_exec(
-                sys.executable, str(script), *args, **kwargs
-            )
+        async def launch(argv: Sequence[str], **kwargs: Any) -> asyncio.subprocess.Process:
+            assert argv[0] == "codex"
+            return await spawn_async((sys.executable, str(script), *argv[1:]), **kwargs)
 
-        monkeypatch.setattr(allowance_read, "create_subprocess_exec", launch)
+        monkeypatch.setattr(allowance_read, "spawn_async", launch)
         result = asyncio.run(read_codex_account())
         assert result == {"account": {"type": "apiKey"}, "requiresOpenaiAuth": True}
 

@@ -11,11 +11,13 @@ from __future__ import annotations
 
 import asyncio
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+from synapse_channel.core.process_launch import spawn_async
 from synapse_channel.participants import allowance_read
 from synapse_channel.participants.allowance_read import read_live_allowance
 
@@ -25,11 +27,11 @@ def _native_cli(path: Path, monkeypatch: pytest.MonkeyPatch, *, name: str, code:
     script = path / f"{name}.py"
     script.write_text(code, encoding="utf-8")
 
-    async def launch(binary: str, *args: str, **kwargs: Any) -> asyncio.subprocess.Process:
-        assert binary == name
-        return await asyncio.create_subprocess_exec(sys.executable, str(script), *args, **kwargs)
+    async def launch(argv: Sequence[str], **kwargs: Any) -> asyncio.subprocess.Process:
+        assert argv[0] == name
+        return await spawn_async((sys.executable, str(script), *argv[1:]), **kwargs)
 
-    monkeypatch.setattr(allowance_read, "create_subprocess_exec", launch)
+    monkeypatch.setattr(allowance_read, "spawn_async", launch)
 
 
 def test_live_codex_uses_only_the_rate_limit_rpc(
@@ -44,6 +46,7 @@ def test_live_codex_uses_only_the_rate_limit_rpc(
 import sys
 
 if sys.argv[1:] == ["--version"]:
+    assert sys.stdin.buffer.read() == b""
     print("codex-cli 1.2.3")
     sys.exit()
 assert sys.argv[1:] == ["app-server", "--listen", "stdio://"]
@@ -90,6 +93,7 @@ if sys.argv[1:] == ["--version"]:
     print("1.2.3")
     sys.exit()
 assert sys.argv[1:] == ["usage", "--json"]
+assert sys.stdin.buffer.read() == b""
 print("sensitive vendor diagnostic", file=sys.stderr, flush=True)
 {code}
 """,
@@ -140,8 +144,8 @@ def test_missing_native_executable_reports_unavailable(
 ) -> None:
     """Try both native commands against a genuinely empty executable path."""
 
-    async def launch(binary: str, *args: str, **kwargs: Any) -> asyncio.subprocess.Process:
-        return await asyncio.create_subprocess_exec(str(tmp_path / binary), *args, **kwargs)
+    async def launch(argv: Sequence[str], **kwargs: Any) -> asyncio.subprocess.Process:
+        return await spawn_async((str(tmp_path / argv[0]), *argv[1:]), **kwargs)
 
-    monkeypatch.setattr(allowance_read, "create_subprocess_exec", launch)
+    monkeypatch.setattr(allowance_read, "spawn_async", launch)
     assert asyncio.run(read_live_allowance("grok", timeout=5)) == (None, (), "unavailable")
