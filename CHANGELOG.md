@@ -62,6 +62,8 @@ execution evidence when carrying a release claim forward.
   and to the Hub health response used for restore grace.
 - Apply the 512-level JSON depth limit to managed Claude Code and Codex
   integration ownership records, upgrade recipes and MCP diagnosis.
+- Apply the 512-level JSON depth limit to native hook input and local
+  seat registration documents.
 
 ## [0.99.75] - 2026-12-09
 

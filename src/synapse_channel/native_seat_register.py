@@ -27,6 +27,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.protocol import loads_document
 
 SCHEMA = "native-seat-registration-v1"
 """Schema name written into every registration file."""
@@ -104,15 +105,15 @@ def register(
 def load(directory: Path) -> tuple[Registration, ...]:
     """Return every readable registration, oldest first.
 
-    A file that is not a registration of the known schema is left out; it is
-    never repaired or removed.
+    Unreadable files and unknown schemas are left out of the result. Every
+    registration file remains as written.
     """
     found: list[tuple[str, str, Registration]] = []
     if not directory.is_dir():
         return ()
     for path in directory.glob("*.json"):
         try:
-            data = json.loads(path.read_text(encoding="utf-8"))
+            data = loads_document(path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
         if not isinstance(data, dict) or data.get("schema") != SCHEMA:

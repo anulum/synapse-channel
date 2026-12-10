@@ -3951,7 +3951,7 @@ exits `2` before the command runs.
 | `recorded/<date>/` | the hub answered `native_message_recorded`; the entry carries the event's sequence number |
 | `failed/` | refused by the hub, or out of attempts |
 | `skipped/<date>/` | a send call with nothing to record, for example without text |
-| `unparsed/` | input that was not JSON |
+| `unparsed/` | unreadable JSON input, including documents nested more than 512 levels |
 
 An entry is named after the native session and the tool call, so the same call
 delivered twice makes one entry and one event. This holds when several hook
@@ -3998,7 +3998,9 @@ is never held across a call to the hub.
 
 The hook knows a native session identifier, not a seat. `synapse native-seat`
 keeps that link in `$XDG_DATA_HOME/synapse/native-seats`, one file per
-statement, newest wins:
+statement. The newest readable registration wins. Files with unreadable JSON,
+including documents nested more than 512 levels, stay on disk and are omitted
+from lookups.
 
 ```bash
 synapse native-seat register --session-id 0f3c9a52-… --seat PROJECT/seat-aaaa --name day-shift

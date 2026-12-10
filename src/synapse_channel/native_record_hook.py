@@ -20,12 +20,12 @@ is registered, and gives up after the spool's attempt limit.
 
 from __future__ import annotations
 
-import json
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.native_hook_claude import recipient_name, record_from_hook
 from synapse_channel.native_seat_register import load, seat_of_name, seat_of_session
 from synapse_channel.native_spool import (
@@ -117,7 +117,7 @@ def run_hook(
     try:
         moment = now()
         try:
-            hook_input = json.loads(raw.decode("utf-8"))
+            hook_input = loads_document(raw.decode("utf-8"))
         except (UnicodeDecodeError, ValueError):
             set_aside(spool_dir, "unparsed", "hook-input", raw, moment)
             return None

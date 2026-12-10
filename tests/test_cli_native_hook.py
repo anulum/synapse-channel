@@ -40,6 +40,7 @@ from synapse_channel.core.auth import TokenAuthenticator
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.journal import EventKind
 from synapse_channel.core.persistence import EventStore
+from synapse_channel.core.protocol import MAX_DOCUMENT_DEPTH
 from synapse_channel.core.secure_path import apply_owner_only_file
 from synapse_channel.native_hook_claude import record_from_hook
 from synapse_channel.native_seat_register import Registration
@@ -72,6 +73,13 @@ def _hook(call_id: str = CALL, text: str = TEXT, message_id: str = MESSAGE_ID) -
             "tool_use_id": call_id,
         }
     ).encode("utf-8")
+
+
+def _with_nested_note(document: str, depth: int) -> str:
+    """Extend one fixture with a scalar in an inert nested note."""
+    arrays = depth - 1
+    note = "[" * arrays + '"inventory"' + "]" * arrays
+    return document.rstrip()[:-1] + ',"note":' + note + "}"
 
 
 class _Stdin:
@@ -212,6 +220,37 @@ async def test_a_hook_call_becomes_one_stored_record_and_a_repeat_adds_none(
     (entry,) = (tmp_path / "spool" / "recorded").glob(f"*/{CALL}__*.json")
     assert json.loads(entry.read_text(encoding="utf-8"))["audit_seq"] > 0
     store.close()
+
+
+async def test_the_hook_retains_overdepth_input_without_recording_it(tmp_path: Path) -> None:
+    """Feed actual stdin and observe the ordinary journal and spool effects."""
+    _register(tmp_path)
+    valid = _with_nested_note(_hook().decode(), MAX_DOCUMENT_DEPTH).encode()
+    deeper = _with_nested_note(
+        _hook("toolu_note", "separate message", "msg-note").decode(), MAX_DOCUMENT_DEPTH + 1
+    ).encode()
+    with EventStore(tmp_path / "hub.db") as store:
+        async with running_hub(SynapseHub(hub_id="hook-limit", journal=store)) as (_, uri):
+            command = [
+                sys.executable,
+                "-B",
+                "-m",
+                "synapse_channel.cli",
+                "native-hook",
+                "claude",
+                "--uri",
+                uri,
+                *_dirs(tmp_path),
+            ]
+            for raw in (valid, deeper):
+                result = await asyncio.to_thread(
+                    subprocess.run, command, input=raw, capture_output=True, timeout=15, check=False
+                )
+                assert (result.returncode, result.stdout, result.stderr) == (0, b"", b"")
+            assert [event["native_call_id"] for event in _events(store)] == [CALL]
+        assert _state(tmp_path) == {"recorded": 1, "unparsed": 1}
+        (retained,) = (tmp_path / "spool" / "unparsed").glob("*.bin")
+        assert retained.read_bytes() == deeper
 
 
 async def test_a_hub_that_is_down_costs_nothing_and_a_later_flush_stores_the_record_once(
@@ -605,6 +644,30 @@ def test_input_that_cannot_be_read_or_is_not_a_call_never_fails_the_hook(
     assert (unreadable, not_json, other_tool) == (0, 0, 0)
     assert (captured.out, captured.err) == ("", "")
     assert _state(tmp_path) == {"unparsed": 1}
+
+
+def test_seat_resolution_omits_overdepth_metadata(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Resolve valid registrations and retain excessive documents as written."""
+    _register(tmp_path)
+    capsys.readouterr()
+    directory = tmp_path / "seats"
+    (registration,) = directory.glob(f"{SESSION}__*.json")
+    original = registration.read_text(encoding="utf-8")
+    options = ["--register-dir", str(directory)]
+    command = ["native-seat", "resolve", "--session-id", SESSION, *options]
+    registration.write_text(_with_nested_note(original, MAX_DOCUMENT_DEPTH), encoding="utf-8")
+    assert main(command) == 0
+    assert capsys.readouterr().out == f"{SENDER}\n"
+
+    deeper = _with_nested_note(original, MAX_DOCUMENT_DEPTH + 1)
+    registration.write_text(deeper, encoding="utf-8")
+    assert main(command) == 1
+    assert capsys.readouterr().out == "not registered\n"
+    assert main(["native-seat", "resolve", "--name", "night-shift", *options]) == 0
+    assert capsys.readouterr().out == f"{RECEIVER}\n"
+    assert registration.read_text(encoding="utf-8") == deeper
 
 
 def test_the_seat_register_commands(
