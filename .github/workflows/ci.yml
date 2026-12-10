@@ -52,6 +52,9 @@ jobs:
       - run: python -m pip install -e . --no-deps
       - run: ruff check src tests benchmarks examples
       - run: ruff format --check src tests benchmarks examples
+      - name: Check tracked shell scripts with ShellCheck
+        shell: bash
+        run: git ls-files -z -- '*.sh' '*.bash' '*.zsh' | xargs -0 shellcheck --
       - run: python -m bandit -q -r src -c pyproject.toml
       - name: Semgrep policy (rule cases, then the scan)
         # Semgrep has its own hash-locked environment, apart from the dev tools.

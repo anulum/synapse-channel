@@ -20,6 +20,8 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- Check tracked shell scripts with ShellCheck in CI and local preflight.
+  The documentation demo recorder reports frame extraction failures.
 - Bound each tmux control request made by `synapse label` to ten seconds, so
   a silent server cannot block the command indefinitely.
 - Keep `synapse doctor --json --notify-cmd` output parseable by sending

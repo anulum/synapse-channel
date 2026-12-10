@@ -399,6 +399,9 @@ installed authority, migration exclusion or recovery custody.
 - **Style.** Code is formatted with `ruff format` and linted with `ruff`
   (`E, F, I, B, UP, D` with the NumPy docstring convention). Public symbols carry
   NumPy-style docstrings.
+- **Shell scripts.** The CI lint job and local preflight run ShellCheck on all
+  tracked `.sh`, `.bash` and `.zsh` files. Install ShellCheck to run the same
+  check locally.
 - **Doctests.** An `Examples` section with `>>>` lines states real behaviour,
   including a refusal where the function has one. A module that gains one is
   listed in `tools/doctest_modules.txt`; `tests/test_doctest_modules.py` runs

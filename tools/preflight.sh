@@ -33,6 +33,7 @@ run() {
 # ci.yml: lint
 run "ruff format"          "$V/ruff" format --check src tests benchmarks examples
 run "ruff lint"            "$V/ruff" check src tests benchmarks examples
+run "shellcheck"           bash -o pipefail -c 'git ls-files -z -- "*.sh" "*.bash" "*.zsh" | xargs -0 shellcheck --'
 run "capability manifest"  "$V/python" tools/capability_manifest.py --check
 run "invariant conformance" "$V/python" tools/invariant_conformance.py --check
 run "Linux sealed-launch capabilities" "$V/python" tools/check_platform_security_caps.py
@@ -75,7 +76,7 @@ rm -rf site coverage.xml
 if command -v typos >/dev/null 2>&1; then
   run "typos"              typos --config _typos.toml
 else
-  printf '\n== typos ==\n  FAIL — typos not installed; run `cargo install typos-cli` (mirrors the pre-commit gate)\n'
+  printf '\n== typos ==\n  FAIL — typos not installed; run cargo install typos-cli (mirrors the pre-commit gate)\n'
   fails+=("typos")
 fi
 

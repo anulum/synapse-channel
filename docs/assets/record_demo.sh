@@ -15,7 +15,7 @@
 # Then, from the repository root:
 #   bash docs/assets/record_demo.sh
 # It writes docs/assets/demo.cast, docs/assets/demo.gif, and docs/assets/demo.png.
-set -u
+set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
 work="$(mktemp -d)"
@@ -61,7 +61,13 @@ agg --cols 86 --rows 27 --font-size 16 --speed 1.15 --idle-time-limit 2 \
 if command -v ffmpeg >/dev/null 2>&1; then
   frames="${work}/frames"; mkdir -p "$frames"
   ffmpeg -y -i "${here}/demo.gif" "${frames}/f_%04d.png" >/dev/null 2>&1
-  cp "$(ls "${frames}"/f_*.png | tail -1)" "${here}/demo.png"
+  shopt -s nullglob
+  frame_files=("$frames"/f_*.png)
+  if [ "${#frame_files[@]}" -eq 0 ]; then
+    printf 'No PNG frames were rendered from %s.\n' "${here}/demo.gif" >&2
+    exit 1
+  fi
+  cp -- "${frame_files[${#frame_files[@]} - 1]}" "${here}/demo.png"
 fi
 
 echo "wrote ${here}/demo.gif$( [ -f "${here}/demo.png" ] && echo ' + demo.png' )"
