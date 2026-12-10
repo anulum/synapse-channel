@@ -88,7 +88,7 @@ if state.get("barrier"):
         time.sleep(0.02)
 if state.get("withdraw_grant"):
     Path(state["withdraw_grant"]).write_text(json.dumps({"grants": []}))
-print(json.dumps({"status": "ready", **request}), flush=True)
+print(json.dumps({"status": "ready", **request}) + " " * state.get("ready_padding", 0), flush=True)
 if json.loads(sys.stdin.readline()) != {"action": "apply"}:
     sys.exit(9)
 with Path(sys.argv[2]).open("a") as effect:
@@ -362,7 +362,7 @@ def test_owner_evidence_must_be_explicit_and_bound(lab: Lab, scenario: str) -> N
     assert not clock_run_journal(lab.store).exists()
 
 
-@pytest.mark.parametrize("scenario", ["busy", "mismatched", "ungranted", "expired"])
+@pytest.mark.parametrize("scenario", ["busy", "mismatched", "oversized", "ungranted", "expired"])
 def test_seat_or_grant_refusal_can_be_followed_by_a_valid_window_start(
     lab: Lab,
     scenario: str,
@@ -374,12 +374,15 @@ def test_seat_or_grant_refusal_can_be_followed_by_a_valid_window_start(
         lab.set_transport(busy=True)
     elif scenario == "mismatched":
         lab.set_transport(account="other-login")
+    elif scenario == "oversized":
+        lab.set_transport(ready_padding=4096)
     elif scenario == "ungranted":
         lab.set_grant("LAB/other")
     else:
         lab.set_grant(expires=time.time() - 1)
     assert main(lab.cli()) == 2
     assert not lab.sent()
+    assert not list(clock_run_journal(lab.store).glob("*/start.json"))
     lab.set_transport()
     lab.set_grant()
     assert main(lab.cli()) == 0

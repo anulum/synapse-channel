@@ -290,7 +290,8 @@ fallback account. The adapter must reserve the exact seat between turns and
 revalidate its live account and idle state together. The qualification covers
 the entry point and the adapter's account and turn-reservation checks.
 
-The adapter uses one line of JSON at each protocol step. It reports
+The adapter uses one line of JSON at each protocol step. Core limits each
+response to 4,096 bytes before the line feed. The adapter reports
 `{"status":"ready","account":"example","seat":"LAB/owner","bucket":"weekly","operation_id":"..."}`
 while holding the reservation. Any other reply cancels before the attempt.
 Core rechecks the allowance evidence and grant and journals the account and

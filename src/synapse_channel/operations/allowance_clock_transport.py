@@ -18,6 +18,7 @@ from typing import Protocol
 
 from synapse_channel.core.allowance_clock import AllowanceClockRefused, AllowanceClockRequest
 from synapse_channel.core.owned_process import kill_owned_process
+from synapse_channel.core.process_launch import DEVNULL, PIPE, spawn_async
 from synapse_channel.core.protocol import loads_document
 from synapse_channel.operations.runner import RunPlan
 
@@ -72,11 +73,11 @@ async def reserve_seat_adapter(
     argv: Sequence[str], expected: Mapping[str, object]
 ) -> AsyncIterator[asyncio.subprocess.Process]:
     """Hold an adapter process whose readiness confirms the exact reservation."""
-    process = await asyncio.create_subprocess_exec(
-        *argv,
-        stdin=asyncio.subprocess.PIPE,
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.DEVNULL,
+    process = await spawn_async(
+        argv,
+        stdin=PIPE,
+        stdout=PIPE,
+        stderr=DEVNULL,
         limit=_LINE_LIMIT,
         start_new_session=os.name == "posix",
     )

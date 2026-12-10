@@ -63,9 +63,6 @@ PERMANENT = {
 MIGRATING = {
     "src/synapse_channel/guardrail_regex.py": frozenset({"asyncio.create_subprocess_exec"}),
     "src/synapse_channel/mcp/wake_dispatch.py": frozenset({"asyncio.create_subprocess_exec"}),
-    "src/synapse_channel/operations/allowance_clock_transport.py": frozenset(
-        {"asyncio.create_subprocess_exec"}
-    ),
     "src/synapse_channel/operations/runner.py": frozenset({"import subprocess"}),
     "src/synapse_channel/participants/allowance_read.py": frozenset(
         {"asyncio.create_subprocess_exec"}
