@@ -26,6 +26,7 @@ from typing import Any
 import pytest
 
 from cli_e2e_helpers import _CLI, _await_listening, free_port
+from http_server_helpers import LocalHttpResponder
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.client.agent_dispatch import MessageCallback
@@ -314,6 +315,16 @@ def test_a_server_that_serves_health_is_still_not_read_for_another_scheme(scheme
 
 def test_health_from_no_listener_is_none() -> None:
     assert health_reading(f"wss://127.0.0.1:{free_port()}", timeout=1.0) is None
+
+
+def test_health_reading_rejects_a_large_response() -> None:
+    """An oversized local health reply cannot waive the restore grace."""
+    headers = {"Content-Length": "65537"}
+    with LocalHttpResponder(body=b"", response_headers=headers) as server:
+        assert health_reading(server.url.replace("http://", "ws://")) is None
+        assert [(request.method, request.path) for request in server.requests] == [
+            ("GET", "/health")
+        ]
 
 
 # --- a real hub ----------------------------------------------------------------------

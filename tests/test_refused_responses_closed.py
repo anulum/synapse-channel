@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import importlib.util
 import io
+import ssl
 import sys
 import urllib.error
 import urllib.request
@@ -27,6 +28,8 @@ from typing import Any
 
 import pytest
 
+from http_server_helpers import LocalHttpResponder, keep_failure, unclosed_resources
+from mcp_http_helpers import tls_files
 from synapse_channel import a2a_push, restore_grace, safe_webhook_transport, update_check
 from synapse_channel.client import launcher
 from synapse_channel.participants import api_ollama
@@ -60,18 +63,30 @@ def _tool(name: str) -> ModuleType:
     return module
 
 
-def test_the_restore_grace_health_reading_closes_a_refusal(monkeypatch: pytest.MonkeyPatch) -> None:
-    refusal = _refusal(403)
-    monkeypatch.setattr(urllib.request, "urlopen", _raising(refusal))
-    assert restore_grace.health_reading("ws://127.0.0.1:9") is None
-    assert refusal.fp.closed
+def test_the_restore_grace_health_reading_closes_a_refusal() -> None:
+    """The optional health shortcut releases a real refused response."""
+    with (
+        LocalHttpResponder(body=b"refused", status=403) as server,
+        unclosed_resources() as warnings,
+    ):
+        assert restore_grace.health_reading(server.url.replace("http://", "ws://")) is None
+        assert server.requests[0].path == "/health"
+    assert warnings == []
 
 
-def test_the_update_check_closes_a_refusal(monkeypatch: pytest.MonkeyPatch) -> None:
-    refusal = _refusal(404)
-    monkeypatch.setattr(urllib.request, "urlopen", _raising(refusal))
-    assert update_check._fetch_latest(url="https://pypi.org/pypi/synapse-channel/json") is None
-    assert refusal.fp.closed
+def test_the_update_check_closes_a_refusal(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A refused TLS update reply leaves no open response or notice."""
+    cert, key, _ = tls_files(tmp_path)
+    monkeypatch.setenv("SSL_CERT_FILE", str(cert))
+    tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    tls.load_cert_chain(cert, key)
+    with (
+        LocalHttpResponder(body=b"refused", status=404, tls=tls) as server,
+        unclosed_resources() as warnings,
+    ):
+        assert update_check._fetch_latest(url=server.url) is None
+        assert len(server.requests) == 1
+    assert warnings == []
 
 
 def test_the_launcher_model_detection_closes_a_refusal() -> None:
@@ -80,13 +95,15 @@ def test_the_launcher_model_detection_closes_a_refusal() -> None:
     assert refusal.fp.closed
 
 
-def test_the_ollama_poster_closes_a_refusal_it_raises(monkeypatch: pytest.MonkeyPatch) -> None:
-    refusal = _refusal(502)
-    monkeypatch.setattr(urllib.request, "urlopen", _raising(refusal))
-    with pytest.raises(urllib.error.HTTPError) as raised:
-        api_ollama._default_poster("http://127.0.0.1:9/api/generate", b"{}", timeout=1.0)
-    assert raised.value is refusal
-    assert refusal.fp.closed
+def test_the_ollama_poster_closes_a_refusal_it_raises() -> None:
+    """The live HTTP refusal keeps its error while the response is closed."""
+    with LocalHttpResponder(body=b"refused", status=502) as server:
+        failure = keep_failure(
+            lambda: api_ollama._default_poster(f"{server.url}/api/generate", b"{}", timeout=1.0),
+            urllib.error.HTTPError,
+        )
+        assert server.requests[0].method == "POST"
+    assert failure.http_errors == 1 and failure.open_http_errors == 0
 
 
 def test_an_a2a_push_closes_a_refusal_it_raises(monkeypatch: pytest.MonkeyPatch) -> None:

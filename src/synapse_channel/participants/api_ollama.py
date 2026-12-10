@@ -26,11 +26,10 @@ from __future__ import annotations
 
 import asyncio
 import json
-import urllib.error
 import urllib.request
 from typing import Any, Protocol
 
-from synapse_channel.core.http_response import read_bounded
+from synapse_channel.core.http_response import fetch_http_bounded
 from synapse_channel.core.protocol import loads_document
 from synapse_channel.participants.envelope import (
     TurnRequest,
@@ -61,25 +60,13 @@ class HttpPoster(Protocol):
 
 
 def _default_poster(url: str, body: bytes, *, timeout: float) -> bytes:
-    """POST ``body`` to ``url`` with the standard library and return the response bytes.
-
-    The scheme is constrained to HTTP(S) so the opener cannot be steered to a local-file or other
-    URL scheme by a misconfigured endpoint.
-    """
-    if not url.startswith(("http://", "https://")):
-        msg = f"ollama endpoint must be an http(s) URL, got {url!r}"
-        raise ValueError(msg)
-    # Scheme guarded to http(s) above; this POSTs to an operator-configured model endpoint.
+    """POST JSON to the configured HTTP(S) endpoint and return its bounded response."""
     request = urllib.request.Request(
         url, data=body, headers={"Content-Type": "application/json"}, method="POST"
     )
-    try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:  # nosec B310 # http(s) only
-            return read_bounded(response, purpose="ollama API response")
-    except urllib.error.HTTPError as refusal:
-        # Close the refused response's socket now, not at garbage collection.
-        refusal.close()
-        raise
+    return fetch_http_bounded(
+        request, timeout=timeout, allow_http=True, purpose="ollama API response"
+    )
 
 
 def build_ollama_api_body(*, model: str, prompt: str) -> bytes:

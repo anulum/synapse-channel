@@ -184,9 +184,10 @@ synapse-channel 0.31.0
     (unset SYNAPSE_UPDATE_CHECK or set SYNAPSE_NO_UPDATE_CHECK=1 to silence)
 ```
 
-The opt-in check runs synchronously and can delay `--version`; its HTTP socket
-timeout is two seconds, not a hard bound on DNS or the whole command. A failed
-fetch may use a stale cached version, so it need not be silent while offline.
+The opt-in check runs synchronously and can delay `--version`. It fetches
+release metadata over HTTPS with an 8 MiB response limit and a two-second
+socket timeout. DNS and total command time have no hard deadline. A failed
+fetch may use a stale cached version while offline.
 The check is disabled unless `SYNAPSE_UPDATE_CHECK` is nonempty; a nonempty
 `SYNAPSE_NO_UPDATE_CHECK` suppresses it. Releases are
 published on the [GitHub releases](https://github.com/anulum/synapse-channel/releases)

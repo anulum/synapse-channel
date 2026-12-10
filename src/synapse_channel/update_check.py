@@ -24,12 +24,11 @@ from __future__ import annotations
 import json
 import os
 import time
-import urllib.error
-import urllib.request
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
 from . import __version__
+from .core.http_response import fetch_http_bounded
 
 #: PyPI JSON endpoint that reports the latest released version.
 PYPI_URL = "https://pypi.org/pypi/synapse-channel/json"
@@ -75,15 +74,12 @@ def _is_newer(latest: str, current: str) -> bool:
 
 
 def _fetch_latest(url: str = PYPI_URL, *, timeout: float = _HTTP_TIMEOUT) -> str | None:
-    """Return PyPI's latest version for the package, or ``None`` on any failure."""
+    """Read PyPI release metadata over bounded HTTPS, or return ``None``."""
     try:
-        with urllib.request.urlopen(url, timeout=timeout) as response:  # nosec B310 # PyPI URL
-            payload = json.loads(response.read().decode("utf-8"))
+        payload = json.loads(
+            fetch_http_bounded(url, timeout=timeout, purpose="PyPI metadata").decode("utf-8")
+        )
         version = payload["info"]["version"]
-    except urllib.error.HTTPError as refusal:
-        # Close the refused response's socket now, not at garbage collection.
-        refusal.close()
-        return None
     except (OSError, ValueError, KeyError, TypeError):
         return None
     return str(version) if version else None

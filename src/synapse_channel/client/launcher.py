@@ -24,12 +24,11 @@ import socket
 import sys
 import time
 import urllib.error
-import urllib.request
 from collections.abc import Callable
 from typing import Any
 
 from synapse_channel.core import process_launch
-from synapse_channel.core.http_response import read_bounded
+from synapse_channel.core.http_response import fetch_http_bounded, read_bounded
 from synapse_channel.core.protocol import loads_document
 from synapse_channel.terminal_text import shell_long_option
 
@@ -55,7 +54,7 @@ def detect_model(
     preferred: list[str],
     *,
     base_url: str = OLLAMA_BASE_URL,
-    opener: Callable[..., Any] = urllib.request.urlopen,
+    opener: Callable[..., Any] | None = None,
 ) -> str | None:
     """Pick a locally available Ollama model matching a preference list.
 
@@ -66,7 +65,8 @@ def detect_model(
     base_url : str, optional
         Base URL of the Ollama API. Defaults to :data:`OLLAMA_BASE_URL`.
     opener : Callable, optional
-        ``urlopen``-compatible callable, injectable for testing.
+        ``urlopen``-compatible callable. By default the shared bounded HTTP
+        transport queries the local endpoint.
 
     Returns
     -------
@@ -76,8 +76,13 @@ def detect_model(
         ``None`` if none are installed or the query fails.
     """
     try:
-        with opener(f"{base_url}/api/tags", timeout=2) as response:
-            data = loads_document(read_bounded(response, purpose="ollama tags"))
+        url = f"{base_url}/api/tags"
+        if opener is None:
+            body = fetch_http_bounded(url, timeout=2, allow_http=True, purpose="ollama tags")
+        else:
+            with opener(url, timeout=2) as response:
+                body = read_bounded(response, purpose="ollama tags")
+        data = loads_document(body)
         names: list[str] = [str(model["name"]) for model in data.get("models", [])]
     except urllib.error.HTTPError as refusal:
         # Close the refused response's socket now, not at garbage collection.

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import os
+import ssl
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -20,6 +21,7 @@ import pytest
 
 from http_server_helpers import LocalHttpResponder
 from hub_e2e_helpers import free_port
+from mcp_http_helpers import tls_files
 from synapse_channel import update_check as uc
 
 
@@ -72,29 +74,65 @@ def test_is_newer(latest: str, current: str, newer: bool) -> None:
 # --- fetching from PyPI ------------------------------------------------------
 
 
-def test_fetch_latest_success() -> None:
-    with LocalHttpResponder(body=json.dumps({"info": {"version": "0.31.0"}}).encode()) as server:
+@pytest.fixture
+def pypi_tls(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> ssl.SSLContext:
+    """Provide a locally trusted HTTPS server without changing system trust."""
+    cert, key, _ = tls_files(tmp_path)
+    monkeypatch.setenv("SSL_CERT_FILE", str(cert))
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(cert, key)
+    return context
+
+
+def test_fetch_latest_success(pypi_tls: ssl.SSLContext) -> None:
+    body = json.dumps({"info": {"version": "0.31.0"}}).encode()
+    with LocalHttpResponder(body=body, tls=pypi_tls) as server:
         assert uc._fetch_latest(url=server.url) == "0.31.0"
     assert server.requests[0].method == "GET"
 
 
 def test_fetch_latest_network_error() -> None:
-    assert uc._fetch_latest(url=f"http://127.0.0.1:{free_port()}") is None
+    assert uc._fetch_latest(url=f"https://127.0.0.1:{free_port()}") is None
 
 
-def test_fetch_latest_bad_json() -> None:
-    with LocalHttpResponder(body=b"not json") as server:
+def test_fetch_latest_bad_json(pypi_tls: ssl.SSLContext) -> None:
+    with LocalHttpResponder(body=b"not json", tls=pypi_tls) as server:
         assert uc._fetch_latest(url=server.url) is None
 
 
-def test_fetch_latest_missing_key() -> None:
-    with LocalHttpResponder(body=b'{"info": {}}') as server:
+def test_fetch_latest_missing_key(pypi_tls: ssl.SSLContext) -> None:
+    with LocalHttpResponder(body=b'{"info": {}}', tls=pypi_tls) as server:
         assert uc._fetch_latest(url=server.url) is None
 
 
-def test_fetch_latest_empty_version() -> None:
-    with LocalHttpResponder(body=json.dumps({"info": {"version": ""}}).encode()) as server:
+def test_fetch_latest_empty_version(pypi_tls: ssl.SSLContext) -> None:
+    with LocalHttpResponder(body=b'{"info": {"version": ""}}', tls=pypi_tls) as server:
         assert uc._fetch_latest(url=server.url) is None
+
+
+def test_fetch_latest_rejects_large_metadata(pypi_tls: ssl.SSLContext) -> None:
+    """Decline a release reply whose reported size exceeds the metadata limit."""
+    headers = {"Content-Length": str(8 * 1_048_576 + 1)}
+    with LocalHttpResponder(body=b"", response_headers=headers, tls=pypi_tls) as server:
+        assert uc._fetch_latest(url=server.url) is None
+        assert len(server.requests) == 1
+
+
+@pytest.mark.parametrize("tls_target", [True, False])
+def test_fetch_latest_only_follows_https_redirects(
+    pypi_tls: ssl.SSLContext, tls_target: bool
+) -> None:
+    """Follow a TLS redirect without reading its discarded response body."""
+    with LocalHttpResponder(
+        body=b'{"info": {"version": "0.31.0"}}', tls=pypi_tls if tls_target else None
+    ) as destination:
+        headers = {"Location": destination.url, "Content-Length": "16"}
+        with LocalHttpResponder(
+            body=b"", status=302, response_headers=headers, tls=pypi_tls
+        ) as redirect:
+            assert uc._fetch_latest(url=redirect.url) == ("0.31.0" if tls_target else None)
+            assert len(redirect.requests) == 1
+        assert len(destination.requests) == int(tls_target)
 
 
 # --- cache read/write --------------------------------------------------------

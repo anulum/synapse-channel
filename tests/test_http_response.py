@@ -9,13 +9,57 @@
 
 from __future__ import annotations
 
+from urllib.error import HTTPError
+
 import pytest
 
+from http_server_helpers import LocalHttpResponder, keep_failure
 from synapse_channel.core.http_response import (
     DEFAULT_RESPONSE_LIMIT,
     BoundedReadError,
+    fetch_http_bounded,
     read_bounded,
 )
+
+
+def test_http_fetch_requires_explicit_cleartext_permission() -> None:
+    """The real server receives only the explicitly permitted request."""
+    with LocalHttpResponder(body=b"answer") as server:
+        with pytest.raises(ValueError, match="https"):
+            fetch_http_bounded(server.url, timeout=1)
+        assert server.requests == []
+        assert fetch_http_bounded(server.url, timeout=1, allow_http=True) == b"answer"
+        assert len(server.requests) == 1
+
+
+@pytest.mark.parametrize(
+    ("url", "timeout", "limit", "reason"),
+    [
+        ("https://localhost", 0.0, 8, "timeout"),
+        ("https://localhost", float("inf"), 8, "timeout"),
+        ("https://localhost", 1.0, -1, "byte limit"),
+        ("https:///missing", 1.0, 8, "host"),
+    ],
+)
+def test_http_fetch_rejects_invalid_parameters(
+    url: str, timeout: float, limit: int, reason: str
+) -> None:
+    """Reject an invalid request before opening a connection."""
+    with pytest.raises(ValueError, match=reason):
+        fetch_http_bounded(url, timeout=timeout, limit=limit)
+
+
+def test_http_fetch_follows_local_http_redirect_and_closes_refusal() -> None:
+    """A permitted redirect reaches its destination and releases the refusal."""
+    with LocalHttpResponder(body=b"offline", status=503) as destination:
+        with LocalHttpResponder(
+            body=b"", status=307, response_headers={"Location": destination.url}
+        ) as redirect:
+            failure = keep_failure(
+                lambda: fetch_http_bounded(redirect.url, timeout=1, allow_http=True), HTTPError
+            )
+            assert failure.http_errors == 1 and failure.open_http_errors == 0
+            assert len(redirect.requests) == len(destination.requests) == 1
 
 
 class _Response:

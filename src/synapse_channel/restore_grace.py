@@ -33,9 +33,7 @@ from __future__ import annotations
 import asyncio
 import json
 import time
-import urllib.error
 import urllib.parse
-import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Protocol
@@ -43,6 +41,7 @@ from typing import Protocol
 from synapse_channel.client.agent_dispatch import MessageCallback
 from synapse_channel.connect_failures import closed_after_ready, is_name_conflict_close
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.http_response import fetch_http_bounded
 from synapse_channel.core.wake_capability import WAKE_PASSIVE
 from synapse_channel.seat_hold import HUB_UNAVAILABLE_EXIT_CODE, SEAT_LIVE_EXIT_CODE
 
@@ -111,8 +110,8 @@ def health_reading(uri: str, timeout: float = HEALTH_TIMEOUT_SECONDS) -> tuple[s
     """Return the ``hub_id`` and ``uptime_seconds`` the hub's ``/health`` reports, if it does.
 
     Only a ``ws`` or ``wss`` URI is read, over ``http`` or ``https`` on the same
-    host and port; any failure, including a hub that does not serve the
-    endpoint, is ``None``.
+    host and port in the initial request. Responses above 64 KiB and failed
+    requests return ``None``, as does a hub with no health endpoint.
     """
     parts = urllib.parse.urlsplit(uri)
     scheme = {"ws": "http", "wss": "https"}.get(parts.scheme)
@@ -120,13 +119,11 @@ def health_reading(uri: str, timeout: float = HEALTH_TIMEOUT_SECONDS) -> tuple[s
         return None
     url = urllib.parse.urlunsplit((scheme, parts.netloc, "/health", "", ""))
     try:
-        # The scheme is fixed to http or https above; nothing else is opened.
-        with urllib.request.urlopen(url, timeout=timeout) as answer:  # nosec B310
-            document = json.loads(answer.read(65536))
-    except urllib.error.HTTPError as refusal:
-        # Close the refused response's socket now, not at garbage collection.
-        refusal.close()
-        return None
+        document = json.loads(
+            fetch_http_bounded(
+                url, timeout=timeout, limit=65536, allow_http=scheme == "http", purpose="hub health"
+            )
+        )
     except (OSError, ValueError):
         return None
     hub_id = document.get("hub_id") if isinstance(document, dict) else None

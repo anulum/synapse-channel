@@ -4456,6 +4456,8 @@ on refusal). Grok coordination installs through
 guard recipe.
 `--model`
 is required for `ollama` and `ollama-api` (their drivers configure no default).
+The `ollama-api` driver accepts HTTP and HTTPS endpoints and caps a reply at
+8 MiB. A redirect from HTTPS must also use HTTPS.
 
 The shared launcher captures output and applies the turn deadline for Claude,
 Codex, Gemini, Grok, Kimi, Antigravity and the native Ollama CLI. Claude inherits

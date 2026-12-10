@@ -8,19 +8,17 @@
 """Tests for :mod:`synapse_channel.participants.api_ollama`.
 
 Turns are driven through an injected HTTP poster, so the request body and the response handling are
-exercised without touching the network. A separate test monkeypatches ``urllib`` to cover the
-default poster's request construction and scheme guard.
+exercised without touching the network. A separate test runs the default HTTP transport
+against a loopback server.
 """
 
 from __future__ import annotations
 
 import json
-import urllib.request
-from types import TracebackType
-from typing import Any
 
 import pytest
 
+from http_server_helpers import LocalHttpResponder
 from synapse_channel.participants import api_ollama
 from synapse_channel.participants.api_ollama import (
     DEFAULT_ENDPOINT,
@@ -120,45 +118,17 @@ def test_health_reports_configured_api_seat() -> None:
     assert _seat(_Poster()).channel is ParticipantChannel.API
 
 
-class _FakeResponse:
-    """A minimal context-manager stand-in for an ``http.client`` response."""
-
-    def __init__(self, payload: bytes) -> None:
-        self._payload = payload
-
-    def __enter__(self) -> _FakeResponse:
-        return self
-
-    def __exit__(
-        self,
-        exc_type: type[BaseException] | None,
-        exc: BaseException | None,
-        tb: TracebackType | None,
-    ) -> None:
-        return None
-
-    def read(self, amount: int = -1) -> bytes:
-        return self._payload if amount < 0 else self._payload[:amount]
-
-
-def test_default_poster_posts_json_over_http(monkeypatch: pytest.MonkeyPatch) -> None:
-    captured: dict[str, Any] = {}
-
-    def fake_urlopen(request: Any, timeout: float = 0.0) -> _FakeResponse:
-        captured["url"] = request.full_url
-        captured["data"] = request.data
-        captured["method"] = request.get_method()
-        captured["content_type"] = request.get_header("Content-type")
-        captured["timeout"] = timeout
-        return _FakeResponse(_ok_body("from urlopen"))
-
-    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
-    out = api_ollama._default_poster(DEFAULT_ENDPOINT, b'{"x": 1}', timeout=5.0)
-    assert json.loads(out)["response"] == "from urlopen"
-    assert captured["url"] == DEFAULT_ENDPOINT
-    assert captured["method"] == "POST"
-    assert captured["content_type"] == "application/json"
-    assert captured["timeout"] == 5.0
+def test_default_poster_posts_json_over_http() -> None:
+    """Drive a participant turn through the default transport and a real HTTP server."""
+    with LocalHttpResponder(body=_ok_body("from local server")) as server:
+        seat = OllamaApiParticipant(_IDENTITY, model=_MODEL, endpoint=f"{server.url}/api/generate")
+        result = seat.run_turn(TurnRequest(topic_id="t", prompt="ping"))
+        assert result["answer"] == "from local server"
+        (request,) = server.requests
+        assert request.method == "POST"
+        assert request.path == "/api/generate"
+        assert request.headers["Content-Type"] == "application/json"
+        assert json.loads(request.body) == {"model": _MODEL, "prompt": "ping", "stream": False}
 
 
 def test_default_poster_rejects_a_non_http_scheme() -> None:

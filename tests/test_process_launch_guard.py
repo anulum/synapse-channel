@@ -65,11 +65,8 @@ NOSEC_LINES = {
     "src/synapse_channel/core/at_rest_format.py": 1,
     "src/synapse_channel/core/policy_engine.py": 1,
     "src/synapse_channel/core/process_launch.py": 3,
-    "src/synapse_channel/participants/api_ollama.py": 1,
-    "src/synapse_channel/restore_grace.py": 1,
     "src/synapse_channel/result_verification_effects.py": 1,
     "src/synapse_channel/shell_integration.py": 1,
-    "src/synapse_channel/update_check.py": 1,
 }
 
 
@@ -155,6 +152,40 @@ def test_processes_start_only_at_the_choke_point_or_in_listed_modules() -> None:
     }
     expected = {CHOKE_POINT: CHOKE_POINT_PRIMITIVES, **PERMANENT}
     assert observed == expected
+
+
+def _uses_urlopen(tree: ast.Module) -> bool:
+    """Detect an imported or module-qualified reference to the global urllib opener."""
+    nodes = list(ast.walk(tree))
+    modules = {"urllib.request"}
+    for node in nodes:
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name == "urllib.request" and alias.asname:
+                    modules.add(alias.asname)
+                elif alias.name == "urllib" and alias.asname:
+                    modules.add(f"{alias.asname}.request")
+        if isinstance(node, ast.ImportFrom) and node.level == 0:
+            if node.module == "urllib.request" and any(
+                alias.name in {"urlopen", "*"} for alias in node.names
+            ):
+                return True
+            if node.module == "urllib":
+                modules.update(
+                    alias.asname or alias.name for alias in node.names if alias.name == "request"
+                )
+    return any(
+        isinstance(node, ast.Attribute)
+        and node.attr == "urlopen"
+        and ast.unparse(node.value) in modules
+        for node in nodes
+    )
+
+
+def test_package_has_no_direct_global_urlopen() -> None:
+    """Keep package code off the global opener, including callable defaults."""
+    direct = {path for path, tree in _source_trees().items() if _uses_urlopen(tree)}
+    assert not direct, sorted(direct)
 
 
 def test_the_choke_point_stands_alone_and_never_uses_a_shell() -> None:

@@ -5,7 +5,7 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — bounded reads for outbound HTTP responses
-"""Read an outbound HTTP response body under a strict byte ceiling.
+"""Open HTTP(S) and read response bodies under strict byte ceilings.
 
 An outbound call to a model provider, an Ollama endpoint, or any operator-
 configured HTTP service returns a body the process must buffer. Reading it with
@@ -23,7 +23,12 @@ caller that knows the expected shape.
 
 from __future__ import annotations
 
-from typing import Protocol
+import math
+from http.client import HTTPMessage, HTTPResponse
+from typing import IO, Protocol
+from urllib.error import HTTPError
+from urllib.parse import urlsplit
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from synapse_channel.core.errors import SynapseError
 
@@ -94,3 +99,90 @@ def read_bounded(
     if len(data) > limit:
         raise BoundedReadError(f"{purpose}: response exceeds the {limit}-byte limit")
     return bytes(data)
+
+
+def _check_url(url: str, schemes: tuple[str, ...]) -> None:
+    """Require an allowed HTTP scheme and a network host."""
+    parts = urlsplit(url)
+    if parts.scheme not in schemes or parts.hostname is None:
+        raise ValueError(f"expected a URL with a host and one of: {', '.join(schemes)}")
+
+
+class _BoundedRedirect(HTTPRedirectHandler):
+    """Discard the intermediate body and validate the next connection."""
+
+    def __init__(self, schemes: tuple[str, ...]) -> None:
+        """Keep the caller's explicit HTTP allowance for this request."""
+        super().__init__()
+        self._schemes = schemes
+
+    def http_error_302(
+        self, req: Request, fp: IO[bytes], code: int, msg: str, headers: HTTPMessage
+    ) -> HTTPResponse | None:
+        """Close the intermediate body before urllib attempts to drain it."""
+        fp.close()
+        response: HTTPResponse | None = super().http_error_302(req, fp, code, msg, headers)
+        return response
+
+    http_error_301 = http_error_302
+    http_error_303 = http_error_302
+    http_error_307 = http_error_302
+    http_error_308 = http_error_302
+
+    def redirect_request(
+        self, req: Request, fp: IO[bytes], code: int, msg: str, headers: HTTPMessage, newurl: str
+    ) -> Request | None:
+        """Validate the next scheme and keep HTTPS connections on HTTPS."""
+        schemes = ("https",) if urlsplit(req.full_url).scheme == "https" else self._schemes
+        _check_url(newurl, schemes)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def fetch_http_bounded(
+    request: str | Request,
+    *,
+    timeout: float,
+    limit: int = DEFAULT_RESPONSE_LIMIT,
+    allow_http: bool = False,
+    purpose: str = "HTTP response",
+) -> bytes:
+    """Fetch a bounded, unauthenticated response and close it before returning.
+
+    Parameters
+    ----------
+    request : str or urllib.request.Request
+        URL or request including its method, body and content headers.
+    timeout : float
+        Positive, finite socket timeout in seconds.
+    limit : int, optional
+        Maximum response bytes to accept.
+    allow_http : bool, optional
+        Permit cleartext HTTP. HTTPS connections keep HTTPS on redirect.
+    purpose : str, optional
+        Human name for the response in size errors.
+
+    Returns
+    -------
+    bytes
+        The complete response body within the limit.
+
+    Raises
+    ------
+    ValueError
+        An invalid limit, timeout or URL, or an oversized response.
+    OSError
+        A transport failure, including an HTTP refusal.
+    """
+    if not math.isfinite(timeout) or timeout <= 0:
+        raise ValueError("HTTP socket timeout must be positive and finite")
+    if limit < 0:
+        raise ValueError("HTTP byte limit must be non-negative")
+    schemes = ("https", "http") if allow_http else ("https",)
+    _check_url(request.full_url if isinstance(request, Request) else request, schemes)
+    opener = build_opener(_BoundedRedirect(schemes))
+    try:
+        with opener.open(request, timeout=timeout) as response:
+            return read_bounded(response, limit=limit, purpose=purpose)
+    except HTTPError as refusal:
+        refusal.close()
+        raise

@@ -9,12 +9,15 @@
 from __future__ import annotations
 
 import json
+import os
+import signal
 import subprocess
 import sys
 import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -46,10 +49,12 @@ def _ready(_port: int) -> bool:
     return True
 
 
-def _detect_with_models(preferred: list[str], models: list[str]) -> str | None:
+def _detect_with_models(
+    preferred: list[str], models: list[str], *, opener: Callable[..., object] | None = None
+) -> str | None:
     body = json.dumps({"models": [{"name": name} for name in models]}).encode("utf-8")
     with LocalHttpResponder(body=body) as server:
-        detected = detect_model(preferred, base_url=server.url)
+        detected = detect_model(preferred, base_url=server.url, opener=opener)
         assert [(request.method, request.path) for request in server.requests] == [
             ("GET", "/api/tags")
         ]
@@ -81,8 +86,12 @@ def _launching_popen_factory(
 # --- detect_model ------------------------------------------------------------
 
 
-def test_detect_model_match_with_tag_returns_full_name() -> None:
-    got = _detect_with_models(["gemma3:4b"], ["gemma3:4b", "llama3:latest"])
+@pytest.mark.parametrize("opener", [None, urllib.request.urlopen])
+def test_detect_model_match_with_tag_returns_full_name(
+    opener: Callable[..., object] | None,
+) -> None:
+    """Read the same model from a local server through either supported opener."""
+    got = _detect_with_models(["gemma3:4b"], ["gemma3:4b", "llama3:latest"], opener=opener)
     assert got == "gemma3:4b"
 
 
@@ -207,24 +216,37 @@ def test_plan_team_prefixes_worker_names() -> None:
 # --- _shutdown ---------------------------------------------------------------
 
 
-def test_shutdown_terminates_running_kills_stubborn_and_skips_exited() -> None:
+def test_shutdown_terminates_running_kills_stubborn_and_skips_exited(tmp_path: Path) -> None:
+    """Wait until the real stubborn child has installed its signal handler."""
+    ready = tmp_path / "ignore-term-ready"
     running = subprocess.Popen(_python_command("import time; time.sleep(30)"), text=True)
     stubborn = subprocess.Popen(
-        _python_command(
-            "import signal, time; signal.signal(signal.SIGTERM, signal.SIG_IGN); time.sleep(30)"
-        ),
+        [
+            *_python_command(
+                "import signal, sys, time; from pathlib import Path; "
+                "signal.signal(signal.SIGTERM, signal.SIG_IGN); "
+                "Path(sys.argv[1]).touch(); time.sleep(30)"
+            ),
+            str(ready),
+        ],
         text=True,
     )
     already_done = subprocess.Popen(_python_command(""), text=True)
-    already_done.wait(timeout=2)
 
     try:
+        already_done.wait(timeout=2)
+        deadline = time.monotonic() + 5.0
+        while not ready.exists() and stubborn.poll() is None and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert ready.is_file()
         _shutdown([("a", running), ("b", stubborn), ("c", already_done)], timeout_seconds=0.05)
         assert running.poll() is not None
         assert stubborn.poll() is not None
+        if os.name == "posix":
+            assert stubborn.returncode == -signal.SIGKILL
         assert already_done.poll() == 0
     finally:
-        for proc in (running, stubborn):
+        for proc in (running, stubborn, already_done):
             if proc.poll() is None:
                 proc.kill()
                 proc.wait(timeout=2)

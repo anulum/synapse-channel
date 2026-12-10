@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import contextlib
 import gc
+import ssl
 import threading
 import warnings
 from collections.abc import Awaitable, Callable, Iterator
@@ -112,11 +113,13 @@ class LocalHttpResponder:
         status: int = 200,
         content_type: str = "application/json",
         response_headers: dict[str, str] | None = None,
+        tls: ssl.SSLContext | None = None,
     ) -> None:
         self.body = body
         self.status = status
         self.content_type = content_type
         self.response_headers = response_headers or {}
+        self._scheme = "https" if tls is not None else "http"
         self.requests: list[RecordedHttpRequest] = []
         self.port = free_port()
         owner = self
@@ -132,12 +135,14 @@ class LocalHttpResponder:
                 return None
 
         self._server = ThreadingHTTPServer(("127.0.0.1", self.port), Handler)
+        if tls is not None:
+            self._server.socket = tls.wrap_socket(self._server.socket, server_side=True)
         self._thread = threading.Thread(target=self._server.serve_forever, daemon=True)
 
     @property
     def url(self) -> str:
         """Return the base URL for this local server."""
-        return f"http://127.0.0.1:{self.port}"
+        return f"{self._scheme}://127.0.0.1:{self.port}"
 
     def __enter__(self) -> LocalHttpResponder:
         """Start serving requests."""
@@ -165,6 +170,7 @@ class LocalHttpResponder:
         handler.send_header("Content-Type", self.content_type)
         for key, value in self.response_headers.items():
             handler.send_header(key, value)
-        handler.send_header("Content-Length", str(len(self.body)))
+        if not any(name.lower() == "content-length" for name in self.response_headers):
+            handler.send_header("Content-Length", str(len(self.body)))
         handler.end_headers()
         handler.wfile.write(self.body)
