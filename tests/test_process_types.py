@@ -39,7 +39,6 @@ _ALLOWED_SUBPROCESS_IMPORTERS = {
     "ergonomics.py",
     "mutation_governance.py",
     "result_verification.py",
-    "seat_hold.py",
     "session_ledger_collect.py",
     "setup_executor.py",
     "setup_inspector.py",

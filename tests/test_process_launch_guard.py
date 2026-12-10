@@ -12,10 +12,8 @@ The scan names every way Python can start a process: importing ``subprocess``,
 ``create_subprocess_shell`` by attribute or by import, and the event loop's
 ``subprocess_exec`` and ``subprocess_shell``; the ``os`` exec, spawn,
 ``system``, ``popen`` and ``posix_spawn`` families; and a dynamic import of a
-launch module. Modules still migrating to the choke point are listed exactly, so a
-batch that moves a module must shrink :data:`MIGRATING` in the same commit and no
-new direct launch can appear meanwhile. The source ``# nosec`` lines are pinned
-per file in the same way.
+launch module. The exact set contains the shared launcher and the standalone
+seat fence. The source ``# nosec`` lines are pinned per file in the same way.
 """
 
 from __future__ import annotations
@@ -59,13 +57,6 @@ PERMANENT = {
     "src/synapse_channel/seat_fence.py": frozenset({"os.execvp"}),
 }
 
-#: Modules that still launch directly. Each migration batch removes its modules here.
-MIGRATING = {
-    "src/synapse_channel/seat_hold.py": frozenset(
-        {"asyncio.create_subprocess_exec", "import subprocess"}
-    ),
-}
-
 #: Every source ``# nosec`` line, per file. A batch that removes markers lowers its counts.
 NOSEC_LINES = {
     "src/synapse_channel/cli.py": 1,
@@ -77,7 +68,6 @@ NOSEC_LINES = {
     "src/synapse_channel/participants/api_ollama.py": 1,
     "src/synapse_channel/restore_grace.py": 1,
     "src/synapse_channel/result_verification_effects.py": 1,
-    "src/synapse_channel/seat_hold.py": 1,
     "src/synapse_channel/shell_integration.py": 1,
     "src/synapse_channel/update_check.py": 1,
 }
@@ -157,13 +147,13 @@ def _source_trees() -> dict[str, ast.Module]:
 
 
 def test_processes_start_only_at_the_choke_point_or_in_listed_modules() -> None:
-    """The observed launchers equal the choke point, the permanent fence and MIGRATING."""
+    """The observed launchers equal the choke point and the permanent fence."""
     observed = {
         path: primitives
         for path, tree in _source_trees().items()
         if (primitives := launch_primitives(tree))
     }
-    expected = {CHOKE_POINT: CHOKE_POINT_PRIMITIVES, **PERMANENT, **MIGRATING}
+    expected = {CHOKE_POINT: CHOKE_POINT_PRIMITIVES, **PERMANENT}
     assert observed == expected
 
 

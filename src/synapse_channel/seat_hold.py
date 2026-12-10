@@ -53,7 +53,6 @@ import re
 import secrets
 import signal
 import stat
-import subprocess  # nosec B404 # the agent's own argument vector, never a shell
 import sys
 import time
 from collections.abc import Awaitable, Callable, Mapping, Sequence, Set
@@ -66,6 +65,7 @@ from synapse_channel.client.agent_dispatch import MessageCallback
 from synapse_channel.connect_failures import closed_after_ready, is_name_conflict_close
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.private_dir import ensure_private_dir
+from synapse_channel.core.process_launch import INHERIT, Process, SubprocessError, spawn_async
 from synapse_channel.core.wake_capability import WAKE_PASSIVE
 from synapse_channel.reap import private_runtime_parent, safe_key
 from synapse_channel.session_ledger import LauncherRecord, pid_starttime
@@ -428,7 +428,7 @@ class _FencedChild:
     soon as it ends, after which its start can no longer be read.
     """
 
-    process: asyncio.subprocess.Process
+    process: Process
     starttime: int | None
 
     @property
@@ -517,8 +517,9 @@ async def spawn_agent(
     """Start ``argv`` as the holder's child, fenced by :mod:`synapse_channel.seat_fence`.
 
     The child runs the fence file in an isolated interpreter and becomes the
-    agent by ``exec``. No ``preexec_fn`` is passed, so the holder's process is
-    forked without running the fork handlers its libraries registered.
+    agent by ``exec``. The child inherits the holder's terminal streams and
+    starts a distinct process group. No ``preexec_fn`` is passed, so the
+    holder's fork handlers do not run in the child.
 
     Raises
     ------
@@ -533,17 +534,23 @@ async def spawn_agent(
         raise ChildSetupError("no interpreter path is known to run the agent's fence")
     read_end, write_end = os.pipe()
     try:
-        child = await asyncio.create_subprocess_exec(
-            python,
-            "-I",
-            "-S",
-            fence_path or seat_fence.__file__,
-            str(holder_pid),
-            str(write_end),
-            "--",
-            *argv,
+        child = await spawn_async(
+            (
+                python,
+                "-I",
+                "-S",
+                fence_path or seat_fence.__file__,
+                str(holder_pid),
+                str(write_end),
+                "--",
+                *argv,
+            ),
+            stdin=INHERIT,
+            stdout=INHERIT,
+            stderr=INHERIT,
             pass_fds=(write_end,),
             process_group=0,
+            native_executable_search=True,
         )
     except BaseException:
         os.close(read_end)
@@ -788,7 +795,7 @@ async def _serve_held_seat(
     try:
         try:
             child = await spawner(argv, os.getpid())
-        except (OSError, subprocess.SubprocessError, ChildSetupError) as exc:
+        except (OSError, SubprocessError, ChildSetupError) as exc:
             print(f"synapse seat-hold: the agent could not be started with its fence: {exc}")
             write_marker(marker, f"failed {holder.name} {nonce}")
             return AGENT_START_FAILED_EXIT_CODE

@@ -713,6 +713,54 @@ def test_a_holder_killed_outright_takes_its_agent_with_it(tmp_path: Path) -> Non
     asyncio.run(scenario())
 
 
+async def test_seat_hold_passes_the_controlling_terminal_to_the_agent(tmp_path: Path) -> None:
+    """The fenced agent reads inherited input from its own foreground process group."""
+    attach_terminal = _python(
+        "import fcntl, os, sys, termios; "
+        "fcntl.ioctl(0, termios.TIOCSCTTY, 0); "
+        "os.execv(sys.argv[1], sys.argv[1:])"
+    )
+    agent = _python(
+        "import os, sys; "
+        "assert all(os.isatty(fd) for fd in (0, 1, 2)); "
+        "assert os.tcgetpgrp(0) == os.getpgrp() == os.getpid(); "
+        "assert sys.stdin.readline() == 'seat input\\n'; "
+        "raise SystemExit(23)"
+    )
+    async with running_hub() as (_hub, uri):
+        master, slave = os.openpty()
+        holder = None
+        try:
+            holder = await asyncio.create_subprocess_exec(
+                *attach_terminal,
+                *_synapse(),
+                "seat-hold",
+                "--identity",
+                "T/seat",
+                "--nonce",
+                NONCE,
+                "--marker-dir",
+                str(tmp_path),
+                "--uri",
+                uri,
+                "--",
+                *agent,
+                stdin=slave,
+                stdout=slave,
+                stderr=slave,
+                start_new_session=True,
+            )
+            os.write(master, b"seat input\n")
+            assert await asyncio.wait_for(holder.wait(), timeout=15.0) == 23
+            assert _marker(tmp_path) == f"ready T/seat-seat {NONCE}"
+        finally:
+            if holder is not None and holder.returncode is None:
+                holder.kill()
+                await holder.wait()
+            os.close(slave)
+            os.close(master)
+
+
 def test_the_command_needs_an_agent_and_reads_its_token_from_a_file(tmp_path: Path) -> None:
     captured: list[Coroutine[Any, Any, int]] = []
 
