@@ -15,6 +15,7 @@ import sys
 from dataclasses import dataclass
 from typing import Literal, cast
 
+from synapse_channel.core.process_launch import DEVNULL, PIPE, spawn_async
 from synapse_channel.mcp.wake_http import MAX_WAKE_INPUT_BYTES, WakeEndpoint, WakeHttpRequest
 from synapse_channel.mcp.wake_pointer import WakeAttempt, WakeLedgerError
 
@@ -57,13 +58,11 @@ def _result(status: int) -> WakeHttpResult:
 
 async def _owned_attempt(raw: bytes, timeout: float) -> int:
     """Keep the input pipe open and always kill/reap the exact spawned child."""
-    process = await asyncio.create_subprocess_exec(
-        sys.executable,
-        "-m",
-        "synapse_channel.mcp.wake_http",
-        stdin=asyncio.subprocess.PIPE,
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.DEVNULL,
+    process = await spawn_async(
+        (sys.executable, "-m", "synapse_channel.mcp.wake_http"),
+        stdin=PIPE,
+        stdout=PIPE,
+        stderr=DEVNULL,
         limit=256,
     )
     try:
