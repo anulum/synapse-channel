@@ -47,10 +47,10 @@ import json
 import os
 import re
 import stat
-import subprocess  # nosec B404 # explicit argv only, never a shell
 from collections.abc import Sequence
 from pathlib import Path
 
+from synapse_channel.core import process_launch
 from synapse_channel.core.attempt_markers import OBJECT_ID_LENGTHS, observation
 from synapse_channel.core.result_verification_record import EFFECTS as EFFECTS
 from synapse_channel.core.result_verification_record import RESULTS as RESULTS
@@ -72,7 +72,7 @@ from synapse_channel.result_verification_attempt import (
 
 _HEX40 = re.compile(r"[0-9a-f]{40}")
 # The CLI handles the same underlying timeout as the verification runners.
-TimeoutExpired = subprocess.TimeoutExpired
+TimeoutExpired = process_launch.TimeoutExpired
 
 _HEX64 = re.compile(r"[0-9a-f]{64}")
 _BRANCH = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/-]{0,199}")
@@ -138,11 +138,18 @@ def _digest(path: Path) -> str:
 
 def _run_tests(tests: Sequence[str], cwd: Path, timeout: float) -> tuple[str, str]:
     """Run the change's tests; return ``(result, observation)``."""
+    if not tests[0]:
+        return "not_checked", "tests_could_not_start"
     try:
-        completed = subprocess.run(  # nosec B603 # explicit argv, no shell
-            list(tests), cwd=cwd, timeout=timeout, capture_output=True, check=False
+        completed = process_launch.run(
+            list(tests),
+            cwd=cwd,
+            timeout=float(timeout),
+            stdin=process_launch.INHERIT,
+            stdout=process_launch.PIPE,
+            stderr=process_launch.PIPE,
         )
-    except subprocess.TimeoutExpired:
+    except TimeoutExpired:
         return "not_checked", "tests_timed_out"
     except OSError:
         return "not_checked", "tests_could_not_start"
@@ -224,15 +231,17 @@ def verify_file_change(
     return record("observed", result, observation)
 
 
-def _git(repo: Path, *args: str, timeout: float) -> subprocess.CompletedProcess[str]:
+def _git(repo: Path, *args: str, timeout: float) -> process_launch.CompletedProcess[str]:
+    """Read Git state with captured output and terminal credential prompts disabled."""
     environment = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
-    return subprocess.run(  # nosec B603 B607 # fixed git argv, no shell
-        ["git", "-C", str(repo), *args],
-        capture_output=True,
+    return process_launch.run(
+        ("git", "-C", str(repo), *args),
+        stdin=process_launch.INHERIT,
+        stdout=process_launch.PIPE,
+        stderr=process_launch.PIPE,
         text=True,
-        timeout=timeout,
+        timeout=float(timeout),
         env=environment,
-        check=False,
     )
 
 
@@ -355,7 +364,7 @@ def verify_git_publication(
         listed = _git(
             repo, "ls-remote", "--heads", "--", remote, f"refs/heads/{branch}", timeout=timeout
         )
-    except (OSError, subprocess.TimeoutExpired):
+    except (OSError, TimeoutExpired):
         return record("unknown", "not_checked", "remote_not_reachable")
     if listed.returncode != 0:
         return record("unknown", "not_checked", "remote_not_reachable")
@@ -437,7 +446,7 @@ def _verify_attempt(
     try:
         shown = _git(repo, "rev-parse", "--show-object-format", timeout=timeout)
         listed = _git(repo, "ls-remote", "--", remote, branch_ref, marker.ref, timeout=timeout)
-    except (OSError, subprocess.TimeoutExpired):
+    except (OSError, TimeoutExpired):
         return record("unknown", "not_checked", "remote_not_reachable")
     object_format = shown.stdout.strip()
     if shown.returncode != 0 or object_format not in OBJECT_ID_LENGTHS:

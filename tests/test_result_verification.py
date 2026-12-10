@@ -179,6 +179,7 @@ def test_file_change_states(tmp_path: Path) -> None:
             "tests_timed_out",
         ),
         (["/nonexistent/test-runner"], 30.0, "not_checked", "tests_could_not_start"),
+        ([""], 30.0, "not_checked", "tests_could_not_start"),
     ],
 )
 def test_matching_content_also_needs_its_tests(

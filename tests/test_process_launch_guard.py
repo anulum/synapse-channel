@@ -67,7 +67,6 @@ MIGRATING = {
     "src/synapse_channel/participants/headless_opencode.py": frozenset({"import subprocess"}),
     "src/synapse_channel/participants/pty_participant.py": frozenset({"import subprocess"}),
     "src/synapse_channel/restore_run.py": frozenset({"asyncio.create_subprocess_exec"}),
-    "src/synapse_channel/result_verification.py": frozenset({"import subprocess"}),
     "src/synapse_channel/seat_hold.py": frozenset(
         {"asyncio.create_subprocess_exec", "import subprocess"}
     ),
@@ -88,7 +87,6 @@ NOSEC_LINES = {
     "src/synapse_channel/participants/headless_opencode.py": 1,
     "src/synapse_channel/participants/pty_participant.py": 1,
     "src/synapse_channel/restore_grace.py": 1,
-    "src/synapse_channel/result_verification.py": 3,
     "src/synapse_channel/result_verification_effects.py": 1,
     "src/synapse_channel/seat_hold.py": 1,
     "src/synapse_channel/service_setup.py": 1,

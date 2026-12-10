@@ -86,7 +86,8 @@ synapse verify-result component --operation-id op-1 --observed-by setting.read \
 
 `file` reads the file without following a final symbolic link and compares
 its SHA-256. It runs the given test argv, without a shell, only when the
-content matches. `git` reads the remote branch head with `git ls-remote`. The
+content matches. The test command inherits stdin and captures stdout and stderr.
+`git` reads the remote branch head with `git ls-remote`, with terminal prompts disabled. The
 result is verified when the head is the commit, or when the head is available
 locally and contains the commit. When the head is not available locally, the
 result is `not_checked`; fetch and verify again. `deployment` checks what a
