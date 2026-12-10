@@ -51,6 +51,7 @@ from typing import Protocol, TypeVar
 
 from synapse_channel.advisory_lock import locked
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.process_launch import DEVNULL, PIPE, STDOUT, Process, spawn_async
 from synapse_channel.restore_grace import HubGraceError
 from synapse_channel.restore_pacing import Limits, Reading, wait_for_headroom
 from synapse_channel.restore_plan import START, Entry, last_rows
@@ -184,22 +185,23 @@ def child_argv(entry: Entry, *, synapse_bin: str, uri: str, tmux_bin: str) -> li
 async def run_child(
     argv: Sequence[str], *, env: Mapping[str, str], cwd: str, timeout: float
 ) -> tuple[int | None, str]:
-    """Run one child in its own process group; return its exit code and its output.
+    """Run one child in its own process group with closed stdin and merged output.
 
     The code is ``None`` when the child gave no answer within ``timeout``; its
     process group is then ended, ``SIGTERM`` first. The group is ended the same
     way when the wait is cancelled. A child that cannot be started at all gives
-    :data:`CHILD_NOT_STARTED_EXIT_CODE`.
+    :data:`CHILD_NOT_STARTED_EXIT_CODE` and the operating system's launch error.
     """
     try:
-        process = await asyncio.create_subprocess_exec(
-            *argv,
-            env=dict(env),
+        process = await spawn_async(
+            argv,
+            env=env,
             cwd=cwd,
-            stdin=asyncio.subprocess.DEVNULL,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.STDOUT,
+            stdin=DEVNULL,
+            stdout=PIPE,
+            stderr=STDOUT,
             start_new_session=True,
+            native_executable_search=True,
         )
     except OSError as exc:
         return CHILD_NOT_STARTED_EXIT_CODE, f"the child could not be started: {exc.strerror or exc}"
@@ -214,7 +216,7 @@ async def run_child(
     return process.returncode, output.decode("utf-8", errors="replace").strip()
 
 
-async def _end_group(process: asyncio.subprocess.Process) -> None:
+async def _end_group(process: Process) -> None:
     """End the child's whole process group: ``SIGTERM``, then ``SIGKILL`` for what is left.
 
     The child may end at once while a process it started ignores ``SIGTERM``;

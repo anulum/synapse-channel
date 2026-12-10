@@ -177,8 +177,9 @@ async def test_a_child_that_cannot_be_started_is_a_named_code(tmp_path: Path) ->
 
 
 async def test_the_exit_code_and_output_of_a_child_are_returned(tmp_path: Path) -> None:
+    """The real child sees EOF on stdin and writes both streams to one result."""
     script = (
-        "import os, sys; print(os.getcwd(), flush=True); "
+        "import os, sys; assert sys.stdin.buffer.read() == b''; print(os.getcwd(), flush=True); "
         "print(os.environ['ONLY'], file=sys.stderr); sys.exit(70)"
     )
     code, output = await run_child(

@@ -66,7 +66,6 @@ MIGRATING = {
     "src/synapse_channel/participants/headless_kernel.py": frozenset({"import subprocess"}),
     "src/synapse_channel/participants/headless_opencode.py": frozenset({"import subprocess"}),
     "src/synapse_channel/participants/pty_participant.py": frozenset({"import subprocess"}),
-    "src/synapse_channel/restore_run.py": frozenset({"asyncio.create_subprocess_exec"}),
     "src/synapse_channel/seat_hold.py": frozenset(
         {"asyncio.create_subprocess_exec", "import subprocess"}
     ),
