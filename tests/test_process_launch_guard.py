@@ -62,7 +62,6 @@ PERMANENT = {
 #: Modules that still launch directly. Each migration batch removes its modules here.
 MIGRATING = {
     "src/synapse_channel/cli_doctor.py": frozenset({"import subprocess"}),
-    "src/synapse_channel/cli_label.py": frozenset({"import subprocess"}),
     "src/synapse_channel/cli_lock_process.py": frozenset({"asyncio.create_subprocess_exec"}),
     "src/synapse_channel/client/launcher.py": frozenset({"import subprocess"}),
     "src/synapse_channel/commit.py": frozenset({"asyncio.create_subprocess_exec"}),
@@ -97,7 +96,6 @@ MIGRATING = {
 NOSEC_LINES = {
     "src/synapse_channel/cli.py": 1,
     "src/synapse_channel/cli_doctor.py": 2,
-    "src/synapse_channel/cli_label.py": 1,
     "src/synapse_channel/cli_native_hook.py": 1,
     "src/synapse_channel/cli_shell.py": 2,
     "src/synapse_channel/client/launcher.py": 1,

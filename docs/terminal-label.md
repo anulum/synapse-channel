@@ -124,6 +124,10 @@ hold the details and the earlier values. No global option and no other session
 is touched; the session is addressed in tmux's exact-match form, so a name
 that is only the beginning of another session's name reaches nothing.
 
+The command waits up to ten seconds for each tmux control request. If tmux
+does not answer the request to identify the calling pane's session,
+the command reports the failure and leaves the session unchanged.
+
 The status lines replace the session's usual status content, the window list.
 The values the session had before the first call are saved, and
 `synapse label --restore` puts them back exactly and removes the hooks.

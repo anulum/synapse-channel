@@ -18,6 +18,11 @@ execution evidence when carrying a release claim forward.
 
 ## [Unreleased]
 
+### Fixed
+
+- Bound each tmux control request made by `synapse label` to ten seconds, so
+  a silent server cannot block the command indefinitely.
+
 ## [0.99.75] - 2026-12-09
 
 Synapse Channel 0.99.75 lets the session ledger restore a seat of every

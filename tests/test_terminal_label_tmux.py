@@ -35,6 +35,7 @@ from pathlib import Path
 
 import pytest
 
+from cli_e2e_helpers import run_cli
 from synapse_channel.cli import main as cli_main
 from synapse_channel.terminal_label import NOT_DECLARED, TerminalDetails
 from synapse_channel.terminal_label_tmux import (
@@ -100,7 +101,8 @@ class Server:
         self.workdir = workdir
         wrapper = workdir / "tmux-private"
         wrapper.write_text(
-            f'#!/bin/sh\nexec tmux -L {self.socket} -f /dev/null "$@"\n', encoding="utf-8"
+            f'#!/bin/sh\nexec env -u TMUX tmux -L {self.socket} -f /dev/null "$@"\n',
+            encoding="utf-8",
         )
         wrapper.chmod(0o755)
         self.tmux_bin = str(wrapper)
@@ -678,6 +680,36 @@ def test_the_command_labels_nothing_when_its_own_pane_is_unknown(
     assert cli_main(["label", f"--tmux-bin={server.tmux_bin}", "--focus=f"]) == 1
     assert "own pane is unknown; pass --session" in capsys.readouterr().out
     assert server.options(other) == before
+
+
+def test_the_command_refuses_a_stopped_tmux_server(server: Server) -> None:
+    """A real silent server times out without changing its session's options."""
+    name = server.session("work")
+    target = f"={name}:"
+    socket_path, pid, pane = (
+        server.tmux("display-message", "-p", "-t", target, "#{socket_path} #{pid} #{pane_id}")
+        .strip()
+        .rsplit(" ", 2)
+    )
+    assert Path(socket_path).name == server.socket
+    before = server.options(name)
+    server_pid = int(pid)
+    os.kill(server_pid, signal.SIGSTOP)
+    try:
+        result = run_cli(
+            "label",
+            f"--tmux-bin={server.tmux_bin}",
+            env={"TMUX": f"{socket_path},{pid},0", "TMUX_PANE": pane},
+            timeout=25,
+        )
+    finally:
+        os.kill(server_pid, signal.SIGCONT)
+
+    assert result.returncode == 1, result.output
+    assert result.stdout == (
+        f"synapse label: tmux could not resolve this process's own pane {pane}; pass --session\n"
+    )
+    assert server.options(name) == before
 
 
 def test_a_tmux_that_cannot_run_applies_nothing(tmp_path: Path) -> None:

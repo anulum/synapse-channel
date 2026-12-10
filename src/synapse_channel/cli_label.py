@@ -23,10 +23,10 @@ from __future__ import annotations
 
 import argparse
 import os
-import subprocess  # nosec B404 # fixed argument vectors only, never a shell
 from dataclasses import replace
 from pathlib import Path
 
+from synapse_channel.agent_tmux_types import run_tmux_command
 from synapse_channel.service_setup import default_synapse_bin
 from synapse_channel.terminal_label import (
     NOT_DECLARED,
@@ -49,7 +49,7 @@ from synapse_channel.terminal_label_tmux import (
 def _details(args: argparse.Namespace, session: str | None) -> TerminalDetails:
     """Return the stored details with the identity and the given flags laid over them."""
     details = (
-        stored_details(args.tmux_bin, session, runner=subprocess.run)
+        stored_details(args.tmux_bin, session, runner=run_tmux_command)
         if session is not None
         else TerminalDetails()
     )
@@ -93,7 +93,7 @@ def _cmd_label(args: argparse.Namespace) -> int:
     """
     try:
         session = args.session or own_session(
-            args.tmux_bin, runner=subprocess.run, environ=os.environ
+            args.tmux_bin, runner=run_tmux_command, environ=os.environ
         )
     except OwnSessionError as exc:
         print(f"synapse label: {exc}")
@@ -111,13 +111,13 @@ def _cmd_label(args: argparse.Namespace) -> int:
     if session is None:
         return 0
     if args.restore:
-        result = restore(args.tmux_bin, session, runner=subprocess.run)
+        result = restore(args.tmux_bin, session, runner=run_tmux_command)
     else:
         result = apply(
             args.tmux_bin,
             session,
             details,
-            runner=subprocess.run,
+            runner=run_tmux_command,
             refresh_command=[
                 args.synapse_bin or default_synapse_bin(),
                 "label",
