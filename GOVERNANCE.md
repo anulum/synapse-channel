@@ -15,6 +15,7 @@ SYNAPSE CHANNEL — governance
 SYNAPSE CHANNEL is led by **Miroslav Šotek** (ANULUM, CH & LI),
 ORCID [0009-0009-3560-0851](https://orcid.org/0009-0009-3560-0851). The lead has
 the final decision on scope, design, and releases.
+See [Maintainers](MAINTAINERS.md) for contact routes and approval continuity.
 
 ## Decision process
 
