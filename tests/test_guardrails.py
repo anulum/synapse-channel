@@ -358,7 +358,10 @@ def test_regex_kills_a_worker_over_its_budget(
 ) -> None:
     """Run the real process deadline and discard an incomplete detector result."""
     worker = tmp_path / "worker.py"
-    worker.write_text("from time import sleep\nsleep(5)\n", encoding="utf-8")
+    worker.write_text(
+        "import sys\nfrom time import sleep\nassert sys.flags.isolated\nsleep(5)\n",
+        encoding="utf-8",
+    )
     monkeypatch.setattr(bounded_regex, "_WORKER", worker)
     monkeypatch.setattr(bounded_regex, "_TIMEOUT_SECONDS", 0.2)
     rules = policy({"id": "slow", "kind": "regex", "pattern": "x", "action": "fail"})
@@ -389,7 +392,7 @@ def test_regex_reports_a_runtime_that_cannot_start_a_worker(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """Fail closed when the interpreter is unavailable."""
-    monkeypatch.setattr(bounded_regex, "sys", SimpleNamespace(executable=tmp_path / "absent"))
+    monkeypatch.setattr(bounded_regex, "sys", SimpleNamespace(executable=str(tmp_path / "absent")))
     rules = policy({"id": "worker", "kind": "regex", "pattern": "x", "action": "fail"})
     verdict = evaluate(rules, "x")
     assert verdict.outcome == "error"

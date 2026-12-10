@@ -20,6 +20,7 @@ from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
+from synapse_channel.core.process_launch import DEVNULL, PIPE, spawn_async
 from synapse_channel.core.protocol import loads_document
 from synapse_channel.guardrail_scan import Span
 from synapse_channel.guardrail_text import MAX_FINDINGS, CheckError, GuardrailError
@@ -72,13 +73,11 @@ async def _run_worker(request: bytes) -> bytes:
     process: asyncio.subprocess.Process | None = None
     try:
         async with asyncio.timeout(_TIMEOUT_SECONDS):
-            process = await asyncio.create_subprocess_exec(
-                sys.executable,
-                "-I",
-                str(_WORKER),
-                stdin=asyncio.subprocess.PIPE,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.DEVNULL,
+            process = await spawn_async(
+                (sys.executable, "-I", str(_WORKER)),
+                stdin=PIPE,
+                stdout=PIPE,
+                stderr=DEVNULL,
             )
             output, _ = await process.communicate(request)
     except TimeoutError:

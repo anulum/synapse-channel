@@ -50,7 +50,7 @@ normalised UTF-8 text, with a ceiling of 1 MiB.
 | Kind | Options and scope |
 | --- | --- |
 | `keywords` | `terms` lists case-folded whole words or phrases. |
-| `regex` | `pattern` uses Python regex syntax. Validation refuses nested variable repeats. An isolated interpreter evaluates the pattern with a two-second deadline. Sanitizing patterns must consume text. |
+| `regex` | `pattern` uses Python regex syntax. Validation refuses nested variable repeats. A child interpreter runs in isolated mode with a two-second deadline. Core stops and reaps the child on timeout. Sanitizing patterns must consume text. |
 | `url` | `schemes` and `hosts` define the allowlist for URL-shaped tokens. `subdomains` defaults to false and `userinfo` defaults to `deny`. Host checks use IP literals or round-trippable IDNA names. Use explicit schemes on links you want to pass. The check compares host names locally. |
 | `secrets` | `strictness` selects `relaxed`, `balanced` or `strict`. All detect curated token shapes and PEM or PGP private-key blocks. Contextual values in assignments, including quoted JSON keys and prefixed environment keys, must reach the length and entropy floor for the selected level. Balanced includes plain `key=`, and strict also includes `password=` and `credential=`. |
 | `pii` | `entities` accepts `email`, `phone`, `card`, `iban` and `ip`. Email and phone are shape checks. Cards use length and Luhn, IBANs use registered country lengths and MOD97-10, and IPs use the standard-library parser. |
