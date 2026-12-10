@@ -32,6 +32,7 @@ execution evidence when carrying a release claim forward.
   process falls back to the working-directory identity when needed.
 - Report the repository's pre-commit gate consistently when
   `adapters mutation-status` inspects a subdirectory.
+- Keep `synapse team` hub and worker logs visible while closing their stdin.
 
 ## [0.99.75] - 2026-12-09
 

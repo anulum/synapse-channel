@@ -21,7 +21,6 @@ whole module is unit-testable without a real server.
 from __future__ import annotations
 
 import socket
-import subprocess  # nosec B404 # fixed provider argv, never a shell string
 import sys
 import time
 import urllib.error
@@ -29,6 +28,7 @@ import urllib.request
 from collections.abc import Callable
 from typing import Any
 
+from synapse_channel.core import process_launch
 from synapse_channel.core.http_response import read_bounded
 from synapse_channel.core.protocol import loads_document
 from synapse_channel.terminal_text import shell_long_option
@@ -209,7 +209,7 @@ def _print_instructions(port: int, prefix: str = "") -> None:
 
 
 def _shutdown(
-    procs: list[tuple[str, subprocess.Popen[str]]],
+    procs: list[tuple[str, process_launch.Popen[str]]],
     *,
     timeout_seconds: float = SHUTDOWN_TIMEOUT_SECONDS,
 ) -> None:
@@ -219,7 +219,7 @@ def _shutdown(
             try:
                 proc.terminate()
                 proc.wait(timeout=timeout_seconds)
-            except subprocess.TimeoutExpired:
+            except process_launch.TimeoutExpired:
                 proc.kill()
                 proc.wait(timeout=timeout_seconds)
             except Exception:
@@ -260,7 +260,7 @@ def run_team(
     fast_model: str | None = None,
     reason_model: str | None = None,
     prefix: str = "",
-    popen: Callable[..., subprocess.Popen[str]] = subprocess.Popen,
+    popen: Callable[..., process_launch.Popen[str]] = process_launch.spawn,
     sleep: Callable[[float], None] = time.sleep,
     detect: ModelDetector = detect_model,
     is_hub_ready: Callable[[int], bool] = _hub_is_listening,
@@ -279,7 +279,8 @@ def run_team(
     prefix : str, optional
         Namespace prepended to every worker name. Defaults to ``""``.
     popen : Callable, optional
-        ``subprocess.Popen``-compatible spawner, injectable for testing.
+        ``subprocess.Popen``-compatible spawner. The default closes child stdin
+        and inherits stdout and stderr.
     sleep : Callable, optional
         ``time.sleep``-compatible delay, injectable for testing.
     detect : ModelDetector, optional
@@ -305,7 +306,7 @@ def run_team(
         prefix=prefix,
         detect=detect,
     )
-    procs: list[tuple[str, subprocess.Popen[str]]] = []
+    procs: list[tuple[str, process_launch.Popen[str]]] = []
     print(f"=== SYNAPSE CHANNEL — TEAM LAUNCH (ws://localhost:{port}) ===")
     if _is_offline_team(specs):
         print(

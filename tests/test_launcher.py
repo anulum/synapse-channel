@@ -11,13 +11,15 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
-import threading
 import time
+import urllib.error
+import urllib.request
 from collections.abc import Callable
 from typing import Any
 
 import pytest
 
+from cli_e2e_helpers import _candidate_environment
 from http_server_helpers import LocalHttpResponder
 from hub_e2e_helpers import free_port
 from synapse_channel.client.launcher import (
@@ -104,7 +106,22 @@ def test_detect_model_none_when_empty() -> None:
 
 
 def test_detect_model_none_on_error() -> None:
+    """Unreachable and refusing local providers both leave the offline path usable."""
     assert detect_model(["x"], base_url=f"http://127.0.0.1:{free_port()}") is None
+    refusals: list[urllib.error.HTTPError] = []
+
+    def observe_refusal(url: str, *, timeout: float) -> object:
+        """Keep the real HTTP response to check its lifetime after detection."""
+        try:
+            return urllib.request.urlopen(url, timeout=timeout)
+        except urllib.error.HTTPError as refusal:
+            refusals.append(refusal)
+            raise
+
+    with LocalHttpResponder(body=b"provider unavailable", status=503) as server:
+        assert detect_model(["x"], base_url=server.url, opener=observe_refusal) is None
+        assert len(refusals) == 1
+        assert refusals[0].closed
 
 
 # --- command builders --------------------------------------------------------
@@ -240,32 +257,42 @@ def test_run_team_returns_exit_code_of_first_dead_child(
     assert "--target='--help$(touch injected)FAST' -- \"status?\"" in out
 
 
-def test_a_child_with_more_output_than_a_pipe_holds_still_runs_to_its_exit() -> None:
-    """A chatty hub or worker is never stalled behind an output pipe nobody reads."""
-    popen, launched = _launching_popen_factory(
-        [_python_command("import sys; sys.stdout.write('x' * 1_000_000); sys.exit(4)")]
+def test_default_team_children_have_closed_input_and_unblocked_output() -> None:
+    """The default launcher leaves caller input alone and forwards a chatty child's output."""
+    child = (
+        "import sys; data = sys.stdin.buffer.read(1); "
+        "sys.stdout.write('x' * 1_000_000); "
+        "sys.stderr.write('child diagnostic\\n'); sys.exit(5 if data else 4)"
     )
-    result: list[int] = []
-    runner = threading.Thread(
-        target=lambda: result.append(
-            run_team(
-                9999,
-                no_workers=True,
-                popen=popen,
-                sleep=lambda _seconds: time.sleep(0.05),
-                detect=lambda prefs: "m",
-                is_hub_ready=_ready,
-            )
-        ),
-        daemon=True,
+    driver = f"""
+import sys
+import time
+from unittest.mock import patch
+from synapse_channel import run_team
+
+with patch(
+    "synapse_channel.client.launcher.plan_team",
+    return_value=[("hub", [sys.executable, "-c", {child!r}])],
+):
+    raise SystemExit(run_team(
+        9999,
+        no_workers=True,
+        is_hub_ready=lambda _: True,
+        sleep=lambda _: time.sleep(0.05),
+    ))
+"""
+    result = subprocess.run(
+        _python_command(driver),
+        env=_candidate_environment(None),
+        input="caller input\n",
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=20,
     )
-    runner.start()
-    runner.join(timeout=20)
-    for proc in launched:
-        if proc.poll() is None:
-            proc.kill()
-            proc.wait()
-    assert result == [4]
+    assert result.returncode == 4, result.stderr
+    assert "x" * 1_000_000 in result.stdout
+    assert result.stderr == "child diagnostic\n"
 
 
 def test_ready_banner_does_not_bind_two_USER_names(

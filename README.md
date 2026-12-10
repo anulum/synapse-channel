@@ -574,6 +574,8 @@ synapse team
 If Ollama isn't running, `synapse team` falls back to a single offline
 rule-based worker (deterministic canned replies) so the flow still works; start
 Ollama and re-run for real model replies.
+The hub and workers write their logs to this terminal with standard input
+closed. Use the channel to send them a message.
 
 Then, from another terminal, watch the channel or send a message:
 

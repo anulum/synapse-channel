@@ -2309,6 +2309,8 @@ under (here `remanentia/FAST`), so the same role can run under several projects 
 one hub without a name clash. `synapse team --prefix remanentia/` namespaces a
 whole team the same way; address a namespaced worker by its full identity, for
 example `synapse send --target remanentia/FAST "status?"`.
+The team launcher keeps hub and worker logs on the launching terminal and
+closes their standard input. Interact with the workers through the hub.
 
 ## Observing
 
