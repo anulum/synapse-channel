@@ -25,6 +25,7 @@ from synapse_channel.core.delivery_modes import (
 )
 from synapse_channel.core.delivery_persistence import DELIVERY_ACCEPTED, DELIVERY_TRANSITION
 from synapse_channel.core.persistence import EventStore
+from synapse_channel.core.protocol import MAX_DOCUMENT_DEPTH
 
 
 def _seed(path: Path) -> str:
@@ -186,6 +187,33 @@ def test_reopen_refuses_non_object_delivery_event(tmp_path: Path, raw: str) -> N
     with pytest.raises(DeliveryRefusal) as failure:
         EventStore(path)
     assert failure.value.code == "replay_incompatible"
+
+
+def test_reopen_refuses_an_overdepth_event_without_rewriting_it(tmp_path: Path) -> None:
+    """Apply the document bound before replaying stored event content."""
+    path = tmp_path / "hub.db"
+    key = _seed(path)
+    levels = MAX_DOCUMENT_DEPTH - 1
+    note = "[" * levels + '"fixture"' + "]" * levels
+    with closing(sqlite3.connect(path)) as connection, connection:
+        row = connection.execute("SELECT payload FROM events WHERE seq = 1").fetchone()
+        assert row is not None
+        prefix = row[0][:-1] + ',"note":'
+        connection.execute("UPDATE events SET payload = ? WHERE seq = 1", (prefix + note + "}",))
+    with EventStore(path) as store:
+        reopened = store.delivery.get(key)
+        assert reopened is not None and reopened.stage == "queued"
+
+    overdepth = prefix + "[" + note + "]}"
+    with closing(sqlite3.connect(path)) as connection, connection:
+        connection.execute("UPDATE events SET payload = ? WHERE seq = 1", (overdepth,))
+    with pytest.raises(DeliveryRefusal, match="stored delivery event is not valid JSON") as caught:
+        EventStore(path)
+    assert caught.value.code == "replay_incompatible"
+    with closing(sqlite3.connect(path)) as connection:
+        assert connection.execute("SELECT payload FROM events WHERE seq = 1").fetchone() == (
+            overdepth,
+        )
 
 
 def test_reopen_refuses_unaudited_receiver_on_a_legacy_accepted_event(tmp_path: Path) -> None:

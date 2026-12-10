@@ -36,6 +36,7 @@ from synapse_channel.core.delivery_persistence import (
     DELIVERY_TRANSITION,
 )
 from synapse_channel.core.hub_address import parse_hub_qualified
+from synapse_channel.core.protocol import loads_document
 
 _REQUEST_FIELDS = frozenset(
     {
@@ -63,7 +64,7 @@ def _incompatible(detail: str) -> DeliveryRefusal:
 def _object(raw: object, *, label: str) -> dict[str, Any]:
     """Decode a stored JSON object without trusting its column type or shape."""
     try:
-        value = json.loads(raw) if isinstance(raw, str) else None
+        value = loads_document(raw) if isinstance(raw, str) else None
     except (TypeError, ValueError) as exc:
         raise _incompatible(f"stored {label} is not valid JSON") from exc
     if not isinstance(value, dict):

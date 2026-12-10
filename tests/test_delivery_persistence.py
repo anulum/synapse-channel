@@ -29,6 +29,7 @@ from synapse_channel.core.delivery_persistence import (
 )
 from synapse_channel.core.journal import EventKind
 from synapse_channel.core.persistence import EventStore
+from synapse_channel.core.protocol import MAX_DOCUMENT_DEPTH, JSONDepthError
 
 
 def _intent(*, sender: str = "P/author", **changes: Any) -> DeliveryIntent:
@@ -276,6 +277,63 @@ def test_live_delivery_read_refuses_corrupt_aggregate(
         with pytest.raises(DeliveryRefusal) as caught:
             store.delivery.get(intent.operation_key)
         assert caught.value.code == "replay_incompatible"
+
+
+def test_delivery_request_readers_reject_overdepth_metadata(tmp_path: Path) -> None:
+    """Both live request readers enforce the same boundary on ordinary metadata."""
+    path = tmp_path / "hub.db"
+    with EventStore(path) as store:
+        intent = _intent()
+        _create(store, intent)
+        key = intent.operation_key
+        levels = MAX_DOCUMENT_DEPTH - 1
+        note = "[" * levels + '"fixture"' + "]" * levels
+        with closing(sqlite3.connect(path)) as connection, connection:
+            row = connection.execute(
+                "SELECT request_json FROM delivery_requests WHERE operation_key = ?", (key,)
+            ).fetchone()
+            assert row is not None
+            prefix = row[0][:-1] + ',"note":'
+            update = "UPDATE delivery_requests SET request_json = ? WHERE operation_key = ?"
+            connection.execute(update, (prefix + note + "}", key))
+        found = store.delivery.get(key)
+        assert found is not None and found.stage == "queued"
+        store.delivery.verify_origin_hub("hub-1")
+
+        overdepth = prefix + "[" + note + "]}"
+        with closing(sqlite3.connect(path)) as connection, connection:
+            connection.execute(update, (overdepth, key))
+        with pytest.raises(JSONDepthError):
+            store.delivery.get(key)
+        with pytest.raises(DeliveryRefusal, match="stored delivery request is malformed") as caught:
+            store.delivery.verify_origin_hub("hub-1")
+        assert caught.value.code == "replay_incompatible"
+
+
+def test_delivery_notification_readers_reject_overdepth_metadata(tmp_path: Path) -> None:
+    """The single and paged outbox readers refuse excessive JSON depth."""
+    path = tmp_path / "hub.db"
+    with EventStore(path) as store:
+        intent = _intent()
+        _create(store, intent)
+        (notice,) = store.delivery.pending_notifications(intent.target)
+        notice_id = notice[1]
+        note = "[" * MAX_DOCUMENT_DEPTH + '"fixture"' + "]" * MAX_DOCUMENT_DEPTH
+        with closing(sqlite3.connect(path)) as connection, connection:
+            row = connection.execute(
+                "SELECT frame_json FROM delivery_notifications WHERE notification_id = ?",
+                (notice_id,),
+            ).fetchone()
+            assert row is not None
+            overdepth = row[0][:-1] + ',"note":' + note + "}"
+            connection.execute(
+                "UPDATE delivery_notifications SET frame_json = ? WHERE notification_id = ?",
+                (overdepth, notice_id),
+            )
+        with pytest.raises(JSONDepthError):
+            store.delivery.notification(notice_id)
+        with pytest.raises(JSONDepthError):
+            store.delivery.pending_notifications(intent.target)
 
 
 def test_reopen_migrates_legacy_notification_retirement_column(tmp_path: Path) -> None:

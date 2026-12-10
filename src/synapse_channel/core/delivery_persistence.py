@@ -32,6 +32,7 @@ from synapse_channel.core.delivery_modes import (
     DeliveryStage,
 )
 from synapse_channel.core.hub_address import parse_hub_qualified
+from synapse_channel.core.protocol import loads_document
 
 logger = logging.getLogger("synapse.delivery")
 
@@ -216,7 +217,7 @@ class DeliveryPersistence:
                 "SELECT request_json, sender, receiving_hub FROM delivery_requests"
             ):
                 try:
-                    request = json.loads(raw)
+                    request = loads_document(raw)
                 except (TypeError, ValueError) as exc:
                     raise DeliveryRefusal(
                         "replay_incompatible", "stored delivery request is malformed"
@@ -308,7 +309,7 @@ class DeliveryPersistence:
     @staticmethod
     def _record(row: tuple[Any, ...]) -> StoredDelivery:
         """Decode one aggregate row without accepting a malformed stored profile."""
-        request = json.loads(row[4])
+        request = loads_document(row[4])
         if not isinstance(request, dict) or request.get("profile") != 3:
             raise DeliveryRefusal("replay_incompatible", "stored delivery profile is incompatible")
         quality = row[9]
@@ -430,7 +431,9 @@ class DeliveryPersistence:
                 "ORDER BY rowid LIMIT ?",
                 (audience, after_rowid, limit),
             ).fetchall()
-        return tuple((int(rowid), str(identity), json.loads(raw)) for rowid, identity, raw in rows)
+        return tuple(
+            (int(rowid), str(identity), loads_document(raw)) for rowid, identity, raw in rows
+        )
 
     def mark_notification_delivered(self, notification_id: str) -> None:
         """Record a successful socket write; a crash before this may resend it."""
@@ -644,7 +647,7 @@ class DeliveryPersistence:
             ).fetchone()
         if row is None:
             return None
-        frame = json.loads(row[0])
+        frame = loads_document(row[0])
         if not isinstance(frame, dict):
             raise DeliveryRefusal("replay_incompatible", "stored delivery frame is malformed")
         return frame

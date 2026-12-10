@@ -66,6 +66,8 @@ execution evidence when carrying a release claim forward.
   seat registration documents.
 - Apply the 512-level JSON depth limit to OpenCode adapter config and
   private composer-protocol documents.
+- Apply the 512-level depth limit when reading delivery requests, events
+  and outbox notifications from the journal.
 
 ## [0.99.75] - 2026-12-09
 

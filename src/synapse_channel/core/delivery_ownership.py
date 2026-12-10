@@ -22,6 +22,7 @@ from typing import Any
 
 from synapse_channel.core.delivery_modes import DeliveryRefusal
 from synapse_channel.core.hub_address import parse_hub_qualified
+from synapse_channel.core.protocol import loads_document
 
 logger = logging.getLogger("synapse.delivery")
 
@@ -131,7 +132,7 @@ def bind_legacy_receiving_hub(
             "ordinal, stage FROM delivery_requests ORDER BY operation_key"
         ).fetchall()
         for _, raw, sender, receiver, _, _, _ in rows:
-            request = json.loads(raw)
+            request = loads_document(raw)
             forwarded = parse_hub_qualified(sender)
             if (
                 receiver is not None

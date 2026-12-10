@@ -22,6 +22,10 @@ fails before a listener starts. Request profile and agent protocol remain
 version **3**; operation keys, request digests and notification semantics remain
 unchanged. An agent cannot choose the receiving hub through a request field.
 
+Delivery request, replay and outbox JSON reads use a 512-level depth limit.
+Startup reports `replay_incompatible` if a delivery document exceeds it.
+A refusal leaves the original delivery records in the journal.
+
 ## Legacy journals
 
 Storage profile 3 did not record a receiver. A local request proves its
