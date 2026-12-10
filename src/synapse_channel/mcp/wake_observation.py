@@ -14,6 +14,7 @@ import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
 
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.mcp.wake_database import wake_database
 from synapse_channel.mcp.wake_pending import WakePendingObservation
 from synapse_channel.mcp.wake_pointer import (
@@ -67,7 +68,7 @@ def _activity_scan(connection: sqlite3.Connection) -> _ActivityScan | None:
         raw = row[0]
         if type(raw) is not str or len(raw) > 256:
             raise ValueError("invalid stored activity scan")
-        payload: object = json.loads(raw)
+        payload: object = loads_document(raw)
         if not isinstance(payload, dict) or set(payload) != {"previous", "cursor", "bits"}:
             raise ValueError("invalid stored activity scan")
         return _ActivityScan(payload["previous"], payload["cursor"], payload["bits"])
@@ -102,7 +103,7 @@ class WakeObservation(WakeStreamObservation, WakePendingObservation):
             if row is None:
                 return None
             try:
-                value: WakePosition = json.loads(row[0])
+                value: WakePosition = loads_document(row[0])
             except (TypeError, ValueError):
                 raise WakeLedgerError("invalid stored wake source position") from None
             validate_position(source, value)

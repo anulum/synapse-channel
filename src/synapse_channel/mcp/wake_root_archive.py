@@ -16,6 +16,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.secure_path import (
     apply_owner_only_file,
     assert_owner_only_dir_path,
@@ -99,7 +100,7 @@ class ArchiveSnapshot:
         if not isinstance(raw, str) or len(raw) > 8192:
             raise WakeLedgerError("invalid wake archive manifest")
         try:
-            value = json.loads(raw)
+            value = loads_document(raw)
         except ValueError:
             raise WakeLedgerError("invalid wake archive manifest") from None
         if (

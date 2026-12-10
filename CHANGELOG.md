@@ -51,6 +51,8 @@ execution evidence when carrying a release claim forward.
   generation slots, service start records, and startup witness receipts.
 - Apply the 512-level JSON depth limit to MCP gateway configuration,
   bearer records, seat-token claims and HTTP authentication grants.
+- Apply the 512-level JSON depth limit to retained MCP wake positions,
+  stream recovery rows and archive manifests.
 
 ## [0.99.75] - 2026-12-09
 

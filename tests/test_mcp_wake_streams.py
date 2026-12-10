@@ -219,6 +219,28 @@ def test_corrupt_state_refuses_instead_of_resetting(
         outbox.observe_recovery_page(0, page(1, stream(1)), now=100)
 
 
+def test_recovery_cursor_refuses_a_stored_document_past_the_depth_limit(tmp_path: Path) -> None:
+    """A depth refusal leaves the stored recovery cursor available for diagnosis."""
+    root = tmp_path / "ledger"
+    outbox = ledger(root)
+    assert not outbox.observe_recovery_page(0, page(1, stream(1)), now=100)
+    deep_state = "[" * 513 + "null" + "]" * 513
+    with closing(sqlite3.connect(outbox.path)) as connection, connection:
+        connection.execute(
+            "UPDATE sources SET position=? WHERE source='stream-recovery'", (deep_state,)
+        )
+
+    with pytest.raises(
+        WakeLedgerError, match="stored stream recovery state exceeds the JSON depth"
+    ):
+        ledger(root).recovery_cursor()
+
+    with closing(sqlite3.connect(outbox.path)) as connection:
+        assert connection.execute(
+            "SELECT position FROM sources WHERE source='stream-recovery'"
+        ).fetchone() == (deep_state,)
+
+
 def test_revision_exhaustion_rolls_back_deadlines_and_cursor(tmp_path: Path) -> None:
     outbox = ledger(tmp_path)
     outbox.recovery_cursor()

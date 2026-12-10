@@ -489,6 +489,9 @@ file, and it does not initialise the root. A write, and the first admission
 of a root that is not yet initialised, keeps the exclusive lock, so a read
 during that write reports that the root is busy.
 
+The notification ledger's stored scan positions, stream recovery rows and
+archive manifests refuse JSON nesting beyond 512 object or array levels.
+
 ## Resources
 
 Four read-only resources let an agent pull live coordination context without

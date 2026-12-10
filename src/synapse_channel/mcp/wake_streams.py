@@ -16,6 +16,7 @@ import sqlite3
 from pathlib import Path
 from typing import Any
 
+from synapse_channel.core.protocol import JSONDepthError, loads_document
 from synapse_channel.mcp.activity_page import ActivityItem, ActivityPage
 from synapse_channel.mcp.wake_database import wake_database
 from synapse_channel.mcp.wake_pointer import (
@@ -43,10 +44,12 @@ def _read(connection: sqlite3.Connection, source: str) -> dict[str, Any] | None:
     try:
         if type(row[0]) is not str or len(row[0]) > 160000:
             raise ValueError("invalid stored stream state")
-        value: object = json.loads(row[0])
+        value: object = loads_document(row[0])
         if not isinstance(value, dict):
             raise ValueError("invalid stored stream state")
         return value
+    except JSONDepthError:
+        raise WakeLedgerError("stored stream recovery state exceeds the JSON depth limit") from None
     except (TypeError, ValueError):
         raise WakeLedgerError("invalid stored stream recovery state") from None
 
