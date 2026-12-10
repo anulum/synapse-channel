@@ -38,7 +38,6 @@ _ALLOWED_SUBPROCESS_IMPORTERS = {
     "client/launcher.py",
     "ergonomics.py",
     "mutation_governance.py",
-    "operations/runner.py",
     "participants/headless_kernel.py",
     "participants/headless_opencode.py",
     "result_verification.py",

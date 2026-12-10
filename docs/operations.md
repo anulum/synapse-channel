@@ -337,7 +337,7 @@ same checked path:
    that this user owns, even one another runner has just created.
    An `--operation-id` that has a start is never run again, whatever
    happened to it. A start that cannot be recorded refuses the run.
-6. **Effect.** The component runs without a shell, with a deadline
+6. **Effect.** The audited launcher starts the component without a shell, with a deadline
    (`--timeout`, default 60 s). Its standard input and standard error are
    not connected. Its standard output is read as it arrives, without a
    helper thread: the first mebibyte is kept and returned, and every byte read
@@ -345,7 +345,8 @@ same checked path:
    read than kept. `output_complete` says the stream reached its end; output
    that a process left behind by the component still holds open is read for
    one more second after the component exits, then the pipe is closed and the
-   output is incomplete. Nothing of a run outlives it.
+   output is incomplete. The runner closes the pipe and reaps the component
+   before returning.
 7. **Verification or explicit uncertainty.** The outcome record keeps the
    process result apart from the effect. With `--verify-file` and
    `--verify-sha256` the requested file is checked

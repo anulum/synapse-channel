@@ -48,13 +48,13 @@ import os
 import selectors
 import shutil
 import stat
-import subprocess  # nosec B404 # admitted argv only, never a shell
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, NoReturn, TypeGuard, cast
 
+from synapse_channel.core import process_launch
 from synapse_channel.core.allowance_clock import ALLOWANCE_CLOCK_OPERATION, AllowanceClockRequest
 from synapse_channel.core.owner_private_group import write_bits_refusal
 from synapse_channel.core.protocol import loads_document
@@ -485,22 +485,20 @@ class _Captured:
 
 
 def _run_bounded(argv: tuple[str, ...], timeout: float) -> _Captured:
-    """Run ``argv`` without a shell and read its output without a helper thread.
+    """Start ``argv`` through the audited launcher and drain output in this thread.
 
     Standard input and standard error are not connected. Standard output is
     read without blocking until end of file: the first :data:`MAX_OUTPUT_BYTES`
     are kept and every byte read is hashed. After the component exits, its
     output is read for at most :data:`DRAIN_GRACE_SECONDS` more; a stream that
     something else still holds open is then closed, and the output is marked
-    incomplete. The pipe is always closed before this returns, so nothing of a
-    run outlives it.
+    incomplete. The pipe is closed and the component is reaped before this returns.
     """
     try:
-        process = subprocess.Popen(  # nosec B603 # admitted argv, no shell
-            list(argv),
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
+        process = process_launch.spawn(
+            argv,
+            stdout=process_launch.PIPE,
+            stderr=process_launch.DEVNULL,
         )
     except (OSError, ValueError):
         return _Captured("not_started", "component_could_not_start")
@@ -517,7 +515,7 @@ def _run_bounded(argv: tuple[str, ...], timeout: float) -> _Captured:
         stream.close()
     try:
         returncode = process.wait(timeout=max(deadline - time.monotonic(), 0.0))
-    except subprocess.TimeoutExpired:
+    except process_launch.TimeoutExpired:
         process.kill()
         process.wait()
         return output.captured("unknown", "deadline_passed", None)
@@ -544,7 +542,7 @@ class _Output:
         self.kept.extend(chunk[: max(room, 0)])
         self.overflow = self.overflow or len(chunk) > room
 
-    def drain(self, descriptor: int, process: subprocess.Popen[bytes], deadline: float) -> None:
+    def drain(self, descriptor: int, process: process_launch.Popen[bytes], deadline: float) -> None:
         """Read until end of file, the deadline, or the grace after the component exits."""
         os.set_blocking(descriptor, False)
         until = deadline
