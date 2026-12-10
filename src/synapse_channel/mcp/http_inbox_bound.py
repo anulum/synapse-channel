@@ -15,6 +15,8 @@ from typing import Any
 
 from mcp.types import CallToolResult, TextContent
 
+from synapse_channel.core.protocol import loads_document
+
 OVERSIZE_NOTE = (
     "message exceeds the reply limit of this transport; read it over a native hub connection"
 )
@@ -72,7 +74,7 @@ def fit_inbox_page(result: object, fits: Callable[[object], bool]) -> None:
         return
     if not isinstance(result, CallToolResult) or result.structured_content is None:
         raise RuntimeError(_REFUSAL)
-    page = json.loads(result.structured_content["result"])
+    page = loads_document(result.structured_content["result"])
     rows: list[dict[str, Any]] = page["messages"]
     marked = False
     while True:

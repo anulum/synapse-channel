@@ -53,6 +53,8 @@ execution evidence when carrying a release claim forward.
   bearer records, seat-token claims and HTTP authentication grants.
 - Apply the 512-level JSON depth limit to retained MCP wake positions,
   stream recovery rows and archive manifests.
+- Apply the 512-level JSON depth limit to MCP relay inbox rows and to
+  HTTP inbox pages when the transport shortens them.
 
 ## [0.99.75] - 2026-12-09
 

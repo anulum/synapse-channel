@@ -373,6 +373,10 @@ only complete lines, pages without skipping a remaining tail, and reports
 local layout pass `synapse mcp --inbox-feed PATH --inbox-cursor PATH`. A remote
 MCP process does not pretend that a remote hub's file is locally available.
 
+The relay reader skips complete rows whose JSON exceeds 512 object or array
+levels. It retries an unterminated final fragment from its original cursor
+when more data arrives.
+
 For clients that must retry a lost response, use `synapse_inbox_page` instead.
 Its initial arguments are `hub_id=""`, `after_seq=0` and `limit=50`. After
 accepting a page, retain its `hub_id` and `cursor`, then supply them as the next

@@ -133,6 +133,42 @@ def test_partial_tail_is_retried_after_it_becomes_complete(tmp_path: Path) -> No
     assert second["has_more"] is False
 
 
+def test_an_overdepth_relay_tail_keeps_its_cursor_until_the_line_ends(tmp_path: Path) -> None:
+    """Honor the depth limit while preserving retry and continuation boundaries."""
+    feed = tmp_path / "feed.ndjson"
+    cursor = tmp_path / "cursor"
+    _append(feed, sender="PEER", target="PROJ/client", payload="first")
+    tail_start = feed.stat().st_size
+    row = encode_lite(
+        {
+            "type": "chat",
+            "sender": "PEER",
+            "target": "PROJ/client",
+            "payload": "relay metadata fixture",
+            "timestamp": 1.0,
+            "msg_id": 2,
+        }
+    )
+    extended = json.dumps(row)[:-1] + ',"metadata":' + "[" * 512 + "null" + "]" * 512 + "}"
+    with feed.open("ab") as handle:
+        handle.write(extended.encode("utf-8"))
+    inbox = McpFeedInbox("PROJ/client", feed_path=feed, cursor_path=cursor)
+
+    first = json.loads(inbox.drain())
+    assert [message["payload"] for message in first["messages"]] == ["first"]
+    assert first["cursor"] == load_cursor(cursor) == tail_start
+    assert first["has_more"] is True
+
+    with feed.open("ab") as handle:
+        handle.write(b"\n")
+    _append(feed, sender="PEER", target="PROJ/client", payload="after the discarded row")
+
+    next_page = json.loads(inbox.drain())
+    assert [message["payload"] for message in next_page["messages"]] == ["after the discarded row"]
+    assert next_page["cursor"] == load_cursor(cursor) == feed.stat().st_size
+    assert next_page["has_more"] is False
+
+
 def test_malformed_complete_rows_are_consumed_and_truncated_cursor_resets(tmp_path: Path) -> None:
     feed = tmp_path / "feed.ndjson"
     cursor = tmp_path / "cursor"

@@ -19,7 +19,7 @@ from typing import Any, BinaryIO
 from urllib.parse import quote
 
 from synapse_channel.core.numeric_coercion import safe_int
-from synapse_channel.core.protocol import MessageType, is_recipient
+from synapse_channel.core.protocol import MessageType, is_recipient, loads_document
 from synapse_channel.core.relay import decode_lite
 from synapse_channel.mailbox_cursor import read_feed_cursor, save_cursor
 
@@ -187,7 +187,7 @@ class McpFeedInbox:
             line_end = handle.tell()
             text = raw.decode("utf-8", errors="replace").strip()
             try:
-                row = json.loads(text) if text else None
+                row = loads_document(text) if text else None
             except json.JSONDecodeError:
                 if line_end == size and not raw.endswith((b"\n", b"\r")):
                     handle.seek(line_start)

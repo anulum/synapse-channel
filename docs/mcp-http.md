@@ -245,6 +245,9 @@ its payload; the cursor moves past it, and the message stays in the hub's
 journal for a native connection to read. A reader that must not miss content
 treats such a row as a message it has not read.
 
+When shortening a page, the transport checks its JSON against a limit of 512
+object or array levels before rebuilding the reply.
+
 `synapse_owned_work` reads the whole current records assigned to the
 provisioned seat. The native ACL permission is `owned-work` on the connected
 identity; the mailbox permission alone does not open these records. Start with
