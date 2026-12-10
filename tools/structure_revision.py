@@ -72,6 +72,30 @@ def parse_blob_batch(raw: bytes, objects: list[str]) -> list[bytes]:
     return contents
 
 
+def read_revision_sources(
+    repository: Path, revision: str, roots: tuple[str, ...]
+) -> dict[str, bytes]:
+    """Return Python paths and their exact tracked blob contents at a revision."""
+    tree = _git(repository, "ls-tree", "-r", "-z", revision, "--", *roots)
+    paths: list[str] = []
+    objects: list[str] = []
+    for entry in tree.split(b"\0"):
+        if not entry:
+            continue
+        metadata, name = entry.split(b"\t", 1)
+        _, kind, object_id = metadata.split()
+        path = name.decode("utf-8")
+        if kind == b"blob" and path.endswith(".py"):
+            paths.append(path)
+            objects.append(object_id.decode("ascii"))
+    raw = (
+        _git(repository, "cat-file", "--batch", data=("\n".join(objects) + "\n").encode())
+        if objects
+        else b""
+    )
+    return dict(zip(paths, parse_blob_batch(raw, objects), strict=True))
+
+
 def measure_revision(
     repository: Path,
     revision: str,
@@ -110,25 +134,8 @@ def measure_revision(
     SyntaxError, UnicodeDecodeError:
         When committed Python cannot be parsed.
     """
-    tree = _git(repository, "ls-tree", "-r", "-z", revision, "--", *roots)
-    paths: list[str] = []
-    objects: list[str] = []
-    for entry in tree.split(b"\0"):
-        if not entry:
-            continue
-        metadata, name = entry.split(b"\t", 1)
-        _, kind, object_id = metadata.split()
-        path = name.decode("utf-8")
-        if kind == b"blob" and path.endswith(".py"):
-            paths.append(path)
-            objects.append(object_id.decode("ascii"))
     figures: Figures = {measure: {} for measure in MEASURES}
-    raw = (
-        _git(repository, "cat-file", "--batch", data=("\n".join(objects) + "\n").encode())
-        if objects
-        else b""
-    )
-    for path, content in zip(paths, parse_blob_batch(raw, objects), strict=True):
+    for path, content in read_revision_sources(repository, revision, roots).items():
         package = next(Path(r).name for r in reversed(roots) if Path(path).is_relative_to(r))
         measured = measure_source(
             content.decode("utf-8"),

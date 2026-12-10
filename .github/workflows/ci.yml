@@ -129,6 +129,18 @@ jobs:
             python -m tools.check_structure_budget --check --baseline HEAD^
           fi
 
+      - name: Python complexity budget
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_TIP: ${{ github.sha }}
+        run: |
+          if [ "$EVENT_NAME" = "push" ]; then
+            python -m tools.check_complexity_budget --walk-from "$PUSH_BEFORE" --to "$PUSH_TIP" --default-branch origin/main
+          else
+            python -m tools.check_complexity_budget --baseline HEAD^
+          fi
+
   typecheck:
     runs-on: ubuntu-latest
     steps:

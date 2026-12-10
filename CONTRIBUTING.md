@@ -409,6 +409,14 @@ installed authority, migration exclusion or recovery custody.
   `PYTHONPATH=src lint-imports --no-cache --no-logo .importlinter` to check it
   directly. The core dependency hook also checks type-only imports and literal
   dynamic imports.
+- **Python complexity.** Run `python -m tools.check_complexity_budget` with the
+  locked development tools. Ruff measures every Python function under `src/`.
+  A new function can score at most ten. Existing functions above ten have an
+  exact ceiling in `tools/complexity_budget.toml`. When a score falls, lower its
+  entry or remove it once the score reaches ten. Use
+  `python -m tools.check_complexity_budget --report` to see the measured scores.
+  The commit hook checks the proposed tree, and push CI checks each commit
+  against its first parent.
 - **Test order.** Indexed Linux and Windows runs randomise order within the
   existing shard assignments. CI logs the run-number seed and reuses it on
   retries. To reproduce an order in a dev environment, install

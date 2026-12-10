@@ -135,6 +135,13 @@ repos:
         stages: [pre-commit]
         always_run: true
         pass_filenames: false
+      - id: complexity-budget
+        name: Python function complexity ceilings do not rise
+        entry: python -m tools.check_complexity_budget --baseline HEAD
+        language: system
+        stages: [pre-commit]
+        always_run: true
+        pass_filenames: false
       - id: json-decode-guard
         name: every JSON decode in src goes through a depth-bounded reader
         entry: python -m pytest -q -p no:cacheprovider --no-cov tests/test_json_decode_guard.py

@@ -30,7 +30,7 @@ from pathlib import Path
 
 from tools.structure_initialisation import analyse_initialisation
 
-__all__ = ["MEASURES", "measure_roots", "measure_source"]
+__all__ = ["MEASURES", "definition_units", "measure_roots", "measure_source"]
 
 MEASURES = (
     "constructor_parameters",
@@ -87,6 +87,17 @@ def _child_statements(node: ast.stmt) -> Iterator[ast.stmt]:
                 yield child
             else:
                 yield from getattr(child, "body", ())
+
+
+def definition_units(
+    tree: ast.Module, module_key: str
+) -> Iterator[tuple[str, ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef]]:
+    """Yield definitions with line-independent keys, including repeated names."""
+    seen: dict[str, int] = {}
+    for name, node in _definitions(tree.body, ""):
+        seen[name] = seen.get(name, 0) + 1
+        key = f"{module_key}::{name}" + (f"#{seen[name]}" if seen[name] > 1 else "")
+        yield key, node
 
 
 def _body_lines(function: ast.FunctionDef | ast.AsyncFunctionDef) -> int:
@@ -245,10 +256,7 @@ def measure_source(
     figures["private_access"][module_key] = sum(
         1 for name in spellings if name not in module_allowed
     )
-    seen: dict[str, int] = {}
-    for name, node in _definitions(tree.body, ""):
-        seen[name] = seen.get(name, 0) + 1
-        key = f"{module_key}::{name}" + (f"#{seen[name]}" if seen[name] > 1 else "")
+    for key, node in definition_units(tree, module_key):
         if isinstance(node, _FUNCTIONS):
             figures["function_body_lines"][key] = _body_lines(node)
             figures["function_branches"][key] = _branches(node)
