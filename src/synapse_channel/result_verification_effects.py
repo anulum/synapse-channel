@@ -588,6 +588,12 @@ def _open_readonly(path: Path) -> sqlite3.Connection:
         os.close(descriptor)
 
 
+def _validate_migration_identifiers(migrations_table: str, migration_column: str) -> None:
+    """Require plain SQL identifiers for the configurable migration lookup."""
+    if not _IDENTIFIER.fullmatch(migrations_table) or not _IDENTIFIER.fullmatch(migration_column):
+        raise ValueError("the migrations table and column are plain identifiers")
+
+
 def _applied_migration(
     connection: sqlite3.Connection,
     migrations_table: str,
@@ -598,8 +604,8 @@ def _applied_migration(
     """Read the schema digest and look up one migration identity.
 
     The digest is stored on ``evidence`` as soon as SQLite returns it, including
-    when a later statement fails. Identifiers were matched to a closed pattern.
-    A missing column is not read as a double-quoted string literal.
+    when a later statement fails. The lookup validates its identifiers before
+    any SQL, and checks that the column exists before querying by name.
 
     Parameters
     ----------
@@ -620,9 +626,12 @@ def _applied_migration(
 
     Raises
     ------
+    ValueError
+        If the supplied table or column is not a plain identifier.
     sqlite3.Error
         If SQLite cannot read the schema or the migration table.
     """
+    _validate_migration_identifiers(migrations_table, migration_column)
     evidence["observed_schema_sha256"] = _schema_digest(connection)
     present = connection.execute(
         "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
@@ -630,11 +639,11 @@ def _applied_migration(
     ).fetchone()
     if present is None:
         return "migrations_table_absent", None
-    described = connection.execute(f"PRAGMA table_info({migrations_table})").fetchall()
+    described = connection.execute(f'PRAGMA table_info("{migrations_table}")').fetchall()
     if migration_column not in {str(row[1]) for row in described}:
         return "migration_column_absent", None
     found = connection.execute(
-        f"SELECT 1 FROM {migrations_table} WHERE {migration_column} = ? LIMIT 1",  # nosec B608 # _IDENTIFIER-validated names
+        f'SELECT 1 FROM "{migrations_table}" WHERE "{migration_column}" = ? LIMIT 1',  # nosec B608 # locally validated identifiers
         (migration,),
     ).fetchone()
     return "", found
@@ -718,8 +727,7 @@ def verify_migration(
         raise ValueError("the migration identity is a plain token")
     if not _HEX64.fullmatch(schema_sha256):
         raise ValueError("the schema digest is 64 lower-case hex digits")
-    if not _IDENTIFIER.fullmatch(migrations_table) or not _IDENTIFIER.fullmatch(migration_column):
-        raise ValueError("the migrations table and column are plain identifiers")
+    _validate_migration_identifiers(migrations_table, migration_column)
     evidence = {
         "database": str(database),
         "migration": migration,

@@ -25,15 +25,15 @@ class TestCmdShellHook:
     ) -> None:
         recorded: dict[str, Any] = {}
 
-        def _renderer(*, shell: str, provider_commands: tuple[str, ...]) -> str:
-            recorded.update(shell=shell, provider_commands=provider_commands)
+        def _renderer(*, dialect: str, provider_commands: tuple[str, ...]) -> str:
+            recorded.update(dialect=dialect, provider_commands=provider_commands)
             return "export HOOK=1"
 
         args = argparse.Namespace(shell="zsh", provider=["codex", "claude"])
         code = cli_shell._cmd_shell_hook(args, renderer=_renderer)
         out = capsys.readouterr().out
         assert code == 0
-        assert recorded["shell"] == "zsh"
+        assert recorded["dialect"] == "zsh"
         assert recorded["provider_commands"] == ("codex", "claude")
         # Printed verbatim with no trailing newline appended.
         assert out == "export HOOK=1"
@@ -41,7 +41,7 @@ class TestCmdShellHook:
     def test_absent_providers_fall_back_to_defaults(self) -> None:
         recorded: dict[str, Any] = {}
 
-        def _renderer(*, shell: str, provider_commands: tuple[str, ...]) -> str:
+        def _renderer(*, dialect: str, provider_commands: tuple[str, ...]) -> str:
             recorded["provider_commands"] = provider_commands
             return ""
 
@@ -50,7 +50,7 @@ class TestCmdShellHook:
         assert recorded["provider_commands"] == DEFAULT_PROVIDER_COMMANDS
 
     def test_value_error_reports_and_returns_two(self, capsys: pytest.CaptureFixture[str]) -> None:
-        def _renderer(*, shell: str, provider_commands: tuple[str, ...]) -> str:
+        def _renderer(*, dialect: str, provider_commands: tuple[str, ...]) -> str:
             raise ValueError("unsupported shell")
 
         args = argparse.Namespace(shell="powershell", provider=None)
@@ -67,20 +67,20 @@ class TestCmdInstallShellHook:
     ) -> None:
         recorded: dict[str, Any] = {}
 
-        def _installer(*, shell: str, synapse_bin: str) -> list[str]:
-            recorded.update(shell=shell, synapse_bin=synapse_bin)
+        def _installer(*, dialect: str, synapse_bin: str) -> list[str]:
+            recorded.update(dialect=dialect, synapse_bin=synapse_bin)
             return ["wrote ~/.bashrc block", "reload your shell"]
 
         args = argparse.Namespace(shell="auto", synapse_bin="synapse")
         code = cli_shell._cmd_install_shell_hook(args, installer=_installer)
         out = capsys.readouterr().out
         assert code == 0
-        assert recorded == {"shell": "auto", "synapse_bin": "synapse"}
+        assert recorded == {"dialect": "auto", "synapse_bin": "synapse"}
         assert "wrote ~/.bashrc block" in out
         assert "reload your shell" in out
 
     def test_value_error_reports_and_returns_two(self, capsys: pytest.CaptureFixture[str]) -> None:
-        def _installer(*, shell: str, synapse_bin: str) -> list[str]:
+        def _installer(*, dialect: str, synapse_bin: str) -> list[str]:
             raise ValueError("no writable startup file")
 
         args = argparse.Namespace(shell="auto", synapse_bin="synapse")

@@ -115,7 +115,11 @@ projection. The evidence names the read operation, the executable's
 fingerprint and `observed_sha256`, never the projected value. The read writes,
 retries and repairs nothing.
 `synapse verify-result migration --print-schema-sha256 --database ref.db`
-prints that digest and exits 0 with no verdict. A WAL database in a directory
+prints that digest and exits 0 with no verdict. Use `--migrations-table` and
+`--migration-column` for a custom history schema. Each name must start with
+an ASCII letter or underscore and may contain up to 64 ASCII letters, digits
+or underscores in total. SQLite keywords that meet this form are accepted
+as quoted identifiers. A WAL database in a directory
 the reader cannot write may fail to open, or may miss frames that need a
 writable `-shm`; that is `database_not_readable`, not a verified schema. None
 of the verifiers fetches, pushes, deploys, migrates, retries or repairs

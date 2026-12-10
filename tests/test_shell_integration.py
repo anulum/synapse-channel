@@ -53,7 +53,7 @@ def _clean_shell_environment() -> dict[str, str]:
 
 
 def test_render_shell_hook_auto_arms_and_wraps_default_providers() -> None:
-    hook = render_shell_hook(shell="bash")
+    hook = render_shell_hook(dialect="bash")
     assert 'synapse arm --name="$identity-rx" --for="$identity" --directed-only' in hook
     # the waiter is leashed to the arming shell so it cannot outlive the terminal
     assert "--owner-pid $$" in hook
@@ -85,7 +85,7 @@ def test_every_shell_hook_wraps_antigravity_agy_by_default(
     shell: str, declaration: str, launch: str
 ) -> None:
     """Antigravity CLI starts under the seat's identity, as the other providers do."""
-    hook = render_shell_hook(shell=shell)
+    hook = render_shell_hook(dialect=shell)
     assert declaration in hook
     assert f'worker-session --project="$SYN_PROJECT" --identity="$SYN_IDENTITY" {launch}' in hook
 
@@ -93,7 +93,7 @@ def test_every_shell_hook_wraps_antigravity_agy_by_default(
 def test_shell_hooks_prefer_private_cache_over_shared_tmp() -> None:
     """No world-shared /tmp/synapse-shell when XDG runtime is absent."""
     for shell in ("bash", "zsh", "fish"):
-        hook = render_shell_hook(shell=shell, provider_commands=())
+        hook = render_shell_hook(dialect=shell, provider_commands=())
         assert '/tmp/synapse-shell"' not in hook
         assert "/tmp/synapse-shell'" not in hook
         assert 'set runtime "/tmp/synapse-shell"' not in hook
@@ -113,7 +113,7 @@ def test_bash_auto_arm_coexists_with_a_live_provider_tmux_waker(tmp_path: Path) 
     run_dir = tmp_path / "run"
     record = tmp_path / "record"
     hook_path = tmp_path / "hook.sh"
-    hook_path.write_text(render_shell_hook(shell="bash", provider_commands=()), encoding="utf-8")
+    hook_path.write_text(render_shell_hook(dialect="bash", provider_commands=()), encoding="utf-8")
     identity = "user/terminal-fixed"
     key = "user_terminal-fixed"
     provider_dir = run_dir / "synapse-provider-tmux"
@@ -155,7 +155,7 @@ def test_bash_auto_arm_skips_arming_when_provider_auto_connect_is_disabled(
     run_dir = tmp_path / "run"
     record = tmp_path / "record"
     hook_path = tmp_path / "hook.sh"
-    hook_path.write_text(render_shell_hook(shell="bash", provider_commands=()), encoding="utf-8")
+    hook_path.write_text(render_shell_hook(dialect="bash", provider_commands=()), encoding="utf-8")
 
     script = (
         f"export PATH={shlex.quote(str(bindir))}:$PATH\n"
@@ -182,7 +182,7 @@ def test_bash_auto_arm_skips_arming_when_provider_auto_connect_is_disabled(
 def test_bash_hook_keeps_mailbox_arm_beside_provider_tmux_waker() -> None:
     # The prompt arm owns <identity>-rx while the provider owns <identity>-pane-rx.
     # Starting a worker session must not release or suppress durable gap replay.
-    hook = render_shell_hook(shell="bash")
+    hook = render_shell_hook(dialect="bash")
     assert 'synapse arm --name="$identity-rx"' in hook
     assert "__synapse_release_waiter" not in hook
     assert "provider_pidfile" not in hook
@@ -190,7 +190,7 @@ def test_bash_hook_keeps_mailbox_arm_beside_provider_tmux_waker() -> None:
 
 
 def test_fish_hook_keeps_mailbox_arm_beside_provider_tmux_waker() -> None:
-    hook = render_shell_hook(shell="fish", provider_commands=("kimi",))
+    hook = render_shell_hook(dialect="fish", provider_commands=("kimi",))
     assert 'synapse arm --name="$identity-rx"' in hook
     assert "env SYNAPSE_AUTO_CONNECT=0 synapse worker-session" in hook
     assert "__synapse_release_waiter" not in hook
@@ -198,14 +198,14 @@ def test_fish_hook_keeps_mailbox_arm_beside_provider_tmux_waker() -> None:
 
 
 def test_render_shell_hook_zsh_uses_precmd_hook() -> None:
-    hook = render_shell_hook(shell="zsh", provider_commands=("codex",))
+    hook = render_shell_hook(dialect="zsh", provider_commands=("codex",))
     assert "add-zsh-hook precmd __synapse_auto_arm" in hook
     assert "codex()" in hook
     assert "gemini()" not in hook
 
 
 def test_render_shell_hook_fish_uses_prompt_event() -> None:
-    hook = render_shell_hook(shell="fish", provider_commands=("codex",))
+    hook = render_shell_hook(dialect="fish", provider_commands=("codex",))
     assert "function __synapse_auto_arm --on-event fish_prompt" in hook
     assert ".synapse/project" in hook
     assert "SYNAPSE_AUTO_PROJECT_FROM_CWD" in hook
@@ -219,12 +219,12 @@ def test_render_shell_hook_fish_uses_prompt_event() -> None:
 def test_shell_hook_repairs_and_guards_a_precreated_runtime_dir() -> None:
     """``mkdir -m 700`` is not enough — a pre-existing runtime dir is repaired
     and a foreign-owned or symlinked one is refused, in every generated dialect."""
-    bash = render_shell_hook(shell="bash", provider_commands=())
-    zsh = render_shell_hook(shell="zsh", provider_commands=())
+    bash = render_shell_hook(dialect="bash", provider_commands=())
+    zsh = render_shell_hook(dialect="zsh", provider_commands=())
     for posix in (bash, zsh):
         assert 'chmod 700 "$runtime" 2>/dev/null' in posix
         assert '[ ! -d "$runtime" ] || [ -L "$runtime" ] || [ ! -O "$runtime" ]' in posix
-    fish = render_shell_hook(shell="fish", provider_commands=())
+    fish = render_shell_hook(dialect="fish", provider_commands=())
     assert 'chmod 700 "$runtime" 2>/dev/null' in fish
     assert 'not test -d "$runtime"; or test -L "$runtime"; or not test -O "$runtime"' in fish
 
@@ -251,7 +251,7 @@ def test_bash_auto_arm_repairs_a_precreated_world_writable_runtime(tmp_path: Pat
     shell_dir.chmod(0o777)
     record = tmp_path / "record"
     hook_path = tmp_path / "hook.sh"
-    hook_path.write_text(render_shell_hook(shell="bash", provider_commands=()), encoding="utf-8")
+    hook_path.write_text(render_shell_hook(dialect="bash", provider_commands=()), encoding="utf-8")
 
     script = "\n".join(
         [
@@ -284,7 +284,7 @@ def test_bash_auto_arm_refuses_a_symlinked_runtime(tmp_path: Path) -> None:
     (run_dir / "synapse-shell").symlink_to(target, target_is_directory=True)
     record = tmp_path / "record"
     hook_path = tmp_path / "hook.sh"
-    hook_path.write_text(render_shell_hook(shell="bash", provider_commands=()), encoding="utf-8")
+    hook_path.write_text(render_shell_hook(dialect="bash", provider_commands=()), encoding="utf-8")
 
     script = "\n".join(
         [
@@ -311,7 +311,7 @@ def test_bash_shell_hook_uses_neutral_project_without_marker(tmp_path: Path) -> 
     subprocess.run(["git", "init"], cwd=repo, stdout=subprocess.DEVNULL, check=True)
     hook_path = tmp_path / "hook.sh"
     record = tmp_path / "record"
-    hook_path.write_text(render_shell_hook(shell="bash", provider_commands=()), encoding="utf-8")
+    hook_path.write_text(render_shell_hook(dialect="bash", provider_commands=()), encoding="utf-8")
 
     proc = subprocess.run(
         [
@@ -358,7 +358,7 @@ def test_bash_shell_hook_uses_marker_project_when_opted_in(tmp_path: Path) -> No
     subprocess.run(["git", "init"], cwd=repo, stdout=subprocess.DEVNULL, check=True)
     hook_path = tmp_path / "hook.sh"
     record = tmp_path / "record"
-    hook_path.write_text(render_shell_hook(shell="bash", provider_commands=()), encoding="utf-8")
+    hook_path.write_text(render_shell_hook(dialect="bash", provider_commands=()), encoding="utf-8")
 
     proc = subprocess.run(
         [
@@ -405,14 +405,14 @@ def test_shell_rc_path_detects_auto_shell(tmp_path: Path) -> None:
 
 
 def test_render_rc_block_loads_live_shell_hook() -> None:
-    block = render_rc_block(shell="bash", synapse_bin="/opt/bin/synapse")
+    block = render_rc_block(dialect="bash", synapse_bin="/opt/bin/synapse")
     assert START_MARKER in block
     assert 'eval "$(/opt/bin/synapse shell-hook --shell bash)"' in block
     assert END_MARKER in block
 
 
 def test_render_rc_block_loads_fish_shell_hook() -> None:
-    block = render_rc_block(shell="fish", synapse_bin="/opt/bin/synapse")
+    block = render_rc_block(dialect="fish", synapse_bin="/opt/bin/synapse")
     assert START_MARKER in block
     assert "/opt/bin/synapse shell-hook --shell fish | source" in block
     assert END_MARKER in block
@@ -422,8 +422,8 @@ def test_install_shell_hook_is_idempotent(tmp_path: Path) -> None:
     bashrc = tmp_path / ".bashrc"
     bashrc.write_text("export EXISTING=1\n", encoding="utf-8")
 
-    first = install_shell_hook(shell="bash", synapse_bin="synapse", home=tmp_path)
-    second = install_shell_hook(shell="bash", synapse_bin="synapse", home=tmp_path)
+    first = install_shell_hook(dialect="bash", synapse_bin="synapse", home=tmp_path)
+    second = install_shell_hook(dialect="bash", synapse_bin="synapse", home=tmp_path)
     text = bashrc.read_text(encoding="utf-8")
 
     assert first == [f"installed shell hook in {bashrc}", "open a new terminal or source the file"]
@@ -475,7 +475,7 @@ def test_cmd_install_shell_hook_reports_install(capsys: Any) -> None:
 
     ns = cli.build_parser().parse_args(["install-shell-hook", "--shell", "bash"])
     assert cli_shell._cmd_install_shell_hook(ns, installer=installer) == 0
-    assert captured == {"shell": "bash", "synapse_bin": "synapse"}
+    assert captured == {"dialect": "bash", "synapse_bin": "synapse"}
     assert "installed shell hook" in capsys.readouterr().out
 
 
@@ -533,7 +533,7 @@ def test_shell_hook_cli_emits_fish_that_parses() -> None:
 
 def test_render_shell_hook_rejects_an_unsupported_shell() -> None:
     with pytest.raises(ValueError, match="supports bash, fish, and zsh"):
-        render_shell_hook(shell="powershell")
+        render_shell_hook(dialect="powershell")
 
 
 # --- delivery integrity: distinct session identities by default ----
@@ -565,7 +565,7 @@ def _hook_script(tmp_path: Path, hook_path: Path, *exports: str) -> str:
 @requires_proc
 def test_bash_hook_remints_a_foreign_auto_identity(tmp_path: Path) -> None:
     hook_path = tmp_path / "hook.sh"
-    hook_path.write_text(render_shell_hook(shell="bash", provider_commands=()), encoding="utf-8")
+    hook_path.write_text(render_shell_hook(dialect="bash", provider_commands=()), encoding="utf-8")
     proc = _run_bash(
         _hook_script(
             tmp_path,
@@ -587,7 +587,7 @@ def test_bash_hook_remints_when_the_foreign_terminal_id_is_also_inherited(
     # The foreign identity usually rides in with the exported numeric terminal
     # id that minted it; trusting that id would re-create the same shared name.
     hook_path = tmp_path / "hook.sh"
-    hook_path.write_text(render_shell_hook(shell="bash", provider_commands=()), encoding="utf-8")
+    hook_path.write_text(render_shell_hook(dialect="bash", provider_commands=()), encoding="utf-8")
     proc = _run_bash(
         _hook_script(
             tmp_path,
@@ -604,7 +604,7 @@ def test_bash_hook_remints_when_the_foreign_terminal_id_is_also_inherited(
 
 def test_bash_hook_keeps_a_manual_non_terminal_identity(tmp_path: Path) -> None:
     hook_path = tmp_path / "hook.sh"
-    hook_path.write_text(render_shell_hook(shell="bash", provider_commands=()), encoding="utf-8")
+    hook_path.write_text(render_shell_hook(dialect="bash", provider_commands=()), encoding="utf-8")
     proc = _run_bash(
         _hook_script(
             tmp_path,
@@ -624,7 +624,7 @@ def test_bash_hook_keeps_an_auto_identity_minted_by_a_live_ancestor(tmp_path: Pa
     # the embedded pid IS an ancestor, so the identity is not foreign.
     bindir = _write_fake_synapse(tmp_path)
     hook_path = tmp_path / "hook.sh"
-    hook_path.write_text(render_shell_hook(shell="bash", provider_commands=()), encoding="utf-8")
+    hook_path.write_text(render_shell_hook(dialect="bash", provider_commands=()), encoding="utf-8")
     inner = (
         f'source {shlex.quote(str(hook_path))}; __synapse_auto_arm; printf "%s\\n" "$SYN_IDENTITY"'
     )
@@ -646,7 +646,7 @@ def test_bash_hook_keeps_an_auto_identity_minted_by_a_live_ancestor(tmp_path: Pa
 
 def test_bash_hook_provider_session_keeps_a_handed_down_identity(tmp_path: Path) -> None:
     hook_path = tmp_path / "hook.sh"
-    hook_path.write_text(render_shell_hook(shell="bash", provider_commands=()), encoding="utf-8")
+    hook_path.write_text(render_shell_hook(dialect="bash", provider_commands=()), encoding="utf-8")
     proc = _run_bash(
         _hook_script(
             tmp_path,
@@ -662,7 +662,7 @@ def test_bash_hook_provider_session_keeps_a_handed_down_identity(tmp_path: Path)
 
 
 def test_fish_hook_carries_the_foreign_auto_identity_guard() -> None:
-    fish = render_shell_hook(shell="fish", provider_commands=())
+    fish = render_shell_hook(dialect="fish", provider_commands=())
     assert "__synapse_identity_is_foreign_auto" in fish
     assert "__synapse_pid_in_session_lineage" in fish
     assert "re-minting" in fish
@@ -670,9 +670,9 @@ def test_fish_hook_carries_the_foreign_auto_identity_guard() -> None:
 
 def test_hooks_treat_missing_proc_as_foreign_for_terminal_auto_identities() -> None:
     """Without /proc, terminal-* auto identities re-mint."""
-    bash = render_shell_hook(shell="bash", provider_commands=())
-    fish = render_shell_hook(shell="fish", provider_commands=())
-    zsh = render_shell_hook(shell="zsh", provider_commands=())
+    bash = render_shell_hook(dialect="bash", provider_commands=())
+    fish = render_shell_hook(dialect="fish", provider_commands=())
+    zsh = render_shell_hook(dialect="zsh", provider_commands=())
     assert "[ -d /proc ] || return 0" in bash
     assert "[ -d /proc ] || return 0" in zsh
     # Fish: missing /proc → return 0 (foreign) inside __synapse_identity_is_foreign_auto

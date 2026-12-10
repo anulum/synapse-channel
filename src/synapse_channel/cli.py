@@ -114,6 +114,7 @@ from synapse_channel.cli_argparse_introspection import (
 )
 from synapse_channel.console_streams import replace_closed_standard_streams
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.secret_files import TOKEN_ENV as TOKEN_ENV
 from synapse_channel.core.secret_files import SecretFileError, read_secret_file
 
 
@@ -501,10 +502,6 @@ def build_parser(*, command: str | None = None) -> argparse.ArgumentParser:
             )
 
     return parser
-
-
-#: Environment variable name read as a fallback source for the hub shared-secret token.
-TOKEN_ENV = "SYNAPSE_TOKEN"  # nosec B105 # environment variable name, not a credential
 
 
 def _token_set_conflict(args: argparse.Namespace) -> str | None:

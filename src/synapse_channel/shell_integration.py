@@ -401,7 +401,7 @@ end
 
 def render_shell_hook(
     *,
-    shell: str = "bash",
+    dialect: str = "bash",
     provider_commands: tuple[str, ...] = DEFAULT_PROVIDER_COMMANDS,
 ) -> str:
     """Render shell code that auto-arms the configured project and wraps providers.
@@ -414,7 +414,7 @@ def render_shell_hook(
     worker-session`` so Codex, Claude, Gemini, and local commands inherit the
     same identity without manual setup.
     """
-    resolved = normalise_shell(shell)
+    resolved = normalise_shell(dialect)
     if resolved == "fish":
         return _render_fish_shell_hook(provider_commands)
     providers = "\n".join(_provider_function(command) for command in provider_commands if command)
@@ -601,9 +601,9 @@ __synapse_run_provider() {{
 """
 
 
-def render_rc_block(*, shell: str, synapse_bin: str = "synapse") -> str:
+def render_rc_block(*, dialect: str, synapse_bin: str = "synapse") -> str:
     """Render the idempotent startup-file block that loads the live hook."""
-    resolved = normalise_shell(shell)
+    resolved = normalise_shell(dialect)
     if resolved == "fish":
         return (
             f"{START_MARKER}\n"
@@ -623,22 +623,19 @@ def render_rc_block(*, shell: str, synapse_bin: str = "synapse") -> str:
 
 def install_shell_hook(
     *,
-    shell: str = "auto",
+    dialect: str = "auto",
     synapse_bin: str = "synapse",
     home: Path | None = None,
     env_shell: str | None = None,
 ) -> list[str]:
     """Install the shell startup block if it is not already present."""
-    resolved = normalise_shell(shell, env_shell=env_shell)
+    resolved = normalise_shell(dialect, env_shell=env_shell)
     path = shell_rc_path(resolved, home=home)
     path.parent.mkdir(parents=True, exist_ok=True)
     existing = path.read_text(encoding="utf-8") if path.exists() else ""
     if START_MARKER in existing and END_MARKER in existing:
         return [f"already installed in {path}"]
-    block = render_rc_block(
-        shell=resolved,  # nosec B604 # names a dialect, not a process
-        synapse_bin=synapse_bin,
-    )
+    block = render_rc_block(dialect=resolved, synapse_bin=synapse_bin)
     separator = "" if not existing or existing.endswith("\n") else "\n"
     path.write_text(f"{existing}{separator}{block}", encoding="utf-8")
     return [f"installed shell hook in {path}", "open a new terminal or source the file"]

@@ -39,6 +39,7 @@ from synapse_channel.core.native_message import (
 )
 from synapse_channel.core.private_dir import PrivateDirError
 from synapse_channel.core.protocol import MessageType
+from synapse_channel.core.secret_files import TOKEN_ENV as TOKEN_ENV
 from synapse_channel.core.secret_files import SecretFileError, read_secret_file
 from synapse_channel.native_record_hook import completing_sender, run_hook
 from synapse_channel.native_seat_register import (
@@ -73,10 +74,6 @@ HOOK_READY_TIMEOUT = 3.0
 
 HOOK_REPLY_TIMEOUT = 5.0
 """Default seconds a hook waits for the hub's verdict."""
-
-
-TOKEN_ENV = "SYNAPSE_TOKEN"  # nosec B105 # environment variable name, not a credential
-"""Environment variable read when neither token option is given."""
 
 
 def hub_sender(

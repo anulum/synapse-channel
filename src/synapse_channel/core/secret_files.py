@@ -46,6 +46,9 @@ _GROUP_OTHER_BITS = 0o077
 DEFAULT_SECRET_FILE_LIMIT = 65_536
 """Maximum bytes accepted from one CLI secret file."""
 
+TOKEN_ENV = "SYNAPSE_TOKEN"  # nosec B105 # name of a configuration variable
+"""Environment variable read as a fallback source for the Hub token."""
+
 _POSIX = os.name == "posix"
 """Whether this platform expresses POSIX permission modes; captured once at import."""
 

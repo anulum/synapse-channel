@@ -20,6 +20,7 @@ import sqlite3
 import subprocess
 import sys
 import time
+from contextlib import closing
 from pathlib import Path
 
 import pytest
@@ -35,6 +36,7 @@ from synapse_channel.result_verification import read_outcome
 from synapse_channel.result_verification_effects import (
     START_RECORD_SCHEMA,
     ServiceStartRecord,
+    _applied_migration,
     schema_digest,
     verify_deployment,
     verify_migration,
@@ -236,6 +238,60 @@ def test_migration_matches_identity_and_schema_and_does_not_write(tmp_path: Path
         "not_verified",
         "schema_differs",
     )
+
+
+@pytest.mark.parametrize(
+    ("table", "column"),
+    [("migration history", "version"), ("schema_migrations", "migration version")],
+)
+def test_migration_query_validates_names_before_reading_its_connection(
+    tmp_path: Path, table: str, column: str
+) -> None:
+    """The lookup refuses invalid names even without the outer verifier."""
+    database = tmp_path / "app.db"
+    _applied(database)
+    statements: list[str] = []
+    evidence: dict[str, str] = {}
+    with closing(sqlite3.connect(f"{database.as_uri()}?mode=ro", uri=True)) as connection:
+        connection.set_trace_callback(statements.append)
+        with pytest.raises(ValueError, match="plain identifiers"):
+            _applied_migration(connection, table, column, "0001_init", evidence)
+    assert statements == []
+    assert evidence == {}
+
+
+def test_cli_migration_accepts_quoted_keyword_names(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Verify a real custom table whose names are SQLite keywords."""
+    database = tmp_path / "app.db"
+    with closing(sqlite3.connect(database)) as connection, connection:
+        connection.execute('CREATE TABLE "select" ("from" TEXT NOT NULL)')
+        connection.execute('INSERT INTO "select" ("from") VALUES (?)', ("0001_init",))
+    before = database.read_bytes()
+    digest = schema_digest(database)
+    status = main(
+        [
+            "verify-result",
+            "migration",
+            "--database",
+            str(database),
+            "--migration",
+            "0001_init",
+            "--schema-sha256",
+            digest,
+            "--operation-id",
+            "op",
+            "--migrations-table",
+            "select",
+            "--migration-column",
+            "from",
+        ]
+    )
+    record = json.loads(capsys.readouterr().out)
+    assert status == 0
+    assert record["observation"] == "migration_applied_and_schema_matches"
+    assert database.read_bytes() == before
 
 
 def test_migration_refuses_an_unreadable_database(tmp_path: Path) -> None:

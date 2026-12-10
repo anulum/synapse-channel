@@ -59,14 +59,11 @@ PERMANENT = {
 
 #: Every source ``# nosec`` line, per file. A batch that removes markers lowers its counts.
 NOSEC_LINES = {
-    "src/synapse_channel/cli.py": 1,
-    "src/synapse_channel/cli_native_hook.py": 1,
-    "src/synapse_channel/cli_shell.py": 2,
     "src/synapse_channel/core/at_rest_format.py": 1,
     "src/synapse_channel/core/policy_engine.py": 1,
     "src/synapse_channel/core/process_launch.py": 3,
+    "src/synapse_channel/core/secret_files.py": 1,
     "src/synapse_channel/result_verification_effects.py": 1,
-    "src/synapse_channel/shell_integration.py": 1,
 }
 
 
