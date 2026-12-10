@@ -40,7 +40,8 @@ ML-DSA-65 also takes the domain as its FIPS 204 context.
   limit applies to every suite, so a domain valid for one suite is valid for
   all.
 - **Keys stay in their suite.** A key file names its suite, and loading it for
-  any other suite is refused.
+  any other suite is refused. Signature-suite key and trust files are limited
+  to 512 levels of JSON object or array nesting.
 - **The version is in the name.** Changing the encoding, for example to the
   final IETF composite encoding, will be a new suite name, never a change to
   this one.

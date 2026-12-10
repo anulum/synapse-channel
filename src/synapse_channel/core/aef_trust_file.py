@@ -36,7 +36,6 @@ public-key field name matches the AEF conformance vectors.
 
 from __future__ import annotations
 
-import json
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, cast
@@ -44,6 +43,7 @@ from typing import Any, cast
 from synapse_channel.core.aef_emission import derive_aef_log_id
 from synapse_channel.core.aef_verification import AefTrustedKey, AefTrustStore
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.receipt_signing import receipt_key_id
 
 AEF_TRUST_FORMAT = "aef-trust-v0.1"
@@ -140,7 +140,7 @@ def parse_aef_trust(raw: bytes) -> AefTrustStore:
         key id or log binding does not match the key material.
     """
     try:
-        document = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_object)
+        document = loads_document(raw.decode("utf-8"), object_pairs_hook=_unique_object)
     except AefTrustFileError:
         raise
     except (UnicodeDecodeError, ValueError):

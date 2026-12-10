@@ -29,6 +29,9 @@ The `log_id` is derived from the hub id and the key, and each `key_id` from its
 public key. A verifier can recompute both. Send the file over a channel you
 already trust. Anyone who can change it can make forged receipts verify.
 
+The trust file and the Merkle receipt public-key document are limited to 512
+levels of JSON object or array nesting.
+
 ### Trust-file contract (`aef-trust-v0.1`)
 
 ```json

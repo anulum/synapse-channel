@@ -381,6 +381,27 @@ def test_bundle_cli_checks_disclosed_event_depth(
     assert diagnostic in capsys.readouterr().err
 
 
+def test_bundle_cli_reports_trust_document_depth(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Report the JSON depth limit before loading trust for a real bundle."""
+    key = SuiteKey(SUITE_ED25519, _SEED)
+    store = _seed_store(tmp_path / "trust-depth.db")
+    try:
+        bundle = export_forensic_bundle(
+            store, scope="task:T-1", level=LEVEL_AUTHORITATIVE, signing_key=key
+        )
+    finally:
+        store.close()
+    bundle_path = tmp_path / "bundle.json"
+    bundle_path.write_text(json.dumps(bundle), encoding="utf-8")
+    trust = tmp_path / "trust.json"
+    trust.write_text("[" * 513 + "null" + "]" * 513, encoding="utf-8")
+
+    assert cli.main(["bundle", "verify", str(bundle_path), "--trust-file", str(trust)]) == 1
+    assert "JSON nested deeper than 512 levels" in capsys.readouterr().err
+
+
 def test_export_errors_secret_refusal_range_gaps_and_cli_roundtrip(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],

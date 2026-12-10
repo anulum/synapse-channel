@@ -47,6 +47,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.receipt_signing import receipt_key_id
 from synapse_channel.core.secret_files import read_secret_file
 
@@ -345,7 +346,7 @@ def load_key(path: str | Path, *, suite: str) -> SuiteKey:
     _require_suite(suite)
     raw = read_secret_file(path, flag="--key", require_single_link=True)
     try:
-        document = json.loads(raw)
+        document = loads_document(raw)
     except json.JSONDecodeError:
         raise SignatureSuiteError("the key file is not JSON") from None
     if not isinstance(document, dict) or document.get("format") != KEY_FILE_FORMAT:
@@ -403,7 +404,7 @@ def load_trust(path: str | Path) -> dict[str, TrustedKey]:
     Each id must be the one derived from its public key.
     """
     try:
-        document = json.loads(Path(path).read_text(encoding="utf-8"))
+        document = loads_document(Path(path).read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise SignatureSuiteError(f"cannot read the trust file {path}: {exc}") from None
     if not isinstance(document, dict) or document.get("format") != TRUST_FILE_FORMAT:

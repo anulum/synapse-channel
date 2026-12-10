@@ -41,6 +41,8 @@ execution evidence when carrying a release claim forward.
   metadata, escrow shares and manifests, and attestation files.
 - Apply the 512-level JSON depth limit to disclosed events during offline
   forensic bundle verification in Python and TypeScript.
+- Apply the 512-level JSON depth limit to signature-suite key and trust
+  files, AEF trust files, and Merkle receipt verification keys.
 
 ## [0.99.75] - 2026-12-09
 

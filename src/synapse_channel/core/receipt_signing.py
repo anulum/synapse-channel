@@ -39,6 +39,7 @@ from typing import TYPE_CHECKING, NamedTuple
 
 from synapse_channel.core.aef_verdict import AefVerdictCode
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.protocol import loads_document
 
 if TYPE_CHECKING:
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -272,7 +273,7 @@ def load_receipt_verification_key(path: str | Path) -> ReceiptVerificationKey:
     key_path = Path(path)
     try:
         raw = read_regular_file_bytes(key_path, label="receipt-verification-key")
-        document = json.loads(raw.decode("utf-8"))
+        document = loads_document(raw.decode("utf-8"))
     except SecretFileError as exc:
         msg = f"cannot read receipt verification key {key_path}: {exc}"
         raise ReceiptSigningError(msg) from exc
