@@ -409,6 +409,13 @@ installed authority, migration exclusion or recovery custody.
   `PYTHONPATH=src lint-imports --no-cache --no-logo .importlinter` to check it
   directly. The core dependency hook also checks type-only imports and literal
   dynamic imports.
+- **Dead-code review.** The Python dead-code job uploads a Vulture report for
+  `src/` and the scanned commit. Install the tool with
+  `python -m pip install --require-hashes --only-binary=:all: --no-deps -r .github/requirements/requirements-vulture.txt`.
+  Reproduce the report with `bash tools/run_vulture_report.sh NEW_REPORT_DIRECTORY`.
+  Findings prompt review of call sites, dynamic dispatch, compatibility and
+  tests. Record the disposition and evidence in the project's internal backlog
+  before wiring a missing consumer or removing code. Scanner errors fail the job.
 - **Python complexity.** Run `python -m tools.check_complexity_budget` with the
   locked development tools. Ruff measures every Python function under `src/`.
   A new function can score at most ten. Existing functions above ten have an

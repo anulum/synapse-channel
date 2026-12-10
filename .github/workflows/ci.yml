@@ -141,6 +141,37 @@ jobs:
             python -m tools.check_complexity_budget --baseline HEAD^
           fi
 
+  dead-code-report:
+    name: Python dead-code report
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Harden the runner (egress audit)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install the hash-locked report tool
+        run: >-
+          python -m pip install --require-hashes --only-binary=:all: --no-deps
+          -r .github/requirements/requirements-vulture.txt
+      - name: Scan package source
+        id: vulture
+        run: bash tools/run_vulture_report.sh "$RUNNER_TEMP/vulture-report"
+      - name: Upload report and scanner status
+        if: ${{ !cancelled() && steps.vulture.outcome != 'skipped' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: vulture-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/vulture-report
+          if-no-files-found: error
+          retention-days: 30
+
   typecheck:
     runs-on: ubuntu-latest
     steps:
@@ -1025,7 +1056,7 @@ jobs:
   # each individual job as a required context.
   ci:
     name: ci
-    needs: [test-timings, lint, typecheck, test, test-windows, test-complete, reuse, audit, git-hooks, pi-integration, marketplace-action, python-lock-audit, node-lock-audit]
+    needs: [test-timings, lint, dead-code-report, typecheck, test, test-windows, test-complete, reuse, audit, git-hooks, pi-integration, marketplace-action, python-lock-audit, node-lock-audit]
     if: always()
     runs-on: ubuntu-latest
     steps:
