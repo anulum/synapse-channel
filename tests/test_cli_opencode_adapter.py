@@ -14,6 +14,8 @@ from pathlib import Path
 import pytest
 
 from synapse_channel import cli_opencode_adapter
+from synapse_channel.cli import main
+from synapse_channel.core.protocol import MAX_DOCUMENT_DEPTH
 from synapse_channel.file_claim_guard import GuardVerdict
 from synapse_channel.opencode_claim_guard import MAX_HOOK_EVENT_BYTES
 
@@ -65,6 +67,37 @@ def test_install_status_uninstall_round_trip_preserves_user_config(
     assert json.loads(config.read_text()) == {"theme": "dark"}
     assert not plugin.exists()
     assert "installed OpenCode" in capsys.readouterr().out
+
+
+def test_cli_install_refuses_overdepth_config_without_writes(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Dry-run the bounded config and refuse an unreadable profile on install."""
+    directory = tmp_path / ".opencode"
+    directory.mkdir(mode=0o700)
+    config = directory / "opencode.json"
+    prefix = '{"theme":"dark","inventory":'
+    note = "[" * (MAX_DOCUMENT_DEPTH - 1) + '"fixture"' + "]" * (MAX_DOCUMENT_DEPTH - 1)
+    config.write_text(prefix + note + "}", encoding="utf-8")
+    config.chmod(0o600)
+    argv = [
+        "adapters",
+        "opencode",
+        "install",
+        "--project",
+        str(tmp_path),
+        "--identity",
+        "E2E/opencode",
+    ]
+    assert main([*argv, "--dry-run"]) == 0
+    assert "would write OpenCode MCP config" in capsys.readouterr().out
+
+    deeper = (prefix + "[" + note + "]}").encode()
+    config.write_bytes(deeper)
+    assert main(argv) == 2
+    assert "automatic-edit JSON depth limit" in capsys.readouterr().err
+    assert config.read_bytes() == deeper
+    assert sorted(path.name for path in directory.iterdir()) == ["opencode.json"]
 
 
 def test_install_is_idempotent_and_token_file_path_is_persisted_not_secret(tmp_path: Path) -> None:

@@ -180,8 +180,6 @@ MIGRATING = {
     "src/synapse_channel/core/spend_ledger.py": 6,
     "src/synapse_channel/core/verdict_records.py": 1,
     "src/synapse_channel/mutation_governance.py": 1,
-    "src/synapse_channel/opencode_adapter.py": 1,
-    "src/synapse_channel/opencode_composer_files.py": 1,
     "src/synapse_channel/result_verification.py": 1,
     "src/synapse_channel/token_set_hub_status.py": 1,
     "src/synapse_channel/update_check.py": 2,

@@ -78,7 +78,8 @@ directory. Its callback reads a bounded native export, records only its digest,
 length and process metadata, and rejects the edit so OpenCode restores the exact
 input, including whitespace and trailing newlines. **This profile does not offer
 ordinary external-editor editing:** manually invoking the editor also leaves the
-draft unchanged. Normal terminal editing remains available. Other processes and
+draft unchanged. Private composer-protocol JSON has a 512-level depth limit.
+Normal terminal editing remains available. Other processes and
 global editor/keybinding configuration are unaffected.
 
 Process start timestamps use UTC and English month names for both the callback
@@ -159,8 +160,8 @@ The installer owns only:
 - the plugin file whose first line is the exact Synapse ownership marker.
 
 It refuses to overwrite an unowned entry or plugin. Configuration reads are
-bounded to one MiB. Automatic editing accepts strict JSON only and refuses to
-rewrite JSONC. Filesystem mutation rejects final-component symlinks,
+bounded to one MiB and 512 JSON levels. Automatic editing accepts strict
+JSON only and refuses to rewrite JSONC. Filesystem mutation rejects final-component symlinks,
 non-regular or foreign-owned files, snapshots changed before replacement, and
 unsafe modes. Replacement is same-directory, private, fsynced, and atomic.
 Existing user keys and the OpenCode `$schema` key are preserved.

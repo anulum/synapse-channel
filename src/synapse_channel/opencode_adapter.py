@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.protocol import JSONDepthError, loads_document
 from synapse_channel.opencode_plugin import PLUGIN_OWNER_MARKER
 
 ADAPTER_OWNER = "synapse-channel"
@@ -90,7 +91,11 @@ def parse_config(text: str) -> dict[str, Any]:
     if not text.strip():
         return {}
     try:
-        decoded = json.loads(text)
+        decoded = loads_document(text)
+    except JSONDepthError as exc:
+        raise OpenCodeAdapterError(
+            "OpenCode config exceeds the automatic-edit JSON depth limit."
+        ) from exc
     except json.JSONDecodeError as exc:
         raise OpenCodeAdapterError(
             "OpenCode adapter config is not strict JSON; refusing to rewrite JSONC."

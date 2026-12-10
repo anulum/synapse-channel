@@ -22,6 +22,7 @@ import pytest
 from fixtures.opencode.composer import finished_response, native_composer
 from synapse_channel import opencode_composer
 from synapse_channel.agent_tmux import status
+from synapse_channel.core.protocol import MAX_DOCUMENT_DEPTH, JSONDepthError
 from synapse_channel.opencode_composer import (
     EDITOR_ABORT,
     LAUNCH_ENV,
@@ -190,6 +191,21 @@ def test_protocol_documents_reject_unsafe_storage(tmp_path: Path, fault: str) ->
         path.symlink_to(target)
     with pytest.raises(ValueError):
         read_document(path)
+
+
+def test_protocol_reader_bounds_private_composer_documents(tmp_path: Path) -> None:
+    """Read a real private record at the limit and refuse a deeper JSON object."""
+    path = tmp_path / "stage.json"
+    prefix = '{"identity":"E2E/opencode","inventory":'
+    note = "[" * (MAX_DOCUMENT_DEPTH - 1) + '"fixture"' + "]" * (MAX_DOCUMENT_DEPTH - 1)
+    write_private_bytes(tmp_path, path.name, (prefix + note + "}").encode())
+    assert read_document(path)["identity"] == "E2E/opencode"
+
+    deeper = (prefix + "[" + note + "]}").encode()
+    path.write_bytes(deeper)
+    with pytest.raises(JSONDepthError, match="JSON nested deeper than 512 levels"):
+        read_document(path)
+    assert path.read_bytes() == deeper
 
 
 @pytest.mark.parametrize("fault", ["outside", "name", "oversize", "hardlink", "symlink"])

@@ -21,6 +21,7 @@ from typing import cast
 
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.private_dir import ensure_private_dir
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.secret_files import open_nofollow_descriptor, read_secret_file
 from synapse_channel.core.secure_path import assert_owner_only_dir_path
 
@@ -40,7 +41,8 @@ def read_document(path: Path) -> dict[str, object]:
     Parameters
     ----------
     path : pathlib.Path
-        Owner-only protocol document, limited to DOCUMENT_LIMIT bytes.
+        Owner-only protocol document, limited to DOCUMENT_LIMIT bytes and
+        the shared JSON document depth.
 
     Returns
     -------
@@ -52,7 +54,7 @@ def read_document(path: Path) -> dict[str, object]:
     ValueError, OSError
         The file, its permissions, size, links or JSON object are invalid.
     """
-    value: object = json.loads(
+    value: object = loads_document(
         read_secret_file(
             path, flag="native composer", limit=DOCUMENT_LIMIT, require_single_link=True
         )

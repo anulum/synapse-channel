@@ -64,6 +64,8 @@ execution evidence when carrying a release claim forward.
   integration ownership records, upgrade recipes and MCP diagnosis.
 - Apply the 512-level JSON depth limit to native hook input and local
   seat registration documents.
+- Apply the 512-level JSON depth limit to OpenCode adapter config and
+  private composer-protocol documents.
 
 ## [0.99.75] - 2026-12-09
 
