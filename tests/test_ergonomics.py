@@ -16,7 +16,9 @@ from pathlib import Path
 import pytest
 
 import synapse_channel.ack as ack_module
+from cli_e2e_helpers import git_repo
 from synapse_channel import ergonomics
+from synapse_channel.core import process_launch
 from synapse_channel.ergonomics import (
     Identity,
     arm_argv,
@@ -411,9 +413,13 @@ def test_cwd_basename_falls_back_to_cwd_when_git_blank(tmp_path: Path) -> None:
         os.chdir(old_cwd)
 
 
-def test_cwd_basename_falls_back_when_git_errors(tmp_path: Path) -> None:
+@pytest.mark.parametrize("error", [OSError("no git"), process_launch.TimeoutExpired("git", 2)])
+def test_cwd_basename_falls_back_when_git_errors(tmp_path: Path, error: Exception) -> None:
+    """An unavailable or timed-out probe uses the same directory fallback."""
+
     def boom(cmd: Sequence[str]) -> str:
-        raise OSError("no git")
+        assert list(cmd) == ["git", "rev-parse", "--show-toplevel"]
+        raise error
 
     old_cwd = Path.cwd()
     try:
@@ -423,9 +429,21 @@ def test_cwd_basename_falls_back_when_git_errors(tmp_path: Path) -> None:
         os.chdir(old_cwd)
 
 
-def test_cwd_basename_default_runner_returns_a_string() -> None:
-    # The real subprocess path (no injected runner) returns the repo or CWD basename.
-    assert isinstance(ergonomics.cwd_basename(), str)
+def test_cwd_basename_default_runner_resolves_git_root(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """The public identity diagnostic resolves a non-ASCII Git root from a subdirectory."""
+    repository = git_repo(tmp_path / "Research Δ")
+    nested = repository / "subdir"
+    nested.mkdir()
+    monkeypatch.chdir(nested)
+
+    assert ergonomics.cwd_basename() == repository.name
+    assert ergonomics.main(["name"], env={"HOME": str(tmp_path)}) == 0
+    assert capsys.readouterr().out.splitlines()[:2] == [
+        "project:  Research Δ",
+        "identity: Research Δ",
+    ]
 
 
 def test_syn_home_prefers_override() -> None:

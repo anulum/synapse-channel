@@ -33,7 +33,6 @@ from __future__ import annotations
 
 import argparse
 import os
-import subprocess  # nosec B404 # fixed argument vectors only, never a shell
 import sys
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -45,6 +44,7 @@ from synapse_channel import commit as commit_command
 from synapse_channel import ergonomics_inbox as _inbox
 from synapse_channel import locks as locks_command
 from synapse_channel import reap as reap_command
+from synapse_channel.core import process_launch
 from synapse_channel.waiter_identity import is_waiter, waiter_name, waiter_owner
 
 aliased_inbox_argv = _inbox.aliased_inbox_argv
@@ -415,18 +415,21 @@ def name_lines(identity: Identity) -> list[str]:
 def _cwd_project_context(
     *, runner: Callable[[Sequence[str]], str] | None = None
 ) -> tuple[str, bool]:
-    """Return the current project name and whether Git confirmed its root."""
-    if runner is None:
-
-        def runner(cmd: Sequence[str]) -> str:
-            # Fixed-argv git metadata probe; no shell or user command text.
-            return subprocess.run(  # nosec B603 # argv, never a shell
-                list(cmd), capture_output=True, text=True, check=True
-            ).stdout.strip()
-
+    """Return the project name after giving Git two seconds to confirm its root."""
+    command = ["git", "rev-parse", "--show-toplevel"]
     try:
-        top = runner(["git", "rev-parse", "--show-toplevel"])
-    except (subprocess.SubprocessError, OSError):
+        if runner is None:
+            result = process_launch.run(
+                command,
+                stdout=process_launch.PIPE,
+                stderr=process_launch.PIPE,
+                timeout=2.0,
+                check=True,
+            )
+            top = result.stdout.decode("utf-8", errors="surrogateescape").strip()
+        else:
+            top = runner(command)
+    except (process_launch.SubprocessError, OSError):
         top = ""
     return (Path(top).name, True) if top else (Path.cwd().name, False)
 

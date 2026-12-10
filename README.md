@@ -949,7 +949,9 @@ syn commit README.md -m "document the change"
 
 The one thing it gets right that a hand-rolled shell alias does not is **identity**.
 The project is resolved from `--project`, then `$SYN_PROJECT`, and the working
-directory only as a last resort. Ambient `$SYN_IDENTITY` is **never a silent
+directory only as a last resort. Git has two seconds to identify the repository
+root. If that probe fails or times out, the working-directory name is the
+fallback when no other project is set. Ambient `$SYN_IDENTITY` is **never a silent
 source**: it refines the identity to a full `project/<type>-<id>` only when
 `$SYN_PROJECT` is also set and agrees with it — the pair the shell hook exports
 together is the opt-in. A `SYN_IDENTITY` standing alone or disagreeing (the

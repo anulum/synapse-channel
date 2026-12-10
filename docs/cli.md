@@ -1093,7 +1093,9 @@ identity pin already owns `USER`, choose a fresh, project-scoped query name with
 `synapse who --name <project>/<query-name>`. The `syn who` ergonomic wrapper is
 different: it resolves the project from an explicit `--project`, then
 `$SYN_PROJECT`, then the repository/working-directory name; an agreeing
-`$SYN_PROJECT` and `$SYN_IDENTITY` pair supplies the exact session identity. It
+`$SYN_PROJECT` and `$SYN_IDENTITY` pair supplies the exact session identity. The
+Git root probe has a two-second limit. A failed or timed-out probe uses the
+working-directory name when no other project is set. The wrapper
 passes that result to `synapse who --name ...`, which avoids the shared `USER`
 name. For `--me`, pass the identity whose presence and waiter you intend to
 inspect; the command itself connects as `<name>-who`, so it does not create the

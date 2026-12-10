@@ -28,6 +28,8 @@ execution evidence when carrying a release claim forward.
   so they cannot consume the caller's input.
 - Give tmux queries in `synapse ledger snapshot` a ten-second deadline.
   An unreadable tmux server leaves the last ledger snapshot intact.
+- Give the `syn` repository probe a two-second deadline so a stuck Git
+  process falls back to the working-directory identity when needed.
 
 ## [0.99.75] - 2026-12-09
 
