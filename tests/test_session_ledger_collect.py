@@ -12,19 +12,22 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shlex
 import shutil
+import signal
 import sqlite3
 import stat
 import subprocess
 import sys
+import tempfile
 import time
-import uuid
 from collections.abc import Iterator, Mapping
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+from cli_e2e_helpers import run_cli
 from synapse_channel import cli_ledger, session_ledger_collect
 from synapse_channel.ledger_placement import Placement
 from synapse_channel.ledger_screens import Screens, read_screen
@@ -837,16 +840,18 @@ def private_tmux(tmp_path: Path) -> Iterator[str]:
     """A tmux wrapper on a private socket with no user configuration."""
     if not sys.platform.startswith("linux") or shutil.which("tmux") is None:
         pytest.skip("the collector reads /proc and tmux")
-    socket = f"synapse-test-{uuid.uuid4().hex[:10]}"
-    wrapper = tmp_path / "tmux-private"
-    wrapper.write_text(f'#!/bin/sh\nexec tmux -L {socket} -f /dev/null "$@"\n', encoding="utf-8")
-    wrapper.chmod(0o755)
-    try:
-        yield str(wrapper)
-    finally:
-        subprocess.run(["tmux", "-L", socket, "kill-server"], capture_output=True, check=False)
-        socket_dir = Path(os.environ.get("TMUX_TMPDIR", "/tmp")) / f"tmux-{os.getuid()}"
-        (socket_dir / socket).unlink(missing_ok=True)
+    with tempfile.TemporaryDirectory(prefix="ledger-tmux-") as directory:
+        socket = Path(directory) / "s"
+        wrapper = tmp_path / "tmux-private"
+        wrapper.write_text(
+            f'#!/bin/sh\nexec env -u TMUX tmux -S {shlex.quote(str(socket))} -f /dev/null "$@"\n',
+            encoding="utf-8",
+        )
+        wrapper.chmod(0o755)
+        try:
+            yield str(wrapper)
+        finally:
+            subprocess.run([wrapper, "kill-server"], capture_output=True, check=False, timeout=5)
 
 
 def _own_server(tmux: str) -> dict[int, Proc]:
@@ -865,6 +870,7 @@ def _own_server(tmux: str) -> dict[int, Proc]:
 def test_a_real_pane_agent_is_recorded_and_its_end_noticed(
     private_tmux: str, tmp_path: Path
 ) -> None:
+    """A failed read preserves the live row until tmux confirms the session is gone."""
     agent = tmp_path / "bin" / "claude"
     agent.parent.mkdir()
     agent.write_text(f"#!{sys.executable}\nimport time\ntime.sleep(60)\n", encoding="utf-8")
@@ -884,7 +890,8 @@ def test_a_real_pane_agent_is_recorded_and_its_end_noticed(
         ],
         check=True,
     )
-    ledger = tmp_path / "ledger"
+    state = tmp_path / "state"
+    ledger = state / "synapse" / "ledger"
     deadline = time.monotonic() + 10
     while True:
         found = collect(ledger, Host(_own_server(private_tmux), tmux_bin=private_tmux, home=None))
@@ -898,6 +905,49 @@ def test_a_real_pane_agent_is_recorded_and_its_end_noticed(
         "session": "synapse-P_j",
         "pane": "0.0",
     }
+
+    def ledger_bytes() -> dict[Path, bytes]:
+        """Read every ledger artifact so a failed read cannot silently rewrite a view."""
+        return {
+            path.relative_to(ledger): path.read_bytes()
+            for path in ledger.rglob("*")
+            if path.is_file()
+        }
+
+    before = ledger_bytes()
+    environment = {"XDG_STATE_HOME": str(state), "XDG_CONFIG_HOME": str(tmp_path / "config")}
+    server = subprocess.run(
+        [private_tmux, "display", "-p", "#{pid} #{socket_path}"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+    pid, socket_path = server.split(" ", 1)
+    assert Path(socket_path).parent.name.startswith("ledger-tmux-")
+    os.kill(int(pid), signal.SIGSTOP)
+    try:
+        stopped = run_cli(
+            "ledger", "snapshot", "--tmux-bin", private_tmux, env=environment, timeout=20
+        )
+    finally:
+        os.kill(int(pid), signal.SIGCONT)
+    assert stopped.returncode == 3, stopped.output
+    assert "tmux list-panes timed out" in stopped.stdout
+    assert ledger_bytes() == before
+
+    bad_directory = Path(socket_path).with_name("file")
+    bad_directory.touch()
+    broken_tmux = tmp_path / "tmux-broken"
+    broken_tmux.write_text(
+        f'#!/bin/sh\nexec env -u TMUX tmux -S {shlex.quote(str(bad_directory / "s"))} "$@"\n',
+        encoding="utf-8",
+    )
+    broken_tmux.chmod(0o755)
+    unreadable = run_cli("ledger", "snapshot", "--tmux-bin", str(broken_tmux), env=environment)
+    assert unreadable.returncode == 3, unreadable.output
+    assert "tmux list-panes failed" in unreadable.stdout
+    assert ledger_bytes() == before
+
     assert _own_server(private_tmux)  # the agent still runs under the private server
     subprocess.run([private_tmux, "kill-session", "-t", "=synapse-P_j"], check=True)
     # The session is gone; the server answers with no sessions, or is gone too.

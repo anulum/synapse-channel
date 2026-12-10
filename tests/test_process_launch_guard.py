@@ -85,7 +85,6 @@ MIGRATING = {
         {"asyncio.create_subprocess_exec", "import subprocess"}
     ),
     "src/synapse_channel/service_setup.py": frozenset({"import subprocess"}),
-    "src/synapse_channel/session_ledger_collect.py": frozenset({"import subprocess"}),
     "src/synapse_channel/setup_executor.py": frozenset({"import subprocess"}),
     "src/synapse_channel/setup_verifier.py": frozenset({"import subprocess"}),
 }
@@ -111,7 +110,6 @@ NOSEC_LINES = {
     "src/synapse_channel/result_verification_effects.py": 1,
     "src/synapse_channel/seat_hold.py": 1,
     "src/synapse_channel/service_setup.py": 1,
-    "src/synapse_channel/session_ledger_collect.py": 1,
     "src/synapse_channel/setup_executor.py": 1,
     "src/synapse_channel/setup_verifier.py": 1,
     "src/synapse_channel/shell_integration.py": 1,

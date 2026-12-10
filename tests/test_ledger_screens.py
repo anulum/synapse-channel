@@ -45,9 +45,8 @@ ROWS: dict[str, dict[str, Any]] = {
 class Tmux:
     """Answers ``capture-pane`` per target; records every call."""
 
-    def __init__(self, answers: dict[str, tuple[int, object]], raises: str = "") -> None:
+    def __init__(self, answers: dict[str, tuple[int, object] | Exception]) -> None:
         self.answers = answers
-        self.raises = raises
         self.calls: list[list[str]] = []
 
     def __call__(
@@ -55,9 +54,10 @@ class Tmux:
     ) -> subprocess.CompletedProcess[Any]:
         self.calls.append(args)
         target = args[args.index("-t") + 1]
-        if target == self.raises:
-            raise OSError("tmux is gone")
-        code, out = self.answers.get(target, (1, ""))
+        answer = self.answers.get(target, (1, ""))
+        if isinstance(answer, Exception):
+            raise answer
+        code, out = answer
         return subprocess.CompletedProcess(args, code, out, "")
 
 
@@ -119,8 +119,12 @@ def test_each_tmux_seats_last_lines_are_captured() -> None:
     ]
 
 
-def test_a_pane_that_cannot_be_read_is_left_out() -> None:
-    tmux = Tmux({"=synapse-P_c:1.2": (0, b"bytes")}, raises="=synapse-P_a:0.0")
+@pytest.mark.parametrize(
+    "failure", [OSError("tmux is gone"), subprocess.TimeoutExpired(["tmux", "capture-pane"], 10)]
+)
+def test_a_pane_that_cannot_be_read_is_left_out(failure: Exception) -> None:
+    """Optional screen capture leaves out a pane even when its query times out."""
+    tmux = Tmux({"=synapse-P_a:0.0": failure, "=synapse-P_c:1.2": (0, b"bytes")})
     assert capture(ROWS, Screens(), "tmux", tmux) == {}
 
 

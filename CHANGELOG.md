@@ -26,6 +26,8 @@ execution evidence when carrying a release claim forward.
   the notification command's output to stderr.
 - Close stdin for the read-only systemd probes in `synapse setup inspect`
   so they cannot consume the caller's input.
+- Give tmux queries in `synapse ledger snapshot` a ten-second deadline.
+  An unreadable tmux server leaves the last ledger snapshot intact.
 
 ## [0.99.75] - 2026-12-09
 

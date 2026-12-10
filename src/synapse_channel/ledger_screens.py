@@ -36,6 +36,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Protocol
 
+from synapse_channel.core import process_launch
 from synapse_channel.core.private_dir import ensure_private_dir
 from synapse_channel.core.protocol import loads_document
 from synapse_channel.reap import safe_key
@@ -136,7 +137,7 @@ def capture(
             done = runner(
                 [*command, "-S", f"-{screens.lines}"], capture_output=True, text=True, check=False
             )
-        except OSError:
+        except (OSError, process_launch.TimeoutExpired):
             continue
         if done.returncode == 0 and isinstance(done.stdout, str):
             found[row_id] = done.stdout

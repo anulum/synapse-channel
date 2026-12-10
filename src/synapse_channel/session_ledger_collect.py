@@ -35,7 +35,6 @@ import json
 import os
 import re
 import sqlite3
-import subprocess  # nosec B404 # fixed argument vectors only, never a shell
 import time
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -43,6 +42,8 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from synapse_channel.agent_tmux_provider import provider_family_of
+from synapse_channel.agent_tmux_types import TMUX_COMMAND_TIMEOUT, run_tmux_command
+from synapse_channel.core import process_launch
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.private_dir import ensure_private_dir
 from synapse_channel.core.protocol import loads_document
@@ -64,8 +65,8 @@ from synapse_channel.session_ledger_vendors import Agent, flag_session, resumabl
 UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 INTERPRETER = re.compile(r"python[0-9.]*|node|nodejs|bun|deno")
 """Executables that run an agent's script; the script then names the agent."""
-NO_SERVER_MARKERS = ("no server running", "error connecting to")
-"""tmux's words for "there is no server", which is not an error for a collector."""
+ABSENT_SOCKET_ERRORS = ("(No such file or directory)", "(Connection refused)")
+"""tmux socket errors that mean no server is listening."""
 
 NAMED_KEYS = ("SYN_IDENTITY", "SYN_PROJECT")
 OBSERVED_FIELDS = ("native_session_id", "native_session_id_source", "label", "tmux", "placement")
@@ -95,11 +96,11 @@ def agent_vendor(argv: Sequence[str]) -> str | None:
 
 
 class Runner(Protocol):
-    """Runs one fixed argument vector; ``subprocess.run`` in production."""
+    """Run one fixed tmux argument vector with captured text output."""
 
     def __call__(
         self, args: list[str], *, capture_output: bool, text: bool, check: bool
-    ) -> subprocess.CompletedProcess[str]:
+    ) -> process_launch.CompletedProcess[str]:
         """Run ``args`` and return the completed process."""
 
 
@@ -313,12 +314,20 @@ def _tmux(tmux_bin: str, runner: Runner, *args: str) -> list[list[str]] | None:
     """Run one tmux query; ``None`` when no server runs, an error when the query failed."""
     try:
         done = runner([tmux_bin, *args], capture_output=True, text=True, check=False)
+    except process_launch.TimeoutExpired as exc:
+        raise CollectError(
+            f"tmux {args[0]} timed out after {TMUX_COMMAND_TIMEOUT:g} seconds"
+        ) from exc
     except OSError as exc:
         raise CollectError(f"tmux could not be run: {exc}") from exc
     if done.returncode != 0:
-        if any(marker in (done.stderr or "") for marker in NO_SERVER_MARKERS):
+        diagnostic = (done.stderr or "").strip()
+        if diagnostic.startswith("no server running") or (
+            diagnostic.startswith("error connecting to ")
+            and diagnostic.endswith(ABSENT_SOCKET_ERRORS)
+        ):
             return None
-        raise CollectError(f"tmux {args[0]} failed: {(done.stderr or '').strip()[:200]}")
+        raise CollectError(f"tmux {args[0]} failed: {diagnostic[:200]}")
     return [line.split("\t") for line in (done.stdout or "").splitlines() if line]
 
 
@@ -381,7 +390,7 @@ class Host:
 
     procs: dict[int, Proc]
     tmux_bin: str = "tmux"
-    runner: Runner = subprocess.run
+    runner: Runner = run_tmux_command
     home: Path | None = None
     proc_root: Path = Path("/proc")
     boot: str = field(default_factory=boot_id)

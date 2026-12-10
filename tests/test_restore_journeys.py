@@ -22,7 +22,7 @@ import shutil
 import socket
 import subprocess
 import sys
-import uuid
+import tempfile
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -64,16 +64,18 @@ def private_tmux(tmp_path: Path) -> Iterator[str]:
     """A tmux wrapper on a private socket with no user configuration."""
     if not sys.platform.startswith("linux") or shutil.which("tmux") is None:
         pytest.skip("the seat holder needs Linux and tmux")
-    name = f"synapse-test-{uuid.uuid4().hex[:10]}"
-    wrapper = tmp_path / "tmux-private"
-    wrapper.write_text(f'#!/bin/sh\nexec tmux -L {name} -f /dev/null "$@"\n', encoding="utf-8")
-    wrapper.chmod(0o755)
-    try:
-        yield str(wrapper)
-    finally:
-        subprocess.run(["tmux", "-L", name, "kill-server"], capture_output=True, check=False)
-        socket_dir = Path(os.environ.get("TMUX_TMPDIR", "/tmp")) / f"tmux-{os.getuid()}"
-        (socket_dir / name).unlink(missing_ok=True)
+    with tempfile.TemporaryDirectory(prefix="restore-tmux-") as directory:
+        socket_path = shlex.quote(str(Path(directory) / "s"))
+        wrapper = tmp_path / "tmux-private"
+        wrapper.write_text(
+            f'#!/bin/sh\nexec env -u TMUX tmux -S {socket_path} -f /dev/null "$@"\n',
+            encoding="utf-8",
+        )
+        wrapper.chmod(0o755)
+        try:
+            yield str(wrapper)
+        finally:
+            subprocess.run([wrapper, "kill-server"], capture_output=True, check=False, timeout=5)
 
 
 def _synapse(tmp_path: Path) -> str:
