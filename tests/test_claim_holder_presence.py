@@ -128,9 +128,14 @@ async def test_a_holder_that_returns_inside_the_window_keeps_its_claims() -> Non
 
 
 async def test_after_a_restart_a_restored_claim_counts_from_hub_start(tmp_path: Path) -> None:
-    """A hub that restarts cannot know when the holder left, so the window starts at boot."""
+    """A hub that restarts cannot know when the holder left, so the window starts at boot.
+
+    The restart, the reconnect and the first claim must all fit inside the window, so this
+    test gives it two seconds: 0.4 s was too short on a loaded macOS runner.
+    """
+    window = 2.0
     first_store = EventStore(tmp_path / "hub.db")
-    first = SynapseHub(hub_id="syn-n3", journal=first_store, lease_offline_ttl=_WINDOW)
+    first = SynapseHub(hub_id="syn-n3", journal=first_store, lease_offline_ttl=window)
     async with running_hub(first) as (_hub, uri):
         holder = await connect_agent("P/holder", uri)
         try:
@@ -140,13 +145,13 @@ async def test_after_a_restart_a_restored_claim_counts_from_hub_start(tmp_path: 
     first_store.close()
 
     store = EventStore(tmp_path / "hub.db")
-    hub = SynapseHub(hub_id="syn-n3", journal=store, lease_offline_ttl=_WINDOW)
+    hub = SynapseHub(hub_id="syn-n3", journal=store, lease_offline_ttl=window)
     try:
         async with running_hub(hub) as (_hub, uri):
             other = await connect_agent("P/other", uri)
             try:
                 early = await _claim(other, "T-OTHER", ["src/a.py"])
-                await asyncio.sleep(_WINDOW + 0.1)
+                await asyncio.sleep(window + 0.1)
                 other.recorder.messages.clear()
                 late = await _claim(other, "T-OTHER", ["src/a.py"])
             finally:
