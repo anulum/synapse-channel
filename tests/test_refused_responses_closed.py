@@ -79,6 +79,7 @@ def test_the_update_check_closes_a_refusal(tmp_path: Path, monkeypatch: pytest.M
     cert, key, _ = tls_files(tmp_path)
     monkeypatch.setenv("SSL_CERT_FILE", str(cert))
     tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    tls.minimum_version = ssl.TLSVersion.TLSv1_2
     tls.load_cert_chain(cert, key)
     with (
         LocalHttpResponder(body=b"refused", status=404, tls=tls) as server,
