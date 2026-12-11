@@ -23,6 +23,19 @@ pytest_base=$(mktemp -d -- "$pytest_parent/synapse-lowest.XXXXXXXX")
 trap 'rm -rf -- "$runtime" "$pytest_base"' EXIT
 
 build_constraints=.github/requirements/requirements-dev.txt
+# tpm2-pytss 2.3.0, the lowest accepted [tpm2] release, preprocesses the TSS2 headers with the
+# host's `cpp` for pycparser. GCC 15 preprocesses as C23 by default, whose <stddef.h> declares
+# nullptr_t, which pycparser cannot parse. The C17 dialect that release was written against
+# keeps the declaration out, so the build sees a `cpp` that selects it.
+real_cpp=$(command -v cpp)
+c17_tools="$output/c17-tools"
+mkdir -- "$c17_tools"
+cat > "$c17_tools/cpp" <<EOF
+#!/bin/sh
+exec "$real_cpp" -std=gnu17 "\$@"
+EOF
+chmod 0755 -- "$c17_tools/cpp"
+export PATH="$c17_tools:$PATH"
 uv venv --no-python-downloads --python "$target_python" "$runtime"
 python_bin="$runtime/bin/python"
 

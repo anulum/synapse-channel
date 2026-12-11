@@ -21,8 +21,31 @@ import shutil
 import sys
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Literal
 
-from synapse_channel.participants.headless_kernel import DEFAULT_COMMAND_RUNNER
+from synapse_channel.core import process_launch
+
+_GIT_TIMEOUT_SECONDS = 60.0
+"""Longest wait for one read-only git command."""
+
+
+def _run_captured(
+    argv: Sequence[str], *, capture_output: bool, text: Literal[True], check: bool
+) -> process_launch.CompletedProcess[str]:
+    """Run one fixed git command through the audited launcher, with closed input."""
+    stream = process_launch.PIPE if capture_output else process_launch.INHERIT
+    return process_launch.run(
+        argv,
+        timeout=_GIT_TIMEOUT_SECONDS,
+        text=text,
+        check=check,
+        stdout=stream,
+        stderr=stream,
+    )
+
+
+DEFAULT_COMMAND_RUNNER = _run_captured
+"""The command runner; tests replace it to inject git outcomes."""
 
 _VENDORS = (
     "claude",

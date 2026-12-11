@@ -26,6 +26,7 @@ from synapse_channel.agent_tmux_types import (
 )
 from synapse_channel.client.agent import DEFAULT_HUB_URI
 from synapse_channel.service_setup import (
+    ServiceCommandTimeoutError,
     default_synapse_bin,
     escaped_instance,
     render_waker_unit,
@@ -135,7 +136,7 @@ def _unit(identity: str, *, runner: CommandRunner) -> str:
     """Return the exact escaped systemd unit for ``identity``."""
     try:
         return escaped_instance(identity, template=WAKER_TEMPLATE, runner=runner)
-    except TimeoutExpired as exc:
+    except (TimeoutExpired, ServiceCommandTimeoutError) as exc:
         raise WakerConfigError("systemd unit name lookup timed out") from exc
 
 

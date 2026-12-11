@@ -25,8 +25,9 @@ from synapse_channel.cli import build_parser
 ROOT = Path(__file__).resolve().parents[1]
 _CLI_DOC = ROOT / "docs" / "cli.md"
 
-# A `synapse <command>` mention: the first token names a top-level subcommand.
-_COMMAND_MENTION = re.compile(r"`synapse ([a-z][a-z0-9-]*)")
+# A `synapse <command>` mention, in a code span or a <code> table cell: the first
+# token names a top-level subcommand.
+_COMMAND_MENTION = re.compile(r"(?:`|<code>)synapse ([a-z][a-z0-9-]*)")
 
 
 def _live_commands() -> set[str]:

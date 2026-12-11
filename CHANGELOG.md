@@ -128,6 +128,14 @@ execution evidence when carrying a release claim forward.
   of the keyword `shell=`. A caller renames the keyword. The `--shell` CLI
   option and the generated hook text are unchanged.
 
+- The optional extras now declare the packages their code imports directly.
+  `[mcp]` adds `anyio`, `pydantic` and `starlette`, `[otel]` adds
+  `opentelemetry-api`, and `[wasm]` requires `wasmtime` 27.0.1 or later: the
+  sandbox uses its fuel limit and preopen permission options, which
+  `wasmtime` 14.0.0, the old floor, does not offer. An installation that already
+  resolved these through `mcp` or the OpenTelemetry SDK gets no new package;
+  one pinned to an older `wasmtime` must move to 27.0.1.
+
 ### Removed
 
 - `synapse_channel.session_ledger_collect.NO_SERVER_MARKERS`. The collector

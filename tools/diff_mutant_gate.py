@@ -25,8 +25,40 @@ import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal
 
-from synapse_channel.participants.headless_kernel import DEFAULT_COMMAND_RUNNER
+from synapse_channel.core import process_launch
+
+_COMMAND_TIMEOUT_SECONDS = 120.0
+"""Longest wait for one git command that names no deadline of its own."""
+
+
+def _run_captured(
+    argv: Sequence[str],
+    *,
+    cwd: Path | None,
+    env: dict[str, str] | None,
+    capture_output: bool,
+    text: Literal[True],
+    timeout: float | None,
+    check: bool,
+) -> process_launch.CompletedProcess[str]:
+    """Run one fixed command through the audited launcher, with closed input."""
+    stream = process_launch.PIPE if capture_output else process_launch.INHERIT
+    return process_launch.run(
+        argv,
+        timeout=_COMMAND_TIMEOUT_SECONDS if timeout is None else timeout,
+        text=text,
+        check=check,
+        cwd=cwd,
+        env=env,
+        stdout=stream,
+        stderr=stream,
+    )
+
+
+DEFAULT_COMMAND_RUNNER = _run_captured
+"""The command runner; tests replace it to inject timeouts and failures."""
 
 SURVIVED = "survived"
 KILLED = "killed"
