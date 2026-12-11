@@ -18,6 +18,20 @@ execution evidence when carrying a release claim forward.
 
 ## [Unreleased]
 
+## [0.99.76] - 2026-12-11
+
+Synapse Channel 0.99.76 starts every process of the package through one
+audited launcher with closed input and deadlines, and fetches HTTP through one
+bounded opener that keeps release metadata on HTTPS. More JSON readers refuse
+documents nested past 512 levels: operator policies, identities, backups,
+forensic bundles, MCP state, delivery journals and local configuration. CI now
+checks import contracts, dependency declarations, shell scripts, container
+recipes, YAML, Markdown, TOML and documentation prose, tests the lowest
+supported dependencies, runs the suite in a random order, ratchets function
+complexity, reports dead-code candidates and compares two independent release
+builds. Some default runners and the shell-integration keyword changed; the
+Changed and Removed sections say what a caller must change.
+
 ### Fixed
 
 - Check tracked shell scripts with ShellCheck in CI and local preflight.

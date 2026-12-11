@@ -8,17 +8,17 @@ Contact: www.anulum.li | protoscience@anulum.li
 SYNAPSE CHANNEL — files below 100 % real coverage
 -->
 
-# SYNAPSE CHANNEL main at eddd00b0: files below 100 % real coverage
+# SYNAPSE CHANNEL main at e2e07909: files below 100 % real coverage
 
 This page lists every file of SYNAPSE CHANNEL main below 100 % real coverage, as measured by the hosted coverage report.
 
-- **Source:** `eddd00b09b4fdb9e4d7756805ed384a4efa9aad2`.
-- **Measured by:** the hosted combined Linux and Windows coverage report. [CI run 48333913098](https://github.com/anulum/synapse-channel/actions/runs/48333913098)
-- **Report SHA-256:** `b5a1953e96994355fa0b9fdcd8c5c0e9fdcb79eb29be6a8a306710aefee327a4` for `coverage.json`.
-- **Totals:** 99.75781 % covered.
-  - Statements: 118782, of which 211 are missing.
-  - Branches: 33166, of which 157 are missing and 141 are partial.
-- **Files below 100 %:** 97.
+- **Source:** `e2e079095e824c6010db707235fe8fa156ddecb7`.
+- **Measured by:** the hosted combined Linux and Windows coverage report. [CI run 48686122947](https://github.com/anulum/synapse-channel/actions/runs/48686122947)
+- **Report SHA-256:** `99e72f2213758b0f2c9a8fe8041d290080bc1aebf83bf9dd1fff3014ed7c6a26` for `coverage.json`.
+- **Totals:** 99.75935 % covered.
+  - Statements: 118909, of which 210 are missing.
+  - Branches: 33176, of which 156 are missing and 140 are partial.
+- **Files below 100 %:** 96.
 
 Each publication updates this list from the complete hosted report. The
 coverage floor rises through tests that exercise real behavior.
@@ -36,7 +36,7 @@ coverage floor rises through tests that exercise real behavior.
 | 10 | 97.33 | `src/synapse_channel/core/delivery_replay.py` | 6 | 4 | 4 |
 | 10 | 95.69 | `src/synapse_channel/opencode_adapter_files.py` | 4 | 6 | 4 |
 | 10 | 94.85 | `src/synapse_channel/participants/opencode_api.py` | 6 | 4 | 4 |
-| 9 | 97.90 | `src/synapse_channel/core/delivery_persistence.py` | 3 | 6 | 6 |
+| 9 | 97.91 | `src/synapse_channel/core/delivery_persistence.py` | 3 | 6 | 6 |
 | 8 | 94.70 | `src/synapse_channel/adapter_custody_files.py` | 4 | 4 | 4 |
 | 7 | 97.35 | `src/synapse_channel/core/aef_emission.py` | 3 | 4 | 4 |
 | 7 | 96.98 | `src/synapse_channel/core/hub_connection.py` | 5 | 2 | 2 |
@@ -52,14 +52,14 @@ coverage floor rises through tests that exercise real behavior.
 | 4 | 96.49 | `src/synapse_channel/core/wasm_sandbox.py` | 3 | 1 | 1 |
 | 4 | 97.93 | `src/synapse_channel/file_claim_guard.py` | 3 | 1 | 1 |
 | 4 | 96.52 | `src/synapse_channel/opencode_composer.py` | 3 | 1 | 1 |
-| 4 | 96.85 | `src/synapse_channel/opencode_composer_files.py` | 2 | 2 | 2 |
-| 4 | 96.77 | `src/synapse_channel/participants/headless_opencode.py` | 4 | 0 | 0 |
+| 4 | 96.88 | `src/synapse_channel/opencode_composer_files.py` | 2 | 2 | 2 |
+| 4 | 96.95 | `src/synapse_channel/participants/headless_opencode.py` | 4 | 0 | 0 |
 | 4 | 97.18 | `src/synapse_channel/participants/opencode_stream.py` | 1 | 3 | 3 |
 | 4 | 96.67 | `src/synapse_channel/shell_integration.py` | 3 | 1 | 1 |
 | 3 | 97.46 | `src/synapse_channel/a2a_outbound_response.py` | 2 | 1 | 1 |
 | 3 | 98.85 | `src/synapse_channel/cli_git.py` | 3 | 0 | 0 |
 | 3 | 98.49 | `src/synapse_channel/cli_opencode_adapter.py` | 1 | 2 | 2 |
-| 3 | 96.94 | `src/synapse_channel/core/delivery_ownership.py` | 1 | 2 | 2 |
+| 3 | 96.97 | `src/synapse_channel/core/delivery_ownership.py` | 1 | 2 | 2 |
 | 3 | 99.44 | `src/synapse_channel/core/handlers/delivery_modes.py` | 0 | 3 | 3 |
 | 3 | 98.96 | `src/synapse_channel/core/handlers/planning.py` | 1 | 2 | 2 |
 | 3 | 99.17 | `src/synapse_channel/core/multihub_fold.py` | 1 | 2 | 2 |
@@ -67,7 +67,7 @@ coverage floor rises through tests that exercise real behavior.
 | 3 | 98.68 | `src/synapse_channel/opencode_composer_probe.py` | 2 | 1 | 1 |
 | 2 | 99.08 | `src/synapse_channel/agent_tmux.py` | 1 | 1 | 1 |
 | 2 | 97.50 | `src/synapse_channel/benchmark/scorecard.py` | 1 | 1 | 1 |
-| 2 | 99.16 | `src/synapse_channel/cli.py` | 2 | 0 | 0 |
+| 2 | 99.19 | `src/synapse_channel/cli.py` | 2 | 0 | 0 |
 | 2 | 96.15 | `src/synapse_channel/cli_a2a_interop.py` | 1 | 1 | 1 |
 | 2 | 99.47 | `src/synapse_channel/cli_causality.py` | 1 | 1 | 1 |
 | 2 | 98.68 | `src/synapse_channel/cli_participants.py` | 1 | 1 | 1 |
@@ -86,7 +86,6 @@ coverage floor rises through tests that exercise real behavior.
 | 2 | 96.08 | `src/synapse_channel/core/protected_write_subtree_stop.py` | 1 | 1 | 1 |
 | 2 | 99.10 | `src/synapse_channel/core/review_feedback.py` | 1 | 1 | 1 |
 | 2 | 99.10 | `src/synapse_channel/core/tls.py` | 1 | 1 | 1 |
-| 2 | 99.44 | `src/synapse_channel/ergonomics.py` | 1 | 1 | 1 |
 | 2 | 99.03 | `src/synapse_channel/git/semantic_claim_suggest.py` | 1 | 1 | 1 |
 | 2 | 99.57 | `src/synapse_channel/host_sessions_accounting.py` | 2 | 0 | 0 |
 | 2 | 99.12 | `src/synapse_channel/host_sessions_proc.py` | 2 | 0 | 0 |
@@ -95,7 +94,7 @@ coverage floor rises through tests that exercise real behavior.
 | 2 | 98.85 | `src/synapse_channel/opencode_composer_startup.py` | 1 | 1 | 1 |
 | 2 | 99.25 | `src/synapse_channel/participants/provider_route.py` | 1 | 1 | 1 |
 | 2 | 97.62 | `src/synapse_channel/participants/provider_route_policy.py` | 1 | 1 | 1 |
-| 2 | 97.22 | `src/synapse_channel/setup_inspector.py` | 1 | 1 | 1 |
+| 2 | 97.18 | `src/synapse_channel/setup_inspector.py` | 1 | 1 | 1 |
 | 2 | 98.91 | `src/synapse_channel/waker_service.py` | 1 | 1 | 1 |
 | 1 | 99.34 | `src/synapse_channel/a2a_client.py` | 0 | 1 | 1 |
 | 1 | 99.26 | `src/synapse_channel/a2a_events.py` | 0 | 1 | 1 |

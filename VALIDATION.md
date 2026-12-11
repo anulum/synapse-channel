@@ -19,8 +19,8 @@ clear. The figures below are reproducible from the repository.
   module and surface counts in the README inventory describe the source tree;
   they do not prove that every module, platform or deployment was exercised.
 - CI enforces an aggregate line-and-branch coverage floor of **99.76%**.
-  The combined Linux and Windows report for `eddd00b0` measured
-  99.75781% in [CI run 48333913098](https://github.com/anulum/synapse-channel/actions/runs/48333913098).
+  The combined Linux and Windows report for `e2e07909` measured
+  99.75935% in [CI run 48686122947](https://github.com/anulum/synapse-channel/actions/runs/48686122947).
   The floor rises toward 100% and rounds down to report precision to account
   for differences in a few timing-dependent lines. The files below 100% in
   the published report are listed in [the coverage debt list](docs/coverage-debt.md).
