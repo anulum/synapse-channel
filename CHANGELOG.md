@@ -35,6 +35,9 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- The tmux bridge now resets its retry delay and failure count when the
+  pane accepts a queued wake. A later outage gets the full retry allowance.
+
 - Allow `a2a-client` and `a2a-interop-trace` to replace receipts whose
   filenames approach the filesystem limit. A failed replacement leaves
   the original in place and cleans up the temporary file.

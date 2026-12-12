@@ -495,12 +495,13 @@ class _WaitLoop:
         return exit_code
 
     def pending_cycle(self) -> int | None:
-        """Re-prove the target, retry the pending wake, and wait while it stays pending."""
+        """Retry the pending wake and reset consecutive failures on confirmed delivery."""
         step = _pending_step(
             self.config, runner=self.runner, sleeper=self.sleeper, heartbeat=self.heartbeat
         )
         self.config, wait, refusal = _first_registration(self.config, *step)
         if refusal == _DELIVERED:
+            self.failures = 0
             self.pending = False
             self.wakes += 1
             return None
@@ -600,7 +601,8 @@ def wait_and_wake(
     max_wait_failures : int or None, optional
         Give up and return the wait return code after this many *consecutive*
         failures. ``None`` (the default) retries indefinitely, which is what a
-        supervised daemon wants; the counter resets on every successful wait.
+        supervised daemon wants. A successful wait or delivery of a pending
+        wake resets the counter.
     retry_base, retry_cap : float, optional
         Base and ceiling, in seconds, for the exponential backoff between
         consecutive failed waits.

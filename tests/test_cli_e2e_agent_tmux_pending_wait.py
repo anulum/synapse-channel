@@ -16,19 +16,23 @@ from __future__ import annotations
 
 import json
 import shutil
+import socket
 import subprocess
 import sys
 import time
 import uuid
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 from _platform_caps import requires_proc
 from cli_e2e_helpers import _candidate_environment, _release, _stop, isolated_hub, run_cli
-from synapse_channel.agent_tmux import build_wake_prompt
+from synapse_channel.agent_tmux import build_wake_prompt, inject_wake, start_session, status
+from synapse_channel.agent_tmux_types import AgentTmuxConfig
+from synapse_channel.agent_tmux_wait import wait_and_wake
 
 _TMUX = shutil.which("tmux")
 pytestmark = [pytest.mark.skipif(_TMUX is None, reason="tmux is not installed"), requires_proc]
@@ -280,3 +284,93 @@ def _state(pid: int) -> bytes:
         return Path(f"/proc/{pid}/stat").read_bytes().rsplit(b")", 1)[1].split()[0]
     except (FileNotFoundError, IndexError):
         return b"Z"
+
+
+def _open_composer(config: AgentTmuxConfig, ready: Path) -> None:
+    """Wait until the provider has actually drawn the idle composer."""
+    snapshot = status(config)
+    ready.touch()
+    deadline = time.monotonic() + 5
+    while snapshot.pane_state != "idle":
+        assert time.monotonic() < deadline, snapshot.pane_state
+        time.sleep(0.02)
+        snapshot = status(config)
+
+
+def test_pending_delivery_restarts_the_consecutive_failure_budget(tmp_path: Path) -> None:
+    """A delivery between two refused connections must give the next wait a fresh retry."""
+    provider, ready, submissions = _gated_provider(tmp_path)
+    with _session() as session, socket.socket() as offline:
+        offline.bind(("127.0.0.1", 0))
+        config = AgentTmuxConfig(
+            identity=_IDENTITY,
+            session=session,
+            cwd=tmp_path,
+            agent_command=(str(provider),),
+            synapse_bin=str(Path(sys.executable).parent / "synapse"),
+            uri=f"ws://127.0.0.1:{offline.getsockname()[1]}",
+            registry_dir=tmp_path / "registry",
+            submit_delay=0.05,
+        )
+        assert start_session(config).started
+        assert not inject_wake(config).injected
+        assert status(config).pending_wake
+        retries: list[tuple[bool, float]] = []
+
+        def observe_delay(seconds: float) -> None:
+            """Open the fixture after the first refusal and observe the next retry."""
+            if seconds != config.submit_delay:
+                retries.append((status(config).pending_wake, seconds))
+                _open_composer(config, ready)
+            time.sleep(seconds)
+
+        code = wait_and_wake(
+            config,
+            max_wait_failures=2,
+            sleeper=observe_delay,
+            retry_base=0.125,
+            retry_jitter=0,
+        )
+        assert code == 1
+        assert submissions.read_text(encoding="utf-8").splitlines() == [
+            build_wake_prompt(_IDENTITY)
+        ]
+        assert not status(config).pending_wake
+        assert retries == [(True, 0.125), (False, 0.125)]
+
+
+@pytest.mark.parametrize("pending", [True, False], ids=["pending-paste", "idle-probe"])
+def test_silent_tmux_consumes_one_failure_without_submitting(tmp_path: Path, pending: bool) -> None:
+    """Bound a real tmux command during pending delivery or after an idle wait timeout."""
+    provider, ready, submissions = _gated_provider(tmp_path)
+    blocked = "set-buffer" if pending else "has-session"
+    attempted: list[str] = []
+
+    def run(args: Sequence[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
+        """Hold the targeted tmux command at a private barrier until its deadline."""
+        if args[1] == blocked:
+            attempted.append(blocked)
+            barrier = [args[0], "wait-for", session, ";", *args[1:]]
+            return subprocess.run(barrier, timeout=0.2, **kwargs)
+        return subprocess.run(args, timeout=20, **kwargs)
+
+    with _session() as session, isolated_hub(tmp_path) as hub:
+        config = AgentTmuxConfig(
+            identity=_IDENTITY,
+            session=session,
+            cwd=tmp_path,
+            agent_command=(str(provider),),
+            synapse_bin=str(Path(sys.executable).parent / "synapse"),
+            uri=hub.uri,
+            registry_dir=tmp_path / "registry",
+            pane_probe_interval=0.2,
+        )
+        assert start_session(config).started
+        if pending:
+            assert not inject_wake(config).injected
+            assert status(config).pending_wake
+        _open_composer(config, ready)
+        assert wait_and_wake(config, runner=run, max_wait_failures=1, max_wakes=1) == 2
+        assert attempted == [blocked]
+        assert status(config).pending_wake is pending
+        assert not submissions.exists()

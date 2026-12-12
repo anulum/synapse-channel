@@ -344,6 +344,9 @@ provider compatibility. `update-required` is degraded: the bridge does not
 press a numbered update choice, update the executable, or restart the terminal.
 A pending bridge remains registered on Synapse while it retries the safe pane,
 so later exact wakes coalesce instead of becoming passive-mailbox-only traffic.
+Once the pane consumes the pending prompt, the bridge restarts its retry
+schedule. Connection failures on either side of that delivery count as
+separate outages.
 
 When an existing session predates the managed Codex setting, preserve it. Apply
 the setting to the canonical user or managed configuration for future starts,

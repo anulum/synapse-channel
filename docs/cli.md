@@ -1682,7 +1682,9 @@ asynchronous startup leaves the one staged prompt pending for a later safe
 Enter-only retry; the prompt is never pasted twice. It retries a failed
 `synapse wait` with backoff instead of exiting, giving up only after
 `--max-wait-failures` consecutive failures (unbounded by default), so a hub
-restart does not permanently stop the waker.
+restart does not permanently stop the waker. A confirmed delivery of a pending
+wake resets the failure count. The next connection failure starts a new
+retry sequence at the initial delay.
 
 For unattended operation, put that bridge under the dedicated user service:
 
