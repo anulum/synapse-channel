@@ -406,6 +406,12 @@ store that has none yet; the reader never writes one.
 They decode rows exactly as the writer does. An SQLCipher store is read with its
 key file.
 
+On both handles, `read_latest()` returns all retained events in ascending
+sequence order, even when timestamps arrive out of order. For example,
+`read_latest(kinds=["chat"], limit=2)` returns the two newest chat events,
+older first. Other kinds do not count toward the limit. A zero or negative
+limit returns an empty list.
+
 The store's bytes never change. Reading a WAL journal that no process has open
 leaves SQLite's empty `-wal` file and its `-shm` index, with the store's own
 permissions, because a read-only connection cannot checkpoint them away. The next

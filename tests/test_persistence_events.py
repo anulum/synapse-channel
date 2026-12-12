@@ -15,6 +15,7 @@ from pathlib import Path
 
 from synapse_channel.core.event_row_recovery import CORRUPT_EVENT_KIND
 from synapse_channel.core.persistence import EventStore
+from synapse_channel.core.persistence_reader import EventLogReader
 
 
 def test_window_filters_limits_and_corruption_keep_real_sequence_boundaries(tmp_path: Path) -> None:
@@ -45,3 +46,27 @@ def test_window_filters_limits_and_corruption_keep_real_sequence_boundaries(tmp_
             event.seq
             for event in store.iter_events(after_seq=first, through_seq=third, kinds=["chat"])
         ] == [third]
+
+
+def test_latest_reads_follow_commit_order_across_live_handles(tmp_path: Path) -> None:
+    """Both handles see new commits and apply the limit after kind selection."""
+    path = tmp_path / "latest.db"
+    with EventStore(path) as writer, EventLogReader(path) as reader:
+        assert reader.read_latest() == []
+        first, second = writer.append_batch([("chat", {"id": 1}), ("finding", {"id": 2})], ts=9)
+        assert [row.seq for row in reader.read_latest()] == [first, second]
+        third = writer.append("chat", {"id": 3}, ts=3)
+        fourth = writer.append("finding", {"id": 4}, ts=4)
+        for handle in (writer, reader):
+            rows = handle.read_latest()
+            assert [(row.seq, row.payload) for row in rows] == [
+                (first, {"id": 1}),
+                (second, {"id": 2}),
+                (third, {"id": 3}),
+                (fourth, {"id": 4}),
+            ]
+            assert handle.read_latest(kinds=["chat"]) == [rows[0], rows[2]]
+            assert handle.read_latest(kinds=["chat"], limit=1) == [rows[2]]
+            assert handle.read_latest(kinds=[]) == []
+            assert handle.read_latest(limit=0) == []
+            assert handle.read_latest(limit=-1) == []
