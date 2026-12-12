@@ -132,8 +132,11 @@ taplo fmt --config .taplo.toml pylock.toml
 ```
 
 The lint job syncs the PEP 751 export into a fresh environment with
-`--require-hashes`, installs the checkout without index access and runs all
-notebooks in local kernels. An error or an unexecuted code cell fails the job.
+`--require-hashes`. It builds the checkout wheel offline with the locked
+backend and records its SHA-256 digest. Pip verifies that digest when it
+installs the wheel without fetching dependencies. This checks that the
+kernel receives the same wheel the job built. The job runs every notebook
+in a local kernel and fails on any error or unexecuted code cell.
 The [tutorial](docs/tutorial.md) uses a disposable hub, so it needs no
 running service.
 

@@ -65,7 +65,19 @@ jobs:
           "$bootstrap/bin/uv" pip sync --python "$kernel/bin/python" \
             --require-hashes --only-binary :all: pylock.toml
           export PATH="$kernel/bin:$PATH" PIP_NO_INDEX=1
-          python -m pip install --no-deps --no-build-isolation .
+          wheels=$(mktemp -d "$RUNNER_TEMP/notebook-wheels.XXXXXXXX")
+          python -m pip wheel --no-deps --no-build-isolation --wheel-dir "$wheels" .
+          python -I - "$wheels" <<'PY' > "$wheels/checkout.txt"
+          import hashlib
+          import sys
+          from pathlib import Path
+
+          (wheel,) = Path(sys.argv[1]).glob("synapse_channel-*.whl")
+          with wheel.open("rb") as stream:
+              digest = hashlib.file_digest(stream, "sha256").hexdigest()
+          print(f"{wheel.as_uri()} --hash=sha256:{digest}")
+          PY
+          python -m pip install --no-deps --require-hashes -r "$wheels/checkout.txt"
           python -m pip check
           python -I - <<'PY'
           from pathlib import Path
