@@ -8,7 +8,9 @@
 from __future__ import annotations
 
 import hashlib
+import sqlite3
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from pathlib import Path
 from typing import TypedDict
 
@@ -16,7 +18,7 @@ import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from synapse_channel.core.aef_canonical import canonical_json
+from synapse_channel.core.aef_canonical import IJSON_MAX_INTEGER, canonical_json
 from synapse_channel.core.aef_emission import (
     AefEmissionError,
     AefReceiptLog,
@@ -358,6 +360,18 @@ def test_read_refuses_a_canonical_receipt_with_a_corrupt_signature(tmp_path: Pat
     ("kwargs", "message"),
     [
         ({"legacy_seq": 0}, "positive integer"),
+        ({"legacy_seq": IJSON_MAX_INTEGER + 1}, "positive integer"),
+        ({"legacy_seq": 1, "evidence": {"legacy_seq": True}}, "conflicts"),
+        ({"legacy_seq": 1, "evidence": {"legacy_seq": 1.0}}, "conflicts"),
+        ({"legacy_seq": 1, "evidence": {"legacy_seq": None}}, "conflicts"),
+        (
+            {
+                "legacy_root": _LEGACY_ROOT,
+                "legacy_tree_size": 0,
+                "evidence": {"legacy_tree_size": False},
+            },
+            "conflicts",
+        ),
         ({"legacy_seq": 1, "evidence": {"legacy_seq": 2}}, "conflicts"),
         ({"legacy_root": "bad", "legacy_tree_size": 1}, "canonical anchor"),
         (
@@ -373,6 +387,7 @@ def test_read_refuses_a_canonical_receipt_with_a_corrupt_signature(tmp_path: Pat
 def test_indexed_legacy_fields_reject_invalid_or_conflicting_values(
     tmp_path: Path, kwargs: _AppendLegacyKwargs, message: str
 ) -> None:
+    """Conflicting reserved evidence must never be silently replaced before signing."""
     with AefReceiptLog(tmp_path / "legacy-fields.db", hub_id=_HUB_ID, signing_key=_key()) as log:
         with pytest.raises(AefEmissionError, match=message):
             log.append(
@@ -384,6 +399,8 @@ def test_indexed_legacy_fields_reject_invalid_or_conflicting_values(
                 decision="allow",
                 **kwargs,
             )
+        assert log.count() == 0
+        assert _append_grant(log, "retry", 1)["seq"] == 1
 
 
 def test_in_memory_permission_restriction_is_a_noop() -> None:
@@ -395,3 +412,96 @@ def _append_in_own_connection(
 ) -> dict[str, object]:
     with AefReceiptLog(path, hub_id=_HUB_ID, signing_key=key) as log:
         return _append_grant(log, task_id, legacy_seq)
+
+
+@pytest.mark.parametrize("invalid", [0, -1, True, IJSON_MAX_INTEGER + 1, 1 << 64])
+def test_legacy_lookup_has_the_same_integer_domain_as_append(tmp_path: Path, invalid: int) -> None:
+    """Refuse outside the signed integer domain before issuing a SQLite lookup."""
+    with AefReceiptLog(tmp_path / "lookup.db", hub_id=_HUB_ID, signing_key=_key()) as log:
+        _append_grant(log, "task-1", 1)
+        with pytest.raises(AefEmissionError, match="positive integer"):
+            log.receipt_for_legacy_seq(invalid)
+        assert log.count() == 1
+
+
+def test_expiry_without_a_decision_preserves_explicit_index_evidence(tmp_path: Path) -> None:
+    """A factual expiry links to legacy evidence without inventing a policy decision."""
+    path = tmp_path / "expiry.db"
+    evidence = {"legacy_seq": IJSON_MAX_INTEGER, "legacy_tree_size": 0, "legacy_root": _LEGACY_ROOT}
+    with AefReceiptLog(path, hub_id=_HUB_ID, signing_key=_key()) as log:
+        assert log.receipt_for_legacy_seq(IJSON_MAX_INTEGER) is None
+        expiry = log.append(
+            receipt_type="lease",
+            action="expire",
+            actor_id="hub",
+            subject={"task_id": "task-1"},
+            issued_at=1_783_944_000_000,
+            legacy_seq=IJSON_MAX_INTEGER,
+            legacy_root=_LEGACY_ROOT,
+            legacy_tree_size=0,
+            evidence=evidence,
+        )
+    assert "decision" not in expiry
+    assert expiry["evidence"] == evidence
+    with AefReceiptLog(path, hub_id=_HUB_ID, signing_key=_key()) as log:
+        assert log.read_all() == (expiry,)
+        assert log.receipt_for_legacy_seq(IJSON_MAX_INTEGER) == expiry
+
+
+@pytest.mark.parametrize("stored", ["text", 42])
+def test_invalid_receipt_storage_class_is_a_log_error(tmp_path: Path, stored: str | int) -> None:
+    """Only SQLite blobs carry canonical bytes, even when the column accepts other values."""
+    path = tmp_path / "storage.db"
+    with AefReceiptLog(path, hub_id=_HUB_ID, signing_key=_key()) as log:
+        _append_grant(log, "task-1", 42)
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute("UPDATE aef_receipts SET canonical_receipt = ?", (stored,))
+    with AefReceiptLog(path, hub_id=_HUB_ID, signing_key=_key()) as log:
+        with pytest.raises(AefEmissionError, match="row is malformed"):
+            log.read_all()
+        with pytest.raises(AefEmissionError, match="row is malformed"):
+            log.receipt_for_legacy_seq(42)
+        assert log.count() == 1
+
+
+def test_read_requires_contiguous_native_sequence_even_when_links_match(tmp_path: Path) -> None:
+    """A valid predecessor link cannot account for a skipped native sequence number."""
+    path = tmp_path / "gap.db"
+    key = _key()
+    with AefReceiptLog(path, hub_id=_HUB_ID, signing_key=key) as log:
+        first = _append_grant(log, "task-1", 21)
+    content = {k: v for k, v in first.items() if k not in ("receipt_id", "signature", "evidence")}
+    content.update(seq=3, prev_receipt=first["receipt_id"], subject=_lease_subject("task-3"))
+    third = sign_aef_receipt(content, signing_key=key)
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute(
+            "INSERT INTO aef_receipts (seq, receipt_id, canonical_receipt) VALUES (3, ?, ?)",
+            (third["receipt_id"], canonical_json(third)),
+        )
+    with AefReceiptLog(path, hub_id=_HUB_ID, signing_key=key) as log:
+        with pytest.raises(AefEmissionError, match="sequence"):
+            log.read_all()
+        assert log.count() == 2
+
+
+@pytest.mark.parametrize(("signed", "indexed"), [(True, 1), (None, None), (0, 0)])
+def test_reopened_legacy_index_preserves_integer_type_and_presence(
+    tmp_path: Path, signed: object, indexed: int | None
+) -> None:
+    """A signed field cannot silently substitute a boolean, null or zero for an index."""
+    path = tmp_path / "legacy-type.db"
+    key = _key()
+    with AefReceiptLog(path, hub_id=_HUB_ID, signing_key=key) as log:
+        first = _append_grant(log, "task-1", 1)
+    content = {k: v for k, v in first.items() if k not in ("receipt_id", "signature")}
+    content["evidence"] = {"legacy_seq": signed}
+    replacement = sign_aef_receipt(content, signing_key=key)
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute(
+            "UPDATE aef_receipts SET legacy_seq = ?, receipt_id = ?, canonical_receipt = ?",
+            (indexed, replacement["receipt_id"], canonical_json(replacement)),
+        )
+    with AefReceiptLog(path, hub_id=_HUB_ID, signing_key=key) as log:
+        with pytest.raises(AefEmissionError, match="does not match"):
+            log.read_all()
+        assert log.count() == 1

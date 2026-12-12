@@ -94,6 +94,17 @@ the AEF genesis receipt. A supplied `legacy_seq` is stored as reconciliation
 evidence, never as an AEF sequence or Merkle leaf. The native tables may coexist
 in the hub database without touching legacy event rows.
 
+An indexed legacy sequence must be an integer from 1 through 9,007,199,254,740,991.
+The same range applies to lookups. Leave the field out when the receipt
+has no legacy event. If you also supply the sequence or genesis tree size
+in the evidence, the value and integer type must match the explicit field.
+For example, the log rejects `true` in place of `1` before signing.
+
+When reading the full log, `read_all()` checks that native sequence numbers
+start at one and have no gaps. Legacy event numbers may have gaps. Both
+full reads and indexed lookups require canonical receipt bytes stored as
+a SQLite BLOB and check the signed legacy sequence against the index.
+
 `legacy_event_to_aef` is the explicit compatibility mapper for the first
 runtime evidence families: lease grants and minimized claim denials,
 digest-only guard denials, sandbox executions, and durable multi-hub

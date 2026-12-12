@@ -35,6 +35,10 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- AEF receipt logs reject conflicting legacy evidence before signing,
+  including booleans supplied as sequence numbers. Full reads detect gaps
+  in the native sequence. Invalid receipt storage types now raise
+  `AefEmissionError` on full reads and indexed lookups.
 - Generic adapter installation checks each parent before creating a child and
   verifies the prepared file and destination before replacement. This preserves
   edits made during staging. Preview and recovery both refuse exposed custody

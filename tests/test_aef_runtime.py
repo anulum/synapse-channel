@@ -166,13 +166,34 @@ def test_worker_retries_after_error_without_losing_pending_row(
 
 
 def test_worker_stop_is_bounded_when_no_events_exist(tmp_path: Path) -> None:
+    """Wake a real idle worker within two seconds, independently of cold database setup."""
     config = _config(tmp_path, interval=30.0)
-    stop = threading.Event()
-    thread = threading.Thread(target=run_aef_outbox_worker, args=(config, stop))
+    assert drain_aef_startup_backlog(config) == 0
+    idle = threading.Event()
+    errors: list[Exception] = []
+
+    class ObservedStop(threading.Event):
+        """Signal when the first drain has returned and the worker starts its real wait."""
+
+        def wait(self, timeout: float | None = None) -> bool:
+            """Observe the configured interval without changing the wait or its result."""
+            assert timeout == config.interval_seconds
+            idle.set()
+            return super().wait(timeout)
+
+    stop = ObservedStop()
+    thread = threading.Thread(
+        target=run_aef_outbox_worker, args=(config, stop), kwargs={"on_error": errors.append}
+    )
     thread.start()
-    stop.set()
-    thread.join(timeout=2)
+    try:
+        assert idle.wait(timeout=10)
+        assert thread.is_alive()
+    finally:
+        stop.set()
+        thread.join(timeout=2)
     assert not thread.is_alive()
+    assert not errors
 
 
 def test_worker_logs_an_error_when_no_callback_is_supplied(

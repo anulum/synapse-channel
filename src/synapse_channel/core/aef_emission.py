@@ -26,7 +26,11 @@ from collections.abc import Mapping
 from pathlib import Path
 from types import TracebackType
 
-from synapse_channel.core.aef_canonical import AefCanonicalizationError, canonical_json
+from synapse_channel.core.aef_canonical import (
+    IJSON_MAX_INTEGER,
+    AefCanonicalizationError,
+    canonical_json,
+)
 from synapse_channel.core.aef_domain import AEF_RECEIPT_DOMAIN
 from synapse_channel.core.aef_time import current_epoch_ms, validate_epoch_ms
 from synapse_channel.core.aef_verdict import AefVerdictCode
@@ -90,6 +94,61 @@ def sign_aef_receipt(
     signature = signing_key.private_key.sign(AEF_RECEIPT_DOMAIN.preimage(canonical_json(receipt)))
     signature_envelope["value"] = base64.urlsafe_b64encode(signature).decode("ascii")
     return receipt
+
+
+def _same_integer(value: object, expected: int) -> bool:
+    """Distinguish integers from equal JSON booleans and floating-point values."""
+    return type(value) is int and value == expected
+
+
+def _validate_legacy_sequence(value: int) -> None:
+    """Constrain lookups and writes to the integer domain of signed AEF evidence."""
+    if type(value) is not int or not 1 <= value <= IJSON_MAX_INTEGER:
+        raise AefEmissionError("legacy sequence must be a positive integer in the I-JSON range")
+
+
+def _bind_legacy_sequence(fields: dict[str, object], legacy_seq: int | None) -> None:
+    """Bind reserved evidence without silently replacing a conflicting supplied value."""
+    if legacy_seq is None:
+        if "legacy_seq" in fields:
+            raise AefEmissionError("legacy sequence evidence requires the indexed legacy_seq field")
+        return
+    _validate_legacy_sequence(legacy_seq)
+    if not _same_integer(fields.get("legacy_seq", legacy_seq), legacy_seq):
+        raise AefEmissionError("legacy sequence conflicts with supplied evidence")
+    fields["legacy_seq"] = legacy_seq
+
+
+def _matches_legacy_index(evidence: object, legacy_seq: object) -> bool:
+    """Require the same presence, integer type and value in the index and signed receipt."""
+    fields = evidence if isinstance(evidence, dict) else {}
+    if legacy_seq is None:
+        return "legacy_seq" not in fields
+    return (
+        type(legacy_seq) is int
+        and 1 <= legacy_seq <= IJSON_MAX_INTEGER
+        and _same_integer(fields.get("legacy_seq"), legacy_seq)
+    )
+
+
+def _stored_receipt(row: object) -> tuple[int, str, object, dict[str, object]]:
+    """Require a typed SQLite row and decode the exact canonical bytes stored in its BLOB."""
+    if (
+        not isinstance(row, tuple)
+        or len(row) != 4
+        or type(row[0]) is not int
+        or not isinstance(row[1], str)
+        or not isinstance(row[3], bytes)
+    ):
+        raise AefEmissionError("stored AEF receipt row is malformed")
+    seq, receipt_id, legacy_seq, raw = row
+    try:
+        value = loads_document(raw)
+        if not isinstance(value, dict) or canonical_json(value) != raw:
+            raise AefEmissionError("stored AEF receipt is not canonical")
+    except (AefCanonicalizationError, json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise AefEmissionError("stored AEF receipt is not canonical") from exc
+    return seq, receipt_id, legacy_seq, value
 
 
 class AefReceiptLog:
@@ -197,8 +256,12 @@ class AefReceiptLog:
         return self._decode_rows(rows)
 
     def _decode_rows(self, rows: object) -> tuple[dict[str, object], ...]:
-        if not isinstance(rows, list | tuple):
-            raise AefEmissionError("stored AEF receipt rows are malformed")
+        """Check the native positions independently of each signed predecessor link."""
+        if not isinstance(rows, list | tuple) or any(
+            not isinstance(row, tuple) or len(row) != 4 or row[0] != position
+            for position, row in enumerate(rows, start=1)
+        ):
+            raise AefEmissionError("stored AEF receipt sequence must be contiguous from one")
         receipts: list[dict[str, object]] = []
         expected_prev = _GENESIS_RECEIPT
         for row in rows:
@@ -208,24 +271,15 @@ class AefReceiptLog:
         return tuple(receipts)
 
     def _decode_row(self, row: object, *, expected_prev: str | None) -> dict[str, object]:
-        if not isinstance(row, tuple) or len(row) != 4:
-            raise AefEmissionError("stored AEF receipt row is malformed")
-        seq, receipt_id, legacy_seq, raw_value = row
-        raw = bytes(raw_value)
-        try:
-            value = loads_document(raw)
-            if not isinstance(value, dict) or canonical_json(value) != raw:
-                raise AefEmissionError("stored AEF receipt is not canonical")
-        except (AefCanonicalizationError, json.JSONDecodeError, UnicodeDecodeError) as exc:
-            raise AefEmissionError("stored AEF receipt is not canonical") from exc
+        """Verify the SQLite storage types, signed index and optional chain link."""
+        seq, receipt_id, legacy_seq, value = _stored_receipt(row)
         evidence = value.get("evidence")
-        signed_legacy_seq = evidence.get("legacy_seq") if isinstance(evidence, dict) else None
         if (
-            value.get("seq") != int(seq)
-            or value.get("receipt_id") != str(receipt_id)
+            value.get("seq") != seq
+            or value.get("receipt_id") != receipt_id
             or value.get("log_id") != self.log_id
             or (expected_prev is not None and value.get("prev_receipt") != expected_prev)
-            or signed_legacy_seq != legacy_seq
+            or not _matches_legacy_index(evidence, legacy_seq)
         ):
             raise AefEmissionError("stored AEF receipt chain does not match its index")
         issued_at = value.get("issued_at")
@@ -248,8 +302,7 @@ class AefReceiptLog:
 
     def receipt_for_legacy_seq(self, legacy_seq: int) -> dict[str, object] | None:
         """Return and verify the receipt already bound to ``legacy_seq``."""
-        if isinstance(legacy_seq, bool) or not isinstance(legacy_seq, int) or legacy_seq < 1:
-            raise AefEmissionError("legacy sequence must be a positive integer")
+        _validate_legacy_sequence(legacy_seq)
         with self._lock:
             row = self._conn.execute(
                 "SELECT seq, receipt_id, legacy_seq, canonical_receipt "
@@ -348,15 +401,7 @@ class AefReceiptLog:
         if reason_code is not None:
             content["reason_code"] = reason_code
         evidence_fields = dict(evidence or {})
-        if legacy_seq is None and "legacy_seq" in evidence_fields:
-            raise AefEmissionError("legacy sequence evidence requires the indexed legacy_seq field")
-        if legacy_seq is not None:
-            if isinstance(legacy_seq, bool) or not isinstance(legacy_seq, int) or legacy_seq < 1:
-                raise AefEmissionError("legacy sequence must be a positive integer")
-            existing = evidence_fields.get("legacy_seq")
-            if existing is not None and existing != legacy_seq:
-                raise AefEmissionError("legacy sequence conflicts with supplied evidence")
-            evidence_fields["legacy_seq"] = legacy_seq
+        _bind_legacy_sequence(evidence_fields, legacy_seq)
         anchor_supplied = legacy_root is not None or legacy_tree_size is not None
         if not anchor_supplied and {
             "legacy_root",
@@ -372,12 +417,11 @@ class AefReceiptLog:
                 or isinstance(legacy_tree_size, bool)
                 or not isinstance(legacy_tree_size, int)
                 or legacy_tree_size < 0
-                or legacy_tree_size > (1 << 53) - 1
+                or legacy_tree_size > IJSON_MAX_INTEGER
             ):
                 raise AefEmissionError("legacy root and tree size must form a canonical anchor")
-            if (
-                evidence_fields.get("legacy_root", legacy_root) != legacy_root
-                or evidence_fields.get("legacy_tree_size", legacy_tree_size) != legacy_tree_size
+            if evidence_fields.get("legacy_root", legacy_root) != legacy_root or not _same_integer(
+                evidence_fields.get("legacy_tree_size", legacy_tree_size), legacy_tree_size
             ):
                 raise AefEmissionError("legacy anchor conflicts with supplied evidence")
             evidence_fields["legacy_root"] = legacy_root
