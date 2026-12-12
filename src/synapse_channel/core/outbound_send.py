@@ -51,6 +51,12 @@ def _retrieve_outcome(future: asyncio.Future[None]) -> None:
         future.exception()
 
 
+def _withdraw(future: asyncio.Future[None]) -> None:
+    """Cancel a pending write or collect a failure that beat caller cancellation."""
+    if not future.cancel():
+        _retrieve_outcome(future)
+
+
 class OutboundSender:
     """Own finite write and close deadlines without persistent background tasks.
 
@@ -113,7 +119,7 @@ class OutboundSender:
         """
         hold = self._replay_holds.get(websocket)
         if hold is not None:
-            if len(hold) >= self.held_frame_cap:
+            if self._queue_full(hold):
                 await self._expire_replay(websocket, hold)
                 raise TimeoutError("outbound replay queue is full")
             future: asyncio.Future[None] = asyncio.get_running_loop().create_future()
@@ -124,8 +130,7 @@ class OutboundSender:
             try:
                 await self._await_held(websocket, hold, future)
             finally:
-                if not future.done():
-                    future.cancel()
+                _withdraw(future)
             return
         await self._write(websocket, raw)
 
@@ -170,6 +175,15 @@ class OutboundSender:
             self._replay_deadlines.pop(websocket, None)
             self._fail_held(held)
 
+    def _queue_full(self, held: deque[tuple[str, asyncio.Future[None]]]) -> bool:
+        """Reclaim withdrawn slots at the cap without moving live frames out of order."""
+        if len(held) < self.held_frame_cap:
+            return False
+        live = [entry for entry in held if not entry[1].cancelled()]
+        held.clear()
+        held.extend(live)
+        return len(held) >= self.held_frame_cap
+
     async def _enqueue_backlog(
         self,
         websocket: Any,
@@ -179,21 +193,20 @@ class OutboundSender:
         """Queue another backlog behind the one already writing to ``websocket``."""
         loop = asyncio.get_running_loop()
         futures: list[asyncio.Future[None]] = []
-        for raw in raws:
-            await self._refuse_expired(websocket, held)
-            if len(held) >= self.held_frame_cap:
-                await self._expire_replay(websocket, held)
-                raise TimeoutError("outbound replay queue is full")
-            future: asyncio.Future[None] = loop.create_future()
-            held.append((raw, future))
-            futures.append(future)
         try:
+            for raw in raws:
+                await self._refuse_expired(websocket, held)
+                if self._queue_full(held):
+                    await self._expire_replay(websocket, held)
+                    raise TimeoutError("outbound replay queue is full")
+                future: asyncio.Future[None] = loop.create_future()
+                held.append((raw, future))
+                futures.append(future)
             for future in futures:
                 await self._await_held(websocket, held, future)
         finally:
             for future in futures:
-                if not future.done():
-                    future.cancel()
+                _withdraw(future)
 
     async def _flush_held(
         self, websocket: Any, held: deque[tuple[str, asyncio.Future[None]]]
@@ -252,8 +265,7 @@ class OutboundSender:
         try:
             await asyncio.wait({future}, timeout=min(self.send_timeout, self._remaining(websocket)))
         except BaseException:
-            if not future.done():
-                future.cancel()
+            _withdraw(future)
             raise
         if future.done():
             await future

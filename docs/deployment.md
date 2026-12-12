@@ -1232,6 +1232,10 @@ close code `1013` (`outbound delivery timeout`) for one second, then aborts the
 stalled transport and drains the write task. Healthy sockets continue independently;
 receivers must reconnect and replay their durable mailbox after a disconnect.
 
+The default replay queue holds 1,000 frames per socket. Cancelled frames free
+space for new arrivals. Deferred broadcasts still count toward the limit.
+A full queue closes the socket with code `1013` and reason `outbound replay budget`.
+
 Directed receipts count only completed writes to a consume-live recipient or its
 waiter. A sender echo or observer copy cannot make a failed recipient successful.
 If every eligible recipient write fails, the receipt is negative with reason

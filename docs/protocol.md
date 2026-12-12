@@ -1309,6 +1309,12 @@ loss of an unseen message body.
 
 Outbound writes have a five-second drain deadline and a one-second graceful close
 attempt before a stalled transport is aborted (`1013`, `outbound delivery timeout`).
+
+During replay, each socket can queue up to 1,000 frames by default. Cancelling a
+queued send frees its slot for the next frame. A deferred broadcast keeps its
+place until the hub writes it. If the queue is still full, the hub closes the
+socket with code `1013` and reason `outbound replay budget`.
+
 For directed chat, `delivered: true` requires a completed write to a consume-live
 recipient or its waiter. Sender and observer echoes do not count as recipients.
 When no such write completes, `reason: "recipient_transport_unavailable"` accompanies
