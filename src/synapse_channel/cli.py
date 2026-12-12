@@ -93,8 +93,8 @@ registers its subparsers through
 Registration is lazy: the ``cli_*`` modules are imported only when their
 commands are needed. :func:`main` reads the requested command off ``argv``
 first and registers just the unit that owns it, so ``synapse who`` does not
-pay the import cost of the whole surface; ``--help``, ``--version``, and
-unknown commands fall back to registering everything.
+pay the import cost of the whole surface. A standalone ``--version`` needs
+only the top-level parser. Help and unknown commands use the full table.
 """
 
 from __future__ import annotations
@@ -459,6 +459,13 @@ def _requested_command(argv: list[str]) -> str | None:
     return None
 
 
+def _root_parser() -> argparse.ArgumentParser:
+    """Register the global options shared by version probes and full CLI dispatch."""
+    parser = argparse.ArgumentParser(prog="synapse", description="Synapse multi-agent channel.")
+    parser.add_argument("--version", action=_VersionAction)
+    return parser
+
+
 def build_parser(*, command: str | None = None) -> argparse.ArgumentParser:
     """Build the top-level argument parser.
 
@@ -472,8 +479,7 @@ def build_parser(*, command: str | None = None) -> argparse.ArgumentParser:
         full parser then renders ``--help`` and the canonical unknown-command
         error.
     """
-    parser = argparse.ArgumentParser(prog="synapse", description="Synapse multi-agent channel.")
-    parser.add_argument("--version", action=_VersionAction)
+    parser = _root_parser()
     sub = parser.add_subparsers(dest="command")
 
     # A plugin refused or broken on the targeted path is not reported again when
@@ -602,6 +608,13 @@ def _force_utf8_console() -> None:
             pass
 
 
+def _parser_for_arguments(arguments: list[str]) -> argparse.ArgumentParser:
+    """Use only global options for a standalone version probe during onboarding."""
+    if arguments == ["--version"]:
+        return _root_parser()
+    return build_parser(command=_requested_command(arguments))
+
+
 def main(argv: list[str] | None = None) -> int:
     """Parse arguments and dispatch to the selected subcommand.
 
@@ -619,7 +632,7 @@ def main(argv: list[str] | None = None) -> int:
     if argv is None:
         _force_utf8_console()
     arguments = list(sys.argv[1:] if argv is None else argv)
-    parser = build_parser(command=_requested_command(arguments))
+    parser = _parser_for_arguments(arguments)
     args = parser.parse_args(arguments)
     if not hasattr(args, "func"):
         parser.print_help()

@@ -20,8 +20,10 @@ see the [Integration demos](integration-demos.md).
 Start-up is proportional to the command you run: the CLI imports only the
 module family that owns the requested subcommand, so frequent short calls
 (`synapse who`, `synapse send`, wake loops) skip the import cost of the rest
-of the surface. `synapse --help`, `--version`, and unknown commands still load
-everything, since they need the whole command table.
+of the surface. A standalone `synapse --version` prints the build identity
+without loading subcommands or plugins. This keeps the version probe used
+by host installers independent of the installed adapters. `synapse --help`
+and unknown commands still load the whole command table.
 
 | Command | What it does |
 | --- | --- |
@@ -50,7 +52,7 @@ everything, since they need the whole command table.
 | `synapse mcp-gate` | `serve --config FILE` runs a stable-bearer gate in front of the [authenticated HTTP MCP listener](mcp-http.md) for a client that keeps one static secret: the bearer is checked on every request and replaced with the seat's current issuer token, the listener's certificate is pinned, and only allow-listed headers pass. `new-bearer --config FILE --seat PROJECT/seat` requires exactly one of `--secret-out FILE` and `--print-secret`, and still accepts `[--replace]`. `--secret-out` writes a new 256-bit bearer to a new owner-only file and prints only that path; `--print-secret` prints it once. The old form, which printed the secret with no flag, now refuses, and the message names both options. Only the digest is stored. Exits 2 on an unusable configuration, a seat with a work-changing grant, or an unusable bearer record. See [MCP bearer gate](mcp-gate.md). |
 | `synapse sandbox` | Validate a capability manifest and pre-flight or run a `.wasm` tool against it (`validate`/`test`/`run`). |
 | `synapse adapters` | Detect coding tools, wire claim-aware adapters, and inspect mutation posture (`list`/`install`/`uninstall`/`mutation-status`). |
-| `synapse integrations` | List accepted host versions and run supported `inspect`/`install`/`diagnose`/`uninstall` operations in an isolated profile; see the [host integration catalog](integration-catalog.md). |
+| `synapse integrations` | List accepted host versions and run supported `inspect`/`install`/`diagnose`/`uninstall` operations. Use `--profile-root` to isolate settings. For Claude Code and OpenCode, [inspection and diagnosis](integration-catalog.md#inspection-and-diagnosis) distinguish a negative verdict (exit 1) from an adapter error (exit 2). |
 | `synapse a2a-card` | Print an Agent2Agent Agent Card projected from the live capability manifest. |
 | `synapse a2a-conformance` | Print the local Agent2Agent conformance matrix. |
 | `synapse a2a-serve` | Run the stdlib HTTP+JSON Agent2Agent bridge; an optional default-off gRPC subset has a separate security boundary described below. |

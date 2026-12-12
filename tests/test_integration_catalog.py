@@ -84,6 +84,11 @@ def test_public_catalog_lists_each_reviewed_host(capsys: pytest.CaptureFixture[s
 def test_unsupported_package_operations_are_explicit(
     host: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """Inspect unsupported hosts without enabling any package operations."""
+    assert cli.main(["integrations", "inspect", host]) == 0
+    inspected = json.loads(capsys.readouterr().out)
+    assert inspected["state"] == "unsupported"
+    assert inspected["lifecycle"] == ["inspect"]
     for action in ("install", "diagnose", "uninstall"):
         assert cli.main(["integrations", action, host]) == 2
         row = json.loads(capsys.readouterr().out)
@@ -152,8 +157,14 @@ def test_native_inspect_honours_isolated_host_default_profile(
     capsys: pytest.CaptureFixture[str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    """The default profile also works when PATH supplies no host executable."""
     profile = tmp_path / host
     monkeypatch.setenv(environment, str(profile))
+    monkeypatch.setenv("PATH", str(tmp_path))
+    assert cli.main(["integrations", "inspect", host]) == 0
+    implicit = json.loads(capsys.readouterr().out)
+    assert implicit["state"] == "absent"
+    assert implicit["observed_version"] is None
     assert (
         cli.main(["integrations", "inspect", host, "--host-bin", str(tmp_path / "missing-host")])
         == 0
@@ -332,6 +343,10 @@ def test_public_claude_lifecycle_validates_and_removes_an_isolated_plugin(
     common = ["--profile-root", str(profile), "--host-bin", str(host)]
     assert cli.main(["integrations", "inspect", "claude-code", *common]) == 0
     assert json.loads(capsys.readouterr().out)["state"] == "absent"
+    assert cli.main(["integrations", "diagnose", "claude-code", *common]) == 1
+    absent = json.loads(capsys.readouterr().out)
+    assert absent["state"] == "absent"
+    assert json.loads(absent["details"])["host_valid"] is False
     assert (
         cli.main(
             [
@@ -376,7 +391,7 @@ def _check_opencode_lifecycle(
     config = profile / "opencode/opencode.json"
     config.parent.mkdir(mode=0o700)
     original = {"theme": "dark"}
-    config.write_text(json.dumps(original), encoding="utf-8")
+    config.write_text('{"mcp":false}', encoding="utf-8")
     config.chmod(0o600)
     token_file = profile / "owner token"
     token_value = "local-adapter-test-value"
@@ -385,6 +400,20 @@ def _check_opencode_lifecycle(
     synapse = Path(sysconfig.get_path("scripts")) / "synapse"
     assert synapse.is_file()
     common = ["opencode", "--profile-root", str(profile), "--host-bin", binary]
+    assert cli.main(["integrations", "diagnose", *common]) == 2
+    failed = json.loads(capsys.readouterr().out)
+    assert failed["state"] == "error"
+    assert "cannot inspect OpenCode adapter" in failed["details"]
+    assert config.read_text(encoding="utf-8") == '{"mcp":false}'
+    config.write_text(json.dumps(original), encoding="utf-8")
+    missing = ["--identity", "ADAPTER/test", "--token-file", str(profile / "missing-token")]
+    assert cli.main(["integrations", "install", *common, *missing]) == 2
+    refused = json.loads(capsys.readouterr().out)
+    assert refused["state"] == "error"
+    assert "cannot read token file" in refused["details"]
+    assert "missing-token" in refused["details"]
+    assert json.loads(config.read_text(encoding="utf-8")) == original
+    assert not (config.parent / "plugins").exists()
     install = [
         "--synapse-bin",
         str(synapse),

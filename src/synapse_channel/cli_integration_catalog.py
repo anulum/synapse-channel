@@ -92,7 +92,7 @@ def _version_matches(capability: HostCapability, observed: str | None) -> bool:
 
 
 def _child_adapter(args: argparse.Namespace, capability: HostCapability) -> tuple[int, str]:
-    """Run the installed adapter and return its complete status output."""
+    """Keep the complete verdict for both healthy and unhealthy status checks."""
     command = [sys.executable, "-m", "synapse_channel.cli", "adapters"]
     profile = str(_profile(args, capability))
     if capability.key == "claude-code":
@@ -117,12 +117,16 @@ def _child_adapter(args: argparse.Namespace, capability: HostCapability) -> tupl
             stdout=process_launch.PIPE,
             stderr=process_launch.PIPE,
             text=True,
+            encoding="utf-8",
             timeout=45,
         )
-    except (OSError, process_launch.TimeoutExpired):
+    except (OSError, UnicodeDecodeError, process_launch.TimeoutExpired):
         return 2, "native adapter command failed"
-    output = result.stdout.strip() if result.returncode == 0 else result.stderr.strip()
-    return result.returncode, output
+    if result.returncode == 0 or (
+        result.returncode == 1 and args.action in {"inspect", "diagnose"}
+    ):
+        return result.returncode, result.stdout.strip()
+    return 2, result.stderr.strip()
 
 
 async def _pi_diagnose(args: argparse.Namespace, binary: Path) -> None:
@@ -196,12 +200,19 @@ def _row(capability: HostCapability, observed: str | None) -> dict[str, Any]:
 
 
 def _opencode_state(details: str) -> str:
-    """Read exactly the native adapter's two status fields."""
+    """Distinguish incomplete ownership from a missing or ambiguous status report."""
+    lines = details.splitlines()
     components = {
         line.split(":", 1)[0]: line.split(":", 1)[1].strip().split(" ", 1)[0]
-        for line in details.splitlines()
+        for line in lines
         if line.startswith(("config: ", "plugin: "))
     }
+    if (
+        len(lines) != 2
+        or components.keys() != {"config", "plugin"}
+        or not set(components.values()) <= {"installed", "absent"}
+    ):
+        return "error"
     if components == {"config": "installed", "plugin": "installed"}:
         return "installed"
     if components == {"config": "absent", "plugin": "absent"}:
@@ -212,20 +223,24 @@ def _opencode_state(details: str) -> str:
 def _report_adapter(
     args: argparse.Namespace, capability: HostCapability, row: dict[str, Any]
 ) -> int:
-    """Read the child verdict in full and bound the diagnostic included in the catalog row."""
+    """Parse a complete status verdict before limiting the public diagnostic."""
     code, details = _child_adapter(args, capability)
-    if capability.key == "claude-code" and code == 0:
+    if code == 2:
+        row["state"] = "error"
+    elif capability.key == "claude-code":
         try:
             row["state"] = loads_document(details)["state"]
         except (KeyError, TypeError, ValueError):
             row["state"] = "error"
             code = 2
-    elif capability.key == "opencode" and args.action in {"inspect", "diagnose"}:
+    elif args.action in {"inspect", "diagnose"}:
         row["state"] = _opencode_state(details)
-        if args.action == "diagnose" and row["state"] != "installed":
+        if row["state"] == "error":
+            code = 2
+        elif args.action == "diagnose" and row["state"] != "installed":
             code = 1
     else:
-        row["state"] = "ok" if code == 0 else "error"
+        row["state"] = "ok"
     row["details"] = details[:2_000]
     print(json.dumps(row, sort_keys=True))
     return code
@@ -286,10 +301,9 @@ def _command(args: argparse.Namespace) -> int:
     elif capability.key in {"claude-code", "opencode"}:
         return _report_adapter(args, capability, row)
     elif capability.key == "pi":
-        if args.action == "diagnose":
+        # The version gate above refuses diagnosis without an available host.
+        if args.action == "diagnose" and binary is not None:
             try:
-                if binary is None:
-                    raise ValueError("pi executable is unavailable")
                 asyncio.run(_pi_diagnose(args, binary))
             except (OSError, ValueError, PiRpcError) as exc:
                 row["state"] = "error"

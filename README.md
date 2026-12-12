@@ -757,7 +757,9 @@ repeatable paths and the unsupported behaviour that remains outside each demo.
   as code provenance.
   The [host integration catalog](docs/integration-catalog.md) reports accepted
   versions and provides one inspect/install/diagnose/uninstall entry point for
-  the host packages whose lifecycle has been verified.
+  the host packages whose lifecycle has been verified. For Claude Code
+  and OpenCode, a failed check includes the adapter's verdict when the
+  check completed. An adapter error has a separate exit code.
 
   The optional [pi participant](docs/pi.md) uses pinned pi 0.87.1 RPC. Its
   separate extension checks live claims before supported file writes; the
@@ -1992,7 +1994,7 @@ an installed protected runtime or revocation fencing.
 | Classes | 1844 |
 | Wire message types | 139 |
 | CLI subcommands | 377 |
-| Test functions | 17660 |
+| Test functions | 17667 |
 | Benchmark harnesses | 17 |
 | Documentation pages | 108 |
 | GitHub Actions workflows | 34 |

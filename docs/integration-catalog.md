@@ -69,9 +69,28 @@ checksum-owned installer. OpenCode delegates to its existing owned MCP/plugin
 adapter. The catalog reads the complete adapter response to determine the
 operation's state. It includes up to 2,000 characters of that response in
 `details`. Both adapters require a reviewed host version for installation and
-diagnosis. Their
-native setup, claim boundaries and rollback instructions remain in the
+diagnosis. Their native setup, claim boundaries and rollback instructions
+remain in the
 [Claude plugin](claude-plugin.md) and [OpenCode](opencode.md) guides.
+
+## Inspection and diagnosis
+
+Use `inspect` to read ownership without installing anything. Use `diagnose`
+with a reviewed host to check whether the package is ready. For Claude Code
+and OpenCode, read the exit code alongside the JSON `state` and `details`.
+
+| Exit code | Meaning | Example |
+|---|---|---|
+| 0 | The inspection completed or the diagnosis passed. | Inspecting an empty profile reports `absent`. |
+| 1 | The adapter completed the check and found a problem. | A missing Claude plugin reports `absent` on diagnosis. A single owned OpenCode component reports `partial` with both component statuses. |
+| 2 | The catalog could not complete the check. | An invalid OpenCode configuration or an adapter launch failure reports `error`. A version mismatch on diagnosis reports `unverified_version`. |
+
+A Claude plugin can be `owned` and still fail validation. Check `host_valid`
+in the diagnostic details. If OpenCode reports `partial`, inspect the
+`config` and `plugin` lines to identify the missing component. If it reports
+`error`, resolve the inspection failure before changing the installation.
+
+## Pi diagnosis
 
 Pi diagnosis asks the exact offline RPC host for its registered extension
 commands. It neither prompts the model nor starts a Synapse task:

@@ -125,3 +125,28 @@ def test_dispatch_imports_only_the_owning_unit() -> None:
         [sys.executable, "-c", probe], capture_output=True, text=True, check=False
     )
     assert result.returncode == 0, result.stderr
+
+
+def test_standalone_version_probe_avoids_command_registration() -> None:
+    """The version check used during host onboarding must stay independent of adapters."""
+    probe = """
+import os
+import sys
+os.environ["SYNAPSE_NO_UPDATE_CHECK"] = "1"
+from synapse_channel.cli import main
+
+try:
+    main(["--version"])
+except SystemExit as exc:
+    assert exc.code == 0, exc.code
+else:
+    raise AssertionError("expected --version to exit")
+registrars = {"synapse_channel.cli_integration_catalog", "synapse_channel.cli_queries",
+              "synapse_channel.cli_a2a", "synapse_channel.cli_processes"}
+assert not registrars.intersection(sys.modules), sorted(registrars.intersection(sys.modules))
+"""
+    result = subprocess.run(
+        [sys.executable, "-c", probe], capture_output=True, text=True, check=False, timeout=30
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.startswith("synapse-channel ")

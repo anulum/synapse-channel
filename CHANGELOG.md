@@ -31,6 +31,14 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- `synapse integrations` now keeps the Claude Code or OpenCode verdict
+  when a check exits with code 1. OpenCode inspection and diagnosis
+  report adapter failures as `error` with exit code 2. Previously a
+  failed check could look like a partial installation.
+- Standalone `synapse --version` skips command and plugin registration.
+  Loading every command could exhaust the Claude Code installer's
+  version check deadline.
+
 - `A2AGrpcClient` now raises `TypeError` when `SendMessage` or `GetTask`
   returns an empty body or `{}` with gRPC status `OK`. Previously the
   client returned an empty dictionary as a successful result.
