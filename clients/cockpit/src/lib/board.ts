@@ -34,7 +34,7 @@ export interface BoardTask {
   readonly bucket: BoardBucket;
   /** Prerequisites gating this task, hub-verdicted. */
   readonly dependsOn: readonly DependencyChip[];
-  /** Task ids this task gates; for a done task these are what it unblocked. */
+  /** Direct dependents. Satisfying one edge does not make the dependent ready. */
   readonly unblocks: readonly string[];
 }
 

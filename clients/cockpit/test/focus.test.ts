@@ -91,7 +91,7 @@ describe("renderBoardReport", () => {
     ], "snapshot all\r\nfocus A", "now");
     expect(report).toContain("scope: snapshot all focus A");
     expect(report).toContain("[in_progress] — First second — gates review");
-    expect(report).toContain("[cancelled] — unblocked published");
+    expect(report).toContain("[cancelled] — satisfied prerequisite for published");
   });
 
   it("states scope and counts, renders buckets in triage order with verdicts", () => {
@@ -112,7 +112,7 @@ describe("renderBoardReport", () => {
     expect(report.indexOf("## blocked · 1")).toBeLessThan(report.indexOf("## open · 1"));
     expect(report.indexOf("## open · 1")).toBeLessThan(report.indexOf("## done · 1"));
     expect(report).toContain("ghost (missing), base (satisfied), slow (waiting)");
-    expect(report).toContain("— unblocked open-1");
+    expect(report).toContain("— satisfied prerequisite for open-1");
     expect(report).toContain("— Open one");
   });
 

@@ -100,6 +100,17 @@ describe("taskDetail", () => {
     expect(detail.recentEvents.map((entry) => entry.seq)).toEqual([2]);
   });
 
+  it("preserves other unmet edges and dependent IDs omitted from a bounded board", () => {
+    const source: BoardTask = { ...boardTask("a"), bucket: "done", status: "cancelled", unblocks: ["b", "c"] };
+    const target: BoardTask = { ...boardTask("b"), bucket: "blocked", dependsOn: [
+      { taskId: "a", status: "cancelled", satisfied: true, missing: false },
+      { taskId: "other", status: "open", satisfied: false, missing: false },
+    ] };
+    expect(taskDetail("a", [source, target], [], []).dependents).toEqual([
+      { taskId: "b", row: target }, { taskId: "c", row: null },
+    ]);
+  });
+
   it("answers honestly for a task the board does not carry", () => {
     const detail = taskDetail("missing", [], [], []);
     expect(detail.task).toBeNull();

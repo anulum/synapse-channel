@@ -58,6 +58,8 @@ interface TaskRowProps {
 }
 
 function TaskRow({ task, onInspect, selected }: TaskRowProps): JSX.Element {
+  const Subject = onInspect === undefined ? "span" : "button";
+  const { t } = useCockpitI18n();
   return (
     <li
       className={`board-row board-row--${task.bucket}${onInspect !== undefined ? " board-row--link" : ""}${selected ? " context-match" : ""}`}
@@ -67,14 +69,15 @@ function TaskRow({ task, onInspect, selected }: TaskRowProps): JSX.Element {
       <span className="board-row__glyph" aria-hidden="true">
         {BUCKET_GLYPH[task.bucket]}
       </span>
-      <span className="board-row__id">
+      <Subject className="board-row__id" type={onInspect === undefined ? undefined : "button"}
+        aria-haspopup={onInspect === undefined ? undefined : "dialog"}>
         <Ident className="board-row__task" value={task.taskId} />
         {task.title !== "" && (
           <span className="board-row__title" title={task.title}>
             {task.title}
           </span>
         )}
-      </span>
+      </Subject>
       <span className="board-row__status">{task.status}</span>
       {(task.dependsOn.length > 0 || (task.bucket === "done" && task.unblocks.length > 0)) && (
         <span className="board-row__edges">
@@ -89,7 +92,7 @@ function TaskRow({ task, onInspect, selected }: TaskRowProps): JSX.Element {
               <span
                 key={dependent}
                 className="dep-chip dep-chip--unblocks"
-                title={`${task.taskId} gates ${dependent}; done, so ${dependent} is no longer waiting on it`}
+                title={t("board.edgeSatisfied", { id: task.taskId, status: task.status, dependent })}
               >
                 <span aria-hidden="true">↳</span>
                 <Ident value={dependent} />

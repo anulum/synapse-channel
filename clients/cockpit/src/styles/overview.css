@@ -117,3 +117,21 @@
 
   .work-overview__metrics strong { font-size: 22px; }
 }
+
+button.board-row__id {
+  background: transparent;
+  color: inherit;
+  border: 0;
+  padding: 0;
+  min-height: 24px;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+button.board-row__id:focus-visible {
+  outline: 2px solid var(--info);
+  outline-offset: 2px;
+}
+
+.drawer__item { overflow-wrap: anywhere; }

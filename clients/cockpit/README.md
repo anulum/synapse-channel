@@ -62,8 +62,8 @@ across all five interface languages and both display densities.
   reconstructs (leases judged at that moment's own clock), amber-bordered
   and labelled while armed. Replay uses the recorded ready set and the same
   board rules as the live graph. Completed and cancelled prerequisites both
-  release dependents. A manual block needs no dependency. The board counts
-  blockers within the focus before applying its local search.
+  satisfy their own edges. Other prerequisites or a manual block can remain.
+  The board counts blockers within the focus before applying its local search.
   The spine, log, and roster stay live — presence
   is not journalled, and the two truths never blend.
 - **Toasts** — transitions said once: a task newly blocked, a new advisory
@@ -72,9 +72,10 @@ across all five interface languages and both display densities.
   poll emits nothing; click or eight seconds dismisses.
 - **Detail drawers** — click a roster row or a board card: everything the
   retained window currently reports about that name (claims with paths, the identity's
-  dead-letter mailbox, dependency verdicts, history in the window), with
+  dead-letter mailbox, prerequisite verdicts, dependent states and unmet
+  counts, history in the window), with
   actions that only steer other panels — filter the log, trace causality.
-  Roster inspection is also a native button: Tab to the identity and activate
+  Tab to the button for a roster identity or board task and activate it
   with Enter or Space. The named modal detail focuses its close button, keeps
   Tab navigation inside, and makes the background inert. Escape, close, or
   backdrop dismissal restores the opener (or its surviving focusable container).
@@ -82,8 +83,8 @@ across all five interface languages and both display densities.
 - **Deck** — the fleet roster (waker-missing presence honesty included) over
   the reliability EVIDENCE panel; the claims board (per-path detail, ticking
   lease countdowns, loud branch-conflict banner) over the inspector tabs; the
-  task board (hub-verdicted dependency chips, done tasks listing the
-  dependents they unblocked, a text + bucket-chip query with honest
+  task board (hub-verdicted dependency chips, closed tasks listing
+  their direct dependents, a text + bucket-chip query with honest
   shown-of-total counts, and a Markdown **report** export that states its
   source, scope, filters, omitted tasks and included collapsed rows in the
   header, with the recorded status of each task); the risk rail — the hub's signals, then the

@@ -12,7 +12,10 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { DetailDrawer } from "../../src/components/DetailDrawer";
-import type { AgentDetail, TaskDetail } from "../../src/lib/detail";
+import { taskDetail, type AgentDetail, type TaskDetail } from "../../src/lib/detail";
+import { CockpitI18nProvider } from "../../src/context/CockpitI18n";
+import { formatMessage, SUPPORTED_LOCALES } from "../../src/lib/i18n";
+import { parseStateAt } from "../../src/lib/stateAt";
 import type { ClaimView } from "../../src/lib/claims";
 import type { CockpitEvent } from "../../src/types";
 
@@ -82,6 +85,7 @@ const TASK: TaskDetail = {
     ],
     unblocks: ["t-2", "t-3"],
   },
+  dependents: [{ taskId: "t-2", row: null }, { taskId: "t-3", row: null }],
   claim: claimView("t-1"),
   recentEvents: [],
   moreEvents: 0,
@@ -228,13 +232,51 @@ describe("DetailDrawer", () => {
     expect(screen.getByText("wire the approvals surface")).toBeTruthy();
     expect(screen.getByText("satisfied")).toBeTruthy();
     expect(screen.getByText("missing")).toBeTruthy();
-    expect(screen.getByText("t-2, t-3")).toBeTruthy();
+    expect(screen.getByText("Unmet prerequisites: 1 of 2")).toBeTruthy();
+    expect(screen.getByRole("list", { name: "Dependent tasks" })).toBeTruthy();
+    for (const id of ["t-2", "t-3"]) {
+      expect(screen.getByText(id).closest("li")?.textContent).toContain("Not loaded");
+    }
+  });
+
+  it("keeps explicit blocks separate from unmet counts in each locale", () => {
+    const state = parseStateAt({ board: {
+      tasks: [
+        { task_id: "withdrawn", status: "cancelled" },
+        { task_id: "review", status: "blocked", depends_on: ["withdrawn"] },
+        { task_id: "publish", status: "open", depends_on: ["withdrawn", "review"] },
+      ],
+    } });
+    if (state === null) throw new Error("Expected a replayed board");
+    const inspect = (id: string) => <CockpitI18nProvider>
+      <DetailDrawer task={taskDetail(id, state.tasks, [], [])} onClose={() => {}} onFilterLog={() => {}} />
+    </CockpitI18nProvider>;
+    const before = location.href;
+    try {
+      for (const locale of SUPPORTED_LOCALES) {
+        history.replaceState(null, "", "/cockpit/?lang=" + locale);
+        const view = render(inspect("withdrawn"));
+        expect(screen.getByRole("list", { name: formatMessage(locale, "board.dependents") })).toBeTruthy();
+        const manual = screen.getByText("review").closest("li");
+        expect(manual?.textContent).toContain("blocked");
+        expect(manual?.textContent).toContain(formatMessage(locale, "board.unmet", { count: 0, total: 1 }));
+        expect(screen.getByText("publish").closest("li")?.textContent).toContain(
+          formatMessage(locale, "board.unmet", { count: 1, total: 2 }),
+        );
+        view.rerender(inspect("publish"));
+        expect(screen.getByText(formatMessage(locale, "board.waiting")).closest("li")?.textContent).toContain("review");
+        expect(screen.getByText(formatMessage(locale, "board.satisfied")).closest("li")?.textContent).toContain("cancelled");
+        view.unmount();
+      }
+    } finally {
+      history.replaceState(null, "", before);
+    }
   });
 
   it("states a task absent from the board", () => {
     render(
       <DetailDrawer
-        task={{ taskId: "t-x", task: null, claim: null, recentEvents: [], moreEvents: 0 }}
+        task={{ taskId: "t-x", task: null, dependents: [], claim: null, recentEvents: [], moreEvents: 0 }}
         onClose={() => {}}
         onFilterLog={() => {}}
       />,

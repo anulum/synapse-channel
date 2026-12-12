@@ -13,6 +13,7 @@ import type { AgentDetail, TaskDetail } from "../lib/detail";
 import { COLOUR_OF } from "../lib/events";
 import { useCockpitI18n } from "../context/CockpitI18n";
 import { formatCockpitTime, type CockpitLocale } from "../lib/i18n";
+import { TaskDependencies } from "./TaskDependencies";
 import { Ident } from "./Ident";
 import type { CockpitEvent, SeatState } from "../types";
 
@@ -223,27 +224,7 @@ export function DetailDrawer({ agent, task, onClose, onFilterLog, onTrace }: Det
               <p className="drawer__note">{task.task.title}</p>
             )}
 
-            {task.task !== null && task.task.dependsOn.length > 0 && (
-              <>
-                <span className="drawer__section">depends on</span>
-                <ul className="drawer__list">
-                  {task.task.dependsOn.map((chip) => (
-                    <li key={chip.taskId} className="drawer__item">
-                      <span className="drawer__item-id">{chip.taskId}</span>
-                      <span className="drawer__item-note">
-                        {chip.missing ? "missing" : chip.satisfied ? "satisfied" : "waiting"}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
-            {task.task !== null && task.task.unblocks.length > 0 && (
-              <>
-                <span className="drawer__section">unblocks</span>
-                <p className="drawer__note">{task.task.unblocks.join(", ")}</p>
-              </>
-            )}
+            <TaskDependencies detail={task} />
 
             <span className="drawer__section">history in the window</span>
             <EventList events={task.recentEvents} more={task.moreEvents} />

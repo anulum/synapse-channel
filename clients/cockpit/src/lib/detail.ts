@@ -42,6 +42,8 @@ export interface TaskDetail {
   readonly taskId: string;
   /** The board card, or null when the task is not on the board. */
   readonly task: BoardTask | null;
+  /** Direct dependents from the selected board, including IDs outside its loaded page. */
+  readonly dependents: readonly { readonly taskId: string; readonly row: BoardTask | null }[];
   /** The claim holding this task, when one does. */
   readonly claim: ClaimView | null;
   /** The task's events in the observed window, newest first. */
@@ -76,9 +78,12 @@ export function taskDetail(
   events: readonly CockpitEvent[],
 ): TaskDetail {
   const matching = events.filter((event) => event.taskId === taskId);
+  const task = board.find((row) => row.taskId === taskId) ?? null;
+  const rows = new Map(board.map((row) => [row.taskId, row]));
   return {
     taskId,
-    task: board.find((task) => task.taskId === taskId) ?? null,
+    task,
+    dependents: (task?.unblocks ?? []).map((id) => ({ taskId: id, row: rows.get(id) ?? null })),
     claim: claims.find((view) => view.claim.task_id === taskId) ?? null,
     recentEvents: matching.slice(0, DETAIL_EVENTS_SHOWN),
     moreEvents: Math.max(0, matching.length - DETAIL_EVENTS_SHOWN),

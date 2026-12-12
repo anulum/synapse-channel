@@ -55,7 +55,7 @@ function taskLine(task: BoardTask): string {
       : ` — depends on ${task.dependsOn
           .map((chip) => `${chip.taskId} (${chip.missing ? "missing" : chip.satisfied ? "satisfied" : "waiting"})`)
           .join(", ")}`;
-  const relation = task.bucket === "done" ? "unblocked" : "gates";
+  const relation = task.bucket === "done" ? "satisfied prerequisite for" : "gates";
   const unblocks = task.unblocks.length === 0 ? "" : ` — ${relation} ${task.unblocks.join(", ")}`;
   const title = task.title === "" ? "" : ` — ${task.title}`;
   return `- \`${task.taskId}\` [${task.status}]${title}${deps}${unblocks}`.replace(/[\r\n]+/gu, " ");

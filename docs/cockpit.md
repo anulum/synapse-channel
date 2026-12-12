@@ -340,6 +340,19 @@ focus, the board header can include blockers beyond the loaded page. **Shown tas
 missing snapshot hides the counts until a current reading arrives.
 The summary is absent in historical replay and the Fleet mirror.
 
+### Inspect a blocked task
+
+Choose a task on the board or focus its name and press Enter. The drawer
+lists its prerequisites with their recorded statuses and counts the unmet
+ones. A missing prerequisite counts as unmet. Both completion and
+cancellation satisfy the corresponding prerequisite.
+
+**Dependent tasks** shows the state of each direct dependent and its own
+unmet count. A task can still be blocked after one prerequisite is met,
+even with no unmet prerequisites if it was explicitly marked blocked.
+When a dependent is outside the loaded board, only its ID and **Not loaded**
+are shown. Press Escape to return to the task.
+
 ### Export the task board
 
 Select **report** to download `board-report.md`. The file contains every
@@ -897,7 +910,7 @@ and a copied workspace address preserve the investigation.
 History and comparison use the ready list recorded at each position.
 An explicit block counts even without a prerequisite. Only open tasks
 become blocked by unmet prerequisites. Work already in progress stays in
-progress. Both completed and cancelled tasks satisfy their dependents.
+progress. Completed and cancelled tasks satisfy their own dependency edges.
 A missing prerequisite stays unsatisfied.
 
 While replay is armed:

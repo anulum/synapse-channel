@@ -21,8 +21,8 @@ test("history keeps manual blocks, started work and cancelled prerequisites in t
     for (const [id, status, depends_on] of [
       ["manual", "blocked", []],
       ["running", "in_progress", ["manual"]],
-      ["waiting", "open", ["manual", "running"]],
       ["dropped", "cancelled", []],
+      ["waiting", "open", ["manual", "running", "dropped"]],
       ["released", "open", ["dropped"]],
     ] as const) {
       const declared = await request.post(origin + "/task", { headers, data: { id, title: id, depends_on } });
@@ -49,7 +49,16 @@ test("history keeps manual blocks, started work and cancelled prerequisites in t
       if (mode === "history") {
         await modes.getByRole("button", { name: "history", exact: true }).click();
         await expect(summary).toHaveCount(0, { timeout: 20_000 });
-        await expect(board.locator(".board-row--done")).toContainText("dropped");
+        const closed = board.locator(".board-row--done");
+        await expect(closed).toContainText("dropped");
+        await closed.locator(".board-row__task").click();
+        const source = page.getByRole("dialog", { name: "Task dropped" });
+        await expect(source).toContainText("Dependent tasks");
+        const dependent = source.getByRole("listitem").filter({ hasText: "waiting" });
+        await expect(dependent).toContainText("blocked");
+        await expect(dependent).toContainText("Unmet prerequisites: 2 of 3");
+        await expect(source.getByRole("listitem").filter({ hasText: "released" })).toContainText("ready");
+        await page.keyboard.press("Escape");
       }
       await expect(board.locator(".board-row--blocked")).toHaveCount(2);
       await expect(board.locator(".board-row--blocked")).toContainText(["manual", "waiting"]);
@@ -64,6 +73,21 @@ test("history keeps manual blocks, started work and cancelled prerequisites in t
     }
     await modes.getByRole("button", { name: "live", exact: true }).click();
     await expect(summary.locator("strong").nth(2)).toHaveText("2");
+    const opener = board.getByRole("button", { name: /waiting/u });
+    await opener.focus();
+    await page.keyboard.press("Enter");
+    const detail = page.getByRole("dialog", { name: "Task waiting" });
+    await expect(detail).toContainText("Unmet prerequisites: 2 of 3");
+    await expect(detail.getByRole("listitem").filter({ hasText: "dropped" })).toContainText("cancelled");
+    for (const [id, status, remaining] of [["manual", "cancelled", 1], ["running", "done", 0]] as const) {
+      const update = await request.post(origin + "/task/update", { headers, data: { id, status } });
+      expect(update.status()).toBe(200);
+      await expect(detail).toContainText("Unmet prerequisites: " + remaining + " of 3", { timeout: 15_000 });
+    }
+    await expect(detail).toContainText("ready");
+    await page.keyboard.press("Escape");
+    await expect(opener).toBeFocused();
+    await expect(summary.locator("strong").nth(2)).toHaveText("0");
   } finally {
     await stop(harness);
   }

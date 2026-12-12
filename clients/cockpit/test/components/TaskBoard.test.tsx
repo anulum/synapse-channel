@@ -80,6 +80,7 @@ describe("TaskBoard", () => {
     expect(chip("t-ghost").className).toContain("dep-chip--missing");
     expect(chip("t-wip").textContent).toBe("…t-wip");
     expect(chip("t-wip").className).toContain("dep-chip--waiting");
+    expect(chip("t-blocked").title).toBe("t-done (done) satisfies one prerequisite for t-blocked.");
     expect(chip("t-blocked").textContent).toBe("↳t-blocked");
     expect(chip("t-blocked").className).toContain("dep-chip--unblocks");
     expect(screen.getByText("wire it")).toBeTruthy();
