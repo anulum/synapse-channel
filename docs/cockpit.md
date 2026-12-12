@@ -309,6 +309,10 @@ policy schema and file-mode requirements.
 above it on a phone. Select a name or task ID to open its detail drawer.
 The first item follows the same order as the roster or task board.
 
+On phones the header starts with the account, **Commands** and **Guide**.
+Swipe the control row to the left or press Tab to reach **Setup**, language
+and filters. The keyboard shortcuts still work when their hints are hidden.
+
 - **Team** counts roster entries in the selected scope, including owners of
   lingering claims. Use **Agents online** for live presence.
 - **In progress** counts tasks explicitly marked `in_progress`.

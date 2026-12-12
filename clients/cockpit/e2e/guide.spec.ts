@@ -122,3 +122,42 @@ test("the built cockpit guide is contextual, local, multilingual, persistent, an
     element.scrollWidth <= element.clientWidth && element.getBoundingClientRect().height <= 390,
   )).toBe(true);
 });
+
+test("phone controls expose access, commands and guide together in every language", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 720 });
+  await page.goto("/cockpit/?lang=en");
+  await unlock(page);
+  const row = page.locator(".hud__controls");
+  const guide = row.locator(".hud__guide");
+  const locale = row.locator(".hud__locale select");
+  for (const language of ["sk", "en", "de", "fr", "es"]) {
+    await locale.selectOption(language);
+    await page.evaluate(() => document.fonts.ready);
+    for (const width of [390, 320, 640]) {
+      await page.setViewportSize({ width, height: 720 });
+      await row.evaluate((element) => element.scrollTo(0, 0));
+      const clipped = await row.evaluate((element) => {
+        const bounds = element.getBoundingClientRect();
+        const controls = element.querySelectorAll<HTMLElement>(".role-badge, .hud__commands:not(.hud__setup)");
+        return Array.from(controls).filter((control) => {
+          const box = control.getBoundingClientRect();
+          return box.left < bounds.left - 1 || box.right > bounds.right + 1 ||
+            box.height < 44 || control.scrollWidth > control.clientWidth + 1;
+        }).map((control) => control.className);
+      });
+      expect(clipped, language + " at " + width).toEqual([]);
+      await expect(row.locator(".role-badge__change")).toBeInViewport({ ratio: 1 });
+      await expect(row.locator(".hud__commands").first()).toBeInViewport({ ratio: 1 });
+      await expect(guide).toBeInViewport({ ratio: 1 });
+      await expect(page.locator(".work-overview")).toBeInViewport({ ratio: 1 });
+    }
+  }
+  await page.setViewportSize({ width: 320, height: 720 });
+  await guide.click();
+  await expect(page.getByRole("dialog", { name: "Guía del cockpit" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(guide).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(row.locator(".hud__setup")).toBeFocused();
+  await expect(row.locator(".hud__setup")).toBeInViewport({ ratio: 1 });
+});

@@ -316,7 +316,9 @@ key with the whole value. At 390 pixels it also requires the header's controls
 on one row, the header within a quarter of the screen, a state panel starting
 in the first screen, whole inspector tab labels and no sideways scroll of the
 page. The identifiers inside the other inspector tabs, the selection chips and
-the role badge still use an ellipsis at the end.
+the role badge still use an ellipsis at the end. The guide journey checks
+that the access badge, Commands and Guide fit together at 320, 390 and 640
+pixels in all five languages. It also checks keyboard access to Setup.
 
 The pure data logic — snapshot parsing, the freshness contract, polling stores,
 transition derivation, and every panel's data shaping — is held to full line

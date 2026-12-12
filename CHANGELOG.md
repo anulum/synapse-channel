@@ -51,6 +51,9 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- Keep account access, Commands and Guide visible together on phone screens
+  in all five Cockpit languages. Tab or swipe to reach the remaining controls.
+
 - Remove current quota meters when an account lapses between dashboard
   refreshes. Keep its history visible and use the older of reported and
   timestamp-based ages for quota and seat observations.

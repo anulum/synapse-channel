@@ -91,10 +91,30 @@
   .role-badge { flex: 1 1 190px; margin-left: auto; }
 }
 
-@media (max-width: 390px) {
-  .role-badge { max-width: none; }
-  .hud__commands { flex: 1 0 120px; }
+@media (max-width: 640px) {
+  /* Keep access, Commands and Guide together at the start of the scroll row. */
+  .hud__controls {
+    --action-width: clamp(80px, 25%, 108px);
+    scroll-padding-inline: var(--sp-2);
+  }
 
+  .hud__controls .role-badge {
+    flex: none;
+    min-width: 0;
+    width: min(190px, calc(100% - 2 * (var(--action-width) + var(--sp-2))));
+  }
+
+  .hud__controls .hud__commands:not(.hud__setup) {
+    width: var(--action-width);
+    padding-inline: var(--sp-1);
+    letter-spacing: 0.04em;
+  }
+
+  .hud__commands kbd { display: none; }
+  .hud__commands:focus-visible { outline-offset: -4px; }
+}
+
+@media (max-width: 390px) {
   /* The Inspector's tabs keep their whole labels and scroll sideways; the strip
      itself never widens the access-enabled shell. */
   .inspector__tabs { max-width: 100vw; min-width: 0; overflow-x: auto; }
