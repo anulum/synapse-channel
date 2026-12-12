@@ -14,13 +14,13 @@ snapshots to new subscribers of an existing task.
 
 from __future__ import annotations
 
-import copy
 import queue
 import threading
 from collections.abc import Iterable, Mapping
 from typing import Protocol
 
 from synapse_channel.a2a import JsonMap
+from synapse_channel.a2a_store import snapshot_event
 from synapse_channel.a2a_validation import TERMINAL_TASK_STATES
 
 
@@ -57,35 +57,42 @@ class A2ATaskEvents:
         self._subscribers: dict[str, list[queue.Queue[JsonMap]]] = {}
         self._history: dict[str, list[JsonMap]] = {}
         self._lock = threading.RLock()
+        # Serialize replay mutations without holding the subscriber lock over disk I/O.
+        self._publish_lock = threading.RLock()
         if durable_store is not None:
             self.seed_history(durable_store.all_event_history())
 
     def seed_history(self, history: Mapping[str, list[JsonMap]]) -> None:
         """Replace in-memory history from a durable snapshot (e.g. after restart)."""
-        with self._lock:
+        with self._publish_lock, self._lock:
             seeded: dict[str, list[JsonMap]] = {}
             for task_id, events in history.items():
-                cleaned = [copy.deepcopy(event) for event in events if isinstance(event, dict)]
+                cleaned = [snapshot_event(event) for event in events if isinstance(event, dict)]
                 if cleaned:
                     seeded[str(task_id)] = cleaned[-self.max_history_events :]
             self._history = seeded
 
     def publish(self, task_id: str, task: JsonMap) -> None:
-        """Publish one task update to local subscribers and durable history."""
+        """Commit a snapshot before admitting it to replay and live queues.
+
+        A failed durable append propagates to the publisher. Subscribers
+        can still read the last committed history while storage is busy.
+        """
         event = self._event(task)
-        with self._lock:
-            history = self._history.setdefault(task_id, [])
-            history.append(copy.deepcopy(event))
-            del history[: -self.max_history_events]
-            subscribers = list(self._subscribers.get(task_id, []))
-        if self._durable_store is not None:
-            self._durable_store.append_event(task_id, event)
-        for subscriber in subscribers:
-            subscriber.put(copy.deepcopy(event))
+        with self._publish_lock:
+            if self._durable_store is not None:
+                self._durable_store.append_event(task_id, snapshot_event(event))
+            with self._lock:
+                history = self._history.setdefault(task_id, [])
+                history.append(event)
+                del history[: -self.max_history_events]
+                subscribers = list(self._subscribers.get(task_id, []))
+            for subscriber in subscribers:
+                subscriber.put(snapshot_event(event))
 
     def drop(self, task_ids: Iterable[str]) -> None:
         """Drop memory-only replay history and subscribers for removed tasks."""
-        with self._lock:
+        with self._publish_lock, self._lock:
             for task_id in task_ids:
                 self._history.pop(task_id, None)
                 self._subscribers.pop(task_id, None)
@@ -105,7 +112,7 @@ class A2ATaskEvents:
     def history_for(self, task_id: str) -> list[JsonMap]:
         """Return a copy of the in-memory lifecycle history for ``task_id``."""
         with self._lock:
-            return copy.deepcopy(self._history.get(task_id, []))
+            return [snapshot_event(event) for event in self._history.get(task_id, [])]
 
     def subscribe(
         self,
@@ -128,25 +135,22 @@ class A2ATaskEvents:
         current_event = self._event(task)
         current_state = self._last_state([current_event])
         with self._lock:
-            events = copy.deepcopy(self._history.get(task_id, []))
+            events = [snapshot_event(event) for event in self._history.get(task_id, [])]
 
-        if current_state in TERMINAL_TASK_STATES:
+            if current_state in TERMINAL_TASK_STATES:
+                if self._last_state(events) != current_state:
+                    events.append(current_event)
+                return events
+
             if not events:
-                return [current_event]
-            if self._last_state(events) != current_state:
-                events.append(current_event)
-            return events
-
-        if not events:
-            events = [current_event]
-        elif self._last_state(events) in TERMINAL_TASK_STATES:
-            events.insert(0, current_event)
-        state = self._last_state(events)
-        if state not in TERMINAL_TASK_STATES:
-            with self._lock:
-                self._subscribers.setdefault(task_id, []).append(updates)
-        if state in TERMINAL_TASK_STATES:
-            return events
+                events = [current_event]
+            elif self._last_state(events) in TERMINAL_TASK_STATES:
+                events.insert(0, current_event)
+            if self._last_state(events) in TERMINAL_TASK_STATES:
+                return events
+            # Register before releasing the history lock so an update cannot
+            # fall between the replay snapshot and the first live delivery.
+            self._subscribers.setdefault(task_id, []).append(updates)
         timeout = default_wait_seconds if wait_seconds is None else max(wait_seconds, 0.0)
         try:
             if timeout > 0.0:
@@ -164,7 +168,8 @@ class A2ATaskEvents:
         return events
 
     def _event(self, task: JsonMap) -> JsonMap:
-        return {"task": copy.deepcopy(task)}
+        """Capture the task before publishing its lifecycle update."""
+        return {"task": snapshot_event(task)}
 
     def _last_state(self, events: list[JsonMap]) -> str:
         if not events:

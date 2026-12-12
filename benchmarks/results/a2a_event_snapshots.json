@@ -1,0 +1,1344 @@
+{
+  "parent_commit": "514c0a5d66568c905c9b2e255d0efa2bcfb47f23",
+  "methods": [
+    "a2a_bridge_benchmark.profile(task_count=250, subscriber_count=32)",
+    "external_surfaces_benchmark.measure_a2a(200)"
+  ],
+  "environment": "Shared Linux host. Separate Python processes with PYTHONHASHSEED=0. Runs in execution order.",
+  "source_sha256": {
+    "parent": {
+      "src/synapse_channel/a2a_store.py": "bad09edbf2a6613a3c252b55a0fc39ae479b9100a1d77dd14c084b72250bfda4",
+      "src/synapse_channel/a2a_events.py": "45c72951bc4f7eebee96f40ddd00b5d08916d35fdc3e38b0d7218cfb938bf0b3",
+      "benchmarks/a2a_bridge_benchmark.py": "ef7c8d9f7978bae0b2a9479392489ed6c6d58a9072ccd1d24483d20e8ca824d4",
+      "benchmarks/external_surfaces_benchmark.py": "69081d1f4e1184cf5f8371c93d2291909f77f5095d0d620ad7a0b1f745d2c101"
+    },
+    "candidate": {
+      "src/synapse_channel/a2a_store.py": "23c9015f1e2c36e44baa835b98b670e18bbe71ccfa90d41cd3134510deaa9a40",
+      "src/synapse_channel/a2a_events.py": "3701aaae9ba9ddf6242f9c9e3a9f726645ca84d11ef4a61c2988cecf622d5716",
+      "benchmarks/a2a_bridge_benchmark.py": "ef7c8d9f7978bae0b2a9479392489ed6c6d58a9072ccd1d24483d20e8ca824d4",
+      "benchmarks/external_surfaces_benchmark.py": "69081d1f4e1184cf5f8371c93d2291909f77f5095d0d620ad7a0b1f745d2c101"
+    }
+  },
+  "runs": [
+    {
+      "variant": "parent",
+      "pair": 1,
+      "bridge": {
+        "tasks": 250,
+        "subscriber_count": 32,
+        "task_creation": {
+          "seconds": 0.12267179400078021,
+          "tasks_per_sec": 2037.9582938063982
+        },
+        "correlation": {
+          "seconds": 0.1874720769992564,
+          "tasks_per_sec": 1333.531926469197
+        },
+        "listing": {
+          "seconds": 0.0009957549991668202,
+          "tasks": 250,
+          "tasks_per_sec": 251065.77442160263
+        },
+        "push_delivery": {
+          "deliveries": 250,
+          "deliveries_per_sec": 1333.531926469197,
+          "evidence_records": 250,
+          "terminal_successes": 250
+        },
+        "subscriber_fanout": {
+          "seconds": 0.0027269730053376406,
+          "events": 32,
+          "events_per_sec": 11734.622945428795
+        },
+        "correlated_replies": 250
+      },
+      "loopback": {
+        "agent_card": {
+          "requests": 200,
+          "complete": 200,
+          "reset": 0,
+          "min_us": 260.780994722154,
+          "p50_us": 526.593499671435,
+          "p95_us": 1089.0920020756312,
+          "max_us": 6905.299000209197
+        },
+        "message_send": {
+          "requests": 200,
+          "complete": 200,
+          "reset": 0,
+          "min_us": 947.9110012762249,
+          "p50_us": 1510.8009974937886,
+          "p95_us": 2801.365997584071,
+          "max_us": 27832.55100075621
+        },
+        "host_refusal": {
+          "requests": 200,
+          "complete": 200,
+          "reset": 0,
+          "min_us": 282.17000362928957,
+          "p50_us": 540.0519985414576,
+          "p95_us": 1731.663003738504,
+          "max_us": 3737.6979962573387
+        },
+        "messages_received": 200
+      },
+      "python": "3.12.3",
+      "system": "Linux",
+      "architecture": "x86_64"
+    },
+    {
+      "variant": "candidate",
+      "pair": 1,
+      "bridge": {
+        "tasks": 250,
+        "subscriber_count": 32,
+        "task_creation": {
+          "seconds": 0.12509789599425858,
+          "tasks_per_sec": 1998.4348898359879
+        },
+        "correlation": {
+          "seconds": 0.07146225900214631,
+          "tasks_per_sec": 3498.3500870367316
+        },
+        "listing": {
+          "seconds": 0.0008717819946468808,
+          "tasks": 250,
+          "tasks_per_sec": 286768.94170229294
+        },
+        "push_delivery": {
+          "deliveries": 250,
+          "deliveries_per_sec": 3498.3500870367316,
+          "evidence_records": 250,
+          "terminal_successes": 250
+        },
+        "subscriber_fanout": {
+          "seconds": 0.008450584005913697,
+          "events": 32,
+          "events_per_sec": 3786.7205364275987
+        },
+        "correlated_replies": 250
+      },
+      "loopback": {
+        "agent_card": {
+          "requests": 200,
+          "complete": 200,
+          "reset": 0,
+          "min_us": 265.30600007390603,
+          "p50_us": 578.6395013274159,
+          "p95_us": 1417.0689973980188,
+          "max_us": 7509.435999963898
+        },
+        "message_send": {
+          "requests": 200,
+          "complete": 200,
+          "reset": 0,
+          "min_us": 844.6229985565878,
+          "p50_us": 1903.55599988834,
+          "p95_us": 3352.826002810616,
+          "max_us": 6327.98299920978
+        },
+        "host_refusal": {
+          "requests": 200,
+          "complete": 200,
+          "reset": 0,
+          "min_us": 372.2080000443384,
+          "p50_us": 996.9225029635709,
+          "p95_us": 2965.9420033567585,
+          "max_us": 9867.364999081474
+        },
+        "messages_received": 200
+      },
+      "python": "3.12.3",
+      "system": "Linux",
+      "architecture": "x86_64"
+    },
+    {
+      "variant": "candidate",
+      "pair": 2,
+      "bridge": {
+        "tasks": 250,
+        "subscriber_count": 32,
+        "task_creation": {
+          "seconds": 0.07614770800137194,
+          "tasks_per_sec": 3283.092906689927
+        },
+        "correlation": {
+          "seconds": 0.04063416400458664,
+          "tasks_per_sec": 6152.458310001921
+        },
+        "listing": {
+          "seconds": 0.0003408490010770038,
+          "tasks": 250,
+          "tasks_per_sec": 733462.6160266218
+        },
+        "push_delivery": {
+          "deliveries": 250,
+          "deliveries_per_sec": 6152.458310001921,
+          "evidence_records": 250,
+          "terminal_successes": 250
+        },
+        "subscriber_fanout": {
+          "seconds": 0.0021804819989483804,
+          "events": 32,
+          "events_per_sec": 14675.654289021055
+        },
+        "correlated_replies": 250
+      },
+      "loopback": {
+        "agent_card": {
+          "requests": 200,
+          "complete": 200,
+          "reset": 0,
+          "min_us": 248.33899806253612,
+          "p50_us": 332.6559999550227,
+          "p95_us": 487.4200021731667,
+          "max_us": 8187.790997908451
+        },
+        "message_send": {
+          "requests": 200,
+          "complete": 200,
+          "reset": 0,
+          "min_us": 676.2569973943755,
+          "p50_us": 1026.3229960401077,
+          "p95_us": 1778.2529976102524,
+          "max_us": 2596.5860040741973
+        },
+        "host_refusal": {
+          "requests": 200,
+          "complete": 200,
+          "reset": 0,
+          "min_us": 314.9350013700314,
+          "p50_us": 655.8990025951061,
+          "p95_us": 1399.3100001243874,
+          "max_us": 2230.3030054899864
+        },
+        "messages_received": 200
+      },
+      "python": "3.12.3",
+      "system": "Linux",
+      "architecture": "x86_64"
+    },
+    {
+      "variant": "parent",
+      "pair": 2,
+      "bridge": {
+        "tasks": 250,
+        "subscriber_count": 32,
+        "task_creation": {
+          "seconds": 0.1816737280023517,
+          "tasks_per_sec": 1376.0933006051587
+        },
+        "correlation": {
+          "seconds": 0.2661946199950762,
+          "tasks_per_sec": 939.1624819638513
+        },
+        "listing": {
+          "seconds": 0.0012832840002374724,
+          "tasks": 250,
+          "tasks_per_sec": 194812.68367231055
+        },
+        "push_delivery": {
+          "deliveries": 250,
+          "deliveries_per_sec": 939.1624819638513,
+          "evidence_records": 250,
+          "terminal_successes": 250
+        },
+        "subscriber_fanout": {
+          "seconds": 0.007104398995579686,
+          "events": 32,
+          "events_per_sec": 4504.251523585627
+        },
+        "correlated_replies": 250
+      },
+      "loopback": {
+        "agent_card": {
+          "requests": 200,
+          "complete": 200,
+          "reset": 0,
+          "min_us": 543.2930047390983,
+          "p50_us": 1023.3589964627754,
+          "p95_us": 3209.0980021166615,
+          "max_us": 8242.487005190924
+        },
+        "message_send": {
+          "requests": 200,
+          "complete": 200,
+          "reset": 0,
+          "min_us": 1257.2909981827252,
+          "p50_us": 2302.684497408336,
+          "p95_us": 5755.223006417509,
+          "max_us": 53121.88999960199
+        },
+        "host_refusal": {
+          "requests": 200,
+          "complete": 200,
+          "reset": 0,
+          "min_us": 377.47900205431506,
+          "p50_us": 986.3150007731747,
+          "p95_us": 2212.48299931176,
+          "max_us": 26228.31099870382
+        },
+        "messages_received": 200
+      },
+      "python": "3.12.3",
+      "system": "Linux",
+      "architecture": "x86_64"
+    },
+    {
+      "variant": "parent",
+      "pair": 3,
+      "bridge": {
+        "tasks": 250,
+        "subscriber_count": 32,
+        "task_creation": {
+          "seconds": 0.1025189110005158,
+          "tasks_per_sec": 2438.5744791879633
+        },
+        "correlation": {
+          "seconds": 0.14105745800043223,
+          "tasks_per_sec": 1772.3274156779
+        },
+        "listing": {
+          "seconds": 0.0008098949983832426,
+          "tasks": 250,
+          "tasks_per_sec": 308681.99025684054
+        },
+        "push_delivery": {
+          "deliveries": 250,
+          "deliveries_per_sec": 1772.3274156779,
+          "evidence_records": 250,
+          "terminal_successes": 250
+        },
+        "subscriber_fanout": {
+          "seconds": 0.003823731000011321,
+          "events": 32,
+          "events_per_sec": 8368.789540871274
+        },
+        "correlated_replies": 250
+      },
+      "loopback": {
+        "agent_card": {
+          "requests": 200,
+          "complete": 200,
+          "reset": 0,
+          "min_us": 217.08299755118787,
+          "p50_us": 475.9479998028837,
+          "p95_us": 1699.107997410465,
+          "max_us": 16706.278998753987
+        },
+        "message_send": {
+          "requests": 200,
+          "complete": 200,
+          "reset": 0,
+          "min_us": 735.52400135668,
+          "p50_us": 1015.5564996239264,
+          "p95_us": 1644.0819963463582,
+          "max_us": 27020.731002266984
+        },
+        "host_refusal": {
+          "requests": 200,
+          "complete": 200,
+          "reset": 0,
+          "min_us": 233.84000087389722,
+          "p50_us": 338.43450000858866,
+          "p95_us": 477.8750007972121,
+          "max_us": 743.6910018441267
+        },
+        "messages_received": 200
+      },
+      "python": "3.12.3",
+      "system": "Linux",
+      "architecture": "x86_64"
+    },
+    {
+      "variant": "candidate",
+      "pair": 3,
+      "bridge": {
+        "tasks": 250,
+        "subscriber_count": 32,
+        "task_creation": {
+          "seconds": 0.1414109909965191,
+          "tasks_per_sec": 1767.8965279732313
+        },
+        "correlation": {
+          "seconds": 0.06603679900581483,
+          "tasks_per_sec": 3785.767992448974
+        },
+        "listing": {
+          "seconds": 0.0007758649953757413,
+          "tasks": 250,
+          "tasks_per_sec": 322221.00686335034
+        },
+        "push_delivery": {
+          "deliveries": 250,
+          "deliveries_per_sec": 3785.767992448974,
+          "evidence_records": 250,
+          "terminal_successes": 250
+        },
+        "subscriber_fanout": {
+          "seconds": 0.006490305000625085,
+          "events": 32,
+          "events_per_sec": 4930.430849847282
+        },
+        "correlated_replies": 250
+      },
+      "loopback": {
+        "agent_card": {
+          "requests": 200,
+          "complete": 200,
+          "reset": 0,
+          "min_us": 377.1600022446364,
+          "p50_us": 763.5745023435447,
+          "p95_us": 1946.1990013951436,
+          "max_us": 7195.211997895967
+        },
+        "message_send": {
+          "requests": 200,
+          "complete": 200,
+          "reset": 0,
+          "min_us": 967.479994869791,
+          "p50_us": 1763.5100011830218,
+          "p95_us": 3087.4250005581416,
+          "max_us": 4942.252999171615
+        },
+        "host_refusal": {
+          "requests": 200,
+          "complete": 200,
+          "reset": 0,
+          "min_us": 304.02799893636256,
+          "p50_us": 428.86650044238195,
+          "p95_us": 750.4360037273727,
+          "max_us": 1856.4919955679215
+        },
+        "messages_received": 200
+      },
+      "python": "3.12.3",
+      "system": "Linux",
+      "architecture": "x86_64"
+    },
+    {
+      "variant": "candidate",
+      "pair": 4,
+      "bridge": {
+        "tasks": 250,
+        "subscriber_count": 32,
+        "task_creation": {
+          "seconds": 0.10941851999814389,
+          "tasks_per_sec": 2284.8051683046056
+        },
+        "correlation": {
+          "seconds": 0.07112249999772757,
+          "tasks_per_sec": 3515.0620409573303
+        },
+        "listing": {
+          "seconds": 0.0006292440011748113,
+          "tasks": 250,
+          "tasks_per_sec": 397302.1586749257
+        },
+        "push_delivery": {
+          "deliveries": 250,
+          "deliveries_per_sec": 3515.0620409573303,
+          "evidence_records": 250,
+          "terminal_successes": 250
+        },
+        "subscriber_fanout": {
+          "seconds": 0.004753615001391154,
+          "events": 32,
+          "events_per_sec": 6731.71891089942
+        },
+        "correlated_replies": 250
+      },
+      "loopback": {
+        "agent_card": {
+          "requests": 200,
+          "complete": 200,
+          "reset": 0,
+          "min_us": 342.43900154251605,
+          "p50_us": 883.8444955472369,
+          "p95_us": 4259.240005922038,
+          "max_us": 7319.033997191582
+        },
+        "message_send": {
+          "requests": 200,
+          "complete": 200,
+          "reset": 0,
+          "min_us": 920.4369998769835,
+          "p50_us": 1980.9440018434543,
+          "p95_us": 4469.974999665283,
+          "max_us": 11631.721994490363
+        },
+        "host_refusal": {
+          "requests": 200,
+          "complete": 200,
+          "reset": 0,
+          "min_us": 455.9559965855442,
+          "p50_us": 1242.4809974618256,
+          "p95_us": 4382.603001431562,
+          "max_us": 14355.938001244795
+        },
+        "messages_received": 200
+      },
+      "python": "3.12.3",
+      "system": "Linux",
+      "architecture": "x86_64"
+    },
+    {
+      "variant": "parent",
+      "pair": 4,
+      "bridge": {
+        "tasks": 250,
+        "subscriber_count": 32,
+        "task_creation": {
+          "seconds": 0.10601411699462915,
+          "tasks_per_sec": 2358.176505989909
+        },
+        "correlation": {
+          "seconds": 0.16858534100174438,
+          "tasks_per_sec": 1482.9284593457814
+        },
+        "listing": {
+          "seconds": 0.0005286310042720288,
+          "tasks": 250,
+          "tasks_per_sec": 472919.6698257831
+        },
+        "push_delivery": {
+          "deliveries": 250,
+          "deliveries_per_sec": 1482.9284593457814,
+          "evidence_records": 250,
+          "terminal_successes": 250
+        },
+        "subscriber_fanout": {
+          "seconds": 0.0019950810019508936,
+          "events": 32,
+          "events_per_sec": 16039.44900919248
+        },
+        "correlated_replies": 250
+      },
+      "loopback": {
+        "agent_card": {
+          "requests": 200,
+          "complete": 200,
+          "reset": 0,
+          "min_us": 312.51700420398265,
+          "p50_us": 781.8060003046412,
+          "p95_us": 3388.961005839519,
+          "max_us": 10691.903997212648
+        },
+        "message_send": {
+          "requests": 200,
+          "complete": 200,
+          "reset": 0,
+          "min_us": 914.2290000454523,
+          "p50_us": 2053.8159951684065,
+          "p95_us": 4434.7060029394925,
+          "max_us": 45832.33800076414
+        },
+        "host_refusal": {
+          "requests": 200,
+          "complete": 200,
+          "reset": 0,
+          "min_us": 388.51099816383794,
+          "p50_us": 775.7144994684495,
+          "p95_us": 2599.1319998865947,
+          "max_us": 4742.611999972723
+        },
+        "messages_received": 200
+      },
+      "python": "3.12.3",
+      "system": "Linux",
+      "architecture": "x86_64"
+    },
+    {
+      "variant": "parent",
+      "pair": 5,
+      "bridge": {
+        "tasks": 250,
+        "subscriber_count": 32,
+        "task_creation": {
+          "seconds": 0.20569957900443114,
+          "tasks_per_sec": 1215.364665353129
+        },
+        "correlation": {
+          "seconds": 0.2810096920002252,
+          "tasks_per_sec": 889.6490303252589
+        },
+        "listing": {
+          "seconds": 0.000967228006629739,
+          "tasks": 250,
+          "tasks_per_sec": 258470.59668083163
+        },
+        "push_delivery": {
+          "deliveries": 250,
+          "deliveries_per_sec": 889.6490303252589,
+          "evidence_records": 250,
+          "terminal_successes": 250
+        },
+        "subscriber_fanout": {
+          "seconds": 0.0201774969973485,
+          "events": 32,
+          "events_per_sec": 1585.925152371728
+        },
+        "correlated_replies": 250
+      },
+      "loopback": {
+        "agent_card": {
+          "requests": 200,
+          "complete": 200,
+          "reset": 0,
+          "min_us": 479.13200251059607,
+          "p50_us": 1995.1715003116988,
+          "p95_us": 5312.875000527129,
+          "max_us": 12875.688997155521
+        },
+        "message_send": {
+          "requests": 200,
+          "complete": 200,
+          "reset": 0,
+          "min_us": 1144.7910001152195,
+          "p50_us": 3073.060499446001,
+          "p95_us": 8592.590005719103,
+          "max_us": 57838.98400113685
+        },
+        "host_refusal": {
+          "requests": 200,
+          "complete": 200,
+          "reset": 0,
+          "min_us": 591.8850001762621,
+          "p50_us": 1688.977499725297,
+          "p95_us": 4659.182995965239,
+          "max_us": 13014.818003284745
+        },
+        "messages_received": 200
+      },
+      "python": "3.12.3",
+      "system": "Linux",
+      "architecture": "x86_64"
+    },
+    {
+      "variant": "candidate",
+      "pair": 5,
+      "bridge": {
+        "tasks": 250,
+        "subscriber_count": 32,
+        "task_creation": {
+          "seconds": 0.12694529099826468,
+          "tasks_per_sec": 1969.3522936854542
+        },
+        "correlation": {
+          "seconds": 0.06110252600046806,
+          "tasks_per_sec": 4091.4838774109753
+        },
+        "listing": {
+          "seconds": 0.0005613960020127706,
+          "tasks": 250,
+          "tasks_per_sec": 445318.4545377525
+        },
+        "push_delivery": {
+          "deliveries": 250,
+          "deliveries_per_sec": 4091.4838774109753,
+          "evidence_records": 250,
+          "terminal_successes": 250
+        },
+        "subscriber_fanout": {
+          "seconds": 0.00732944899937138,
+          "events": 32,
+          "events_per_sec": 4365.948927776771
+        },
+        "correlated_replies": 250
+      },
+      "loopback": {
+        "agent_card": {
+          "requests": 200,
+          "complete": 200,
+          "reset": 0,
+          "min_us": 656.7620002897456,
+          "p50_us": 1595.0234992487822,
+          "p95_us": 5153.6149985622615,
+          "max_us": 9856.598000624217
+        },
+        "message_send": {
+          "requests": 200,
+          "complete": 200,
+          "reset": 0,
+          "min_us": 1230.1040042075329,
+          "p50_us": 2627.579498948762,
+          "p95_us": 6582.1829994092695,
+          "max_us": 19662.867998704314
+        },
+        "host_refusal": {
+          "requests": 200,
+          "complete": 200,
+          "reset": 0,
+          "min_us": 398.4750001109205,
+          "p50_us": 1066.8784998415504,
+          "p95_us": 3214.3220014404505,
+          "max_us": 5610.393003735226
+        },
+        "messages_received": 200
+      },
+      "python": "3.12.3",
+      "system": "Linux",
+      "architecture": "x86_64"
+    },
+    {
+      "variant": "candidate",
+      "pair": 6,
+      "bridge": {
+        "tasks": 250,
+        "subscriber_count": 32,
+        "task_creation": {
+          "seconds": 0.17306833199836547,
+          "tasks_per_sec": 1444.51614638755
+        },
+        "correlation": {
+          "seconds": 0.05995510500360979,
+          "tasks_per_sec": 4169.786709321049
+        },
+        "listing": {
+          "seconds": 0.000732166001398582,
+          "tasks": 250,
+          "tasks_per_sec": 341452.6207478229
+        },
+        "push_delivery": {
+          "deliveries": 250,
+          "deliveries_per_sec": 4169.786709321049,
+          "evidence_records": 250,
+          "terminal_successes": 250
+        },
+        "subscriber_fanout": {
+          "seconds": 0.0178580139981932,
+          "events": 32,
+          "events_per_sec": 1791.9125835178327
+        },
+        "correlated_replies": 250
+      },
+      "loopback": {
+        "agent_card": {
+          "requests": 200,
+          "complete": 200,
+          "reset": 0,
+          "min_us": 423.1529965181835,
+          "p50_us": 1365.4079994012136,
+          "p95_us": 5299.108997860458,
+          "max_us": 12522.113000159152
+        },
+        "message_send": {
+          "requests": 200,
+          "complete": 200,
+          "reset": 0,
+          "min_us": 885.8689980115741,
+          "p50_us": 2380.1480019756127,
+          "p95_us": 8637.036000436638,
+          "max_us": 21401.852995040826
+        },
+        "host_refusal": {
+          "requests": 200,
+          "complete": 200,
+          "reset": 0,
+          "min_us": 272.06900267628953,
+          "p50_us": 383.6104988295119,
+          "p95_us": 696.0070022614673,
+          "max_us": 5352.719999791589
+        },
+        "messages_received": 200
+      },
+      "python": "3.12.3",
+      "system": "Linux",
+      "architecture": "x86_64"
+    },
+    {
+      "variant": "parent",
+      "pair": 6,
+      "bridge": {
+        "tasks": 250,
+        "subscriber_count": 32,
+        "task_creation": {
+          "seconds": 0.25809061500331154,
+          "tasks_per_sec": 968.6520371800124
+        },
+        "correlation": {
+          "seconds": 0.33553774600295583,
+          "tasks_per_sec": 745.0726571841419
+        },
+        "listing": {
+          "seconds": 0.0017815220053307712,
+          "tasks": 250,
+          "tasks_per_sec": 140329.44822008137
+        },
+        "push_delivery": {
+          "deliveries": 250,
+          "deliveries_per_sec": 745.0726571841419,
+          "evidence_records": 250,
+          "terminal_successes": 250
+        },
+        "subscriber_fanout": {
+          "seconds": 0.014087003997701686,
+          "events": 32,
+          "events_per_sec": 2271.597282518046
+        },
+        "correlated_replies": 250
+      },
+      "loopback": {
+        "agent_card": {
+          "requests": 200,
+          "complete": 200,
+          "reset": 0,
+          "min_us": 660.3640067623928,
+          "p50_us": 2104.0894971520174,
+          "p95_us": 7673.62599435728,
+          "max_us": 30057.286996452603
+        },
+        "message_send": {
+          "requests": 200,
+          "complete": 200,
+          "reset": 0,
+          "min_us": 1798.9529951591976,
+          "p50_us": 3798.6825009284075,
+          "p95_us": 13619.170000310987,
+          "max_us": 107501.17700081319
+        },
+        "host_refusal": {
+          "requests": 200,
+          "complete": 200,
+          "reset": 0,
+          "min_us": 652.2530020447448,
+          "p50_us": 2009.1100013814867,
+          "p95_us": 6677.270001091529,
+          "max_us": 16566.170001169667
+        },
+        "messages_received": 200
+      },
+      "python": "3.12.3",
+      "system": "Linux",
+      "architecture": "x86_64"
+    },
+    {
+      "variant": "parent",
+      "pair": 7,
+      "bridge": {
+        "tasks": 250,
+        "subscriber_count": 32,
+        "task_creation": {
+          "seconds": 0.47919987599743763,
+          "tasks_per_sec": 521.7029730644939
+        },
+        "correlation": {
+          "seconds": 0.5537383420014521,
+          "tasks_per_sec": 451.47677348184135
+        },
+        "listing": {
+          "seconds": 0.0012789370011887513,
+          "tasks": 250,
+          "tasks_per_sec": 195474.83556080482
+        },
+        "push_delivery": {
+          "deliveries": 250,
+          "deliveries_per_sec": 451.47677348184135,
+          "evidence_records": 250,
+          "terminal_successes": 250
+        },
+        "subscriber_fanout": {
+          "seconds": 0.008140136997099034,
+          "events": 32,
+          "events_per_sec": 3931.1377697210864
+        },
+        "correlated_replies": 250
+      },
+      "loopback": {
+        "agent_card": {
+          "requests": 200,
+          "complete": 200,
+          "reset": 0,
+          "min_us": 770.9169949521311,
+          "p50_us": 2329.8855012399144,
+          "p95_us": 7671.442996070255,
+          "max_us": 33128.59200377716
+        },
+        "message_send": {
+          "requests": 200,
+          "complete": 200,
+          "reset": 0,
+          "min_us": 1746.3309995946474,
+          "p50_us": 4103.437498997664,
+          "p95_us": 11328.112996125128,
+          "max_us": 75895.30200493755
+        },
+        "host_refusal": {
+          "requests": 200,
+          "complete": 200,
+          "reset": 0,
+          "min_us": 840.1070008403622,
+          "p50_us": 2113.773000019137,
+          "p95_us": 5095.2630044776015,
+          "max_us": 11073.125999246258
+        },
+        "messages_received": 200
+      },
+      "python": "3.12.3",
+      "system": "Linux",
+      "architecture": "x86_64"
+    },
+    {
+      "variant": "candidate",
+      "pair": 7,
+      "bridge": {
+        "tasks": 250,
+        "subscriber_count": 32,
+        "task_creation": {
+          "seconds": 0.1276073820044985,
+          "tasks_per_sec": 1959.1343076937887
+        },
+        "correlation": {
+          "seconds": 0.0748298300022725,
+          "tasks_per_sec": 3340.913643561769
+        },
+        "listing": {
+          "seconds": 0.0005906080041313544,
+          "tasks": 250,
+          "tasks_per_sec": 423292.60397967556
+        },
+        "push_delivery": {
+          "deliveries": 250,
+          "deliveries_per_sec": 3340.913643561769,
+          "evidence_records": 250,
+          "terminal_successes": 250
+        },
+        "subscriber_fanout": {
+          "seconds": 0.0062186599971028045,
+          "events": 32,
+          "events_per_sec": 5145.803117537926
+        },
+        "correlated_replies": 250
+      },
+      "loopback": {
+        "agent_card": {
+          "requests": 200,
+          "complete": 200,
+          "reset": 0,
+          "min_us": 694.1069950698875,
+          "p50_us": 1956.0895016184077,
+          "p95_us": 7344.378995185252,
+          "max_us": 14766.360996873118
+        },
+        "message_send": {
+          "requests": 200,
+          "complete": 200,
+          "reset": 0,
+          "min_us": 1551.7300053033978,
+          "p50_us": 3370.366495801136,
+          "p95_us": 9232.980002707336,
+          "max_us": 19483.24099794263
+        },
+        "host_refusal": {
+          "requests": 200,
+          "complete": 200,
+          "reset": 0,
+          "min_us": 384.1899961116724,
+          "p50_us": 932.5979990535416,
+          "p95_us": 3378.049994353205,
+          "max_us": 5632.622996927239
+        },
+        "messages_received": 200
+      },
+      "python": "3.12.3",
+      "system": "Linux",
+      "architecture": "x86_64"
+    },
+    {
+      "variant": "candidate",
+      "pair": 8,
+      "bridge": {
+        "tasks": 250,
+        "subscriber_count": 32,
+        "task_creation": {
+          "seconds": 0.13120707100461004,
+          "tasks_per_sec": 1905.3851144289022
+        },
+        "correlation": {
+          "seconds": 0.11322175100212917,
+          "tasks_per_sec": 2208.0562947246653
+        },
+        "listing": {
+          "seconds": 0.0007085609977366403,
+          "tasks": 250,
+          "tasks_per_sec": 352827.77460031834
+        },
+        "push_delivery": {
+          "deliveries": 250,
+          "deliveries_per_sec": 2208.0562947246653,
+          "evidence_records": 250,
+          "terminal_successes": 250
+        },
+        "subscriber_fanout": {
+          "seconds": 0.008764195001276676,
+          "events": 32,
+          "events_per_sec": 3651.2195353182556
+        },
+        "correlated_replies": 250
+      },
+      "loopback": {
+        "agent_card": {
+          "requests": 200,
+          "complete": 200,
+          "reset": 0,
+          "min_us": 574.6079987147823,
+          "p50_us": 1559.814001666382,
+          "p95_us": 4865.2719997335225,
+          "max_us": 10558.455003774725
+        },
+        "message_send": {
+          "requests": 200,
+          "complete": 200,
+          "reset": 0,
+          "min_us": 1863.293000496924,
+          "p50_us": 3614.893495978322,
+          "p95_us": 8866.404998116195,
+          "max_us": 28511.589000117965
+        },
+        "host_refusal": {
+          "requests": 200,
+          "complete": 200,
+          "reset": 0,
+          "min_us": 801.0320016182959,
+          "p50_us": 2073.770996503299,
+          "p95_us": 5812.178998894524,
+          "max_us": 16034.539003157988
+        },
+        "messages_received": 200
+      },
+      "python": "3.12.3",
+      "system": "Linux",
+      "architecture": "x86_64"
+    },
+    {
+      "variant": "parent",
+      "pair": 8,
+      "bridge": {
+        "tasks": 250,
+        "subscriber_count": 32,
+        "task_creation": {
+          "seconds": 0.19096634200104745,
+          "tasks_per_sec": 1309.1312185192758
+        },
+        "correlation": {
+          "seconds": 0.3049016379954992,
+          "tasks_per_sec": 819.9365593558746
+        },
+        "listing": {
+          "seconds": 0.001159302999440115,
+          "tasks": 250,
+          "tasks_per_sec": 215646.81547510653
+        },
+        "push_delivery": {
+          "deliveries": 250,
+          "deliveries_per_sec": 819.9365593558746,
+          "evidence_records": 250,
+          "terminal_successes": 250
+        },
+        "subscriber_fanout": {
+          "seconds": 0.009694938002212439,
+          "events": 32,
+          "events_per_sec": 3300.6915560158736
+        },
+        "correlated_replies": 250
+      },
+      "loopback": {
+        "agent_card": {
+          "requests": 200,
+          "complete": 200,
+          "reset": 0,
+          "min_us": 603.5519982106052,
+          "p50_us": 1335.1675006560981,
+          "p95_us": 3955.861000576988,
+          "max_us": 6290.0280026951805
+        },
+        "message_send": {
+          "requests": 200,
+          "complete": 200,
+          "reset": 0,
+          "min_us": 1772.7420054143295,
+          "p50_us": 4432.203499163734,
+          "p95_us": 12998.51200019475,
+          "max_us": 77055.41800532956
+        },
+        "host_refusal": {
+          "requests": 200,
+          "complete": 200,
+          "reset": 0,
+          "min_us": 777.5699996273033,
+          "p50_us": 2165.2824980264995,
+          "p95_us": 8723.092003492638,
+          "max_us": 29866.96400330402
+        },
+        "messages_received": 200
+      },
+      "python": "3.12.3",
+      "system": "Linux",
+      "architecture": "x86_64"
+    },
+    {
+      "variant": "parent",
+      "pair": 9,
+      "bridge": {
+        "tasks": 250,
+        "subscriber_count": 32,
+        "task_creation": {
+          "seconds": 0.22700370999518782,
+          "tasks_per_sec": 1101.3035866475473
+        },
+        "correlation": {
+          "seconds": 0.38465842800360406,
+          "tasks_per_sec": 649.9272648139082
+        },
+        "listing": {
+          "seconds": 0.001983280999411363,
+          "tasks": 250,
+          "tasks_per_sec": 126053.74632954174
+        },
+        "push_delivery": {
+          "deliveries": 250,
+          "deliveries_per_sec": 649.9272648139082,
+          "evidence_records": 250,
+          "terminal_successes": 250
+        },
+        "subscriber_fanout": {
+          "seconds": 0.00934544600022491,
+          "events": 32,
+          "events_per_sec": 3424.1276445479302
+        },
+        "correlated_replies": 250
+      },
+      "loopback": {
+        "agent_card": {
+          "requests": 200,
+          "complete": 200,
+          "reset": 0,
+          "min_us": 735.0219966610894,
+          "p50_us": 2014.2214962106664,
+          "p95_us": 6482.709002739284,
+          "max_us": 13760.117995843757
+        },
+        "message_send": {
+          "requests": 200,
+          "complete": 200,
+          "reset": 0,
+          "min_us": 1530.4650005418807,
+          "p50_us": 3461.971500655636,
+          "p95_us": 9437.067004910205,
+          "max_us": 75563.66200151388
+        },
+        "host_refusal": {
+          "requests": 200,
+          "complete": 200,
+          "reset": 0,
+          "min_us": 672.3720071022399,
+          "p50_us": 1723.1339988938998,
+          "p95_us": 6413.053997675888,
+          "max_us": 16636.536005535163
+        },
+        "messages_received": 200
+      },
+      "python": "3.12.3",
+      "system": "Linux",
+      "architecture": "x86_64"
+    },
+    {
+      "variant": "candidate",
+      "pair": 9,
+      "bridge": {
+        "tasks": 250,
+        "subscriber_count": 32,
+        "task_creation": {
+          "seconds": 0.18184871900302824,
+          "tasks_per_sec": 1374.7691013200752
+        },
+        "correlation": {
+          "seconds": 0.11171635500068078,
+          "tasks_per_sec": 2237.810211391846
+        },
+        "listing": {
+          "seconds": 0.0009731160025694408,
+          "tasks": 250,
+          "tasks_per_sec": 256906.67848426447
+        },
+        "push_delivery": {
+          "deliveries": 250,
+          "deliveries_per_sec": 2237.810211391846,
+          "evidence_records": 250,
+          "terminal_successes": 250
+        },
+        "subscriber_fanout": {
+          "seconds": 0.011795774000347592,
+          "events": 32,
+          "events_per_sec": 2712.83596981911
+        },
+        "correlated_replies": 250
+      },
+      "loopback": {
+        "agent_card": {
+          "requests": 200,
+          "complete": 200,
+          "reset": 0,
+          "min_us": 639.4989977707155,
+          "p50_us": 1827.9569994774647,
+          "p95_us": 4653.46900455188,
+          "max_us": 10272.824998537544
+        },
+        "message_send": {
+          "requests": 200,
+          "complete": 200,
+          "reset": 0,
+          "min_us": 1746.2820032960735,
+          "p50_us": 3323.3545000257436,
+          "p95_us": 10158.582997974008,
+          "max_us": 21022.742002969608
+        },
+        "host_refusal": {
+          "requests": 200,
+          "complete": 200,
+          "reset": 0,
+          "min_us": 707.3119995766319,
+          "p50_us": 1843.6454993207008,
+          "p95_us": 4959.501005942002,
+          "max_us": 12041.158995998558
+        },
+        "messages_received": 200
+      },
+      "python": "3.12.3",
+      "system": "Linux",
+      "architecture": "x86_64"
+    },
+    {
+      "variant": "candidate",
+      "pair": 10,
+      "bridge": {
+        "tasks": 250,
+        "subscriber_count": 32,
+        "task_creation": {
+          "seconds": 0.18791102999966824,
+          "tasks_per_sec": 1330.4168467409356
+        },
+        "correlation": {
+          "seconds": 0.09436286699929042,
+          "tasks_per_sec": 2649.34722682684
+        },
+        "listing": {
+          "seconds": 0.00397502400301164,
+          "tasks": 250,
+          "tasks_per_sec": 62892.701983834515
+        },
+        "push_delivery": {
+          "deliveries": 250,
+          "deliveries_per_sec": 2649.34722682684,
+          "evidence_records": 250,
+          "terminal_successes": 250
+        },
+        "subscriber_fanout": {
+          "seconds": 0.00592039899493102,
+          "events": 32,
+          "events_per_sec": 5405.041117566239
+        },
+        "correlated_replies": 250
+      },
+      "loopback": {
+        "agent_card": {
+          "requests": 200,
+          "complete": 200,
+          "reset": 0,
+          "min_us": 721.3449935079552,
+          "p50_us": 1928.640002006432,
+          "p95_us": 4895.147998468019,
+          "max_us": 9367.411999846809
+        },
+        "message_send": {
+          "requests": 200,
+          "complete": 200,
+          "reset": 0,
+          "min_us": 1338.0179952946492,
+          "p50_us": 3128.9314974856097,
+          "p95_us": 8008.093995158561,
+          "max_us": 17140.266005299054
+        },
+        "host_refusal": {
+          "requests": 200,
+          "complete": 200,
+          "reset": 0,
+          "min_us": 671.6579955536872,
+          "p50_us": 1837.0660000073258,
+          "p95_us": 6128.799002908636,
+          "max_us": 15115.941998374183
+        },
+        "messages_received": 200
+      },
+      "python": "3.12.3",
+      "system": "Linux",
+      "architecture": "x86_64"
+    },
+    {
+      "variant": "parent",
+      "pair": 10,
+      "bridge": {
+        "tasks": 250,
+        "subscriber_count": 32,
+        "task_creation": {
+          "seconds": 0.17195127299783053,
+          "tasks_per_sec": 1453.9002569824197
+        },
+        "correlation": {
+          "seconds": 0.2784991650041775,
+          "tasks_per_sec": 897.6687596038214
+        },
+        "listing": {
+          "seconds": 0.0010637019950081594,
+          "tasks": 250,
+          "tasks_per_sec": 235028.23269414128
+        },
+        "push_delivery": {
+          "deliveries": 250,
+          "deliveries_per_sec": 897.6687596038214,
+          "evidence_records": 250,
+          "terminal_successes": 250
+        },
+        "subscriber_fanout": {
+          "seconds": 0.005329596002411563,
+          "events": 32,
+          "events_per_sec": 6004.207445652631
+        },
+        "correlated_replies": 250
+      },
+      "loopback": {
+        "agent_card": {
+          "requests": 200,
+          "complete": 200,
+          "reset": 0,
+          "min_us": 499.59599709836766,
+          "p50_us": 1081.7989968927577,
+          "p95_us": 3153.7320028292015,
+          "max_us": 6185.286998515949
+        },
+        "message_send": {
+          "requests": 200,
+          "complete": 200,
+          "reset": 0,
+          "min_us": 1265.869999770075,
+          "p50_us": 2076.8040012626443,
+          "p95_us": 3965.9870017203502,
+          "max_us": 49287.67700039316
+        },
+        "host_refusal": {
+          "requests": 200,
+          "complete": 200,
+          "reset": 0,
+          "min_us": 407.2399970027618,
+          "p50_us": 796.3279967952985,
+          "p95_us": 2286.374001414515,
+          "max_us": 11914.055001398083
+        },
+        "messages_received": 200
+      },
+      "python": "3.12.3",
+      "system": "Linux",
+      "architecture": "x86_64"
+    }
+  ]
+}

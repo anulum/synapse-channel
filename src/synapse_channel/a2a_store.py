@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import copy
 import json
 import os
 import threading
@@ -57,6 +58,28 @@ def _encode_state(state: JsonMap) -> str:
     if exceeds_json_depth(text, MAX_DOCUMENT_DEPTH):
         raise A2AStoreError("A2A state exceeds the document nesting limit")
     return text
+
+
+def snapshot_event(event: JsonMap) -> JsonMap:
+    """Detach nested event data without reducing the checkpoint depth limit.
+
+    Parameters
+    ----------
+    event : JsonMap
+        One lifecycle event or its task payload.
+
+    Returns
+    -------
+    JsonMap
+        An independent snapshot. Deeply nested JSON can exhaust Python's
+        copy stack before reaching the store's document limit. In that case
+        use the same bounded codec as a checkpoint round trip.
+    """
+    try:
+        return copy.deepcopy(event)
+    except RecursionError:
+        snapshot: JsonMap = loads_document(_encode_state(event))
+        return snapshot
 
 
 def _write_state(path: Path, payload: str) -> None:
@@ -248,18 +271,6 @@ class A2ATaskStore:
     def prune_expired(self, *, now: float) -> list[str]:
         """Remove expired terminal tasks and return their ids."""
         with self._lock:
-            previous_tasks = dict(self._tasks)
-            previous_push_configs = {
-                task_id: dict(configs) for task_id, configs in self._push_configs.items()
-            }
-            previous_events = {
-                task_id: [dict(item) for item in events]
-                for task_id, events in self._event_history.items()
-            }
-            previous_push_delivery_attempts = {
-                task_id: [dict(item) for item in attempts]
-                for task_id, attempts in self._push_delivery_attempts.items()
-            }
             removed = [
                 task_id
                 for task_id, task in self._tasks.items()
@@ -268,6 +279,12 @@ class A2ATaskStore:
             ]
             if not removed:
                 return []
+            # Pruning removes whole entries under the store lock. The values
+            # remain intact, so rollback only needs the previous mappings.
+            previous_tasks = self._tasks.copy()
+            previous_push_configs = self._push_configs.copy()
+            previous_events = self._event_history.copy()
+            previous_push_delivery_attempts = self._push_delivery_attempts.copy()
             for task_id in removed:
                 self._remove_task_locked(task_id)
             try:
@@ -311,18 +328,12 @@ class A2ATaskStore:
         """
         with self._lock:
             task_id = str(task["id"])
-            previous_tasks = dict(self._tasks)
-            previous_push_configs = {
-                stored_id: dict(configs) for stored_id, configs in self._push_configs.items()
-            }
-            previous_events = {
-                stored_id: [dict(item) for item in events]
-                for stored_id, events in self._event_history.items()
-            }
-            previous_push_delivery_attempts = {
-                stored_id: [dict(item) for item in attempts]
-                for stored_id, attempts in self._push_delivery_attempts.items()
-            }
+            # Eviction removes whole entries under the store lock. The values
+            # remain intact, so rollback only needs the previous mappings.
+            previous_tasks = self._tasks.copy()
+            previous_push_configs = self._push_configs.copy()
+            previous_events = self._event_history.copy()
+            previous_push_delivery_attempts = self._push_delivery_attempts.copy()
             self._tasks[task_id] = self._normalize_task(task)
             self._enforce_task_limit_locked(protected_task_id=task_id)
             try:
@@ -366,15 +377,11 @@ class A2ATaskStore:
         )
 
     def append_event(self, task_id: str, event: JsonMap) -> None:
-        """Append one durable lifecycle event for ``task_id`` and persist."""
+        """Persist an independent snapshot and restore the old history on failure."""
         with self._lock:
-            previous = {
-                stored_id: [dict(item) for item in events]
-                for stored_id, events in self._event_history.items()
-            }
-            history = self._event_history.setdefault(task_id, [])
-            history.append(dict(event))
-            del history[: -self.max_event_history]
+            previous = self._event_history.copy()
+            history = [*previous.get(task_id, []), snapshot_event(event)]
+            self._event_history[task_id] = history[-self.max_event_history :]
             try:
                 self._save()
             except Exception:
@@ -382,15 +389,15 @@ class A2ATaskStore:
                 raise
 
     def event_history(self, task_id: str) -> list[JsonMap]:
-        """Return a copy of durable lifecycle events for ``task_id``."""
+        """Return detached snapshots of durable lifecycle events for ``task_id``."""
         with self._lock:
-            return [dict(event) for event in self._event_history.get(task_id, [])]
+            return [snapshot_event(event) for event in self._event_history.get(task_id, [])]
 
     def all_event_history(self) -> dict[str, list[JsonMap]]:
         """Return a detached copy of all durable lifecycle event histories."""
         with self._lock:
             return {
-                task_id: [dict(event) for event in events]
+                task_id: [snapshot_event(event) for event in events]
                 for task_id, events in self._event_history.items()
             }
 

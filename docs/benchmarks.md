@@ -341,6 +341,31 @@ local regressions and sizing the single-process edge. They do not measure remote
 HTTP server throughput, real webhook receiver latency, TLS, DNS, third-party A2A
 conformance, or multi-replica behaviour.
 
+### A2A event snapshots
+
+The [twenty runs and source hashes](https://github.com/anulum/synapse-channel/blob/main/benchmarks/results/a2a_event_snapshots.json)
+compare `514c0a5d` with the store that detaches nested event data and
+replaces only the affected task's history list on append. Pruning now skips
+rollback copies when nothing expires. For removals, the store keeps the
+previous mappings without copying each event. Each pair ran
+`a2a_bridge_benchmark.profile(task_count=250, subscriber_count=32)` and
+`external_surfaces_benchmark.measure_a2a(200)` in a fresh Python process
+per version. Even-numbered pairs reversed the order. The table gives the
+median of each version's ten results.
+
+| Operation | Parent | Candidate |
+| --- | ---: | ---: |
+| Task creation (tasks/s) | 1,342.61 | 1,932.26 |
+| Reply correlation (tasks/s) | 893.66 | 3,506.71 |
+| Subscriber delivery (events/s) | 4,217.69 | 4,648.19 |
+| Accepted message p50 (us) | 2,687.87 | 2,503.86 |
+| Accepted message p95 (us) | 7,173.91 | 7,295.14 |
+
+Each run correlated all 250 replies, delivered 32 terminal events and
+completed all 200 requests of each kind on loopback. The shared host had
+variable load. These in-memory runs measure the bridge and local HTTP path.
+They do not measure file sync latency or establish a production speedup.
+
 ### Scoped execution outcomes
 
 One serial baseline/candidate pair compares source `06c53087` with the scoped

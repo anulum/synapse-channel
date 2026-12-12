@@ -3858,9 +3858,11 @@ Unsupported or externally gated:
   [A2A deployment threat model](a2a-deployment-threat-model.md).
 - The bridge does not make SYNAPSE itself an A2A-native hub; it is a separate edge
   process translating between A2A-shaped HTTP operations and SYNAPSE chat/tasks.
-- Subscription replay is local process memory. It is not a durable event log shared
-  across bridge restarts or multiple bridge replicas, and terminal recovered
-  tasks reject subscription with a problem response.
+- Live subscriptions belong to one bridge process. With `--state-file`, the
+  bridge restores bounded task history on restart and marks unfinished tasks
+  as failed. The Python bridge can replay that history, including the recovery
+  event. HTTP `:subscribe` returns `409` for a terminal task. Replicas do not
+  share a live stream.
 
 ## Query confirmation and exit status
 

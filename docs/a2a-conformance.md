@@ -97,6 +97,22 @@ the state object, the tasks table and each task. If an update would
 exceed that limit, the store keeps its previous tasks in memory and
 leaves the last checkpoint on disk for the next restart.
 
+The store takes a snapshot when you call `A2ATaskStore.append_event`.
+You can edit the original event or the results of `event_history` and
+`all_event_history` without changing nested task data in a later checkpoint.
+When you restore a snapshot with `A2ATaskEvents.seed_history`, it replaces
+the previous replay history. Each task keeps its newest events up to
+`max_history_events`. An empty list clears that task's replay, so a new
+subscriber receives the current task state.
+
+With a durable store, `A2ATaskEvents.publish` appends the event before it
+updates local replay or notifies subscribers. If the append fails, the
+publisher receives the error and the failed event stays out of both paths.
+Subscription takes the replay snapshot and registers a live reader under
+one lock so an update cannot fall between those steps. If a checkpoint
+fails during expiry or quota eviction, the store restores the task together
+with its event history, push configurations and delivery records.
+
 Expected push network failures follow a fixed, bounded three-attempt policy:
 immediate, 0.25 seconds, then one additional second. The bridge commits the A2A
 task transition before notification delivery, so exhaustion cannot rewrite task

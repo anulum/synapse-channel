@@ -261,8 +261,10 @@ public receipts.
   release claim.
 - Reverse-proxy TLS proves transport protection to the proxy boundary; it is not
   hub mTLS and does not authenticate Synapse agents.
-- Subscription replay is local process memory, not a durable cross-restart
-  event stream.
+- Live subscribers belong to one process. A configured state file restores
+  bounded event history for the Python bridge on restart. HTTP `:subscribe`
+  refuses terminal tasks, including tasks that failed during recovery.
+  The state file provides no shared stream across replicas.
 - Public webhook receiver behaviour still needs a real deployment receipt behind
   production TLS and proxy infrastructure.
 - Push evidence is bridge-local at-least-once attempt history. It is not a
