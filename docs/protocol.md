@@ -1390,6 +1390,14 @@ journal under a changed stable `hub_id`; restore the original identity or use
 the [explicit legacy ownership recovery procedure](delivery-journal-recovery.md).
 Storage profile 4 binds the receiving hub separately from the immutable request
 origin; forwarded storage-profile-3 history needs offline binding before startup.
+
+A live hub returns `delivery_refused` with `reason_code` set to
+`state_conflict` if it cannot find the stored offer for a queued request
+during publication. On reconnect it logs the missing offer and continues
+with later work for the same session. A status query also returns
+`state_conflict` if the delivery record disappears during expiry.
+The hub never uses the old queued state to answer that query.
+
 The hub checks queued offer routing and supplied request fields at admission
 and again on restart. Replay requires integer ordinals and verifies each
 status frame against its own transition. A mismatch stops startup with

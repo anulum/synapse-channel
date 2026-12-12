@@ -42,6 +42,14 @@ transaction. A missing or inconsistent projection returns `state_conflict`
 and rolls back the operation. Retrying a failed write cannot publish a
 notification left behind by that transaction.
 
+If a queued offer disappears after commit, the hub logs the operation key.
+A request that tries to send that offer receives `state_conflict`. On
+reconnect, the hub skips the missing offer and continues with later offers.
+A status request also receives `state_conflict` if the record disappears
+during expiry. Preserve the journal and check the event and notification
+rows against a verified backup before retrying. The hub cannot reconstruct
+a missing offer from the request alone.
+
 ## Legacy journals
 
 Storage profile 3 did not record a receiver. A local request proves its

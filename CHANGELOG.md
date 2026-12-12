@@ -42,6 +42,10 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- The hub reports missing queued offers and refuses stale status replies
+  when a delivery record disappears during expiry. A missing offer no
+  longer goes unnoticed when the recipient reconnects.
+
 - `git-init` now reports a user service installation error without a
   traceback and tells you when Git setup has already completed.
 

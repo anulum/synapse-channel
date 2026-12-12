@@ -223,12 +223,21 @@ async def _publish_queued_offer(hub: DeliveryModesContext, record: StoredDeliver
         or session.incarnation != record.request["target_incarnation"]
     ):
         return
+    if not await _send_queued_offer(hub, websocket, record.operation_key):
+        raise DeliveryRefusal("state_conflict", "queued delivery offer is missing")
+
+
+async def _send_queued_offer(hub: DeliveryModesContext, websocket: Any, key: str) -> bool:
+    """Send only the stored offer and report a missing row without recreating it."""
     ledger = _ledger(hub)
-    notification_id = f"delivery:{record.operation_key}:1"
+    notification_id = f"delivery:{key}:1"
     frame = ledger.notification(notification_id)
-    if frame is not None:
-        await hub.send_json(websocket, frame)
-        ledger.mark_notification_delivered(notification_id)
+    if frame is None:
+        logger.error("missing queued delivery offer key=%s", key)
+        return False
+    await hub.send_json(websocket, frame)
+    ledger.mark_notification_delivered(notification_id)
+    return True
 
 
 async def handle_delivery_request(
@@ -303,8 +312,8 @@ async def admit_delivery_request(
     ------
     DeliveryRefusal
         For a malformed or conflicting request, an unavailable or changed recipient session,
-        an unsupported mode, or task control that is not granted. A forwarded requester is
-        never granted ``interrupt`` or ``steer``.
+        an unsupported mode, missing queued offers or task control that is not granted.
+        A forwarded requester is never granted ``interrupt`` or ``steer``.
     """
     intent = parse_delivery_intent(data, sender=sender, origin_hub=origin_hub, now=time.time())
     ledger = _ledger(hub)
@@ -397,7 +406,8 @@ async def delivery_status_frame(
     Raises
     ------
     DeliveryRefusal
-        For a malformed or unknown key, or a requester that is neither party.
+        For a malformed or unknown key, a requester that is neither party,
+        or a delivery that disappears while the hub processes its expiry.
     """
     key = _operation_key(data)
     ledger = _ledger(hub)
@@ -413,8 +423,9 @@ async def delivery_status_frame(
     ):
         await expire_due_deliveries(hub)
         refreshed = ledger.get(key)
-        if refreshed is not None:
-            record = refreshed
+        if refreshed is None:
+            raise DeliveryRefusal("state_conflict", "delivery state disappeared during expiry")
+        record = refreshed
     return _status(hub, record, viewer=requester)
 
 
@@ -619,7 +630,7 @@ async def delivery_expiry_loop(hub: DeliveryModesContext) -> None:
 async def deliver_pending_delivery_notifications(
     hub: DeliveryModesContext, *, sender: str, websocket: Any
 ) -> None:
-    """Replay bounded v3 notifications and exact-incarnation queued offers."""
+    """Replay session-bound offers, logging any missing row and continuing the page."""
     if hub.journal is None or hub.clients.protocol_version_of(sender) < 3:
         return
     cursor = 0
@@ -655,10 +666,7 @@ async def deliver_pending_delivery_notifications(
                 continue
             if hub.clients.agent_sockets.get(sender) is not websocket:
                 return
-            offer_frame = hub.journal.delivery.notification(f"delivery:{record.operation_key}:1")
-            if offer_frame is not None:
-                await hub.send_json(websocket, offer_frame)
-                hub.journal.delivery.mark_notification_delivered(offer_frame["notification_id"])
+            await _send_queued_offer(hub, websocket, record.operation_key)
 
 
 async def handle_delivery_stage(
