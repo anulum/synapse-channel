@@ -200,6 +200,10 @@ synapse multihub recover --journal ./hub.db --peer-id west \
 
 Restart only after that command succeeds. It refuses an unknown or already recovered
 peer and cannot silently clear a live process's in-memory quarantine.
+Recovering one peer leaves other peers' quarantines in place. If the command
+reports a journal error, check the journal and the recorded recovery events
+before retrying. A second invocation for an already recovered peer exits
+with code 2 without appending another recovery.
 
 ```json
 {

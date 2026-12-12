@@ -3557,7 +3557,8 @@ synapse multihub recover \
   --new-log-generation west-2026-07-29-g2
 ```
 
-The command refuses a peer with no active durable quarantine. It commits the recovery
+A missing or unreadable journal causes exit code 2. The command does not
+create a missing journal. It refuses a peer with no active durable quarantine. It commits the recovery
 at full durability, stores only a SHA-256 digest of the free-text reason, and leaves the
 peer's event log untouched. It must run while the hub is stopped because a live watcher
 also holds quarantine state in memory. The generation/checkpoint label records the

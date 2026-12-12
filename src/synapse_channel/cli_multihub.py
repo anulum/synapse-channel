@@ -166,26 +166,22 @@ def _cmd_follow(
 
 
 def _cmd_recover(args: argparse.Namespace) -> int:
-    """Append an explicit recovery for one durable peer quarantine."""
+    """Append one durable recovery and report success after the journal closes."""
     if not Path(args.journal).is_file():
         print(f"hub journal not found: {terminal_text(args.journal)}", file=sys.stderr)
         return 2
-    store: EventStore | None = None
     try:
-        store = EventStore(args.journal, key_file=args.db_key_file)
-        follower = MultiHubFollower(journal=store, observer_id=args.operator)
-        follower.recover_peer(
-            args.peer_id,
-            recovered_by=args.operator,
-            reason=args.reason,
-            new_log_generation=args.new_log_generation,
-        )
+        with EventStore(args.journal, key_file=args.db_key_file) as store:
+            follower = MultiHubFollower(journal=store, observer_id=args.operator)
+            follower.recover_peer(
+                args.peer_id,
+                recovered_by=args.operator,
+                reason=args.reason,
+                new_log_generation=args.new_log_generation,
+            )
     except (sqlite3.Error, SqlCipherKeyError, ValueError) as exc:
         print(f"could not recover peer quarantine: {terminal_text(exc)}", file=sys.stderr)
         return 2
-    finally:
-        if store is not None:
-            store.close()
     print(
         f"recorded recovery for peer '{terminal_text(args.peer_id)}' "
         f"with log generation '{terminal_text(args.new_log_generation)}'"
