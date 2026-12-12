@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+from abc import abstractmethod
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -32,17 +33,21 @@ logger = logging.getLogger(__name__)
 
 
 class ClaimRequest(Protocol):
-    """Minimal request identity shared by file and shell claim checks."""
+    """Identify both the session and invocation for file and shell claim checks.
+
+    Explicit subclasses must implement both properties. Structural providers
+    such as MutationRequest can supply the same fields directly.
+    """
 
     @property
+    @abstractmethod
     def session_id(self) -> str:
         """Return the provider session identifier."""
-        ...
 
     @property
+    @abstractmethod
     def tool_use_id(self) -> str:
         """Return the provider tool-call identifier."""
-        ...
 
 
 class FileClaimGuardError(SynapseError, RuntimeError):
@@ -313,9 +318,18 @@ def decide_targets_from_snapshot(
 
 
 def requester_name(request: ClaimRequest, identity: str) -> str:
-    """Return one of sixteen stable state-query identities for this claim owner."""
-    owner = hashlib.sha256(identity.encode("utf-8")).hexdigest()[:12]
-    call = f"{request.session_id}\0{request.tool_use_id}".encode()
+    """Return one of sixteen stable state-query identities for this claim owner.
+
+    Raises
+    ------
+    ClaimStateError
+        If an owner, session or tool identifier cannot be encoded as UTF-8.
+    """
+    try:
+        owner = hashlib.sha256(identity.encode("utf-8")).hexdigest()[:12]
+        call = f"{request.session_id}\0{request.tool_use_id}".encode()
+    except UnicodeEncodeError:
+        raise ClaimStateError("Claim requester identifiers must be valid UTF-8.") from None
     slot = int(hashlib.sha256(call).hexdigest()[:2], 16) % 16
     return f"claim-hook/{owner}-{slot:x}"
 

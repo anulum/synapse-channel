@@ -262,6 +262,18 @@ pre-edit decision ambiguous and is denied. Whole-file writers and patch tools
 always require a literal whole-file or parent claim. The staged index check is
 the authoritative post-edit proof described below.
 
+Python providers pass both a session identifier and a tool call identifier to
+the claim guard. The owner, session and tool call identifiers must be valid
+UTF-8. The guard uses the pair to choose a stable query name from
+the owner's pool of sixteen. A class that inherits from `ClaimRequest` must
+implement both `session_id` and `tool_use_id` before it can be instantiated.
+Providers can also supply these fields directly without inheriting from
+`ClaimRequest`.
+
+Resolve all paths for an edit against the same checkout. If a checkout is
+replaced between resolutions, the guard refuses to combine targets from the
+old and new worktrees even when the directory and branch names match.
+
 Claim the smallest coherent ownership boundary, but do not under-claim a tool's
 actual mutation surface: whole-file writers require the file or an ancestor,
 while a verified precise edit may use the exact semantic declaration scope.

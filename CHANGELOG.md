@@ -35,6 +35,10 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- Python providers that inherit from `ClaimRequest` must supply both the
+  session and tool call identifiers. Incomplete requests previously used
+  `None` in the state query name. File and shell hooks now return a denial
+  when an identifier cannot be encoded as UTF-8.
 - AEF recovery now keeps a legacy event pending when the stored receipt
   adds a decision, reason or expiry, or changes the type of a mapped
   value. The mapper reports invalid claim text and counters before signing.
