@@ -112,7 +112,10 @@ partition/heal transitions. It converts the historical float timestamp through
 the AEF integer-time boundary and carries the legacy sequence only into signed
 reconciliation evidence. Minimized identifiers remain visibly digest-labelled;
 the mapper does not reconstruct deleted plaintext. Unsupported kinds remain
-legacy-only and malformed supported rows fail closed. This mapper still does
+legacy-only and malformed supported rows fail closed. The mapper checks
+sequence numbers and counters against the exact I-JSON integer range.
+Missing, null and empty claim worktree or status fields are omitted.
+Other values must be non-empty Unicode text. This mapper still does
 not make two separate commits atomic; the durable outbox below is the recovery
 boundary between them.
 
@@ -121,8 +124,13 @@ SQLite transaction as their unchanged event rows. `drain_aef_outbox` consumes
 those rows in legacy order. If the process stops after native AEF emission but
 before acknowledgement, restart lookup by the signed/indexed `legacy_seq`
 verifies that the existing receipt is the same deterministic projection and
-settles the cursor without emitting a duplicate. A mismatch, unsupported queued
-kind, malformed row, or receipt without identity stops the drain fail-closed.
+settles the cursor without emitting a duplicate. After the log verifies the
+receipt, recovery compares the complete mapped content in canonical AEF JSON.
+Optional decisions, reasons and expiry times must agree in both presence and
+value. For example, an observation recorded as `true` cannot match the integer
+`1`. A mismatch leaves the original row pending and the receipt unchanged.
+An unsupported queued kind, malformed row or receipt without identity also
+stops the drain.
 The outbox remains opt-in. A hub enables the live route only when the operator
 supplies `--db`, a stable `--hub-id`, and an owner-only Ed25519
 `--aef-signing-key`. Startup reconciles the complete pending backlog before the

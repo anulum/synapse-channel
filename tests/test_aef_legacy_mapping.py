@@ -7,19 +7,23 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
+from synapse_channel.core.aef_canonical import IJSON_MAX_INTEGER
 from synapse_channel.core.aef_emission import AefReceiptLog
 from synapse_channel.core.aef_legacy_mapping import (
+    AEF_MAPPED_EVENT_KINDS,
     AefLegacyMappingError,
     legacy_event_to_aef,
 )
+from synapse_channel.core.aef_outbox import AefOutboxError, drain_aef_outbox
 from synapse_channel.core.journal import EventKind
-from synapse_channel.core.persistence import StoredEvent
+from synapse_channel.core.persistence import EventStore, StoredEvent
 from synapse_channel.core.receipt_signing import ReceiptSigningKey, receipt_key_id
 
 _DIGEST = "a" * 64
@@ -74,14 +78,17 @@ def test_claim_maps_to_integer_time_lease_grant() -> None:
     assert request.decision == "allow"
 
 
-def test_empty_optional_claim_scope_is_omitted() -> None:
+@pytest.mark.parametrize("empty", [None, ""])
+def test_empty_optional_claim_scope_is_omitted(empty: str | None) -> None:
+    """Preserve the two empty text representations emitted by older claim writers."""
     payload = _claim_payload()
-    payload.update({"worktree": "", "paths": []})
+    payload.update({"worktree": empty, "status": empty, "paths": []})
 
     request = legacy_event_to_aef(_event(EventKind.CLAIM, payload))
 
     assert request is not None
     assert "worktree" not in request.subject
+    assert "status" not in request.subject
     assert request.subject["paths"] == []
 
 
@@ -265,7 +272,12 @@ def test_unspecified_event_kinds_stay_legacy_only(kind: str) -> None:
     ("event", "message"),
     [
         (StoredEvent(0, 1.0, EventKind.CLAIM, _claim_payload()), "sequence"),
+        (_event(EventKind.CLAIM, _claim_payload(), seq=IJSON_MAX_INTEGER + 1), "sequence"),
         (_event(EventKind.CLAIM, {**_claim_payload(), "epoch": True}), "epoch"),
+        (_event(EventKind.CLAIM, {**_claim_payload(), "epoch": IJSON_MAX_INTEGER + 1}), "epoch"),
+        (_event(EventKind.CLAIM, {**_claim_payload(), "worktree": False}), "worktree"),
+        (_event(EventKind.CLAIM, {**_claim_payload(), "status": 0}), "status"),
+        (_event(EventKind.CLAIM, {**_claim_payload(), "owner": "\ud800"}), "owner"),
         (_event(EventKind.CLAIM, {**_claim_payload(), "owner": ""}), "owner"),
         (
             _event(EventKind.CLAIM, {**_claim_payload(), "lease_expires_at": True}),
@@ -329,7 +341,8 @@ def test_unspecified_event_kinds_stay_legacy_only(kind: str) -> None:
     ],
 )
 def test_malformed_supported_rows_fail_closed(event: StoredEvent, message: str) -> None:
-    with pytest.raises((AefLegacyMappingError, ValueError), match=message):
+    """Report the field that prevents a supported legacy row from becoming a receipt."""
+    with pytest.raises(AefLegacyMappingError, match=message):
         legacy_event_to_aef(event)
 
 
@@ -365,3 +378,83 @@ def test_mapped_rows_emit_one_native_chain_with_legacy_reconciliation(tmp_path: 
         12,
     ]
     assert receipts[1]["prev_receipt"] == receipts[0]["receipt_id"]
+
+
+@pytest.mark.parametrize("change", ["decision", "reason", "expiry", "numeric", "exact"])
+def test_recovery_keeps_distinct_signed_projections_pending(tmp_path: Path, change: str) -> None:
+    """Only the exact heal observation may settle a pending legacy row on restart."""
+    path = tmp_path / "pending.db"
+    key = _key()
+    payload = {
+        "namespace": "OWNED",
+        "local_hub_id": "hub.example",
+        "previous_contesting_hubs": ["hub-b"],
+        "observation_refreshed": True,
+    }
+    with EventStore(path, aef_outbox_kinds=AEF_MAPPED_EVENT_KINDS) as store:
+        seq = store.append(EventKind.MULTIHUB_HEAL, payload, ts=1_783_940_400.125, durable=True)
+        (pending,) = store.pending_aef_events()
+        request = legacy_event_to_aef(pending)
+        assert request is not None and request.evidence is not None
+        candidate = {
+            "decision": replace(request, decision="allow"),
+            "reason": replace(request, reason_code="UNRELATED"),
+            "expiry": replace(request, expires_at=request.issued_at + 60_000),
+            "numeric": replace(
+                request, evidence={**request.evidence, "ownership_observation_refreshed": 1}
+            ),
+            "exact": request,
+        }[change]
+        with AefReceiptLog(path, hub_id="hub.example", signing_key=key) as log:
+            receipt = candidate.emit(log)
+
+    with (
+        EventStore(path, aef_outbox_kinds=AEF_MAPPED_EVENT_KINDS) as restarted,
+        AefReceiptLog(path, hub_id="hub.example", signing_key=key) as reopened,
+    ):
+        assert reopened.receipt_for_legacy_seq(seq) == receipt
+        if change == "exact":
+            assert drain_aef_outbox(restarted, reopened) == 1
+            assert restarted.aef_delivery(seq) == receipt["receipt_id"]
+            assert restarted.pending_aef_events() == ()
+        else:
+            with pytest.raises(AefOutboxError, match="conflicts"):
+                drain_aef_outbox(restarted, reopened)
+            assert restarted.aef_delivery(seq) is None
+            assert restarted.pending_aef_events() == (pending,)
+        assert reopened.read_all() == (receipt,)
+
+
+def test_reason_and_numeric_types_are_part_of_the_recovered_projection(tmp_path: Path) -> None:
+    """Retain denial reasons and reject a noncanonical equivalent numeric value."""
+    event = _event(
+        EventKind.CLAIM_DENIAL,
+        {
+            "claimant_sha256": "b" * 64,
+            "scope_sha256": "c" * 64,
+            "task_id_sha256": "d" * 64,
+            "reason_code": "SCOPE_CONFLICT",
+        },
+    )
+    request = legacy_event_to_aef(event)
+    assert request is not None
+    with AefReceiptLog(tmp_path / "denial.db", hub_id="hub.example", signing_key=_key()) as log:
+        receipt = request.emit(log)
+        assert request.matches(receipt)
+        assert not request.matches({**receipt, "reason_code": "UNRELATED"})
+        assert not request.matches({**receipt, "expires_at": None})
+        assert not request.matches({**receipt, "extra": "unmapped"})
+        assert not request.matches({**receipt, "issued_at": float(request.issued_at)})
+
+
+def test_maximum_exact_claim_counters_survive_emission(tmp_path: Path) -> None:
+    """The highest representable event sequence and epoch are still valid."""
+    payload = {**_claim_payload(), "epoch": IJSON_MAX_INTEGER}
+    event = _event(EventKind.CLAIM, payload, seq=IJSON_MAX_INTEGER)
+    request = legacy_event_to_aef(event)
+    assert request is not None
+    with AefReceiptLog(tmp_path / "max.db", hub_id="hub.example", signing_key=_key()) as log:
+        request.emit(log)
+        receipt = log.receipt_for_legacy_seq(IJSON_MAX_INTEGER)
+        assert receipt is not None and request.matches(receipt)
+        assert receipt["subject"] == request.subject

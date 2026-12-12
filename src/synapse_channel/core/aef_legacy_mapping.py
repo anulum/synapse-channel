@@ -22,6 +22,11 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
+from synapse_channel.core.aef_canonical import (
+    IJSON_MAX_INTEGER,
+    AefCanonicalizationError,
+    canonical_json,
+)
 from synapse_channel.core.aef_emission import AefReceiptLog
 from synapse_channel.core.aef_time import legacy_seconds_to_epoch_ms
 from synapse_channel.core.errors import SynapseError
@@ -30,6 +35,10 @@ from synapse_channel.core.persistence import StoredEvent
 
 _HEX_64 = re.compile(r"[0-9a-f]{64}")
 _MAX_TEXT_BYTES = 4096
+_LOG_FIELDS = frozenset(
+    {"aef", "hub_id", "log_id", "seq", "prev_receipt", "receipt_id", "signature"}
+)
+"""Envelope and chain fields supplied and verified by the native receipt log."""
 
 AEF_MAPPED_EVENT_KINDS = frozenset(
     {
@@ -81,7 +90,11 @@ class AefEmissionRequest:
         )
 
     def matches(self, receipt: dict[str, object]) -> bool:
-        """Return whether ``receipt`` is the exact native projection of this request."""
+        """Compare the mapped content of a verified receipt, including optional field presence.
+
+        The native log checks the envelope before recovery. Compare canonical AEF
+        bytes here so nested booleans cannot compare equal to integer counters.
+        """
         evidence = dict(self.evidence or {})
         evidence["legacy_seq"] = self.legacy_seq
         expected: dict[str, object] = {
@@ -98,7 +111,11 @@ class AefEmissionRequest:
             expected["decision"] = self.decision
         if self.reason_code is not None:
             expected["reason_code"] = self.reason_code
-        return all(receipt.get(key) == value for key, value in expected.items())
+        actual = {key: value for key, value in receipt.items() if key not in _LOG_FIELDS}
+        try:
+            return canonical_json(actual) == canonical_json(expected)
+        except AefCanonicalizationError:
+            return False
 
 
 def legacy_event_to_aef(event: StoredEvent) -> AefEmissionRequest | None:
@@ -109,8 +126,10 @@ def legacy_event_to_aef(event: StoredEvent) -> AefEmissionRequest | None:
     partition/heal transitions. Other rows stay legacy-only until their AEF
     semantics and data-minimisation profile are specified.
     """
-    if isinstance(event.seq, bool) or not isinstance(event.seq, int) or event.seq < 1:
-        raise AefLegacyMappingError("legacy event sequence must be a positive integer")
+    if type(event.seq) is not int or not 1 <= event.seq <= IJSON_MAX_INTEGER:
+        raise AefLegacyMappingError(
+            "legacy event sequence must be a positive integer in the I-JSON range"
+        )
     issued_at = legacy_seconds_to_epoch_ms(event.ts)
     payload = event.payload
     if event.kind == EventKind.CLAIM:
@@ -127,6 +146,7 @@ def legacy_event_to_aef(event: StoredEvent) -> AefEmissionRequest | None:
 
 
 def _claim(seq: int, issued_at: int, payload: dict[str, Any]) -> AefEmissionRequest:
+    """Keep optional scope text when supplied and preserve the legacy empty-string convention."""
     actor = _text(payload, "owner")
     task_id = _text(payload, "task_id")
     epoch = _nonnegative_int(payload, "epoch")
@@ -137,7 +157,7 @@ def _claim(seq: int, issued_at: int, payload: dict[str, Any]) -> AefEmissionRequ
         "lease_expires_at": lease_expires_at,
     }
     worktree = payload.get("worktree")
-    if worktree:
+    if worktree not in (None, ""):
         subject["worktree"] = _bounded_text(worktree, "worktree")
     paths = payload.get("paths")
     if paths is not None:
@@ -146,7 +166,7 @@ def _claim(seq: int, issued_at: int, payload: dict[str, Any]) -> AefEmissionRequ
     if version is not None:
         subject["version"] = _nonnegative_value(version, "version")
     status = payload.get("status")
-    if status:
+    if status not in (None, ""):
         subject["status"] = _bounded_text(status, "status")
     return AefEmissionRequest(
         legacy_seq=seq,
@@ -328,8 +348,12 @@ def _text(payload: dict[str, Any], key: str) -> str:
 
 
 def _bounded_text(value: object, label: str) -> str:
-    if not isinstance(value, str) or not value or len(value.encode("utf-8")) > _MAX_TEXT_BYTES:
-        raise AefLegacyMappingError(f"legacy {label} must be bounded non-empty text")
+    """Name the source field when a value cannot be encoded in a receipt."""
+    try:
+        if not isinstance(value, str) or not value or len(value.encode("utf-8")) > _MAX_TEXT_BYTES:
+            raise AefLegacyMappingError(f"legacy {label} must be bounded non-empty text")
+    except UnicodeEncodeError as exc:
+        raise AefLegacyMappingError(f"legacy {label} must be Unicode scalar text") from exc
     return value
 
 
@@ -351,6 +375,7 @@ def _nonnegative_int(payload: dict[str, Any], key: str) -> int:
 
 
 def _nonnegative_value(value: object, label: str) -> int:
-    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
-        raise AefLegacyMappingError(f"legacy {label} must be a non-negative integer")
+    """Check integer counters against the same exact range as canonical receipt encoding."""
+    if type(value) is not int or not 0 <= value <= IJSON_MAX_INTEGER:
+        raise AefLegacyMappingError(f"legacy {label} must be a non-negative I-JSON integer")
     return value

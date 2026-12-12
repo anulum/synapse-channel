@@ -35,6 +35,9 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- AEF recovery now keeps a legacy event pending when the stored receipt
+  adds a decision, reason or expiry, or changes the type of a mapped
+  value. The mapper reports invalid claim text and counters before signing.
 - Desktop attention previews now acknowledge only the alert revision and
   state selected for delivery. The CLI and cockpit read a consistent queue
   snapshot and stop counting expired recoveries as snoozed.
