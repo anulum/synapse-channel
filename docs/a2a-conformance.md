@@ -162,3 +162,18 @@ conformance. An outbound
 external-server pass, public webhook, reverse-proxy production sign-off,
 durable-history, and operator receipts remain open — record them with
 [A2A bridge validation receipts](a2a-validation-receipts.md).
+
+### Check a local HTTPS trace
+
+For a bridge listening on the loopback address with a certificate valid for
+that address, run the trace with its issuing CA.
+
+```sh
+synapse a2a-interop-trace --host 127.0.0.1 --port 8877 --scheme https \
+  --ca-file issuer.pem --message "check delivery" --output receipt.json
+```
+
+Compare `task_lifecycle.task_id` in the receipt with `metadata.a2aTaskId` on
+the worker's chat. The command sends a real task before writing the receipt.
+If the write fails, check the worker's inbox before retrying. A second run
+can deliver another task.
