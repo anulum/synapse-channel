@@ -26,6 +26,7 @@ from hub_e2e_helpers import (
     connect_agent,
     read_until_type,
     running_hub,
+    watch_stall,
 )
 from synapse_channel.core.directed_delivery_liveness import RECIPIENT_TRANSPORT_UNAVAILABLE
 from synapse_channel.core.hub import SynapseHub
@@ -276,7 +277,8 @@ async def test_one_hundred_native_clients_exchange_two_hundred_receipted_message
 
             for reverse in (False, True):
                 for parity in (0, 1):
-                    await asyncio.gather(*(exchange(i, reverse) for i in range(parity, 100, 2)))
+                    with watch_stall(f"100 clients, {reverse=}, {parity=}"):
+                        await asyncio.gather(*(exchange(i, reverse) for i in range(parity, 100, 2)))
         finally:
             await close_agents(*agents)
 

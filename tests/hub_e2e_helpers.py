@@ -20,6 +20,7 @@ import sys
 import threading
 import traceback
 from collections.abc import AsyncIterator, Callable, Iterator
+from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any, cast
@@ -229,7 +230,7 @@ class Recorder:
     ) -> dict[str, Any]:
         loop = asyncio.get_event_loop()
         deadline = loop.time() + timeout
-        with _watch_stall("Recorder.wait_for"):
+        with watch_stall("Recorder.wait_for"):
             while loop.time() < deadline:
                 for message in list(self.messages):
                     if predicate(message):
@@ -296,7 +297,7 @@ async def connect_agent(
         )
     task = asyncio.create_task(agent.connect())
     handle = AgentHandle(agent=agent, recorder=recorder, task=task)
-    with _watch_stall(f"connect_agent {name} welcome"):
+    with watch_stall(f"connect_agent {name} welcome"):
         ready = await agent.wait_until_ready(3.0)
     if not ready:
         await handle.close()
@@ -342,9 +343,20 @@ def _report_stall(label: str, loop_thread: int, loop: asyncio.AbstractEventLoop)
     loop.call_soon_threadsafe(tasks)
 
 
+_stall_watch: ContextVar[threading.Timer | None] = ContextVar("stall_watch", default=None)
+
+
 @contextlib.contextmanager
-def _watch_stall(label: str) -> Iterator[None]:
-    """Report the threads and tasks if the guarded wait lasts too long."""
+def watch_stall(label: str) -> Iterator[None]:
+    """Report stalled threads and tasks once for concurrent waits in this scope.
+
+    A dump already covers the entire event loop. Tasks started inside a watched
+    batch inherit its timer, so they do not all dump one another's stacks.
+    """
+    current = _stall_watch.get()
+    if current is not None and current.is_alive():
+        yield
+        return
     watchdog = threading.Timer(
         WELCOME_STALL_REPORT_SECONDS,
         _report_stall,
@@ -352,9 +364,11 @@ def _watch_stall(label: str) -> Iterator[None]:
     )
     watchdog.daemon = True
     watchdog.start()
+    token = _stall_watch.set(watchdog)
     try:
         yield
     finally:
+        _stall_watch.reset(token)
         watchdog.cancel()
 
 
