@@ -139,11 +139,16 @@ Pi RPC uses LF-delimited UTF-8 JSON records. The child runs in the
 participant's working directory with its configured environment. RPC uses
 stdin and stdout, and Synapse drains stderr separately. A command response acknowledges
 receipt only; Synapse waits for `agent_settled` after tool calls, retries and
-queued follow-ups before returning the participant result. A terminated child,
-malformed/oversize frame or timeout yields an error, and the owned process
-group is reaped. Delivery through the hub retains its documented at-least-once
-provider-effect boundary: a completed replay is deduplicated by the delivery
-bridge, but an effect interrupted by a process crash needs reconciliation.
+queued follow-ups before returning the participant result. Synapse joins the
+assistant's text blocks in order with newlines. Thinking blocks and tool
+arguments stay out of the answer. A tool-only message still contributes to
+token and cost totals. A run that settles without any text reports an error.
+
+A terminated child, malformed/oversize frame or timeout yields an error,
+and the owned process group is reaped. Delivery through the hub retains its
+documented at-least-once provider-effect boundary: a completed replay is
+deduplicated by the delivery bridge, but an effect interrupted by a process
+crash needs reconciliation.
 
 See the [Participant CLI](cli.md) and [delivery contract](coordination-spec.md)
 for the surrounding bus semantics.

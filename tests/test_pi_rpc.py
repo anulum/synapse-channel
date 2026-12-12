@@ -175,3 +175,57 @@ def test_non_assistant_events_are_ignored_and_missing_usage_stop_is_refused() ->
     }
     with pytest.raises(PiRpcError, match="stop reason"):
         assistant_metrics(final)
+
+
+def test_mixed_assistant_blocks_only_emit_ordered_text() -> None:
+    """Keep visible text around non-text blocks, even across a split UTF-8 sequence."""
+    frame = json.dumps(
+        {
+            "type": "message_end",
+            "message": {
+                "role": "assistant",
+                "content": [
+                    {"type": "thinking", "thinking": "internal"},
+                    {"type": "text", "text": "začiatok"},
+                    {
+                        "type": "toolCall",
+                        "id": "c1",
+                        "name": "read",
+                        "arguments": {"path": "notes"},
+                    },
+                    {"type": "text", "text": "koniec"},
+                ],
+                "stopReason": "aborted",
+                "usage": {"input": 7, "output": 3, "cost": {"total": 0.125}},
+            },
+        },
+        ensure_ascii=False,
+    ).encode("utf-8")
+    decoder = PiRpcDecoder()
+    split = frame.index("č".encode()) + 1
+    assert decoder.feed(frame[:split]) == ()
+    (record,) = decoder.feed(frame[split:] + b"\n")
+    decoder.finish()
+    assert assistant_text(record) == ("začiatok\nkoniec", True)
+    assert assistant_metrics(record) == (7, 3, 0.125, "aborted")
+
+
+def test_tool_only_message_retains_usage_without_becoming_answer_text() -> None:
+    """Decode a tool request and following reply without copying arguments into the answer."""
+    decoder = PiRpcDecoder()
+    update, request, reply = decoder.feed(
+        b'{"type":"message_update","message":{"role":"assistant",'
+        b'"content":[{"type":"text","text":"partial"}]}}\n'
+        b'{"type":"message_end","message":{"role":"assistant","stopReason":"toolUse",'
+        b'"content":[{"type":"toolCall","id":"c1","name":"read","arguments":{"path":"notes"}}],'
+        b'"usage":{"input":8,"output":2,"cost":{"total":0.25}}}}\n'
+        b'{"type":"message_end","message":{"role":"assistant","stopReason":"stop",'
+        b'"content":[{"type":"text","text":"done"}],'
+        b'"usage":{"input":4,"output":1,"cost":{"total":0.125}}}}\n'
+    )
+    decoder.finish()
+    assert assistant_text(update) is None and assistant_metrics(update) is None
+    assert assistant_text(request) == ("", False)
+    assert assistant_metrics(request) == (8, 2, 0.25, "toolUse")
+    assert assistant_text(reply) == ("done", False)
+    assert assistant_metrics(reply) == (4, 1, 0.125, "stop")

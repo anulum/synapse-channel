@@ -192,11 +192,20 @@ for row in sys.stdin.buffer:
             await running.command("prompt", message="test")
 
 
+async def _await_responder_start(marker: Path) -> None:
+    """Separate Python startup from the deadlines for RPC and descendant creation."""
+    async with asyncio.timeout(5):
+        while not marker.exists():
+            await asyncio.sleep(0.01)
+
+
 async def test_close_kills_descendant_after_rpc_leader_exits(tmp_path: Path) -> None:
     """An exited pi leader cannot strand a process in its owned process group."""
     pid_file = tmp_path / "descendant.pid"
+    ready = tmp_path / "parent-ready"
     parent = r"""
 import os,subprocess,sys
+open(sys.argv[2], "x").close()
 child=subprocess.Popen([sys.executable,'-c','import time;time.sleep(30)'],
     stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
 pending=sys.argv[1]+'.pending'
@@ -204,13 +213,14 @@ with open(pending,'w',encoding='ascii') as target:target.write(str(child.pid))
 os.replace(pending,sys.argv[1])
 """
     running = PiRpcProcess(
-        [sys.executable, "-u", "-c", parent, str(pid_file)],
+        [sys.executable, "-u", "-c", parent, str(pid_file), str(ready)],
         cwd=tmp_path,
         environment=os.environ,
         timeout=5,
     )
     await running.start()
     try:
+        await _await_responder_start(ready)
         for _ in range(50):
             if pid_file.exists():
                 break
@@ -252,19 +262,22 @@ async def test_receipt_timeout_closes_unresponsive_child(tmp_path: Path) -> None
 
 async def test_missing_settlement_times_out_and_closes_child(tmp_path: Path) -> None:
     """An accepted prompt without agent_settled is an error, not an answer."""
+    ready = tmp_path / "responder-ready"
     responder = r"""
 import json,sys,time
+open(sys.argv[1], "x").close()
 request=json.loads(sys.stdin.readline())
 print(json.dumps({'type':'response','id':request['id'],
                   'command':request['type'],'success':True}),flush=True)
 time.sleep(30)
 """
     async with PiRpcProcess(
-        [sys.executable, "-u", "-c", responder],
+        [sys.executable, "-u", "-c", responder, str(ready)],
         cwd=tmp_path,
         environment=os.environ,
         timeout=0.5,
     ) as child:
+        await _await_responder_start(ready)
         await child.command("prompt", message="Question")
         with pytest.raises(PiRpcError, match="did not settle"):
             await child.next_settled()
