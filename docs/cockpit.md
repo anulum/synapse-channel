@@ -72,8 +72,13 @@ All displayed times are UTC.
 Quota and sign-in evidence expire after ten minutes. An elapsed quota reset
 also makes the current value unknown. Unknown and stale values have no current
 meter; an observed zero remains `0%`. Suspended or lapsed accounts are unavailable.
-Historical points remain visible so an old observation is not mistaken for a
-current allowance. These are advisory reported limits, not a spending guarantee.
+Between the 30-second polls, the panel checks account deadlines every second
+using the report time and elapsed browser time. At the first check on or
+after lapse, the account loses its current meters. Historical points remain
+visible. For quota and sign-in freshness, the panel uses the greater of the
+reported age and the age derived from the observation timestamp. A recent
+sign-in can still be visible after plan expiry. Reported limits are advisory and cannot
+guarantee that a request will succeed.
 
 The **Seat sign-ins** matrix shows only account bindings verified from local
 collector evidence. It identifies the host, seat, provider and observation age.

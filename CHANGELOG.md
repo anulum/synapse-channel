@@ -51,6 +51,10 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- Remove current quota meters when an account lapses between dashboard
+  refreshes. Keep its history visible and use the older of reported and
+  timestamp-based ages for quota and seat observations.
+
 - Keep other providers eligible when a price, quota or timestamp exceeds
   the numeric range. Reject boolean measurements and task estimates. Use
   the same cost estimate for the ceiling, ranking and reported choice.

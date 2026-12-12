@@ -136,6 +136,12 @@ first), with the spine kept at every width.
 
 ## Data contract
 
+The [private allowance panel](../../docs/cockpit.md#private-usage-allowances)
+reads `/allowances.json` every 30 seconds. Between polls it checks the
+account lapse, quota reset and age of each observation on the browser's
+monotonic clock. A lapsed plan keeps its history and loses its current meters.
+A seat sign-in describes the last verified binding independently of plan status.
+
 | Endpoint | Cadence | Serves |
 |---|---|---|
 | `/snapshot.json` | 2 s poll | fleet, claims, task graph, risk, board — the primary feed |

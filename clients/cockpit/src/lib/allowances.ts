@@ -203,6 +203,22 @@ export function parseAllowances(value: unknown): AllowanceObservation | null {
     accounts: [...accounts.values()], signIns };
 }
 
+/** A server denial stays in force. A granted account can lapse before the next poll. */
+export function currentAccountUsable(
+  observation: AllowanceObservation, account: AllowanceAccount, elapsedSeconds: number,
+): boolean {
+  return age(elapsedSeconds) && account.usable && account.status === "active" &&
+    (account.lapsesAt === null || observation.asOf + elapsedSeconds * 1000 < account.lapsesAt);
+}
+
+/** Use the older of the reported and timestamp-derived ages for display and expiry. */
+export function allowanceAge(
+  observation: AllowanceObservation, evidence: AllowanceBucket | AllowanceSignIn, elapsedSeconds: number,
+): number {
+  const timestamp = "seenAt" in evidence ? evidence.seenAt : evidence.observedAt;
+  return Math.max(evidence.ageSeconds, (observation.asOf - timestamp) / 1000) + elapsedSeconds;
+}
+
 /** Re-evaluate a current bucket as the received observation ages on the browser's clock. */
 export function currentAllowanceState(
   observation: AllowanceObservation, bucket: AllowanceBucket, elapsedSeconds: number,
@@ -210,8 +226,7 @@ export function currentAllowanceState(
   if (!Number.isFinite(elapsedSeconds) || elapsedSeconds < 0) return "unknown";
   if (bucket.state !== "fresh") return bucket.state;
   if (bucket.resetsAt !== null && bucket.resetsAt <= observation.asOf + elapsedSeconds * 1000) return "unknown";
-  const observedAge = Math.max(bucket.ageSeconds, (observation.asOf - bucket.observedAt) / 1000);
-  return observedAge + elapsedSeconds > observation.freshnessSeconds ? "stale" : "fresh";
+  return allowanceAge(observation, bucket, elapsedSeconds) > observation.freshnessSeconds ? "stale" : "fresh";
 }
 
 /** Flatten quota bars by the account's lapse deadline, preserving unknown deadlines at the end. */

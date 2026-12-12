@@ -9,7 +9,9 @@
 import { memo, useEffect, useId, useState, type JSX } from "react";
 import { useCockpitI18n } from "../context/CockpitI18n";
 import {
+  allowanceAge,
   allowanceRows,
+  currentAccountUsable,
   currentAllowanceState,
   fetchAllowances,
   formatAllowancePercent,
@@ -146,25 +148,26 @@ export function Allowances({ revision, endpoint = "/allowances.json" }: {
         <h3>{t("allowances.remaining")}</h3>
         <ul className="allowances__bars">{rows.map(({ account, bucket }) => {
           const current = currentAllowanceState(observation, bucket, elapsed);
-          const remaining = account.usable && current === "fresh" ? bucket.remainingPercent : null;
+          const usable = currentAccountUsable(observation, account, elapsed);
+          const remaining = usable && current === "fresh" ? bucket.remainingPercent : null;
           const label = `${account.vendor} · ${account.id} · ${bucket.name}`;
           return <li key={JSON.stringify([account.id, bucket.name])}>
             <div className="allowances__bar-label"><strong>{label}</strong>
-              <span>{!account.usable ? t("allowances.inactive") : remaining !== null
+              <span>{!usable ? t("allowances.inactive") : remaining !== null
                 ? formatAllowancePercent(remaining, locale)
                 : t(current === "stale" ? "allowances.stale" : "allowances.unknown")}</span></div>
             {remaining !== null && <meter min={0} max={100} value={remaining} aria-label={label} />}
             <div className="allowances__meta">
               <span>{t("allowances.resets")}: {bucket.resetsAt === null ? t("allowances.unknown") : utc(bucket.resetsAt, locale)}</span>
               <span>{t("allowances.lapses")}: {account.lapsesAt === null ? t("allowances.unknown") : utc(account.lapsesAt, locale)}</span>
-              <span>{t("allowances.age", { seconds: Math.floor(bucket.ageSeconds + elapsed) })}</span>
+              <span>{t("allowances.age", { seconds: Math.floor(allowanceAge(observation, bucket, elapsed)) })}</span>
             </div>
           </li>;
         })}</ul>
         <div className="allowances__accounts">{observation.accounts.map((account) =>
           <article className="allowances__account" key={account.id}>
             <h3>{account.vendor} · {account.id}</h3>
-            {!account.usable && <p>{t("allowances.inactive")}</p>}
+            {!currentAccountUsable(observation, account, elapsed) && <p>{t("allowances.inactive")}</p>}
             {account.buckets.length === 0 ? <p>{t("allowances.noReadings")} {t("allowances.unknown")}</p> :
               account.buckets.map((bucket) => <HistoryChart key={bucket.name}
                 accountId={account.id} bucket={bucket} observation={observation} />)}
@@ -180,7 +183,8 @@ export function Allowances({ revision, endpoint = "/allowances.json" }: {
             {observation.accounts.map((account) => <th scope="col" key={account.id}>{account.id}</th>)}
             <th scope="col">{t("allowances.seen")}</th></tr></thead>
           <tbody>{observation.signIns.map((row) => {
-            const fresh = row.state === "fresh" && row.ageSeconds + elapsed <= observation.freshnessSeconds;
+            const age = allowanceAge(observation, row, elapsed);
+            const fresh = row.state === "fresh" && age <= observation.freshnessSeconds;
             return <tr key={JSON.stringify([row.host, row.seat, row.vendor])}>
               <th scope="row">{row.host}</th><td>{row.seat}</td><td>{row.vendor}</td>
               {observation.accounts.map((account) => <td key={account.id}>
@@ -188,7 +192,7 @@ export function Allowances({ revision, endpoint = "/allowances.json" }: {
                   row.lastAccountId === account.id ? t("allowances.stale") : "—"}
               </td>)}
               <td>{utc(row.seenAt, locale)} · {row.state === "unknown" ? t("allowances.unknown") :
-                t("allowances.age", { seconds: Math.floor(row.ageSeconds + elapsed) })}</td>
+                t("allowances.age", { seconds: Math.floor(age) })}</td>
             </tr>;
           })}</tbody>
         </table></div>}

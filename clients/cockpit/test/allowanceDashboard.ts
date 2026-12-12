@@ -25,7 +25,7 @@ export interface AllowanceDashboard {
 }
 
 /** Start the production Python server with actual owner-local ledger observations and role files. */
-export async function startAllowanceDashboard(): Promise<AllowanceDashboard> {
+export async function startAllowanceDashboard(cockpitDist?: string): Promise<AllowanceDashboard> {
   const directory = mkdtempSync(join(tmpdir(), "allowance-dashboard-"));
   const token = "disposable-allowance-owner-" + randomUUID();
   const viewer = "disposable-allowance-viewer-" + randomUUID();
@@ -63,7 +63,7 @@ server = start_dashboard_server(
     host="127.0.0.1", port=0, uri="ws://127.0.0.1:1", name="allowance-client-test",
     token=None, ready_timeout=0.05, response_timeout=0.05, refresh_seconds=2,
     allow_non_loopback=False, dashboard_access_file=policy, operator=True,
-    allowances_store=store, cockpit_dist=root / "static",
+    allowances_store=store, cockpit_dist=Path(sys.argv[5]),
 )
 print(server.url("/"), flush=True)
 try:
@@ -72,7 +72,7 @@ finally:
     server.close()
 `;
   const child: ChildProcessWithoutNullStreams = spawn(
-    python, ["-u", "-c", program, resolve("../../tests"), directory, token, viewer],
+    python, ["-u", "-c", program, resolve("../../tests"), directory, token, viewer, cockpitDist ?? staticRoot],
   );
   let diagnostics = "";
   child.stderr.on("data", (chunk: Buffer) => {

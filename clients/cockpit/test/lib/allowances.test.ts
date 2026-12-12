@@ -10,7 +10,7 @@
 import { afterAll, afterEach, beforeAll, expect, it } from "vitest";
 import { resetCockpitAuth, unlockCockpit } from "../../src/lib/auth";
 import {
-  allowanceRows, currentAllowanceState, fetchAllowances, formatAllowancePercent,
+  allowanceAge, allowanceRows, currentAccountUsable, currentAllowanceState, fetchAllowances, formatAllowancePercent,
   parseAllowances, type AllowanceObservation,
 } from "../../src/lib/allowances";
 import { startAllowanceDashboard, DASHBOARD_START_HANG_GUARD_MS, type AllowanceDashboard } from "../allowanceDashboard";
@@ -194,4 +194,35 @@ it("loads both actual windows and discards denied, absent, unavailable and incom
   const controller = new AbortController(); controller.abort();
   expect(await fetchAllowances(endpoint("/allowances.json"), 7, controller.signal))
     .toEqual({ status: "unavailable", observation: null });
+});
+
+it("withdraws usable plans exactly at lapse without reviving a denied account", () => {
+  const plan = observation.accounts.find((account) => account.id === "account-b");
+  if (!plan || plan.lapsesAt === null) throw new Error("Missing dated plan");
+  const seconds = (plan.lapsesAt - observation.asOf) / 1000;
+  expect(currentAccountUsable(observation, plan, seconds - 0.001)).toBe(true);
+  expect(currentAccountUsable(observation, plan, seconds)).toBe(false);
+  expect(currentAccountUsable(observation, plan, seconds + 1)).toBe(false);
+  expect(currentAccountUsable(observation, { ...plan, lapsesAt: null }, seconds + 1)).toBe(true);
+  expect(currentAccountUsable(observation, { ...plan, usable: false }, 0)).toBe(false);
+  for (const status of ["expired", "suspended"] as const) {
+    expect(currentAccountUsable(observation, { ...plan, status }, 0)).toBe(false);
+  }
+  for (const elapsed of [-1, Infinity, NaN]) {
+    expect(currentAccountUsable(observation, plan, elapsed)).toBe(false);
+  }
+});
+
+it("uses the older evidence age for both a quota and a seat observation", () => {
+  const signIn = observation.signIns.find((row) => row.state === "fresh");
+  const bucket = allowanceRows(observation.accounts).find((row) => row.bucket.state === "fresh")?.bucket;
+  if (!signIn || !bucket) throw new Error("Expected fresh dashboard evidence");
+  const earlier = observation.asOf - 599_500;
+  const binding = { ...signIn, seenAt: earlier, ageSeconds: 0 };
+  const reading = { ...bucket, observedAt: earlier, ageSeconds: 0, resetsAt: null };
+  expect(allowanceAge(observation, binding, 0.5)).toBe(600);
+  expect(allowanceAge(observation, { ...binding, ageSeconds: 601 }, 1)).toBe(602);
+  expect(allowanceAge(observation, reading, 1)).toBe(600.5);
+  expect(currentAllowanceState(observation, reading, 0.5)).toBe("fresh");
+  expect(currentAllowanceState(observation, reading, 1)).toBe("stale");
 });
