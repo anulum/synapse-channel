@@ -13,7 +13,6 @@ Callers retain the current enrollment registry, replay store and trusted clock.
 
 from __future__ import annotations
 
-import json
 import math
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -30,6 +29,7 @@ from synapse_channel.core.protected_write_request import (
     parse_protected_write_request,
 )
 from synapse_channel.core.protected_write_session_scope import ProtectedSessionScope
+from synapse_channel.core.protocol import loads_document
 
 
 @dataclass(frozen=True)
@@ -159,7 +159,7 @@ def _validate_protected_session_scope(
     """
     if type(now) not in (int, float) or not math.isfinite(now):
         raise ValueError("session clock must be finite")
-    frame = json.loads(parsed.canonical_bytes)
+    frame = loads_document(parsed.canonical_bytes)
     enrollment = enrollments.get(frame["session_id"])
     if enrollment is None or enrollment.revoked or enrollment.key.revoked:
         raise ValueError("session unavailable")
@@ -237,7 +237,7 @@ def authenticate_protected_request(
         now=now,
     )
     result = verify_frame(
-        json.loads(parsed.canonical_bytes),
+        loads_document(parsed.canonical_bytes),
         keys={enrollment.key.key_id: enrollment.key},
         replay_cache=replay_cache,
         now=now,
@@ -245,6 +245,6 @@ def authenticate_protected_request(
     )
     if result != VerificationResult.OK:
         raise ValueError(f"protected session authentication refused: {result.value}")
-    frame = json.loads(parsed.canonical_bytes)
+    frame = loads_document(parsed.canonical_bytes)
     expires_at = float(frame["auth"]["timestamp"]) + replay_cache.window_seconds
     return AuthenticatedProtectedRequest(parsed, enrollment, now, expires_at)

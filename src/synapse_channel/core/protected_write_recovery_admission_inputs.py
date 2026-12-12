@@ -9,11 +9,10 @@
 
 from __future__ import annotations
 
-import json
-
 from synapse_channel.core.protected_write_admission import ProtectedWriteAdmission
 from synapse_channel.core.protected_write_lifecycle import ProtectedWriteReservation
 from synapse_channel.core.protected_write_recovery_candidate import ProtectedRecoveryCandidate
+from synapse_channel.core.protocol import loads_document
 
 
 def verify_protected_recovery_admission_inputs(
@@ -51,7 +50,7 @@ def verify_protected_recovery_admission_inputs(
     """
     if candidate.parent != parent:
         raise ValueError("recovery candidate parent is no longer actor-current")
-    body = json.loads(parent.result_bytes)["body"]
+    body = loads_document(parent.result_bytes)["body"]
     # Keep local custody checking alongside the actor and state-transfer guards.
     if (
         not parent.holds_custody
@@ -61,8 +60,8 @@ def verify_protected_recovery_admission_inputs(
         raise ValueError("recovery candidate requires current blocked custody")
     if admission.proposal_bytes != candidate.proposal_bytes:
         raise ValueError("recovery admission differs from retained candidate proposal")
-    source = json.loads(admission.request_bytes)
-    origin = json.loads(parent.admission.request_bytes)
+    source = loads_document(admission.request_bytes)
+    origin = loads_document(parent.admission.request_bytes)
     if (
         source["type"] != "protected_write_recover"
         or source["body"]["parent_reservation_id"] != parent.admission.reservation_id

@@ -23,6 +23,7 @@ from synapse_channel.a2a_outcome import observed_task
 from synapse_channel.a2a_push_delivery import PushDeliveryAttempt
 from synapse_channel.a2a_validation import TERMINAL_TASK_STATES
 from synapse_channel.core.numeric_coercion import safe_float
+from synapse_channel.core.protocol import MAX_DOCUMENT_DEPTH, exceeds_json_depth, loads_document
 from synapse_channel.execution_outcome import OutcomeState
 
 STALE_INFLIGHT_MESSAGE = "Recovered from stale in-flight task state after restart"
@@ -34,6 +35,28 @@ DEFAULT_MAX_PUSH_CONFIGS_PER_TASK = 16
 DEFAULT_MAX_PUSH_DELIVERY_ATTEMPTS_PER_TASK = 256
 DEFAULT_TASK_RETENTION_SECONDS = 7 * 24 * 60 * 60
 StateWriter = Callable[[Path, str], None]
+
+
+def _read_state(path: Path) -> JsonMap:
+    """Require a UTF-8 JSON object before restoring any part of the store."""
+    try:
+        state = loads_document(path.read_text(encoding="utf-8"))
+    except ValueError as exc:
+        raise A2AStoreError(f"Invalid A2A state file: {path}") from exc
+    if not isinstance(state, dict):
+        raise A2AStoreError(f"Invalid A2A state file: {path}")
+    return state
+
+
+def _encode_state(state: JsonMap) -> str:
+    """Include the enclosing checkpoint in the reader's nesting budget."""
+    try:
+        text = json.dumps(state, sort_keys=True)
+    except RecursionError as exc:
+        raise A2AStoreError("A2A state exceeds the encoder nesting limit") from exc
+    if exceeds_json_depth(text, MAX_DOCUMENT_DEPTH):
+        raise A2AStoreError("A2A state exceeds the document nesting limit")
+    return text
 
 
 def _write_state(path: Path, payload: str) -> None:
@@ -101,10 +124,7 @@ class A2ATaskStore:
         """Load persisted tasks, push configs, delivery evidence, and events."""
         if self._storage_path is None or not self._storage_path.exists():
             return
-        try:
-            data = json.loads(self._storage_path.read_text(encoding="utf-8"))
-        except json.JSONDecodeError as exc:
-            raise A2AStoreError(f"Invalid A2A state file: {self._storage_path}") from exc
+        data = _read_state(self._storage_path)
         tasks = data.get("tasks", {})
         push_configs = data.get("pushConfigs", {})
         push_delivery_attempts = data.get("pushDeliveryAttempts", {})
@@ -273,7 +293,7 @@ class A2ATaskStore:
             "eventHistory": self._event_history,
         }
         try:
-            self._state_writer(tmp_path, json.dumps(payload, sort_keys=True))
+            self._state_writer(tmp_path, _encode_state(payload))
             _restrict_state_file(tmp_path)
             tmp_path.replace(self._storage_path)
             _restrict_state_file(self._storage_path)
@@ -284,7 +304,11 @@ class A2ATaskStore:
             raise
 
     def put(self, task: JsonMap) -> JsonMap:
-        """Store and return ``task``."""
+        """Store and return ``task``.
+
+        A persistent store raises ``A2AStoreError`` and restores the previous
+        tasks when the resulting checkpoint exceeds the nesting limit.
+        """
         with self._lock:
             task_id = str(task["id"])
             previous_tasks = dict(self._tasks)

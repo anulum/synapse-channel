@@ -9,7 +9,6 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Literal
@@ -19,6 +18,7 @@ from synapse_channel.core.protected_write_custody import ProtectedClaimCustody
 from synapse_channel.core.protected_write_proposal import ProtectedWriteProposalLimits
 from synapse_channel.core.protected_write_request import parse_protected_write_request
 from synapse_channel.core.protected_write_result import parse_protected_write_result
+from synapse_channel.core.protocol import loads_document
 
 
 @dataclass(frozen=True)
@@ -39,7 +39,7 @@ class ProtectedWriteReservation:
     @classmethod
     def admitted(cls, admission: ProtectedWriteAdmission) -> ProtectedWriteReservation:
         """Initialize from an already validated, durably installed admission."""
-        body = json.loads(admission.result_bytes)["body"]
+        body = loads_document(admission.result_bytes)["body"]
         return cls(
             admission, admission.request_bytes, admission.result_bytes, body["admission_sequence"]
         )
@@ -47,7 +47,7 @@ class ProtectedWriteReservation:
     @property
     def holds_custody(self) -> bool:
         """Keep custody unless the validated phase is settled with known outcome."""
-        body = json.loads(self.result_bytes)["body"]
+        body = loads_document(self.result_bytes)["body"]
         return body["operation_phase"] != "settled" or body["outcome"] not in (
             "committed",
             "no_write",
@@ -127,10 +127,10 @@ def advance_protected_write_reservation(
     reply = parse_protected_write_result(
         result, request=request, limits=limits, reason_codes=reason_codes
     )
-    source = json.loads(parsed.canonical_bytes)
-    origin = json.loads(previous.admission.request_bytes)
-    old = json.loads(previous.result_bytes)["body"]
-    body = json.loads(reply.canonical_bytes)["body"]
+    source = loads_document(parsed.canonical_bytes)
+    origin = loads_document(previous.admission.request_bytes)
+    old = loads_document(previous.result_bytes)["body"]
+    body = loads_document(reply.canonical_bytes)["body"]
     if source["sender"] != context.principal or source["session_id"] != context.session_id:
         raise ValueError("transition caller/session mismatch")
     for field in (
@@ -168,7 +168,7 @@ def advance_protected_write_reservation(
         if old["operation_phase"] != "executing":
             raise ValueError("settlement requires the executing writer")
         outcome = source["body"]["outcome"]
-        proposal = json.loads(previous.admission.proposal_bytes)
+        proposal = loads_document(previous.admission.proposal_bytes)
         results = source["body"]["operation_results"]
         if [item["operation_id"] for item in results] != [
             item["operation_id"] for item in proposal["auxiliary_operations"]

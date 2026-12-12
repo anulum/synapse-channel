@@ -24,6 +24,7 @@ from typing import Final, cast
 
 from synapse_channel.core.entitlements import EntitlementError, active_events, validate_event
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.secure_path import (
     SecurePathError,
     apply_owner_only_dir,
@@ -171,7 +172,7 @@ def append_event(path: Path, event: Mapping[str, object]) -> bool:
         try:
             connection.execute("BEGIN IMMEDIATE")
             prior = [
-                json.loads(row[0])
+                loads_document(row[0])
                 for row in connection.execute("SELECT payload FROM events ORDER BY rowid")
             ]
             try:
@@ -212,7 +213,7 @@ def read_events(path: Path) -> tuple[dict[str, object], ...]:
     with closing(open_entitlement_store(path)) as connection:
         try:
             rows = connection.execute("SELECT payload FROM events ORDER BY rowid").fetchall()
-            decoded = [json.loads(payload) for (payload,) in rows]
+            decoded = [loads_document(payload) for (payload,) in rows]
         except (sqlite3.DatabaseError, json.JSONDecodeError) as exc:
             raise EntitlementStoreError("entitlement records are corrupt") from exc
     if not all(isinstance(item, dict) for item in decoded):

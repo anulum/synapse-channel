@@ -9,13 +9,13 @@
 
 from __future__ import annotations
 
-import json
 import logging
 import time
 from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING, Any
 
 from synapse_channel.core.persistence_connection import StoreConnection
+from synapse_channel.core.protocol import loads_document
 
 if TYPE_CHECKING:
     from synapse_channel.core.persistence import (
@@ -348,7 +348,7 @@ class ReceiptTable:
             rows = self.storage.connection.execute(query, parameters).fetchall()
         result: list[PendingDeliveryNotification] = []
         for row in rows:
-            frame = json.loads(str(row[4]))
+            frame = loads_document(str(row[4]))
             if not isinstance(frame, dict):
                 raise ValueError("stored delivery notification must be a JSON object")
             result.append(

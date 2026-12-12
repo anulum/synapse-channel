@@ -14,6 +14,8 @@ import logging
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
+from synapse_channel.core.protocol import loads_document
+
 if TYPE_CHECKING:
     from synapse_channel.core.persistence import (
         DeliveryReceiptState,
@@ -102,7 +104,7 @@ def legacy_receipt_row(
         Ten aggregate columns, or None for a malformed legacy fact.
     """
     try:
-        payload = json.loads(str(encoded))
+        payload = loads_document(str(encoded))
     except (TypeError, ValueError):
         return None
     if not isinstance(payload, dict):

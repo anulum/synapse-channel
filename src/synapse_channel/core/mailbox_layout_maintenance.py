@@ -36,6 +36,7 @@ from synapse_channel.core.mailbox_layout_schema import (
     _advance_layout_extent,
     _refresh_layout_extent,
 )
+from synapse_channel.core.protocol import loads_document
 
 _CHAT = "chat"
 _WATERMARK = "mailbox_watermark"
@@ -240,7 +241,7 @@ def _capped_through(payload: dict[str, Any], seq: int) -> int | None:
 
 def _object(payload: str) -> dict[str, Any] | None:
     try:
-        body = json.loads(payload)
+        body = loads_document(payload)
     except json.JSONDecodeError:
         return None
     if not isinstance(body, dict):

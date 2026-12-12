@@ -9,7 +9,6 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Awaitable, Callable, Mapping
 
 from synapse_channel.core.message_auth import MessageReplayCache
@@ -23,6 +22,7 @@ from synapse_channel.core.protected_write_session_auth import (
     authenticate_protected_request,
     recheck_authenticated_protected_request,
 )
+from synapse_channel.core.protocol import loads_document
 
 
 class ProtectedWriteRequestSession:
@@ -103,7 +103,7 @@ class ProtectedWriteRequestSession:
         self._busy = True
         try:
             parsed = parse_protected_write_request(raw, limits=self._limits)
-            frame = json.loads(parsed.canonical_bytes)
+            frame = loads_document(parsed.canonical_bytes)
             registry = self._current_enrollments()
             enrolled = registry.get(frame["session_id"])
             if enrolled is None or (self._bound is not None and self._bound != enrolled):

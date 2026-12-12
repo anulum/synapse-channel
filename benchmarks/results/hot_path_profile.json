@@ -86,5 +86,196 @@
       }
     }
   ],
-  "runs": 3
+  "runs": 3,
+  "bounded_document_comparison": {
+    "baseline": [
+      {
+        "chats": 100,
+        "host": {
+          "cpu": "x86_64",
+          "cpus": 12,
+          "isolation": "shared host, serial loopback, deterministic profiler",
+          "load_average": [
+            29.388671875,
+            36.10693359375,
+            31.69482421875
+          ],
+          "pid": 2590390,
+          "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+          "python": "3.12.16"
+        },
+        "lease_cycles": 20,
+        "median_chat_receipt_p50_us": 43186.217999391374,
+        "median_claim_p50_us": 22510.161000354856,
+        "median_durable_commits_per_operation": 2.515,
+        "median_python_share": 0.06700607882847832,
+        "median_stage_share": {
+          "asyncio": 0.017438346310120822,
+          "client logic": 0.002070395972375179,
+          "fsync": 0.017674456760516863,
+          "hub logic": 0.0305362697279091,
+          "json": 0.007714581599823468,
+          "other": 0.05117228130414622,
+          "socket io": 0.01586022276627622,
+          "sqlite durable commit": 0.838174638598831,
+          "sqlite statements": 0.01644969481044208,
+          "websocket framing": 0.009772756944983314
+        },
+        "per_run": [
+          {
+            "chat_receipt_p50_us": 40993.89549992338,
+            "claim_p50_us": 20477.474999097467,
+            "durable_commits_per_operation": 2.515,
+            "profiled_seconds": 10.076855963,
+            "stage_share": {
+              "asyncio": 0.017438346310120822,
+              "client logic": 0.002070395972375179,
+              "fsync": 0.017674456760516863,
+              "hub logic": 0.029517605698856003,
+              "json": 0.008271954000936632,
+              "other": 0.05117228130414622,
+              "socket io": 0.01274909222397506,
+              "sqlite durable commit": 0.838174638598831,
+              "sqlite statements": 0.013223452284052462,
+              "websocket framing": 0.009707776846189693
+            }
+          },
+          {
+            "chat_receipt_p50_us": 43186.217999391374,
+            "claim_p50_us": 22510.161000354856,
+            "durable_commits_per_operation": 2.515,
+            "profiled_seconds": 12.039261353,
+            "stage_share": {
+              "asyncio": 0.016948221657232768,
+              "client logic": 0.0019393948113089036,
+              "fsync": 0.016160647758636626,
+              "hub logic": 0.0305362697279091,
+              "json": 0.007404560328594106,
+              "other": 0.03784244769189868,
+              "socket io": 0.01586022276627622,
+              "sqlite durable commit": 0.8470857835027182,
+              "sqlite statements": 0.01644969481044208,
+              "websocket framing": 0.009772756944983314
+            }
+          },
+          {
+            "chat_receipt_p50_us": 50452.01999928395,
+            "claim_p50_us": 33847.099999547936,
+            "durable_commits_per_operation": 2.515,
+            "profiled_seconds": 14.168415174,
+            "stage_share": {
+              "asyncio": 0.020793410016712994,
+              "client logic": 0.002940260607018828,
+              "fsync": 0.018444835557865764,
+              "hub logic": 0.037515845454289876,
+              "json": 0.007714581599823468,
+              "other": 0.06278395946727927,
+              "socket io": 0.03579344321661533,
+              "sqlite durable commit": 0.7732989367862239,
+              "sqlite statements": 0.02936029406897729,
+              "websocket framing": 0.011354433225193404
+            }
+          }
+        ],
+        "runs": 3
+      }
+    ],
+    "baseline_commit": "0ee55854998b2531f15f1bbdcdc9d748880ba4d8",
+    "candidate": [
+      {
+        "chats": 100,
+        "host": {
+          "cpu": "x86_64",
+          "cpus": 12,
+          "isolation": "shared host, serial loopback, deterministic profiler",
+          "load_average": [
+            22.89794921875,
+            31.166015625,
+            30.53515625
+          ],
+          "pid": 2622336,
+          "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+          "python": "3.12.16"
+        },
+        "lease_cycles": 20,
+        "median_chat_receipt_p50_us": 42056.16199942597,
+        "median_claim_p50_us": 27688.343499903567,
+        "median_durable_commits_per_operation": 2.515,
+        "median_python_share": 0.07944840502143713,
+        "median_stage_share": {
+          "asyncio": 0.021546965981286775,
+          "client logic": 0.0026176820277888932,
+          "fsync": 0.014426435830672612,
+          "hub logic": 0.03374242040567739,
+          "json": 0.008371449133219851,
+          "other": 0.057507468497017794,
+          "socket io": 0.028658783614060917,
+          "sqlite durable commit": 0.7993402929496317,
+          "sqlite statements": 0.0206186140871798,
+          "websocket framing": 0.013169887473464224
+        },
+        "per_run": [
+          {
+            "chat_receipt_p50_us": 42056.16199942597,
+            "claim_p50_us": 23244.948500177998,
+            "durable_commits_per_operation": 2.515,
+            "profiled_seconds": 15.316784503000001,
+            "stage_share": {
+              "asyncio": 0.013971280327022047,
+              "client logic": 0.0015608552823418939,
+              "fsync": 0.013802407806846977,
+              "hub logic": 0.028066066667961697,
+              "json": 0.007064340820281633,
+              "other": 0.04308099189296268,
+              "socket io": 0.01954393136113968,
+              "sqlite durable commit": 0.8482557759074846,
+              "sqlite statements": 0.016212702800079345,
+              "websocket framing": 0.008441647133879498
+            }
+          },
+          {
+            "chat_receipt_p50_us": 50278.723500014166,
+            "claim_p50_us": 27688.343499903567,
+            "durable_commits_per_operation": 2.515,
+            "profiled_seconds": 13.04869638,
+            "stage_share": {
+              "asyncio": 0.021546965981286775,
+              "client logic": 0.0026176820277888932,
+              "fsync": 0.014426435830672612,
+              "hub logic": 0.03374242040567739,
+              "json": 0.008371449133219851,
+              "other": 0.057507468497017794,
+              "socket io": 0.028658783614060917,
+              "sqlite durable commit": 0.7993402929496317,
+              "sqlite statements": 0.0206186140871798,
+              "websocket framing": 0.013169887473464224
+            }
+          },
+          {
+            "chat_receipt_p50_us": 39447.95750066987,
+            "claim_p50_us": 31284.38050043769,
+            "durable_commits_per_operation": 2.515,
+            "profiled_seconds": 9.919232286,
+            "stage_share": {
+              "asyncio": 0.02499355492964005,
+              "client logic": 0.0030672495736329825,
+              "fsync": 0.028146500349029133,
+              "hub logic": 0.04489911166094853,
+              "json": 0.010948823343242355,
+              "other": 0.06333744909741894,
+              "socket io": 0.03962778939603915,
+              "sqlite durable commit": 0.7419131431559259,
+              "sqlite statements": 0.026052602010816547,
+              "websocket framing": 0.01701377648330637
+            }
+          }
+        ],
+        "runs": 3
+      }
+    ],
+    "candidate_manifest_sha256": "fad080875ad286785ceb9e202a6a7d469201737dc3b696c8928fd9aa02e67cb5",
+    "date": "2026-12-12",
+    "harness_sha256": "0f382ff99a8b3e5f81d41ccabcd68414e2853300171cd821001be4826ab906ff",
+    "method": "Default workloads on a shared Linux host, CPython 3.12.16. Three profiles per version, baseline first."
+  }
 }

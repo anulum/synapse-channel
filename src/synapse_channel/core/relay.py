@@ -32,6 +32,7 @@ from pathlib import Path
 from typing import Any
 
 from synapse_channel.core.numeric_coercion import safe_int
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.relay_codec import LITE_KEYS, LITE_VERSION, decode_lite, encode_lite
 
 __all__ = (
@@ -88,8 +89,8 @@ def read_jsonl_since(path: str | Path, offset: int) -> tuple[list[dict[str, Any]
     Returns
     -------
     tuple[list[dict[str, Any]], int]
-        The newly consumed objects (non-dict and blank lines are skipped) and
-        the updated byte cursor.
+        The consumed objects and updated cursor. Skip blank lines, non-objects
+        and records deeper than 512 levels. Retry an invalid unterminated tail.
     """
     src = Path(path)
     try:
@@ -127,7 +128,7 @@ def read_jsonl_since(path: str | Path, offset: int) -> tuple[list[dict[str, Any]
             if not text:
                 break
             try:
-                obj = json.loads(text)
+                obj = loads_document(text)
             except json.JSONDecodeError:
                 break
             if isinstance(obj, dict):
@@ -140,7 +141,7 @@ def read_jsonl_since(path: str | Path, offset: int) -> tuple[list[dict[str, Any]
         if not text:
             continue
         try:
-            obj = json.loads(text)
+            obj = loads_document(text)
         except json.JSONDecodeError:
             continue
         if isinstance(obj, dict):

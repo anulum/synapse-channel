@@ -26,6 +26,7 @@ from synapse_channel.core.entitlement_store import (
 from synapse_channel.core.entitlement_view import entitlement_view
 from synapse_channel.core.entitlements import parse_quantity, parse_time
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.secure_path import (
     SecurePathError,
     apply_owner_only_dir,
@@ -220,10 +221,10 @@ def _task(row: sqlite3.Row) -> dict[str, Any]:
     return {
         "task_id": row["task_id"],
         "state": row["state"],
-        "bundle": json.loads(row["bundle"]),
-        "allowance": json.loads(row["allowance"]),
-        "result": json.loads(row["result"]) if row["result"] else None,
-        "usage": json.loads(row["usage"]) if row["usage"] else None,
+        "bundle": loads_document(row["bundle"]),
+        "allowance": loads_document(row["allowance"]),
+        "result": loads_document(row["result"]) if row["result"] else None,
+        "usage": loads_document(row["usage"]) if row["usage"] else None,
         "offered_by": row["offered_by"],
         "created_at": row["created_at"],
         "updated_at": row["updated_at"],
@@ -236,7 +237,7 @@ def _load(db: sqlite3.Connection, task_id: str, at: datetime) -> sqlite3.Row:
         raise AppTaskError("task not found")
     if (
         row["state"] in {"offered", "accepted"}
-        and parse_time(json.loads(row["bundle"])["expires_at"], "expires_at") <= at
+        and parse_time(loads_document(row["bundle"])["expires_at"], "expires_at") <= at
     ):
         stamp = at.isoformat()
         db.execute(
@@ -288,7 +289,12 @@ def offer(
         )
         db.execute(
             "INSERT INTO events(task_id, action, at, detail) VALUES(?,?,?,?)",
-            (task_id, "offer", stamp, _json({"allowance": json.loads(allowance), "actor": actor})),
+            (
+                task_id,
+                "offer",
+                stamp,
+                _json({"allowance": loads_document(allowance), "actor": actor}),
+            ),
         )
         return _task(db.execute("SELECT * FROM tasks WHERE task_id=?", (task_id,)).fetchone())
 
@@ -310,7 +316,7 @@ def history(path: Path, task_id: str) -> tuple[dict[str, Any], ...]:
             (task_id,),
         )
         return tuple(
-            {"action": row["action"], "at": row["at"], "detail": json.loads(row["detail"])}
+            {"action": row["action"], "at": row["at"], "detail": loads_document(row["detail"])}
             for row in rows
         )
 
@@ -410,8 +416,8 @@ def verify(path: Path, task_id: str, *, now: datetime | None = None) -> dict[str
         row = _load(db, task_id, at)
         if row["state"] != "result_attached":
             raise AppTaskError(f"cannot verify task in state {row['state']}")
-        rule = json.loads(row["bundle"])["verifier"]
-        result = json.loads(row["result"])
+        rule = loads_document(row["bundle"])["verifier"]
+        result = loads_document(row["result"])
         actual = result["payload"].get(rule["field"])
         if type(actual) is not type(rule["equals"]) or actual != rule["equals"]:
             raise AppTaskError("task-specific result verifier did not pass")
@@ -439,7 +445,7 @@ def correct_usage(
         row = _load(db, task_id, at)
         if row["state"] != "verified":
             raise AppTaskError("usage correction requires a verified task")
-        prior = json.loads(row["usage"])
+        prior = loads_document(row["usage"])
         revised = {
             "amount": amount,
             "measurement": "manual",

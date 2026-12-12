@@ -9,7 +9,6 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
@@ -37,6 +36,7 @@ from synapse_channel.core.protected_write_request import (
     parse_protected_write_request,
     protected_write_operation_key,
 )
+from synapse_channel.core.protocol import loads_document
 
 if TYPE_CHECKING:
     from synapse_channel.core.state import SynapseState
@@ -125,8 +125,8 @@ def prepare_protected_writer_input(
     a root, changes state, authenticates a claimed string or activates dispatch.
     """
     parsed = parse_protected_write_proposal(proposal, limits=policy.limits)
-    origin = json.loads(admission.request_bytes)
-    admitted = json.loads(admission.result_bytes)["body"]
+    origin = loads_document(admission.request_bytes)
+    admitted = loads_document(admission.result_bytes)["body"]
     if (
         parsed.canonical_bytes != admission.proposal_bytes
         or parsed.proposal_sha256 != origin["proposal_sha256"]
@@ -215,8 +215,8 @@ def verify_prepared_begin(
         or state.protected_claim_custody.get(reservation_id) != current.custody
     ):
         raise ValueError("prepared writer has stale reservation custody")
-    source = json.loads(current.request_bytes)
-    body = json.loads(current.result_bytes)["body"]
+    source = loads_document(current.request_bytes)
+    body = loads_document(current.result_bytes)["body"]
     if (
         source["type"] != "protected_write_begin"
         or body["operation_phase"] != "executing"

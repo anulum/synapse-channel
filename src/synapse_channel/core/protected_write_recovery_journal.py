@@ -26,6 +26,7 @@ from synapse_channel.core.protected_write_request import (
     parse_protected_write_request,
     protected_write_operation_key,
 )
+from synapse_channel.core.protocol import loads_document
 
 if TYPE_CHECKING:
     from synapse_channel.core.state import SynapseState
@@ -77,7 +78,7 @@ def protected_recovery_event_payload(
     ValueError
         If the request is malformed or is not recovery.
     """
-    source = json.loads(
+    source = loads_document(
         parse_protected_write_request(request, limits=policy.limits).canonical_bytes
     )
     if source["type"] != "protected_write_recover":
@@ -203,7 +204,7 @@ def restore_protected_recovery(
         raise ValueError("recovery evidence policy is unavailable")
     raw = payload["request"]
     parsed = parse_protected_write_request(raw, limits=policy.limits)
-    source = json.loads(parsed.canonical_bytes)
+    source = loads_document(parsed.canonical_bytes)
     if (
         source["type"] != "protected_write_recover"
         or source["enrollment_revision"] != payload["enrollment_revision"]

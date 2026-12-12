@@ -1610,6 +1610,18 @@ Inbound hub and A2A JSON frames use `loads_bounded()` from
 nesting before calling `json.loads`, so a malformed or deeply nested frame fails
 as a normal JSON decode error instead of recursing through the interpreter.
 
+Core accepts at most 64 levels of nested arrays and objects in an
+incoming frame. When reading JSON documents, including stored rows,
+local configuration and exported records, Core allows up to 512 levels.
+The outermost object or array counts as one level. Brackets inside
+strings do not count. A stricter limit, such as a protected write's
+enrollment budget, still applies.
+
+The document reader reports excessive nesting as a JSON decoding error.
+For example, a relay skips a rejected line that ends in a newline and
+keeps the cursor before an incomplete final line. Journal import
+verifies the manifest and records before creating the output database.
+
 `tools/fuzz_protocol_decode.py` is the local decoder hardening evidence harness.
 Run `PYTHONPATH=src python tools/fuzz_protocol_decode.py --smoke` for the
 deterministic seed corpus, or install Atheris and run

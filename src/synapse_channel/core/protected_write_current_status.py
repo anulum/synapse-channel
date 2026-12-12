@@ -30,6 +30,7 @@ from synapse_channel.core.protected_write_lifecycle import ProtectedWriteReserva
 from synapse_channel.core.protected_write_proposal import ProtectedWriteProposalLimits
 from synapse_channel.core.protected_write_result import parse_protected_write_result
 from synapse_channel.core.protected_write_session_auth import ProtectedSessionEnrollment
+from synapse_channel.core.protocol import loads_document
 
 
 def _require_begun_phase(
@@ -105,9 +106,9 @@ class ProtectedWriteCurrentStatus:
         enrolment, signer isolation and installed-role custody remain separate
         deployment obligations.
         """
-        source = cast(dict[str, Any], json.loads(begun.request_bytes))
-        body = cast(dict[str, Any], json.loads(begun.result_bytes)["body"])
-        admission = cast(dict[str, Any], json.loads(begun.admission.request_bytes))
+        source = cast(dict[str, Any], loads_document(begun.request_bytes))
+        body = cast(dict[str, Any], loads_document(begun.result_bytes)["body"])
+        admission = cast(dict[str, Any], loads_document(begun.admission.request_bytes))
         _require_begun_phase(source, body, begun)
         if (
             enrollment.principal != source["sender"]
@@ -239,10 +240,10 @@ class ProtectedWriteCurrentStatus:
             limits=self._limits,
             reason_codes=self._reason_codes,
         )
-        response = cast(dict[str, Any], json.loads(parsed.canonical_bytes))
+        response = cast(dict[str, Any], loads_document(parsed.canonical_bytes))
         self._verify_response(response)
         body = cast(dict[str, Any], response["body"])
-        begun = cast(dict[str, Any], json.loads(self._begun.result_bytes)["body"])
+        begun = cast(dict[str, Any], loads_document(self._begun.result_bytes)["body"])
         if (
             body["disposition"] != "known"
             or body["reservation_id"] != self._begun.admission.reservation_id

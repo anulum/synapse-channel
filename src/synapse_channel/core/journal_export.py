@@ -45,6 +45,7 @@ from synapse_channel.core.event_row_mac import RowMacAuthenticator
 from synapse_channel.core.event_row_recovery import decode_event_row
 from synapse_channel.core.owner_only_output import write_new_owner_only_text
 from synapse_channel.core.persistence_sqlcipher import connect_event_store
+from synapse_channel.core.protocol import loads_document
 
 EXPORT_FORMAT = "synapse-export-v1"
 """Manifest format of this export layout."""
@@ -292,7 +293,7 @@ def _parsed_events(raw: bytes) -> list[dict[str, Any]]:
     """Parse ``events.jsonl`` and check each record's payload digest."""
     events: list[dict[str, Any]] = []
     for number, line in enumerate(raw.decode("utf-8").splitlines(), start=1):
-        record = json.loads(line)
+        record = loads_document(line)
         if not isinstance(record, dict):
             raise ExportError(f"{EVENTS_FILE} line {number} is not an object")
         if "payload_base64" in record:
@@ -308,7 +309,7 @@ def _parsed_events(raw: bytes) -> list[dict[str, Any]]:
 def _read_export(directory: Path) -> VerifiedExport:
     """Read the manifest and data files once, checking digests and shapes."""
     try:
-        manifest = json.loads(_read_regular(directory, MANIFEST_FILE))
+        manifest = loads_document(_read_regular(directory, MANIFEST_FILE))
         if not isinstance(manifest, dict) or manifest.get("format") != EXPORT_FORMAT:
             raise ExportError(f"{MANIFEST_FILE} is not a {EXPORT_FORMAT} manifest")
         files = manifest.get("files")
@@ -321,7 +322,7 @@ def _read_export(directory: Path) -> VerifiedExport:
         events = _parsed_events(data[EVENTS_FILE])
         aef_lines = data[AEF_FILE].decode("utf-8").splitlines()
         for number, line in enumerate(aef_lines, start=1):
-            if not isinstance(json.loads(line), dict):
+            if not isinstance(loads_document(line), dict):
                 raise ExportError(f"{AEF_FILE} line {number} is not an object")
     except (ValueError, KeyError, TypeError, UnicodeDecodeError) as exc:
         if isinstance(exc, ExportError):
@@ -451,7 +452,7 @@ def _write_sqlite(target: Path, verified: VerifiedExport) -> None:
         )
         rows = []
         for position, line in enumerate(verified.aef_lines, start=1):
-            receipt = json.loads(line)
+            receipt = loads_document(line)
             rows.append(
                 (
                     position,

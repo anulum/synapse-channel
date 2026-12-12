@@ -9,7 +9,6 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any, Literal
@@ -30,6 +29,7 @@ from synapse_channel.core.protected_write_inspection import (
 )
 from synapse_channel.core.protected_write_lifecycle import ProtectedWriteReservation
 from synapse_channel.core.protected_write_preparation import PreparedProtectedWrite
+from synapse_channel.core.protocol import loads_document
 
 PathKey = tuple[str, str]
 Location = tuple[tuple[int, int], str]
@@ -58,9 +58,9 @@ def _model(
         if location in states and states[location] != state:
             raise ValueError("recovery prepared aliases disagree on bytes")
         states[location] = state
-    operations = json.loads(prepared.admission.proposal_bytes)["auxiliary_operations"]
+    operations = loads_document(prepared.admission.proposal_bytes)["auxiliary_operations"]
     for index, content in enumerate(prefix.observations):
-        after = json.loads(content)["after"]
+        after = loads_document(content)["after"]
         topology.advance(operations[index], after)
         _update_states(states, after)
     return topology, states
@@ -231,7 +231,7 @@ def inspect_protected_recovery_snapshot(
     except (ValueError, FileNotFoundError):
         if prefix.frontier.phase in {"before_step", "complete"}:
             raise
-    operation = json.loads(prepared.admission.proposal_bytes)["auxiliary_operations"][
+    operation = loads_document(prepared.admission.proposal_bytes)["auxiliary_operations"][
         prefix.frontier.step_index
     ]
     after = []

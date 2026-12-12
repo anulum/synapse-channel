@@ -29,6 +29,7 @@ from synapse_channel.core.protected_write_session_auth import (
     ProtectedSessionEnrollment,
     recheck_authenticated_protected_request,
 )
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.state import SynapseState
 
 _BINDINGS = (
@@ -131,7 +132,7 @@ class ProtectedWriteStatus:
         ValueError
             For stale authorization, foreign/ambiguous state or invalid response.
         """
-        source = cast(dict[str, object], json.loads(authenticated.parsed.canonical_bytes))
+        source = cast(dict[str, object], loads_document(authenticated.parsed.canonical_bytes))
         if source["type"] != "protected_write_status":
             raise ValueError("status handler cannot execute other operations")
 
@@ -168,14 +169,14 @@ class ProtectedWriteStatus:
             limits=self._limits,
             reason_codes=self._reason_codes,
         )
-        previous = cast(dict[str, object], json.loads(historical.canonical_bytes)["body"])
+        previous = cast(dict[str, object], loads_document(historical.canonical_bytes)["body"])
         if previous["reservation_id"] != reservation_id:
             raise ValueError("authority reservation identity inconsistent")
         if state.protected_write_admissions.get(reservation_id) != reservation.admission:
             raise ValueError("authority reservation admission inconsistent")
         read_protected_lineage(state, reservation_id, max_reservations=self._max_reservations)
         mutation = parse_protected_write_request(reservation.request_bytes, limits=self._limits)
-        mutation_source = cast(dict[str, object], json.loads(mutation.canonical_bytes))
+        mutation_source = cast(dict[str, object], loads_document(mutation.canonical_bytes))
         operation_key = protected_write_operation_key(
             mutation.canonical_bytes,
             limits=self._limits,
@@ -210,7 +211,7 @@ class ProtectedWriteStatus:
         for reservation_id, reservation in reservations.items():
             if requested is not None and requested != reservation_id:
                 continue
-            origin = json.loads(reservation.admission.request_bytes)
+            origin = loads_document(reservation.admission.request_bytes)
             if any(source[name] != origin[name] for name in _BINDINGS):
                 # Foreign and absent reservations have identical visibility.
                 continue

@@ -464,3 +464,23 @@ def test_a_live_claim_is_not_stalled(tmp_path: Path, capsys: pytest.CaptureFixtu
 
     assert (code, out) == (0, "live")
     assert _rows(database, "claim_stalled") == []
+
+
+def test_deep_sidecar_refuses_a_beat_before_opening_the_journal(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """An unreadable lifetime cannot reset progress or create a replacement journal."""
+    database = tmp_path / "hub.db"
+    sidecar = _sidecar(database)
+    raw = (
+        '{"started_at":1,"steps":{},"last_at":{},"seeded":[],"stalled":[],"note":'
+        + "[" * 512
+        + "0"
+        + "]" * 512
+        + "}"
+    )
+    sidecar.write_text(raw, encoding="utf-8")
+    code, output = _run(capsys, database, "beat", "--task", "task", "--step", "1", "--now", "2")
+    assert (code, output) == (1, "synapse progress: invalid progress sidecar")
+    assert sidecar.read_text(encoding="utf-8") == raw
+    assert not database.exists()

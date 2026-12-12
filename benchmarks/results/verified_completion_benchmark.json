@@ -42,5 +42,108 @@
     "tasks": 4,
     "unknown": 0,
     "verified": 0
+  },
+  "bounded_document_comparison": {
+    "baseline": [
+      {
+        "absent": {
+          "confirmed_done": 4,
+          "not_verified": 4,
+          "tasks": 4,
+          "unknown": 0,
+          "verified": 0
+        },
+        "baseline": {
+          "confirmed_done": 4,
+          "not_verified": 0,
+          "tasks": 4,
+          "unknown": 0,
+          "verified": 4
+        },
+        "crash_after_effect": {
+          "confirmed_done": 0,
+          "not_verified": 0,
+          "tasks": 4,
+          "unknown": 4,
+          "verified": 4
+        },
+        "host": {
+          "cpu": "x86_64",
+          "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+          "python": "3.12.16"
+        },
+        "not_measured": [
+          "network faults",
+          "restart",
+          "duplicate delivery",
+          "withdrawn authority",
+          "the reproducible public fault-and-effect benchmark (baseline, Core and Core with Fleet)"
+        ],
+        "schema": "synapse.verified-completion-benchmark.v2",
+        "seconds": 14.604375037999489,
+        "sidecar": "off",
+        "tasks_per_cohort": 4,
+        "wrong_content": {
+          "confirmed_done": 4,
+          "not_verified": 4,
+          "tasks": 4,
+          "unknown": 0,
+          "verified": 0
+        }
+      }
+    ],
+    "baseline_commit": "0ee55854998b2531f15f1bbdcdc9d748880ba4d8",
+    "candidate": [
+      {
+        "absent": {
+          "confirmed_done": 4,
+          "not_verified": 4,
+          "tasks": 4,
+          "unknown": 0,
+          "verified": 0
+        },
+        "baseline": {
+          "confirmed_done": 4,
+          "not_verified": 0,
+          "tasks": 4,
+          "unknown": 0,
+          "verified": 4
+        },
+        "crash_after_effect": {
+          "confirmed_done": 0,
+          "not_verified": 0,
+          "tasks": 4,
+          "unknown": 4,
+          "verified": 4
+        },
+        "host": {
+          "cpu": "x86_64",
+          "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+          "python": "3.12.16"
+        },
+        "not_measured": [
+          "network faults",
+          "restart",
+          "duplicate delivery",
+          "withdrawn authority",
+          "the reproducible public fault-and-effect benchmark (baseline, Core and Core with Fleet)"
+        ],
+        "schema": "synapse.verified-completion-benchmark.v2",
+        "seconds": 10.524385227001403,
+        "sidecar": "off",
+        "tasks_per_cohort": 4,
+        "wrong_content": {
+          "confirmed_done": 4,
+          "not_verified": 4,
+          "tasks": 4,
+          "unknown": 0,
+          "verified": 0
+        }
+      }
+    ],
+    "candidate_manifest_sha256": "fad080875ad286785ceb9e202a6a7d469201737dc3b696c8928fd9aa02e67cb5",
+    "date": "2026-12-12",
+    "harness_sha256": "4b0f05c1644ab313d5201ef6df1e3b520e803f68ff49102d7ee92cffec572277",
+    "method": "Default workloads on a shared Linux host, CPython 3.12.16. Candidate followed by baseline."
   }
 }

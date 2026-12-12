@@ -50,6 +50,7 @@ from typing import Any, Protocol
 
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.message_auth import MessageAuthKey
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.secret_files import SecretFileError, read_secret_file
 from synapse_channel.core.token_set import status_digest
 from synapse_channel.core.utc_instants import parse_utc_instant
@@ -235,7 +236,7 @@ def parse_message_auth_key_set(text: str, *, base: Path) -> tuple[MessageAuthKey
         On malformed JSON, an unknown version, a bad entry or a duplicate key id.
     """
     try:
-        document = json.loads(text)
+        document = loads_document(text)
     except json.JSONDecodeError as exc:
         raise MessageAuthKeySetError(f"key set is not valid JSON (line {exc.lineno})") from None
     if not isinstance(document, dict) or set(document) != {"version", "keys"}:

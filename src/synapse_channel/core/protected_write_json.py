@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from typing import NoReturn
 
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.protocol import MAX_DOCUMENT_DEPTH, JSONDepthError, loads_document
 
 
 class ProtectedWriteJsonError(SynapseError, ValueError):
@@ -42,7 +43,7 @@ class ProtectedWriteJsonLimits:
     max_wire_bytes:
         Maximum UTF-8 document length, including whitespace.
     max_depth:
-        Maximum nested object/array count; the outer object counts as one.
+        Maximum nested object/array count, capped at 512. The outer object counts as one.
     max_string_bytes:
         Maximum UTF-8 length of any decoded string, including object keys.
     max_nodes:
@@ -59,6 +60,23 @@ class ProtectedWriteJsonLimits:
         for value in (self.max_wire_bytes, self.max_depth, self.max_string_bytes, self.max_nodes):
             if type(value) is not int or value <= 0:
                 raise ProtectedWriteJsonError("JSON limits must be explicit positive integers")
+
+
+def _wire_text(raw: object, max_wire_bytes: int) -> str:
+    """Enforce the byte budget before parsing and accept only strict UTF-8."""
+    if not isinstance(raw, (str, bytes)):
+        raise ProtectedWriteJsonError("JSON input must be raw text or bytes")
+    if len(raw) > max_wire_bytes:
+        raise ProtectedWriteJsonError("JSON wire budget exceeded")
+    try:
+        if isinstance(raw, bytes):
+            return raw.decode("utf-8")
+        length = len(raw.encode("utf-8"))
+    except UnicodeError as exc:
+        raise ProtectedWriteJsonError("JSON must be UTF-8 without surrogates") from exc
+    if length > max_wire_bytes:
+        raise ProtectedWriteJsonError("JSON wire budget exceeded")
+    return raw
 
 
 def decode_protected_write_json(
@@ -85,61 +103,26 @@ def decode_protected_write_json(
         exceeded limits, negative/out-of-range numbers or noncanonical binary64
         tokens. This representation check does not authenticate the document.
     """
-    if isinstance(raw, bytes):
-        if len(raw) > limits.max_wire_bytes:
-            raise ProtectedWriteJsonError("JSON wire budget exceeded")
-        try:
-            text = raw.decode("utf-8")
-        except UnicodeError as exc:
-            raise ProtectedWriteJsonError("JSON must be UTF-8 without surrogates") from exc
-    elif isinstance(raw, str):
-        if len(raw) > limits.max_wire_bytes:
-            raise ProtectedWriteJsonError("JSON wire budget exceeded")
-        try:
-            length = len(raw.encode("utf-8"))
-        except UnicodeError as exc:
-            raise ProtectedWriteJsonError("JSON must be UTF-8 without surrogates") from exc
-        if length > limits.max_wire_bytes:
-            raise ProtectedWriteJsonError("JSON wire budget exceeded")
-        text = raw
-    else:
-        raise ProtectedWriteJsonError("JSON input must be raw text or bytes")
-    _check_depth(text, limits.max_depth)
+    text = _wire_text(raw, limits.max_wire_bytes)
     try:
-        value: object = json.loads(
+        value: object = loads_document(
             text,
+            max_depth=min(limits.max_depth, MAX_DOCUMENT_DEPTH),
             object_pairs_hook=_unique_object,
             parse_int=_integer,
             parse_float=_binary64,
             parse_constant=_constant,
         )
-    except (json.JSONDecodeError, RecursionError) as exc:
+    except JSONDepthError as exc:
+        if limits.max_depth <= MAX_DOCUMENT_DEPTH:
+            raise ProtectedWriteJsonError("JSON nesting budget exceeded") from exc
+        raise ProtectedWriteJsonError("malformed or excessively nested JSON") from exc
+    except json.JSONDecodeError as exc:
         raise ProtectedWriteJsonError("malformed or excessively nested JSON") from exc
     if not isinstance(value, dict):
         raise ProtectedWriteJsonError("JSON document must be an object")
     _check_values(value, limits)
     return dict(value)
-
-
-def _check_depth(text: str, maximum: int) -> None:
-    depth = 0
-    quoted = escaped = False
-    for character in text:
-        if quoted:
-            if escaped:
-                escaped = False
-            elif character == "\\":
-                escaped = True
-            elif character == '"':
-                quoted = False
-        elif character == '"':
-            quoted = True
-        elif character in "[{":
-            depth += 1
-            if depth > maximum:
-                raise ProtectedWriteJsonError("JSON nesting budget exceeded")
-        elif character in "]}":
-            depth -= 1
 
 
 def _unique_object(pairs: list[tuple[str, object]]) -> dict[str, object]:

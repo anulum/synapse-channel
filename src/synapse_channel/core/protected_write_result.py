@@ -13,7 +13,6 @@ trusted journal/quiescence checks and fresh authority state are still required.
 
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass
 from typing import cast
 
@@ -30,6 +29,7 @@ from synapse_channel.core.protected_write_request import (
     _identifier,
     parse_protected_write_request,
 )
+from synapse_channel.core.protocol import loads_document
 
 _SEQUENCES = ("admission_sequence", "begin_sequence", "settlement_sequence", "revocation_sequence")
 _STATE_FIELDS = (
@@ -112,7 +112,7 @@ def parse_protected_write_result(
         For invalid request, raw JSON, envelope or content-reference structure.
     """
     original = parse_protected_write_request(request, limits=limits)
-    source: dict[str, object] = json.loads(original.canonical_bytes)
+    source: dict[str, object] = loads_document(original.canonical_bytes)
     result = _decode_envelope(raw, limits)
     if result["type"] != "protected_write_result" or not ({"auth", "signature"} & set(result)):
         raise ProtectedWriteResultError("result type or authority proof metadata missing")

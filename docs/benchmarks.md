@@ -51,6 +51,64 @@ evidence rather than an isolated-core claim. See the
 [CLI reference](cli.md) for flags (`--probe`, `--iterations`, `--json`,
 `--results`).
 
+## JSON document depth checks
+
+On 2026-12-12 we ran the default Python workloads on a shared Linux
+workstation with CPython 3.12.16. The comparison uses `0ee55854` and
+the same source with the document readers changed. Both versions use
+the existing wire decoder.
+
+| Measurement | Baseline | Bounded documents |
+| --- | ---: | ---: |
+| Directed chat receipt p50 (µs) | 38,352.93 | 36,279.61 |
+| Claim p50 (µs) | 14,725.54 | 23,493.14 |
+| Update p50 (µs) | 23,864.06 | 43,463.32 |
+| Checkpoint p50 (µs) | 18,991.36 | 41,982.50 |
+| Handoff p50 (µs) | 23,515.23 | 44,790.01 |
+| Release p50 (µs) | 19,111.74 | 24,270.36 |
+| Native record, 256 bytes, p50 (µs) | 17,678.21 | 14,916.73 |
+| Native record, 32,768 bytes, p50 (µs) | 19,878.13 | 16,726.59 |
+| Claim p50 (µs), static keys | 19,258.71 | 23,147.85 |
+| Loop lag p99 (ms), static keys | 2.04 | 3.17 |
+| Claim p50 (µs), rotating keys | 18,401.42 | 30,038.39 |
+| Loop lag p99 (ms), rotating keys | 1.63 | 6.21 |
+| JSON share of profile (%) | 0.77 | 0.84 |
+| SQLite durable commit share of profile (%) | 83.82 | 79.93 |
+| Sixteen worker and verifier runs (s) | 14.60 | 10.52 |
+
+The chat, lease and key rotation figures are medians of three alternating
+pairs of runs. The profiler ran three times per version. Native records
+and verified completion ran once per version. All six chat and lease runs
+ended with an empty operation outbox. Both versions stored all 700 native
+records. Both verified the requested bytes in all four ordinary runs and
+all four crashes after the write. Neither verified an absent or incorrect
+file.
+
+All five lease operations took longer in the first comparison.
+We repeated the same coordination workload in three more alternating
+pairs, starting with the changed version. GNU `time` measured user and
+system CPU time for each process, including startup. The pressure figure
+is the median of the ten-second Linux I/O pressure readings (`some`)
+before launch. All six additional runs drained the operation outbox.
+
+| Repeat measurement | Baseline | Bounded documents |
+| --- | ---: | ---: |
+| I/O pressure before launch (%) | 27.22 | 20.62 |
+| Process CPU (s) | 1.07 | 1.13 |
+| Elapsed time (s) | 7.18 | 11.64 |
+| Directed chat receipt p50 (µs) | 25,561.46 | 36,467.58 |
+| Claim p50 (µs) | 12,303.84 | 12,692.77 |
+| Update p50 (µs) | 24,836.64 | 22,295.00 |
+| Checkpoint p50 (µs) | 16,553.77 | 19,054.78 |
+| Handoff p50 (µs) | 19,089.32 | 27,576.62 |
+| Release p50 (µs) | 17,123.62 | 19,923.72 |
+
+These timings include the scheduler and storage load of other sessions.
+They cannot isolate the cost of checking JSON depth. The five result
+files under `benchmarks/results/` retain the paired runs under
+`bounded_document_comparison`. Earlier comparisons below describe their
+original revisions.
+
 ## Storage transaction and replay comparison
 
 The four storage-dependent committed harnesses were rerun at their full default

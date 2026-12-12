@@ -52,6 +52,7 @@ from synapse_channel.core.aead_envelope_counter import (
 from synapse_channel.core.at_rest_format import KEY_BYTES, NONCE_BYTES, require_aes_gcm
 from synapse_channel.core.at_rest_keys import write_owner_only
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.protocol import loads_document
 
 logger = logging.getLogger("synapse.aead_envelope")
 
@@ -716,7 +717,7 @@ def load_key_ring_file(path: str | Path) -> AeadKeyRing:
             raise AeadKeyRingError(f"AEAD key ring must not be a symlink: {target}") from exc
         raise AeadKeyRingError(f"cannot load AEAD key ring {target}: {reason}") from exc
     try:
-        parsed: Any = json.loads(raw_bytes.decode("utf-8"))
+        parsed: Any = loads_document(raw_bytes.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise AeadKeyRingError(f"malformed JSON in AEAD key ring {target}") from exc
     return AeadKeyRing.from_dict(parsed)

@@ -446,3 +446,18 @@ def test_a_receipt_or_a_write_that_fails_leaves_no_export_directory(
     assert cli.main(["export", "create", str(db), "--out", str(out)]) == 2
     assert "AEF receipt 2 is not valid UTF-8" in capsys.readouterr().err
     assert not out.exists()
+
+
+def test_deep_export_manifest_never_creates_a_partial_database(tmp_path: Path) -> None:
+    """Refuse the manifest before writing any exported SQLite rows."""
+    db, key = _store(tmp_path)
+    out = tmp_path / "export"
+    export_store(db, out, row_key=load_row_mac_key(key))
+    manifest = out / "MANIFEST.json"
+    original = manifest.read_text(encoding="utf-8").rstrip()
+    deep = original[:-1] + ',"note":' + "[" * 512 + "0" + "]" * 512 + "}"
+    manifest.write_text(deep, encoding="utf-8")
+    destination = tmp_path / "refused.sqlite"
+    with pytest.raises(ExportError, match="nested deeper than 512"):
+        export_to_sqlite(out, destination)
+    assert not destination.exists()

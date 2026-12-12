@@ -24,6 +24,7 @@ from typing import Any
 from synapse_channel.core.attention import AttentionEvidence
 from synapse_channel.core.attention_store import default_attention_store, sync_evidence
 from synapse_channel.core.journal import EventKind
+from synapse_channel.core.protocol import loads_document
 
 DEFAULT_ON_STALL = "notify"
 """Stall action used when a claim does not name one."""
@@ -290,10 +291,15 @@ def load_lifetime(path: Path, *, started_at: float) -> ProgressLifetime:
     -------
     ProgressLifetime
         The stored lifetime, or a new one.
+
+    Raises
+    ------
+    ValueError
+        If the sidecar is malformed or exceeds the JSON document depth limit.
     """
     if not path.is_file():
         return ProgressLifetime(started_at=started_at)
-    document = json.loads(path.read_text(encoding="utf-8"))
+    document = loads_document(path.read_text(encoding="utf-8"))
     return ProgressLifetime(
         started_at=float(document["started_at"]),
         steps={str(key): int(value) for key, value in document["steps"].items()},

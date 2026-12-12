@@ -9,7 +9,6 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, cast
@@ -27,6 +26,7 @@ from synapse_channel.core.protected_write_request import (
     parse_protected_write_request,
     protected_write_operation_key,
 )
+from synapse_channel.core.protocol import loads_document
 
 if TYPE_CHECKING:
     from synapse_channel.core.protected_write_lifecycle import ProtectedWriteReservation
@@ -88,7 +88,7 @@ def protected_admission_event_payload(
         On malformed request or a verb other than ordinary admit.
     """
     parsed = parse_protected_write_request(request, limits=limits)
-    source = json.loads(parsed.canonical_bytes)
+    source = loads_document(parsed.canonical_bytes)
     if source["type"] != "protected_write_admit":
         raise ValueError("admission journal requires ordinary admit")
     return {
@@ -159,7 +159,7 @@ def restore_protected_admission(
     )
     raw = cast(str, payload["request"])
     parsed = parse_protected_write_request(raw, limits=policy.limits)
-    source = json.loads(parsed.canonical_bytes)
+    source = loads_document(parsed.canonical_bytes)
     if source["enrollment_revision"] != payload["enrollment_revision"]:
         raise ValueError("protected admission enrollment binding mismatch")
     key = protected_write_operation_key(

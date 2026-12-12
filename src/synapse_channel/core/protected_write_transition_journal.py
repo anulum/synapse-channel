@@ -28,6 +28,7 @@ from synapse_channel.core.protected_write_request import (
     parse_protected_write_request,
     protected_write_operation_key,
 )
+from synapse_channel.core.protocol import loads_document
 
 if TYPE_CHECKING:
     from synapse_channel.core.state import SynapseState
@@ -77,7 +78,7 @@ def protected_transition_event_payload(
         On a malformed request or a non-transition verb.
     """
     parsed = parse_protected_write_request(request, limits=policy.limits)
-    source = json.loads(parsed.canonical_bytes)
+    source = loads_document(parsed.canonical_bytes)
     if source["type"] not in (
         "protected_write_begin",
         "protected_write_settle",
@@ -141,11 +142,11 @@ def finalize_protected_transition(
     if len(sequences) != 1:
         raise ValueError("transition requires exactly one mutation event")
     parsed = parse_protected_write_request(request, limits=policy.limits)
-    verb = json.loads(parsed.canonical_bytes)["type"]
+    verb = loads_document(parsed.canonical_bytes)["type"]
     body = response.get("body")
     if not isinstance(body, dict):
         raise ValueError("transition response body must be an object")
-    old = json.loads(previous.result_bytes)["body"]
+    old = loads_document(previous.result_bytes)["body"]
     seq = sequences[0]
     if verb == "protected_write_begin":
         body["begin_sequence"] = seq
@@ -220,7 +221,7 @@ def restore_protected_transition(
         raise ValueError("protected transition enrollment policy is unavailable")
     raw = cast(str, payload["request"])
     parsed = parse_protected_write_request(raw, limits=policy.limits)
-    source = json.loads(parsed.canonical_bytes)
+    source = loads_document(parsed.canonical_bytes)
     if source["enrollment_revision"] != payload["enrollment_revision"]:
         raise ValueError("transition enrollment binding mismatch")
     previous = state.protected_write_reservations.get(source["body"].get("reservation_id"))
@@ -230,7 +231,7 @@ def restore_protected_transition(
         or hashlib.sha256(previous.result_bytes).hexdigest() != payload["predecessor_result_sha256"]
     ):
         raise ValueError("protected transition predecessor mismatch")
-    origin = json.loads(previous.admission.request_bytes)
+    origin = loads_document(previous.admission.request_bytes)
     key = protected_write_operation_key(
         raw,
         limits=policy.limits,

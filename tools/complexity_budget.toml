@@ -101,7 +101,6 @@ max_complexity = 10
 "src/synapse_channel/core/protected_write_driver.py::execute_prepared_protected_write" = 20
 "src/synapse_channel/core/protected_write_effects.py::verify_protected_effects" = 16
 "src/synapse_channel/core/protected_write_execution_observations.py::_Topology.advance" = 15
-"src/synapse_channel/core/protected_write_execution_steps.py::record_protected_execution_step" = 12
 "src/synapse_channel/core/protected_write_inspection.py::inspect_protected_file" = 17
 "src/synapse_channel/core/protected_write_lifecycle.py::advance_protected_write_reservation" = 26
 "src/synapse_channel/core/protected_write_lineage.py::read_protected_lineage" = 12

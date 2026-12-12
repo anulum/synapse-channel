@@ -21,12 +21,38 @@ from synapse_channel.core.protected_write_operations import (
     validate_protected_write_content_reference,
 )
 from synapse_channel.core.protected_write_preparation import PreparedProtectedWrite
+from synapse_channel.core.protocol import loads_document
 
 
 def _canonical(value: Mapping[str, object]) -> str:
     return json.dumps(
         dict(value), sort_keys=True, separators=(",", ":"), ensure_ascii=True, allow_nan=False
     )
+
+
+def _step_evidence(
+    prepared: PreparedProtectedWrite,
+    step_index: int,
+    phase: str,
+    evidence_reference: Mapping[str, object] | None,
+    verify_completed: Callable[[PreparedProtectedWrite, int, Mapping[str, object]], bool] | None,
+) -> dict[str, object] | None:
+    """Validate a private copy of the reference and require proof for a completed step."""
+    reference: dict[str, object] | None = None
+    if evidence_reference is not None:
+        reference = loads_document(_canonical(evidence_reference))
+        validate_protected_write_content_reference(
+            reference, limits=prepared.policy.limits.operation_limits
+        )
+    if phase == "started" and reference is not None:
+        raise ValueError("started step cannot claim result evidence")
+    if phase == "completed" and (
+        reference is None
+        or verify_completed is None
+        or verify_completed(prepared, step_index, MappingProxyType(reference)) is not True
+    ):
+        raise ValueError("completed step requires verified observed result evidence")
+    return reference
 
 
 def record_protected_execution_step(
@@ -88,15 +114,15 @@ def record_protected_execution_step(
     """
     if type(max_journal_operations) is not int or not 0 < max_journal_operations < 2**53:
         raise ValueError("invalid execution journal budget")
-    operations = json.loads(prepared.admission.proposal_bytes)["auxiliary_operations"]
+    operations = loads_document(prepared.admission.proposal_bytes)["auxiliary_operations"]
     if type(step_index) is not int or not 0 <= step_index < len(operations):
         raise ValueError("invalid declared execution step")
     if phase not in ("started", "completed", "failed", "unknown"):
         raise ValueError("invalid execution step phase")
     start = execution.operation
     start_body = start.response
-    origin = json.loads(prepared.admission.request_bytes)
-    admitted = json.loads(prepared.admission.result_bytes)["body"]
+    origin = loads_document(prepared.admission.request_bytes)
+    admitted = loads_document(prepared.admission.result_bytes)["body"]
     evidence = start_body.get("evidence", {})
     if (
         execution.outcome != "inserted"
@@ -138,19 +164,7 @@ def record_protected_execution_step(
             or predecessor.request_digest != predecessor_sha
         ):
             raise ValueError("execution step predecessor is not the required successful state")
-    reference = None if evidence_reference is None else json.loads(_canonical(evidence_reference))
-    if reference is not None:
-        validate_protected_write_content_reference(
-            reference, limits=prepared.policy.limits.operation_limits
-        )
-    if phase == "started" and reference is not None:
-        raise ValueError("started step cannot claim result evidence")
-    if phase == "completed" and (
-        reference is None
-        or verify_completed is None
-        or verify_completed(prepared, step_index, MappingProxyType(reference)) is not True
-    ):
-        raise ValueError("completed step requires verified observed result evidence")
+    reference = _step_evidence(prepared, step_index, phase, evidence_reference, verify_completed)
     body = {
         "state": "execution_step",
         "execution_start_sha256": start_sha,

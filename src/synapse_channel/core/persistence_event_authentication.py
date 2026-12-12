@@ -37,6 +37,7 @@ from synapse_channel.core.event_row_recovery import (
 from synapse_channel.core.mailbox_pending_layout import record_inserted_event
 from synapse_channel.core.persistence_connection import StoreConnection
 from synapse_channel.core.persistence_schema import create_row_mac_index
+from synapse_channel.core.protocol import loads_document
 
 if TYPE_CHECKING:
     from synapse_channel.core.persistence import (
@@ -79,7 +80,7 @@ def _matches_rotation_audit(payload: object, *, new_kid: str, cutoff_seq: int) -
     if not isinstance(payload, str):
         return False
     try:
-        parsed = json.loads(payload)
+        parsed = loads_document(payload)
     except ValueError:
         return False
     if not isinstance(parsed, dict):

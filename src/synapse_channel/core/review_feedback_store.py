@@ -20,6 +20,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.review_feedback import AuthorBinding, ReviewFeedbackError, ReviewFinding
 from synapse_channel.core.secure_path import (
     SecurePathError,
@@ -109,7 +110,7 @@ def get_binding(path: Path, *, repository: str, commit: str) -> AuthorBinding | 
             "SELECT record_json FROM bindings WHERE repository=? AND commit_sha=?",
             (repository, commit),
         ).fetchone()
-    return None if row is None else AuthorBinding(**json.loads(str(row["record_json"])))
+    return None if row is None else AuthorBinding(**loads_document(str(row["record_json"])))
 
 
 def save_finding(
@@ -173,7 +174,7 @@ def get_finding(path: Path, key: str) -> tuple[ReviewFinding, dict[str, Any]] | 
         ).fetchone()
     if row is None:
         return None
-    return ReviewFinding(**json.loads(str(row["record_json"]))), {
+    return ReviewFinding(**loads_document(str(row["record_json"]))), {
         "observed_at": float(row["observed_at"]),
         "routed_at": None if row["routed_at"] is None else float(row["routed_at"]),
         "route_msg_id": row["route_msg_id"],

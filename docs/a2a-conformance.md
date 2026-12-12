@@ -91,6 +91,12 @@ same-origin 307/308 preserve the POST body and sensitive header under a bounded
 five-redirect policy. Remote public receivers, initial authenticated-URL HTTPS
 enforcement, and operator-visible deployment receipts remain external.
 
+A persistent task store reads a UTF-8 JSON object. The
+[document depth limit](protocol.md#decoder-hardening) of 512 includes
+the state object, the tasks table and each task. If an update would
+exceed that limit, the store keeps its previous tasks in memory and
+leaves the last checkpoint on disk for the next restart.
+
 Expected push network failures follow a fixed, bounded three-attempt policy:
 immediate, 0.25 seconds, then one additional second. The bridge commits the A2A
 task transition before notification delivery, so exhaustion cannot rewrite task

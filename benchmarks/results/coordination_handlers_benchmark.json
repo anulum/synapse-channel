@@ -1268,5 +1268,689 @@
         "pending_outbox": 0
       }
     ]
+  },
+  "bounded_document_comparison": {
+    "baseline": [
+      {
+        "chat": {
+          "max_us": 278126.01199912024,
+          "min_us": 22318.963001453085,
+          "p50_us": 38352.929500433675,
+          "p95_us": 111179.53200118791
+        },
+        "chat_events": 100,
+        "chats": 100,
+        "claim_events": 20,
+        "host": {
+          "cpu": "x86_64",
+          "isolation": "shared host, serial loopback",
+          "pid": 2426303,
+          "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+          "python": "3.12.16"
+        },
+        "lease_cycles": 20,
+        "leases": {
+          "checkpoint": {
+            "max_us": 90351.49299961631,
+            "min_us": 11676.918000375736,
+            "p50_us": 29103.700499035767,
+            "p95_us": 76425.58000043209
+          },
+          "claim": {
+            "max_us": 93570.88300021132,
+            "min_us": 10119.13500042283,
+            "p50_us": 14725.53900021012,
+            "p95_us": 54800.18399975961
+          },
+          "handoff": {
+            "max_us": 111417.96400079329,
+            "min_us": 17215.15800090856,
+            "p50_us": 29371.35050069628,
+            "p95_us": 67508.99799953913
+          },
+          "release": {
+            "max_us": 114938.7060013396,
+            "min_us": 16467.60499897937,
+            "p50_us": 24090.869999781717,
+            "p95_us": 105341.3339996041
+          },
+          "task_update": {
+            "max_us": 150749.2739983718,
+            "min_us": 13071.422999928473,
+            "p50_us": 31466.43499894708,
+            "p95_us": 82675.00799956906
+          }
+        },
+        "operation_records": 100,
+        "pending_outbox": 0
+      },
+      {
+        "chat": {
+          "max_us": 151426.75500101177,
+          "min_us": 12081.980001312331,
+          "p50_us": 43987.83749911672,
+          "p95_us": 111262.48399887118
+        },
+        "chat_events": 100,
+        "chats": 100,
+        "claim_events": 20,
+        "host": {
+          "cpu": "x86_64",
+          "isolation": "shared host, serial loopback",
+          "pid": 2656050,
+          "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+          "python": "3.12.16"
+        },
+        "lease_cycles": 20,
+        "leases": {
+          "checkpoint": {
+            "max_us": 132330.92799964652,
+            "min_us": 9665.554000093834,
+            "p50_us": 18991.363999703026,
+            "p95_us": 78393.9939992706
+          },
+          "claim": {
+            "max_us": 97600.86300047988,
+            "min_us": 7596.789999297471,
+            "p50_us": 15202.322499135335,
+            "p95_us": 92044.59300053713
+          },
+          "handoff": {
+            "max_us": 171921.3749984192,
+            "min_us": 13045.233001321321,
+            "p50_us": 20836.47400013433,
+            "p95_us": 144441.50000053924
+          },
+          "release": {
+            "max_us": 226394.62699953583,
+            "min_us": 13277.973001095233,
+            "p50_us": 18630.52000044263,
+            "p95_us": 158146.41200086044
+          },
+          "task_update": {
+            "max_us": 192161.69399987848,
+            "min_us": 10564.25400020089,
+            "p50_us": 23864.05850029405,
+            "p95_us": 71945.53699991957
+          }
+        },
+        "operation_records": 100,
+        "pending_outbox": 0
+      },
+      {
+        "chat": {
+          "max_us": 969686.5690002596,
+          "min_us": 11924.615000680205,
+          "p50_us": 33822.90500030649,
+          "p95_us": 125412.65000072599
+        },
+        "chat_events": 100,
+        "chats": 100,
+        "claim_events": 20,
+        "host": {
+          "cpu": "x86_64",
+          "isolation": "shared host, serial loopback",
+          "pid": 2670819,
+          "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+          "python": "3.12.16"
+        },
+        "lease_cycles": 20,
+        "leases": {
+          "checkpoint": {
+            "max_us": 102981.11600059201,
+            "min_us": 8871.662999808905,
+            "p50_us": 18006.969499765546,
+            "p95_us": 58526.38899887097
+          },
+          "claim": {
+            "max_us": 56148.51199970872,
+            "min_us": 8465.730999887455,
+            "p50_us": 13253.542499114701,
+            "p95_us": 29592.016000606236
+          },
+          "handoff": {
+            "max_us": 73380.71500089427,
+            "min_us": 13265.802999740117,
+            "p50_us": 23515.228000178467,
+            "p95_us": 62465.597000482376
+          },
+          "release": {
+            "max_us": 97167.38699898997,
+            "min_us": 8639.444999062107,
+            "p50_us": 19111.737499770243,
+            "p95_us": 65612.68299992662
+          },
+          "task_update": {
+            "max_us": 283388.316998753,
+            "min_us": 9411.584000190487,
+            "p50_us": 20244.436000211863,
+            "p95_us": 40165.21899939107
+          }
+        },
+        "operation_records": 100,
+        "pending_outbox": 0
+      }
+    ],
+    "baseline_commit": "0ee55854998b2531f15f1bbdcdc9d748880ba4d8",
+    "candidate": [
+      {
+        "chat": {
+          "max_us": 571273.5880006221,
+          "min_us": 21155.417000045418,
+          "p50_us": 64062.391499646765,
+          "p95_us": 238794.8840005265
+        },
+        "chat_events": 100,
+        "chats": 100,
+        "claim_events": 20,
+        "host": {
+          "cpu": "x86_64",
+          "isolation": "shared host, serial loopback",
+          "pid": 2599362,
+          "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+          "python": "3.12.16"
+        },
+        "lease_cycles": 20,
+        "leases": {
+          "checkpoint": {
+            "max_us": 552148.6140005436,
+            "min_us": 21056.995001345058,
+            "p50_us": 49657.52299904125,
+            "p95_us": 156282.12099909433
+          },
+          "claim": {
+            "max_us": 238977.46600050596,
+            "min_us": 17765.653001333703,
+            "p50_us": 42683.016000410134,
+            "p95_us": 138287.3419988755
+          },
+          "handoff": {
+            "max_us": 633677.0249999972,
+            "min_us": 36260.32400097756,
+            "p50_us": 63060.22349963314,
+            "p95_us": 195218.4040001157
+          },
+          "release": {
+            "max_us": 443852.4609995511,
+            "min_us": 20201.633999022306,
+            "p50_us": 48422.603001199604,
+            "p95_us": 122381.64600057644
+          },
+          "task_update": {
+            "max_us": 899005.0289994542,
+            "min_us": 33078.87099981599,
+            "p50_us": 66406.42949969333,
+            "p95_us": 842806.8819994223
+          }
+        },
+        "operation_records": 100,
+        "pending_outbox": 0
+      },
+      {
+        "chat": {
+          "max_us": 190433.75499859394,
+          "min_us": 14095.173999521649,
+          "p50_us": 36279.61450001749,
+          "p95_us": 124319.49499841721
+        },
+        "chat_events": 100,
+        "chats": 100,
+        "claim_events": 20,
+        "host": {
+          "cpu": "x86_64",
+          "isolation": "shared host, serial loopback",
+          "pid": 2629584,
+          "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+          "python": "3.12.16"
+        },
+        "lease_cycles": 20,
+        "leases": {
+          "checkpoint": {
+            "max_us": 212786.4710000722,
+            "min_us": 10695.476999899256,
+            "p50_us": 41982.49549972388,
+            "p95_us": 129110.16100042616
+          },
+          "claim": {
+            "max_us": 300553.6730015592,
+            "min_us": 10473.840000486234,
+            "p50_us": 23493.14100047195,
+            "p95_us": 103893.39499852213
+          },
+          "handoff": {
+            "max_us": 161303.77799890994,
+            "min_us": 19076.86100093997,
+            "p50_us": 44790.013499550696,
+            "p95_us": 124628.03700145741
+          },
+          "release": {
+            "max_us": 101746.05499923928,
+            "min_us": 17924.743000548915,
+            "p50_us": 24270.357501336548,
+            "p95_us": 59924.67499891063
+          },
+          "task_update": {
+            "max_us": 138168.6169988825,
+            "min_us": 15381.110999442171,
+            "p50_us": 43463.32299974165,
+            "p95_us": 127228.5640006885
+          }
+        },
+        "operation_records": 100,
+        "pending_outbox": 0
+      },
+      {
+        "chat": {
+          "max_us": 326222.07600070396,
+          "min_us": 13378.568000916857,
+          "p50_us": 33121.85349932406,
+          "p95_us": 110842.74999848276
+        },
+        "chat_events": 100,
+        "chats": 100,
+        "claim_events": 20,
+        "host": {
+          "cpu": "x86_64",
+          "isolation": "shared host, serial loopback",
+          "pid": 2684725,
+          "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+          "python": "3.12.16"
+        },
+        "lease_cycles": 20,
+        "leases": {
+          "checkpoint": {
+            "max_us": 86503.44400120957,
+            "min_us": 13753.810000707745,
+            "p50_us": 21818.679500029248,
+            "p95_us": 28969.090000828146
+          },
+          "claim": {
+            "max_us": 66435.36199953815,
+            "min_us": 8749.460999752046,
+            "p50_us": 15162.79299994494,
+            "p95_us": 32393.56100129953
+          },
+          "handoff": {
+            "max_us": 165870.60300116718,
+            "min_us": 17114.991000198643,
+            "p50_us": 29637.093501150957,
+            "p95_us": 69901.27300014137
+          },
+          "release": {
+            "max_us": 112752.95599989477,
+            "min_us": 13590.828999440419,
+            "p50_us": 23634.008500266646,
+            "p95_us": 102066.1270013079
+          },
+          "task_update": {
+            "max_us": 117906.88499968383,
+            "min_us": 18481.70399898663,
+            "p50_us": 28099.330000259215,
+            "p95_us": 84373.93300118856
+          }
+        },
+        "operation_records": 100,
+        "pending_outbox": 0
+      }
+    ],
+    "candidate_manifest_sha256": "fad080875ad286785ceb9e202a6a7d469201737dc3b696c8928fd9aa02e67cb5",
+    "date": "2026-12-12",
+    "harness_sha256": "ba06ce54058df8189b2235b8312dd835f917826613a831912d850ba44f89037b",
+    "method": "Default workloads on a shared Linux host, CPython 3.12.16. Three alternating pairs, baseline first.",
+    "repeat_with_cpu": {
+      "baseline": [
+        {
+          "after_io_some_avg10_percent": 23.42,
+          "before_io_some_avg10_percent": 27.22,
+          "chat": {
+            "max_us": 834772.4819996074,
+            "min_us": 11617.468999247649,
+            "p50_us": 25561.45699963963,
+            "p95_us": 101957.21999843954
+          },
+          "chat_events": 100,
+          "chats": 100,
+          "claim_events": 20,
+          "elapsed_seconds": 7.18,
+          "host": {
+            "cpu": "x86_64",
+            "isolation": "shared host, serial loopback",
+            "pid": 2765971,
+            "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+            "python": "3.12.16"
+          },
+          "lease_cycles": 20,
+          "leases": {
+            "checkpoint": {
+              "max_us": 72417.08699984883,
+              "min_us": 7973.030000357539,
+              "p50_us": 14820.00150008389,
+              "p95_us": 61555.147000035504
+            },
+            "claim": {
+              "max_us": 60292.54600070999,
+              "min_us": 6760.480000593816,
+              "p50_us": 10097.100000166392,
+              "p95_us": 22491.521000119974
+            },
+            "handoff": {
+              "max_us": 54752.63300104416,
+              "min_us": 10308.364000593428,
+              "p50_us": 17942.794999726175,
+              "p95_us": 31170.836000455893
+            },
+            "release": {
+              "max_us": 77381.38900094782,
+              "min_us": 8799.21799969452,
+              "p50_us": 15777.082000568043,
+              "p95_us": 72229.3359995092
+            },
+            "task_update": {
+              "max_us": 56281.30399963993,
+              "min_us": 8346.878999873297,
+              "p50_us": 18321.6054992954,
+              "p95_us": 32403.32299901638
+            }
+          },
+          "operation_records": 100,
+          "pending_outbox": 0,
+          "system_seconds": 0.13,
+          "user_seconds": 0.94
+        },
+        {
+          "after_io_some_avg10_percent": 20.48,
+          "before_io_some_avg10_percent": 23.42,
+          "chat": {
+            "max_us": 293036.8119996274,
+            "min_us": 11797.303999628639,
+            "p50_us": 25342.081000417238,
+            "p95_us": 89076.24700077577
+          },
+          "chat_events": 100,
+          "chats": 100,
+          "claim_events": 20,
+          "elapsed_seconds": 6.78,
+          "host": {
+            "cpu": "x86_64",
+            "isolation": "shared host, serial loopback",
+            "pid": 2767192,
+            "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+            "python": "3.12.16"
+          },
+          "lease_cycles": 20,
+          "leases": {
+            "checkpoint": {
+              "max_us": 61906.005001219455,
+              "min_us": 7572.237000204041,
+              "p50_us": 16553.770499740494,
+              "p95_us": 54067.04399865703
+            },
+            "claim": {
+              "max_us": 74832.2420004115,
+              "min_us": 6585.3870000864845,
+              "p50_us": 12303.838000661926,
+              "p95_us": 23360.175000561867
+            },
+            "handoff": {
+              "max_us": 84277.6680001407,
+              "min_us": 10338.681000575889,
+              "p50_us": 19089.317500402103,
+              "p95_us": 40699.38199972967
+            },
+            "release": {
+              "max_us": 96848.68500153243,
+              "min_us": 8142.742000927683,
+              "p50_us": 17123.624499618018,
+              "p95_us": 83327.24399951985
+            },
+            "task_update": {
+              "max_us": 99680.06600138324,
+              "min_us": 8290.26900100871,
+              "p50_us": 24836.641000547388,
+              "p95_us": 85973.80900027929
+            }
+          },
+          "operation_records": 100,
+          "pending_outbox": 0,
+          "system_seconds": 0.13,
+          "user_seconds": 0.89
+        },
+        {
+          "after_io_some_avg10_percent": 45.47,
+          "before_io_some_avg10_percent": 36.18,
+          "chat": {
+            "max_us": 1113928.1019986812,
+            "min_us": 17742.56700082333,
+            "p50_us": 96329.71999963047,
+            "p95_us": 294607.3309994972
+          },
+          "chat_events": 100,
+          "chats": 100,
+          "claim_events": 20,
+          "elapsed_seconds": 20.67,
+          "host": {
+            "cpu": "x86_64",
+            "isolation": "shared host, serial loopback",
+            "pid": 2772951,
+            "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+            "python": "3.12.16"
+          },
+          "lease_cycles": 20,
+          "leases": {
+            "checkpoint": {
+              "max_us": 368467.5860004063,
+              "min_us": 9737.141001096461,
+              "p50_us": 50700.97150019137,
+              "p95_us": 159090.36499942886
+            },
+            "claim": {
+              "max_us": 115820.75700061978,
+              "min_us": 7549.407000624342,
+              "p50_us": 27974.76750038186,
+              "p95_us": 84052.21999964851
+            },
+            "handoff": {
+              "max_us": 154061.84700077574,
+              "min_us": 20268.778998797643,
+              "p50_us": 55123.37350046437,
+              "p95_us": 129641.68799953768
+            },
+            "release": {
+              "max_us": 335239.9740015244,
+              "min_us": 13154.215999747976,
+              "p50_us": 50866.85049900552,
+              "p95_us": 197499.72699901264
+            },
+            "task_update": {
+              "max_us": 402608.6249996297,
+              "min_us": 15965.839998898446,
+              "p50_us": 75583.34899931651,
+              "p95_us": 195909.68800002884
+            }
+          },
+          "operation_records": 100,
+          "pending_outbox": 0,
+          "system_seconds": 0.18,
+          "user_seconds": 1.07
+        }
+      ],
+      "candidate": [
+        {
+          "after_io_some_avg10_percent": 27.22,
+          "before_io_some_avg10_percent": 25.44,
+          "chat": {
+            "max_us": 340617.1220012766,
+            "min_us": 13719.27299987874,
+            "p50_us": 71528.57050004968,
+            "p95_us": 237512.88699895667
+          },
+          "chat_events": 100,
+          "chats": 100,
+          "claim_events": 20,
+          "elapsed_seconds": 11.96,
+          "host": {
+            "cpu": "x86_64",
+            "isolation": "shared host, serial loopback",
+            "pid": 2763512,
+            "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+            "python": "3.12.16"
+          },
+          "lease_cycles": 20,
+          "leases": {
+            "checkpoint": {
+              "max_us": 64168.69300119288,
+              "min_us": 7003.523000093992,
+              "p50_us": 15849.219000301673,
+              "p95_us": 52033.70500021265
+            },
+            "claim": {
+              "max_us": 22498.755999549758,
+              "min_us": 6543.2729988970095,
+              "p50_us": 12296.321000576427,
+              "p95_us": 18327.36700089299
+            },
+            "handoff": {
+              "max_us": 80553.45100001432,
+              "min_us": 10164.555000301334,
+              "p50_us": 17989.235500863288,
+              "p95_us": 73009.17300017318
+            },
+            "release": {
+              "max_us": 65951.92800159566,
+              "min_us": 9146.109001449076,
+              "p50_us": 15054.342499752238,
+              "p95_us": 22021.710999979405
+            },
+            "task_update": {
+              "max_us": 97670.7930003613,
+              "min_us": 9027.375999721698,
+              "p50_us": 15645.266500541766,
+              "p95_us": 32648.46599995508
+            }
+          },
+          "operation_records": 100,
+          "pending_outbox": 0,
+          "system_seconds": 0.14,
+          "user_seconds": 0.96
+        },
+        {
+          "after_io_some_avg10_percent": 20.62,
+          "before_io_some_avg10_percent": 20.48,
+          "chat": {
+            "max_us": 322526.47099994647,
+            "min_us": 11711.696999554988,
+            "p50_us": 24684.4154999053,
+            "p95_us": 83064.92699921364
+          },
+          "chat_events": 100,
+          "chats": 100,
+          "claim_events": 20,
+          "elapsed_seconds": 7.64,
+          "host": {
+            "cpu": "x86_64",
+            "isolation": "shared host, serial loopback",
+            "pid": 2768729,
+            "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+            "python": "3.12.16"
+          },
+          "lease_cycles": 20,
+          "leases": {
+            "checkpoint": {
+              "max_us": 224559.64899927494,
+              "min_us": 8878.141999957734,
+              "p50_us": 19054.776999837486,
+              "p95_us": 103393.9389999432
+            },
+            "claim": {
+              "max_us": 61155.70800102432,
+              "min_us": 7533.45100019942,
+              "p50_us": 12692.768500528473,
+              "p95_us": 31633.2689999399
+            },
+            "handoff": {
+              "max_us": 171346.98699919682,
+              "min_us": 13695.122001081472,
+              "p50_us": 27576.620500440185,
+              "p95_us": 139945.69399983448
+            },
+            "release": {
+              "max_us": 137953.60299991444,
+              "min_us": 11960.042000282556,
+              "p50_us": 19923.723999454523,
+              "p95_us": 73623.60200022522
+            },
+            "task_update": {
+              "max_us": 134744.1779998917,
+              "min_us": 11299.87300009816,
+              "p50_us": 22295.000999292824,
+              "p95_us": 104977.30300085095
+            }
+          },
+          "operation_records": 100,
+          "pending_outbox": 0,
+          "system_seconds": 0.15,
+          "user_seconds": 1.01
+        },
+        {
+          "after_io_some_avg10_percent": 36.18,
+          "before_io_some_avg10_percent": 20.62,
+          "chat": {
+            "max_us": 398876.2399985717,
+            "min_us": 16483.11200005992,
+            "p50_us": 36467.5820010234,
+            "p95_us": 97477.3380003171
+          },
+          "chat_events": 100,
+          "chats": 100,
+          "claim_events": 20,
+          "elapsed_seconds": 11.64,
+          "host": {
+            "cpu": "x86_64",
+            "isolation": "shared host, serial loopback",
+            "pid": 2770269,
+            "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+            "python": "3.12.16"
+          },
+          "lease_cycles": 20,
+          "leases": {
+            "checkpoint": {
+              "max_us": 168483.26299987093,
+              "min_us": 12718.263998976909,
+              "p50_us": 28551.010499541007,
+              "p95_us": 162929.17400096485
+            },
+            "claim": {
+              "max_us": 107431.37300050876,
+              "min_us": 9141.413000179455,
+              "p50_us": 21872.666500712512,
+              "p95_us": 81723.73500019603
+            },
+            "handoff": {
+              "max_us": 278812.19099981536,
+              "min_us": 16894.418999072514,
+              "p50_us": 38505.53149914049,
+              "p95_us": 268509.4609987573
+            },
+            "release": {
+              "max_us": 194530.27800045675,
+              "min_us": 16300.938999847858,
+              "p50_us": 28150.54899929237,
+              "p95_us": 154698.9559992653
+            },
+            "task_update": {
+              "max_us": 265451.3420002331,
+              "min_us": 17432.69999860786,
+              "p50_us": 53891.99000001099,
+              "p95_us": 219061.17199978326
+            }
+          },
+          "operation_records": 100,
+          "pending_outbox": 0,
+          "system_seconds": 0.15,
+          "user_seconds": 0.98
+        }
+      ],
+      "method": "Three more alternating pairs, candidate first. GNU time reports the full process including startup. Linux IO pressure is the system-wide 10-second average for some tasks stalled, sampled before and after the process."
+    }
   }
 }

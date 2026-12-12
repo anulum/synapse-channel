@@ -9,11 +9,11 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Awaitable, Callable, Mapping
 from types import MappingProxyType
 
 from synapse_channel.core.protected_write_session_auth import AuthenticatedProtectedRequest
+from synapse_channel.core.protocol import loads_document
 
 ProtectedHandler = Callable[[AuthenticatedProtectedRequest], Awaitable[bytes]]
 """Bound concrete protected authority handler."""
@@ -76,5 +76,5 @@ class ProtectedWriteDispatch:
             Concrete handler's signed and request-bound response. Every handler
             retains its own current enrollment and authority checks.
         """
-        source = json.loads(authenticated.parsed.canonical_bytes)
+        source = loads_document(authenticated.parsed.canonical_bytes)
         return await self._handlers[source["type"]](authenticated)

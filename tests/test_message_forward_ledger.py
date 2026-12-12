@@ -10,7 +10,9 @@
 from __future__ import annotations
 
 import gc
+import sqlite3
 import warnings
+from contextlib import closing
 from pathlib import Path
 from typing import Any
 
@@ -259,3 +261,28 @@ def test_an_in_memory_ledger_that_fails_to_start_closes_its_connection(
     assert len(opened) == 1
     with pytest.raises(sqlite3.ProgrammingError):
         opened[0].execute("SELECT 1")
+
+
+def test_outbox_depth_refusal_preserves_the_retained_request(tmp_path: Path) -> None:
+    """A deep retained request cannot enter the retry loop or consume an attempt."""
+    path = tmp_path / "hub.db"
+    with closing(EventStore(path)) as store:
+        _enqueue(store.message_forward, "depth")
+    with closing(sqlite3.connect(path)) as db:
+        for levels in (511, 512):
+            raw = '{"note":' + "[" * levels + "1" + "]" * levels + "}"
+            with db:
+                db.execute(
+                    "UPDATE message_forward_outbox SET request_json=? WHERE forward_id='depth'",
+                    (raw,),
+                )
+            with closing(EventStore(path)) as store:
+                if levels == 511:
+                    entry = store.message_forward.outbox_entry("depth")
+                    assert entry is not None and "note" in entry.request
+                else:
+                    with pytest.raises(ValueError, match="nested deeper than 512"):
+                        store.message_forward.outbox_entry("depth")
+            assert db.execute(
+                "SELECT request_json, attempts FROM message_forward_outbox WHERE forward_id='depth'"
+            ).fetchone() == (raw, 0)

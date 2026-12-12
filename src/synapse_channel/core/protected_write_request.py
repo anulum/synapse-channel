@@ -31,6 +31,7 @@ from synapse_channel.core.protected_write_proposal import (
     ProtectedWriteProposalLimits,
     _bind_protected_write_proposal,
 )
+from synapse_channel.core.protocol import loads_document
 
 _COMMON = {
     "schema_version",
@@ -141,7 +142,7 @@ def protected_write_operation_key(
     The no-NUL key cannot alias the legacy sender-NUL-type-NUL-idem_key format.
     """
     parsed = parse_protected_write_request(raw, limits=limits)
-    request = json.loads(parsed.canonical_bytes)
+    request = loads_document(parsed.canonical_bytes)
     if (
         request["sender"] != authenticated_principal
         or request["authority_id"] != authority_id

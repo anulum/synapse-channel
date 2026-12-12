@@ -12,11 +12,8 @@ Core decodes JSON only through ``loads_bounded`` (wire frames) or ``loads_docume
 decoder runs. The scan below counts every other way to decode: ``json.loads`` and
 ``json.load`` under any import name, ``from json import loads`` and its aliases,
 ``json.JSONDecoder`` (and so its ``decode`` and ``raw_decode``), and an import of a
-third-party decoder. Modules still migrating are pinned with their exact count of
-such sites, so a batch that moves decodes must lower its counts in the same commit,
-and no new unbounded decode can appear meanwhile. A module that cannot import the
-bounded readers by design is exempt by name, with its reason and a test that pins why
-its input cannot be deep.
+third-party decoder. Only the isolated regex worker is exempt. Its parent
+constructs the request and tests pin its maximum nesting depth.
 """
 
 from __future__ import annotations
@@ -114,75 +111,6 @@ def _observed() -> dict[str, int]:
     return observed
 
 
-#: Modules still decoding without a bound, with their exact number of such sites.
-#: A batch that moves a module's decodes lowers or removes its entry (C159).
-MIGRATING = {
-    "src/synapse_channel/a2a_store.py": 1,
-    "src/synapse_channel/core/aead_envelope.py": 1,
-    "src/synapse_channel/core/aef_emission.py": 1,
-    "src/synapse_channel/core/allowance_ledger.py": 2,
-    "src/synapse_channel/core/app_tasks.py": 10,
-    "src/synapse_channel/core/entitlement_store.py": 2,
-    "src/synapse_channel/core/execution_progress.py": 1,
-    "src/synapse_channel/core/federation_store.py": 1,
-    "src/synapse_channel/core/handlers/federation_offer.py": 1,
-    "src/synapse_channel/core/hub_atomic_operations.py": 1,
-    "src/synapse_channel/core/journal_export.py": 4,
-    "src/synapse_channel/core/mailbox_layout_maintenance.py": 1,
-    "src/synapse_channel/core/message_auth_key_set.py": 1,
-    "src/synapse_channel/core/message_forward_ledger.py": 1,
-    "src/synapse_channel/core/operation_report.py": 1,
-    "src/synapse_channel/core/persistence_event_authentication.py": 1,
-    "src/synapse_channel/core/persistence_operation_commit.py": 1,
-    "src/synapse_channel/core/persistence_operations.py": 2,
-    "src/synapse_channel/core/persistence_receipt_codec.py": 1,
-    "src/synapse_channel/core/persistence_receipts.py": 1,
-    "src/synapse_channel/core/principal.py": 2,
-    "src/synapse_channel/core/protected_write_admission.py": 3,
-    "src/synapse_channel/core/protected_write_admission_journal.py": 2,
-    "src/synapse_channel/core/protected_write_admit_handler.py": 1,
-    "src/synapse_channel/core/protected_write_content.py": 1,
-    "src/synapse_channel/core/protected_write_current.py": 1,
-    "src/synapse_channel/core/protected_write_current_status.py": 5,
-    "src/synapse_channel/core/protected_write_dispatch.py": 1,
-    "src/synapse_channel/core/protected_write_driver.py": 1,
-    "src/synapse_channel/core/protected_write_effects.py": 1,
-    "src/synapse_channel/core/protected_write_execution_journal.py": 4,
-    "src/synapse_channel/core/protected_write_execution_observations.py": 2,
-    "src/synapse_channel/core/protected_write_execution_steps.py": 4,
-    "src/synapse_channel/core/protected_write_inspection.py": 3,
-    "src/synapse_channel/core/protected_write_json.py": 1,
-    "src/synapse_channel/core/protected_write_lifecycle.py": 7,
-    "src/synapse_channel/core/protected_write_lineage.py": 2,
-    "src/synapse_channel/core/protected_write_preparation.py": 4,
-    "src/synapse_channel/core/protected_write_prepare_handler.py": 2,
-    "src/synapse_channel/core/protected_write_recover_handler.py": 2,
-    "src/synapse_channel/core/protected_write_recovery.py": 6,
-    "src/synapse_channel/core/protected_write_recovery_admission_inputs.py": 3,
-    "src/synapse_channel/core/protected_write_recovery_candidate.py": 3,
-    "src/synapse_channel/core/protected_write_recovery_evidence.py": 1,
-    "src/synapse_channel/core/protected_write_recovery_journal.py": 2,
-    "src/synapse_channel/core/protected_write_recovery_snapshot.py": 3,
-    "src/synapse_channel/core/protected_write_request.py": 1,
-    "src/synapse_channel/core/protected_write_request_session.py": 1,
-    "src/synapse_channel/core/protected_write_result.py": 1,
-    "src/synapse_channel/core/protected_write_session_auth.py": 3,
-    "src/synapse_channel/core/protected_write_status.py": 4,
-    "src/synapse_channel/core/protected_write_transition_handler.py": 3,
-    "src/synapse_channel/core/protected_write_transition_journal.py": 5,
-    "src/synapse_channel/core/protected_write_transition_response.py": 3,
-    "src/synapse_channel/core/relay.py": 2,
-    "src/synapse_channel/core/repo_manifests.py": 1,
-    "src/synapse_channel/core/review_feedback_store.py": 2,
-    "src/synapse_channel/core/spend_ledger.py": 6,
-    "src/synapse_channel/core/verdict_records.py": 1,
-    "src/synapse_channel/mutation_governance.py": 1,
-    "src/synapse_channel/result_verification.py": 1,
-    "src/synapse_channel/token_set_hub_status.py": 1,
-    "src/synapse_channel/update_check.py": 2,
-}
-
-
 #: Modules that decode without the bounded readers by design, each with why it is safe.
 EXEMPT = {
     # The isolated regex worker runs as ``python -I`` and imports only the standard
@@ -194,9 +122,8 @@ EXEMPT = {
 
 
 def test_core_decodes_json_only_through_the_bounded_readers() -> None:
-    """Every unbounded decode outside the protocol module is a listed, counted one."""
-    assert not MIGRATING.keys() & EXEMPT.keys()
-    assert _observed() == MIGRATING | EXEMPT
+    """Only the isolated worker may decode outside the shared protocol module."""
+    assert _observed() == EXEMPT
 
 
 def test_the_regex_worker_request_nests_three_levels_whatever_it_carries() -> None:

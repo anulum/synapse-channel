@@ -24,6 +24,7 @@ from synapse_channel.core.protected_write_session_auth import (
     recheck_authenticated_protected_request,
 )
 from synapse_channel.core.protected_write_transition_response import PROTECTED_RESULT_STATE_FIELDS
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.state import SynapseState
 
 
@@ -95,7 +96,7 @@ class ProtectedWritePrepareHandler:
             If session, claim, policy, effect or journal state is unavailable.
         """
         parsed = authenticated.parsed
-        source = cast(dict[str, object], json.loads(parsed.canonical_bytes))
+        source = cast(dict[str, object], loads_document(parsed.canonical_bytes))
         if source["type"] != "protected_write_prepare" or parsed.proposal is None:
             raise ValueError("preparation requires a protected proposal")
         if source["enrollment_revision"] != self._policy.enrollment_revision:
@@ -120,7 +121,7 @@ class ProtectedWritePrepareHandler:
                 auxiliary_opcodes=self._policy.auxiliary_opcodes,
                 enrolled_parents=self._policy.enrolled_parents,
             )
-            proposal = cast(dict[str, object], json.loads(proposal_bytes))
+            proposal = cast(dict[str, object], loads_document(proposal_bytes))
             for witness in cast(list[dict[str, object]], proposal["claims"]):
                 claim = state.claims.get(cast(str, witness["task_id"]))
                 if (

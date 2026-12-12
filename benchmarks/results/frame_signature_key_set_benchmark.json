@@ -409,5 +409,184 @@
         }
       ]
     ]
+  },
+  "bounded_document_comparison": {
+    "baseline": [
+      [
+        {
+          "applied_sets": 1,
+          "claim_p50_us": 23802.261499440647,
+          "claim_p99_us": 233649.39599923673,
+          "claims": 400,
+          "granted": 400,
+          "lag_max_ms": 128.55737700112513,
+          "lag_p99_ms": 1.110782998803188,
+          "lag_samples": 5486,
+          "rotate_every_s": null,
+          "rotations": 0,
+          "workload": "key_set"
+        },
+        {
+          "applied_sets": 67,
+          "claim_p50_us": 38727.44199998124,
+          "claim_p99_us": 789626.7750002153,
+          "claims": 400,
+          "granted": 400,
+          "lag_max_ms": 657.1719140002824,
+          "lag_p99_ms": 1.4604439994582208,
+          "lag_samples": 13464,
+          "rotate_every_s": 0.5,
+          "rotations": 140,
+          "workload": "key_set"
+        }
+      ],
+      [
+        {
+          "applied_sets": 1,
+          "claim_p50_us": 19258.714999523363,
+          "claim_p99_us": 257067.73699857877,
+          "claims": 400,
+          "granted": 400,
+          "lag_max_ms": 55.79887000123563,
+          "lag_p99_ms": 4.83206999990216,
+          "lag_samples": 4900,
+          "rotate_every_s": null,
+          "rotations": 0,
+          "workload": "key_set"
+        },
+        {
+          "applied_sets": 25,
+          "claim_p50_us": 18401.420500595123,
+          "claim_p99_us": 203742.0349988679,
+          "claims": 400,
+          "granted": 400,
+          "lag_max_ms": 188.17323399991437,
+          "lag_p99_ms": 4.443302998988656,
+          "lag_samples": 4418,
+          "rotate_every_s": 0.5,
+          "rotations": 50,
+          "workload": "key_set"
+        }
+      ],
+      [
+        {
+          "applied_sets": 1,
+          "claim_p50_us": 17888.112000036926,
+          "claim_p99_us": 196445.5209999869,
+          "claims": 400,
+          "granted": 400,
+          "lag_max_ms": 82.29229600066901,
+          "lag_p99_ms": 2.0442599990201415,
+          "lag_samples": 4047,
+          "rotate_every_s": null,
+          "rotations": 0,
+          "workload": "key_set"
+        },
+        {
+          "applied_sets": 18,
+          "claim_p50_us": 15698.625000368338,
+          "claim_p99_us": 129678.66200051503,
+          "claims": 400,
+          "granted": 400,
+          "lag_max_ms": 74.83607400092296,
+          "lag_p99_ms": 1.634512999880826,
+          "lag_samples": 3136,
+          "rotate_every_s": 0.5,
+          "rotations": 35,
+          "workload": "key_set"
+        }
+      ]
+    ],
+    "baseline_commit": "0ee55854998b2531f15f1bbdcdc9d748880ba4d8",
+    "candidate": [
+      [
+        {
+          "applied_sets": 1,
+          "claim_p50_us": 36028.52200037887,
+          "claim_p99_us": 362718.6449994042,
+          "claims": 400,
+          "granted": 400,
+          "lag_max_ms": 135.044477999254,
+          "lag_p99_ms": 8.964841000415616,
+          "lag_samples": 8106,
+          "rotate_every_s": null,
+          "rotations": 0,
+          "workload": "key_set"
+        },
+        {
+          "applied_sets": 34,
+          "claim_p50_us": 30038.391500056605,
+          "claim_p99_us": 296270.35500016063,
+          "claims": 400,
+          "granted": 400,
+          "lag_max_ms": 1184.6375509986683,
+          "lag_p99_ms": 4.75204099995608,
+          "lag_samples": 6640,
+          "rotate_every_s": 0.5,
+          "rotations": 74,
+          "workload": "key_set"
+        }
+      ],
+      [
+        {
+          "applied_sets": 1,
+          "claim_p50_us": 23147.85149974341,
+          "claim_p99_us": 445852.412000022,
+          "claims": 400,
+          "granted": 400,
+          "lag_max_ms": 95.11654399932013,
+          "lag_p99_ms": 3.1671149982867064,
+          "lag_samples": 8373,
+          "rotate_every_s": null,
+          "rotations": 0,
+          "workload": "key_set"
+        },
+        {
+          "applied_sets": 59,
+          "claim_p50_us": 54275.882999718306,
+          "claim_p99_us": 496805.41599991557,
+          "claims": 400,
+          "granted": 400,
+          "lag_max_ms": 538.8553739986673,
+          "lag_p99_ms": 6.211324999749195,
+          "lag_samples": 11550,
+          "rotate_every_s": 0.5,
+          "rotations": 131,
+          "workload": "key_set"
+        }
+      ],
+      [
+        {
+          "applied_sets": 1,
+          "claim_p50_us": 19391.439999708382,
+          "claim_p99_us": 255913.4240000276,
+          "claims": 400,
+          "granted": 400,
+          "lag_max_ms": 44.84488300033263,
+          "lag_p99_ms": 2.4858749994746177,
+          "lag_samples": 5927,
+          "rotate_every_s": null,
+          "rotations": 0,
+          "workload": "key_set"
+        },
+        {
+          "applied_sets": 26,
+          "claim_p50_us": 19285.325500277395,
+          "claim_p99_us": 188835.7650004764,
+          "claims": 400,
+          "granted": 400,
+          "lag_max_ms": 119.56123600168212,
+          "lag_p99_ms": 7.537220998638077,
+          "lag_samples": 4568,
+          "rotate_every_s": 0.5,
+          "rotations": 53,
+          "workload": "key_set"
+        }
+      ]
+    ],
+    "candidate_manifest_sha256": "fad080875ad286785ceb9e202a6a7d469201737dc3b696c8928fd9aa02e67cb5",
+    "date": "2026-12-12",
+    "harness_sha256": "90b47f3d6b1e018e3af68b90f0f17cde0cffeb88d6d4da443d1274d2493b84e5",
+    "method": "Default workloads on a shared Linux host, CPython 3.12.16. Three alternating pairs, baseline first."
   }
 }

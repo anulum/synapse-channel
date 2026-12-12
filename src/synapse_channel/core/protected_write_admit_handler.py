@@ -32,6 +32,7 @@ from synapse_channel.core.protected_write_session_auth import (
     AuthenticatedProtectedRequest,
     ProtectedSessionEnrollment,
 )
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.state import SynapseState
 
 
@@ -98,7 +99,7 @@ class ProtectedWriteAdmitHandler:
             On policy, claim, journal, freshness, overlap or response mismatch.
         """
         parsed = authenticated.parsed
-        source = cast(dict[str, object], json.loads(parsed.canonical_bytes))
+        source = cast(dict[str, object], loads_document(parsed.canonical_bytes))
         if source["type"] != "protected_write_admit" or parsed.proposal is None:
             raise ValueError("ordinary admission handler requires an admit proposal")
         if source["enrollment_revision"] != self._policy.enrollment_revision:

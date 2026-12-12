@@ -23,12 +23,13 @@ what it could not see.
 
 from __future__ import annotations
 
-import json
 import re
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+
+from synapse_channel.core.protocol import loads_document
 
 PYTHON_ECOSYSTEM = "python"
 RUST_ECOSYSTEM = "rust"
@@ -430,7 +431,7 @@ def read_repo_manifest(repo_dir: Path) -> RepoManifest:
                 extractor = _python_manifest if filename == "pyproject.toml" else _rust_manifest
                 found_packages, found_dependencies = extractor(data, filename)
             elif filename == "package.json":
-                loaded = json.loads(path.read_text(encoding="utf-8"))
+                loaded = loads_document(path.read_text(encoding="utf-8"))
                 if not isinstance(loaded, dict):
                     raise ValueError("top-level value is not an object")
                 found_packages, found_dependencies = _javascript_manifest(loaded, filename)

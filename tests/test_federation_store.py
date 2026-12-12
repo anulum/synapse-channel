@@ -345,3 +345,17 @@ def test_bundle_from_store_builds_policy_over_stored_peers(tmp_path: Path) -> No
         now=1000.0,
     )
     assert refused.allowed is False
+
+
+def test_federation_refuses_deep_extension_data_before_loading_peers(tmp_path: Path) -> None:
+    """Unknown fields cannot bypass the document limit on the policy file."""
+    path = tmp_path / "federation.json"
+    value = "[" * 511 + "0" + "]" * 511
+    prefix = '{"version":1,"records":[],"extra":'
+    path.write_text(prefix + value + "}", encoding="utf-8")
+    assert load_store(path) == {}
+    raw = prefix + "[" + value + "]}"
+    path.write_text(raw, encoding="utf-8")
+    with pytest.raises(FederationStoreError, match="nested deeper than 512"):
+        load_store(path)
+    assert path.read_text(encoding="utf-8") == raw

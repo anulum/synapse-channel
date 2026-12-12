@@ -30,6 +30,7 @@ from synapse_channel.core.protected_write_preparation import PreparedProtectedWr
 from synapse_channel.core.protected_write_recovery_snapshot import (
     inspect_protected_recovery_snapshot,
 )
+from synapse_channel.core.protocol import loads_document
 
 _SCHEMA = "synapse-protected-write.recovery-snapshot.v1"
 _FIELDS = {
@@ -247,7 +248,7 @@ def _checked_frontier(
 ) -> tuple[int, str]:
     """Validate the recorded step and position without consulting live history."""
     step, phase, position = source["frontier_step"], source["frontier_phase"], source["position"]
-    count = len(json.loads(prepared.admission.proposal_bytes)["auxiliary_operations"])
+    count = len(loads_document(prepared.admission.proposal_bytes)["auxiliary_operations"])
     if (
         type(phase) is not str
         or type(position) is not str

@@ -34,6 +34,7 @@ from synapse_channel.core.protected_write_transition_journal import (
 from synapse_channel.core.protected_write_transition_response import (
     make_protected_transition_response,
 )
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.state import SynapseState
 
 _TransitionMutation = tuple[
@@ -134,7 +135,7 @@ class ProtectedWriteTransitionHandler:
         binding before accepting the transition.
         """
         parsed = authenticated.parsed
-        source = cast(dict[str, object], json.loads(parsed.canonical_bytes))
+        source = cast(dict[str, object], loads_document(parsed.canonical_bytes))
         verb = str(source["type"])
         if verb not in {
             "protected_write_begin",
@@ -177,8 +178,8 @@ class ProtectedWriteTransitionHandler:
         previous = candidate.protected_write_reservations.get(reservation_id)
         if previous is None or reservation_id in candidate.protected_write_recoveries:
             raise ValueError("protected reservation is unavailable")
-        old = cast(dict[str, object], json.loads(previous.result_bytes)["body"])
-        origin = json.loads(previous.admission.request_bytes)
+        old = cast(dict[str, object], loads_document(previous.result_bytes)["body"])
+        origin = loads_document(previous.admission.request_bytes)
         principal = authenticated.enrollment.principal
         role: Literal["author", "writer", "operator"]
         if principal == self._writer and principal == old["writer_principal"]:

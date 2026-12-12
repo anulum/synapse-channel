@@ -9,13 +9,13 @@
 
 from __future__ import annotations
 
-import json
 import logging
 from collections.abc import Callable, Iterable, Mapping
 from typing import TYPE_CHECKING, Any
 
 from synapse_channel.core.atomic_operations import OperationRecord
 from synapse_channel.core.persistence_connection import StoreConnection
+from synapse_channel.core.protocol import loads_document
 
 if TYPE_CHECKING:
     from synapse_channel.core.persistence import (
@@ -39,7 +39,7 @@ def decode_operation(row: tuple[object, ...]) -> StoredOperation:
     StoredOperation
         The original public named tuple, with a JSON-object response.
     """
-    response = json.loads(str(row[2]))
+    response = loads_document(str(row[2]))
     from synapse_channel.core.persistence import StoredOperation
 
     if not isinstance(response, dict):
@@ -118,7 +118,7 @@ class OperationTable:
             ).fetchall()
         intents: list[PendingOperationIntent] = []
         for key, encoded in rows:
-            intent = json.loads(str(encoded))
+            intent = loads_document(str(encoded))
             if not isinstance(intent, dict):
                 raise ValueError("stored operation intent must be a JSON object")
             intents.append(PendingOperationIntent(str(key), intent))

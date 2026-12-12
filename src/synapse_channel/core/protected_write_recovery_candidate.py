@@ -10,7 +10,6 @@
 from __future__ import annotations
 
 import hashlib
-import json
 from collections.abc import Mapping
 from dataclasses import dataclass
 
@@ -31,6 +30,7 @@ from synapse_channel.core.protected_write_preparation import (
 )
 from synapse_channel.core.protected_write_proposal import parse_protected_write_proposal
 from synapse_channel.core.protected_write_recovery_evidence import FrozenProtectedRecoveryEvidence
+from synapse_channel.core.protocol import loads_document
 
 
 @dataclass(frozen=True)
@@ -51,7 +51,7 @@ def _verify_recovery_parent(
     policy: ProtectedPreparationPolicy,
 ) -> None:
     """Bind immutable recovery evidence to the retained parent and enrolled domain."""
-    frozen = json.loads(evidence.content)
+    frozen = loads_document(evidence.content)
     if (
         parent.admission != original.admission
         or not parent.holds_custody
@@ -116,8 +116,8 @@ def prepare_protected_recovery_candidate(
     """
     _verify_recovery_parent(parent, original, evidence, policy)
     parsed = parse_protected_write_proposal(proposal, limits=policy.limits)
-    source = json.loads(parsed.canonical_bytes)
-    predecessor = json.loads(original.admission.proposal_bytes)
+    source = loads_document(parsed.canonical_bytes)
+    predecessor = loads_document(original.admission.proposal_bytes)
     if any(
         source[field] != predecessor[field]
         for field in ("target_project", "recovery_policy_revision")

@@ -523,3 +523,10 @@ print(json.dumps({"available": message_auth.CRYPTOGRAPHY_AVAILABLE, "refused": r
     )
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout) == {"available": False, "refused": True}
+
+
+def test_key_set_refuses_depth_before_validating_individual_entries(tmp_path: Path) -> None:
+    """Do not inspect nested key entries beyond the document limit."""
+    value = "[" * 512 + "null" + "]" * 512
+    with pytest.raises(MessageAuthKeySetError, match="key set is not valid JSON"):
+        parse_message_auth_key_set('{"version":1,"keys":' + value + "}", base=tmp_path)

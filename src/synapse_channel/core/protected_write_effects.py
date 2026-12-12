@@ -9,13 +9,13 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Mapping
 
 from synapse_channel.core.protected_write_proposal import (
     ProtectedWriteProposalLimits,
     parse_protected_write_proposal,
 )
+from synapse_channel.core.protocol import loads_document
 
 PathKey = tuple[str, str]
 
@@ -65,7 +65,7 @@ def verify_protected_effects(
     trusted enrollment snapshots, not maps supplied by the requesting author.
     """
     parsed = parse_protected_write_proposal(proposal, limits=limits)
-    source = json.loads(parsed.canonical_bytes)
+    source = loads_document(parsed.canonical_bytes)
     for operation in source["operations"]:
         key = (operation["root_id"], operation["relative_path"])
         allowed = primary_claims.get(key)

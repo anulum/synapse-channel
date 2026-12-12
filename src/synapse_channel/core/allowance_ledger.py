@@ -37,6 +37,7 @@ from synapse_channel.core.allowance_snapshot import (
 )
 from synapse_channel.core.entitlement_store import EntitlementStoreError, open_entitlement_store
 from synapse_channel.core.entitlements import EntitlementError, active_events, parse_time
+from synapse_channel.core.protocol import loads_document
 
 _READINGS = """CREATE TABLE IF NOT EXISTS allowance_readings (
     reading_id TEXT PRIMARY KEY,
@@ -64,7 +65,7 @@ class AllowanceAccountMismatchError(EntitlementStoreError):
 
 def _active_accounts(connection: sqlite3.Connection) -> dict[str, dict[str, object]]:
     rows = connection.execute("SELECT payload FROM events ORDER BY rowid")
-    entries = active_events([json.loads(row[0]) for row in rows])
+    entries = active_events([loads_document(row[0]) for row in rows])
     return {str(entry["account_id"]): entry for entry in entries if entry["kind"] == "account"}
 
 
@@ -102,7 +103,7 @@ def _journal_exists(connection: sqlite3.Connection) -> bool:
 
 
 def _checked_mapping(raw: str) -> dict[str, tuple[str, ...]]:
-    value = json.loads(raw)
+    value = loads_document(raw)
     if not isinstance(value, dict):
         raise AllowanceSnapshotError("invalid recorded allowance model bindings")
     result = {}

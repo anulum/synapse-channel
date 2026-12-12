@@ -37,6 +37,7 @@ from synapse_channel.core.protected_write_session_auth import (
     AuthenticatedProtectedRequest,
     ProtectedSessionEnrollment,
 )
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.state import SynapseState
 
 _RecoveryMutation = tuple[SynapseState, ProtectedWriteReservation, ProtectedAdmissionContext]
@@ -130,7 +131,7 @@ class ProtectedWriteRecoverHandler:
         """
         self._require_journal()
         parsed = authenticated.parsed
-        source = cast(dict[str, object], json.loads(parsed.canonical_bytes))
+        source = cast(dict[str, object], loads_document(parsed.canonical_bytes))
         if source["type"] != "protected_write_recover" or parsed.proposal is None:
             raise ProtectedWriteRefusalError("recovery handler requires a recover proposal")
         if source["enrollment_revision"] != self._effects.enrollment_revision:
@@ -262,7 +263,7 @@ class ProtectedWriteRecoverHandler:
             parent is None
             or parent_id in candidate.protected_write_recoveries
             or not parent.holds_custody
-            or json.loads(parent.result_bytes)["body"]["operation_phase"] != "recovery_required"
+            or loads_document(parent.result_bytes)["body"]["operation_phase"] != "recovery_required"
         ):
             raise ValueError("recovery predecessor is unavailable")
         verify_protected_effects(

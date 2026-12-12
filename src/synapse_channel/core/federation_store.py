@@ -36,6 +36,7 @@ from typing import Any
 
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.federation import FederationBundle, FederationPeer, ScopeGrant
+from synapse_channel.core.protocol import loads_document
 
 STORE_VERSION = 1
 """On-disk schema version of the federation store file."""
@@ -259,7 +260,7 @@ def load_store_text(raw: str) -> dict[str, FederationRecord]:
     without reopening the operator path.
     """
     try:
-        data = json.loads(raw)
+        data = loads_document(raw)
     except json.JSONDecodeError as exc:
         msg = f"federation store is not valid JSON: {exc}"
         raise FederationStoreError(msg) from exc

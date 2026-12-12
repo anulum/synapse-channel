@@ -14,7 +14,6 @@ state remains visible at call time; this component creates no actor or store.
 from __future__ import annotations
 
 import asyncio
-import json
 from collections.abc import Awaitable, Callable, Mapping
 from typing import Any, Protocol
 
@@ -38,6 +37,7 @@ from synapse_channel.core.protected_write_session_auth import (
     ProtectedSessionEnrollment,
     recheck_authenticated_protected_request,
 )
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.state import SynapseState
 from synapse_channel.core.state_transaction import SerializedStateMutationActor
 
@@ -256,7 +256,7 @@ class HubAtomicOperations:
             authority_continuity=authority_continuity,
         )
         parsed = parse_protected_write_request(raw, limits=limits)
-        if json.loads(parsed.canonical_bytes)["type"] in (
+        if loads_document(parsed.canonical_bytes)["type"] in (
             "protected_write_prepare",
             "protected_write_status",
         ):

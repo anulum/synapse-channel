@@ -277,3 +277,23 @@ def test_update_notice_uses_defaults(tmp_path: Path) -> None:
         _env_var(uc.SUPPRESS_ENV, None),
     ):
         assert uc.update_notice("0.30.0") is None
+
+
+def test_excessively_nested_metadata_cannot_supply_a_version(
+    pypi_tls: ssl.SSLContext, tmp_path: Path
+) -> None:
+    """Check the same limit on a real HTTPS response and the local release cache."""
+    depth = "[" * 512 + "null" + "]" * 512
+    body = '{"info":{"version":"9.9.9"},"extra":' + depth + "}"
+    with LocalHttpResponder(body=body.encode(), tls=pypi_tls) as server:
+        cache = tmp_path / "notice.json"
+        cache.write_text('{"checked_at":1,"latest":"8.8.8","extra":' + depth + "}", "utf-8")
+        notice = uc.update_notice(
+            current="1.0.0",
+            now=2,
+            env={uc.ENABLE_ENV: "1"},
+            cache_path=cache,
+            fetch=lambda: uc._fetch_latest(url=server.url),
+        )
+        assert notice is None
+    assert len(server.requests) == 1

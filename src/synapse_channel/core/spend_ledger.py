@@ -58,6 +58,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Final, ParamSpec, TypeVar, cast
 
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.secure_path import (
     SecurePathError,
     assert_owner_only_dir_path,
@@ -220,7 +221,7 @@ def _require_aware(now: datetime) -> None:
 def _legacy_decision(scope: str, response: object) -> str:
     """Return the grant id of a stored grant, or ``scope`` for a stored refusal."""
     try:
-        answer = json.loads(response) if isinstance(response, str) else None
+        answer = loads_document(response) if isinstance(response, str) else None
     except ValueError:
         answer = None
     if isinstance(answer, dict) and answer.get("admitted") is not True:
@@ -241,7 +242,7 @@ def _legacy_windows(connection: sqlite3.Connection) -> dict[str, str]:
     rows = connection.execute("SELECT pool_id, kind, body FROM events ORDER BY seq")
     try:
         for pool_id, kind, raw in rows:
-            body = json.loads(raw)
+            body = loads_document(raw)
             if kind == "pool_config":
                 current[pool_id] = validate_config(body).window_id
             elif kind == "grant":
@@ -475,7 +476,9 @@ class SpendLedger:
         rows = connection.execute(
             "SELECT seq, kind, body FROM events WHERE pool_id = ? ORDER BY seq", (pool_id,)
         ).fetchall()
-        return [{"seq": seq, "kind": kind, "body": json.loads(body)} for seq, kind, body in rows]
+        return [
+            {"seq": seq, "kind": kind, "body": loads_document(body)} for seq, kind, body in rows
+        ]
 
     @staticmethod
     def _pool_summary(connection: sqlite3.Connection, pool_id: str) -> tuple[int, int]:
@@ -570,7 +573,7 @@ class SpendLedger:
             return None
         if row[0] != digest:
             return {field: False, "reason": "idempotency_conflict"}
-        stored: dict[str, object] = json.loads(row[1])
+        stored: dict[str, object] = loads_document(row[1])
         return stored
 
     @staticmethod
@@ -869,7 +872,7 @@ class SpendLedger:
                 self._pool_cache[pool_id] = CachedPool(post_stamp, row_count, max_seq, state)
         if row is None:
             return {"found": False}
-        return {"found": True, "response": json.loads(row[0])}
+        return {"found": True, "response": loads_document(row[0])}
 
     @_exact
     def verify_reservation(
@@ -1124,7 +1127,7 @@ class SpendLedger:
                 (pool_id,),
             ).fetchall()
         return [
-            {"seq": seq, "kind": kind, "recorded_at": recorded_at, "body": json.loads(body)}
+            {"seq": seq, "kind": kind, "recorded_at": recorded_at, "body": loads_document(body)}
             for seq, kind, recorded_at, body in rows
         ]
 

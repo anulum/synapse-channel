@@ -27,11 +27,10 @@ from __future__ import annotations
 
 import hashlib
 import hmac
-import json
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any, Final, Literal, TypeGuard
+from typing import Final, Literal, TypeGuard
 
 from synapse_channel.core.aef_canonical import (
     IJSON_MAX_INTEGER,
@@ -41,6 +40,7 @@ from synapse_channel.core.aef_canonical import (
 )
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.message_auth import EventSignatureKey, EventSignatureTrustBundle
+from synapse_channel.core.protocol import JSONDepthError, loads_document
 from synapse_channel.core.signature_suite import (
     SUITE_ED25519,
     SUITE_HYBRID,
@@ -451,23 +451,20 @@ class VerifiedPrincipal:
 
 
 def _decode_raw_object(raw: Mapping[str, object] | str | bytes) -> Mapping[str, object]:
-    if isinstance(raw, Mapping):
-        try:
+    """Apply the same envelope error to malformed and excessively deep inputs."""
+    try:
+        if isinstance(raw, Mapping):
             canonical = canonical_json(dict(raw))
-        except AefCanonicalizationError as exc:
-            raise PrincipalError("invalid_principal_envelope", str(exc)) from exc
-        parsed: Any = json.loads(canonical.decode("utf-8"))
-    elif isinstance(raw, (str, bytes)):
-        try:
+        elif isinstance(raw, (str, bytes)):
             canonical = canonicalize_json(raw)
-        except AefCanonicalizationError as exc:
-            raise PrincipalError("invalid_principal_envelope", str(exc)) from exc
-        parsed = json.loads(canonical.decode("utf-8"))
-    else:
-        raise PrincipalError(
-            "invalid_principal_envelope",
-            "envelope must be a mapping, str, or bytes",
-        )
+        else:
+            raise PrincipalError(
+                "invalid_principal_envelope",
+                "envelope must be a mapping, str, or bytes",
+            )
+        parsed = loads_document(canonical)
+    except (AefCanonicalizationError, JSONDepthError) as exc:
+        raise PrincipalError("invalid_principal_envelope", str(exc)) from exc
     if not isinstance(parsed, dict):
         raise PrincipalError("invalid_principal_envelope", "envelope must be a JSON object")
     return parsed

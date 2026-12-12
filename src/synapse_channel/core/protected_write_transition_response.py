@@ -9,11 +9,11 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Mapping
 from typing import cast
 
 from synapse_channel.core.protected_write_lifecycle import ProtectedWriteReservation
+from synapse_channel.core.protocol import loads_document
 
 PROTECTED_RESULT_STATE_FIELDS = (
     "reservation_id",
@@ -37,7 +37,7 @@ def _advance_response_body(
     """Project an eligible verb without assigning sequences or signing authority."""
     verb = str(source["type"])
     request_body = cast(dict[str, object], source["body"])
-    old = json.loads(previous.result_bytes)["body"]
+    old = loads_document(previous.result_bytes)["body"]
     if verb == "protected_write_begin":
         body["operation_phase"] = "executing"
     elif verb == "protected_write_settle":
@@ -62,7 +62,9 @@ def _advance_response_body(
             outcome="no_write",
             revocation_phase="effective",
             disposition="effective",
-            evidence_reference=json.loads(previous.admission.proposal_bytes)["content_reference"],
+            evidence_reference=loads_document(previous.admission.proposal_bytes)[
+                "content_reference"
+            ],
         )
     elif old["operation_phase"] == "settled":
         body["revocation_phase"] = "effective"
@@ -104,7 +106,7 @@ def make_protected_transition_response(
     if previous is None:
         body: dict[str, object] = dict.fromkeys(PROTECTED_RESULT_STATE_FIELDS)
     else:
-        body = dict(json.loads(previous.result_bytes)["body"])
+        body = dict(loads_document(previous.result_bytes)["body"])
     body.update(request_type=source["type"], request_digest=request_digest, disposition=disposition)
     if previous is not None:
         _advance_response_body(body, source, previous)

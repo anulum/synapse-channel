@@ -614,3 +614,24 @@ def test_an_empty_store_file_becomes_a_version_2_store(tmp_path: Path) -> None:
 
     with closing(sqlite3.connect(store)) as db:
         assert db.execute("PRAGMA user_version").fetchone()[0] == 2
+
+
+def test_overdepth_bundle_cannot_materialise_expiry(tmp_path: Path) -> None:
+    """A refused bundle leaves its expired offer and transition history untouched."""
+    now = _at()
+    ledger = tmp_path / "ledger" / "ledger.sqlite3"
+    _ledger(ledger, now)
+    path = tmp_path / "queue" / "queue.sqlite3"
+    offer(path, _bundle("deep", now, seconds=1), ledger=ledger, now=now)
+    with closing(sqlite3.connect(path)) as db:
+        events = "SELECT action, at, detail FROM events ORDER BY event_id"
+        before = db.execute(events).fetchall()
+        assert [row[0] for row in before] == ["offer"]
+        original = db.execute("SELECT bundle FROM tasks").fetchone()[0]
+        raw = original[:-1] + ',"note":' + "[" * 512 + "0" + "]" * 512 + "}"
+        with db:
+            db.execute("UPDATE tasks SET bundle=?", (raw,))
+        with pytest.raises(json.JSONDecodeError, match="nested deeper than 512"):
+            get(path, "deep", now=now + timedelta(seconds=2))
+        assert db.execute("SELECT state,bundle FROM tasks").fetchone() == ("offered", raw)
+        assert db.execute(events).fetchall() == before

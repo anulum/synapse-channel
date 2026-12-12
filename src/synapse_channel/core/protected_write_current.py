@@ -9,7 +9,6 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Callable, Mapping
 from typing import cast
 
@@ -24,6 +23,7 @@ from synapse_channel.core.protected_write_session_auth import (
     ProtectedSessionEnrollment,
     recheck_authenticated_protected_request,
 )
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.state import SynapseState
 
 
@@ -91,7 +91,9 @@ class ProtectedWriteCurrent:
         ValueError
             If begin identity, enrollment, journal, custody or current policy differ.
         """
-        request = cast(dict[str, object], json.loads(authenticated_begin.parsed.canonical_bytes))
+        request = cast(
+            dict[str, object], loads_document(authenticated_begin.parsed.canonical_bytes)
+        )
         if request["type"] != "protected_write_begin":
             raise ValueError("current execution requires an authenticated begin")
         body = cast(dict[str, object], request["body"])

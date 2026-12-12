@@ -10,7 +10,6 @@
 from __future__ import annotations
 
 import hashlib
-import json
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
@@ -18,6 +17,7 @@ from synapse_channel.core.protected_write_proposal import (
     ProtectedWriteProposalLimits,
     parse_protected_write_proposal,
 )
+from synapse_channel.core.protocol import loads_document
 
 
 @dataclass(frozen=True)
@@ -75,7 +75,7 @@ def bind_protected_write_content(
     if type(max_artifact_bytes) is not int or not 0 < max_artifact_bytes < 2**53:
         raise ValueError("invalid immutable artifact budget")
     parsed = parse_protected_write_proposal(proposal, limits=limits)
-    source = json.loads(parsed.canonical_bytes)
+    source = loads_document(parsed.canonical_bytes)
     retained: dict[tuple[str, str], tuple[str, int, bytes]] = {}
     total = 0
 

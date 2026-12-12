@@ -1334,7 +1334,8 @@ intentionally **local-first HTTP+JSON bridge**:
   push-notification configuration routes; exposes authenticated task-scoped,
   credential-free push-delivery evidence; accepts JSON-RPC 2.0 on `/rpc`.
 - Operational bounds: Bearer auth plus request size/depth limits, durable task
-  state with `--state-file`, stale-task failure with `--task-timeout`, one
+  state with `--state-file` ([512 levels of JSON nesting](docs/protocol.md#decoder-hardening)),
+  stale-task failure with `--task-timeout`, one
   bounded subscription wait with `--subscribe-timeout`, plus a fixed bounded
   three-attempt webhook retry schedule whose exhaustion dead-letters delivery
   without rewriting the stored task transition.
@@ -1996,7 +1997,7 @@ an installed protected runtime or revocation fencing.
 | Classes | 1844 |
 | Wire message types | 139 |
 | CLI subcommands | 377 |
-| Test functions | 17667 |
+| Test functions | 17679 |
 | Benchmark harnesses | 17 |
 | Documentation pages | 108 |
 | GitHub Actions workflows | 34 |

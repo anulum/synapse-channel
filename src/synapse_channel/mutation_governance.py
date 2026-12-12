@@ -28,6 +28,7 @@ from typing import Literal
 
 from synapse_channel.claude_plugin_install import plugin_path
 from synapse_channel.core import process_launch
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.kimi_hook_config_file import (
     KimiHookConfigFileError,
     read_config_snapshot,
@@ -198,7 +199,7 @@ def _inspect_json_paths(
             if not _path_exists(path):
                 continue
             snapshot = read_text_snapshot(path)
-            decoded = json.loads(snapshot.text)
+            decoded = loads_document(snapshot.text)
         except (json.JSONDecodeError, OSError, OpenCodeAdapterFileError, UnicodeError) as exc:
             detail = str(exc).replace("OpenCode adapter", "provider configuration")
             return "invalid", f"cannot safely inspect {path}: {detail}"

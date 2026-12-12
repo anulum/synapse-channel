@@ -23,6 +23,7 @@ from typing import Any
 
 import pytest
 
+from invalid_arguments import invalid_arguments
 from synapse_channel.core import protocol
 from synapse_channel.core.protocol import (
     MAX_DOCUMENT_DEPTH,
@@ -74,9 +75,17 @@ def test_options_reach_the_decoder_and_a_custom_bound_applies() -> None:
 
 
 @pytest.mark.parametrize("raw", [123, [123, 125], None, memoryview(b"{}")])
-def test_only_text_and_byte_strings_are_decoded_like_json_loads(raw: Any) -> None:
+def test_only_text_and_byte_strings_are_decoded_like_json_loads(
+    raw: Any, pytestconfig: pytest.Config
+) -> None:
     """No other value is coerced to bytes: ``[123, 125]`` is not read as ``{}``."""
-    with pytest.raises(TypeError, match="must be str, bytes or bytearray") as refused:
+    # Typeguard includes memoryview in bytes-like inputs. The JSON reader
+    # still has to reject it with the exact error raised by the standard library.
+    expected = () if isinstance(raw, memoryview) else ("raw",)
+    with (
+        invalid_arguments(pytestconfig, "core.protocol", *expected),
+        pytest.raises(TypeError, match="must be str, bytes or bytearray") as refused,
+    ):
         loads_document(raw)
     with pytest.raises(TypeError) as builtin:
         json.loads(raw)
@@ -330,6 +339,7 @@ def test_no_decode_relies_on_recursion_error_as_its_depth_bound() -> None:
 #: handler guards pure-Python recursion (an encoder or a regex parser), which
 #: ``sys.getrecursionlimit`` bounds the same way on every interpreter.
 INDIRECT_HANDLERS: dict[str, tuple[str, ...]] = {
+    "a2a_store.py::_encode_state": (),
     "cli_compliance.py::_cmd_compliance": (
         "core/record_keeping_source.py::_decode",
         "core/event_row_mac_ring.py::parse_row_mac_ring",

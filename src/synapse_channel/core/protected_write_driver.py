@@ -45,6 +45,7 @@ from synapse_channel.core.protected_write_operations import (
 )
 from synapse_channel.core.protected_write_preparation import PreparedProtectedWrite
 from synapse_channel.core.protected_write_proposal import parse_protected_write_proposal
+from synapse_channel.core.protocol import loads_document
 
 
 def _dispatch(
@@ -226,7 +227,7 @@ def execute_prepared_protected_write(
             )
 
         for index, operation in enumerate(
-            json.loads(parsed.canonical_bytes)["auxiliary_operations"]
+            loads_document(parsed.canonical_bytes)["auxiliary_operations"]
         ):
             if verify_isolation() is not True or verify_current() != begun:
                 raise ValueError("protected authority or isolation changed")

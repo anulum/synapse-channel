@@ -39,6 +39,7 @@ from synapse_channel.core.aef_verification import (
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.persistence import BUSY_TIMEOUT_MS
 from synapse_channel.core.persistence_sqlcipher import connect_event_store
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.receipt_signing import ReceiptSigningKey, receipt_key_id
 
 _ALGORITHM = "ed25519"
@@ -212,7 +213,7 @@ class AefReceiptLog:
         seq, receipt_id, legacy_seq, raw_value = row
         raw = bytes(raw_value)
         try:
-            value = json.loads(raw)
+            value = loads_document(raw)
             if not isinstance(value, dict) or canonical_json(value) != raw:
                 raise AefEmissionError("stored AEF receipt is not canonical")
         except (AefCanonicalizationError, json.JSONDecodeError, UnicodeDecodeError) as exc:

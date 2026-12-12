@@ -22,6 +22,7 @@ from synapse_channel.core.protected_write_request import (
     protected_write_operation_key,
 )
 from synapse_channel.core.protected_write_result import parse_protected_write_result
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.state_models import TaskClaim
 
 if TYPE_CHECKING:
@@ -207,13 +208,13 @@ def _bind_protected_admission(
         authority_continuity=context.authority_continuity,
     )
     parsed = parse_protected_write_request(request, limits=limits)
-    source = json.loads(parsed.canonical_bytes)
+    source = loads_document(parsed.canonical_bytes)
     if source["type"] != request_type or parsed.proposal is None:
         raise ValueError("an ordinary admission requires an admit proposal")
     response = parse_protected_write_result(
         result, request=request, limits=limits, reason_codes=reason_codes
     )
-    body = json.loads(response.canonical_bytes)["body"]
+    body = loads_document(response.canonical_bytes)["body"]
     if (
         body["disposition"] != "accepted"
         or body["operation_phase"] != "admitted"
@@ -225,7 +226,7 @@ def _bind_protected_admission(
         or context.writer_principal == context.author_principal
     ):
         raise ValueError("admission response does not match current writer or journal")
-    proposal = json.loads(parsed.proposal.canonical_bytes)
+    proposal = loads_document(parsed.proposal.canonical_bytes)
     custody: list[ProtectedClaimCustody] = []
     for witness in proposal["claims"]:
         claim = claims.get(witness["task_id"])

@@ -39,7 +39,7 @@ from synapse_channel.core.federation_wire import (
     decode_federation_offer,
     encode_federation_offer,
 )
-from synapse_channel.core.protocol import MessageType
+from synapse_channel.core.protocol import MessageType, loads_document
 from synapse_channel.core.verb_registry import VerbSpec
 
 if TYPE_CHECKING:
@@ -108,7 +108,7 @@ def _read_offer(path: Path) -> FederationPeer:
     FederationWireError
         If the JSON is not a well-formed bundle.
     """
-    raw = json.loads(path.read_text(encoding="utf-8"))
+    raw = loads_document(path.read_text(encoding="utf-8"))
     return decode_federation_offer(raw)
 
 

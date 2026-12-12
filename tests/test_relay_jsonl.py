@@ -123,3 +123,20 @@ def test_append_jsonl_creates_an_owner_only_file(tmp_path: Path) -> None:
     append_jsonl(log, {"i": 1})
     mode = stat.S_IMODE(os.stat(log).st_mode)
     assert mode & 0o077 == 0  # no group/other access to the plaintext relay mirror
+
+
+def test_document_depth_preserves_the_relay_cursor(tmp_path: Path) -> None:
+    """Skip a deep terminated line and retry a deep tail only until its newline arrives."""
+    path = tmp_path / "relay.ndjson"
+    note = b"[" * 511 + b"0" + b"]" * 511
+    good = b'{"seq":1,"value":' + note + b"}\n"
+    deep = b'{"seq":2,"value":[' + note + b"]}"
+    path.write_bytes(good + deep)
+    rows, offset = read_jsonl_since(path, 0)
+    assert [r["seq"] for r in rows] == [1]
+    assert offset == len(good)
+    with path.open("ab") as stream:
+        stream.write(b'\n{"seq":3}\n')
+    rows, offset = read_jsonl_since(path, offset)
+    assert rows == [{"seq": 3}]
+    assert offset == path.stat().st_size

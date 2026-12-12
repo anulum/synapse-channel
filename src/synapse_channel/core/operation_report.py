@@ -27,7 +27,6 @@ refusal and its approval decision. Custody is not a record this hub keeps.
 from __future__ import annotations
 
 import hashlib
-import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -50,6 +49,7 @@ from synapse_channel.core.operation_attempt_ledger import (
 from synapse_channel.core.operation_attempts import APPROVED_FRESH
 from synapse_channel.core.persistence import StoredEvent
 from synapse_channel.core.persistence_reader import EventLogReader
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.result_verification_record import parse_journal_verification_scope
 
 NOT_RECORDED: Final = "not recorded"
@@ -420,7 +420,7 @@ def _intent_fields(intent: object) -> tuple[tuple[str, str], ...]:
     """
     if not isinstance(intent, Mapping):
         return ()
-    ordered = json.loads(canonical_json(dict(intent)))
+    ordered = loads_document(canonical_json(dict(intent)))
     return tuple((key, canonical_json(value).decode("utf-8")) for key, value in ordered.items())
 
 

@@ -23,6 +23,7 @@ from synapse_channel.core.protected_write_operations import (
     validate_protected_write_content_reference,
 )
 from synapse_channel.core.protected_write_preparation import PreparedProtectedWrite
+from synapse_channel.core.protocol import loads_document
 
 
 def record_protected_execution_start(
@@ -82,9 +83,9 @@ def record_protected_execution_start(
 def _execution_identity(
     prepared: PreparedProtectedWrite, begun: ProtectedWriteReservation
 ) -> tuple[str, str, dict[str, object]]:
-    source = json.loads(begun.request_bytes)
-    body = json.loads(begun.result_bytes)["body"]
-    admitted = json.loads(prepared.admission.result_bytes)["body"]
+    source = loads_document(begun.request_bytes)
+    body = loads_document(begun.result_bytes)["body"]
+    admitted = loads_document(prepared.admission.result_bytes)["body"]
     if (
         begun.admission != prepared.admission
         or source["type"] != "protected_write_begin"
@@ -297,7 +298,7 @@ def inspect_protected_execution_frontier(
     actual bytes with the bounded parent plan. This function grants no retry.
     """
     key, start = _verified_execution_start(prepared, begun, service_journal)
-    operations = json.loads(prepared.admission.proposal_bytes)["auxiliary_operations"]
+    operations = loads_document(prepared.admission.proposal_bytes)["auxiliary_operations"]
     _require_execution_namespace(service_journal, key, len(operations))
     completed: list[StoredOperation] = []
     previous = start

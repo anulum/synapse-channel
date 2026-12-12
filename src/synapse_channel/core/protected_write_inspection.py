@@ -10,7 +10,6 @@
 from __future__ import annotations
 
 import hashlib
-import json
 import os
 import stat
 from collections.abc import Mapping
@@ -21,6 +20,7 @@ from synapse_channel.core.protected_write_proposal import (
     ProtectedWriteProposalLimits,
     parse_protected_write_proposal,
 )
+from synapse_channel.core.protocol import loads_document
 
 
 @dataclass(frozen=True)
@@ -91,7 +91,7 @@ def verify_protected_primary_before_states(
     or close the check-to-execution race. Those independent gates remain required.
     """
     parsed = parse_protected_write_proposal(proposal, limits=limits)
-    document = json.loads(parsed.canonical_bytes)
+    document = loads_document(parsed.canonical_bytes)
     bound: list[ProtectedFileInspection] = []
     for operation in document["operations"]:
         root_id, path = operation["root_id"], operation["relative_path"]
@@ -150,7 +150,9 @@ def verify_protected_auxiliary_before_states(
     are checked by the strict parser. This grants no effect permission and proves
     neither parent fsync, stable topology nor completed execution.
     """
-    document = json.loads(parse_protected_write_proposal(proposal, limits=limits).canonical_bytes)
+    document = loads_document(
+        parse_protected_write_proposal(proposal, limits=limits).canonical_bytes
+    )
     seen: dict[tuple[str, str], None] = {}
     created: set[tuple[str, str]] = set()
     for operation in document["auxiliary_operations"]:
@@ -225,7 +227,9 @@ def verify_protected_parent_bindings(
     verify_protected_auxiliary_before_states(
         proposal, limits=limits, inspections=inspections, enrolled_roots=enrolled_roots
     )
-    document = json.loads(parse_protected_write_proposal(proposal, limits=limits).canonical_bytes)
+    document = loads_document(
+        parse_protected_write_proposal(proposal, limits=limits).canonical_bytes
+    )
     created: set[tuple[str, str]] = set()
     deferred: list[tuple[tuple[str, str], tuple[str, str]]] = []
     for operation in document["auxiliary_operations"]:

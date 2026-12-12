@@ -15,7 +15,6 @@ observer's post-commit exception cannot roll back an already durable outcome.
 from __future__ import annotations
 
 import hashlib
-import json
 import time
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
@@ -25,6 +24,7 @@ from synapse_channel.core.atomic_operations import OperationRecord
 from synapse_channel.core.persistence_connection import StoreConnection
 from synapse_channel.core.persistence_operations import decode_operation
 from synapse_channel.core.persistence_receipt_codec import encode_object
+from synapse_channel.core.protocol import loads_document
 
 if TYPE_CHECKING:
     from synapse_channel.core.persistence import OperationCommitResult, StoredOperation
@@ -188,7 +188,7 @@ def _response(
         value[operation.builder.field] = sequences[0]
         encoded = encode_object(value)
     elif operation.builder.finalize is not None:
-        value = dict(operation.builder.finalize(json.loads(encoded), sequences))
+        value = dict(operation.builder.finalize(loads_document(encoded), sequences))
         encoded = encode_object(value)
     return value, encoded, hashlib.sha256(encoded.encode("ascii")).hexdigest()
 

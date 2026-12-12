@@ -32,6 +32,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.protocol import loads_document
 
 EVIDENCE_NOTE_KIND = "evidence"
 """Progress-note kind declaring one recorded object."""
@@ -120,7 +121,7 @@ def _canonical(payload: dict[str, Any]) -> str:
 
 def _load(text: str, schema: str, fields: frozenset[str]) -> dict[str, Any]:
     try:
-        payload = json.loads(text)
+        payload = loads_document(text)
     except (TypeError, ValueError) as exc:
         raise VerdictRecordError("record body is not JSON") from exc
     if not isinstance(payload, dict):

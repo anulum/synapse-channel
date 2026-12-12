@@ -52,6 +52,7 @@ from pathlib import Path
 
 from synapse_channel.core import process_launch
 from synapse_channel.core.attempt_markers import OBJECT_ID_LENGTHS, observation
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.result_verification_record import EFFECTS as EFFECTS
 from synapse_channel.core.result_verification_record import RESULTS as RESULTS
 from synapse_channel.core.result_verification_record import SCHEMA as SCHEMA
@@ -101,7 +102,7 @@ def read_outcome(path: Path) -> tuple[str, str]:
         If it cannot be read.
     """
     try:
-        document = json.loads(path.read_text(encoding="utf-8"))
+        document = loads_document(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:
         raise ValueError("the outcome report is not JSON") from exc
     states = {state.value for state in OutcomeState}

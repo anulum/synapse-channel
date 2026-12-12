@@ -2059,6 +2059,9 @@ the step must strictly increase. The first beat after the lifetime starts may
 use any integer, including one lower than a step from an earlier lifetime.
 Beats are not written to the event journal. They are kept in an owner-only
 sidecar beside the database, `<db>.execution-progress.json`.
+If the sidecar contains malformed JSON or more than 512 levels of
+nesting, both commands exit with status 1. They leave the sidecar
+untouched and do not open the journal.
 
 `synapse progress sweep` judges one claim. Omit `--ttl` and the claim is never
 judged. When the last beat is older than `--ttl`, the sweep journals
@@ -3707,9 +3710,10 @@ Operational boundaries:
   Host boundary. The independent checks guard against DNS rebinding and
   drive-by browser requests.
 - `--state-file` persists bridge tasks, push configs, and bounded push-delivery
-  attempt evidence. Corrupt state files fail fast; non-terminal persisted tasks
-  recover as failed on restart; failed writes roll back the corresponding
-  in-memory view.
+  attempt evidence. The state file must be a UTF-8 JSON object with at
+  most 512 levels of nesting, including the outer object. Corrupt files
+  stop startup. Non-terminal tasks recover as failed on restart.
+  Failed writes roll back the corresponding in-memory view.
 - Terminal task states are immutable: cancel and late SYNAPSE replies do not
   reopen or rewrite completed, failed, canceled, or rejected tasks.
 - `--task-timeout` marks open tasks failed when no correlated SYNAPSE reply arrives
@@ -3769,7 +3773,8 @@ State-file durability matrix:
 | Case | Behavior | Focused coverage |
 | --- | --- | --- |
 | Clean restart | Tasks, push configs, and bounded credential-free delivery evidence reload from `--state-file`. | `test_task_store_persists_tasks_and_push_configs`, `test_a2a_task_store_persists_bounded_credential_free_delivery_evidence` |
-| Corrupt JSON | Startup fails fast with `Invalid A2A state file`. | `test_task_store_reports_corrupt_state_file` |
+| Corrupt JSON | Startup fails with `Invalid A2A state file` for malformed JSON, invalid UTF-8, a non-object root or excessive nesting. | `test_task_store_reports_corrupt_state_file`, `test_task_store_rejects_unusable_state`, `test_task_store_refuses_excessive_depth_before_recovery` |
+| Excessive nesting on write | The previous checkpoint stays readable and evicted tasks are restored. | `test_task_store_cannot_replace_a_readable_checkpoint_with_a_deeper_one` |
 | Atomic write | Writes go through an owner-only temp file, fsync the file, replace the state file, and best-effort fsync the parent directory. | `test_a2a_task_store_fsyncs_state_file_and_parent_directory` |
 | Failed write | In-memory task/config changes roll back; the previous committed state file is left intact. | `test_a2a_task_store_keeps_committed_state_file_when_temp_write_fails` |
 | Stale in-flight task | Persisted non-terminal tasks recover as failed on restart. | `test_state_file_recovery_fails_stale_working_tasks` |

@@ -848,6 +848,20 @@ dynamic imports. It compares the result with an exact list. Modules still
 migrating are listed in `MIGRATING`; a change that moves one removes it there in
 the same commit. The same test pins every source `# nosec` line per file.
 
+### JSON readers
+
+Use `core.protocol.loads_bounded` for incoming frames and
+`core.protocol.loads_document` for documents, including local files,
+database rows and JSON recovered from canonical bytes. The document
+reader accepts the same decoder options as `json.loads`. A narrower
+limit still applies when a format requires it. Exercise the real reader
+at its limit and one level above it, including the refusal path.
+
+`tests/test_json_decode_guard.py` checks the source tree for direct
+decoder references. The isolated regex worker runs with only the Python
+standard library. Its one input is the parent process's three-level
+request, whose shape the same test checks.
+
 ### Structure budget
 
 A long module is not a defect while it holds one responsibility. What points at

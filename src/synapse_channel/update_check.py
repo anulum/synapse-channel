@@ -27,6 +27,8 @@ import time
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
+from synapse_channel.core.protocol import loads_document
+
 from . import __version__
 from .core.http_response import fetch_http_bounded
 
@@ -76,7 +78,7 @@ def _is_newer(latest: str, current: str) -> bool:
 def _fetch_latest(url: str = PYPI_URL, *, timeout: float = _HTTP_TIMEOUT) -> str | None:
     """Read PyPI release metadata over bounded HTTPS, or return ``None``."""
     try:
-        payload = json.loads(
+        payload = loads_document(
             fetch_http_bounded(url, timeout=timeout, purpose="PyPI metadata").decode("utf-8")
         )
         version = payload["info"]["version"]
@@ -88,7 +90,7 @@ def _fetch_latest(url: str = PYPI_URL, *, timeout: float = _HTTP_TIMEOUT) -> str
 def _read_cache(path: Path) -> tuple[float, str] | None:
     """Return ``(checked_at, latest)`` from the cache file, or ``None`` if unusable."""
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = loads_document(path.read_text(encoding="utf-8"))
         return float(data["checked_at"]), str(data["latest"])
     except (OSError, ValueError, KeyError, TypeError):
         return None

@@ -35,6 +35,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Literal, Protocol, cast
 
+from synapse_channel.core.protocol import loads_document
+
 logger = logging.getLogger("synapse.message_forward")
 
 OutboxState = Literal["pending", "accepted", "duplicate", "refused", "expired"]
@@ -68,7 +70,7 @@ def _encode(value: Mapping[str, Any]) -> str:
 
 def _decode(raw: str) -> dict[str, Any]:
     """Decode a stored JSON object, refusing anything else."""
-    value = json.loads(raw)
+    value = loads_document(raw)
     if not isinstance(value, dict):
         raise ValueError("stored message-forward record is not a JSON object")
     return value

@@ -9,7 +9,6 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
@@ -20,6 +19,7 @@ from synapse_channel.core.protected_write_admission import (
 )
 from synapse_channel.core.protected_write_lifecycle import ProtectedWriteReservation
 from synapse_channel.core.protected_write_proposal import ProtectedWriteProposalLimits
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.state_models import TaskClaim
 
 
@@ -93,12 +93,12 @@ def bind_protected_recovery(
         reason_codes=reason_codes,
         request_type="protected_write_recover",
     )
-    source = json.loads(admission.request_bytes)
-    origin = json.loads(parent.admission.request_bytes)
-    old = json.loads(parent.result_bytes)["body"]
-    body = json.loads(admission.result_bytes)["body"]
-    proposal = json.loads(admission.proposal_bytes)
-    original_proposal = json.loads(parent.admission.proposal_bytes)
+    source = loads_document(admission.request_bytes)
+    origin = loads_document(parent.admission.request_bytes)
+    old = loads_document(parent.result_bytes)["body"]
+    body = loads_document(admission.result_bytes)["body"]
+    proposal = loads_document(admission.proposal_bytes)
+    original_proposal = loads_document(parent.admission.proposal_bytes)
     if (
         old["operation_phase"] != "recovery_required"
         or old["revocation_phase"] == "effective"

@@ -45,6 +45,7 @@ from typing import Any
 
 from synapse_channel.advisory_lock import locked
 from synapse_channel.core.private_dir import PrivateDirError
+from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.secret_files import SecretFileError, read_secret_file
 from synapse_channel.core.secure_path import apply_owner_only_file
 from synapse_channel.core.token_set import TokenSetAuthenticator, state_directory, status_digest
@@ -198,7 +199,7 @@ class HubState:
 def _document(status: Path) -> dict[str, Any] | None:
     """Return a valid state document, or ``None``."""
     try:
-        document = json.loads(
+        document = loads_document(
             read_secret_file(
                 status, flag="token-set hub state", require_single_link=True, limit=_STATE_LIMIT
             )

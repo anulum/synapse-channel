@@ -31,6 +31,13 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- Core limits JSON documents to 512 nested objects and arrays in the
+  remaining readers, including task stores, retained operations,
+  protected writes and journal imports. Stricter limits still apply.
+  The A2A task store preserves its previous checkpoint if an update
+  would exceed the limit. The progress command refuses an unreadable
+  sidecar before opening the journal.
+
 - Claude Code plugin installs and upgrades now check both the MCP bridge
   and the claim hook before staging files. A version check alone could
   accept an incomplete Synapse installation and leave the plugin unable

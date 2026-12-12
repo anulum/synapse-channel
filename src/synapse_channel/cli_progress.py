@@ -14,7 +14,6 @@ from pathlib import Path
 
 from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.core.execution_progress import (
-    ProgressLifetime,
     ProgressRefused,
     apply_beat,
     apply_sweep,
@@ -27,14 +26,6 @@ from synapse_channel.core.persistence import EventStore
 def _sidecar(database: str) -> Path:
     """Return the volatile progress sidecar for one journal."""
     return Path(f"{database}.execution-progress.json")
-
-
-def _book(args: argparse.Namespace) -> tuple[EventStore, ProgressLifetime]:
-    """Open the journal and its progress lifetime."""
-    store = EventStore(args.db)
-    started = args.now if args.started_at is None else args.started_at
-    book = load_lifetime(_sidecar(args.db), started_at=float(started))
-    return store, book
 
 
 def _cmd_progress(args: argparse.Namespace) -> int:
@@ -50,7 +41,13 @@ def _cmd_progress(args: argparse.Namespace) -> int:
     int
         ``0`` when the beat or judgement is accepted, ``1`` when it is refused.
     """
-    store, book = _book(args)
+    started = args.now if args.started_at is None else args.started_at
+    try:
+        book = load_lifetime(_sidecar(args.db), started_at=float(started))
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, OverflowError):
+        print("synapse progress: invalid progress sidecar")
+        return 1
+    store = EventStore(args.db)
     try:
         if args.progress_command == "sweep":
             try:

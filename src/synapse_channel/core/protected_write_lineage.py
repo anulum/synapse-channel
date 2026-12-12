@@ -9,11 +9,11 @@
 
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from synapse_channel.core.protected_write_lifecycle import ProtectedWriteReservation
+from synapse_channel.core.protocol import loads_document
 
 if TYPE_CHECKING:
     from synapse_channel.core.state import SynapseState
@@ -93,8 +93,8 @@ def read_protected_lineage(
         ):
             raise ValueError("protected lineage metadata or inherited custody mismatch")
         if chain:
-            source = json.loads(current.admission.request_bytes)
-            admitted = json.loads(current.admission.result_bytes)["body"]
+            source = loads_document(current.admission.request_bytes)
+            admitted = loads_document(current.admission.result_bytes)["body"]
             if (
                 source["type"] != "protected_write_recover"
                 or source["body"].get("parent_reservation_id") != chain[-1].admission.reservation_id

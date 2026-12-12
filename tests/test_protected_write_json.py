@@ -191,3 +191,12 @@ def test_already_decoded_input_is_never_accepted(pytestconfig: pytest.Config) ->
     with pytest.raises(ProtectedWriteJsonError, match="raw"):
         with invalid_arguments(pytestconfig, "core.protected_write_json", "raw"):
             decode_protected_write_json(cast(str, {"x": 1}), limits=LIMITS)
+
+
+def test_document_limit_still_applies_with_a_larger_enrollment_limit() -> None:
+    """Respect the global ceiling even when a local budget permits deeper content."""
+    limits = ProtectedWriteJsonLimits(4096, 1024, 128, 2048)
+    value = "[" * 511 + "null" + "]" * 511
+    assert "x" in decode_protected_write_json('{"x":' + value + "}", limits=limits)
+    with pytest.raises(ProtectedWriteJsonError, match="excessively nested"):
+        decode_protected_write_json('{"x":[' + value + "]}", limits=limits)

@@ -28,6 +28,7 @@ from synapse_channel.core.protected_write_operations import (
     validate_protected_write_content_reference,
 )
 from synapse_channel.core.protected_write_preparation import PreparedProtectedWrite
+from synapse_channel.core.protocol import loads_document
 
 
 def _canonical(value: object) -> bytes:
@@ -252,7 +253,7 @@ def verify_protected_execution_prefix_observations(
         prepared, begun, service_journal=service_journal
     )
     records = (frontier.start, *frontier.completed)
-    operations = json.loads(prepared.admission.proposal_bytes)["auxiliary_operations"]
+    operations = loads_document(prepared.admission.proposal_bytes)["auxiliary_operations"]
     topology = _Topology(prepared)
     result = []
     total = 0
@@ -422,7 +423,7 @@ def verify_protected_execution_final_state(
     named: dict[tuple[str, str], dict[str, Any]] = {}
     physical: dict[tuple[tuple[int, int], str], dict[str, Any]] = {}
     for content in observations:
-        for observed in json.loads(content)["after"]:
+        for observed in loads_document(content)["after"]:
             key = observed["root_id"], observed["relative_path"]
             location = _identity(observed["directories"][-1]), key[1].rsplit("/", 1)[-1]
             named[key] = observed
