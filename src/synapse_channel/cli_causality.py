@@ -330,7 +330,7 @@ def _cmd_federated(args: argparse.Namespace) -> int:
         ref = parse_hub_ref(args.seq, primary)
         key_files = None
         if getattr(args, "db_key_file", None):
-            # Peers keep plain opens unless they share this operator key file.
+            # The CLI applies one key to every store in this query.
             key_files = {hub: args.db_key_file for hub in stores}
         query = run_federated_causality(
             stores,
@@ -622,7 +622,7 @@ def add_parsers(subparsers: _SubParsers) -> None:
     causality.add_argument(
         "--db-key-file",
         default=None,
-        help="Owner-only SQLCipher key for an encrypted event store.",
+        help="One owner-only SQLCipher key file for the primary log and every --peer.",
     )
     causality.add_argument(
         "seq",

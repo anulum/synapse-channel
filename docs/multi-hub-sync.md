@@ -417,6 +417,10 @@ timestamps across the hubs' clocks (there is no shared sequence), so a federatio
 clock-ordered evidence, and the query observes and grants nothing. See
 [the CLI guide](cli.md) for a worked cross-hub example.
 
+For encrypted journals, supply one owner-only key file with `--db-key-file`.
+The primary and all peers must use the same SQLCipher key. A rejected key
+stops the whole query before it prints any results.
+
 If the operator has measured peer skew from `synapse doctor --federation-peer`
 or an observed-peer pull, pass it into the offline causality report:
 

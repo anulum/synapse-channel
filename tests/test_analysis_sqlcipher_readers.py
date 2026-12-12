@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pytest
@@ -153,6 +154,80 @@ def test_causality_reads_encrypted_store(
     out = capsys.readouterr().out
     assert "T-ENC" in out
     assert '"present": true' in out
+
+
+def test_federated_causality_reads_both_encrypted_logs(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Trace a peer claim to a release in a different encrypted journal."""
+    db, key = _encrypted_task_store(tmp_path)
+    with EventStore(db, key_file=key) as primary:
+        primary.append(EventKind.RELEASE, {"task_id": "T-ENC"}, ts=11.0)
+    peer = tmp_path / "peer.db"
+    with EventStore(peer, key_file=key) as remote:
+        remote.append(
+            EventKind.LEDGER_TASK, {"task_id": "P", "title": "P", "depends_on": ["T-ENC"]}, ts=12.0
+        )
+        remote.append(
+            EventKind.CLAIM,
+            {"task_id": "P", "owner": "peer/a", "status": "claimed", "paths": ["src/y.py"]},
+            ts=13.0,
+        )
+
+    code = cli.main(
+        [
+            "causality",
+            "causes",
+            str(db),
+            "peer:2",
+            "--peer",
+            f"peer={peer}",
+            "--db-key-file",
+            str(key),
+            "--json",
+        ]
+    )
+
+    assert code == 0
+    report = json.loads(capsys.readouterr().out)
+    assert report["hubs"] == ["hub", "peer"]
+    assert report["ref"] == {"hub_id": "peer", "seq": 2}
+    links = [edge for edge in report["direct"] if edge["relation"] == "federation"]
+    assert len(links) == 1
+    assert links[0]["basis"] == "dependency"
+    assert links[0]["src"] == {"hub_id": "hub", "seq": 2}
+    assert links[0]["dst"] == report["ref"]
+
+
+def test_federated_causality_rejects_a_differently_keyed_peer(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Refuse a partial graph even when the queried event is in the readable primary."""
+    db, key = _encrypted_task_store(tmp_path)
+    peer = tmp_path / "peer.db"
+    with EventStore(peer, key_file=generate_key_file(tmp_path / "peer.key")) as remote:
+        remote.append(EventKind.RELEASE, {"task_id": "T-PEER"}, ts=12.0)
+
+    code = cli.main(
+        [
+            "causality",
+            "effects",
+            str(db),
+            "1",
+            "--peer",
+            f"peer={peer}",
+            "--db-key-file",
+            str(key),
+            "--json",
+        ]
+    )
+
+    captured = capsys.readouterr()
+    assert code == 2
+    assert captured.out == ""
+    assert "SQLCipher key rejected" in captured.err
+    assert "T-ENC" not in captured.err
+    assert "T-PEER" not in captured.err
 
 
 def test_causality_health_reads_encrypted_store(

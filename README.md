@@ -1647,7 +1647,9 @@ since hubs share no sequence, and observe-only like the multi-hub read side;
 `--clock-skew HUB=SECONDS` annotates offline federated reports with measured
 local-minus-peer skew warnings, and `--dot` renders the federated answer as a
 Graphviz digraph, one cluster per hub with federation edges coloured, so the
-cross-hub topology is visible at a glance.
+cross-hub topology is visible at a glance. For encrypted logs, `--db-key-file`
+applies to the primary and every peer. All must use the same SQLCipher key.
+
 `synapse causality otel` projects the graph onto OpenTelemetry spans — one
 trace per task, cross-task dependency/contention edges as span links, ids
 deterministic — written as JSON (`--out`) or pushed as real OTLP over HTTP
@@ -2039,7 +2041,7 @@ an installed protected runtime or revocation fencing.
 | Classes | 1847 |
 | Wire message types | 139 |
 | CLI subcommands | 377 |
-| Test functions | 17817 |
+| Test functions | 17819 |
 | Benchmark harnesses | 17 |
 | Documentation pages | 108 |
 | GitHub Actions workflows | 34 |

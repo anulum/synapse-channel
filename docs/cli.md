@@ -2756,6 +2756,10 @@ falls back to event timestamps, and a federation edge is clock-ordered
 evidence, only as good as the hubs' clock agreement. Like the multi-hub fold,
 the query observes and grants nothing.
 
+For encrypted logs, `--db-key-file FILE` applies to the primary database and
+every `--peer`. They must all use the same SQLCipher key. If any log rejects
+that key, the command exits with code 2 without printing a partial graph.
+
 When a live probe has measured clock skew for a hub, annotate the offline
 causality report with `--clock-skew HUB=SECONDS`. Values are local-minus-peer
 seconds; positive means the local clock was ahead of that hub. The default
