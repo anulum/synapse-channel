@@ -4949,7 +4949,9 @@ one account whose binding accepts its fingerprint (`--auto`). Use
 
 Use `synapse entitlements notify-allowances --file CONFIG` to preview
 reset and lapse notices. Add `--send` to route them to the exact configured
-seats through a private-directed hub. [Allowance alert setup](entitlements.md#notify-owners-of-resets-and-approaching-lapses)
+seats through a private-directed hub. Keep the same `--receipts PATH` on
+retries so the command can recognise earlier attempts.
+[Allowance alert setup](entitlements.md#notify-owners-of-resets-and-approaching-lapses)
 
 ## Reading an inbox on another machine
 

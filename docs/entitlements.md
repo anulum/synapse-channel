@@ -273,6 +273,13 @@ the `SYNAPSE_TOKEN` environment variable.
 The receipt file is separate from the allowance ledger, under the
 user-local state directory or at `--receipts PATH`.
 
+If the command cannot open the receipt database, `--send` exits with code 2
+before sending any notices. Preview still shows eligible notices, including
+ones already queued. Restore access to the original receipt database before
+retrying. A fresh database has no record of earlier attempts. With the
+original database, adding a recipient sends the same eligible notices only
+to the new recipient if the others already have receipts.
+
 The command claims one attempt per reset or lapse window per recipient.
 `delivered` records Synapse transport acceptance. `queued` records a
 durable backlog for the exact recipient. An `attempting` or `unconfirmed`
