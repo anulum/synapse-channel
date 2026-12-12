@@ -14,6 +14,7 @@ from typing import Any
 
 import pytest
 
+from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.client.dispatcher import DispatcherWorker, DispatchOutbox
 from synapse_channel.core.protocol import MessageType
 from synapse_channel.core.ready_dispatch import DispatchAssignment
@@ -96,13 +97,13 @@ def test_outbox_skips_malformed_lines(tmp_path: Path) -> None:
 # --- fake agent ------------------------------------------------------------------
 
 
-class _FakeAgent:
+class _FakeAgent(SynapseAgent):
     """Records verbs and feeds canned hub messages to the dispatcher."""
 
     def __init__(self, name: str, collect: Any, **_kwargs: Any) -> None:
-        self.name = name
+        """Keep the real agent state while routing replies through the worker collector."""
+        super().__init__(name, machine_identity=False, persist_lease_epochs=False)
         self.collect = collect
-        self.running = True
         self.calls: list[tuple[str, dict[str, Any]]] = []
         self.snapshots: dict[str, dict[str, Any]] = {}
         self.lease_ok = True
@@ -112,7 +113,8 @@ class _FakeAgent:
     async def connect(self) -> None:
         return None
 
-    async def wait_until_ready(self, timeout: float) -> bool:
+    async def wait_until_ready(self, timeout: float = 5.0) -> bool:
+        """Return the configured connection outcome."""
         del timeout
         return self.ready
 
@@ -169,7 +171,8 @@ class _FakeAgent:
     async def post_progress(self, task_id: str, text: str, **_kw: Any) -> None:
         self.calls.append(("post_progress", {"task_id": task_id, "text": text}))
 
-    async def request_board(self) -> None:
+    async def request_board(self, *, guardrails: bool = False) -> None:
+        """Deliver the current board to the worker."""
         await self.collect(self.snapshots["board"])
 
     async def request_state(self) -> None:
@@ -178,7 +181,8 @@ class _FakeAgent:
     async def request_manifest(self) -> None:
         await self.collect(self.snapshots["manifest"])
 
-    async def request_who(self) -> None:
+    async def request_who(self, hub: str | None = None) -> None:
+        """Deliver the current presence snapshot."""
         await self.collect(self.snapshots["who"])
 
 
@@ -458,7 +462,8 @@ def test_incomplete_snapshot_set_retries_next_pass(
     import asyncio
 
     class _PartialSnapshotsAgent(_FakeAgent):
-        async def request_who(self) -> None:
+        async def request_who(self, hub: str | None = None) -> None:
+            """Leave the presence request unanswered to exercise the retry path."""
             return None
 
     agent = _PartialSnapshotsAgent("n", lambda d: None)

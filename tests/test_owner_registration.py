@@ -12,7 +12,7 @@ from __future__ import annotations
 import asyncio
 import secrets
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 import pytest
 from websockets.exceptions import ConnectionClosed
@@ -144,7 +144,7 @@ async def test_cancelling_registration_outlasts_a_swallowed_cancellation() -> No
         assert agent.running is False
 
 
-class _ScriptedOwner:
+class _ScriptedOwner(SynapseAgent):
     """A client whose readiness, sending and listening are scripted per test."""
 
     def __init__(
@@ -156,12 +156,9 @@ class _ScriptedOwner:
         hang: bool = False,
         listener_steps: int | None = None,
     ) -> None:
-        self.name = "P/owner"
-        self.hub_id = "hub"
-        self.callback: Any = None
-        self.running = True
-        self.last_close_code: int | None = None
-        self.last_close_reason = ""
+        """Start a local owner session with controlled readiness and transport outcomes."""
+        super().__init__("P/owner", machine_identity=False, persist_lease_epochs=False)
+        self.session.hub_id = "hub"
         self._ready = ready
         self._confirmation = confirmation
         self._send_error = send_error
@@ -181,28 +178,28 @@ class _ScriptedOwner:
             await asyncio.sleep(0)
         self.listener_finished = True
 
-    async def wait_until_ready(self, timeout: float) -> bool:
+    async def wait_until_ready(self, timeout: float = 5.0) -> bool:
+        """Deliver the scripted welcome or signal that readiness failed."""
         if self._hang:
             await asyncio.Event().wait()
         if self._confirmation:
+            assert self.callback is not None
             await self.callback({"type": MessageType.WELCOME, "lock_renewal_session": "s"})
         if not self._ready:
             self._probe_refused.set()
         return self._ready
 
-    async def send_message(self, _msg_type: str, **_fields: Any) -> None:
+    async def send_message(self, msg_type: str, **fields: Any) -> None:
+        """Model a connection lost after the owner became ready."""
         assert self._send_error is not None
         raise self._send_error
 
 
-def _as_agent(owner: _ScriptedOwner) -> SynapseAgent:
-    return cast(SynapseAgent, owner)
-
-
 async def test_binding_probe_reports_a_client_that_never_became_ready() -> None:
+    """Restore the callback when readiness times out."""
     owner = _ScriptedOwner(ready=False)
 
-    assert await owner_registration._registered_profile(_as_agent(owner), 0.05) is False
+    assert await owner_registration._registered_profile(owner, 0.05) is False
     assert owner.callback is None
 
 
@@ -210,27 +207,30 @@ async def test_binding_probe_reports_a_client_that_never_became_ready() -> None:
 async def test_binding_probe_reports_a_socket_lost_before_the_confirmation(
     error: BaseException,
 ) -> None:
+    """Restore the callback after a failed probe send."""
     owner = _ScriptedOwner(confirmation=True, send_error=error)
 
-    assert await owner_registration._registered_profile(_as_agent(owner), 1.0) is False
+    assert await owner_registration._registered_profile(owner, 1.0) is False
     assert owner.callback is None
 
 
 async def test_registration_waits_for_a_live_listener_after_a_refused_probe() -> None:
+    """Allow a refused listener to finish before returning."""
     # The probe fails while the listener still runs. The attempt spends the rest
     # of its budget waiting for that listener instead of cancelling it at once,
     # so the listener, which ends by itself a few loop turns later, finishes.
     owner = _ScriptedOwner(ready=False, listener_steps=5)
 
-    assert await asyncio.wait_for(register_owner(_as_agent(owner), 30), 10) is None
+    assert await asyncio.wait_for(register_owner(owner, 30), 10) is None
     assert owner.listener_finished is True
     assert owner.running is False
     assert owner.last_close_code is None
 
 
 async def test_cancelled_registration_joins_its_tasks_and_propagates() -> None:
+    """Propagate cancellation after cleaning up the registration tasks."""
     owner = _ScriptedOwner(hang=True)
-    registration = asyncio.create_task(register_owner(_as_agent(owner), 30))
+    registration = asyncio.create_task(register_owner(owner, 30))
     await asyncio.sleep(0.05)
     registration.cancel()
 

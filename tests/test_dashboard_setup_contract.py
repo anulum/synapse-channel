@@ -18,6 +18,7 @@ from uuid import UUID, uuid1, uuid4
 import pytest
 
 import setup_plan_fixture as fixture
+from invalid_arguments import invalid_arguments
 from synapse_channel import setup_planner
 from synapse_channel.dashboard_setup_contract import (
     MAX_SETUP_REQUEST_BYTES,
@@ -359,8 +360,13 @@ def test_an_effect_that_is_not_an_object_is_refused() -> None:
 
 
 @pytest.mark.parametrize("expires_at", [True, 0, -1, 1.5, "1"])
-def test_plan_rejects_invalid_expiry(expires_at: object) -> None:
-    with pytest.raises(ValueError, match="plan expiry"):
+def test_plan_rejects_invalid_expiry(expires_at: object, pytestconfig: pytest.Config) -> None:
+    """Require the contract refusal as well as the type error for non-integers."""
+    arguments = () if isinstance(expires_at, int) else ("expires_at",)
+    with (
+        invalid_arguments(pytestconfig, "dashboard_setup_contract", *arguments),
+        pytest.raises(ValueError, match="plan expiry"),
+    ):
         build_setup_plan(
             SetupPlanRequest(str(uuid4()), "local-single-user"),
             cli_plan=fixture.cli_plan(),

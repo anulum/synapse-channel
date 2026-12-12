@@ -9,19 +9,20 @@
 
 from __future__ import annotations
 
-import argparse
 import json
 import os
 import subprocess
+from contextlib import ExitStack
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any
 
 import pytest
 
 from synapse_channel.cli import build_parser, main
 from synapse_channel.cli_hub_auth import load_approval_load_policy_for_hub
-from synapse_channel.cli_hub_startup import HubStartupRefused
+from synapse_channel.cli_hub_startup import HubStartup, HubStartupFactories, HubStartupRefused
+from synapse_channel.cli_processes_runtime import _run
+from synapse_channel.core.aef_runtime import drain_aef_startup_backlog
 from synapse_channel.core.approval_load import ApprovalLoad
 from synapse_channel.core.approval_load_policy import (
     APPROVAL_LOAD_POLICY_SCHEMA,
@@ -31,8 +32,13 @@ from synapse_channel.core.approval_load_policy import (
     load_approval_load_policy,
     parse_approval_load_policy,
 )
+from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.hub_config import HubConfig
+from synapse_channel.core.logging_setup import configure_logging
+from synapse_channel.core.message_auth_durable import DurableMessageAuthReplayStore
+from synapse_channel.core.persistence import EventStore
 from synapse_channel.core.protocol import MAX_DOCUMENT_DEPTH
+from synapse_channel.core.tls import _require_certificate_pin_support, build_server_ssl_context
 
 RULE = {"request_rate": 3, "window_seconds": 60, "min_review_seconds": 5, "max_batch": 2}
 
@@ -187,33 +193,50 @@ def test_a_file_replaced_while_opening_is_refused(
         load_approval_load_policy(path)
 
 
-def _startup(path: str, db: str) -> Any:
-    """Return the two attributes the hub startup stage reads."""
-    return SimpleNamespace(
-        args=argparse.Namespace(approval_load_policy=path, db=db), config=HubConfig()
+def _load_at_startup(path: str, db: str) -> HubConfig:
+    """Parse the actual hub options and run the policy stage inside its resource scope."""
+    argv = ["hub"]
+    if path:
+        argv.extend(["--approval-load-policy", path])
+    if db:
+        argv.extend(["--db", db])
+    factories = HubStartupFactories(
+        runner=_run,
+        hub=SynapseHub,
+        journal=EventStore,
+        replay=DurableMessageAuthReplayStore,
+        logging=configure_logging,
+        tls=build_server_ssl_context,
+        certificate_pin_support=_require_certificate_pin_support,
+        drain_aef=drain_aef_startup_backlog,
     )
+    with ExitStack() as resources:
+        ctx = HubStartup(
+            args=build_parser().parse_args(argv), factories=factories, resources=resources
+        )
+        load_approval_load_policy_for_hub(ctx)
+        return ctx.config
 
 
 def test_hub_startup_loads_the_policy_or_refuses_to_start(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    unset = _startup("", str(tmp_path / "hub.db"))
-    load_approval_load_policy_for_hub(unset)
-    assert unset.config.auth.approval_load is None
+    """Cover missing, valid and refused policy inputs with the command parser."""
+    unset = _load_at_startup("", str(tmp_path / "hub.db"))
+    assert unset.auth.approval_load is None
 
     good = _write(tmp_path / "policy.json", _document(roles={"P/person": RULE}))
-    loaded = _startup(str(good), str(tmp_path / "hub.db"))
-    load_approval_load_policy_for_hub(loaded)
-    assert isinstance(loaded.config.auth.approval_load, ApprovalLoad)
-    assert loaded.config.auth.approval_load.policy.roles["P/person"].max_batch == 2
+    loaded = _load_at_startup(str(good), str(tmp_path / "hub.db"))
+    assert isinstance(loaded.auth.approval_load, ApprovalLoad)
+    assert loaded.auth.approval_load.policy.roles["P/person"].max_batch == 2
 
     with pytest.raises(HubStartupRefused):
-        load_approval_load_policy_for_hub(_startup(str(good), ""))
+        _load_at_startup(str(good), "")
     assert "requires --db" in capsys.readouterr().err
 
     bad = _write(tmp_path / "bad.json", _document())
     with pytest.raises(HubStartupRefused):
-        load_approval_load_policy_for_hub(_startup(str(bad), str(tmp_path / "hub.db")))
+        _load_at_startup(str(bad), str(tmp_path / "hub.db"))
     assert "declares no rule" in capsys.readouterr().err
 
     args = build_parser().parse_args(["hub", "--approval-load-policy", str(good)])

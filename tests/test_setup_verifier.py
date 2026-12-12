@@ -54,7 +54,9 @@ class RecordingAdapter:
         self.restarted = False
         self.calls: list[str] = []
 
-    def current_hub_pid(self, _systemctl: str) -> int | None:
+    def current_hub_pid(self, systemctl: str) -> int | None:
+        """Report the simulated PID through the selected systemctl executable."""
+        assert systemctl == "/usr/bin/true"
         self.calls.append("pid")
         return 9876 if self.restarted else 4321
 
@@ -73,7 +75,9 @@ class RecordingAdapter:
             raise VerificationProbeError(self.failure)
         return CanaryEvidence(10, "a" * 64, 12, "b" * 64)
 
-    def restart_hub(self, _systemctl: str) -> None:
+    def restart_hub(self, systemctl: str) -> None:
+        """Record the requested restart or reproduce the selected failure."""
+        assert systemctl == "/usr/bin/true"
         self.calls.append("restart")
         if self.failure == "verification_restart_failed":
             raise VerificationProbeError(self.failure)
@@ -668,7 +672,8 @@ class ScriptedAgent:
     async def connect(self) -> None:
         await asyncio.sleep(3600)
 
-    async def wait_until_ready(self, timeout: float) -> bool:
+    async def wait_until_ready(self, timeout: float = 5.0) -> bool:
+        """Require a positive connection budget and return the configured outcome."""
         assert timeout > 0
         return self.ready
 
@@ -1007,22 +1012,8 @@ def test_replay_ignores_an_unrelated_frame_and_refuses_changed_evidence(tmp_path
     delivered: list[str] = []
     script = ["chat", "snapshot"]
 
-    class ReplayFrames:
-        def __init__(
-            self,
-            _identity: str,
-            handler: Callable[[dict[str, object]], Awaitable[None]],
-            **_kwargs: object,
-        ) -> None:
-            self.handler = handler
-            self.running = True
-
-        async def connect(self) -> None:
-            await asyncio.sleep(3600)
-
-        async def wait_until_ready(self, timeout: float) -> bool:
-            assert timeout > 0
-            return True
+    class ReplayFrames(ScriptedAgent):
+        """Replay a selected mix of unrelated frames and matching snapshots."""
 
         async def send_message(self, *args: object, **kwargs: object) -> None:
             assert args == (MessageType.HISTORY_REQUEST,)
@@ -1049,15 +1040,12 @@ def test_replay_ignores_an_unrelated_frame_and_refuses_changed_evidence(tmp_path
                 )
                 delivered.append("snapshot")
 
-    def factory(*args: object, **kwargs: object) -> VerificationAgent:
-        return cast(
-            VerificationAgent,
-            ReplayFrames(
-                cast(str, args[0]),
-                cast(Callable[[dict[str, object]], Awaitable[None]], args[1]),
-                **kwargs,
-            ),
-        )
+    def factory(
+        identity: str, handler: Callable[[dict[str, object]], Awaitable[None]], **kwargs: object
+    ) -> VerificationAgent:
+        """Connect the scripted frames to the verification callback."""
+        assert kwargs["uri"] == target["uri"]
+        return ReplayFrames(identity, handler, ready=True)
 
     adapter = SystemdVerificationAdapter(
         runner=PidRunner(9876),

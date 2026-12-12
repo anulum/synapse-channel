@@ -1,7 +1,7 @@
 {
   "benchmark": "causality_graph",
   "method": "seeded synthetic claim/release log; build_causal_graph with indexed contention edges versus an exhaustive scan through claim_scopes_conflict; single wall-clock run per size; edges must be identical",
-  "python": "3.12.3",
+  "python": "3.12.16",
   "machine": "x86_64",
   "runs": [
     {
@@ -10,8 +10,8 @@
       "seed": 7,
       "events": 2000,
       "contention_edges": 942,
-      "indexed_build_s": 0.1747,
-      "exhaustive_scan_s": 1.212
+      "indexed_build_s": 0.0551,
+      "exhaustive_scan_s": 0.3744
     },
     {
       "claims": 4000,
@@ -19,8 +19,8 @@
       "seed": 7,
       "events": 8000,
       "contention_edges": 3942,
-      "indexed_build_s": 0.3447,
-      "exhaustive_scan_s": 20.6374
+      "indexed_build_s": 0.1121,
+      "exhaustive_scan_s": 6.9323
     },
     {
       "claims": 8000,
@@ -28,8 +28,8 @@
       "seed": 7,
       "events": 16000,
       "contention_edges": 7942,
-      "indexed_build_s": 0.3763,
-      "exhaustive_scan_s": 84.4673
+      "indexed_build_s": 0.2208,
+      "exhaustive_scan_s": 44.8252
     }
   ]
 }

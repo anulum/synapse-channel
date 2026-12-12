@@ -30,18 +30,15 @@ from __future__ import annotations
 import heapq
 from collections import defaultdict
 from collections.abc import Iterator
-from typing import TYPE_CHECKING
 
+from synapse_channel.core.causality import CausalNode
 from synapse_channel.core.path_identity import (
     claim_scopes_conflict,
     comparison_worktree,
     object_key_base,
 )
 
-if TYPE_CHECKING:
-    from synapse_channel.core.causality import CausalNode
-
-_Entry = tuple[int, "CausalNode"]
+_Entry = tuple[int, CausalNode]
 _CASE_POLICIES = (True, False)
 
 

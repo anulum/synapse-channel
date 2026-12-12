@@ -9,39 +9,15 @@
 from __future__ import annotations
 
 import json
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
 from typing import Any
 
-from websockets.asyncio.client import connect
-from websockets.asyncio.server import ServerConnection, serve
-
+from outbound_frames import outbound_frames
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.core.protocol import MessageType
 
 
 async def _ignore(_data: dict[str, Any]) -> None:
     """Discard callback-visible frames in dispatch tests."""
-
-
-@asynccontextmanager
-async def _outbound_frames(agent: SynapseAgent) -> AsyncIterator[list[str | bytes]]:
-    """Capture every application frame sent through the agent's real WebSocket."""
-    frames: list[str | bytes] = []
-
-    async def receive(peer: ServerConnection) -> None:
-        """Drain the peer until the client closes, including unexpected frames."""
-        async for frame in peer:
-            frames.append(frame)
-
-    async with serve(receive, "127.0.0.1", 0) as server:
-        port = server.sockets[0].getsockname()[1]
-        async with connect(f"ws://127.0.0.1:{port}") as connection:
-            agent.transport.connection = connection
-            try:
-                yield frames
-            finally:
-                agent.transport.connection = None
 
 
 async def test_accepted_live_mailbox_frame_acks_the_logical_identity() -> None:
@@ -54,7 +30,7 @@ async def test_accepted_live_mailbox_frame_acks_the_logical_identity() -> None:
         mailbox_advance=lambda _data: True,
     )
     agent.session.hub_protocol_version = 2
-    async with _outbound_frames(agent) as frames:
+    async with outbound_frames(agent) as frames:
         await agent._dispatch(
             json.dumps(
                 {
@@ -85,7 +61,7 @@ async def test_refused_mailbox_frame_neither_advances_nor_acks() -> None:
         mailbox_advance=lambda _data: False,
     )
     agent.session.hub_protocol_version = 2
-    async with _outbound_frames(agent) as frames:
+    async with outbound_frames(agent) as frames:
         await agent._dispatch(
             json.dumps(
                 {
@@ -106,7 +82,7 @@ async def test_old_hub_withholds_additive_ack_but_keeps_local_cursor() -> None:
     """An older protocol advances the local cursor without sending an unsupported ACK."""
     agent = SynapseAgent("PROJ/A", _ignore, mailbox=True)
     agent.session.hub_protocol_version = 1
-    async with _outbound_frames(agent) as frames:
+    async with outbound_frames(agent) as frames:
         await agent._dispatch(
             json.dumps(
                 {
@@ -127,7 +103,7 @@ async def test_direct_ack_omits_blank_mailbox_identity() -> None:
     """A directly connected client acknowledges without a sidecar mailbox field."""
     agent = SynapseAgent("PROJ/A", _ignore)
     agent.session.hub_protocol_version = 2
-    async with _outbound_frames(agent) as frames:
+    async with outbound_frames(agent) as frames:
         assert await agent.ack(9) is True
 
     (raw,) = frames

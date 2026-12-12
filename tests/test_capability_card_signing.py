@@ -11,11 +11,10 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import cast
 
 import pytest
-from websockets.asyncio.client import ClientConnection
 
+from outbound_frames import outbound_frames
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.core.capability_card_signing import (
     CapabilityCardSigningError,
@@ -25,16 +24,6 @@ from synapse_channel.core.capability_card_signing import (
     sign_capability_card,
 )
 from synapse_channel.core.identity_keys import generate_signing_key, write_signing_key
-
-
-class _Connection:
-    """Capture one outbound JSON string."""
-
-    def __init__(self) -> None:
-        self.messages: list[str] = []
-
-    async def send(self, payload: str) -> None:
-        self.messages.append(payload)
 
 
 def _card() -> dict[str, object]:
@@ -206,6 +195,7 @@ def test_agent_rejects_incomplete_card_signing_configuration(tmp_path: Path) -> 
 
 
 async def test_agent_advertise_signs_normalised_card_fields(tmp_path: Path) -> None:
+    """Inspect the signed advertisement after it crosses a real WebSocket."""
     key_path = tmp_path / "card.pem"
     write_signing_key(key_path, generate_signing_key())
     agent = SynapseAgent(
@@ -215,17 +205,16 @@ async def test_agent_advertise_signs_normalised_card_fields(tmp_path: Path) -> N
         capability_card_key_id="P:key",
         capability_card_lifetime_seconds=60.0,
     )
-    connection = _Connection()
-    agent.transport.connection = cast(ClientConnection, connection)
+    async with outbound_frames(agent) as frames:
+        await agent.advertise(
+            description="  worker  ",
+            skills=[" python ", "python"],
+            task_classes=[" code "],
+            manifest_digest="sha256:abc",
+        )
 
-    await agent.advertise(
-        description="  worker  ",
-        skills=[" python ", "python"],
-        task_classes=[" code "],
-        manifest_digest="sha256:abc",
-    )
-
-    envelope = json.loads(connection.messages[0])
+    (frame,) = frames
+    envelope = json.loads(frame)
     assert envelope["description"] == "worker"
     assert envelope["skills"] == ["python"]
     assert envelope["task_classes"] == ["code"]
@@ -235,12 +224,12 @@ async def test_agent_advertise_signs_normalised_card_fields(tmp_path: Path) -> N
 
 
 async def test_unsigned_agent_can_advertise_a_manifest_digest() -> None:
+    """Check the unsigned advertisement on the wire."""
     agent = SynapseAgent("P/a", machine_identity=False)
-    connection = _Connection()
-    agent.transport.connection = cast(ClientConnection, connection)
+    async with outbound_frames(agent) as frames:
+        await agent.advertise(manifest_digest="sha256:abc")
 
-    await agent.advertise(manifest_digest="sha256:abc")
-
-    envelope = json.loads(connection.messages[0])
+    (frame,) = frames
+    envelope = json.loads(frame)
     assert envelope["manifest_digest"] == "sha256:abc"
     assert "signature" not in envelope

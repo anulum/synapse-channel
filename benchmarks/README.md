@@ -57,17 +57,17 @@ The run fails unless both produce identical contention edges. Run
 The indexed figure is the whole graph build (lifecycle, dependency and
 contention edges); the baseline figure is the contention scan alone, so the
 comparison favours the baseline. Committed result, one wall-clock run per size
-(Python 3.12.3, x86_64, Intel Core i5-11600K):
+(Python 3.12.16, x86_64, Intel Core i5-11600K):
 
 | Claims | Contention edges | Indexed graph build | Exhaustive contention scan |
 | --- | --- | --- | --- |
-| 1000 | 942 | 0.17 s | 1.21 s |
-| 4000 | 3942 | 0.34 s | 20.64 s |
-| 8000 | 7942 | 0.38 s | 84.47 s |
+| 1000 | 942 | 0.06 s | 0.37 s |
+| 4000 | 3942 | 0.11 s | 6.93 s |
+| 8000 | 7942 | 0.22 s | 44.83 s |
 
 The exhaustive scan grows with the product of claims and earlier releases; the
 indexed build grows with the releases per worktree. These figures qualify this
-fixture and host only.
+fixture and host only. Other workloads shared the host during the run.
 
 ## `relay_token_benchmark.py`
 

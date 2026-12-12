@@ -10,12 +10,13 @@ from __future__ import annotations
 
 import argparse
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 import pytest
 
 from hub_e2e_helpers import running_hub
 from synapse_channel import cli, cli_channels
+from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.core.at_rest_keys import generate_key_file
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.protocol import MessageType
@@ -133,34 +134,31 @@ async def test_channel_cli_create_then_list_against_real_hub(
         assert "release" in capsys.readouterr().out
 
 
+class _ChannelRecorder(SynapseAgent):
+    """Retain the real channel encoders and record their outgoing frames."""
+
+    def __init__(self) -> None:
+        """Keep this CLI client independent of local identity and lease state."""
+        super().__init__("P/alice", machine_identity=False, persist_lease_epochs=False)
+        self.sent: list[tuple[str, dict[str, Any]]] = []
+
+    async def send_message(self, msg_type: str, **fields: Any) -> None:
+        """Capture the full channel request before transport."""
+        self.sent.append((msg_type, fields))
+
+
 async def test_send_channel_op_dispatches_history_request() -> None:
-    class _Agent:
-        def __init__(self) -> None:
-            self.requested: tuple[str, int] | None = None
-
-        async def request_channel_history(self, channel: str, *, limit: int = 20) -> None:
-            self.requested = (channel, limit)
-
-    agent = _Agent()
-
-    await cli_channels._send_channel_op(cast(Any, agent), "history", "ops", "", "")
-
-    assert agent.requested == ("ops", 20)
+    """Request the default history page on the named channel."""
+    agent = _ChannelRecorder()
+    await cli_channels._send_channel_op(agent, "history", "ops", "", "")
+    assert agent.sent == [(MessageType.CHANNEL_HISTORY_REQUEST, {"channel": "ops", "limit": 20})]
 
 
 async def test_send_channel_op_dispatches_invite() -> None:
-    class _Agent:
-        def __init__(self) -> None:
-            self.invited: tuple[str, str] | None = None
-
-        async def channel_invite(self, channel: str, invitee: str) -> None:
-            self.invited = (channel, invitee)
-
-    agent = _Agent()
-
-    await cli_channels._send_channel_op(cast(Any, agent), "invite", "ops", "", "P/bob")
-
-    assert agent.invited == ("ops", "P/bob")
+    """Address an invitation to the requested participant on the named channel."""
+    agent = _ChannelRecorder()
+    await cli_channels._send_channel_op(agent, "invite", "ops", "", "P/bob")
+    assert agent.sent == [(MessageType.CHANNEL_INVITE, {"channel": "ops", "invitee": "P/bob"})]
 
 
 def test_print_reply_ok_without_members(capsys: pytest.CaptureFixture[str]) -> None:
@@ -252,11 +250,10 @@ async def test_cmd_channel_dispatches_through_real_hub(capsys: pytest.CaptureFix
 async def test_channel_cli_reports_no_reply_from_silent_hub(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    class _SilentAgent:
-        def __init__(self, *args: object, **kwargs: object) -> None:
-            self.running = True
-            self.last_close_code: int | None = None
-            self.last_close_reason = ""
+    """Time out when a registered channel client receives no response."""
+
+    class _SilentAgent(SynapseAgent):
+        """Stay connected without delivering a reply to the channel query."""
 
         async def connect(self) -> None:
             while self.running:
@@ -279,7 +276,7 @@ async def test_channel_cli_reports_no_reply_from_silent_hub(
         label="",
         ready_timeout=0.2,
         response_timeout=0.1,
-        agent_factory=cast(Any, _SilentAgent),
+        agent_factory=_SilentAgent,
     )
     assert code == 1
     assert "did not answer" in capsys.readouterr().out

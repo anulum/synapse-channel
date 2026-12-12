@@ -21,6 +21,7 @@ from typing import Any
 
 import pytest
 
+from invalid_arguments import invalid_arguments
 from synapse_channel.core.activity_streams import StreamActivity
 from synapse_channel.mcp.activity_page import ActivityItem, ActivityPage
 from synapse_channel.mcp.wake_ledger import WakeLedger
@@ -108,14 +109,21 @@ def test_future_timestamp_clamped_and_clock_regression_cannot_shorten_deadline(
 
 
 @pytest.mark.parametrize("now", [True, -1, MAX_WAKE_INTEGER, "1"])
-def test_bad_clock_refuses_without_file(tmp_path: Path, now: Any) -> None:
+def test_bad_clock_refuses_without_file(
+    tmp_path: Path, now: Any, pytestconfig: pytest.Config
+) -> None:
+    """Reject bad timestamps before persistence at both entry points and the shared clock check."""
+    arguments = () if isinstance(now, int) else ("now", "now")
     outbox = ledger(tmp_path / "ledger")
     calls: tuple[Callable[[], bool | int], ...] = (
         lambda: outbox.observe_recovery_page(0, page(1, stream(1)), now=now),
         lambda: outbox.expire_streams(now=now),
     )
     for call in calls:
-        with pytest.raises(WakeLedgerError, match="timestamp"):
+        with (
+            invalid_arguments(pytestconfig, "mcp.wake_streams", *arguments),
+            pytest.raises(WakeLedgerError, match="timestamp"),
+        ):
             call()
     assert not outbox.path.exists()
 

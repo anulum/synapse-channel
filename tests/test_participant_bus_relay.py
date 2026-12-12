@@ -20,6 +20,7 @@ import subprocess
 from collections.abc import Sequence
 from typing import Any
 
+from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.core.accounting import USAGE_NOTE_KIND, parse_usage_note
 from synapse_channel.core.protocol import MessageType
 from synapse_channel.participants.auto_action import (
@@ -74,7 +75,7 @@ def _seat(identity: str, answer: str, *, model: str = "") -> HeadlessClaudeParti
     return HeadlessClaudeParticipant(identity, model=model, runner=runner)
 
 
-class _FakeAgent:
+class _FakeAgent(SynapseAgent):
     """Records sends; its connect blocks until cancelled, like a real client loop."""
 
     def __init__(
@@ -87,10 +88,16 @@ class _FakeAgent:
         token: str | None = None,
         ready: bool = True,
     ) -> None:
-        self.name = name
-        self.uri = uri
-        self.token = token
-        self.running = True
+        """Use the real relay client configuration with a controlled listener."""
+        super().__init__(
+            name,
+            on_message,
+            uri=uri,
+            verbose=verbose,
+            token=token,
+            machine_identity=False,
+            persist_lease_epochs=False,
+        )
         self._ready = ready
         self.sends: list[dict[str, Any]] = []
         self.progress: list[dict[str, str]] = []
@@ -116,7 +123,10 @@ class _FakeAgent:
     ) -> None:
         self.sends.append({"type": msg_type, "target": target, "payload": payload, "extra": extra})
 
-    async def post_progress(self, task_id: str, text: str, *, kind: str = "note") -> None:
+    async def post_progress(
+        self, task_id: str, text: str, *, kind: str = "note", idem_key: str | None = None
+    ) -> None:
+        """Capture progress separately from the outgoing chat frames."""
         self.progress.append({"task_id": task_id, "text": text, "kind": kind})
 
 

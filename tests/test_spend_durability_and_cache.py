@@ -75,26 +75,22 @@ def test_refused_ledgers_stay_unchanged_before_wal_and_fail_closed_if_wal_reject
 
     ledger = _ledger(tmp_path)
 
-    class _NonWalConnection:
-        """Minimal proxy returning rollback mode for PRAGMA journal_mode=WAL."""
+    class _NonWalConnection(sqlite3.Connection):
+        """Keep the real ledger in rollback mode when startup requests WAL."""
 
-        def __init__(self, inner: sqlite3.Connection) -> None:
-            self._inner = inner
-
-        def execute(self, sql: str, *args: Any, **kwargs: Any) -> Any:
+        def execute(self, sql: str, /, *args: Any, **kwargs: Any) -> sqlite3.Cursor:
+            """Use SQLite's own journal-mode result and normal cursor lifecycle."""
             if sql == "PRAGMA journal_mode=WAL":
-                return self._inner.execute("SELECT 'delete'")
-            return self._inner.execute(sql, *args, **kwargs)
-
-        def close(self) -> None:
-            self._inner.close()
+                sql = "PRAGMA journal_mode=DELETE"
+            return super().execute(sql, *args, **kwargs)
 
     real_connect = sqlite3.connect
 
-    def fake_connect(*args: Any, **kwargs: Any) -> Any:
-        return _NonWalConnection(real_connect(*args, **kwargs))
+    def rollback_connect(*args: Any, **kwargs: Any) -> sqlite3.Connection:
+        """Open the actual file with rollback-only journal behavior."""
+        return real_connect(*args, factory=_NonWalConnection, **kwargs)
 
-    monkeypatch.setattr(sqlite3, "connect", fake_connect)
+    monkeypatch.setattr(sqlite3, "connect", rollback_connect)
     with pytest.raises(SpendLedgerError, match="cannot enable WAL"):
         SpendLedger(ledger.path, owner_hub_id=OWNER)
     assert _open_handles(ledger.path) == 0

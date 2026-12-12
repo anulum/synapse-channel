@@ -37,7 +37,6 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from synapse_channel.core.causality_release_index import ReleasedClaimIndex
 from synapse_channel.core.journal import EventKind
 from synapse_channel.core.path_identity import (
     ClaimScopeIdentity,
@@ -558,6 +557,9 @@ def _contention_edges(nodes: Sequence[CausalNode]) -> list[CausalEdge]:
     Releases are filed in a :class:`ReleasedClaimIndex`, so each claim is compared
     only with releases from a worktree it can contend in.
     """
+    # The release index needs the concrete CausalNode type at import time.
+    from synapse_channel.core.causality_release_index import ReleasedClaimIndex
+
     edges: list[CausalEdge] = []
     live: dict[str, CausalNode] = {}
     released = ReleasedClaimIndex()
