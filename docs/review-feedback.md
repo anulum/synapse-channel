@@ -29,9 +29,16 @@ owner-only secret file before any finding enters the store.
 
 ## Local journey
 
-Bind a completed single-parent commit before ingesting its feedback. Its
+Bind a completed single-parent commit with a nonempty diff before ingesting its feedback. Its
 `Seat:` trailer must match the exact author seat; the task and provider-native
 session token are declared by that author and held only in the private store.
+
+New bindings hash the binary Git diff with full object IDs. Changing
+`core.abbrev` therefore leaves the recorded digest unchanged. For an older
+binding, the CLI also checks the original diff format on the same commit.
+It accepts that format only if the bytes reproduce the stored SHA-256.
+If an older binding used a custom abbreviation width, restore that setting
+when checking the original work. Replaying a binding never rewrites it.
 
 ```sh
 synapse review-feedback bind --repo-path /path/to/checkout \

@@ -493,3 +493,106 @@ def test_a_decision_in_no_known_final_state_never_accepts(tmp_path: Path) -> Non
     assert independent_decision(finding, binding, inconsistent, reviewer_seat=REVIEWER) == (
         "awaiting_independent_decision"
     )
+
+
+def _binding_command(repo: Path, repository: str, commit: str, store: Path) -> tuple[str, ...]:
+    """Build the same CLI request for fresh and historical evidence."""
+    return (
+        "review-feedback",
+        "bind",
+        "--repo-path",
+        str(repo),
+        "--repository",
+        repository,
+        "--commit",
+        commit,
+        "--task-id",
+        "TASK-7",
+        "--author-seat",
+        SEAT,
+        "--author-session",
+        "native-session-7",
+        "--store",
+        str(store),
+    )
+
+
+@pytest.mark.parametrize("object_format", ["sha1", "sha256"])
+def test_review_identity_survives_git_abbreviation_changes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, object_format: str
+) -> None:
+    """Bind, reopen and replay real Git evidence across different display widths."""
+    from cli_e2e_helpers import run_cli
+
+    monkeypatch.setenv("GIT_DEFAULT_HASH", object_format)
+    repo = tmp_path / "repo"
+    base, commit = _repo(repo)
+    assert _git(repo, "rev-parse", "--show-object-format") == object_format
+    repository = "anulum/synapse-channel"
+    store = tmp_path / "private" / "reviews.db"
+    args = _binding_command(repo, repository, commit, store)
+    _git(repo, "config", "core.abbrev", "7")
+    first = run_cli(*args)
+    assert first.returncode == 0, first.stderr
+    saved = get_binding(store, repository=repository, commit=commit)
+    assert saved is not None
+    _git(repo, "config", "core.abbrev", "15")
+    current = inspect_commit(repo, commit)
+    assert applicability(saved, current) == "exact_commit"
+    assert current.diff_sha256 == saved.diff_sha256
+    full = subprocess.check_output(
+        [
+            "git",
+            "-C",
+            str(repo),
+            "diff-tree",
+            "--no-commit-id",
+            "--binary",
+            "--full-index",
+            "-p",
+            base,
+            commit,
+        ]
+    )
+    assert saved.diff_sha256 == hashlib.sha256(full).hexdigest()
+    replay = run_cli(*args)
+    assert replay.returncode == 0, replay.stderr
+    assert get_binding(store, repository=repository, commit=commit) == saved
+
+
+def test_legacy_review_replay_requires_matching_diff_bytes(tmp_path: Path) -> None:
+    """Keep a valid historical binding immutable and reject a mismatched digest."""
+    from cli_e2e_helpers import run_cli
+
+    repo = tmp_path / "repo"
+    base, commit = _repo(repo)
+    repository = "anulum/synapse-channel"
+    _git(repo, "config", "core.abbrev", "12")
+    old = subprocess.check_output(
+        ["git", "-C", str(repo), "diff-tree", "--no-commit-id", "--binary", "-p", base, commit]
+    )
+    old_id = (
+        subprocess.check_output(["git", "-C", str(repo), "patch-id", "--stable"], input=old)
+        .decode()
+        .split()[0]
+    )
+    legacy = AuthorBinding(
+        repository=repository,
+        commit=commit,
+        diff_sha256=hashlib.sha256(old).hexdigest(),
+        patch_id=old_id,
+        task_id="TASK-7",
+        author_seat=SEAT,
+        author_session="native-session-7",
+    )
+    store = tmp_path / "private" / "reviews.db"
+    assert save_binding(store, legacy)
+    args = _binding_command(repo, repository, commit, store)
+    replay = run_cli(*args)
+    assert replay.returncode == 0, replay.stderr
+    assert get_binding(store, repository=repository, commit=commit) == legacy
+    assert applicability(legacy, inspect_commit(repo, commit, prior=legacy)) == "exact_commit"
+    _git(repo, "config", "core.abbrev", "9")
+    assert run_cli(*args).returncode == 2
+    assert get_binding(store, repository=repository, commit=commit) == legacy
+    assert inspect_commit(repo, commit, prior=legacy) == inspect_commit(repo, commit)

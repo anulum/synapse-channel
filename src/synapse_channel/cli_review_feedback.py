@@ -54,6 +54,11 @@ def _store(args: argparse.Namespace) -> Path:
 
 
 def _bind(args: argparse.Namespace) -> int:
+    """Bind new work or verify a replay against the stored evidence."""
+    path = _store(args)
+    prior = (
+        get_binding(path, repository=args.repository, commit=args.commit) if path.exists() else None
+    )
     binding = bind_author(
         Path(args.repo_path),
         repository=args.repository,
@@ -61,8 +66,9 @@ def _bind(args: argparse.Namespace) -> int:
         task_id=args.task_id,
         author_seat=args.author_seat,
         author_session=args.author_session,
+        prior=prior,
     )
-    created = save_binding(_store(args), binding)
+    created = save_binding(path, binding)
     print(
         json.dumps(
             {
@@ -155,6 +161,7 @@ def _ingest(args: argparse.Namespace) -> int:
 def _assessment(
     args: argparse.Namespace,
 ) -> tuple[ReviewFinding, AuthorBinding | None, str, str, int, dict[str, Any]]:
+    """Check the reviewed work against current or reproducible legacy evidence."""
     found = get_finding(_store(args), args.key)
     if found is None:
         raise ReviewFeedbackError("review finding is missing")
@@ -171,7 +178,7 @@ def _assessment(
     )
     decision_seq = status.history[-1].seq if status is not None and status.history else 0
     current = (
-        inspect_commit(Path(args.repo_path), args.current_commit)
+        inspect_commit(Path(args.repo_path), args.current_commit, prior=binding)
         if args.repo_path and args.current_commit
         else None
     )

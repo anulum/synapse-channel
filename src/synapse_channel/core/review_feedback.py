@@ -183,7 +183,7 @@ def _git(repo: Path, *args: str, input_bytes: bytes | None = None) -> bytes:
     return result.stdout
 
 
-def inspect_commit(repo: Path, commit: str) -> CommitPatch:
+def inspect_commit(repo: Path, commit: str, *, prior: AuthorBinding | None = None) -> CommitPatch:
     """Read one local single-parent commit and both exact and stable diff IDs.
 
     Parameters
@@ -192,6 +192,9 @@ def inspect_commit(repo: Path, commit: str) -> CommitPatch:
         Local repository checkout containing the object.
     commit : str
         Full 40- or 64-character commit object id.
+    prior : AuthorBinding, optional
+        Existing evidence for replay. Only reproduce an abbreviated diff when
+        its bytes hash to the recorded digest for this exact commit.
 
     Returns
     -------
@@ -210,16 +213,23 @@ def inspect_commit(repo: Path, commit: str) -> CommitPatch:
     line = _git(repo, "rev-list", "--parents", "-n", "1", commit).decode().strip().split()
     if len(line) != 2 or line[0] != commit:
         raise ReviewFeedbackError("reviewed commit must have exactly one parent")
-    patch = _git(repo, "diff-tree", "--no-commit-id", "--binary", "-p", line[1], commit)
-    if not patch:
-        raise ReviewFeedbackError("reviewed commit has no diff")
-    patch_line = _git(repo, "patch-id", "--stable", input_bytes=patch).decode().strip().split()
-    if len(patch_line) < 1 or _SHA.fullmatch(patch_line[0]) is None:
-        raise ReviewFeedbackError("Git could not identify the patch")
+    diff_args = ("diff-tree", "--no-commit-id", "--binary", "-p")
+    patch = _git(repo, *diff_args, "--full-index", line[1], commit)
+    digest = hashlib.sha256(patch).hexdigest()
+    if prior is not None and prior.commit == commit and prior.diff_sha256 != digest:
+        legacy = _git(repo, *diff_args, line[1], commit)
+        if hashlib.sha256(legacy).hexdigest() == prior.diff_sha256:
+            patch, digest = legacy, prior.diff_sha256
+    # Empty commits produce no patch-id record. Demand a single complete
+    # record so an absent, malformed or ambiguous identifier cannot be bound.
+    output = _git(repo, "patch-id", "--stable", input_bytes=patch)
+    record = re.fullmatch(rb"([0-9a-f]{40}|[0-9a-f]{64}) (?:0{40}|0{64})", output.strip())
+    if record is None:
+        raise ReviewFeedbackError("reviewed commit has no diff or Git could not identify the patch")
     return CommitPatch(
         commit=commit,
-        diff_sha256=hashlib.sha256(patch).hexdigest(),
-        patch_id=patch_line[0],
+        diff_sha256=digest,
+        patch_id=record[1].decode("ascii"),
     )
 
 
@@ -231,9 +241,10 @@ def bind_author(
     task_id: str,
     author_seat: str,
     author_session: str,
+    prior: AuthorBinding | None = None,
 ) -> AuthorBinding:
-    """Bind a commit's own seat trailer to its task and native session token."""
-    patch = inspect_commit(repo, commit)
+    """Bind the commit's seat trailer, preserving exact prior evidence on replay."""
+    patch = inspect_commit(repo, commit, prior=prior)
     _identifier(author_seat, "author_seat", pattern=_SEAT)
     trailers = _git(repo, "show", "-s", "--format=%B", commit).decode("utf-8")
     seat_lines = [
