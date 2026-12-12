@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import errno
 import socket
 import subprocess
@@ -22,8 +23,9 @@ import pytest
 from synapse_channel.core import hub_connection
 
 
-def test_one_port_serves_distinct_resolved_addresses() -> None:
-    """Repeated results and aliases share exactly one listener per IP endpoint."""
+async def test_one_port_serves_distinct_resolved_addresses() -> None:
+    """Aliases share one port and each nonblocking listener accepts when ready."""
+    loop = asyncio.get_running_loop()
     addresses = [
         (int(family), address)
         for host in ("127.0.0.1", "::1", "127.0.0.1")
@@ -45,12 +47,17 @@ def test_one_port_serves_distinct_resolved_addresses() -> None:
         assert len(ports) == 1 and 0 not in ports
         for listener in opened:
             assert not listener.getblocking()
-            with socket.create_connection(listener.getsockname()[:2], timeout=5) as client:
-                peer, _ = listener.accept()
-                with peer:
-                    peer.settimeout(5)
-                    client.sendall(b"x")
-                    assert peer.recv(1) == b"x"
+            with socket.socket(listener.family, socket.SOCK_STREAM) as client:
+                client.setblocking(False)
+                # A completed connect does not guarantee an immediate accept on macOS.
+                async with asyncio.timeout(5), asyncio.TaskGroup() as tasks:
+                    connected = tasks.create_task(loop.sock_connect(client, listener.getsockname()))
+                    peer, _ = await loop.sock_accept(listener)
+                    with peer:
+                        await connected
+                        await loop.sock_sendall(client, b"x")
+                        assert await loop.sock_recv(peer, 1) == b"x"
+                assert not listener.getblocking()
 
 
 @pytest.mark.parametrize(
