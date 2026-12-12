@@ -20,6 +20,10 @@ execution evidence when carrying a release claim forward.
 
 ### Changed
 
+- The vendor watch records the Pi 1.10.0 tool discovery change and the
+  checks required before adopting the latest CLI releases. Supported
+  versions stay the same.
+
 - Open the first team member, task in progress or blocked task directly
   from the cockpit summary. Counts follow the visible board and disappear
   when the snapshot goes stale. Tablets show the team beside the board,

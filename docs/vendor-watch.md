@@ -153,3 +153,17 @@ and the guard uses a direct argument vector, which are relevant to the
 1.8.0 changes. The admitted 0.87.1 profile includes live guard checks.
 Before admitting 1.8.0, verify the live guard and session resume and
 cancellation on that host.
+
+## Review on 2026-12-12
+
+[Pi 1.10.0](https://github.com/earendil-works/pi/releases/tag/v1.10.0)
+changes how Code Mode discovers tools while an MCP server connects. The
+Synapse extension registers its health command at startup and evaluates
+individual tool calls. It does not use `reachesTools`. Before adopting the
+new host, verify that nested calls reach the guard and that failed
+connections, cancellation and resume preserve the expected claim decisions.
+
+The review also covered Claude Code 2.1.346, Codex CLI 0.177.3, Gemini CLI
+0.73.0 and OpenCode 2.5.1. The MCP 2026-07-28 release notes were unchanged.
+The compatibility matrix records the checks needed for each migration.
+All previously verified versions remain unchanged.
