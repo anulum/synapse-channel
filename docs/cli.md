@@ -4472,7 +4472,12 @@ verification are separate boundaries. See
 
 Newer, advisory surfaces whose shape may still change before 1.0. `sandbox`
 validates a capability manifest and pre-flights or runs a `.wasm` tool against
-it (running needs the `wasm` extra); `workflow` validates a declarative workflow
+it (running needs the `wasm` extra). For `sandbox run --json`, check the receipt's
+`exit` field. Fuel exhaustion and timer interruption return `trap:out_of_fuel`
+and `trap:epoch_deadline` respectively, even when the CLI emitted the receipt
+successfully.
+
+`workflow` validates a declarative workflow
 and compiles blackboard task declarations for agents to execute. Step-level
 `requires` predicates (`receipt`, `tests`, `policy`, `approval`, `sandbox_run`,
 `mailbox`, `dead_letters`, or `claim`) compare values in a caller-supplied

@@ -16,6 +16,8 @@ windows for existing deployments. The package declares `requires-python >=3.11`
 and `websockets>=13.0`. CI tests CPython 3.11 through 3.15. On each minor the
 `lowest-direct` job in `websockets-compatibility.yml` installs the wheel with
 the lowest compatible direct dependencies and exercises the hub and clients.
+It also runs the WebAssembly execution tests, including binary file transfer
+between granted directories and receipt reporting for interrupted tools.
 The optional extras have their own lower bounds in `pyproject.toml`.
 
 Revisit those exceptions at each release. A change to a minimum version must

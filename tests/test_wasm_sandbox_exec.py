@@ -45,6 +45,38 @@ _CREATE_FILE = wasmtime.wat2wasm(
         call $open))"""
 )
 
+# The two preopens occupy descriptors 3 and 4 in manifest order. Copy one
+# short binary record using an iovec at 32 and return the number of bytes written.
+_COPY_RECORD = bytes(
+    wasmtime.wat2wasm(
+        """(module
+      (import "wasi_snapshot_preview1" "path_open"
+        (func $open (param i32 i32 i32 i32 i32 i64 i64 i32 i32) (result i32)))
+      (import "wasi_snapshot_preview1" "fd_read"
+        (func $read (param i32 i32 i32 i32) (result i32)))
+      (import "wasi_snapshot_preview1" "fd_write"
+        (func $write (param i32 i32 i32 i32) (result i32)))
+      (memory (export "memory") 1)
+      (data (i32.const 0) "payload")
+      (data (i32.const 8) "copy")
+      (func $check (param $errno i32)
+        (if (local.get $errno) (then unreachable)))
+      (func (export "run") (result i32)
+        (call $check (call $open (i32.const 3) (i32.const 0) (i32.const 0) (i32.const 7)
+          (i32.const 0) (i64.const 2) (i64.const 0) (i32.const 0) (i32.const 24)))
+        (i32.store (i32.const 32) (i32.const 64))
+        (i32.store (i32.const 36) (i32.const 32))
+        (call $check (call $read (i32.load (i32.const 24)) (i32.const 32)
+          (i32.const 1) (i32.const 40)))
+        (call $check (call $open (i32.const 4) (i32.const 0) (i32.const 8) (i32.const 4)
+          (i32.const 1) (i64.const 64) (i64.const 0) (i32.const 0) (i32.const 24)))
+        (i32.store (i32.const 36) (i32.load (i32.const 40)))
+        (call $check (call $write (i32.load (i32.const 24)) (i32.const 32)
+          (i32.const 1) (i32.const 40)))
+        (i32.load (i32.const 40))))"""
+    )
+)
+
 
 def _manifest(*, fuel: int = 1_000_000, wall_clock_ms: int = 2_000) -> CapabilityManifest:
     return CapabilityManifest(
@@ -173,21 +205,28 @@ def test_preflight_flags_a_module_that_does_not_match_its_manifest() -> None:
 
 
 def test_filesystem_grants_are_preopened(tmp_path: Path) -> None:
+    """Copy bytes between two real preopens and check the tool's result receipt."""
     read_only = tmp_path / "ro"
     read_only.mkdir()
     writable = tmp_path / "rw"
     writable.mkdir()
+    payload = b"input\x00\xff"
+    (read_only / "payload").write_bytes(payload)
     manifest = CapabilityManifest(
         tool_id="calc",
-        content_digest=_DIGEST,
+        content_digest=digest_bytes(_COPY_RECORD),
         filesystem=(
             FilesystemGrant(str(read_only), "/ro", write=False),
             FilesystemGrant(str(writable), "/rw", write=True),
         ),
         resources=ResourceGrant(memory_bytes=1 << 20, fuel=1_000_000, wall_clock_ms=2_000),
     )
-    receipt = run_sandboxed(manifest, _RUN_42, b"")
-    assert receipt["exit"] == EXIT_OK
+    receipt = run_sandboxed(manifest, _COPY_RECORD, b"")
+    assert receipt["exit"] == EXIT_OK, receipt["reason"]
+    assert (read_only / "payload").read_bytes() == payload
+    assert (writable / "copy").read_bytes() == payload
+    assert receipt["output_digest"] == digest_bytes(str(len(payload)).encode())
+    assert receipt["preopened_paths"] == sorted((str(read_only.resolve()), str(writable.resolve())))
     assert "fs:/ro:read" in receipt["granted_capabilities"]
     assert "fs:/rw:read_write" in receipt["granted_capabilities"]
 

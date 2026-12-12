@@ -33,6 +33,7 @@ from __future__ import annotations
 import importlib
 import threading
 from collections.abc import Callable, Sequence
+from contextlib import suppress
 from dataclasses import dataclass, replace
 from typing import Any, Protocol, cast
 
@@ -120,20 +121,32 @@ def _trip_epoch(engine: Any) -> None:
     engine.increment_epoch()
 
 
-def _trap_exit(wasm: _WasmBindings, trap: Any) -> str:
-    """Map a wasmtime trap to a receipt exit token by its trap code."""
-    code = getattr(trap, "trap_code", None)
-    if code == wasm.TrapCode.OUT_OF_FUEL:
-        return EXIT_OUT_OF_FUEL
+def _trap_exit(wasm: _WasmBindings, trap: Any, remaining_fuel: int) -> str:
+    """Classify a native trap even when the Python binding lacks its enum member.
+
+    Wasmtime 27 raises ValueError when converting the native fuel trap to
+    TrapCode. Only use the native diagnostic for an unclassified trap with
+    an exhausted budget. Other traps can also spend the last unit of fuel.
+    """
+    code = None
+    with suppress(ValueError):
+        code = getattr(trap, "trap_code", None)
     if code == wasm.TrapCode.INTERRUPT:
         return EXIT_EPOCH_DEADLINE
+    if getattr(code, "name", None) == "OUT_OF_FUEL" or (
+        code is None
+        and remaining_fuel == 0
+        and str(trap).rstrip().rpartition("\n")[2].strip()
+        == "wasm trap: all fuel consumed by WebAssembly"
+    ):
+        return EXIT_OUT_OF_FUEL
     return EXIT_ERROR
 
 
 def _execute(
     wasm: _WasmBindings, config: SandboxRuntimeConfig, wasm_bytes: bytes, entrypoint: str
 ) -> tuple[str, bytes, str, int]:
-    """Run the tool under the derived limits; return ``(exit, output, reason, fuel_used)``."""
+    """Execute the tool and report its exit, output, reason and observed fuel use."""
     engine_config = wasm.Config()
     engine_config.consume_fuel = True
     engine_config.epoch_interruption = True
@@ -164,11 +177,12 @@ def _execute(
         output = b"" if result is None else str(result).encode()
         return EXIT_OK, output, "", config.fuel - store.get_fuel()
     except wasm.Trap as trap:
+        remaining = store.get_fuel()
         return (
-            _trap_exit(wasm, trap),
+            _trap_exit(wasm, trap, remaining),
             b"",
             str(trap).splitlines()[0],
-            config.fuel - store.get_fuel(),
+            config.fuel - remaining,
         )
     except wasm.WasmtimeError as err:
         return EXIT_ERROR, b"", str(err).splitlines()[0], config.fuel - store.get_fuel()

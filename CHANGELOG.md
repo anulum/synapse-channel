@@ -35,6 +35,10 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- Return a `sandbox run` receipt on Wasmtime versions whose Python bindings
+  omit the fuel trap code. Fuel exhaustion, timer interrupts and other traps
+  retain their distinct outcomes.
+
 - OpenCode readiness checks now resolve a relative executable path from
   the participant project directory. The native turn runs the executable
   at the path that passed its version check.

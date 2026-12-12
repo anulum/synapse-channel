@@ -167,8 +167,14 @@ authenticated approval. `--input FILE` records a digest of that file; the curren
 runtime does not pass those bytes to the guest. Store fuel and memory limits
 apply during guest initialization, but the execution timer starts only after
 instantiation; it does not bound compilation or instantiation time. CLI success
-means that a receipt was emitted: inspect its `exit` field to distinguish normal
-completion, a fuel trap and a memory/instantiation refusal.
+means that a receipt was emitted. Inspect its `exit` field before using the result.
+
+| Receipt exit | Meaning |
+| --- | --- |
+| `ok` | The guest returned normally. |
+| `trap:out_of_fuel` | The guest spent its execution budget. Check `fuel_used`. |
+| `trap:epoch_deadline` | The execution timer interrupted the guest. |
+| `error` | Inspect `reason` for a refusal, runtime failure or other trap. |
 
 ## Granting access
 
@@ -191,6 +197,10 @@ Network grants are recorded as policy but do not enable outbound networking in
 this runtime: no socket-opening import or network descriptor is supplied. The CLI
 checks the request against the supplied manifest; conversion of grants to ACL
 rules is a separate library utility, not an enrolled-agent admission check.
+
+For a formatter that reads from `/in` and writes to `/out`, verify the file in
+`/srv/out` separately. The receipt lists the resolved host directories in
+`preopened_paths`. Its `output_digest` covers the returned value, not file contents.
 
 Host paths are checked for symlinks, existence and optional `--workspace-root`
 containment before the runtime preopens them by name. Keep those path components

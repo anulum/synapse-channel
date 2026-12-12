@@ -1799,7 +1799,9 @@ it. It ships behind the optional `[wasm]` extra. Signed capability cards and ACL
 utilities are separate facilities, not a composed marketplace admission path;
 the CLI checks the supplied manifest's digest and requires `--approve`, without
 verifying card signatures or caller identity. WASI clocks remain available;
-guest resource limits do not bound compilation or instantiation. The
+guest resource limits do not bound compilation or instantiation. Inspect the
+run receipt's `exit` to distinguish normal completion, fuel exhaustion, a timer
+interrupt and other errors. The
 [WASM sandbox getting-started guide](docs/wasm-sandbox-getting-started.md) walks an
 operator from a tool's source through `validate`, `test`, and `run`. The marketplace
 distribution layer remains a boundary specification — local-first and deny-by-default

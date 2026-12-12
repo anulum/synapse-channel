@@ -31,6 +31,8 @@ Related facilities have separate contracts:
   utility is separate from the CLI's direct manifest check.
 - `core/wasm_sandbox.py` configures guest memory, fuel, an execution timer,
   filesystem preopens and standard WASI imports, and returns a run record.
+  The [receipt exit](wasm-sandbox-getting-started.md#5-run-the-tool-under-its-manifest)
+  distinguishes fuel exhaustion, timer interruption and other execution errors.
 - [Signed capability cards](signed-capability-cards.md) provide advisory
   Ed25519 provenance, scoped key trust, expiry and revocation diagnostics.
   They are not enforced admission for sandbox runs.

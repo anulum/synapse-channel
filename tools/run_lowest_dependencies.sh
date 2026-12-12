@@ -30,7 +30,7 @@ build_constraints=.github/requirements/requirements-dev.txt
 real_cpp=$(command -v cpp)
 c17_tools="$output/c17-tools"
 mkdir -- "$c17_tools"
-cat > "$c17_tools/cpp" <<EOF
+cat >"$c17_tools/cpp" <<EOF
 #!/bin/sh
 exec "$real_cpp" -std=gnu17 "\$@"
 EOF
@@ -62,10 +62,10 @@ requirements.write_text(f"synapse-channel @ {wheel.as_uri()}#sha256={digest}\n")
 PY
 uv pip install --python "$python_bin" --require-hashes --no-deps -r "$output/built-wheel.txt"
 uv pip check --python "$python_bin"
-uv pip list --python "$python_bin" --format json > "$output/installed.json"
+uv pip list --python "$python_bin" --format json >"$output/installed.json"
 
-"$python_bin" -I tools/websockets_compatibility_smoke.py --forbid-package-root "$PWD/src" \
-    | tee "$output/websocket-smoke.json"
+"$python_bin" -I tools/websockets_compatibility_smoke.py --forbid-package-root "$PWD/src" |
+    tee "$output/websocket-smoke.json"
 
 # Keep pytest plugins and their dependencies behind the runtime packages.
 env -u PYTHONPATH -u PYTEST_ADDOPTS PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 \
@@ -84,9 +84,7 @@ raise SystemExit(pytest.main(sys.argv[1:]))
     tests/test_at_rest_cloud_hsm.py::test_real_kms_sdk_envelope_round_trip_uses_only_the_loopback_endpoint \
     tests/test_otel_metrics_export.py::test_default_factory_exports_to_a_real_local_collector \
     tests/test_semantic_tree_sitter.py::test_real_local_grammars_extract_qualified_declarations \
-    tests/test_wasm_sandbox_exec.py::test_a_well_behaved_tool_runs_and_is_receipted \
-    tests/test_wasm_sandbox_exec.py::test_read_only_preopen_refuses_guest_file_creation \
-    tests/test_wasm_sandbox_exec.py::test_filesystem_grants_are_preopened
+    tests/test_wasm_sandbox_exec.py
 
 "$python_bin" -I - "$output/runtime-tests.xml" <<'PY'
 import sys
