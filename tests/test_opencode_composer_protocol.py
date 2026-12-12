@@ -117,6 +117,8 @@ def _corrupt_request(
         request["deadline_ns"] = True
     elif fault == "boolean-pane":
         request["pane_pid"] = True
+    elif fault == "oversized-pane":
+        request["pane_pid"] = 2**31
 
 
 @pytest.mark.parametrize(
@@ -136,6 +138,7 @@ def _corrupt_request(
         "future-deadline",
         "boolean-deadline",
         "boolean-pane",
+        "oversized-pane",
         "unrelated-parent",
     ],
 )
@@ -302,9 +305,9 @@ def test_process_stamp_rejects_a_reaped_process(tmp_path: Path) -> None:
         process_stamp(completed.pid)
 
 
-@pytest.mark.parametrize("pid", [True, 0, 1, -1])
+@pytest.mark.parametrize("pid", [True, 0, 1, -1, 2**31])
 def test_process_stamp_refuses_non_process_identifiers(pid: int) -> None:
-    """Sentinels and boolean metadata cannot become native process identities."""
+    """Reject sentinels, boolean metadata and values that overflow a signed PID."""
     with pytest.raises(ComposerError, match="native process id is invalid"):
         process_stamp(pid)
 
@@ -448,6 +451,8 @@ def _corrupt_finished_response(root: Path, fault: str) -> None:
         document["native_start"] = "different native process"
     elif fault == "callback-start":
         document["callback_start"] = ""
+    elif fault == "oversized-callback":
+        document["callback_pid"] = 2**31
     elif fault == "boolean-pid":
         document["native_pid"] = True
     elif fault == "size":
@@ -466,7 +471,14 @@ def test_native_readback_rejects_corrupted_receipts_and_preserves_the_draft(
         draft = "owner π draft\nsecond line\n"
         native.paste(draft)
         root = profile_directory(native.config)
-        for fault in ["parent-start", "callback-start", "boolean-pid", "size", "digest"]:
+        for fault in [
+            "parent-start",
+            "callback-start",
+            "boolean-pid",
+            "oversized-callback",
+            "size",
+            "digest",
+        ]:
 
             def run(
                 args: Sequence[str],
@@ -486,11 +498,18 @@ def test_native_readback_rejects_corrupted_receipts_and_preserves_the_draft(
                     _corrupt_finished_response(root, fault)
                 return result
 
-            with pytest.raises(ComposerError, match="native editor readback is unavailable"):
+            with pytest.raises(
+                ComposerError, match="native editor readback is unavailable"
+            ) as failure:
                 inspect_editor_composer(native.config, native.screen(), runner=run)
+            if fault == "oversized-callback":
+                assert isinstance(failure.value.__cause__, ComposerError)
+                assert "process id is invalid" in str(failure.value.__cause__)
             assert native.readback().matches(draft)
             assert len(native.provider.prompt_requests) == 1
         observed = native.readback()
+        with pytest.raises(ComposerError, match="pane process id is invalid"):
+            require_native_process(observed.native_pid, observed.native_start, 2**31)
         with pytest.raises(ComposerError, match="outside the requested pane"):
             require_native_process(observed.native_pid, observed.native_start, os.getpid())
         with pytest.raises(ComposerError, match="identity changed"):
@@ -530,6 +549,10 @@ def test_process_record_rejects_partial_or_foreign_rows_and_invalid_parents() ->
     with pytest.raises(ComposerError, match="identity is unavailable"):
         parse_process_stamp(1, record)
     selected, _, remainder = record.split(maxsplit=2)
-    for invalid in ("-", "-1", "١", "9" * 11):
+    _, started, command = process_stamp(pid)
+    for parent in (0, 1, 2**31 - 1):
+        bounded = f"{selected} {parent} {remainder}"
+        assert parse_process_stamp(pid, bounded) == (parent, started, command)
+    for invalid in ("-", "-1", "١", "9" * 11, "2147483648"):
         with pytest.raises(ComposerError, match="parent process id is invalid"):
             parse_process_stamp(pid, f"{selected} {invalid} {remainder}")

@@ -770,7 +770,10 @@ model completion.
 and English month names, so callback and controller locale settings cannot
 invalidate the same live process receipt. Its decoder, `parse_process_stamp`,
 requires a single row for the requested PID and an ASCII decimal parent PID
-of at most ten digits. It raises `ComposerError` for a malformed record.
+of at most ten digits. `is_native_pid` accepts integer PIDs from 2 through
+2,147,483,647 for the pane, editor and callback. The parent column also
+allows 0 and 1. Invalid IDs raise `ComposerError` before a process lookup
+can overflow.
 
 Both HTTP servers end a connection in order after its answer. A connection
 whose request was not read to its end, for example one refused before its

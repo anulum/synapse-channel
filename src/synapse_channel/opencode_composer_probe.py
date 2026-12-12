@@ -27,6 +27,7 @@ from synapse_channel.opencode_composer import (
     PROFILE_ENV,
     PROTOCOL,
     SUPPORTED_VERSION,
+    is_native_pid,
     process_stamp,
     require_native_process,
 )
@@ -258,23 +259,24 @@ def profile_is_bound(config: AgentTmuxConfig, runner: CommandRunner) -> bool:
 
 
 def _pid(value: object) -> int:
-    """Validate a process identifier without accepting booleans."""
-    if not isinstance(value, int) or isinstance(value, bool) or value <= 1:
+    """Validate a native process identifier before any OS lookup."""
+    if not is_native_pid(value):
         raise ComposerError("native readback process id is invalid")
     return value
 
 
 def _pane_pid(config: AgentTmuxConfig, target: str, runner: CommandRunner) -> int:
-    """Read the current pane process without submitting terminal input."""
+    """Read a bounded ASCII PID from tmux without submitting terminal input."""
     pane = runner(
         [config.tmux_bin, "display-message", "-p", "-t", target, "#{pane_pid}"],
         capture_output=True,
         text=True,
         check=False,
     )
-    if pane.returncode or not pane.stdout.strip().isdecimal():
+    raw = pane.stdout.strip()
+    if pane.returncode or len(raw) > 10 or not raw.isascii() or not raw.isdecimal():
         raise ComposerError("native pane process is unavailable")
-    return _pid(int(pane.stdout.strip()))
+    return _pid(int(raw))
 
 
 def _receipt(document: dict[str, object], nonce: str) -> ComposerSnapshot:

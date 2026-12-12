@@ -177,7 +177,10 @@ For opted-in OpenCode mini input readback, `readback-required` is a qualified
 process awaiting an exact input check, not an empty-composer verdict. Status
 does not invoke the editor. `readback-unavailable` means the current client or
 private profile is not bound; preserve the terminal and inspect the configured
-identity, session, pinned version and storage permissions. A mount that creates
+identity, session, pinned version and storage permissions. If a process ID is
+invalid, leave the draft in place and allow a new observation. The bridge
+requires the current pane and callback to supply valid process IDs. Avoid
+editing the private response file to resume a pending wake. A mount that creates
 requested private files as `0644` or directories as `0755` is unsuitable for
 this profile until its creation semantics are qualified. Keep the privacy
 checks enabled. A slow filesystem can also exhaust the five-second readback

@@ -79,8 +79,11 @@ length and process metadata, and rejects the edit so OpenCode restores the exact
 input, including whitespace and trailing newlines. **This profile does not offer
 ordinary external-editor editing:** manually invoking the editor also leaves the
 draft unchanged. Private composer-protocol JSON has a 512-level depth limit.
-Normal terminal editing remains available. Other processes and
-global editor/keybinding configuration are unaffected.
+Pane, editor and callback process IDs must be integers from 2 through
+2,147,483,647. Parent IDs may also be zero or one at the root of the process
+tree. Invalid IDs leave the wake pending and the draft intact. Normal terminal
+editing remains available. Other processes and global editor/keybinding
+configuration are unaffected.
 
 A slow callback cannot replace a newer observation. After syncing its temporary
 file, the callback takes the same short lock used to publish a request. It

@@ -35,6 +35,9 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- Reject out-of-range process IDs during OpenCode mini input verification.
+  An invalid callback leaves the draft intact and the wake pending.
+
 - The tmux bridge now resets its retry delay and failure count when the
   pane accepts a queued wake. A later outage gets the full retry allowance.
 

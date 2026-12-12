@@ -359,7 +359,8 @@ New pinned OpenCode 1.18.32 `--mini` sessions can use
 `--opencode-editor-readback` on `agent-tmux` or `waker install`. Startup qualifies
 an empty input and the actual editor shortcut before publishing the session;
 existing clients are preserved. A qualified status reports `readback-required`
-until the bridge checks exact input for a wake. Missing or stale process proof
+until the bridge checks exact input for a wake. Process IDs for the pane,
+editor and callback must be in the range 2 to 2,147,483,647. Missing or stale process proof
 reports `readback-unavailable` and cannot authorize input. This mode replaces
 external-editor editing in the new client with a draft-preserving callback.
 The private profile filesystem must support nonblocking file locks and atomic

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import subprocess
+import sys
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -18,10 +19,13 @@ from pathlib import Path
 import pytest
 
 from fixtures.opencode.composer import finished_response, native_composer
+from fixtures.opencode.process import find_opencode
 from synapse_channel.agent_tmux import inject_wake, start_session, status
+from synapse_channel.agent_tmux_types import AgentTmuxConfig
 from synapse_channel.opencode_composer import LAUNCH_ENV, PROFILE_ENV
 from synapse_channel.opencode_composer_files import ComposerError, read_document, write_document
 from synapse_channel.opencode_composer_probe import (
+    editor_environment,
     inspect_editor_composer,
     profile_directory,
     qualify_startup_composer,
@@ -56,6 +60,30 @@ class _Controls:
         if self.after is not None:
             self.after(args)
         return result
+
+
+def test_retargeted_executable_cannot_replace_the_qualified_profile(tmp_path: Path) -> None:
+    """Recheck the version at the same command path before rotating an existing profile."""
+    command = tmp_path / "opencode"
+    command.symlink_to(find_opencode())
+    config = AgentTmuxConfig(
+        "E2E/native-composer",
+        "agent",
+        tmp_path,
+        agent_command=(str(command), "--mini"),
+        registry_dir=tmp_path / "registry",
+        opencode_editor_readback=True,
+    )
+    editor_environment(config)
+    profile = profile_directory(config) / "profile.json"
+    original = profile.read_bytes()
+
+    # A misdirected link can still run successfully and print a version.
+    command.unlink()
+    command.symlink_to(sys.executable)
+    with pytest.raises(ComposerError, match="requires OpenCode"):
+        editor_environment(config)
+    assert profile.read_bytes() == original
 
 
 def test_admission_metadata_refuses_before_editor_and_preserves_input(tmp_path: Path) -> None:

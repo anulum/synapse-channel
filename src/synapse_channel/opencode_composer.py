@@ -22,6 +22,7 @@ import re
 import time
 from collections.abc import Sequence
 from pathlib import Path
+from typing import TypeGuard
 
 from synapse_channel.core.secure_path import assert_owner_only_dir_path
 from synapse_channel.core.terminal_text import terminal_text
@@ -41,6 +42,22 @@ PROFILE_ENV = "SYN_OPENCODE_EDITOR_PROFILE"
 LAUNCH_ENV = "SYN_OPENCODE_STARTUP_ID"
 
 
+def is_native_pid(value: object) -> TypeGuard[int]:
+    """Check whether a value can identify a native editor process.
+
+    Parameters
+    ----------
+    value : object
+        Process identifier from the editor, callback, or tmux pane.
+
+    Returns
+    -------
+    bool
+        True only for a signed 32-bit PID above the system process sentinels.
+    """
+    return type(value) is int and 1 < value < 2**31
+
+
 def process_stamp(pid: int) -> tuple[int, str, str]:
     """Read a bounded POSIX parent/start/name tuple without process arguments.
 
@@ -49,7 +66,7 @@ def process_stamp(pid: int) -> tuple[int, str, str]:
     Parameters
     ----------
     pid : int
-        Live process identifier greater than one.
+        Signed 32-bit process identifier greater than one.
 
     Returns
     -------
@@ -62,7 +79,7 @@ def process_stamp(pid: int) -> tuple[int, str, str]:
     ComposerError
         The identifier is invalid or the process identity cannot be read.
     """
-    if isinstance(pid, bool) or pid <= 1:
+    if not is_native_pid(pid):
         raise ComposerError("native process id is invalid")
     result = run_waker_command(
         [
@@ -90,7 +107,7 @@ def parse_process_stamp(pid: int, output: str) -> tuple[int, str, str]:
     Parameters
     ----------
     pid : int
-        Process selected by the caller.
+        Signed 32-bit PID selected by the caller.
     output : str
         Output of the UTC pid, ppid, lstart and comm query used by process_stamp.
 
@@ -105,10 +122,16 @@ def parse_process_stamp(pid: int, output: str) -> tuple[int, str, str]:
         The record does not identify the selected process or its parent is malformed.
     """
     fields = output.strip().split(maxsplit=7)
-    if pid <= 1 or len(fields) != 8 or fields[0] != str(pid) or "\n" in output.strip():
+    if (
+        not is_native_pid(pid)
+        or len(fields) != 8
+        or fields[0] != str(pid)
+        or "\n" in output.strip()
+    ):
         raise ComposerError("native process identity is unavailable")
     parent = fields[1]
-    if not parent.isascii() or not parent.isdecimal() or len(parent) > 10:
+    # Zero and one are legitimate parent sentinels at the root of the ancestry.
+    if len(parent) > 10 or not parent.isascii() or not parent.isdecimal() or int(parent) >= 2**31:
         raise ComposerError("native parent process id is invalid")
     return int(parent), " ".join(fields[2:7]), Path(fields[7]).name
 
@@ -128,9 +151,11 @@ def require_native_process(pid: int, started: str, pane_pid: int) -> None:
     Raises
     ------
     ComposerError
-        The executable or timestamp changed, or no pane ancestor is found
-        within eight parent steps.
+        A PID is invalid, the executable or timestamp changed, or no pane
+        ancestor is found within eight parent steps.
     """
+    if not is_native_pid(pane_pid):
+        raise ComposerError("native pane process id is invalid")
     ancestor, observed, name = process_stamp(pid)
     if name != "opencode" or observed != started:
         raise ComposerError("native process identity changed")
@@ -175,7 +200,7 @@ def _require_launch_nonce(profile: dict[str, object]) -> None:
 
 
 def _request(root: Path) -> tuple[dict[str, object], str, int]:
-    """Accept one current request for this exact native editor environment."""
+    """Accept a current request for this editor environment and a valid pane PID."""
     assert_owner_only_dir_path(root, purpose="native composer profile")
     profile = read_document(root / "profile.json")
     identity, session = _text(profile, "identity"), _text(profile, "session")
@@ -199,9 +224,7 @@ def _request(root: Path) -> tuple[dict[str, object], str, int]:
         or not isinstance(deadline, int)
         or isinstance(deadline, bool)
         or not 0 < deadline - time.monotonic_ns() <= int(PROBE_SECONDS * 1_000_000_000)
-        or not isinstance(pane, int)
-        or isinstance(pane, bool)
-        or pane <= 1
+        or not is_native_pid(pane)
     ):
         raise ComposerError("native editor request is invalid or expired")
     return request, nonce, pane

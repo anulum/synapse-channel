@@ -1655,8 +1655,10 @@ the native editor shortcut before publishing the new session and compares exact
 input before a paste or Enter. Existing terminals are not reconfigured. The
 managed editor callback preserves the draft by rejecting all external-editor
 edits, including manually opened ones. A late answer to a superseded or
-expired request cannot confirm the current input. See the [OpenCode terminal
-profile](opencode.md#wake-a-managed-mini-terminal) for supported modes and limits.
+expired request cannot confirm the current input. An invalid pane, editor or
+callback process ID leaves the wake pending without submitting the draft.
+See the [OpenCode terminal profile](opencode.md#wake-a-managed-mini-terminal)
+for supported modes and limits.
 
 Unlike a general-purpose `synapse wait --directed-only` receiver, the interactive
 pane bridge never treats a global priority or CEO broadcast as permission to
