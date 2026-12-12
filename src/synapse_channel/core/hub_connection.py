@@ -30,11 +30,12 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import errno
 import logging
 import signal
 import socket
 import uuid
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Iterable
 from typing import Any
 
 from websockets.exceptions import ConnectionClosed
@@ -349,63 +350,104 @@ def shared_port_sockets(host: str, port: int) -> list[socket.socket] | None:
         ``SHARED_PORT_ATTEMPTS`` attempts. The message names the addresses
         and the last port. No socket is left open.
     OSError
-        The first address could not be bound. That failure is not retried.
+        The first bind failed or a later failure was unrelated to port
+        availability. The original error is propagated without retrying.
     """
     if int(port) != 0:
         return None
-    addresses = _unique_addresses(host, 0)
+    resolved = socket.getaddrinfo(host, 0, type=socket.SOCK_STREAM, flags=socket.AI_PASSIVE)
+    return bind_resolved_sockets((int(family), sockaddr) for family, _, _, _, sockaddr in resolved)
+
+
+_Address = tuple[int, tuple[object, ...]]
+
+
+def bind_resolved_sockets(resolved: Iterable[_Address]) -> list[socket.socket] | None:
+    """Bind a pre-resolved set of local TCP addresses to one ephemeral port.
+
+    Parameters
+    ----------
+    resolved : iterable of (int, tuple)
+        Family and numeric socket address pairs from passive stream lookups.
+        The supplied port is replaced. IPv6 scope is part of the address.
+
+    Returns
+    -------
+    list of socket.socket or None
+        One nonblocking listener per distinct endpoint, in input order.
+        The caller owns the sockets. Fewer than two distinct addresses
+        return None so the caller can use its ordinary single bind.
+
+    Raises
+    ------
+    OSError
+        Invalid endpoint or a failure to open a listener.
+    SharedPortError
+        Every attempt encountered an occupied port on a later address.
+    """
+    addresses = _unique_addresses(resolved)
     if len(addresses) < 2:
         return None
     last_port = 0
     for _attempt in range(SHARED_PORT_ATTEMPTS):
-        first = _listen(addresses[0], 0)
-        opened = [first]
-        assigned = int(first.getsockname()[1])
-        try:
-            for address in addresses[1:]:
-                opened.append(_listen(address, assigned))
-        except OSError:
-            last_port = assigned
-            for listening in opened:
-                listening.close()
-            continue
-        return opened
+        with contextlib.ExitStack() as cleanup:
+            first = _listen(addresses[0], 0)
+            cleanup.callback(first.close)
+            opened = [first]
+            assigned = int(first.getsockname()[1])
+            try:
+                for address in addresses[1:]:
+                    listener = _listen(address, assigned)
+                    cleanup.callback(listener.close)
+                    opened.append(listener)
+            except OSError as exc:
+                if exc.errno != errno.EADDRINUSE:
+                    raise
+                last_port = assigned
+                continue
+            cleanup.pop_all()
+            return opened
     names = " and ".join(str(sockaddr[0]) for _family, sockaddr in addresses)
     raise SharedPortError(f"could not bind {names} on one port; last port was {last_port}")
 
 
-def _unique_addresses(host: str, port: int) -> list[tuple[int, tuple[object, ...]]]:
-    """Return one passive stream address per family and host."""
-    found: list[tuple[int, tuple[object, ...]]] = []
+def _unique_addresses(resolved: Iterable[_Address]) -> list[_Address]:
+    """Validate every endpoint before opening sockets, preserving resolver order."""
+    found: list[_Address] = []
     seen: set[tuple[int, str, int]] = set()
-    for family, _type, _proto, _canon, sockaddr in socket.getaddrinfo(
-        host,
-        port,
-        type=socket.SOCK_STREAM,
-        flags=socket.AI_PASSIVE,
-    ):
-        key = _address_key(int(family), sockaddr)
+    for family, sockaddr in resolved:
+        if (family, len(sockaddr)) not in (
+            (socket.AF_INET, 2),
+            (socket.AF_INET6, 2),
+            (socket.AF_INET6, 4),
+        ):
+            raise OSError("expected an IPv4 or IPv6 socket address")
+        packed = socket.inet_pton(family, str(sockaddr[0]))
+        host = socket.inet_ntop(family, packed)
+        scope = 0
+        address: tuple[object, ...] = (host, 0)
+        if family == socket.AF_INET6:
+            flow = _integer(sockaddr[2]) if len(sockaddr) == 4 else 0
+            scope = _integer(sockaddr[3]) if len(sockaddr) == 4 else 0
+            if not 0 <= flow <= 0xFFFFF or not 0 <= scope <= 0xFFFFFFFF:
+                raise OSError("IPv6 flow or scope out of range")
+            address = (host, 0, flow, scope)
+        key = (family, host, scope)
         if key in seen:
             continue
         seen.add(key)
-        found.append((int(family), sockaddr))
+        found.append((family, address))
     return found
 
 
 def _integer(value: object) -> int:
     """Return ``value`` when it is an integer address field."""
-    if isinstance(value, int):
+    if type(value) is int:
         return value
     raise OSError("address info did not carry an integer field")
 
 
-def _address_key(family: int, sockaddr: Sequence[object]) -> tuple[int, str, int]:
-    """Identify an address without the port the kernel will assign."""
-    scope = _integer(sockaddr[3]) if family == socket.AF_INET6 and len(sockaddr) > 3 else 0
-    return (family, str(sockaddr[0]), scope)
-
-
-def _listen(address: tuple[int, tuple[object, ...]], port: int) -> socket.socket:
+def _listen(address: _Address, port: int) -> socket.socket:
     """Open one listening socket for ``address`` on ``port``."""
     family, sockaddr = address
     listening = socket.socket(family, socket.SOCK_STREAM)
@@ -413,22 +455,10 @@ def _listen(address: tuple[int, tuple[object, ...]], port: int) -> socket.socket
         if family == socket.AF_INET6 and hasattr(socket, "IPV6_V6ONLY"):
             listening.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 1)
         listening.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        listening.bind(_bind_argument(family, sockaddr, port))
+        listening.bind((sockaddr[0], port, *sockaddr[2:]))
         listening.listen(_BACKLOG)
         listening.setblocking(False)
-    except OSError:
+    except BaseException:
         listening.close()
         raise
     return listening
-
-
-def _bind_argument(
-    family: int, sockaddr: tuple[object, ...], port: int
-) -> tuple[str, int] | tuple[str, int, int, int]:
-    """Replace the unresolved port in ``sockaddr`` with ``port``."""
-    host = str(sockaddr[0])
-    if family == socket.AF_INET6:
-        flow = _integer(sockaddr[2]) if len(sockaddr) > 2 else 0
-        scope = _integer(sockaddr[3]) if len(sockaddr) > 3 else 0
-        return (host, port, flow, scope)
-    return (host, port)

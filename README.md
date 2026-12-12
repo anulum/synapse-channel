@@ -1903,6 +1903,10 @@ async def main() -> None:
     # ... drive the agent: claim, chat, request state ...
 ```
 
+For an [embedded hub](docs/api.md#embedding-a-hub), pass port `0` and await
+`hub.wait_until_serving()` before starting clients. All local addresses of the
+selected name share the same kernel-assigned port.
+
 The typed `log_recall(..., idem_key=...)` and
 `record_finding(..., idem_key=...)` helpers accept caller-retained retry keys.
 With `SynapseHub(journal=...)`, each admitted memory write and its exact response
@@ -2008,7 +2012,7 @@ an installed protected runtime or revocation fencing.
 | Classes | 1846 |
 | Wire message types | 139 |
 | CLI subcommands | 377 |
-| Test functions | 17729 |
+| Test functions | 17737 |
 | Benchmark harnesses | 17 |
 | Documentation pages | 108 |
 | GitHub Actions workflows | 34 |

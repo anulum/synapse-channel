@@ -35,6 +35,10 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- A hub requesting port `0` on several addresses now retries only when
+  another listener takes the port. A different failure closes all sockets
+  from that attempt and reports its original cause. Embedders can use
+  `bind_resolved_sockets` with addresses they already resolved.
 - AEF receipt logs reject conflicting legacy evidence before signing,
   including booleans supplied as sequence numbers. Full reads detect gaps
   in the native sequence. Invalid receipt storage types now raise

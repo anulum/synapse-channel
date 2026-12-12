@@ -1,0 +1,175 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SYNAPSE CHANNEL — shared ephemeral port lifecycle
+"""Exercise loopback listeners and real kernel errors without replacing socket APIs."""
+
+from __future__ import annotations
+
+import errno
+import socket
+import subprocess
+import sys
+from contextlib import ExitStack
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from synapse_channel.core import hub_connection
+
+
+def test_one_port_serves_distinct_resolved_addresses() -> None:
+    """Repeated results and aliases share exactly one listener per IP endpoint."""
+    addresses = [
+        (int(family), address)
+        for host in ("127.0.0.1", "::1", "127.0.0.1")
+        for family, _, _, _, address in socket.getaddrinfo(
+            host, 0, type=socket.SOCK_STREAM, flags=socket.AI_NUMERICHOST
+        )
+    ]
+    addresses.append((socket.AF_INET6, ("0:0:0:0:0:0:0:1", 0)))
+    assert hub_connection.shared_port_sockets("127.0.0.1", 0) is None
+    assert hub_connection.shared_port_sockets("localhost", 8765) is None
+    assert hub_connection.bind_resolved_sockets(addresses[:1] * 2) is None
+    opened = hub_connection.bind_resolved_sockets(addresses)
+    assert opened is not None
+    with ExitStack() as stack:
+        for listener in opened:
+            stack.enter_context(listener)
+        assert len(opened) == 2
+        ports = {listener.getsockname()[1] for listener in opened}
+        assert len(ports) == 1 and 0 not in ports
+        for listener in opened:
+            assert not listener.getblocking()
+            with socket.create_connection(listener.getsockname()[:2], timeout=5) as client:
+                peer, _ = listener.accept()
+                with peer:
+                    peer.settimeout(5)
+                    client.sendall(b"x")
+                    assert peer.recv(1) == b"x"
+
+
+@pytest.mark.parametrize(
+    "endpoint", [(0, ("127.0.0.1", 0)), (socket.AF_INET, ()), (socket.AF_INET, ("not-numeric", 0))]
+)
+def test_invalid_endpoints_never_resolve_another_name(
+    endpoint: tuple[int, tuple[object, ...]],
+) -> None:
+    """Only numeric Internet addresses can reach the listener."""
+    with pytest.raises(OSError):
+        hub_connection.bind_resolved_sockets([endpoint])
+
+
+@pytest.mark.parametrize("flow,scope", [(-1, 0), (1 << 20, 0), (0, -1), (0, 1 << 32)])
+def test_overflow_is_rejected_before_any_bind(flow: int, scope: int) -> None:
+    """IPv6 fields must fit their native representation without truncation."""
+    with pytest.raises(OSError, match="out of range"):
+        hub_connection.bind_resolved_sockets([(socket.AF_INET6, ("::1", 0, flow, scope))])
+
+
+@pytest.mark.parametrize("field", [2, 3])
+def test_invalid_ipv6_fields_are_rejected_before_binding(field: int) -> None:
+    """A noninteger scope or flow field is a bad address, not a port collision."""
+    address: list[object] = ["::1", 0, 0, 0]
+    address[field] = "wrong"
+    with pytest.raises(OSError, match="integer field"):
+        hub_connection.bind_resolved_sockets(
+            [(socket.AF_INET, ("127.0.0.1", 0)), (socket.AF_INET6, tuple(address))]
+        )
+
+
+class BindCompetition:
+    """Retain socket objects through failure so garbage collection cannot hide leaks."""
+
+    # CPython only traces audit hooks that opt in explicitly.
+    __cantrace__ = True
+
+    def __init__(self, mode: str) -> None:
+        """Keep this child process's initial descriptor limit for restoration."""
+        import resource
+
+        self.mode = mode
+        self.limits = resource.getrlimit(resource.RLIMIT_NOFILE)
+        self.attempts: list[socket.socket] = []
+        self.competitors: list[socket.socket] = []
+        self.created: list[socket.socket] = []
+
+    def __call__(self, event: str, args: tuple[Any, ...]) -> None:
+        """Occupy the later address at bind time without replacing socket calls."""
+        if event == "socket.__new__" and self.mode == "descriptor-limit":
+            self.created.append(args[0])
+        if event != "socket.bind":
+            return
+        sock, address = args
+        if sock in self.competitors:
+            return
+        self.attempts.append(sock)
+        if address[1] == 0:
+            if self.competitors:
+                self.competitors[-1].close()
+            if self.mode == "descriptor-limit":
+                import resource
+
+                resource.setrlimit(resource.RLIMIT_NOFILE, (0, self.limits[1]))
+            return
+        if self.mode == "once" and self.competitors:
+            return
+        blocker = socket.socket(socket.AF_INET6, socket.SOCK_STREAM)
+        self.competitors.append(blocker)
+        blocker.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 1)
+        blocker.bind(address)
+        blocker.listen()
+
+
+def exercise_failure(mode: str) -> None:
+    """Check descriptor ownership around a kernel refusal in this child only."""
+    import resource
+
+    addresses = [(socket.AF_INET, ("127.0.0.1", 0)), (socket.AF_INET6, ("::1", 0, 0, 0))]
+    contest = BindCompetition(mode)
+    attempts = contest.attempts
+    sys.addaudithook(contest)
+    opened = None
+    try:
+        try:
+            opened = hub_connection.bind_resolved_sockets(addresses)
+        except hub_connection.SharedPortError as exc:
+            assert mode == "persistent", repr(exc)
+            assert len(attempts) == 2 * hub_connection.SHARED_PORT_ATTEMPTS
+            assert "127.0.0.1" in str(exc) and "::1" in str(exc)
+            assert str(contest.competitors[-1].getsockname()[1]) in str(exc)
+        except OSError as exc:
+            assert mode == "descriptor-limit" and exc.errno == errno.EMFILE, repr(exc)
+            assert len(attempts) == 1
+            assert len(contest.created) == 2
+        else:
+            assert mode == "once" and len(attempts) == 4
+            assert opened == attempts[2:]
+            assert len({sock.getsockname()[1] for sock in opened}) == 1
+            assert all(sock.fileno() >= 0 for sock in opened)
+        assert all(sock.fileno() == -1 for sock in attempts if not opened or sock not in opened)
+    finally:
+        resource.setrlimit(resource.RLIMIT_NOFILE, contest.limits)
+        for listener in contest.competitors + (opened or []):
+            listener.close()
+
+
+@pytest.mark.parametrize("failure", ["once", "persistent", "descriptor-limit"])
+def test_failed_attempt_closes_all_listeners(failure: str) -> None:
+    """Isolate the audit hook and the file descriptor budget from the test runner."""
+    program = (
+        "import sys; sys.path.insert(0, sys.argv[1]); "
+        "from test_hub_connection_runtime import exercise_failure; exercise_failure(sys.argv[2])"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", program, str(Path(__file__).resolve().parent), failure],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=45,
+    )
+    assert result.returncode == 0, result.stderr

@@ -276,6 +276,22 @@ async def start_embedded_hub() -> None:
 `bound_address` is `None` before the bind and after shutdown. A failed bind
 unblocks the readiness waiter without publishing a false address.
 
+When a name resolves to several local addresses, port `0` selects one port for
+all of them. If another listener takes that port on a later address, the hub
+closes the entire attempt and starts again. After eight collisions it raises
+`SharedPortError`. A failure on the first address or another error such as
+descriptor exhaustion closes the attempt and propagates the original error.
+
+Embedders that already resolve addresses can call
+`synapse_channel.core.hub_connection.bind_resolved_sockets` with the
+`(family, sockaddr)` pairs from passive TCP lookups. The helper validates
+numeric IPv4 and IPv6 addresses before opening listeners. It ignores input
+ports and groups equivalent addresses by family, IP and IPv6 scope. Fewer
+than two distinct addresses return `None` for the ordinary single bind.
+Otherwise the caller owns every returned nonblocking socket and must close
+each one. This low-level helper opens TCP listeners only. Use
+`SynapseHub.serve` to run the WebSocket hub.
+
 ## Supporting surfaces
 
 The remaining exports fall into a few families you reach for as needed:
