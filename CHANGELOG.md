@@ -42,6 +42,9 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- `git-init` now reports a user service installation error without a
+  traceback and tells you when Git setup has already completed.
+
 - Preserve integer lease deadlines in multi-hub observations and namespace
   checks. Large values could expire a claim early or stop journal replay
   during conversion to floating point.

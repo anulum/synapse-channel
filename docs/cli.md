@@ -1497,6 +1497,11 @@ repository-wide, so mixed-identity linked worktrees should use manual release. A
 repository must wire the checker into its pre-commit framework to make it
 blocking. See [Git-native claims](git-claims.md).
 
+If `git-init` reports that Git setup completed but user service setup failed,
+it exits with code 2. The Git hooks and guide remain in place. Check the
+[service files](deployment.md#local-automatic-startup-systemd-user-service)
+before retrying the same command.
+
 Use `syn locks` for the operator view before releasing or asking another owner to
 release. It queries the live state snapshot as `<identity>-locks`, filters to the
 resolved project by default, and prints the task id, holder, scope, age, remaining

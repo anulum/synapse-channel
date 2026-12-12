@@ -50,7 +50,7 @@ from synapse_channel.service_setup import (
     service_suggestions,
     validate_systemd_executable,
 )
-from synapse_channel.terminal_text import shell_command_arg, shell_long_option
+from synapse_channel.terminal_text import shell_command_arg, shell_long_option, terminal_text
 
 AsyncGitCommand = Callable[..., Coroutine[Any, Any, int]]
 """Async git command callable used by the CLI dispatchers."""
@@ -233,7 +233,8 @@ def _cmd_git_init(
     A thin wrapper over the existing git integration — it installs the same
     auto-release hooks as ``git-hook install`` and adds a ``.synapse/`` onboarding
     guide (branch convention + worktree workflow). Everything is client-side and
-    idempotent; a re-run refreshes its own files and never clobbers a user's.
+    idempotent. If service setup fails after Git setup, report the partial
+    result so the user can correct the problem and retry.
     """
     service_install_requested = args.install_user_services or args.start_user_services
     effective_synapse_bin = args.synapse_bin
@@ -266,8 +267,12 @@ def _cmd_git_init(
                 synapse_bin=effective_synapse_bin,
                 start=args.start_user_services,
             )
-        except ValueError as exc:
-            print(f"git-init: {exc}", file=sys.stderr)
+        except (OSError, ValueError) as exc:
+            print(
+                "git-init: Git setup completed, but user service setup failed: "
+                f"{terminal_text(exc)}",
+                file=sys.stderr,
+            )
             return 2
         lines.extend(service_lines)
     else:

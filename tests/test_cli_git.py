@@ -902,3 +902,45 @@ def test_comma_joined_paths_error_reports_only_the_first_offender(tmp_path: Path
     assert cli_git.comma_joined_paths_error(["src/a.py", "docs/b.md"], tmp_path) is None
     message = cli_git.comma_joined_paths_error(["x,y", "p,q"], tmp_path)
     assert message is not None and "'x,y'" in message and "'p,q'" not in message
+
+
+def test_git_init_reports_partial_service_install_and_retries(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A blocked unit file leaves the Git setup usable and a later install can finish."""
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+    home = tmp_path / "home"
+    monkeypatch.chdir(repo)
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
+    units = home / ".config" / "systemd" / "user"
+    blocked = units / "synapse-presence@.service"
+    blocked.mkdir(parents=True)
+    marker = blocked / "keep"
+    marker.write_bytes(b"operator files")
+    args = ["git-init", "--install-user-services", "--synapse-bin", "/bin/synapse"]
+    assert cli.main(args) == 2
+    result = capsys.readouterr()
+    assert not result.out
+    assert len(result.err.splitlines()) == 1
+    assert "git-init: Git setup completed" in result.err
+    assert "user service setup failed" in result.err
+    assert blocked.name in result.err
+    assert marker.read_bytes() == b"operator files"
+    guide = repo / ".synapse" / "git-claims.md"
+    hooks = repo / ".git" / "hooks"
+    paths = [guide, hooks / "post-commit", hooks / "post-merge", units / "synapse-hub.service"]
+    installed = {path: path.read_bytes() for path in paths}
+    assert all(installed.values())
+    arm = units / "synapse-arm@.service"
+    assert not arm.exists()
+
+    blocked.rename(home / "saved")
+    assert cli.main(args) == 0
+    result = capsys.readouterr()
+    assert "wrote" in result.out and blocked.name in result.out
+    assert (home / "saved" / "keep").read_bytes() == b"operator files"
+    assert blocked.is_file() and arm.is_file()
+    assert {path: path.read_bytes() for path in paths} == installed

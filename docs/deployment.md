@@ -40,6 +40,13 @@ synapse init --project myproject --identity myproject/worker
 It prints exact `systemctl --user` commands. `synapse git-init` accepts the same
 `--install-user-services` and `--start-user-services` flags, so claim-aware git
 setup can also write/start the hub, presence, and passive wake-listener units.
+
+If `git-init` cannot write a unit after Git setup, it reports the error
+and exits with code 2. Check `~/.config/systemd/user/` for a conflicting
+path or missing write permission. Earlier units may already exist. Preserve
+local files, correct the problem and repeat the command. The Git hooks
+and guide remain in place.
+
 Each service command has a 30-second deadline. On timeout, Synapse stops
 sending subsequent setup commands. The user manager may still be carrying
 out a request it received, so check the affected units before retrying.
