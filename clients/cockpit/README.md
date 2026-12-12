@@ -85,7 +85,8 @@ across all five interface languages and both display densities.
   task board (hub-verdicted dependency chips, done tasks listing the
   dependents they unblocked, a text + bucket-chip query with honest
   shown-of-total counts, and a Markdown **report** export that states its
-  scope in the header); the risk rail — the hub's signals, then the
+  source, scope, filters, omitted tasks and included collapsed rows in the
+  header, with the recorded status of each task); the risk rail — the hub's signals, then the
   hub-recorded **dead letters** (retained delivery/consume-liveness evidence), then
   client-side **repetition heuristics** (claim churn, repeating lease expiry)
   in their own clearly-labelled section — over the findings stream.

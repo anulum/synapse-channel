@@ -51,6 +51,10 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- Identify the snapshot, peer or replay sequence behind a Cockpit board
+  report. State filters, caps and omitted tasks. Include each task's status
+  and distinguish pending prerequisites from completed ones.
+
 - Keep the Cockpit task board consistent between live and historical views.
   Replay respects manual blocks, work in progress, cancelled prerequisites
   and the recorded ready list. Blocker totals follow the identity filter

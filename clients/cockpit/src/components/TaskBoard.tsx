@@ -10,7 +10,7 @@ import type { JSX } from "react";
 import { memo, useState } from "react";
 
 import type { BoardBucket, BoardTask, BoardTruncation, DependencyChip } from "../lib/board";
-import { renderBoardReport } from "../lib/boardReport";
+import { boardReportScope, renderBoardReport } from "../lib/boardReport";
 import { taskMatchesSelection } from "../lib/selection";
 import { Ident } from "./Ident";
 import type { CockpitSelection } from "../lib/workspace";
@@ -108,6 +108,8 @@ interface TaskBoardProps {
   readonly connected: boolean;
   /** The hub's own board-cap statement; drives the "N of M" count. */
   readonly truncation?: BoardTruncation | undefined;
+  /** Source of the rows at the instant the user downloads them. */
+  readonly reportSource?: string;
   /** Opens the task detail drawer. */
   readonly onInspect?: ((taskId: string) => void) | undefined;
   /** The active focus lens ("" = off), stated in the head. */
@@ -122,6 +124,7 @@ function TaskBoardView({
   truncation,
   onInspect,
   lens = "",
+  reportSource = "scope unavailable",
   selection = null,
 }: TaskBoardProps): JSX.Element {
   const { t } = useCockpitI18n();
@@ -222,15 +225,10 @@ function TaskBoardView({
         <button
           type="button"
           className="board-chip"
-          disabled={shown.length === 0}
+          disabled={!connected || shown.length === 0}
           onClick={() => {
-            const scope = [
-              lens === "" ? "" : `focus ${lens}`,
-              constrained ? "board query applied" : "",
-            ]
-              .filter((part) => part !== "")
-              .join(" · ");
-            const report = renderBoardReport(shown, scope === "" ? "full board" : scope, new Date().toISOString());
+            const scope = boardReportScope(reportSource, truncation, lens, constrained, doneOverflow);
+            const report = renderBoardReport(shown, scope, new Date().toISOString());
             const blob = new Blob([report], { type: "text/markdown" });
             const url = URL.createObjectURL(blob);
             const anchor = document.createElement("a");

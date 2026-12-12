@@ -11,7 +11,40 @@
 // header, with counts per bucket and each task's dependency verdicts, so a
 // pasted report can never masquerade as the whole plan when it is a slice.
 
-import type { BoardTask } from "./board";
+import type { BoardTask, BoardTruncation } from "./board";
+import type { SnapshotStatus } from "./snapshotStore";
+import type { ScopeSummary } from "../types";
+
+/** Attribute the rows to the received snapshot or the actual replay position, never the URL alone. */
+export function boardReportSource(
+  scope: Pick<ScopeSummary, "scope" | "applied"> | null,
+  advisory: boolean,
+  status: SnapshotStatus,
+  replaySequence?: number,
+): string {
+  if (replaySequence !== undefined) return `whole hub replay at sequence ${replaySequence}`;
+  const name = scope === null ? "scope unavailable" :
+    scope.applied || scope.scope === "all" ? scope.scope : "requested scope not applied";
+  return `${advisory ? "advisory" : "snapshot"} ${name} · ${status}`;
+}
+
+/** Keep the limits of the source separate from the user's local board filters. */
+export function boardReportScope(
+  source: string, limits: BoardTruncation | undefined, lens: string, constrained: boolean, folded: number,
+): string {
+  const parts = [source];
+  if (limits?.truncated) {
+    parts.push(limits.totalTasks === null ? "capped reply" : `capped reply from ${limits.totalTasks} tasks`);
+  }
+  if (limits && limits.closedOmitted > 0) {
+    const count = limits.closedOmitted;
+    parts.push(`${count} closed ${count === 1 ? "task" : "tasks"} omitted`);
+  }
+  if (lens !== "") parts.push(`focus ${lens}`);
+  if (constrained) parts.push("board query applied");
+  if (folded > 0) parts.push(`includes ${folded} collapsed ${folded === 1 ? "row" : "rows"}`);
+  return parts.join(" · ");
+}
 
 const BUCKET_ORDER: readonly BoardTask["bucket"][] = ["blocked", "ready", "open", "done"];
 
@@ -22,14 +55,15 @@ function taskLine(task: BoardTask): string {
       : ` — depends on ${task.dependsOn
           .map((chip) => `${chip.taskId} (${chip.missing ? "missing" : chip.satisfied ? "satisfied" : "waiting"})`)
           .join(", ")}`;
-  const unblocks = task.unblocks.length === 0 ? "" : ` — unblocked ${task.unblocks.join(", ")}`;
+  const relation = task.bucket === "done" ? "unblocked" : "gates";
+  const unblocks = task.unblocks.length === 0 ? "" : ` — ${relation} ${task.unblocks.join(", ")}`;
   const title = task.title === "" ? "" : ` — ${task.title}`;
-  return `- \`${task.taskId}\`${title}${deps}${unblocks}`;
+  return `- \`${task.taskId}\` [${task.status}]${title}${deps}${unblocks}`.replace(/[\r\n]+/gu, " ");
 }
 
 /**
  * Render the shown board as Markdown. `scope` names what the reader holds
- * ("full board", "query …", "focus …"); `generatedAt` is injected for
+ * ("snapshot all", "query …", "focus …"); `generatedAt` is injected for
  * reproducibility.
  */
 export function renderBoardReport(
@@ -41,7 +75,7 @@ export function renderBoardReport(
     "# Task board report",
     "",
     `- generated: ${generatedAt}`,
-    `- scope: ${scope}`,
+    `- scope: ${scope.replace(/[\r\n]+/gu, " ")}`,
     `- tasks: ${tasks.length}`,
     "",
   ];

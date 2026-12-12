@@ -51,6 +51,7 @@ import { useDashboardAccess } from "./hooks/useDashboardAccess";
 import { useFleetMirror, useFleetMirrorAccess } from "./hooks/useFleetMirror";
 import { useServedSurfaces } from "./hooks/useServedSurfaces";
 import { capabilitiesOf } from "./lib/access";
+import { boardReportSource } from "./lib/boardReport";
 import { boardTruncation } from "./lib/board";
 import type { TimeWindow } from "./lib/brush";
 import { agentDetail, taskDetail } from "./lib/detail";
@@ -440,6 +441,12 @@ export function App(): JSX.Element {
               <TaskBoard
                 tasks={view.lensedBoard}
                 connected={view.connected}
+                reportSource={boardReportSource(
+                  feeds.snap.snapshot?.scope ?? null,
+                  feeds.snap.snapshot?.advisory ?? false,
+                  feeds.snap.status,
+                  replay.travelling ? replay.slotB?.state?.asOfSeq : undefined,
+                )}
                 truncation={
                   replay.travelling ? undefined : boardTruncation(feeds.snap.snapshot)
                 }

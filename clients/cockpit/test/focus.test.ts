@@ -8,7 +8,7 @@
 
 import { describe, expect, it } from "vitest";
 import type { BoardTask, DependencyChip } from "../src/lib/board";
-import { renderBoardReport } from "../src/lib/boardReport";
+import { boardReportScope, boardReportSource, renderBoardReport } from "../src/lib/boardReport";
 import type { ClaimView } from "../src/lib/claims";
 import { focusClaims, focusTasks } from "../src/lib/focus";
 import { readPref, writePref } from "../src/lib/prefs";
@@ -61,6 +61,39 @@ describe("focusClaims / focusTasks", () => {
 });
 
 describe("renderBoardReport", () => {
+  it("names the data source without treating the current selector as replay evidence", () => {
+    const project = { scope: "project:harbour", applied: true };
+    expect(boardReportSource(project, false, "stale")).toBe("snapshot project:harbour · stale");
+    expect(boardReportSource({ scope: "all", applied: false }, false, "live")).toBe("snapshot all · live");
+    expect(boardReportSource({ ...project, applied: false }, false, "live")).toContain("requested scope not applied");
+    expect(boardReportSource(null, false, "error")).toBe("snapshot scope unavailable · error");
+    expect(boardReportSource({ scope: "peer:east", applied: true }, true, "live")).toBe("advisory peer:east · live");
+    expect(boardReportSource(project, false, "stale", 0)).toBe("whole hub replay at sequence 0");
+  });
+
+  it("keeps cap, omission, focus, search and folded rows distinct", () => {
+    const limits = { totalTasks: 70, truncated: true, taskCap: 20, closedOmitted: 1, blocked: 3 };
+    expect(boardReportScope("source", limits, "a/b", true, 0)).toBe(
+      "source · capped reply from 70 tasks · 1 closed task omitted · focus a/b · board query applied",
+    );
+    expect(boardReportScope("source", { ...limits, totalTasks: null, closedOmitted: 4 }, "", false, 0)).toBe(
+      "source · capped reply · 4 closed tasks omitted",
+    );
+    expect(boardReportScope("source", undefined, "", false, 1)).toBe("source · includes 1 collapsed row");
+    expect(boardReportScope("source", undefined, "", false, 3)).toBe("source · includes 3 collapsed rows");
+    expect(boardReportScope("source", { ...limits, truncated: false, closedOmitted: 0 }, "", false, 0)).toBe("source");
+  });
+
+  it("keeps multiline evidence within one row and distinguishes pending from terminal dependencies", () => {
+    const report = renderBoardReport([
+      task("working", { title: "First\nsecond", status: "in_progress", unblocks: ["review"] }),
+      task("withdrawn", { status: "cancelled", bucket: "done", unblocks: ["published"] }),
+    ], "snapshot all\r\nfocus A", "now");
+    expect(report).toContain("scope: snapshot all focus A");
+    expect(report).toContain("[in_progress] — First second — gates review");
+    expect(report).toContain("[cancelled] — unblocked published");
+  });
+
   it("states scope and counts, renders buckets in triage order with verdicts", () => {
     const report = renderBoardReport(
       [

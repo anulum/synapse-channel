@@ -340,6 +340,19 @@ focus, the board header can include blockers beyond the loaded page. **Shown tas
 missing snapshot hides the counts until a current reading arrives.
 The summary is absent in historical replay and the Fleet mirror.
 
+### Export the task board
+
+Select **report** to download `board-report.md`. The file contains every
+matching loaded task, including collapsed rows. The header identifies the
+snapshot scope and feed status, or the actual whole-hub sequence during
+replay. In a comparison, the board shows position B. Reports from an
+observed hub carry the advisory label and peer name.
+
+The header notes any identity focus, local query, cap, closed tasks
+omitted by the server and collapsed rows included in the file. Each row
+preserves its recorded status. A task that still gates another task is
+listed as a prerequisite even when it is already in progress.
+
 ## Read the HUD
 
 The top strip answers whether the page is current before it shows detail:
