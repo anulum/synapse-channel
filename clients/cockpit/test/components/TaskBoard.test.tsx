@@ -85,6 +85,22 @@ describe("TaskBoard", () => {
     expect(screen.getByText("wire it")).toBeTruthy();
   });
 
+  it("keeps blockers scoped to the focus and stable through local search and replay", async () => {
+    const tasks = [task("manual", "blocked"), task("running", "open")];
+    const truncation = { totalTasks: 50, truncated: true, taskCap: 10, closedOmitted: 0, blocked: 9 };
+    const { rerender } = render(<TaskBoard connected lens="P/worker" tasks={tasks} truncation={truncation} />);
+    expect(screen.getByText("1 blocked")).toBeTruthy();
+    expect(screen.queryByText("9 blocked")).toBeNull();
+    await userEvent.type(screen.getByLabelText("Find a task by id or title"), "running");
+    expect(screen.getByText("1 of 2 shown")).toBeTruthy();
+    rerender(<TaskBoard connected tasks={tasks} />);
+    expect(screen.getByText("1 blocked")).toBeTruthy();
+    expect(screen.queryByText("manual")).toBeNull();
+    rerender(<TaskBoard connected lens="P/no-claims" tasks={[]} truncation={truncation} />);
+    expect(screen.getByText("No tasks match this focus.")).toBeTruthy();
+    expect(screen.queryByText("9 blocked")).toBeNull();
+  });
+
   it("filters by bucket chips and finds by text", async () => {
     render(
       <TaskBoard

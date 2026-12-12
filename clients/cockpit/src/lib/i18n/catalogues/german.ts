@@ -214,6 +214,7 @@ export const GERMAN: Catalogue = {
   "tabs.label": "Inspektor",
   "tabs.loadingPanel": "Panel wird geladen…",
   "tabs.clearWindow": "Markiertes Zeitfenster aufheben",
+  "board.noFocusTasks": "Keine Aufgaben für diese Identität.",
   "overview.label": "Team und Aufgaben",
   "overview.team": "Team",
   "overview.working": "In Arbeit",

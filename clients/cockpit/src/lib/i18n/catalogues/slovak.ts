@@ -214,6 +214,7 @@ export const SLOVAK: Catalogue = {
   "tabs.label": "Inšpektor",
   "tabs.loadingPanel": "načítava sa panel…",
   "tabs.clearWindow": "Zrušiť označené časové okno",
+  "board.noFocusTasks": "Vybranej identite nezodpovedajú žiadne úlohy.",
   "overview.label": "Tím a úlohy",
   "overview.team": "Tím",
   "overview.working": "V práci",

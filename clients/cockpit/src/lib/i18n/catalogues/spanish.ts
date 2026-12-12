@@ -214,6 +214,7 @@ export const SPANISH: Catalogue = {
   "tabs.label": "Inspector",
   "tabs.loadingPanel": "cargando panel…",
   "tabs.clearWindow": "Borrar la ventana temporal seleccionada",
+  "board.noFocusTasks": "Ninguna tarea coincide con esta identidad.",
   "overview.label": "Equipo y tareas",
   "overview.team": "Equipo",
   "overview.working": "En curso",

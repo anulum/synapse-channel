@@ -212,6 +212,7 @@ export const ENGLISH = {
   "tabs.label": "Inspector",
   "tabs.loadingPanel": "loading panel…",
   "tabs.clearWindow": "Clear the brushed window",
+  "board.noFocusTasks": "No tasks match this focus.",
   "overview.label": "Team and work",
   "overview.team": "Team",
   "overview.working": "In progress",

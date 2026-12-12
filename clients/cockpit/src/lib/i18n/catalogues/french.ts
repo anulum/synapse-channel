@@ -214,6 +214,7 @@ export const FRENCH: Catalogue = {
   "tabs.label": "Inspecteur",
   "tabs.loadingPanel": "chargement du panneau…",
   "tabs.clearWindow": "Effacer la fenêtre temporelle sélectionnée",
+  "board.noFocusTasks": "Aucune tâche ne correspond à cette identité.",
   "overview.label": "Équipe et tâches",
   "overview.team": "Équipe",
   "overview.working": "En cours",

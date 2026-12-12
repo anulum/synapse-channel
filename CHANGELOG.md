@@ -51,6 +51,11 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- Keep the Cockpit task board consistent between live and historical views.
+  Replay respects manual blocks, work in progress, cancelled prerequisites
+  and the recorded ready list. Blocker totals follow the identity filter
+  and remain stable during local searches.
+
 - Distinguish missing accounts, unusable readings and empty history windows
   in the Cockpit. Show import guidance only on the affected active account.
   Hide empty charts and explain what missing sign-in evidence means.

@@ -14,9 +14,9 @@
 // is not journalled, so time travel reconstructs CLAIMS and the BOARD —
 // the roster stays live and the banner says so, in the server's own words.
 
-import type { BoardTask, DependencyChip } from "./board";
+import { boardRows, isTerminalTask, type BoardTask } from "./board";
 import type { ClaimView } from "./claims";
-import type { ClaimGit, ClaimRecord } from "../types";
+import type { ClaimGit, ClaimRecord, TaskGraphEdge, TaskGraphNode } from "../types";
 import { authenticatedFetch } from "./auth";
 
 /** The reconstructed moment, shaped for the cockpit's panels. */
@@ -83,6 +83,7 @@ function claimViewAt(raw: Record<string, unknown>, asOfTs: number): ClaimView {
   };
 }
 
+/** Rebuild graph edges from the historical ledger and use its own ready set. */
 function boardTasksAt(board: Record<string, unknown>): BoardTask[] {
   const rawTasks = Array.isArray(board["tasks"]) ? board["tasks"] : [];
   const byId = new Map<string, Record<string, unknown>>();
@@ -91,40 +92,29 @@ function boardTasksAt(board: Record<string, unknown>): BoardTask[] {
     const taskId = asString(record["task_id"]);
     if (taskId !== "") byId.set(taskId, record);
   }
-  const dependents = new Map<string, string[]>();
-  const tasks: BoardTask[] = [];
+  const ready = new Set(Array.isArray(board["ready"]) ? board["ready"] : []);
+  const nodes: TaskGraphNode[] = [];
+  const edges: TaskGraphEdge[] = [];
   for (const [taskId, record] of byId) {
-    const dependsOn: DependencyChip[] = (Array.isArray(record["depends_on"]) ? record["depends_on"] : [])
-      .filter((dep): dep is string => typeof dep === "string")
-      .map((dep) => {
-        const target = byId.get(dep);
-        const list = dependents.get(dep);
-        if (list === undefined) dependents.set(dep, [taskId]);
-        else list.push(taskId);
-        return {
-          taskId: dep,
-          status: target === undefined ? "" : asString(target["status"]),
-          satisfied: target !== undefined && asString(target["status"]) === "done",
-          missing: target === undefined,
-        };
-      });
-    const status = asString(record["status"]);
-    const blocked = dependsOn.some((chip) => !chip.satisfied);
-    tasks.push({
-      taskId,
+    nodes.push({
+      task_id: taskId,
       title: asString(record["title"]),
-      status,
-      bucket: status === "done" ? "done" : blocked ? "blocked" : "open",
-      dependsOn,
-      unblocks: [],
+      status: asString(record["status"]),
+      ready: ready.has(taskId),
     });
+    const dependencies = record["depends_on"];
+    if (!Array.isArray(dependencies)) continue;
+    for (const from of dependencies) {
+      if (typeof from !== "string") continue;
+      const target = byId.get(from);
+      const status = target === undefined ? "missing" : asString(target["status"]);
+      edges.push({
+        from, to: taskId, from_status: status,
+        satisfied: isTerminalTask(status), missing: target === undefined,
+      });
+    }
   }
-  const finished = tasks.map((task) =>
-    task.bucket === "done" ? { ...task, unblocks: dependents.get(task.taskId) ?? [] } : task,
-  );
-  const rank: Record<BoardTask["bucket"], number> = { blocked: 0, ready: 1, open: 2, done: 3 };
-  finished.sort((a, b) => rank[a.bucket] - rank[b.bucket] || a.taskId.localeCompare(b.taskId));
-  return finished;
+  return boardRows({ nodes, edges });
 }
 
 /**

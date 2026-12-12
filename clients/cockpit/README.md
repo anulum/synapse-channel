@@ -60,7 +60,11 @@ across all five interface languages and both display densities.
 - **Time-travel bar** — arm it and scrub the durable log by sequence: the
   claims board, task board, and topology render the moment `/state-at.json`
   reconstructs (leases judged at that moment's own clock), amber-bordered
-  and labelled while armed. The spine, log, and roster stay live — presence
+  and labelled while armed. Replay uses the recorded ready set and the same
+  board rules as the live graph. Completed and cancelled prerequisites both
+  release dependents. A manual block needs no dependency. The board counts
+  blockers within the focus before applying its local search.
+  The spine, log, and roster stay live — presence
   is not journalled, and the two truths never blend.
 - **Toasts** — transitions said once: a task newly blocked, a new advisory
   conflict, a dead letter appearing or deepening, the risk rail crossing

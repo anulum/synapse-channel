@@ -6,11 +6,11 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SYNAPSE_CHANNEL — shape the blackboard task graph and findings for the board panel
 
-import type { FleetSnapshot, TaskGraphEdge } from "../types";
+import type { FleetSnapshot, TaskGraphEdge, TaskGraphSection } from "../types";
 
 /**
- * A task's board bucket, worst-first. `blocked` = at least one prerequisite
- * unmet or missing; `ready` = the hub reports it runnable; `open` = declared,
+ * A task's board bucket, worst-first. `blocked` = explicitly blocked or open
+ * with an unmet prerequisite; `ready` = the hub reports it runnable; `open` = declared,
  * neither blocked nor ready-flagged (typically claimed or in flight);
  * `done` = terminal.
  */
@@ -45,14 +45,13 @@ const BUCKET_RANK: Record<BoardBucket, number> = {
   done: 3,
 };
 
-/** Statuses the hub's graph treats as terminal for dependency satisfaction. */
-/** Closed as the ledger means it: done or cancelled (`TERMINAL_LEDGER_STATUSES`). */
-function isDone(status: string): boolean {
+/** Both terminal ledger statuses close a task and satisfy its dependents. */
+export function isTerminalTask(status: string): boolean {
   return status === "done" || status === "cancelled";
 }
 
 function bucketOf(status: string, ready: boolean, dependsOn: readonly DependencyChip[]): BoardBucket {
-  if (isDone(status)) return "done";
+  if (isTerminalTask(status)) return "done";
   // A task is blocked because the board says so (operators mark tasks `blocked`
   // for reasons no edge carries) or, while still `open`, by an unmet edge. A task
   // in progress has started, so an unfinished prerequisite does not block it:
@@ -80,8 +79,11 @@ function chipOf(edge: TaskGraphEdge): DependencyChip {
  * own edge satisfaction — the panel never re-derives what the hub decided.
  */
 export function deriveBoard(snapshot: FleetSnapshot | null): BoardTask[] {
-  if (snapshot === null) return [];
-  const graph = snapshot.fleet.task_graph;
+  return snapshot === null ? [] : boardRows(snapshot.fleet.task_graph);
+}
+
+/** Classify and order a live or replayed graph with the same dependency and focus links. */
+export function boardRows(graph: TaskGraphSection): BoardTask[] {
   const byDependent = new Map<string, TaskGraphEdge[]>();
   const byPrerequisite = new Map<string, string[]>();
   for (const edge of graph.edges) {

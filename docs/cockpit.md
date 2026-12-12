@@ -333,8 +333,10 @@ and filters. The keyboard shortcuts still work when their hints are hidden.
 - **Blocked** includes explicitly blocked tasks and open tasks waiting for
   a prerequisite. A task with several unmet prerequisites counts once.
 
-The focus filter narrows the task counts. The team still covers the selected
-scope. **Shown tasks only** marks a focused or capped board. A stale or
+The focus filter narrows the task counts in the summary and board header.
+The team still covers the selected scope. A board search or bucket filter
+changes the rows shown and leaves both blocker counts intact. Without a
+focus, the board header can include blockers beyond the loaded page. **Shown tasks only** marks a focused or capped board. A stale or
 missing snapshot hides the counts until a current reading arrives.
 The summary is absent in historical replay and the Fleet mirror.
 
@@ -878,6 +880,12 @@ durable sequence. Choose **history** for one B position or **compare** for an
 A-to-B evidence delta. The current replay state is encoded in the URL as
 `replay=history&at=…` or `replay=compare&a=…&b=…`, so reload, Back, Forward,
 and a copied workspace address preserve the investigation.
+
+History and comparison use the ready list recorded at each position.
+An explicit block counts even without a prerequisite. Only open tasks
+become blocked by unmet prerequisites. Work already in progress stays in
+progress. Both completed and cancelled tasks satisfy their dependents.
+A missing prerequisite stays unsatisfied.
 
 While replay is armed:
 

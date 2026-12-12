@@ -22,6 +22,7 @@ import {
   toggleBucket,
   type BoardQuery,
 } from "../lib/boardFilter";
+import { useCockpitI18n } from "../context/CockpitI18n";
 import { ScopeTag } from "./ScopeTag";
 
 /** Bucket chips in triage order. */
@@ -123,6 +124,7 @@ function TaskBoardView({
   lens = "",
   selection = null,
 }: TaskBoardProps): JSX.Element {
+  const { t } = useCockpitI18n();
   // The board query is panel-local: a fifty-task board needs finding, not
   // sharing, so it does not ride the URL the way the log's query does.
   const [query, setQuery] = useState<BoardQuery>(OPEN_BOARD_QUERY);
@@ -134,9 +136,9 @@ function TaskBoardView({
   // A constrained board is being searched: show every match, no done-cap.
   const doneShown = constrained ? done : done.slice(0, DONE_SHOWN);
   const doneOverflow = done.length - doneShown.length;
-  // The hub's headline counts what cannot start, once, on the whole board; a
-  // replayed moment has no headline and counts its own rows by the same rule.
-  const blocked = truncation?.blocked ?? active.filter((task) => task.bucket === "blocked").length;
+  // The hub headline includes rows beyond a cap. A focus or replay has its
+  // own board, counted before the panel-local search, just like the chips.
+  const blocked = lens === "" ? truncation?.blocked ?? counts.blocked : counts.blocked;
   const capped = truncation?.truncated === true && truncation.totalTasks !== null;
   // Headroom against the hub's own applied cap — plain arithmetic on two
   // hub facts, no prediction. Loud from nine tenths full.
@@ -246,7 +248,7 @@ function TaskBoardView({
         {!connected ? (
           <p className="panel__placeholder">Waiting for the hub.</p>
         ) : tasks.length === 0 ? (
-          <p className="panel__placeholder">The board is empty — no tasks declared.</p>
+          <p className="panel__placeholder">{lens === "" ? "The board is empty — no tasks declared." : t("board.noFocusTasks")}</p>
         ) : shown.length === 0 ? (
           <p className="panel__placeholder">No task matches the query.</p>
         ) : (

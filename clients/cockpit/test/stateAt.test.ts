@@ -82,6 +82,32 @@ describe("parseStateAt", () => {
     expect(state?.tasks[1]?.taskId).toBe("stuck2");
   });
 
+  it("uses the replay ready set and preserves manual blocks, terminal edges and focus links", () => {
+    const state = parseStateAt({ board: {
+      ready: ["released", "manual", "waiting", 7],
+      tasks: [
+        { task_id: "manual", status: "blocked" },
+        { task_id: "started", status: "in_progress", depends_on: ["manual"] },
+        { task_id: "waiting", status: "open", depends_on: ["started", "absent", null] },
+        { task_id: "cancel", status: "cancelled", depends_on: ["absent"] },
+        { task_id: "released", status: "open", depends_on: ["cancel"] },
+      ],
+    } });
+    expect(state?.tasks.map(({ taskId, bucket }) => [taskId, bucket])).toEqual([
+      ["manual", "blocked"], ["waiting", "blocked"], ["released", "ready"],
+      ["started", "open"], ["cancel", "done"],
+    ]);
+    const rows = new Map(state?.tasks.map((task) => [task.taskId, task]));
+    expect(rows.get("released")?.dependsOn).toEqual([
+      { taskId: "cancel", status: "cancelled", satisfied: true, missing: false },
+    ]);
+    expect(rows.get("started")?.unblocks).toEqual(["waiting"]);
+    expect(rows.get("waiting")?.dependsOn).toEqual([
+      { taskId: "started", status: "in_progress", satisfied: false, missing: false },
+      { taskId: "absent", status: "missing", satisfied: false, missing: true },
+    ]);
+  });
+
   it("answers an empty or junk moment honestly", () => {
     expect(parseStateAt(null)).toBeNull();
     expect(parseStateAt([1])).toBeNull();
