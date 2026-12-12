@@ -59,8 +59,16 @@ Desktop delivery is **opt-in**. Add `--desktop` to `sync` on a host with
 `notify-send`; `--desktop-max` bounds each pass to at most 50 new alert
 revisions (default 10). One generic preview says only how many items need
 review. It contains no task body, account label, subject or source path.
-Repeated syncs suppress the same revision and severity state. A failed
-desktop command is not marked delivered, so a later pass can retry.
+The queue records delivery for an alert only if its source revision and
+state still match the preview when the desktop command returns. If a failed
+delivery recovers or an approval becomes overdue in the meantime, the next
+sync can announce that change. Other matching alerts in the same preview
+stay acknowledged. A failed desktop command leaves the batch eligible for
+retry. The `desktop_previews` count reports newly acknowledged alerts.
+
+The CLI and cockpit read alerts and observer timestamps from one database
+snapshot. Once a recovery expires it leaves both the visible queue and the
+snoozed count, even if its snooze would have ended later.
 
 To show this same local queue in the authenticated cockpit, start the
 dashboard with `--attention-store /path/to/queue.sqlite3`. Its bearer-gated

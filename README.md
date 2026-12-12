@@ -1719,7 +1719,8 @@ owner-local queue. `synapse attention list` distinguishes a quiet queue from
 a missing observer; snooze and resolution affect only the alert, never the
 underlying approval or delivery. The authenticated cockpit can read the same
 queue when `synapse dashboard --attention-store` names its database. Generic
-desktop summaries require an explicit `--desktop` opt-in.
+desktop summaries require an explicit `--desktop` opt-in. A change that
+arrives during delivery remains eligible for the next summary.
 
 The [agent trust graph](docs/agent-trust-graph.md) connects those reliability
 signals, positive release receipts, handoff outcomes, and conflict history
@@ -2014,7 +2015,7 @@ an installed protected runtime or revocation fencing.
 | Classes | 1846 |
 | Wire message types | 139 |
 | CLI subcommands | 377 |
-| Test functions | 17751 |
+| Test functions | 17757 |
 | Benchmark harnesses | 17 |
 | Documentation pages | 108 |
 | GitHub Actions workflows | 34 |

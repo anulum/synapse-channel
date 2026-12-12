@@ -46,6 +46,8 @@ def default_attention_store() -> Path:
 
 
 def _open(path: Path) -> sqlite3.Connection:
+    """Return a checked local connection and close it on initialization failure."""
+    db: sqlite3.Connection | None = None
     parent = path.parent
     try:
         if not parent.exists():
@@ -61,31 +63,34 @@ def _open(path: Path) -> sqlite3.Connection:
         db.row_factory = sqlite3.Row
         if not existed:
             apply_owner_only_file(path)
-        version = int(db.execute("PRAGMA user_version").fetchone()[0])
-        if version == 0 and not existed:
-            db.executescript(
-                "CREATE TABLE alerts ("
-                "key TEXT PRIMARY KEY, source TEXT NOT NULL, kind TEXT NOT NULL, "
-                "subject TEXT NOT NULL, severity TEXT NOT NULL, state TEXT NOT NULL, "
-                "action TEXT NOT NULL, source_revision TEXT NOT NULL, "
-                "observed_at REAL NOT NULL, expires_at REAL, updated_at REAL NOT NULL, "
-                "snoozed_until REAL, notified_revision TEXT);"
-                "CREATE TABLE observers (source TEXT PRIMARY KEY, last_success REAL NOT NULL);"
-                "PRAGMA user_version=1;"
-            )
-        elif version != 1:
-            raise AttentionStoreError(f"unsupported attention store version {version}")
-        if db.execute("PRAGMA quick_check").fetchone()[0] != "ok":
-            raise AttentionStoreError("attention store integrity check failed")
+        _check_schema(db, existed=existed)
         return db
-    except AttentionStoreError:
-        if "db" in locals():
+    except (AttentionStoreError, OSError, sqlite3.DatabaseError, SecurePathError) as exc:
+        if db is not None:
             db.close()
-        raise
-    except (OSError, sqlite3.DatabaseError, SecurePathError) as exc:
-        if "db" in locals():
-            db.close()
+        if isinstance(exc, AttentionStoreError):
+            raise
         raise AttentionStoreError(f"cannot open private attention store: {exc}") from exc
+
+
+def _check_schema(db: sqlite3.Connection, *, existed: bool) -> None:
+    """Initialize a new queue or check an existing queue before use."""
+    version = int(db.execute("PRAGMA user_version").fetchone()[0])
+    if version == 0 and not existed:
+        db.executescript(
+            "CREATE TABLE alerts ("
+            "key TEXT PRIMARY KEY, source TEXT NOT NULL, kind TEXT NOT NULL, "
+            "subject TEXT NOT NULL, severity TEXT NOT NULL, state TEXT NOT NULL, "
+            "action TEXT NOT NULL, source_revision TEXT NOT NULL, "
+            "observed_at REAL NOT NULL, expires_at REAL, updated_at REAL NOT NULL, "
+            "snoozed_until REAL, notified_revision TEXT);"
+            "CREATE TABLE observers (source TEXT PRIMARY KEY, last_success REAL NOT NULL);"
+            "PRAGMA user_version=1;"
+        )
+    elif version != 1:
+        raise AttentionStoreError(f"unsupported attention store version {version}")
+    if db.execute("PRAGMA quick_check").fetchone()[0] != "ok":
+        raise AttentionStoreError("attention store integrity check failed")
 
 
 def _row(row: sqlite3.Row) -> dict[str, Any]:
@@ -117,6 +122,69 @@ def _alert_sort_key(row: Mapping[str, Any]) -> tuple[int, int, int, float, str]:
     )
 
 
+def _reconcile_alert(
+    db: sqlite3.Connection,
+    source: str,
+    item: AttentionEvidence,
+    previous: sqlite3.Row | None,
+    now: float,
+) -> str | None:
+    """Apply one observation, ignoring a resolution with no prior alert."""
+    if previous is None:
+        if item.state == "resolved":
+            return None
+        db.execute(
+            "INSERT INTO alerts VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (
+                item.key,
+                source,
+                item.kind,
+                item.subject,
+                item.severity,
+                item.state,
+                item.action,
+                item.source_revision,
+                item.observed_at,
+                item.expires_at,
+                now,
+                None,
+                None,
+            ),
+        )
+        return "created"
+    state = item.state
+    expiry = item.expires_at
+    if item.kind == "recovery" and previous["kind"] == "failed_delivery":
+        state = "open"
+        expiry = now + 86400.0
+    same_revision = previous["source_revision"] == item.source_revision
+    if same_revision and (
+        previous["state"] == "resolved"
+        or previous["kind"] == "recovery"
+        or previous["state"] == state
+    ):
+        return "unchanged"
+    db.execute(
+        "UPDATE alerts SET kind=?, subject=?, severity=?, state=?, action=?, "
+        "source_revision=?, observed_at=?, expires_at=?, updated_at=?, "
+        "snoozed_until=?, notified_revision=NULL WHERE key=?",
+        (
+            item.kind,
+            item.subject,
+            item.severity,
+            state,
+            item.action,
+            item.source_revision,
+            item.observed_at,
+            expiry,
+            now,
+            previous["snoozed_until"] if same_revision else None,
+            item.key,
+        ),
+    )
+    return "changed"
+
+
 def sync_evidence(
     path: Path, *, source: str, evidence: Sequence[AttentionEvidence], now: float
 ) -> dict[str, int]:
@@ -127,7 +195,7 @@ def sync_evidence(
     path : pathlib.Path
         Owner-local queue database.
     source : str
-        ``hub`` or ``quota``; each source is reconciled independently.
+        ``hub``, ``quota`` or ``review``. Each source is reconciled independently.
     evidence : Sequence[AttentionEvidence]
         Latest source-backed alert candidates and explicit source resolutions.
     now : float
@@ -147,8 +215,8 @@ def sync_evidence(
         raise AttentionStoreError("observer time must be finite and positive")
     if source not in {"hub", "quota", "review"}:
         raise AttentionStoreError("attention source must be hub, quota or review")
-    keys = [item.key for item in evidence]
-    if len(keys) != len(set(keys)):
+    keys = {item.key for item in evidence}
+    if len(keys) != len(evidence):
         raise AttentionStoreError("attention evidence contains duplicate keys")
     for item in evidence:
         _validate_evidence_item(item)
@@ -161,68 +229,9 @@ def sync_evidence(
         }
         for item in evidence:
             previous = existing.get(item.key)
-            if previous is None:
-                if item.state == "resolved":
-                    continue
-                db.execute(
-                    "INSERT INTO alerts VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                    (
-                        item.key,
-                        source,
-                        item.kind,
-                        item.subject,
-                        item.severity,
-                        item.state,
-                        item.action,
-                        item.source_revision,
-                        item.observed_at,
-                        item.expires_at,
-                        now,
-                        None,
-                        None,
-                    ),
-                )
-                counts["created"] += 1
-                continue
-            revision_changed = previous["source_revision"] != item.source_revision
-            if not revision_changed and previous["state"] == "resolved":
-                counts["unchanged"] += 1
-                continue
-            if not revision_changed and previous["kind"] == "recovery":
-                counts["unchanged"] += 1
-                continue
-            state = item.state
-            expiry = item.expires_at
-            if item.kind == "recovery" and previous["kind"] == "failed_delivery":
-                state = "open"
-                expiry = now + 86400.0
-            if not revision_changed and previous["state"] == state:
-                counts["unchanged"] += 1
-                continue
-            db.execute(
-                "UPDATE alerts SET kind=?, subject=?, severity=?, state=?, action=?, "
-                "source_revision=?, observed_at=?, expires_at=?, updated_at=?, "
-                "snoozed_until=?, notified_revision=? WHERE key=?",
-                (
-                    item.kind,
-                    item.subject,
-                    item.severity,
-                    state,
-                    item.action,
-                    item.source_revision,
-                    item.observed_at,
-                    expiry,
-                    now,
-                    None if revision_changed else previous["snoozed_until"],
-                    (
-                        None
-                        if revision_changed or previous["state"] != state
-                        else previous["notified_revision"]
-                    ),
-                    item.key,
-                ),
-            )
-            counts["changed"] += 1
+            outcome = _reconcile_alert(db, source, item, previous, now)
+            if outcome is not None:
+                counts[outcome] += 1
         if source == "quota":
             for key, previous in existing.items():
                 if key not in keys and previous["state"] not in {"resolved", "expired"}:
@@ -259,19 +268,22 @@ def queue_view(path: Path, *, now: float, observer_age_limit: float = 300.0) -> 
     if not math.isfinite(now) or not math.isfinite(observer_age_limit) or observer_age_limit <= 0:
         raise AttentionStoreError("observer age limit must be positive")
     with closing(_open(path)) as db, db:
-        rows = [_row(row) for row in db.execute("SELECT * FROM alerts ORDER BY key")]
+        # Both reads must describe the same completed observer pass.
+        db.execute("BEGIN")
+        rows = [
+            _row(row)
+            for row in db.execute(
+                "SELECT * FROM alerts WHERE state IN ('open','expired') "
+                "AND (expires_at IS NULL OR expires_at > ? OR kind='approval')",
+                (now,),
+            )
+        ]
         observers = {
             str(row["source"]): float(row["last_success"])
             for row in db.execute("SELECT source,last_success FROM observers")
         }
     active = sorted(
-        (
-            row
-            for row in rows
-            if row["state"] in {"open", "expired"}
-            and (row["expires_at"] is None or row["expires_at"] > now or row["kind"] == "approval")
-            and (row["snoozed_until"] is None or row["snoozed_until"] <= now)
-        ),
+        (row for row in rows if row["snoozed_until"] is None or row["snoozed_until"] <= now),
         key=_alert_sort_key,
     )
     missing = not observers or any(
@@ -281,12 +293,7 @@ def queue_view(path: Path, *, now: float, observer_age_limit: float = 300.0) -> 
         "state": "missing_observer" if missing else ("active" if active else "quiet"),
         "observers": observers,
         "alerts": active,
-        "snoozed_count": sum(
-            row["state"] in {"open", "expired"}
-            and row["snoozed_until"] is not None
-            and row["snoozed_until"] > now
-            for row in rows
-        ),
+        "snoozed_count": len(rows) - len(active),
     }
 
 
@@ -339,9 +346,44 @@ def set_alert_state(
         return _row(updated)
 
 
-def mark_notified(path: Path, keys: Sequence[str], *, now: float) -> int:
-    """Record one successful bounded desktop preview per current source revision."""
-    if not math.isfinite(now) or len(keys) > 50 or len(keys) != len(set(keys)):
+def mark_notified(
+    path: Path,
+    keys: Sequence[str],
+    *,
+    now: float,
+    expected: Mapping[str, str] | None = None,
+) -> int:
+    """Record a delivered preview only for alerts still eligible when it returns.
+
+    Parameters
+    ----------
+    path : pathlib.Path
+        Owner-local queue database.
+    keys : Sequence[str]
+        Unique alert keys represented by the preview, at most 50.
+    now : float
+        Receipt timestamp used to check expiry and snoozes.
+    expected : Mapping[str, str] or None
+        Exact ``source_revision:state`` seen for each key before delivery.
+        Omit only to acknowledge the current versions without a prior snapshot.
+
+    Returns
+    -------
+    int
+        Number of previously unacknowledged alerts matching the preview.
+
+    Raises
+    ------
+    AttentionStoreError
+        If the time, batch size, key set or preview mapping is invalid.
+    """
+    preview = None if expected is None else dict(expected)
+    if (
+        not math.isfinite(now)
+        or len(keys) > 50
+        or len(keys) != len(set(keys))
+        or (preview is not None and set(preview) != set(keys))
+    ):
         raise AttentionStoreError("notification batch is invalid")
     with closing(_open(path)) as db, db:
         db.execute("BEGIN IMMEDIATE")
@@ -350,9 +392,11 @@ def mark_notified(path: Path, keys: Sequence[str], *, now: float) -> int:
             cursor = db.execute(
                 "UPDATE alerts SET notified_revision=source_revision||':'||state, updated_at=? "
                 "WHERE key=? AND state IN ('open','expired') "
+                "AND (? OR source_revision||':'||state=?) "
+                "AND (expires_at IS NULL OR expires_at>? OR kind='approval') "
                 "AND (snoozed_until IS NULL OR snoozed_until<=?) "
                 "AND (notified_revision IS NULL OR notified_revision<>source_revision||':'||state)",
-                (now, key, now),
+                (now, key, preview is None, None if preview is None else preview[key], now, now),
             )
             marked += cursor.rowcount
     return marked

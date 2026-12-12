@@ -54,6 +54,7 @@ def _bounded_positive(value: float, name: str) -> float:
 
 
 def _notify(path: Path, *, now: float, maximum: int) -> int:
+    """Send a generic preview and acknowledge only the revisions it represented."""
     if not 1 <= maximum <= 50:
         raise AttentionStoreError("desktop maximum must be between 1 and 50")
     view = queue_view(path, now=now)
@@ -67,6 +68,7 @@ def _notify(path: Path, *, now: float, maximum: int) -> int:
     executable = shutil.which("notify-send")
     if executable is None:
         raise AttentionStoreError("notify-send is unavailable")
+    expected = {str(row["key"]): f"{row['source_revision']}:{row['state']}" for row in eligible}
     # Desktop previews stay generic even when the owner queue contains opaque IDs.
     # The resolved executable receives no source content or user-controlled arguments.
     process_launch.run(
@@ -78,7 +80,7 @@ def _notify(path: Path, *, now: float, maximum: int) -> int:
         check=True,
         timeout=5,
     )
-    return mark_notified(path, [str(row["key"]) for row in eligible], now=now)
+    return mark_notified(path, list(expected), now=time.time(), expected=expected)
 
 
 def _sync(args: argparse.Namespace) -> int:
@@ -157,7 +159,7 @@ def _sync(args: argparse.Namespace) -> int:
             ),
             now=now,
         )
-    notified = _notify(store, now=now, maximum=args.desktop_max) if args.desktop else 0
+    notified = _notify(store, now=time.time(), maximum=args.desktop_max) if args.desktop else 0
     print(json.dumps({"synced": counts, "desktop_previews": notified}, sort_keys=True))
     return 0
 

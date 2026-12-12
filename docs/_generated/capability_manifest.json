@@ -153,7 +153,7 @@
     "optional_dependency_groups": 14,
     "package_modules": 1263,
     "public_api_exports": 70,
-    "tests": 17751,
+    "tests": 17757,
     "version": "0.99.76",
     "wire_message_types": 139,
     "workflows": 34

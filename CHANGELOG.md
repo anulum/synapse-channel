@@ -35,6 +35,9 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- Desktop attention previews now acknowledge only the alert revision and
+  state selected for delivery. The CLI and cockpit read a consistent queue
+  snapshot and stop counting expired recoveries as snoozed.
 - Hub inbox readers now reject a page that exceeds the requested message
   count. The CLI also ignores inbox pages without a matching request ID,
   so an unrelated response cannot move the reader's cursor.
