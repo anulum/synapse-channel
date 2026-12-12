@@ -1791,7 +1791,10 @@ requested `limit` before filtering the messages or saving the cursor.
 Ascending reads scan at most 1,000 chat rows, with a 7 MiB encoded-message budget.
 The cursor advances past inspected foreign rows and returned messages,
 without consuming the next matching message. `has_more` may be true with
-no messages.
+no messages. If a matching message fits only on a fresh page, the client can
+resume from the last successful cursor. If that message alone exceeds the
+budget, the hub refuses the read. Keep the saved cursor unchanged on refusal,
+even if the response reports a later sequence after scanning foreign rows.
 
 Exact, comma-separated, project, wildcard and admitted-role recipients are
 matched. Own chat and channel-tagged chat are excluded. Invalid queries,

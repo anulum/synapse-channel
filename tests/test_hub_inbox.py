@@ -24,6 +24,7 @@ from synapse_channel.core.hub_connection import HubConnection
 from synapse_channel.core.persistence import EventStore
 from synapse_channel.ergonomics_inbox import run_inbox
 from synapse_channel.hub_inbox import INBOX_READY_HANG_GUARD_SECONDS, read_hub_inbox
+from synapse_channel.hub_inbox_cursor import hub_inbox_cursor_path
 from test_cli_lock_legacy_runtime import legacy_release_profile as legacy_release_profile
 
 
@@ -437,8 +438,9 @@ async def test_wire_refusals_cover_missing_object_and_cursor_beyond_journal(tmp_
 
 
 async def test_encoded_page_budget_preserves_next_row_and_refuses_oversized_message(
-    tmp_path: Path,
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """Split large pages and preserve the saved position before an oversized row."""
     journal = EventStore(tmp_path / "hub.db")
     try:
         async with running_hub(SynapseHub(journal=journal, max_msg_bytes=9 * 1024 * 1024)) as (
@@ -449,6 +451,8 @@ async def test_encoded_page_budget_preserves_next_row_and_refuses_oversized_mess
             try:
                 for prefix in ["first", "second"]:
                     await publisher.agent.chat(prefix + "🧠" * 350000, target="P/reader")
+                await publisher.agent.chat("anchor", target="P/oversized")
+                await publisher.agent.chat("unrelated", target="P/other")
                 await publisher.agent.chat("🧠" * 650000, target="P/oversized")
                 await fence(publisher)
                 reader = await connect_agent("P/reader", uri)
@@ -466,8 +470,40 @@ async def test_encoded_page_budget_preserves_next_row_and_refuses_oversized_mess
                     assert large["available"] is False
                     assert large["messages"] == []
                     assert large["error"] == "inbox message exceeds the response size limit"
+                    anchor = await query(oversized, hub_id=large["hub_id"], limit=1)
+                    assert [row["payload"] for row in anchor["messages"]] == ["anchor"]
+                    assert anchor["has_more"] is True
+                    resumed = await query(
+                        oversized, since=anchor["cursor"], hub_id=anchor["hub_id"]
+                    )
+                    assert resumed["available"] is False
+                    assert resumed["error"] == large["error"]
+                    assert resumed["messages"] == []
+                    assert anchor["cursor"] == anchor["messages"][0]["seq"]
+                    foreign, blocked = journal.read_since(anchor["cursor"], kinds=("chat",))
+                    assert foreign.payload["payload"] == "unrelated"
+                    assert resumed["cursor"] == foreign.seq < blocked.seq
+                    assert blocked.payload["target"] == "P/oversized"
+                    assert resumed["has_more"] is True
                 finally:
                     await close_agents(reader, oversized)
+
+                home = tmp_path / "reader"
+                identity = "P/oversized"
+                assert (
+                    await read_hub_inbox(uri=uri, identity=identity, home=home, since=0, limit=1)
+                    == 0
+                )
+                page = json.loads(capsys.readouterr().out)
+                assert page["cursor"] == anchor["cursor"]
+                assert page["messages"] == anchor["messages"]
+                path = hub_inbox_cursor_path(home, uri, identity)
+                saved = path.read_bytes()
+                assert await read_hub_inbox(uri=uri, identity=identity, home=home) == 1
+                refusal = capsys.readouterr()
+                assert json.loads(refusal.out)["available"] is False
+                assert "hub refused the durable inbox query" in refusal.err
+                assert path.read_bytes() == saved
             finally:
                 await close_agents(publisher)
     finally:
