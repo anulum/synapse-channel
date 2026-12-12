@@ -216,6 +216,8 @@ export const GERMAN: Catalogue = {
   "tabs.clearWindow": "Markiertes Zeitfenster aufheben",
   "board.prerequisites": "Voraussetzungen",
   "board.dependents": "Abhängige Aufgaben",
+  "board.history": "Verlauf im beobachteten Zeitraum",
+  "board.historyThrough": "Beobachteter Verlauf bis einschließlich Sequenz {seq}",
   "board.unmet": "Offene Voraussetzungen: {count} von {total}",
   "board.missing": "fehlt",
   "board.satisfied": "erfüllt",

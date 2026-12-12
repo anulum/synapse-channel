@@ -216,6 +216,8 @@ export const FRENCH: Catalogue = {
   "tabs.clearWindow": "Effacer la fenêtre temporelle sélectionnée",
   "board.prerequisites": "Prérequis",
   "board.dependents": "Tâches dépendantes",
+  "board.history": "Historique de la période observée",
+  "board.historyThrough": "Historique observé jusqu’à la séquence {seq} incluse",
   "board.unmet": "Prérequis en attente : {count} sur {total}",
   "board.missing": "absent",
   "board.satisfied": "satisfait",

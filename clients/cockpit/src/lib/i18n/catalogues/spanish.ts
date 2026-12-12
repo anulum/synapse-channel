@@ -216,6 +216,8 @@ export const SPANISH: Catalogue = {
   "tabs.clearWindow": "Borrar la ventana temporal seleccionada",
   "board.prerequisites": "Requisitos",
   "board.dependents": "Tareas dependientes",
+  "board.history": "Historial en el intervalo observado",
+  "board.historyThrough": "Historial observado hasta la secuencia {seq} inclusive",
   "board.unmet": "Requisitos pendientes: {count} de {total}",
   "board.missing": "ausente",
   "board.satisfied": "cumplido",

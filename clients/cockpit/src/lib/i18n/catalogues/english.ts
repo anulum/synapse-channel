@@ -214,6 +214,8 @@ export const ENGLISH = {
   "tabs.clearWindow": "Clear the brushed window",
   "board.prerequisites": "Prerequisites",
   "board.dependents": "Dependent tasks",
+  "board.history": "History in the observed window",
+  "board.historyThrough": "Observed history through sequence {seq}",
   "board.unmet": "Unmet prerequisites: {count} of {total}",
   "board.missing": "missing",
   "board.satisfied": "satisfied",

@@ -88,6 +88,20 @@ describe("agentDetail", () => {
 });
 
 describe("taskDetail", () => {
+  it("counts only retained journal events through B before capping the list", () => {
+    const end = DETAIL_EVENTS_SHOWN + 2;
+    const events = Array.from({ length: end + 1 }, (_, i) =>
+      event(end + 1 - i, { storedKind: "claim", ts: i }),
+    );
+    const mixed = [event(1), event(2, { taskId: "other", storedKind: "claim" }), ...events];
+    const detail = taskDetail("t", [], [], mixed, end);
+    expect(detail.asOfSeq).toBe(end);
+    expect(detail.recentEvents).toEqual(events.slice(1, DETAIL_EVENTS_SHOWN + 1));
+    expect(detail.moreEvents).toBe(2);
+    expect(taskDetail("t", [], [], mixed, 0).recentEvents).toEqual([]);
+    expect(taskDetail("t", [], [], mixed).recentEvents[0]).toBe(mixed[0]);
+  });
+
   it("joins the board card, the holding claim, and the task's history", () => {
     const detail = taskDetail(
       "t1",

@@ -8,6 +8,7 @@
 // SYNAPSE_CHANNEL — detail drawer behaviour tests
 
 import { cleanup, render, screen } from "@testing-library/react";
+import { createPortal } from "react-dom";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -73,6 +74,7 @@ const AGENT: AgentDetail = {
 };
 
 const TASK: TaskDetail = {
+  asOfSeq: null,
   taskId: "t-1",
   task: {
     taskId: "t-1",
@@ -97,6 +99,26 @@ describe("DetailDrawer", () => {
     render(<DetailDrawer onClose={close} onFilterLog={() => {}} />);
     await userEvent.keyboard("{Escape}");
     expect(close).not.toHaveBeenCalled();
+  });
+
+  it("dismisses a portalled detail when the originating graphic leaves the page", async () => {
+    const close = vi.fn();
+    const view = render(<><svg tabIndex={0} aria-label="activity" /><div data-testid="host" /></>);
+    const graphic = view.container.querySelector("svg");
+    if (!graphic) throw new Error("Missing activity graphic");
+    graphic.focus();
+    expect(document.activeElement).toBe(graphic);
+    const root = screen.getByTestId("host").attachShadow({ mode: "open" });
+    view.rerender(<>
+      <svg tabIndex={0} aria-label="activity" />
+      <div data-testid="host" />
+      {createPortal(<DetailDrawer task={TASK} onClose={close} onFilterLog={() => {}} />, root)}
+    </>);
+    expect(root.activeElement).toBe(root.querySelector("button"));
+    await userEvent.keyboard("{Escape}");
+    expect(close).toHaveBeenCalledOnce();
+    view.unmount();
+    expect(document.activeElement).toBe(document.body);
   });
 
   it("restores a surviving container when a live roster removes the opener", () => {
@@ -140,6 +162,10 @@ describe("DetailDrawer", () => {
     const filter = screen.getByRole("button", { name: "filter log" });
     expect(document.activeElement).toBe(close);
     expect(opener.hasAttribute("inert")).toBe(true);
+    await userEvent.tab();
+    expect(document.activeElement).toBe(filter);
+    await userEvent.tab({ shift: true });
+    expect(document.activeElement).toBe(close);
     await userEvent.tab({ shift: true });
     expect(document.activeElement).toBe(filter);
     view.rerender(<>
@@ -249,7 +275,7 @@ describe("DetailDrawer", () => {
     } });
     if (state === null) throw new Error("Expected a replayed board");
     const inspect = (id: string) => <CockpitI18nProvider>
-      <DetailDrawer task={taskDetail(id, state.tasks, [], [])} onClose={() => {}} onFilterLog={() => {}} />
+      <DetailDrawer task={taskDetail(id, state.tasks, [], [], 42)} onClose={() => {}} onFilterLog={() => {}} />
     </CockpitI18nProvider>;
     const before = location.href;
     try {
@@ -257,6 +283,10 @@ describe("DetailDrawer", () => {
         history.replaceState(null, "", "/cockpit/?lang=" + locale);
         const view = render(inspect("withdrawn"));
         expect(screen.getByRole("list", { name: formatMessage(locale, "board.dependents") })).toBeTruthy();
+        expect(screen.getByText(formatMessage(locale, "board.historyThrough", { seq: 42 }))).toBeTruthy();
+        view.rerender(inspect("review"));
+        expect(screen.getByText("blocked", { selector: ".drawer__fact" })).toBeTruthy();
+        view.rerender(inspect("withdrawn"));
         const manual = screen.getByText("review").closest("li");
         expect(manual?.textContent).toContain("blocked");
         expect(manual?.textContent).toContain(formatMessage(locale, "board.unmet", { count: 0, total: 1 }));
@@ -276,7 +306,7 @@ describe("DetailDrawer", () => {
   it("states a task absent from the board", () => {
     render(
       <DetailDrawer
-        task={{ taskId: "t-x", task: null, dependents: [], claim: null, recentEvents: [], moreEvents: 0 }}
+        task={taskDetail("t-x", [], [], [])}
         onClose={() => {}}
         onFilterLog={() => {}}
       />,

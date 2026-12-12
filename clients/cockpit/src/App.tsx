@@ -535,7 +535,7 @@ export function App(): JSX.Element {
               ? agentDetail(
                 overlays.inspected.id,
                 view.roster,
-                view.claims,
+                view.liveClaims,
                 view.deadLetters,
                 feeds.log,
               )
@@ -550,6 +550,7 @@ export function App(): JSX.Element {
                 view.board,
                 view.claims,
                 feeds.log,
+                replay.travelling ? replay.slotB?.state?.asOfSeq : undefined,
               )
               : undefined
           }

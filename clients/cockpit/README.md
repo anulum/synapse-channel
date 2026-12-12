@@ -79,6 +79,9 @@ across all five interface languages and both display densities.
   with Enter or Space. The named modal detail focuses its close button, keeps
   Tab navigation inside, and makes the background inert. Escape, close, or
   backdrop dismissal restores the opener (or its surviving focusable container).
+  In history and comparison, task events stop at the board's B sequence.
+  Only retained journal events count. Locally inferred transitions have no
+  journal position. Agent details follow the live roster, including its claims.
   Live data updates do not reset the selected control inside an open detail.
 - **Deck** — the fleet roster (waker-missing presence honesty included) over
   the reliability EVIDENCE panel; the claims board (per-path detail, ticking

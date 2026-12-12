@@ -51,6 +51,9 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- Keep the Cockpit task history and event counts within the selected replay
+  position. Show current claims in the live roster drawer during replay.
+
 - Show the status and remaining prerequisite count of each dependent task
   in the Cockpit drawer. Distinguish a satisfied edge from task readiness
   in the board and Markdown report. Open task details with the keyboard.

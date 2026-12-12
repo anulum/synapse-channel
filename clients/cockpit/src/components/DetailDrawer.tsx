@@ -76,7 +76,7 @@ interface DetailDrawerProps {
  * the backdrop closes it.
  */
 export function DetailDrawer({ agent, task, onClose, onFilterLog, onTrace }: DetailDrawerProps): JSX.Element | null {
-  const { locale } = useCockpitI18n();
+  const { locale, t } = useCockpitI18n();
   const drawerRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
   const open = agent !== undefined || task !== undefined;
@@ -119,8 +119,8 @@ export function DetailDrawer({ agent, task, onClose, onFilterLog, onTrace }: Det
     };
   }, [open]);
 
-  if (agent === undefined && task === undefined) return null;
-  const subject = agent !== undefined ? agent.name : (task?.taskId ?? "");
+  const subject = agent?.name ?? task?.taskId;
+  if (subject === undefined) return null;
 
   return (
     <div className="drawer-veil" onClick={onClose}>
@@ -226,7 +226,11 @@ export function DetailDrawer({ agent, task, onClose, onFilterLog, onTrace }: Det
 
             <TaskDependencies detail={task} />
 
-            <span className="drawer__section">history in the window</span>
+            <span className="drawer__section">
+              {task.asOfSeq === null
+                ? t("board.history")
+                : t("board.historyThrough", { seq: task.asOfSeq })}
+            </span>
             <EventList events={task.recentEvents} more={task.moreEvents} />
           </div>
         )}

@@ -40,6 +40,8 @@ export interface AgentDetail {
 /** The task drawer's material. */
 export interface TaskDetail {
   readonly taskId: string;
+  /** Inclusive durable sequence of the reconstructed board, or null while live. */
+  readonly asOfSeq: number | null;
   /** The board card, or null when the task is not on the board. */
   readonly task: BoardTask | null;
   /** Direct dependents from the selected board, including IDs outside its loaded page. */
@@ -76,12 +78,18 @@ export function taskDetail(
   board: readonly BoardTask[],
   claims: readonly ClaimView[],
   events: readonly CockpitEvent[],
+  asOfSeq: number | null = null,
 ): TaskDetail {
-  const matching = events.filter((event) => event.taskId === taskId);
+  // Snapshot transitions have local counters that cannot be compared with journal positions.
+  const matching = events.filter((event) =>
+    event.taskId === taskId &&
+    (asOfSeq === null || (event.storedKind !== undefined && event.seq <= asOfSeq)),
+  );
   const task = board.find((row) => row.taskId === taskId) ?? null;
   const rows = new Map(board.map((row) => [row.taskId, row]));
   return {
     taskId,
+    asOfSeq,
     task,
     dependents: (task?.unblocks ?? []).map((id) => ({ taskId: id, row: rows.get(id) ?? null })),
     claim: claims.find((view) => view.claim.task_id === taskId) ?? null,

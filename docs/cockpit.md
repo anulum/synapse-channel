@@ -916,6 +916,11 @@ A missing prerequisite stays unsatisfied.
 While replay is armed:
 
 - claims and task-board cards show reconstructed B state;
+- task drawers show retained journal events through B, including B itself.
+  Later events and locally inferred transitions are excluded from both the
+  list and the remaining count. An empty list says nothing about events
+  outside the retained window. **Filter log** opens the live signal log;
+- agent drawers follow the live roster, including current claims and messages;
 - the activity spine, signal log, topology, and roster remain live;
 - presence remains live because presence is not reconstructed from the journal;
 - a prominent **HISTORY** or **COMPARE** label states the exact position and

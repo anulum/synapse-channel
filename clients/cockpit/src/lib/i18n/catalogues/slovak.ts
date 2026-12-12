@@ -216,6 +216,8 @@ export const SLOVAK: Catalogue = {
   "tabs.clearWindow": "Zrušiť označené časové okno",
   "board.prerequisites": "Predpoklady",
   "board.dependents": "Nadväzujúce úlohy",
+  "board.history": "História v sledovanom období",
+  "board.historyThrough": "Zachytená história po udalosť č. {seq} vrátane",
   "board.unmet": "Nesplnené predpoklady: {count} z {total}",
   "board.missing": "chýba",
   "board.satisfied": "splnené",
