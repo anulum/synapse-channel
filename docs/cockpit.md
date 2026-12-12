@@ -96,8 +96,22 @@ By default the server reads
 `$XDG_STATE_HOME/synapse-channel/entitlements/ledger.sqlite3`
 (`~/.local/state/synapse-channel/entitlements/ledger.sqlite3` otherwise).
 Select another owner-local ledger with `synapse dashboard --allowances-store PATH`.
-The dashboard reads it without creating or modifying a ledger. Import collector
-observations through the normal allowance commands before opening the panel.
+The dashboard reads it without creating or modifying a ledger.
+
+If the panel is empty, use the message to choose the next step.
+
+- **No accounts**. Have the owner check the ledger selected at startup and
+  the account bindings. A missing file and a ledger without allowance
+  accounts produce the same result.
+- **No usable readings**. A collector can report an unknown value.
+  For an active bound account, the owner can
+  [import a collector reading](entitlements.md#import-subscription-allowance-observations)
+  into the same ledger with `synapse entitlements import-allowance`.
+- **No measurements in the selected period**. Switch from 7 to 30 days
+  to look for older readings. Historical readings do not restore a current
+  meter.
+- **No verified sign-ins**. Sign-in status is unknown. Check that the
+  collector reported a verified binding for the relevant host and seat.
 
 ## Start the cockpit from a source checkout
 

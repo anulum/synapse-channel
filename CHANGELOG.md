@@ -51,6 +51,10 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- Distinguish missing accounts, unusable readings and empty history windows
+  in the Cockpit. Show import guidance only on the affected active account.
+  Hide empty charts and explain what missing sign-in evidence means.
+
 - Keep account access, Commands and Guide visible together on phone screens
   in all five Cockpit languages. Tab or swipe to reach the remaining controls.
 

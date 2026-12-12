@@ -141,6 +141,9 @@ reads `/allowances.json` every 30 seconds. Between polls it checks the
 account lapse, quota reset and age of each observation on the browser's
 monotonic clock. A lapsed plan keeps its history and loses its current meters.
 A seat sign-in describes the last verified binding independently of plan status.
+Missing accounts prompt a check of the selected ledger. An active account
+without readings prompts an import. An empty seven-day chart points to the
+30-day view. Missing sign-in evidence leaves the sign-in status unknown.
 
 | Endpoint | Cadence | Serves |
 |---|---|---|

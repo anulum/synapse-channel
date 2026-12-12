@@ -46,6 +46,11 @@ const HistoryChart = memo(function HistoryChart({ accountId, bucket, observation
   const { t, locale } = useCockpitI18n();
   const title = useId();
   const [expanded, setExpanded] = useState(false);
+  if (bucket.history.length === 0) return <section className="allowances__chart">
+    <h4>{bucket.name}</h4>
+    <p>{t("allowances.emptyWindow", { days: observation.historyDays })}{" "}
+      {observation.historyDays === 7 && t("allowances.olderReadings")}</p>
+  </section>;
   const start = observation.asOf - observation.historyDays * 86400000;
   const x = (at: number): number => 34 + (at - start) / (observation.asOf - start) * 586;
   const y = (remaining: number): number => 136 - remaining / 100 * 116;
@@ -72,21 +77,20 @@ const HistoryChart = memo(function HistoryChart({ accountId, bucket, observation
     <div className="allowances__range">
       <span>{utc(start, locale)}</span><span>{utc(observation.asOf, locale)}</span>
     </div>
-    {bucket.history.length === 0 ? <p>{t("allowances.noReadings")}</p> :
-      <details onToggle={(event) => setExpanded(event.currentTarget.open)}>
-        <summary>{t("allowances.data")}</summary>
-        {expanded && <div className="allowances__scroll" tabIndex={0} role="region"
-          aria-label={t("allowances.history", { account: accountId, bucket: bucket.name })}><table>
-          <thead><tr><th scope="col">{t("allowances.seen")}</th>
-            <th scope="col">{t("allowances.remaining")}</th>
-            <th scope="col">{t("allowances.reset")}</th></tr></thead>
-          <tbody>{bucket.history.map((point, index) => <tr key={index}>
-            <td>{utc(point.observedAt, locale)}</td>
-            <td>{formatAllowancePercent(point.remainingPercent, locale)}</td>
-            <td>{point.resetReason === null ? "—" : t("allowances.reset")}</td>
-          </tr>)}</tbody>
-        </table></div>}
-      </details>}
+    <details onToggle={(event) => setExpanded(event.currentTarget.open)}>
+      <summary>{t("allowances.data")}</summary>
+      {expanded && <div className="allowances__scroll" tabIndex={0} role="region"
+        aria-label={t("allowances.history", { account: accountId, bucket: bucket.name })}><table>
+        <thead><tr><th scope="col">{t("allowances.seen")}</th>
+          <th scope="col">{t("allowances.remaining")}</th>
+          <th scope="col">{t("allowances.reset")}</th></tr></thead>
+        <tbody>{bucket.history.map((point, index) => <tr key={index}>
+          <td>{utc(point.observedAt, locale)}</td>
+          <td>{formatAllowancePercent(point.remainingPercent, locale)}</td>
+          <td>{point.resetReason === null ? "—" : t("allowances.reset")}</td>
+        </tr>)}</tbody>
+      </table></div>}
+    </details>
   </section>;
 });
 
@@ -144,9 +148,12 @@ export function Allowances({ revision, endpoint = "/allowances.json" }: {
     <p role="status">{t(STATUS[load.status])}</p>
     {observation !== null && <>
       <p className="allowances__notice">{t("allowances.advisory")} {t("allowances.times")}</p>
-      {observation.accounts.length === 0 ? <p>{t("allowances.noAccounts")}</p> : <>
-        <h3>{t("allowances.remaining")}</h3>
-        <ul className="allowances__bars">{rows.map(({ account, bucket }) => {
+      {observation.accounts.length === 0 ? <>
+        <p>{t("allowances.noAccounts")}</p>
+        <p>{t("allowances.checkLedger")}</p>
+      </> : <>
+        {rows.length > 0 && <h3>{t("allowances.remaining")}</h3>}
+        {rows.length > 0 && <ul className="allowances__bars">{rows.map(({ account, bucket }) => {
           const current = currentAllowanceState(observation, bucket, elapsed);
           const usable = currentAccountUsable(observation, account, elapsed);
           const remaining = usable && current === "fresh" ? bucket.remainingPercent : null;
@@ -163,18 +170,24 @@ export function Allowances({ revision, endpoint = "/allowances.json" }: {
               <span>{t("allowances.age", { seconds: Math.floor(allowanceAge(observation, bucket, elapsed)) })}</span>
             </div>
           </li>;
-        })}</ul>
+        })}</ul>}
         <div className="allowances__accounts">{observation.accounts.map((account) =>
           <article className="allowances__account" key={account.id}>
             <h3>{account.vendor} · {account.id}</h3>
             {!currentAccountUsable(observation, account, elapsed) && <p>{t("allowances.inactive")}</p>}
-            {account.buckets.length === 0 ? <p>{t("allowances.noReadings")} {t("allowances.unknown")}</p> :
+            {account.buckets.length === 0 ? <>
+              <p>{t("allowances.noReadings")}</p>
+              {currentAccountUsable(observation, account, elapsed) && <p>{t("allowances.addReading")}</p>}
+            </> :
               account.buckets.map((bucket) => <HistoryChart key={bucket.name}
                 accountId={account.id} bucket={bucket} observation={observation} />)}
           </article>)}</div>
       </>}
       <h3>{t("allowances.signIns")}</h3>
-      {observation.signIns.length === 0 ? <p>{t("allowances.noSignIns")}</p> :
+      {observation.signIns.length === 0 ? <>
+        <p>{t("allowances.noSignIns")}</p>
+        <p>{t("allowances.signInUnknown")}</p>
+      </> :
         <div className="allowances__scroll" tabIndex={0} role="region"
           aria-label={t("allowances.signIns")}><table className="allowances__matrix">
           <caption>{t("allowances.signIns")}</caption>

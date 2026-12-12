@@ -95,6 +95,8 @@ it("clears data when a different actual endpoint refuses or cannot load the ledg
   dashboard.breakLedger();
   view.rerender(<Allowances revision={1} endpoint={endpoint()} />);
   await screen.findByText("Allowances unavailable. Retrying automatically.");
+  expect(document.body.textContent).not.toContain("--allowances-store");
+  expect(document.body.textContent).not.toContain("import-allowance");
   expect(screen.queryByRole("meter")).toBeNull();
 });
 
@@ -104,6 +106,34 @@ it("renders the actual empty-ledger result without inventing zero balances or si
   await screen.findByText("No allowance accounts have been reported.");
   expect(screen.getByText("No verified sign-ins reported.")).toBeTruthy();
   expect(screen.queryByRole("meter")).toBeNull();
+});
+
+it("explains empty results in every language and clears the guidance when readings return", async () => {
+  dashboard.emptyLedger();
+  unlockCockpit(dashboard.token);
+  for (const locale of SUPPORTED_LOCALES) {
+    history.replaceState(null, "", `/cockpit/?lang=${locale}`);
+    const view = render(<CockpitI18nProvider><Allowances revision={1} endpoint={endpoint()} /></CockpitI18nProvider>);
+    await screen.findByText(formatMessage(locale, "allowances.checkLedger"));
+    expect(screen.getByText(formatMessage(locale, "allowances.signInUnknown"))).toBeTruthy();
+    expect(document.body.textContent).toContain("--allowances-store");
+    expect(document.body.textContent).not.toContain("import-allowance");
+    expect(screen.queryByRole("meter")).toBeNull();
+    view.unmount();
+  }
+  history.replaceState(null, "", "/cockpit/?lang=en");
+  const view = render(<Allowances revision={1} endpoint={endpoint()} />);
+  await screen.findByText("No allowance accounts have been reported.");
+  dashboard.restoreLedger();
+  view.rerender(<Allowances revision={2} endpoint={endpoint()} />);
+  await screen.findAllByRole("meter");
+  expect(document.body.textContent).not.toContain("--allowances-store");
+  const cards = screen.getAllByRole("article");
+  const prompted = cards.filter((card) => card.textContent?.includes("import-allowance"));
+  expect(prompted).toHaveLength(1);
+  expect(prompted[0]?.textContent).toContain("account-unknown");
+  expect(prompted[0]?.textContent).toContain("Remaining quota is unknown");
+  expect(screen.queryByText(formatMessage("en", "allowances.signInUnknown"))).toBeNull();
 });
 
 it("translates the controls and actual observations in every supported language", async () => {
