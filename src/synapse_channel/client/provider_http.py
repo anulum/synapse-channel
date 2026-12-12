@@ -20,13 +20,13 @@ import urllib.parse
 import urllib.request
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from http.client import HTTPException, HTTPResponse, IncompleteRead
+from http.client import HTTPException, IncompleteRead
 from typing import Any
 
 from synapse_channel.client.provider_budget import EstimatedSpendGuard
 from synapse_channel.client.provider_profiles import ProviderProfile
 from synapse_channel.core.errors import SynapseError
-from synapse_channel.core.http_response import DEFAULT_RESPONSE_LIMIT
+from synapse_channel.core.http_response import BoundedReadError, read_framed
 from synapse_channel.core.protocol import loads_document
 
 
@@ -301,47 +301,10 @@ def _merge_google(events: list[dict[str, Any]], headers: Mapping[str, str]) -> P
     )
 
 
-def _declared_size(response: HTTPResponse) -> int | None:
-    """Require a single unambiguous byte count when the provider declares one."""
-    codings = response.headers.get_all("Transfer-Encoding", [])
-    if codings and (len(codings) != 1 or not response.chunked):
-        raise ProviderHTTPError("invalid_transfer_encoding")
-    lengths = response.headers.get_all("Content-Length", [])
-    if not lengths:
-        return None
-    if len(lengths) != 1 or codings:
-        raise ProviderHTTPError("invalid_content_length")
-    value = lengths[0].strip(" \t")
-    if not value.isascii() or not value.isdecimal():
-        raise ProviderHTTPError("invalid_content_length")
-    digits = value.lstrip("0") or "0"
-    if len(digits) > len(str(DEFAULT_RESPONSE_LIMIT)) or int(digits) > DEFAULT_RESPONSE_LIMIT:
-        raise ProviderHTTPError("response_too_large")
-    return int(digits)
-
-
 def _check_cancelled(cancel: threading.Event | None) -> None:
     """Stop before dispatch or before using any received bytes after cancellation."""
     if cancel is not None and cancel.is_set():
         raise ProviderHTTPError("cancelled") from None
-
-
-def _read_reply(response: HTTPResponse, cancel: threading.Event | None) -> bytes:
-    """Bound JSON and event streams alike and refuse premature end of body."""
-    _check_cancelled(cancel)
-    expected = _declared_size(response)
-    body = bytearray()
-    while True:
-        chunk = response.read1(min(8192, DEFAULT_RESPONSE_LIMIT + 1 - len(body)))
-        _check_cancelled(cancel)
-        if not chunk:
-            break
-        body.extend(chunk)
-        if len(body) > DEFAULT_RESPONSE_LIMIT:
-            raise ProviderHTTPError("response_too_large")
-    if expected is not None and len(body) != expected:
-        raise ProviderHTTPError("incomplete_response")
-    return bytes(body)
 
 
 class ProviderHTTPClient:
@@ -432,8 +395,10 @@ class ProviderHTTPClient:
         _check_cancelled(cancel)
         try:
             with open_provider_request(request, timeout=self.timeout) as response:
-                raw = _read_reply(response, cancel)
+                raw = read_framed(response, checkpoint=lambda: _check_cancelled(cancel))
                 headers = dict(response.headers.items())
+        except BoundedReadError as exc:
+            raise ProviderHTTPError(str(exc)) from None
         except urllib.error.HTTPError as exc:
             # The refused response still holds its socket; the raised error would
             # keep it open as context until garbage collection, so close it now.

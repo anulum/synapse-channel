@@ -9,6 +9,8 @@
 
 from __future__ import annotations
 
+from contextlib import closing
+from http.client import HTTPConnection
 from urllib.error import HTTPError
 
 import pytest
@@ -19,6 +21,7 @@ from synapse_channel.core.http_response import (
     BoundedReadError,
     fetch_http_bounded,
     read_bounded,
+    read_framed,
 )
 
 
@@ -146,3 +149,15 @@ def test_bounded_read_error_is_a_value_error() -> None:
     # Existing broad ``except ValueError`` handlers around provider calls must
     # keep catching the refusal.
     assert issubclass(BoundedReadError, ValueError)
+
+
+def test_framed_reader_validates_byte_limit_before_consuming_input() -> None:
+    """Reject an invalid limit before reading, then accept the exact six-byte response."""
+    with LocalHttpResponder(body=b"answer") as server:
+        with closing(HTTPConnection("127.0.0.1", server.port, timeout=5)) as connection:
+            connection.request("GET", "/")
+            with connection.getresponse() as response:
+                with pytest.raises(ValueError, match="nonnegative"):
+                    read_framed(response, limit=-1)
+                assert read_framed(response, limit=6) == b"answer"
+    assert len(server.requests) == 1

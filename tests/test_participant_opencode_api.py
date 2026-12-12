@@ -11,17 +11,17 @@ import json
 import os
 import threading
 from collections.abc import Mapping
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 import pytest
 
-from synapse_channel.participants import opencode_api
 from synapse_channel.participants.envelope import TurnRequest
 from synapse_channel.participants.opencode_api import (
     MAX_RESPONSE_BYTES,
-    OpenCodeApiError,
     OpenCodeApiParticipant,
 )
+from synapse_channel.participants.opencode_stream import OPENCODE_SCHEMA_VERSION
 
 
 class FakeRequester:
@@ -268,23 +268,48 @@ def test_api_invalid_prompt_shape_is_typed_error(tmp_path: Path) -> None:
     assert "prompt response" in result["reason"]
 
 
-class Response:
-    def __init__(self, data: bytes, length: str | None = None) -> None:
-        self.data = data
-        self.headers = {"Content-Length": length} if length is not None else {}
+@pytest.mark.parametrize(
+    "length, expected",
+    [
+        ("exact", ""),
+        ("bad", "invalid Content-Length"),
+        (str(MAX_RESPONSE_BYTES + 1), "bounded size"),
+        (None, "bounded size"),
+    ],
+)
+def test_response_reader_enforces_declared_and_actual_bounds(
+    length: str | None, expected: str
+) -> None:
+    """Apply each byte limit to real health requests, including a close-delimited body."""
+    body = json.dumps({"healthy": True, "version": OPENCODE_SCHEMA_VERSION}).encode()
+    if length is None:
+        body = body.ljust(MAX_RESPONSE_BYTES + 1)
+    elif length == "exact":
+        length = str(len(body))
 
-    def read(self, limit: int) -> bytes:
-        return self.data[:limit]
+    class Handler(BaseHTTPRequestHandler):
+        """Deliver a body with the selected length declaration."""
 
+        def do_GET(self) -> None:
+            """Omit the header to force a measured read when requested."""
+            self.send_response(200)
+            if length is not None:
+                self.send_header("Content-Length", length)
+            self.end_headers()
+            self.wfile.write(body)
 
-def test_response_reader_enforces_declared_and_actual_bounds() -> None:
-    assert opencode_api._read_bounded(Response(b"ok", "2")) == b"ok"
-    with pytest.raises(OpenCodeApiError, match="invalid Content-Length"):
-        opencode_api._read_bounded(Response(b"x", "bad"))
-    with pytest.raises(OpenCodeApiError, match="bounded size"):
-        opencode_api._read_bounded(Response(b"x", str(MAX_RESPONSE_BYTES + 1)))
-    with pytest.raises(OpenCodeApiError, match="bounded size"):
-        opencode_api._read_bounded(Response(b"x" * (MAX_RESPONSE_BYTES + 1)))
+    with HTTPServer(("127.0.0.1", 0), Handler) as server:
+        server.timeout = 5
+        thread = threading.Thread(target=server.handle_request)
+        thread.start()
+        try:
+            health = OpenCodeApiParticipant(
+                "seat/api", endpoint=f"http://127.0.0.1:{server.server_port}"
+            ).health()
+        finally:
+            thread.join()
+    assert health.available == (not expected)
+    assert expected in health.detail
 
 
 @pytest.mark.asyncio

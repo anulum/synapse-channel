@@ -280,8 +280,24 @@ synapse participant ask opencode-api "Review the current claim boundary"
 `opencode` runs a local `opencode run --format json` process and normalizes its
 typed JSONL events. `opencode-api` negotiates `/global/health`, requires version
 1.18.32, creates or resumes a session, posts a bounded text prompt, and maps the
-source-verified response. Cancellation performs a best-effort
-`/session/{id}/abort` request.
+source-verified response. The API client checks HTTP framing and an 8 MiB
+body limit before decoding health, session, message and abort replies. It
+rejects a reply that names a different session without returning its text
+or resume token. An invalid response produces a failed turn or health check.
+The `--timeout` value must be finite, positive and within the system limit.
+It applies to each socket operation.
+
+One `OpenCodeApiParticipant` can run turns on different sessions concurrently.
+It refuses a second prompt on a session while its first prompt or abort is
+still in progress. This reservation is local to that participant instance.
+
+Cancelling during health negotiation or session creation stops the worker
+before prompt dispatch. A session that the server already created may remain
+empty. After dispatch, cancellation attempts `/session/{id}/abort` for that
+turn only. A separate pool of up to four workers handles aborts even when
+all default workers are waiting for prompts. A failed abort leaves the caller
+cancelled. The request is best effort, so check server state before retrying
+a turn that could have effects.
 
 The default API endpoint is `http://127.0.0.1:4096`. Configure an authenticated
 remote or long-lived server without placing its password on the command line:

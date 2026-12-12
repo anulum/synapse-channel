@@ -318,6 +318,9 @@ optional capabilities activate only through their documented package extra and
 command or flag, and deactivate by stopping that exact process or omitting the
 opt-in. See [installation profiles](docs/installation.md#usage-profiles-and-activation).
 
+The [OpenCode API participant](docs/opencode.md#participant-fabric) checks
+reply ownership and keeps cancellation separate across simultaneous sessions.
+
 ### Optional Participant memory recall
 
 `participant ask`, `participant exchange`, and `participant convene` can wrap
@@ -1998,10 +2001,10 @@ an installed protected runtime or revocation fencing.
 | Package version | 0.99.76 |
 | Public API exports | 70 |
 | Package modules | 1262 |
-| Classes | 1844 |
+| Classes | 1845 |
 | Wire message types | 139 |
 | CLI subcommands | 377 |
-| Test functions | 17689 |
+| Test functions | 17702 |
 | Benchmark harnesses | 17 |
 | Documentation pages | 108 |
 | GitHub Actions workflows | 34 |

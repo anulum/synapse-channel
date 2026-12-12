@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import json
+import math
 from collections.abc import Iterable, Mapping
 from typing import Any
 
@@ -110,8 +111,26 @@ def parse_opencode_stream(lines: Iterable[str]) -> StreamOutcome:
     )
 
 
+def _api_text_parts(parts: list[object]) -> tuple[str, str] | None:
+    """Split assistant text and reasoning, rejecting malformed parts as a unit."""
+    texts: list[str] = []
+    reasoning: list[str] = []
+    for part in parts:
+        if not isinstance(part, dict):
+            return None
+        part_type = part.get("type")
+        if not isinstance(part_type, str):
+            return None
+        if part_type in {"text", "reasoning"}:
+            text = part.get("text")
+            if not isinstance(text, str):
+                return None
+            (texts if part_type == "text" else reasoning).append(text)
+    return "\n".join(texts), "\n".join(reasoning)
+
+
 def parse_opencode_api_response(payload: Mapping[str, Any]) -> StreamOutcome:
-    """Normalize the synchronous ``POST /session/:id/message`` response."""
+    """Normalize a synchronous message and reject malformed parts or unrepresentable costs."""
     info = payload.get("info")
     parts = payload.get("parts")
     if not isinstance(info, dict) or not isinstance(parts, list):
@@ -119,27 +138,26 @@ def parse_opencode_api_response(payload: Mapping[str, Any]) -> StreamOutcome:
     session_id = info.get("sessionID")
     if not isinstance(session_id, str) or not session_id or info.get("role") != "assistant":
         return _api_error("schema_drift")
-    texts: list[str] = []
-    reasoning: list[str] = []
-    for part in parts:
-        if not isinstance(part, dict):
-            return _api_error("schema_drift", session_id=session_id)
-        part_type = part.get("type")
-        if part_type in {"text", "reasoning"}:
-            text = part.get("text")
-            if not isinstance(text, str):
-                return _api_error("schema_drift", session_id=session_id)
-            (texts if part_type == "text" else reasoning).append(text)
+    content = _api_text_parts(parts)
+    if content is None:
+        return _api_error("schema_drift", session_id=session_id)
+    answer, rationale = content
+    try:
+        cost = _nonnegative_float(info.get("cost"))
+    except OverflowError:
+        return _api_error("schema_drift", session_id=session_id)
+    if not math.isfinite(cost):
+        return _api_error("schema_drift", session_id=session_id)
     error = info.get("error")
     tokens = info.get("tokens")
     finish = info.get("finish")
     return StreamOutcome(
-        answer="\n".join(texts),
-        rationale="\n".join(reasoning),
+        answer=answer,
+        rationale=rationale,
         session_id=session_id,
         is_error=error is not None,
         subtype=_error_name(error) if error is not None else "success",
-        cost_usd=_nonnegative_float(info.get("cost")),
+        cost_usd=cost,
         num_turns=1,
         stop_reason=finish if isinstance(finish, str) else "",
         input_tokens=_nonnegative_int(tokens.get("input")) if isinstance(tokens, dict) else 0,

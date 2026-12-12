@@ -24,6 +24,7 @@ caller that knows the expected shape.
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from http.client import HTTPMessage, HTTPResponse
 from typing import IO, Protocol
 from urllib.error import HTTPError
@@ -45,6 +46,74 @@ class BoundedReadError(SynapseError, ValueError):
     """
 
     code = "bounded_read"
+
+
+def _declared_size(response: HTTPResponse, limit: int) -> int | None:
+    """Require a single unambiguous byte count when the provider declares one."""
+    codings = response.headers.get_all("Transfer-Encoding", [])
+    if codings and (len(codings) != 1 or not response.chunked):
+        raise BoundedReadError("invalid_transfer_encoding")
+    lengths = response.headers.get_all("Content-Length", [])
+    if not lengths:
+        return None
+    if len(lengths) != 1 or codings:
+        raise BoundedReadError("invalid_content_length")
+    value = lengths[0].strip(" \t")
+    if not value.isascii() or not value.isdecimal():
+        raise BoundedReadError("invalid_content_length")
+    digits = value.lstrip("0") or "0"
+    if len(digits) > len(str(limit)) or int(digits) > limit:
+        raise BoundedReadError("response_too_large")
+    return int(digits)
+
+
+def read_framed(
+    response: HTTPResponse,
+    *,
+    limit: int = DEFAULT_RESPONSE_LIMIT,
+    checkpoint: Callable[[], None] | None = None,
+) -> bytes:
+    """Read one complete, unambiguous HTTP response under a byte ceiling.
+
+    Parameters
+    ----------
+    response : HTTPResponse
+        Open response. The caller retains ownership and must close it.
+    limit : int, optional
+        Maximum decoded body size in bytes.
+    checkpoint : callable or None, optional
+        Called before reading and after each read. Raise to interrupt the transfer.
+
+    Returns
+    -------
+    bytes
+        Complete body. Without a length or chunked coding, EOF is the boundary.
+
+    Raises
+    ------
+    BoundedReadError
+        A stable reason code for an invalid length, coding, size or early EOF.
+    http.client.IncompleteRead
+        The chunked transfer ended before its terminating chunk.
+    """
+    if limit < 0:
+        raise ValueError("HTTP response limit must be nonnegative")
+    if checkpoint is not None:
+        checkpoint()
+    expected = _declared_size(response, limit)
+    body = bytearray()
+    while True:
+        chunk = response.read1(min(8192, limit + 1 - len(body)))
+        if checkpoint is not None:
+            checkpoint()
+        if not chunk:
+            break
+        body.extend(chunk)
+        if len(body) > limit:
+            raise BoundedReadError("response_too_large")
+    if expected is not None and len(body) != expected:
+        raise BoundedReadError("incomplete_response")
+    return bytes(body)
 
 
 class _Readable(Protocol):

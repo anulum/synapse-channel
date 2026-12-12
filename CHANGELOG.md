@@ -35,6 +35,10 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- Cancelling a concurrent OpenCode API turn could abort a different session
+  or let a prompt start later. The participant now tracks cancellation per
+  turn and rejects overlapping prompts on the same session. It also rejects
+  incomplete HTTP responses and replies from a different session.
 - The provider HTTP client now rejects incomplete or ambiguously framed
   responses before returning model lists, text or tool calls. Both JSON
   and event streams enforce the 8 MiB limit. A connection failure during

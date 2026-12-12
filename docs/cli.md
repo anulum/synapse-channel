@@ -4609,6 +4609,10 @@ synapse participant costs ~/synapse/hub.db              # per-session spend and 
 synapse participant costs ~/synapse/hub.db --json       # the same report, machine-readable
 ```
 
+The [OpenCode API participant](opencode.md#participant-fabric) checks that
+each reply belongs to the requested session. Cancelling a dispatched turn
+requests an abort for that session. Confirm server state before retrying.
+
 The pinned pi RPC participant defaults to no tools. Its optional coding mode
 requires an exact project, repository, task and live claim epoch; query the
 epoch with `synapse adapters pi-claim-status`. See the [pi participant guide](pi.md)

@@ -14,11 +14,16 @@ import http.client
 import json
 import threading
 from collections.abc import Mapping
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
+from contextvars import copy_context
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
 from urllib.parse import quote, urlencode, urlsplit, urlunsplit
 
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.http_response import DEFAULT_RESPONSE_LIMIT, BoundedReadError, read_framed
 from synapse_channel.core.protocol import loads_document
 from synapse_channel.participants.envelope import (
     TurnRequest,
@@ -42,7 +47,11 @@ from synapse_channel.participants.participant import ParticipantChannel, Partici
 
 DEFAULT_ENDPOINT = "http://127.0.0.1:4096"
 DEFAULT_TIMEOUT = 600.0
-MAX_RESPONSE_BYTES = 8 * 1_048_576
+MAX_RESPONSE_BYTES = DEFAULT_RESPONSE_LIMIT
+
+# Blocking prompt requests can occupy every worker in the event loop's pool.
+# Abort requests need separate capacity. Threads start only on first use.
+_ABORT_POOL = ThreadPoolExecutor(max_workers=4, thread_name_prefix="opencode-abort")
 
 
 class OpenCodeApiError(SynapseError, RuntimeError):
@@ -66,18 +75,12 @@ class HttpRequester(Protocol):
         """Return an HTTP status and bounded response body."""
 
 
-def _read_bounded(response: Any) -> bytes:
-    length = response.headers.get("Content-Length")
-    if length is not None:
-        try:
-            if int(length) > MAX_RESPONSE_BYTES:
-                raise OpenCodeApiError("OpenCode response exceeds the bounded size limit.")
-        except ValueError as exc:
-            raise OpenCodeApiError("OpenCode returned an invalid Content-Length.") from exc
-    data = response.read(MAX_RESPONSE_BYTES + 1)
-    if len(data) > MAX_RESPONSE_BYTES:
-        raise OpenCodeApiError("OpenCode response exceeds the bounded size limit.")
-    return bytes(data)
+@dataclass
+class _Turn:
+    """Cancellation marker and dispatch ownership for exactly one invocation."""
+
+    cancelled: threading.Event = field(default_factory=threading.Event)
+    session: str = ""
 
 
 def _default_requester(
@@ -88,30 +91,25 @@ def _default_requester(
     *,
     timeout: float,
 ) -> tuple[int, bytes]:
+    """Send a fixed API route on the origin admitted by validate_endpoint."""
     parsed = urlsplit(url)
-    if (
-        parsed.scheme not in {"http", "https"}
-        or parsed.hostname is None
-        or parsed.username is not None
-        or parsed.password is not None
-        or parsed.fragment
-    ):
-        raise OpenCodeApiError("OpenCode requester received an invalid HTTP(S) URL.")
     connection_type = (
         http.client.HTTPSConnection if parsed.scheme == "https" else http.client.HTTPConnection
     )
-    try:
-        port = parsed.port
-    except ValueError as exc:
-        raise OpenCodeApiError("OpenCode requester received an invalid endpoint port.") from exc
-    connection = connection_type(parsed.hostname, port=port, timeout=timeout)
     target = urlunsplit(("", "", parsed.path or "/", parsed.query, ""))
     try:
-        connection.request(method, target, body=body, headers=dict(headers))
-        response = connection.getresponse()
-        return int(response.status), _read_bounded(response)
-    finally:
-        connection.close()
+        with closing(connection_type(parsed.netloc, timeout=timeout)) as connection:
+            connection.request(method, target, body=body, headers=dict(headers))
+            with connection.getresponse() as response:
+                return response.status, read_framed(response, limit=MAX_RESPONSE_BYTES)
+    except BoundedReadError as exc:
+        reason = {
+            "invalid_content_length": "OpenCode returned an invalid Content-Length.",
+            "response_too_large": "OpenCode response exceeds the bounded size limit.",
+        }.get(str(exc), "OpenCode returned an invalid or incomplete HTTP response.")
+        raise OpenCodeApiError(reason) from None
+    except (OSError, http.client.HTTPException):
+        raise OpenCodeApiError("OpenCode HTTP request failed.") from None
 
 
 def _model_ref(model: str) -> dict[str, str] | None:
@@ -139,6 +137,13 @@ class OpenCodeApiParticipant:
         requester: HttpRequester = _default_requester,
         timeout: float = DEFAULT_TIMEOUT,
     ) -> None:
+        """Configure an API seat with a bounded per-operation socket timeout.
+
+        Each turn owns its cancellation marker. Distinct sessions may run
+        concurrently, while a session with a pending prompt or abort stays busy.
+        """
+        if not 0 < timeout <= threading.TIMEOUT_MAX:
+            raise ValueError("OpenCode timeout must be positive and within the system limit.")
         self._identity = identity
         self._directory = Path(directory).expanduser().resolve()
         self._model = model
@@ -148,7 +153,8 @@ class OpenCodeApiParticipant:
         self._requester = requester
         self._timeout = timeout
         self._active_lock = threading.Lock()
-        self._active_session = ""
+        self._active: set[str] = set()
+        self._aborting: set[str] = set()
 
     @property
     def identity(self) -> str:
@@ -181,34 +187,37 @@ class OpenCodeApiParticipant:
         payload: Mapping[str, Any] | None = None,
         *,
         directory: bool = False,
+        dispatch: tuple[_Turn, str] | None = None,
     ) -> Any:
+        """Decode only a successful JSON response under the document depth bound."""
         body = (
             json.dumps(payload, ensure_ascii=False).encode("utf-8") if payload is not None else None
         )
-        status, raw = self._requester(
-            method,
-            self._url(path, directory=directory),
-            body,
-            self._headers(body=payload is not None),
-            timeout=self._timeout,
-        )
+        url = self._url(path, directory=directory)
+        headers = self._headers(body=payload is not None)
+        if dispatch is not None:
+            self._reserve(*dispatch)
+        status, raw = self._requester(method, url, body, headers, timeout=self._timeout)
         if status < 200 or status >= 300:
             raise OpenCodeApiError(f"OpenCode API returned HTTP {status}.")
         try:
             return loads_document(raw)
-        except (json.JSONDecodeError, UnicodeDecodeError) as exc:
-            raise OpenCodeApiError("OpenCode API returned a non-JSON response.") from exc
+        except ValueError:
+            raise OpenCodeApiError("OpenCode API returned a non-JSON response.") from None
 
     def _negotiate(self) -> None:
+        """Admit only a healthy server matching the verified schema."""
         health = self._json_request("GET", "/global/health")
         if not isinstance(health, dict):
             raise OpenCodeApiError("OpenCode health response has an invalid shape.")
-        if health.get("healthy") is not True or health.get("version") != OPENCODE_SCHEMA_VERSION:
+        if (
+            not OPENCODE_SCHEMA_VERIFIED
+            or health.get("healthy") is not True
+            or health.get("version") != OPENCODE_SCHEMA_VERSION
+        ):
             raise OpenCodeApiError(
                 f"OpenCode server is not verified schema {OPENCODE_SCHEMA_VERSION}."
             )
-        if not OPENCODE_SCHEMA_VERIFIED:
-            raise OpenCodeApiError("OpenCode server schema gate is disabled.")
 
     def health(self) -> ParticipantHealth:
         """Probe exact server health and schema version without taking a turn."""
@@ -235,7 +244,8 @@ class OpenCodeApiParticipant:
     def _abort(self, session_id: str) -> None:
         self._json_request("POST", f"/session/{quote(session_id, safe='')}/abort", directory=True)
 
-    def _prompt(self, session_id: str, request: TurnRequest) -> Mapping[str, Any]:
+    def _prompt(self, session_id: str, request: TurnRequest, turn: _Turn) -> Mapping[str, Any]:
+        """Prepare the prompt before reserving its session at transport handoff."""
         payload: dict[str, Any] = {
             "parts": [
                 {
@@ -252,21 +262,36 @@ class OpenCodeApiParticipant:
             f"/session/{quote(session_id, safe='')}/message",
             payload,
             directory=True,
+            dispatch=(turn, session_id),
         )
         if not isinstance(response, dict):
             raise OpenCodeApiError("OpenCode prompt response has an invalid shape.")
         return response
 
     def run_turn(self, request: TurnRequest) -> TurnResult:
-        """Negotiate, create or resume a session, and run one bounded prompt."""
-        session_id = request.resume_session
+        """Run a synchronous turn with its own session reservation."""
+        return self._run_turn(request, _Turn())
+
+    def _reserve(self, turn: _Turn, session_id: str) -> None:
+        """Serialize dispatch and cancellation without holding the lock across HTTP."""
+        with self._active_lock:
+            if turn.cancelled.is_set():
+                raise OpenCodeApiError("OpenCode turn cancelled before dispatch.")
+            if session_id in self._active or session_id in self._aborting:
+                raise OpenCodeApiError("OpenCode session already has an active turn or abort.")
+            self._active.add(session_id)
+            turn.session = session_id
+
+    def _run_turn(self, request: TurnRequest, turn: _Turn) -> TurnResult:
+        """Negotiate, reserve the requested session and check the reply belongs to it."""
         try:
             self._negotiate()
-            if not session_id:
-                session_id = self._create_session()
-            with self._active_lock:
-                self._active_session = session_id
-            outcome = parse_opencode_api_response(self._prompt(session_id, request))
+            if turn.cancelled.is_set():
+                raise OpenCodeApiError("OpenCode turn cancelled during negotiation.")
+            session_id = request.resume_session or self._create_session()
+            outcome = parse_opencode_api_response(self._prompt(session_id, request, turn))
+            if outcome.session_id and outcome.session_id != session_id:
+                raise OpenCodeApiError("OpenCode reply belongs to another session.")
             return build_turn_result(
                 participant=self._identity,
                 channel=self.channel,
@@ -282,20 +307,34 @@ class OpenCodeApiParticipant:
             )
         finally:
             with self._active_lock:
-                if self._active_session == session_id:
-                    self._active_session = ""
+                self._active.discard(turn.session)
+                turn.session = ""
+
+    def _abort_reserved(self, session_id: str) -> None:
+        """Keep a session unavailable until the remote abort attempt finishes."""
+        try:
+            self._abort(session_id)
+        except (OSError, ValueError, OpenCodeApiError):
+            pass
+        finally:
+            with self._active_lock:
+                self._aborting.discard(session_id)
 
     async def take_turn(self, request: TurnRequest) -> TurnResult:
-        """Run HTTP off-loop and best-effort abort the server session on cancellation."""
-        task = asyncio.create_task(asyncio.to_thread(self.run_turn, request))
+        """Run off-loop and best-effort abort only this invocation's dispatched session."""
+        turn = _Turn()
         try:
-            return stamp_model(await task, self._model)
+            result = await asyncio.to_thread(self._run_turn, request, turn)
+            return stamp_model(result, self._model)
         except asyncio.CancelledError:
             with self._active_lock:
-                session_id = self._active_session
+                turn.cancelled.set()
+                session_id = turn.session
+                if session_id:
+                    self._aborting.add(session_id)
             if session_id:
-                try:
-                    await asyncio.to_thread(self._abort, session_id)
-                except (OSError, ValueError, OpenCodeApiError):
-                    pass
+                abort = asyncio.get_running_loop().run_in_executor(
+                    _ABORT_POOL, copy_context().run, self._abort_reserved, session_id
+                )
+                await asyncio.shield(abort)
             raise
