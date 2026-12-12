@@ -892,7 +892,11 @@ unscoped. Both `ledger_task` and `ledger_task_update` may carry the additive
 `expected_version` integer — a compare-and-set guard refused with a private
 `error` unless the task's current monotonic `version` matches (an absent task
 counts as version `0`). `ledger_task_update` may also carry `project` to set
-the initial scope on a previously unscoped task.
+the initial scope on a previously unscoped task. If the task has no project,
+an empty or whitespace-only `project` leaves it unscoped. The hub applies
+the other edits and increments the version once. For a scoped task,
+omit `project` to edit the task without changing its scope. Sending a blank
+value rejects the entire update, including any status or owner change.
 
 Task `project` scope is **set once** and **must agree with its namespace**:
 
