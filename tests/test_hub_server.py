@@ -90,8 +90,8 @@ async def test_open_uses_the_owned_limits_for_both_listeners(
     """A fresh socket and an adopted socket both receive the same limits."""
     seen: list[dict[str, Any]] = []
 
-    def observed_serve(*args: Any, **kwargs: Any) -> Server:
-        """Keep the arguments of the real WebSocket listener."""
+    def observed_serve(*args: Any, **kwargs: Any) -> contextlib.AbstractAsyncContextManager[Server]:
+        """Capture the arguments and return the real listener context."""
         seen.append({"args": args, "kwargs": kwargs})
         return serve(*args, **kwargs)
 
@@ -207,8 +207,8 @@ async def test_a_failed_shared_bind_closes_the_sockets_still_waiting(
     original = HubServer._open
     calls = 0
 
-    def opened(*args: Any) -> Server:
-        """Open the first listener and refuse the second."""
+    def opened(*args: Any) -> contextlib.AbstractAsyncContextManager[Server]:
+        """Return the first listener context and refuse the second."""
         nonlocal calls
         calls += 1
         if calls == 2:
@@ -287,8 +287,8 @@ async def test_serve_reads_the_message_size_and_close_timeout_at_open(
     hub.shutdown_close_timeout = 2.5
     seen: list[dict[str, Any]] = []
 
-    def observed_serve(*args: Any, **kwargs: Any) -> Server:
-        """Record the limits and return a listener the hub can publish."""
+    def observed_serve(*args: Any, **kwargs: Any) -> contextlib.AbstractAsyncContextManager[Server]:
+        """Record the limits and return the context that binds the listener."""
         seen.append(kwargs)
         return serve(*args, **kwargs)
 

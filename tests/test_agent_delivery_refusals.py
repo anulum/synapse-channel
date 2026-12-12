@@ -10,9 +10,11 @@
 from __future__ import annotations
 
 import asyncio
+import json
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -21,6 +23,7 @@ from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.core.delivery_modes import DeliveryRefusal
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.persistence import EventStore
+from synapse_channel.core.protocol import MessageType, build_envelope
 
 
 @pytest.fixture(autouse=True)
@@ -84,3 +87,73 @@ async def test_recipient_cannot_report_a_hub_owned_stage(tmp_path: Path) -> None
                     evidence={},
                 )
             assert caught.value.code == "invalid_shape"
+
+
+@asynccontextmanager
+async def _busy_listener(tmp_path: Path) -> AsyncIterator[SynapseAgent]:
+    """Keep a real listener inside a callback so socket cleanup cannot race the test."""
+    reading = asyncio.Event()
+    release = asyncio.Event()
+
+    async def hold_roster(frame: dict[str, Any]) -> None:
+        """Keep the listener busy until the transport has finished closing."""
+        if frame["type"] == MessageType.WHO_SNAPSHOT:
+            reading.set()
+            await release.wait()
+
+    async with _connected(tmp_path / "hub.db", "hub-1") as agent:
+        agent.callback = hold_roster
+        try:
+            await agent.request_who()
+            await asyncio.wait_for(reading.wait(), 5)
+            yield agent
+        finally:
+            release.set()
+
+
+@pytest.mark.real_hub
+async def test_delivery_refuses_a_closed_socket_before_listener_cleanup(tmp_path: Path) -> None:
+    """A pending roster callback can keep the closed socket attached to a ready client."""
+    async with _busy_listener(tmp_path) as agent:
+        socket = agent.connection
+        assert socket is not None
+        await socket.close()
+        assert agent.connection is socket and agent.ready_event.is_set()
+        with pytest.raises(ConnectionError, match="delivery connection closed before send"):
+            await agent.cancel_delivery("a" * 64, mutation_id="cancel-1")
+
+
+@pytest.mark.real_hub
+async def test_delivery_reports_detachment_during_a_serialized_send(tmp_path: Path) -> None:
+    """A completed write to the previous socket cannot confirm the current attempt."""
+    fragment_sent = asyncio.Event()
+    finish = asyncio.Event()
+    requesting = asyncio.Event()
+
+    async with _busy_listener(tmp_path) as agent:
+        socket = agent.connection
+        assert socket is not None
+
+        async def fragments() -> AsyncIterator[str]:
+            """Hold a real WebSocket message open to serialize the following write."""
+            frame = json.dumps(build_envelope(agent.name, MessageType.WHO_REQUEST, target="System"))
+            yield frame[:1]
+            fragment_sent.set()
+            await finish.wait()
+            yield frame[1:]
+
+        async def request_status() -> None:
+            """Signal entry before the status query waits behind the first message."""
+            requesting.set()
+            with pytest.raises(ConnectionError, match="delivery connection changed during send"):
+                await agent.request_delivery_status("a" * 64)
+
+        async with asyncio.timeout(5), asyncio.TaskGroup() as group:
+            group.create_task(socket.send(fragments()))
+            await fragment_sent.wait()
+            query = group.create_task(request_status())
+            await requesting.wait()
+            assert not query.done()
+            agent.transport.close_listener()
+            finish.set()
+            await query

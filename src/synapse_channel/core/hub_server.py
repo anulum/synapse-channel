@@ -14,7 +14,7 @@ import logging
 import socket
 import ssl
 from collections.abc import Callable, Sequence
-from contextlib import AsyncExitStack
+from contextlib import AbstractAsyncContextManager, AsyncExitStack
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol
 
@@ -226,10 +226,11 @@ class HubServer:
         process_request: Callable[..., Any],
         max_size: int,
         close_timeout: float,
-    ) -> Callable[[socket.socket | None], Server]:
-        """Return the opener that passes these limits for every socket of this attempt."""
+    ) -> Callable[[socket.socket | None], AbstractAsyncContextManager[Server]]:
+        """Return a listener context factory with the same limits for each socket."""
 
-        def open_listener(listening: socket.socket | None) -> Server:
+        def open_listener(listening: socket.socket | None) -> AbstractAsyncContextManager[Server]:
+            """Enter the returned context to acquire the bound server."""
             return self._open(
                 host,
                 port,
@@ -253,8 +254,8 @@ class HubServer:
         process_request: Callable[..., Any],
         max_size: int,
         close_timeout: float,
-    ) -> Server:
-        """Open one listener. Accepting waits for the caller's ``start_serving``.
+    ) -> AbstractAsyncContextManager[Server]:
+        """Build a context that binds a server without starting acceptance.
 
         A cancellation that arrives while the listener opens still closes its
         socket. ``listening`` is one already bound socket that shares its port

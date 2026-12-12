@@ -12,6 +12,9 @@ from __future__ import annotations
 import time
 from typing import Any, Protocol
 
+from websockets.asyncio.client import ClientConnection
+from websockets.protocol import State
+
 from synapse_channel.client.agent_outbound_types import _OutboundAgent
 from synapse_channel.core.delivery_modes import DeliveryRefusal, parse_delivery_intent
 from synapse_channel.core.protocol import MIN_DELIVERY_PROTOCOL_VERSION, MessageType
@@ -20,32 +23,37 @@ from synapse_channel.core.protocol import MIN_DELIVERY_PROTOCOL_VERSION, Message
 class _DeliveryAgent(_OutboundAgent, Protocol):
     """Connected agent fields needed to validate a version-three request."""
 
-    def _require_delivery_hub(self) -> None:
-        """Refuse a disconnected or older hub before emitting a v3 verb."""
+    def _require_delivery_hub(self) -> ClientConnection:
+        """Return the connection that negotiated this delivery attempt."""
 
-    async def _send_delivery_message(self, msg_type: str, **extra: Any) -> None:
+    async def _send_delivery_message(
+        self, connection: ClientConnection, msg_type: str, **extra: Any
+    ) -> None:
         """Send one v3 frame or report a lost connection to its caller."""
 
 
 class AgentDeliveryMixin:
     """Typed entrypoints for requests, status, cancellation and recipient evidence."""
 
-    def _require_delivery_hub(self: _DeliveryAgent) -> None:
-        if self.connection is None or self.hub_protocol_version is None:
+    def _require_delivery_hub(self: _DeliveryAgent) -> ClientConnection:
+        """Capture the socket whose welcome authorizes the current request."""
+        connection = self.connection
+        if connection is None or self.hub_protocol_version is None:
             raise DeliveryRefusal("unavailable_hub", "delivery requires a connected hub")
         if self.hub_protocol_version < MIN_DELIVERY_PROTOCOL_VERSION:
             raise DeliveryRefusal("unsupported_protocol", "hub does not support delivery v3")
         if self.hub_id in ("", "unknown"):
             raise DeliveryRefusal("unsupported_profile", "hub has no stable identity")
+        return connection
 
-    async def _send_delivery_message(self: _DeliveryAgent, msg_type: str, **extra: Any) -> None:
-        """Never interpret a disconnected legacy no-op send as delivery."""
-        self._require_delivery_hub()
-        connection = self.connection
-        if connection is None:
+    async def _send_delivery_message(
+        self: _DeliveryAgent, connection: ClientConnection, msg_type: str, **extra: Any
+    ) -> None:
+        """Check the negotiated socket on both sides of the asynchronous write."""
+        if self.connection is not connection or connection.state is not State.OPEN:
             raise ConnectionError("delivery connection closed before send")
         await self.send_message(msg_type, **extra)
-        if self.connection is not connection:
+        if self.connection is not connection or connection.state is not State.OPEN:
             raise ConnectionError("delivery connection changed during send")
 
     async def request_delivery(
@@ -67,7 +75,7 @@ class AgentDeliveryMixin:
         A retry must reuse every semantic field and both caller-chosen ids.
         The response arrives through the normal inbound callback.
         """
-        self._require_delivery_hub()
+        connection = self._require_delivery_hub()
         frame: dict[str, Any] = {
             "protocol_version": MIN_DELIVERY_PROTOCOL_VERSION,
             "request_id": request_id,
@@ -83,13 +91,14 @@ class AgentDeliveryMixin:
         intent = parse_delivery_intent(
             frame, sender=self.name, origin_hub=self.hub_id, now=time.time()
         )
-        await self._send_delivery_message(MessageType.DELIVERY_REQUEST, **frame)
+        await self._send_delivery_message(connection, MessageType.DELIVERY_REQUEST, **frame)
         return intent.operation_key
 
     async def request_delivery_status(self: _DeliveryAgent, operation_key: str) -> None:
         """Query the durable stage; the callback receives a delivery_status frame."""
-        self._require_delivery_hub()
+        connection = self._require_delivery_hub()
         await self._send_delivery_message(
+            connection,
             MessageType.DELIVERY_STATUS_REQUEST,
             target="System",
             protocol_version=MIN_DELIVERY_PROTOCOL_VERSION,
@@ -100,8 +109,9 @@ class AgentDeliveryMixin:
         self: _DeliveryAgent, operation_key: str, *, mutation_id: str
     ) -> None:
         """Request cancellation without claiming the executor has stopped."""
-        self._require_delivery_hub()
+        connection = self._require_delivery_hub()
         await self._send_delivery_message(
+            connection,
             MessageType.DELIVERY_CANCEL,
             target="System",
             protocol_version=MIN_DELIVERY_PROTOCOL_VERSION,
@@ -120,7 +130,7 @@ class AgentDeliveryMixin:
         evidence: dict[str, str],
     ) -> None:
         """Report a boundary, explicit ACK or executor outcome with correlation."""
-        self._require_delivery_hub()
+        connection = self._require_delivery_hub()
         if stage == "boundary_delivered":
             msg_type = MessageType.DELIVERY_BOUNDARY
         elif stage == "acknowledged":
@@ -130,6 +140,7 @@ class AgentDeliveryMixin:
         else:
             raise DeliveryRefusal("invalid_shape", "unsupported recipient stage")
         await self._send_delivery_message(
+            connection,
             msg_type,
             target="System",
             protocol_version=MIN_DELIVERY_PROTOCOL_VERSION,

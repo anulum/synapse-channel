@@ -44,10 +44,14 @@ operator warning for skew or an absent advertisement.
 
 Do not assume every client applies that helper identically. The Python agent
 records the advertised hub version and gates each optional outbound API by its
-feature floor. Its delivery API refuses an absent version or disconnected hub
+feature floor. Its delivery API refuses an absent version or detached socket
 as `unavailable_hub`, a version below three as `unsupported_protocol`, and an
-unknown stable hub identity as `unsupported_profile`. This API does not silently
-convert a delivery request into chat. Ordinary chat is a separate operation.
+unknown stable hub identity as `unsupported_profile`. A negotiated socket can
+close while a callback still owns the listener. The client raises
+`ConnectionError` if its check finds that socket closed or replaced before
+or after a write. A failure during the write leaves the outcome uncertain.
+Check the operation status after reconnecting. Delivery requests never
+fall back to ordinary chat.
 
 | Connection/profile | Delivery boundary |
 | --- | --- |

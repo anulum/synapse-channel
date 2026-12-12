@@ -1415,7 +1415,17 @@ The Python entrypoint is `SynapseAgent.request_who()` followed by
 `SynapseAgent.request_delivery(...)` using the exact incarnation from the
 returned `who_snapshot`. The same client exposes `request_delivery_status`,
 `cancel_delivery`, and `report_delivery_stage`; their replies arrive through
-the normal message callback. A provider process can compose
+the normal message callback.
+
+The Python client checks the negotiated socket before and after each
+delivery write. A closed socket can remain attached while a callback runs.
+If the client detects this before the write, it raises `ConnectionError`
+without sending the delivery frame. A connection change during the write
+leaves the result uncertain. Check the operation status after reconnecting.
+For a request retry, reuse the request ID, idempotency key and all original
+intent fields. A successful write alone does not establish admission.
+
+A provider process can compose
 `DeliveryParticipantBridge(agent, participant, ledger_path=...)`, set the
 agent's callback to `bridge.on_message`, call `bridge.start()`, and supervise
 `agent.connect()`. The bridge checks provider health before starting and waits

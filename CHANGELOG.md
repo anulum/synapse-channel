@@ -35,6 +35,12 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- Python delivery calls check that the WebSocket which negotiated the
+  request is still open before and after the write. A busy callback can
+  keep a closed socket attached until the listener finishes.
+- Hub startup now passes runtime type checks with `websockets` 13.0.
+  The listener factory returns an asynchronous context manager that
+  supplies the server when entered.
 - Python providers that inherit from `ClaimRequest` must supply both the
   session and tool call identifiers. Incomplete requests previously used
   `None` in the state query name. File and shell hooks now return a denial
