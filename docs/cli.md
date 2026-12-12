@@ -81,8 +81,8 @@ everything, since they need the whole command table.
 | `synapse ingest` | Stream durable event-store records since a sequence cursor. |
 | `synapse event-query` | Query a hub SQLite event store for temporal task and coordination history. It opens the store read-only and never writes it. |
 | `synapse export` | Export a hub store read-only: `create` writes the journal and AEF receipts as plain files with a manifest, `verify` checks their consistency, `to-sqlite` copies them into a plain SQLite file; see [Exporting the journal](export.md). |
-| `synapse mailbox handover` / `synapse mailbox close` | Act as `--name` on the pending directed mail of one name through the live hub. `handover NAME --to NEW --reason TEXT` re-addresses that mail to `NEW` (each message keeps its original sender, target and time, and cites its original journal sequence); `close NAME --reason TEXT` closes it and delivers nothing. `--through SEQ` bounds the covered mail. The name itself, its custodian from the hub's `--mailbox-custodians` map, and an operator granted `mailbox-handover` may act. One request covers at most 200 messages; exit 3 means more remain and running it again continues; exit 1 is a refusal with its reason. |
-| `synapse mailbox drain` | Find a project's orphaned mailboxes as `orphans` does (`--project` required) and, with `--execute`, hand each one's mail to `--to NAME` (a name or a role) or `--close` it, as `--name`, over one hub connection, repeating while the hub says more remains. Without `--execute` it prints the plan and changes nothing. The hub decides each request as for `handover`; a refused mailbox is reported and the drain goes on. Exit 0 drained (or plan printed), 1 a refusal or unreadable store, 2 no verdict, 3 a mailbox still had mail after 100 requests. `--json` prints the plan or the outcome per mailbox. |
+| `synapse mailbox handover` / `synapse mailbox close` | Act as `--name` on the pending directed mail of one name through the live hub. `handover NAME --to NEW --reason TEXT` re-addresses that mail to `NEW` (each message keeps its original sender, target and time, and cites its original journal sequence); `close NAME --reason TEXT` closes it and delivers nothing. `--through SEQ` bounds the covered mail. The name itself, its custodian from the hub's `--mailbox-custodians` map, and an operator granted `mailbox-handover` may act. One request covers at most 200 messages; exit 3 means more remain and running it again continues; exit 1 is a refusal with its reason. Exit 2 means the client received no verdict. Set the wait with `--timeout SECONDS` (default 30). |
+| `synapse mailbox drain` | Find a project's orphaned mailboxes as `orphans` does (`--project` required) and, with `--execute`, hand each one's mail to `--to NAME` (a name or a role) or `--close` it, as `--name`, over one hub connection, repeating while the hub says more remains. Without `--execute` it prints the plan and changes nothing. The hub decides each request as for `handover`; a refused mailbox is reported and the drain goes on. A missing verdict stops the drain after `--timeout SECONDS` (default 30 per request). Exit 0 drained (or plan printed), 1 a refusal or unreadable store, 2 no verdict, 3 a mailbox still had mail after 100 requests. `--json` prints the plan or the outcome per mailbox. |
 | `synapse mailbox orphans` | Read a hub store read-only and list directed mail that waits for names with no journalled activity for `--dormant-after-days` (default 7): pending count, last activity and oldest pending message per name, most mail first; `--project`, `--active NAME`, `--all` and `--json` narrow or widen the view; `--live` also asks the hub (`--uri`, `--token`) for its roster, and a name connected now is never listed. It changes nothing. Each name shows the roles it (or its receive-only sidecar) last bound, from the hub's `role_binding` records; a role's own mailbox `role:<project>/<role>` is listed once a connection has bound the role or a holder has acknowledged role mail. |
 | `synapse multihub` | Observe/follow a peer log read-only, or explicitly recover a stopped local watcher's durable quarantine (see [Multi-hub sync](multi-hub-sync.md)). |
 | `synapse participant` | Probe or drive Participant Fabric providers: `list` reports each driver's readiness, `ask` runs one turn, `exchange` and `convene` run multi-party deliberations, `costs` reports per-session spend and telemetry from a hub event store. |
@@ -1834,6 +1834,18 @@ attached; a close delivers nothing. Both journal a `mailbox_handover` record
 and advance the old mailbox, and neither deletes a message. One request covers
 at most 200 messages; exit code 3 says more remain, and running the same
 command again continues.
+
+Each `handover`, `close` or `drain` request waits up to 30 seconds for the
+hub's verdict. Use `--timeout SECONDS` to set a positive, finite wait per
+request. The initial connection has its own `--ready-timeout`.
+
+If a reply times out, the command exits 2. The hub may already have applied
+the request. With `--json`, a timed-out close or handover reports the
+mailbox, status `no_verdict` and a warning in `detail`. A drain stops at that
+mailbox without repeating the request or starting the next one.
+Its `no_verdict` result counts only confirmed
+progress in `forwarded` and `through_seq`. Check the mailbox and journal
+before retrying.
 
 A custodian drains a whole project at once with `synapse mailbox drain`. It
 prints the plan first; `--execute` applies it through the hub, mailbox by

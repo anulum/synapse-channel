@@ -237,6 +237,8 @@ The ACL model and its evaluation are implemented in
   claim attempt releases them; a release from the successor is refused. ACL
   rules are scoped to a project namespace, so a successor in the same project
   holds what that project is granted, by the rule and not by the handover.
+  If a reply times out, check the journal before repeating the handover.
+  The hub may already have forwarded the mail.
   `tests/test_hub_succession.py` shows the role and the claim on a real hub.
 - **Stateless principal composition envelope (`synapse.principal.v1`, `core/principal.py`)**:
   a canonical JSON (`core/aef_canonical.py`) reference object that composes Core's

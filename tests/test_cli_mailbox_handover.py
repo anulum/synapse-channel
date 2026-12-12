@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import socket
 from pathlib import Path
 from typing import Any
 
@@ -48,6 +49,26 @@ def test_the_parsers_require_an_actor_and_a_reason() -> None:
     }
     with pytest.raises(SystemExit):
         parser.parse_args(["mailbox", "close", "P/old", "--reason", "r"])
+
+
+@pytest.mark.parametrize(
+    "action",
+    [
+        ["close", "P/old"],
+        ["handover", "P/old", "--to", "P/new"],
+        ["drain", "hub.db", "--project", "P", "--close"],
+    ],
+)
+def test_mailbox_verdict_deadlines_are_positive_and_finite(action: list[str]) -> None:
+    """Allow a slow hub by default and reject unusable bounds before dispatch."""
+    parser = build_parser(command="mailbox")
+    argv = ["mailbox", *action, "--name", "P/boss", "--reason", "ended"]
+    assert parser.parse_args(argv).timeout == 30.0
+    assert parser.parse_args([*argv, "--timeout", "0.25"]).timeout == 0.25
+    for invalid in ("0", "-1", "inf", "nan", "1e999", "later"):
+        with pytest.raises(SystemExit) as refused:
+            parser.parse_args([*argv, "--timeout", invalid])
+        assert refused.value.code == 2
 
 
 @pytest.mark.parametrize("text", ["0", "-3", "seven"])
@@ -111,56 +132,45 @@ async def test_a_live_hub_applies_a_handover_and_then_reports_nothing_left(
         store.close()
 
 
-class _FakeAgent:
-    """A client that answers a request with a fixed frame, or with nothing."""
+class _VerdictHub(SynapseHub):
+    """Send a selected response over a real connection after a mailbox request."""
 
-    def __init__(
-        self, callback: Any, *, outcome: dict[str, Any] | None, ready: bool, closed: bool
-    ) -> None:
-        self.callback = callback
+    def __init__(self, outcome: dict[str, Any] | None) -> None:
+        """Retain the wire case and count requests that reached the handler."""
+        super().__init__()
         self.outcome = outcome
-        self.ready = ready
-        self.running = not closed
-        self.last_close_code = 4009 if closed else None
-        self.last_close_reason = "name conflict" if closed else ""
+        self.verdicts = 0
 
-    async def connect(self) -> None:
-        while self.running:
-            await asyncio.sleep(1.0)
-
-    async def wait_until_ready(self, timeout: float) -> bool:
-        del timeout
-        return self.ready
-
-    async def send_message(self, _msg_type: str, **_fields: Any) -> None:
-        if self.outcome is not None:
-            await self.callback(self.outcome)
-
-    async def request_who(self, hub: str | None = None) -> None:
-        """Answer the acceptance check the way an accepting hub does."""
-        del hub
-        if self.running and self.last_close_code is None:
-            await self.callback({"type": MessageType.WHO_SNAPSHOT})
+    async def send_json(self, websocket: Any, data: dict[str, Any]) -> None:
+        """Change only the final reply, preserving registration and request handling."""
+        if data.get("type") == MessageType.MAILBOX_HANDOVER_RESULT:
+            self.verdicts += 1
+            if self.outcome is None:
+                return
+            data = self.outcome
+        await super().send_json(websocket, data)
 
 
-def _factory(outcome: dict[str, Any] | None, *, ready: bool = True, closed: bool = False) -> Any:
-    def factory(_name: str, callback: Any, **_kwargs: Any) -> _FakeAgent:
-        return _FakeAgent(callback, outcome=outcome, ready=ready, closed=closed)
-
-    return factory
-
-
-async def _run(outcome: dict[str, Any] | None, *, json_output: bool = False, **flags: bool) -> int:
+async def _close(uri: str, *, json_output: bool = False, ready_timeout: float = 5.0) -> int:
+    """Submit one close as the same actor in each wire case."""
     return await command.mailbox_handover(
-        uri="ws://hub",
+        uri=uri,
         actor="P/boss",
         fields={"from": "P/old", "reason": "r"},
         token=None,
-        ready_timeout=0.1,
-        result_timeout=0.1,
+        ready_timeout=ready_timeout,
+        result_timeout=1.0,
         json_output=json_output,
-        agent_factory=_factory(outcome, **flags),
     )
+
+
+async def _run(outcome: dict[str, Any] | None, *, json_output: bool = False) -> int:
+    """Verify that exactly one request reaches the hub even if the verdict is lost."""
+    hub = _VerdictHub(outcome)
+    async with running_hub(hub) as (_, uri):
+        status = await _close(uri, json_output=json_output)
+    assert hub.verdicts == 1
+    return status
 
 
 async def test_more_remaining_exits_three(capsys: pytest.CaptureFixture[str]) -> None:
@@ -190,8 +200,23 @@ async def test_a_bare_result_is_read_as_a_refusal(capsys: pytest.CaptureFixture[
 
 
 async def test_no_verdict_and_no_connection_exit_two(capsys: pytest.CaptureFixture[str]) -> None:
+    """Distinguish a lost reply from an offline hub and a live name conflict."""
     assert await _run(None) == command.EXIT_NO_VERDICT
-    assert "no verdict" in capsys.readouterr().out
-    assert await _run(None, ready=False) == command.EXIT_NO_VERDICT
-    assert await _run(None, closed=True) == command.EXIT_NO_VERDICT
+    warning = capsys.readouterr().out
+    assert "no verdict" in warning and "may already have applied" in warning
+    assert await _run(None, json_output=True) == command.EXIT_NO_VERDICT
+    unknown = json.loads(capsys.readouterr().out)
+    assert (unknown["mailbox"], unknown["status"]) == ("P/old", "no_verdict")
+    assert "may already have applied" in unknown["detail"]
+    with socket.socket() as offline:
+        offline.bind(("127.0.0.1", 0))
+        uri = f"ws://127.0.0.1:{offline.getsockname()[1]}"
+        assert await _close(uri, ready_timeout=0.3) == command.EXIT_NO_VERDICT
+    assert "Could not reach hub" in capsys.readouterr().out
+    async with running_hub() as (_, uri):
+        holder = await connect_agent("P/boss", uri)
+        try:
+            assert await _close(uri) == command.EXIT_NO_VERDICT
+        finally:
+            await close_agents(holder)
     assert "P/boss" in capsys.readouterr().out

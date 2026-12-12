@@ -818,6 +818,11 @@ The doctor warns while the project has mail waiting for names quiet for 7 days
 or more. `drain` prints the plan; review it, then add `--execute`, or use
 `--to NAME` instead of `--close` to hand the mail to a successor or a role.
 
+A drain waits 30 seconds for each verdict by default. On a slow hub, set
+`--timeout SECONDS` to a longer wait. After exit 2, check the journal for
+a `mailbox_handover` record and run the plan again without `--execute`.
+A lost reply can leave the mailbox closed or its mail already forwarded.
+
 **Upgrading to role mailboxes.** Older hubs counted mail to a role under the
 plain role name as well. A role mailbox starts where that name's mailbox stood,
 so mail acknowledged or closed under the plain name is not delivered again; the

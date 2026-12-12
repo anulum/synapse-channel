@@ -19,7 +19,7 @@ import pytest
 
 from hub_e2e_helpers import running_hub
 from synapse_channel import cli_mailbox_drain as drain
-from synapse_channel.cli import build_parser
+from synapse_channel.cli import build_parser, main
 from synapse_channel.cli_mailbox_handover import (
     EXIT_APPLIED,
     EXIT_MORE_REMAINS,
@@ -29,6 +29,7 @@ from synapse_channel.cli_mailbox_handover import (
 )
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.journal import EventKind
+from synapse_channel.core.mailbox_handover import MAX_FORWARDS
 from synapse_channel.core.mailbox_orphans import MailboxStanding
 from synapse_channel.core.persistence import EventStore
 from synapse_channel.core.protocol import MessageType
@@ -151,6 +152,75 @@ async def test_execute_drains_each_orphan_as_its_custodian_through_the_hub(
         "P/gone": "closed",
         "P/left": "closed",
     }
+
+
+class _LostSecondVerdictHub(SynapseHub):
+    """Lose the second reply after the real hub has recorded the close."""
+
+    def __init__(self, store: EventStore) -> None:
+        """Give the project custodian access to both test mailboxes."""
+        super().__init__(journal=store, mailbox_custodians={"P": "P/boss"})
+        self.verdicts: list[str] = []
+
+    async def send_json(self, websocket: Any, data: dict[str, Any]) -> None:
+        """Pass through the first result and all unrelated traffic."""
+        if data.get("type") == MessageType.MAILBOX_HANDOVER_RESULT:
+            self.verdicts.append(data["mailbox"])
+            if len(self.verdicts) == 2:
+                return
+        await super().send_json(websocket, data)
+
+
+async def test_a_lost_close_verdict_preserves_only_confirmed_progress(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Do not repeat a committed batch or start another mailbox on timeout."""
+    db = tmp_path / "hub.db"
+    with EventStore(db) as store:
+        for target in ["P/old"] * (MAX_FORWARDS + 1) + ["P/next"]:
+            store.append(
+                EventKind.CHAT, {"sender": "Q/x", "target": target, "payload": "x"}, ts=1.0
+            )
+        hub = _LostSecondVerdictHub(store)
+        async with running_hub(hub) as (_, uri):
+            args = [
+                "mailbox",
+                "drain",
+                str(db),
+                "--uri",
+                uri,
+                "--name",
+                "P/boss",
+                "--project",
+                "P",
+                "--reason",
+                "ended",
+                "--close",
+                "--execute",
+                "--json",
+                "--timeout",
+                "1",
+            ]
+            code = await asyncio.wait_for(asyncio.to_thread(main, args), timeout=15)
+        records = store.read_since(0, kinds=(EventKind.MAILBOX_HANDOVER,))
+        marks = store.read_since(0, kinds=(EventKind.MAILBOX_WATERMARK,))
+
+    assert code == EXIT_NO_VERDICT
+    assert hub.verdicts == ["P/old", "P/old"]
+    assert [event.payload["from"] for event in records] == ["P/old", "P/old"]
+    assert [mark.payload["identity"] for mark in marks] == ["P/old", "P/old"]
+    report = json.loads(capsys.readouterr().out)
+    assert report["orphaned_names"] == 2
+    (outcome,) = report["mailboxes"]
+    assert (outcome["identity"], outcome["status"], outcome["requests"]) == (
+        "P/old",
+        "no_verdict",
+        2,
+    )
+    assert outcome["through_seq"] == records[0].payload["through_seq"]
+    assert outcome["through_seq"] < records[1].payload["through_seq"]
+    assert "may already have applied" in outcome["detail"]
+    assert "repeat the request" not in outcome["detail"]
 
 
 async def test_a_refused_mailbox_is_reported_and_the_drain_goes_on(tmp_path: Path) -> None:

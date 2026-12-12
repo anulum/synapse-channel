@@ -36,7 +36,9 @@ from synapse_channel.cli_mailbox_handover import (
     EXIT_MORE_REMAINS,
     EXIT_NO_VERDICT,
     EXIT_REFUSED,
+    VERDICT_TIMEOUT_DETAIL,
     HandoverConnection,
+    add_verdict_timeout,
     handover_connection,
     render_verdict,
 )
@@ -69,7 +71,7 @@ class DrainOutcome:
     reason : str
         The hub's refusal reason, or an empty string.
     detail : str
-        The hub's last one-line summary.
+        The latest verdict or a warning when the last request went unanswered.
     forwarded : int
         Messages handed to the successor (0 for a close).
     through_seq : int or None
@@ -121,7 +123,7 @@ async def drain_mailbox(
     timeout: float,
     max_requests: int = MAX_REQUESTS_PER_MAILBOX,
 ) -> DrainOutcome:
-    """Hand over or close one mailbox, repeating while the hub says more remains."""
+    """Repeat only on confirmed remaining mail and retain confirmed counts on timeout."""
     fields: dict[str, object] = {"from": standing.identity, "reason": reason}
     if successor is not None:
         fields["to"] = successor
@@ -130,6 +132,7 @@ async def drain_mailbox(
     for count in range(1, limit + 1):
         result = await connection.request(dict(fields), timeout=timeout)
         if result is None:
+            progress.detail = VERDICT_TIMEOUT_DETAIL
             return progress.outcome(standing, "no_verdict", count)
         verdict = render_verdict(result, dict(fields))
         progress.detail = str(verdict["detail"])
@@ -314,5 +317,5 @@ def add_drain_parser(actions: _SubParsers) -> None:
     drain.add_argument(
         "--execute", action="store_true", help="Apply the plan through the live hub."
     )
-    drain.add_argument("--timeout", type=float, default=10.0, help="Seconds to await each verdict.")
+    add_verdict_timeout(drain)
     drain.set_defaults(func=_cmd_drain)

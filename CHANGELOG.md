@@ -31,6 +31,11 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- Mailbox drains, closes and handovers now wait 30 seconds per verdict
+  by default. A slow reply could stop a drain after 10 seconds. If a
+  later reply times out, the drain keeps the confirmed counts and warns
+  that the request may already have applied.
+
 - The hub converts resource capacity to a positive integer before
   registration and replaces non-mapping metadata with an empty object.
   Previously a malformed metadata value could reach the journal.

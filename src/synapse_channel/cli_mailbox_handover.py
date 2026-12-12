@@ -24,6 +24,7 @@ import argparse
 import asyncio
 import contextlib
 import json
+import math
 from collections.abc import AsyncIterator
 from typing import Any
 
@@ -38,6 +39,12 @@ EXIT_APPLIED = 0
 EXIT_REFUSED = 1
 EXIT_NO_VERDICT = 2
 EXIT_MORE_REMAINS = 3
+
+VERDICT_TIMEOUT_DETAIL = (
+    "no verdict before the deadline. The request may already have applied. "
+    "Check the mailbox before retrying."
+)
+"""Report an uncertain outcome without advising a blind replay."""
 
 
 class HandoverConnection:
@@ -129,7 +136,18 @@ async def mailbox_handover(
             return EXIT_NO_VERDICT
         result = await connection.request(fields, timeout=result_timeout)
         if result is None:
-            print("mailbox handover failed: the hub returned no verdict")
+            if json_output:
+                print(
+                    json.dumps(
+                        {
+                            "mailbox": fields["from"],
+                            "status": "no_verdict",
+                            "detail": VERDICT_TIMEOUT_DETAIL,
+                        }
+                    )
+                )
+            else:
+                print(f"mailbox: {VERDICT_TIMEOUT_DETAIL}")
             return EXIT_NO_VERDICT
         return _report(result, fields, json_output=json_output)
 
@@ -228,6 +246,28 @@ def _positive_seq(text: str) -> int:
     return value
 
 
+def _verdict_seconds(text: str) -> float:
+    """Reject deadlines that could wait forever or expire before the first reply."""
+    try:
+        seconds = float(text)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("expected a number of seconds") from exc
+    if not math.isfinite(seconds) or seconds <= 0:
+        raise argparse.ArgumentTypeError("the verdict timeout must be positive and finite")
+    return seconds
+
+
+def add_verdict_timeout(parser: argparse.ArgumentParser) -> None:
+    """Give each close or handover the same reply budget, including during a drain."""
+    parser.add_argument(
+        "--timeout",
+        type=_verdict_seconds,
+        default=30.0,
+        metavar="SECONDS",
+        help="Positive, finite seconds to wait for each verdict (default: %(default)g).",
+    )
+
+
 def _add_common(parser: argparse.ArgumentParser) -> None:
     """Add the arguments both actions share."""
     parser.add_argument("mailbox", help="The name whose pending mail this acts on.")
@@ -249,9 +289,7 @@ def _add_common(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--ready-timeout", type=float, default=5.0, help="Seconds to await hub readiness."
     )
-    parser.add_argument(
-        "--timeout", type=float, default=10.0, help="Seconds to await the hub's verdict."
-    )
+    add_verdict_timeout(parser)
     parser.add_argument("--json", action="store_true", help="Print the verdict as JSON.")
 
 
