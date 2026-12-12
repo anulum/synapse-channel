@@ -78,11 +78,29 @@ def test_workflow_freezes_the_plan_and_caches_only_qualified_main_history(
     assert "${{ github.run_id }}" in artifact and "${{ github.run_attempt }}" not in artifact
     assert upload["if"] == "steps.original.outputs.found == 'false'"
     assert "overwrite" not in upload["with"]
-    assert jobs[worker]["strategy"]["matrix"]["shard"] == (
-        "${{ fromJSON(needs." + planner + ".outputs.indices) }}"
-    )
+    matrix = jobs[worker]["strategy"]["matrix"]
+    if workflow == "ci.yml":
+        assert matrix == {"include": "${{ fromJSON(needs.test-timings.outputs.workers) }}"}
+        assert jobs[planner]["env"] == {"SHARD_COUNT": "8", "COVERAGE_COUNT": "11"}
+        assert jobs[planner]["outputs"]["workers"] == "${{ steps.matrix.outputs.workers }}"
+        assert (
+            jobs[planner]["outputs"]["coverage_count"]
+            == "${{ steps.matrix.outputs.coverage_count }}"
+        )
+    else:
+        assert matrix["shard"] == "${{ fromJSON(needs." + planner + ".outputs.indices) }}"
     worker_commands = "\n".join(str(step.get("run", "")) for step in jobs[worker]["steps"])
     aggregate_commands = "\n".join(str(step.get("run", "")) for step in jobs[aggregate]["steps"])
+    if workflow == "ci.yml":
+        assert (
+            "--coverage-count ${{ needs.test-timings.outputs.coverage_count }}"
+            in aggregate_commands
+        )
+        assert worker_commands.count("--shard-count=${{ needs.test-timings.outputs.count }}") == 1
+        assert (
+            worker_commands.count("--shard-count=${{ needs.test-timings.outputs.coverage_count }}")
+            == 2
+        )
     assert "--shard-plan=planning/" in worker_commands
     assert "--junitxml=worker.xml -o junit_family=xunit1" in worker_commands
     assert "--allow-earlier-attempts" in aggregate_commands

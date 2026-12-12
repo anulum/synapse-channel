@@ -148,24 +148,48 @@ def _build(args: argparse.Namespace) -> int:
     return 0
 
 
+def _matrix_lane(args: argparse.Namespace, lane: str) -> list[dict[str, str | int]]:
+    """Validate a frozen assignment and emit explicit workers for a mixed Linux matrix."""
+    if re.fullmatch(r"[a-z0-9][a-z0-9.-]*", lane) is None:
+        raise ValueError("unsafe planned lane")
+    plan, _ = load_shard_plan(args.plans / f"{lane}.json")
+    version = plan.identity.python
+    count = args.count
+    if args.coverage_count is not None:
+        if plan.identity.platform != "linux" or lane != f"linux-{version}":
+            raise ValueError("Linux matrix lane differs from its interpreter")
+        if version == args.coverage_python:
+            count = args.coverage_count
+    if (plan.identity.source, plan.identity.run_id, plan.identity.lane) != (
+        args.source,
+        args.run_id,
+        lane,
+    ) or len(plan.shards) != count:
+        raise ValueError("published plan differs from declared source, run, lane or matrix")
+    if args.coverage_count is None:
+        return []
+    return [{"python-version": version, "shard": index} for index in range(count)]
+
+
 def _matrix(args: argparse.Namespace) -> int:
     """Prove the published lanes agree with the workflow's matrix before fan-out."""
     lanes = cast("list[str]", args.lanes)
     if not lanes or len(set(lanes)) != len(lanes):
         raise ValueError("expected lane names must be unique")
-    for lane in lanes:
-        if re.fullmatch(r"[a-z0-9][a-z0-9.-]*", lane) is None:
-            raise ValueError("unsafe planned lane")
-        plan, _ = load_shard_plan(args.plans / f"{lane}.json")
-        if (plan.identity.source, plan.identity.run_id, plan.identity.lane) != (
-            args.source,
-            args.run_id,
-            lane,
-        ) or len(plan.shards) != args.count:
-            raise ValueError("published plan differs from declared source, run, lane or matrix")
+    coverage_lane = f"linux-{args.coverage_python}"
+    if args.coverage_count is not None and coverage_lane not in lanes:
+        raise ValueError("coverage lane missing from matrix")
+    if not 1 <= args.count <= 128:
+        raise ValueError("invalid matrix shard count")
+    workers = [row for lane in lanes for row in _matrix_lane(args, lane)]
+    if len(workers) > 256:
+        raise ValueError("Linux matrix exceeds 256 jobs")
     indices = json.dumps(list(range(args.count)), separators=(",", ":"))
     with args.github_output.open("a", encoding="utf-8") as handle:
         handle.write(f"count={args.count}\nindices={indices}\n")
+        if workers:
+            rows = json.dumps(workers, separators=(",", ":"))
+            handle.write(f"coverage_count={args.coverage_count}\nworkers={rows}\n")
     return 0
 
 
@@ -191,6 +215,8 @@ def _parser() -> argparse.ArgumentParser:
     matrix.add_argument("--plans", type=Path, required=True)
     matrix.add_argument("--lanes", nargs="+", required=True)
     matrix.add_argument("--count", type=int, required=True)
+    matrix.add_argument("--coverage-python", default="3.12")
+    matrix.add_argument("--coverage-count", type=int)
     matrix.add_argument("--github-output", type=Path, required=True)
     return parser
 

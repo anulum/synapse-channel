@@ -167,8 +167,10 @@ requires it. CI only compares snapshots.
 
 The Linux planning job collects the modules for each interpreter and publishes
 one immutable assignment per lane. It checks the assignment's complete module
-union and emits the matrix indices before the eight shards per interpreter can
-start. Each worker checks its own pytest collection against the assigned lane and
+union before publishing the worker matrix. Python 3.12 uses eleven shards
+for the paired runtime and coverage passes. Each other interpreter uses eight.
+The planner lists the 3.12 workers first and limits the matrix to 256 jobs.
+Each worker checks its own pytest collection against the assigned lane and
 records the plan digest with the results.
 
 Each Python 3.12 Linux worker first runs its assigned tests with Typeguard
@@ -193,9 +195,10 @@ The planner schedules whole modules longest first onto the least-loaded worker.
 Measured weights come from complete xunit1 JUnit reports from a qualified push to
 main. A new module uses the median of the current measured set. With no usable
 history the planner announces a deterministic even split. Malformed history fails
-planning. The projected slowest shard warns above 20 minutes and reports a fitting
-shard count and the longest module. The observed results include candidate modules
-only for the current collection.
+planning. If the slowest shard projects above 600 seconds of ordinary test
+time, the planner reports a fitting shard count and the longest module. Setup
+and the Typeguard pass add to the elapsed job time. The observed results
+include candidate modules only for the current collection.
 
 The worker records skipped collectors separately. JUnit must match those
 zero-duration records. Only executed test cases contribute to the timing

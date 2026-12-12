@@ -456,6 +456,7 @@ def verify(
     *,
     allow_earlier_attempts: bool = False,
     platforms: dict[str, Path] | None = None,
+    coverage_count: int | None = None,
     plans: Path | None = None,
 ) -> None:
     """Refuse incomplete, failed or foreign artifacts before measuring their full union.
@@ -469,7 +470,9 @@ def verify(
     pythons : list of str
         Complete advertised interpreter matrix.
     count : int
-        Expected number of shards per interpreter.
+        Default number of shards per interpreter.
+    coverage_count : int or None, optional
+        Separate expected shard count for the coverage interpreter.
     coverage_python : str
         Interpreter whose actual branch/subprocess coverage forms the union.
     config : Path
@@ -494,7 +497,14 @@ def verify(
     """
     _plan_inputs(plans, timings, pythons, platforms)
     paths = sorted(root.glob("*/artifact.json"))
-    if len(paths) != len(pythons) * count or len(set(pythons)) != len(pythons):
+    if not 1 <= count <= 128:
+        raise ValueError("invalid default shard count")
+    counts = dict.fromkeys(pythons, count)
+    if coverage_count is not None:
+        if coverage_python not in counts or not 1 <= coverage_count <= 128:
+            raise ValueError("invalid coverage shard count or interpreter")
+        counts[coverage_python] = coverage_count
+    if len(paths) != sum(counts.values()) or len(counts) != len(pythons):
         raise ValueError("missing or extra shard artifacts")
     records = [(path.parent, _read(path)) for path in paths]
     config_digest = hashlib.sha256(config.read_bytes()).hexdigest()
@@ -506,7 +516,9 @@ def verify(
     coverage_paths = [
         path
         for python in pythons
-        for path in _qualify_profile(records, python, count, plans, python == coverage_python)
+        for path in _qualify_profile(
+            records, python, counts[python], plans, python == coverage_python
+        )
     ]
     if coverage_python not in pythons or not 0 <= fail_under <= 100:
         raise ValueError("invalid coverage profile")
@@ -556,6 +568,7 @@ def main() -> int:
         check.add_argument("--" + name, required=True)
     check.add_argument("--python", nargs="+", required=True)
     check.add_argument("--count", type=int, required=True)
+    check.add_argument("--coverage-count", type=int)
     check.add_argument("--coverage-python", default="3.12")
     check.add_argument("--fail-under", type=float, default=DEFAULT_COMPLETE_COVERAGE)
     check.add_argument("--timings", type=Path)
@@ -588,6 +601,7 @@ def main() -> int:
                 args.fail_under,
                 args.timings,
                 allow_earlier_attempts=args.allow_earlier_attempts,
+                coverage_count=args.coverage_count,
                 platforms=_named_parts(args.platform_coverage),
                 plans=args.plans,
             )

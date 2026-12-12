@@ -79,7 +79,7 @@ def test_runtime_typing_precedes_uninstrumented_coverage_on_the_same_plan() -> N
     for argument in (
         "-p tools.pytest_shard",
         "--shard-index=${{ matrix.shard }}",
-        "--shard-count=${{ needs.test-timings.outputs.count }}",
+        "--shard-count=${{ needs.test-timings.outputs.coverage_count }}",
         "--shard-plan=planning/linux-${{ matrix.python-version }}.json",
         '--randomly-seed="$GITHUB_RUN_NUMBER" --randomly-dont-reset-seed',
         '-o "$CI_PYTEST_FILES"',

@@ -249,9 +249,11 @@ jobs:
       actions: read
     outputs:
       count: ${{ steps.matrix.outputs.count }}
-      indices: ${{ steps.matrix.outputs.indices }}
+      workers: ${{ steps.matrix.outputs.workers }}
+      coverage_count: ${{ steps.matrix.outputs.coverage_count }}
     env:
       SHARD_COUNT: "8"
+      COVERAGE_COUNT: "11"
     steps:
       - name: Harden the runner (egress audit)
         if: runner.os == 'Linux'
@@ -325,9 +327,10 @@ jobs:
           "$REFERENCE_PYTHON" -m pip install --require-hashes -r .github/requirements/requirements-dev.txt
           if [ "$BUILD_PLAN" != true ]; then exit 0; fi
           for version in 3.11 3.12 3.13 3.14 3.15; do
+            count="$SHARD_COUNT"
             case "$version" in
               3.11) runtime="$PYTHON_311" ;;
-              3.12) runtime="$REFERENCE_PYTHON" ;;
+              3.12) runtime="$REFERENCE_PYTHON"; count="$COVERAGE_COUNT" ;;
               3.13) runtime="$PYTHON_313" ;;
               3.14) runtime="$PYTHON_314" ;;
               3.15) runtime="$PYTHON_315" ;;
@@ -343,7 +346,7 @@ jobs:
             history=()
             if [ -e timing-history/timings.json ] || [ -L timing-history/timings.json ]; then history=(--history timing-history/timings.json); fi
             "$runtime" -m tools.ci_shard_plan build --inventory "discovery/$lane.json" \
-              --count "$SHARD_COUNT" --target-seconds 600 --output "planning/$lane.json" "${history[@]}"
+              --count "$count" --target-seconds 600 --output "planning/$lane.json" "${history[@]}"
           done
           if [ -e timing-history/timings-win32.json ] || [ -L timing-history/timings-win32.json ]; then
             "$REFERENCE_PYTHON" -c 'from pathlib import Path; from tools.pytest_shard_schedule import load_shard_timings; load_shard_timings(Path("timing-history/timings-win32.json"), "3.12")'
@@ -355,7 +358,8 @@ jobs:
           REFERENCE_PYTHON: ${{ steps.python312.outputs.python-path }}
         run: >-
           "$REFERENCE_PYTHON" -m tools.ci_shard_plan matrix --plans planning
-          --lanes linux-3.11 linux-3.12 linux-3.13 linux-3.14 linux-3.15 --count "$SHARD_COUNT"
+          --lanes linux-3.12 linux-3.11 linux-3.13 linux-3.14 linux-3.15 --count "$SHARD_COUNT"
+          --coverage-python 3.12 --coverage-count "$COVERAGE_COUNT"
           --github-output "$GITHUB_OUTPUT"
 
       - name: Publish the immutable run assignments
@@ -370,16 +374,15 @@ jobs:
     # Pinned to ubuntu-26.04, qualified on the whole matrix by run 41528157721. A manual
     # run can still select ubuntu-24.04 to compare a regression against the old image.
     runs-on: ${{ inputs.test_runner || 'ubuntu-26.04' }}
-    # Shards finish in 10-20 minutes; a hung test fails the job within the
-    # hour instead of holding the runner for the six-hour platform default.
+    # The planning target measures ordinary pytest time. The job timeout
+    # also covers host setup and the separate 3.12 Typeguard run.
     timeout-minutes: 60
     needs: [test-timings]
     strategy:
       fail-fast: false
       max-parallel: 12
       matrix:
-        python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]
-        shard: ${{ fromJSON(needs.test-timings.outputs.indices) }}
+        include: ${{ fromJSON(needs.test-timings.outputs.workers) }}
     steps:
       - name: Harden the runner (egress audit)
         if: runner.os == 'Linux'
@@ -524,7 +527,7 @@ jobs:
         run: >-
           bash tools/run_delegated_tests.sh python -m pytest tests
           -p tools.pytest_shard
-          --shard-index=${{ matrix.shard }} --shard-count=${{ needs.test-timings.outputs.count }} --shard-output=shard-typeguard.json
+          --shard-index=${{ matrix.shard }} --shard-count=${{ needs.test-timings.outputs.coverage_count }} --shard-output=shard-typeguard.json
           --shard-lane=linux-${{ matrix.python-version }} --shard-plan=planning/linux-${{ matrix.python-version }}.json
           --randomly-seed="$GITHUB_RUN_NUMBER" --randomly-dont-reset-seed
           --junitxml=typeguard.xml -o junit_family=xunit1 -o junit_duration_report=total
@@ -543,7 +546,7 @@ jobs:
         run: >-
           bash tools/run_delegated_tests.sh python -m pytest tests
           -p tools.pytest_shard -p tools.pytest_native_coverage
-          --shard-index=${{ matrix.shard }} --shard-count=${{ needs.test-timings.outputs.count }} --shard-output=shard-main.json
+          --shard-index=${{ matrix.shard }} --shard-count=${{ needs.test-timings.outputs.coverage_count }} --shard-output=shard-main.json
           --shard-lane=linux-${{ matrix.python-version }} --shard-plan=planning/linux-${{ matrix.python-version }}.json
           --randomly-seed="$GITHUB_RUN_NUMBER" --randomly-dont-reset-seed
           --junitxml=worker.xml -o junit_family=xunit1 -o junit_duration_report=total
@@ -879,7 +882,7 @@ jobs:
           --source "$SOURCE_SHA" --run-id "$RUN_ID" --attempt "$RUN_ATTEMPT"
           --allow-earlier-attempts
           --python 3.11 3.12 3.13 3.14 3.15 --count ${{ needs.test-timings.outputs.count }}
-          --plans planning --coverage-python 3.12
+          --plans planning --coverage-python 3.12 --coverage-count ${{ needs.test-timings.outputs.coverage_count }}
           --coverage-config pyproject.toml --fail-under 99.90 --output ci-coverage
           --platform-coverage win32=ci-windows
 

@@ -146,6 +146,7 @@ def _artifacts(root: Path, *, both_branches: bool = True) -> Path:
 def _verify(
     root: Path,
     *,
+    default_count: int = 2,
     coverage_python: str = PYTHON,
     threshold: tuple[str, ...] = ("--fail-under", "98"),
 ) -> subprocess.CompletedProcess[str]:
@@ -166,7 +167,7 @@ def _verify(
             "--python",
             PYTHON,
             "--count",
-            "2",
+            str(default_count),
             "--coverage-python",
             coverage_python,
             "--coverage-config",
@@ -1150,3 +1151,24 @@ def test_ci_joins_the_hosted_windows_part_to_the_unchanged_complete_gate() -> No
         "*/src/synapse_channel",
         "*\\src\\synapse_channel",
     ]
+
+
+@pytest.mark.parametrize("count", [-1, 0, 1, 2, 3, 129])
+def test_public_union_requires_the_declared_coverage_count(
+    actual_artifacts: Path, tmp_path: Path, count: int
+) -> None:
+    """Use the coverage size independently of the default and reject missing or extra workers."""
+    root = tmp_path / "project"
+    shutil.copytree(actual_artifacts, root)
+    result = _verify(
+        root, default_count=0 if count == -1 else 1, threshold=("--coverage-count", str(count))
+    )
+    if count == 2:
+        assert result.returncode == 0, result.stderr
+        assert (
+            json.loads((root / "reports/coverage.json").read_text())["totals"]["percent_covered"]
+            == 100
+        )
+    else:
+        assert result.returncode != 0 and "CI shard refused:" in result.stderr
+        assert not (root / "reports/coverage.json").exists()

@@ -357,7 +357,10 @@ def test_softhsm_setup_names_itself_and_times_out() -> None:
     assert "timeout 300 bash -c" in workflow
     inner = workflow.split("timeout 300 bash -c '", 1)[1].split("'", 1)[0]
     assert inner.lstrip().startswith("set -euo pipefail")
-    assert 'python-version: ["3.11", "3.12", "3.13", "3.14", "3.15"]' in workflow
+    assert (
+        '--lanes linux-3.12 linux-3.11 linux-3.13 linux-3.14 linux-3.15 --count "$SHARD_COUNT"'
+        in workflow
+    )
     count = "${{ needs.test-timings.outputs.count }}"
     assert f"--python 3.11 3.12 3.13 3.14 3.15 --count {count}" in workflow
     assert "3.10" not in workflow

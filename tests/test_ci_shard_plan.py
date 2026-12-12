@@ -645,3 +645,81 @@ def test_discovery_preserves_snapshots_and_workers_still_check_them(tmp_path: Pa
     assert changed.returncode == pytest.ExitCode.TESTS_FAILED
     assert "changed" in changed.stdout and "ready" in changed.stdout
     assert approved.read_text() == original
+
+
+@pytest.mark.parametrize(
+    "fault", ["", "missing", "python", "platform", "count", "overflow", "default"]
+)
+def test_linux_matrix_uses_each_interpreters_verified_plan(tmp_path: Path, fault: str) -> None:
+    """Produce real immutable plans and refuse incomplete or mismatched fan-out."""
+    versions = ["3.12", "3.11", "3.13"]
+    counts = [3, 2, 2]
+    modules = _MODULES
+    if fault == "overflow":
+        counts = [87, 85, 85]
+        modules = tuple(f"tests/test_{n}.py" for n in range(90))
+    for version, count in zip(versions, counts, strict=True):
+        lane = f"linux-{version}"
+        identity = PlanIdentity(
+            _SOURCE,
+            "plan-witness",
+            lane,
+            "win32" if fault == "platform" else "linux",
+            "3.14" if fault == "python" else version,
+            "c" * 64,
+        )
+        plan, _ = build_shard_plan(identity, modules, count, {}, 600)
+        (tmp_path / f"{lane}.json").write_bytes(plan.json_bytes())
+    result = _command(
+        tmp_path,
+        [
+            "tools.ci_shard_plan",
+            "matrix",
+            "--plans",
+            ".",
+            "--lanes",
+            *(f"linux-{v}" for v in versions),
+            "--count",
+            "0" if fault == "default" else str(counts[1]),
+            "--coverage-python",
+            "3.15" if fault == "missing" else "3.12",
+            "--coverage-count",
+            "2" if fault == "count" else str(counts[0]),
+            "--github-output",
+            "matrix-output",
+        ],
+    )
+    output = tmp_path / "matrix-output"
+    if fault:
+        assert result.returncode != 0 and "shard plan:" in result.stderr
+        assert not output.exists()
+        return
+    assert result.returncode == 0, result.stderr
+    values = dict(line.split("=", 1) for line in output.read_text().splitlines())
+    assert values["count"] == "2" and values["coverage_count"] == "3"
+    assert json.loads(values["workers"]) == [
+        {"python-version": version, "shard": index}
+        for version, count in zip(versions, counts, strict=True)
+        for index in range(count)
+    ]
+
+
+def test_matrix_rejects_path_in_place_of_lane(tmp_path: Path) -> None:
+    """Reject a path before trying to open a plan outside its directory."""
+    result = _command(
+        tmp_path,
+        [
+            "tools.ci_shard_plan",
+            "matrix",
+            "--plans",
+            ".",
+            "--lanes",
+            "../package",
+            "--count",
+            "2",
+            "--github-output",
+            "matrix-output",
+        ],
+    )
+    assert result.returncode != 0 and "unsafe planned lane" in result.stderr
+    assert not (tmp_path / "matrix-output").exists()
