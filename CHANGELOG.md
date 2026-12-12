@@ -35,6 +35,11 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- OpenCode now checks the selected directory tree before inspecting or
+  changing its assets. A private plugin directory could hide an unsafe
+  project root. A link created during installation could also redirect
+  creation of a child directory. File snapshots now retain their destination,
+  and the installer checks temporary file identity before replacement or cleanup.
 - The guarantee register now rejects CLI commands registered only during
   type checking. Each check scans the package once for CLI registrations
   and uses the same validated evidence for the JSON and Markdown reports.

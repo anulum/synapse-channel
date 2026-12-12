@@ -140,7 +140,9 @@ synapse adapters opencode uninstall --scope project --project .
 
 The adapter refuses unowned collisions, symlinks, non-regular or foreign-owned
 files, unsafe modes, files changed before atomic replacement, oversized input,
-and JSONC rewrites. See the complete [OpenCode bridge](opencode.md).
+and JSONC rewrites. It checks the selected root and each managed directory,
+including directories created by a concurrent installer. See the
+[OpenCode ownership rules](opencode.md#ownership-and-reversible-changes).
 
 Kimi also has an explicit reversible installer:
 

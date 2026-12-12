@@ -155,8 +155,8 @@ def _cmd_install(args: argparse.Namespace) -> int:
             scope=args.scope, project=project, home=home, config_root=config_root
         )
         entry, rendered_plugin = _render_assets(args)
-        config_snapshot = read_text_snapshot(paths.config)
-        plugin_snapshot = read_text_snapshot(paths.plugin)
+        config_snapshot = read_text_snapshot(paths.config, root=paths.root)
+        plugin_snapshot = read_text_snapshot(paths.plugin, root=paths.root)
         config = plan_config_install(config_snapshot.text, entry)
         plugin = plan_plugin_install(plugin_snapshot.text, rendered_plugin)
         if args.dry_run:
@@ -182,8 +182,8 @@ def _cmd_uninstall(args: argparse.Namespace) -> int:
         paths = resolve_opencode_paths(
             scope=args.scope, project=project, home=home, config_root=config_root
         )
-        config_snapshot = read_text_snapshot(paths.config)
-        plugin_snapshot = read_text_snapshot(paths.plugin)
+        config_snapshot = read_text_snapshot(paths.config, root=paths.root)
+        plugin_snapshot = read_text_snapshot(paths.plugin, root=paths.root)
         config = plan_config_uninstall(config_snapshot.text)
         plan_plugin_uninstall(plugin_snapshot.text)
         if config_snapshot.existed:
@@ -207,8 +207,8 @@ def _cmd_status(args: argparse.Namespace) -> int:
         paths = resolve_opencode_paths(
             scope=args.scope, project=project, home=home, config_root=config_root
         )
-        config_snapshot = read_text_snapshot(paths.config)
-        plugin_snapshot = read_text_snapshot(paths.plugin)
+        config_snapshot = read_text_snapshot(paths.config, root=paths.root)
+        plugin_snapshot = read_text_snapshot(paths.plugin, root=paths.root)
         config = parse_config(config_snapshot.text)
         mcp = config.get("mcp")
         if mcp is not None and not isinstance(mcp, dict):

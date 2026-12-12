@@ -269,9 +269,9 @@ def _inspect_opencode_scope(
     )
     inspected = (paths.config, paths.plugin)
     try:
-        config_snapshot = read_text_snapshot(paths.config) if _path_exists(paths.config) else None
-        plugin_snapshot = read_text_snapshot(paths.plugin) if _path_exists(paths.plugin) else None
-        config = parse_config(config_snapshot.text if config_snapshot else "")
+        config_snapshot = read_text_snapshot(paths.config, root=paths.root)
+        plugin_snapshot = read_text_snapshot(paths.plugin, root=paths.root)
+        config = parse_config(config_snapshot.text)
         mcp = config.get("mcp")
         if mcp is not None and not isinstance(mcp, dict):
             raise OpenCodeAdapterError("OpenCode config field 'mcp' must be an object.")
@@ -282,7 +282,7 @@ def _inspect_opencode_scope(
             and entry["environment"].get("SYNAPSE_ADAPTER_OWNER") == "synapse-channel"
         )
         plugin_owned = (
-            plugin_snapshot is not None
+            plugin_snapshot.existed
             and plugin_is_owned(plugin_snapshot.text)
             and "opencode-claim-hook" in plugin_snapshot.text
         )

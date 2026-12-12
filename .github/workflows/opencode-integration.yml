@@ -183,6 +183,7 @@ jobs:
             tests/test_opencode_plugin.py
             tests/test_opencode_adapter.py
             tests/test_opencode_adapter_files.py
+            tests/test_opencode_adapter_parents.py
             tests/fixtures/opencode/metadata_denial_linux.py
             tests/test_cli_opencode_adapter.py
             tests/test_cli_participants.py
@@ -256,6 +257,7 @@ jobs:
             tests/test_opencode_plugin.py \
             tests/test_opencode_adapter.py \
             tests/test_opencode_adapter_files.py \
+            tests/test_opencode_adapter_parents.py \
             tests/fixtures/opencode/metadata_denial_linux.py \
             tests/test_cli_opencode_adapter.py \
             tests/test_cli_participants.py \

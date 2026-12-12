@@ -150,7 +150,6 @@ max_complexity = 10
 "src/synapse_channel/mcp/http_application.py::build_http_mcp_app" = 12
 "src/synapse_channel/mcp/http_arguments.py::HttpArgumentPolicy.authorize" = 12
 "src/synapse_channel/mcp/registration.py::build_mcp_server" = 19
-"src/synapse_channel/opencode_adapter_files.py::_validate_directory_chain" = 12
 "src/synapse_channel/operations/seat_model_apply.py::apply_to_seat" = 11
 "src/synapse_channel/operations/spec.py::OperationSpec.__post_init__" = 12
 "src/synapse_channel/participants/gemini_stream.py::parse_gemini_stream" = 13

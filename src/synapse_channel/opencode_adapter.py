@@ -39,6 +39,11 @@ class OpenCodePaths:
     config: Path
     plugin: Path
 
+    @property
+    def root(self) -> Path:
+        """Return the resolved project or configuration root above the OpenCode assets."""
+        return self.config.parent.parent
+
 
 def resolve_opencode_paths(
     *,

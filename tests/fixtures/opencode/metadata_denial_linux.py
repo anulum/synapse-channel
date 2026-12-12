@@ -116,5 +116,45 @@ def test_kernel_metadata_refusal_preserves_the_target_and_closes_the_temporary_f
     assert read_text_snapshot(control).text == "after child"
 
 
+def test_selected_root_controls_existing_private_children(tmp_path: Path) -> None:
+    """Reject unsafe project permissions even when both asset parents are private."""
+    project = tmp_path / "repo"
+    base = project / ".opencode"
+    (base / "plugins").mkdir(mode=0o700, parents=True)
+    base.chmod(0o700)
+    command = (
+        sys.executable,
+        "-m",
+        "synapse_channel.cli",
+        "adapters",
+        "opencode",
+        "install",
+        "--project",
+        str(project),
+        "--identity",
+        "repo/opencode",
+        "--synapse-bin",
+        sys.executable,
+    )
+    project.chmod(0o777)
+    try:
+        result = subprocess.run(command, capture_output=True, text=True, timeout=20, check=False)
+        assert result.returncode == 2, result.stdout + result.stderr
+        assert "writable by group or others" in result.stderr
+        assert list((base / "plugins").iterdir()) == []
+        assert not (base / "opencode.json").exists()
+    finally:
+        project.chmod(0o700)
+    subprocess.run(command, capture_output=True, timeout=20, check=True)
+    subprocess.run(
+        [*command[:5], "uninstall", "--project", str(project)],
+        capture_output=True,
+        timeout=20,
+        check=True,
+    )
+    assert not (base / "opencode.json").exists()
+    assert list((base / "plugins").iterdir()) == []
+
+
 if __name__ == "__main__":
     _exercise_refused_write(Path(sys.argv[1]), bool(int(sys.argv[2])))

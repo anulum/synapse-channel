@@ -161,10 +161,31 @@ The installer owns only:
 
 It refuses to overwrite an unowned entry or plugin. Configuration reads are
 bounded to one MiB and 512 JSON levels. Automatic editing accepts strict
-JSON only and refuses to rewrite JSONC. Filesystem mutation rejects final-component symlinks,
-non-regular or foreign-owned files, snapshots changed before replacement, and
-unsafe modes. Replacement is same-directory, private, fsynced, and atomic.
-Existing user keys and the OpenCode `$schema` key are preserved.
+JSON only and refuses to rewrite JSONC. It preserves existing user keys and
+the OpenCode `$schema` key.
+
+The adapter resolves the selected project or configuration root once. A
+user-selected alias can point to that root. Install, status and uninstall
+check each directory from that root to the config and plugin, including
+directories that appear during creation. Links and Windows reparse points
+inside the tree cause a refusal. On POSIX you must own the managed
+directories. If the root is missing, the check starts at its nearest
+existing parent. Group write requires a
+[verified private group](../SECURITY.md#group-writable-paths-of-your-private-group).
+A private `plugins/` directory cannot compensate for a project writable
+by other users.
+
+The adapter rejects non-regular files, unsafe permissions and changed
+snapshots. A snapshot records its absolute target, even for a missing file.
+The adapter rechecks the directory path before publishing or removing a file.
+It flushes the replacement to disk in the same directory and checks that the
+temporary name still identifies the file it created before renaming or
+cleaning it up.
+
+Each rename is atomic. These checks detect observed changes. They cannot
+prevent a concurrent change after the last check or make the two files a
+single transaction. Avoid simultaneous edits. After a refusal, inspect both
+paths with `synapse adapters opencode status` before retrying.
 
 Inspect either generated asset without writing it:
 

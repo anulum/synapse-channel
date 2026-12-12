@@ -39,7 +39,10 @@ Use `--profile-root` to keep a host's settings isolated. The root means
 `CLAUDE_CONFIG_DIR` for Claude Code, `CODEX_HOME` for Codex, the parent of
 `opencode/` for OpenCode, and `PI_CODING_AGENT_DIR` for Pi. Without an override,
 the host's corresponding environment variable or normal user directory is used.
-No action edits a different host's profile.
+No action edits a different host's profile. For OpenCode, the native adapter
+[checks the selected root and managed directories](opencode.md#ownership-and-reversible-changes)
+before editing either asset. Inspect the profile permissions if a private
+plugin directory still produces an unsafe parent error.
 
 ```bash
 synapse integrations list

@@ -645,6 +645,7 @@ jobs:
           tests/test_mcp_wake_storage_control.py
           tests/test_native_hook_spool.py
           tests/test_opencode_adapter_files.py
+          tests/test_opencode_adapter_parents.py
           tests/test_opencode_api_endpoint_port.py
           tests/test_opencode_auth.py
           tests/test_opencode_windows_native.py

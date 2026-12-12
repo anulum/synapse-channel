@@ -320,6 +320,8 @@ opt-in. See [installation profiles](docs/installation.md#usage-profiles-and-acti
 
 The [OpenCode API participant](docs/opencode.md#participant-fabric) checks
 reply ownership and keeps cancellation separate across simultaneous sessions.
+The [OpenCode installer](docs/opencode.md#ownership-and-reversible-changes)
+checks each managed directory before changing the plugin or MCP settings.
 
 ### Optional Participant memory recall
 
@@ -2004,7 +2006,7 @@ an installed protected runtime or revocation fencing.
 | Classes | 1845 |
 | Wire message types | 139 |
 | CLI subcommands | 377 |
-| Test functions | 17704 |
+| Test functions | 17710 |
 | Benchmark harnesses | 17 |
 | Documentation pages | 108 |
 | GitHub Actions workflows | 34 |
