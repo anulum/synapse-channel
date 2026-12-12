@@ -42,6 +42,7 @@
 @media (min-width: 641px) {
   .deck.deck--allowances { grid-template-columns: minmax(0, 1fr); }
   .deck--allowances > .deck__stack:not(.deck__stack--roster),
+  .deck--allowances > .seg--board,
   .deck--allowances .seg--reliability { display: none; }
   .deck--allowances > .deck__stack--roster { grid-template-rows: minmax(0, 1fr); }
   .deck--allowances .allowances__accounts { grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }

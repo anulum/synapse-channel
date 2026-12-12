@@ -298,6 +298,23 @@ policy schema and file-mode requirements.
     by shell history, screenshot, or documentation. Prefer token files with
     owner-only permissions.
 
+## Open team and work details
+
+**Team and work** sits beside the activity timeline on a wide screen and
+above it on a phone. Select a name or task ID to open its detail drawer.
+The first item follows the same order as the roster or task board.
+
+- **Team** counts roster entries in the selected scope, including owners of
+  lingering claims. Use **Agents online** for live presence.
+- **In progress** counts tasks explicitly marked `in_progress`.
+- **Blocked** includes explicitly blocked tasks and open tasks waiting for
+  a prerequisite. A task with several unmet prerequisites counts once.
+
+The focus filter narrows the task counts. The team still covers the selected
+scope. **Shown tasks only** marks a focused or capped board. A stale or
+missing snapshot hides the counts until a current reading arrives.
+The summary is absent in historical replay and the Fleet mirror.
+
 ## Read the HUD
 
 The top strip answers whether the page is current before it shows detail:

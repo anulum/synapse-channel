@@ -56,9 +56,9 @@ body {
 .shell {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: minmax(var(--hud-h), auto) auto auto auto auto 1fr;
+  grid-template-rows: max-content auto auto auto auto 1fr;
   height: 100vh;
-  overflow: hidden;
+  overflow: auto;
 }
 
 /* ---------- shared selection and filter context ---------- */
@@ -284,6 +284,7 @@ body {
 
 /* ---------- HUD ---------- */
 .hud {
+  min-height: var(--hud-h);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1583,6 +1584,7 @@ body {
 }
 
 .inspector__tab {
+  min-height: 30px;
   flex: none;
   appearance: none;
   border: 0;
@@ -1608,6 +1610,7 @@ body {
 }
 
 .inspector__tab-count {
+  margin-inline-start: 0.45em;
   font-family: var(--font-mono);
   font-weight: 700;
   color: var(--ink);
@@ -3297,6 +3300,7 @@ body {
 
 /* ---------- signal log query controls ---------- */
 .log-controls {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   gap: var(--sp-2);
@@ -3306,7 +3310,8 @@ body {
 }
 
 .log-controls__search {
-  flex: 1;
+  flex: 1 1 17rem;
+  min-height: 24px;
   min-width: 0;
   background: var(--abyss);
   border: 1px solid var(--line);
@@ -3811,6 +3816,26 @@ body {
    viewport, and the panels re-order by triage priority (risk first). The
    spine stays — it is the signature at every width. */
 
+/* Preserve usable rows for claims, roster and log when the HUD wraps.
+   Short screens can scroll the shell to reach the lower panels. */
+@media (min-width: 721px) {
+  .deck:not(.deck--allowances) {
+    min-height: 460px;
+  }
+}
+
+@media (min-width: 721px) and (max-width: 1100px) {
+  .deck:not(.deck--allowances) {
+    grid-template-rows: repeat(2, minmax(460px, 1fr));
+    min-height: 921px;
+  }
+
+  .deck:not(.deck--allowances) > .seg--board > .panel {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
+
 @media (max-width: 1100px) {
   .deck {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -4291,6 +4316,7 @@ body {
 }
 
 .board-chip {
+  min-height: 24px;
   border: 1px solid var(--line);
   border-radius: 10px;
   background: none;

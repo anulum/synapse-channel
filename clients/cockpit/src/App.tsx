@@ -35,6 +35,7 @@ import { ScopePicker } from "./components/ScopePicker";
 import { ScopeProvider } from "./components/ScopeTag";
 import { SelectionBar } from "./components/SelectionBar";
 import { SetupAssistant } from "./components/SetupAssistant";
+import { WorkOverview } from "./components/WorkOverview";
 import { TaskBoard } from "./components/TaskBoard";
 import { ToastStack } from "./components/ToastStack";
 import { useCockpitI18n } from "./context/CockpitI18n";
@@ -248,15 +249,27 @@ export function App(): JSX.Element {
           </p>
         )}
         {!fleetScope && (
-          <PanelBoundary name="Activity spine">
-            <ActivitySpine
-              key={feeds.provenance === "hub" ? "hub" : "derived"}
-              source={feeds.spineSource}
-              onBrush={setBrush}
-              brush={brush}
-              workspaceSelection={workspace.selection}
-            />
-          </PanelBoundary>
+          <div className="work-band">
+            {!replay.travelling && (
+              <WorkOverview
+                current={feeds.snap.status === "live" && view.connected}
+                partial={preferences.focus !== "" || boardTruncation(feeds.snap.snapshot).truncated}
+                roster={view.roster}
+                tasks={view.lensedBoard}
+                inspectAgent={overlays.inspectAgent}
+                inspectTask={overlays.inspectTask}
+              />
+            )}
+            <PanelBoundary name="Activity spine">
+              <ActivitySpine
+                key={feeds.provenance === "hub" ? "hub" : "derived"}
+                source={feeds.spineSource}
+                onBrush={setBrush}
+                brush={brush}
+                workspaceSelection={workspace.selection}
+              />
+            </PanelBoundary>
+          </div>
         )}
         {!observed && (
           <>

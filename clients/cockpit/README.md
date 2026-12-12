@@ -42,6 +42,11 @@ across all five interface languages and both display densities.
   **density** and **theme** toggles (compact row rhythm; a WCAG-AA
   warm-paper light variant — stored choice wins, the OS preference decides
   otherwise), liveness beacon + freshness stamp.
+- **[Team and work](../../docs/cockpit.md#open-team-and-work-details)**
+  shows the roster size and the visible in-progress and blocked tasks.
+  Select the first member or task in each group to inspect it. The summary
+  sits above the activity spine on phones. Event search and its controls
+  wrap inside the log panel even on a wide screen with narrow columns.
 - **Activity spine** — four lanes (presence, claims, task, risk) of discrete
   impulses at true timestamps against an amber now-edge, with a semantic
   colour legend. The risk lane is deliberately quiet; a deflection there is
@@ -143,7 +148,7 @@ first), with the spine kept at every width.
 | `/merkle-proof.json?seq=N` | on verify | RFC 6962 inclusion proof for one event; the root is recomputed in the browser (optional) |
 | `/sessions.json` | 30 s poll | per-session cost/turn/token telemetry with task attribution (optional) |
 | `/waits.json` | 15 s poll | tasks standing behind unmet dependencies — the pending decision queue (optional) |
-| `/health-anomalies.json` | 30 s poll | the hub's causal-graph anomaly report: orphaned / dangling / stale (optional) |
+| `/health-anomalies.json` | 120 s poll | the hub's causal-graph anomaly report: orphaned / dangling / stale (optional) |
 | `/receipts.json?since=SEQ&limit=N` | 2 s incremental | universal receipts projected from receipt-bearing durable events (optional) |
 | `/operator-actions.json?since=SEQ&limit=N` | 2 s incremental | governed operator-relay audit history from durable `operator_relay` events (optional) |
 | `/operations.json?before=SEQ` | 10 s poll while the tab is open | one page of the declared operations, newest first, each with its state (optional) |

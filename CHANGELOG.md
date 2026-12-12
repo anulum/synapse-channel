@@ -20,6 +20,11 @@ execution evidence when carrying a release claim forward.
 
 ### Changed
 
+- Open the first team member, task in progress or blocked task directly
+  from the cockpit summary. Counts follow the visible board and disappear
+  when the snapshot goes stale. Tablets show the team beside the board,
+  and event search wraps inside narrow panels.
+
 - The weekly discovery review updated the public baseline to 1,147 MCP
   and provider observations. Withdrawn entries and publisher conflicts
   no longer receive integration suggestions. No new integration was approved.

@@ -246,10 +246,10 @@ delivers it today:
     <img src="docs/assets/feature-dark-seat.png" width="1170" alt="A dark-seat alert naming the missing exact waiter, affected claim, and permanent synapse arm remedy">
   </p>
 
-- **Read the fleet from one cockpit.** [`synapse dashboard`](docs/studio.md) serves the local command centre, exact-status task columns, claims, conflicts, security posture, and an optional durable event feed; the read-only Studio projection adds no new hub authority.
+- **Read the fleet from one cockpit.** [Team and work](docs/cockpit.md#open-team-and-work-details) shows the roster size, work in progress and blocked tasks. Select the first listed member or task to open its details. [`synapse dashboard`](docs/studio.md) serves the local command centre, exact-status task columns, claims, conflicts, security posture, and an optional durable event feed; the read-only Studio projection adds no new hub authority.
 
   <p align="center">
-    <img src="docs/assets/feature-cockpit.png" width="1280" alt="The dark Synapse operator cockpit showing a demonstration fleet: live status, activity spine, fleet roster, claims, task board, risk rail, findings, and signal log">
+    <img src="docs/assets/feature-cockpit.png" width="1280" alt="The dark Synapse operator cockpit showing a demonstration fleet: live status, team and work summary, activity spine, fleet roster, claims, task board, risk rail, findings, and signal log">
   </p>
 
 - **Connect existing agent protocols at the edge.** [`synapse mcp`](docs/mcp.md) exposes coordination tools and read-only resources over stdio; the [A2A bridge](docs/a2a-conformance.md) exposes a local Agent Card and HTTP+JSON surface while keeping its partial validation boundary explicit.

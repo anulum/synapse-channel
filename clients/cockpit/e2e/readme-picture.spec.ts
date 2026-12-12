@@ -48,6 +48,11 @@ test("the README picture shows a working fleet in the built cockpit", async ({ p
     for (const claim of fleet.claims) {
       await expect(page.getByRole("region", { name: "File-scope claims", exact: true })).toContainText(claim);
     }
+    // Let the first health report settle before LIGHT-204 is claimed.
+    // A poll between its claim and work update would correctly flag an
+    // orphan, then retain that intermediate observation for two minutes.
+    await expect(page.getByRole("region", { name: "Risk rail", exact: true }))
+      .toContainText("hub health anomalies · 1", { timeout: 20_000 });
     const { participants, tasks, claims, closed, finding } = await fleet.secondAct();
     expect(claims.length).toBe(fleet.claims.length + 1);
     expect(closed.length).toBeGreaterThan(0);

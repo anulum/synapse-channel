@@ -1,0 +1,119 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* Commercial license available */
+/* © Concepts 1996–2026 Miroslav Šotek. All rights reserved. */
+/* © Code 2020–2026 Miroslav Šotek. All rights reserved. */
+/* ORCID: 0009-0009-3560-0851 */
+/* Contact: www.anulum.li | protoscience@anulum.li */
+/* SYNAPSE CHANNEL — work summary and adjacent live activity */
+
+.work-band {
+  display: flex;
+  min-width: 0;
+  --spine-h: 106px;
+}
+
+.work-band .spine {
+  min-width: 0;
+  flex: 1;
+}
+
+.work-overview {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  width: clamp(348px, 38vw, 600px);
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  border-right: 1px solid var(--line);
+  font-family: var(--font-mono);
+}
+
+.work-overview > p {
+  margin: auto;
+  color: var(--ink-dim);
+  font-size: var(--fs-small);
+}
+
+.work-overview > small {
+  padding: 0 12px 3px;
+  font-size: var(--fs-tiny);
+  color: var(--sev-warn-text);
+}
+
+.work-overview__metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--line-soft);
+}
+
+.work-overview__metrics > * {
+  display: grid;
+  align-content: center;
+  gap: 3px;
+  padding: 6px clamp(8px, 1vw, 16px);
+  background: var(--panel);
+  color: var(--ink);
+  text-align: left;
+  font: inherit;
+  border: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.work-overview__metrics span,
+.work-overview__metrics small {
+  color: var(--ink-dim);
+  font-size: var(--fs-tiny);
+}
+
+.work-overview__metrics small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.work-overview__metrics strong {
+  font-size: 26px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.work-overview__metrics button {
+  cursor: pointer;
+  box-shadow: inset 0 3px var(--signal);
+}
+
+.work-overview__metrics button small {
+  color: var(--signal);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.work-overview__metrics[data-blocked="true"] > :last-child {
+  color: var(--sev-crit-text);
+  --signal: var(--sev-crit-text);
+}
+
+.work-overview__metrics button:hover,
+.work-overview__metrics button:focus-visible {
+  background: var(--panel-2);
+  outline: 2px solid var(--signal);
+  outline-offset: -2px;
+}
+
+@media (max-width: 1180px) {
+  .work-band .spine__legend { display: none; }
+}
+
+@media (max-width: 720px) {
+  .work-band {
+    display: block;
+    --spine-h: 76px;
+  }
+
+  .work-overview {
+    width: 100%;
+    border-right: 0;
+  }
+
+  .work-overview__metrics strong { font-size: 22px; }
+}
