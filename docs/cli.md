@@ -3353,6 +3353,10 @@ reaches a peer.
     `(hub, project)` pairs and a cause.
   - `status --pool ID` shows settled, held and headroom.
   - `audit --pool ID` shows every event, including refusals with their reasons.
+    Check for a closing event for each grant. A grant can expire with zero
+    outstanding exposure and no active agents while its last usage report is
+    still provisional. Conversely, a final report closes the grant, but an
+    overrun still blocks new grants until the owner reconciles it.
   - `reconcile --file RECONCILE.json` closes a reservation with an evidenced
     amount.
   - `verify --file VERIFY.json [--caller CALLER]` reads one reservation's live
