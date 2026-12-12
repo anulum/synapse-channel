@@ -2063,7 +2063,10 @@ requested floor and that ack, and names every registered consumer below the
 requested floor. `--release-feed-consumer NAME` leaves one consumer, such as one
 that is gone for good, out of the floor while the others still hold it. The
 release is journalled with the run and holds in every later run, until that
-consumer acks again and so registers anew. A name that holds no ack in the
+consumer acks again and so registers anew. When reading a stored
+`compaction_floor`, the hub takes only text names from its `released` list.
+For example, the number `7` leaves consumer `"7"` registered, and the hub
+still processes later names in the list. A name that holds no ack in the
 instance, a consumer already released included, is refused before anything is
 deleted.
 `--past-feed-acks` applies the requested floor past every consumer. A run that

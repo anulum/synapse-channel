@@ -204,6 +204,39 @@ def test_a_release_holds_in_later_runs_until_the_consumer_acks_again(tmp_path: P
     assert statements == ["after the slow consumer's return"]
 
 
+def test_mixed_release_entries_preserve_unread_findings_across_restarts(tmp_path: Path) -> None:
+    """A numeric entry cannot release a text name or hide a later valid release."""
+    path = tmp_path / "retention.db"
+    with EventStore(path) as store:
+        findings = _registered(store)
+        instance = _instance(store)
+        record_feed_ack(
+            store, consumer="7", hub_id=_HUB, journal_instance=instance, acked_seq=findings[2]
+        )
+        store.append(
+            EventKind.COMPACTION_FLOOR,
+            {
+                "journal_instance": instance,
+                "applied_floor": findings[1],
+                "released": [7, {"consumer": "R/fast"}, "R/slow"],
+            },
+        )
+
+    with EventStore(path) as store:
+        result = compact(store, _AGED, floor_seq=store.max_seq(), now=1000.0)
+        assert result.held_by_feed_acks == (("7", findings[2]), ("R/fast", findings[3]))
+        assert (result.floor_seq, result.findings_removed) == (findings[2], 3)
+
+    with EventStore(path) as store:
+        assert _statements(store) == ["f3"]
+        record_feed_ack(
+            store, consumer="7", hub_id=_HUB, journal_instance=instance, acked_seq=findings[3]
+        )
+        caught_up = compact(store, _AGED, floor_seq=store.max_seq(), now=1000.0)
+        assert (caught_up.floor_seq, caught_up.findings_removed) == (findings[3], 1)
+        assert _statements(store) == []
+
+
 def test_an_unknown_release_or_one_with_the_override_is_refused_before_any_deletion(
     tmp_path: Path,
 ) -> None:
