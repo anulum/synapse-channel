@@ -235,7 +235,10 @@ async def test_stop_joins_client_already_waiting_for_close_reply() -> None:
             assert connection is not None
             sock = connection.transport.get_extra_info("socket")
             assert sock is not None and sock.fileno() >= 0
-            server = hub.agent_sockets[agent.name]
+            # The welcome can reach the client before the hub binds its name.
+            async with asyncio.timeout(3.0):
+                while (server := hub.agent_sockets.get(agent.name)) is None:
+                    await asyncio.sleep(0.01)
             server.transport.pause_reading()
             try:
                 agent.running = False
