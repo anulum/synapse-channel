@@ -36,6 +36,10 @@ _Project map reviewed on 2026-12-12. Release numbers refer to individual
 projects. The [handoff example](#following-a-change-across-projects)
 distinguishes local checks from proposed interfaces._
 
+![Twelve projects by responsibility. ORDINANTIA handles work selection locally. IURISPRUDENTIA is the proposed specialist review project.](assets/acaacs_projects.svg)
+
+[Open the twelve-project map (SVG)](assets/acaacs_projects.svg)
+
 The group covers twelve projects. [ORDINANTIA](#ordinantia) connects a
 work item to its prerequisites, evidence and outstanding obligations.
 [IURISPRUDENTIA](#iurisprudentia) is the proposed place for questions
@@ -696,6 +700,10 @@ memory or coordination product cannot provide alone. The group's audits since
 
 ## Following a change across projects
 
+![An illustrative handover from intake and work selection through optional specialist review, verification, separate approval and later reassessment.](assets/acaacs_handover.svg)
+
+[Follow a request through six decisions (SVG)](assets/acaacs_handover.svg)
+
 Suppose a team wants to upgrade a shared dependency. The review can
 outlive the release if a contract later changes or a build is withdrawn.
 
@@ -705,6 +713,10 @@ outlive the release if a contract later changes or a build is withdrawn.
 | Does a term need interpretation? | The proposed IURISPRUDENTIA review would identify the applicable text and refer open questions to a person. | Only when requested. Keep the affected decision open while the answer is unresolved. |
 | Can the builds be used together? | RIGOR-FOUNDRY supplies the evidence. The host checks both versions, digests and signed statements through ORDINANTIA. | Local pilot. Matching version strings alone cannot establish compatibility. |
 | What should the next worker see? | SYNAPSE CHANNEL retains the event. REMANENTIA can recall relevant context. ORDINANTIA carries forward the remaining obligation. | Recheck the source and current authority before acting on recalled material. |
+
+![Fleet 0.14.0 requires Core 0.99.74. The manifest, dependency lock and packaged contract must agree before the pair can advance.](assets/acaacs_pair.svg)
+
+[Inspect the release compatibility checks (SVG)](assets/acaacs_pair.svg)
 
 For example, a new Core wheel can pass its own checks while Fleet still
 requires the earlier version. Changing only the dependency declaration
@@ -881,7 +893,8 @@ projects together.
 
 ## How to read the schematic
 
-The diagram shows the earlier ten-project layout. Read it together with
+The historical diagram below shows the earlier ten-project layout. Use
+the [current project map](assets/acaacs_projects.svg) and
 the [programme connections](#programme-connections) for ORDINANTIA and
 the proposed IURISPRUDENTIA review. Neither adds a mandatory runtime
 dependency to the projects shown here.

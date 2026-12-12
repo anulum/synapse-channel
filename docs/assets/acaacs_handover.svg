@@ -1,0 +1,67 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Commercial license available -->
+<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
+<!-- ORCID: 0009-0009-3560-0851 -->
+<!-- Contact: www.anulum.li | protoscience@anulum.li -->
+<!-- ACAACS — handover -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="1088" viewBox="0 0 1040 1088" role="img" aria-labelledby="title desc" font-family="Arial, Liberation Sans, sans-serif">
+<title id="title">From a request to a follow-up</title><desc id="desc">A worked example. Only a named reviewer can resolve a specialist question. A changed source reopens the affected decision.</desc>
+<rect x="1" y="1" width="1038" height="1086" rx="22" fill="#f3f6fa" stroke="#c8d5e2" stroke-width="2" stroke-dasharray="none"/>
+<rect x="1" y="1" width="1038" height="143" rx="21" fill="#0b2338" stroke="none" stroke-width="2" stroke-dasharray="none"/>
+<rect x="1" y="113" width="1038" height="32" rx="0" fill="#0b2338" stroke="none" stroke-width="2" stroke-dasharray="none"/>
+<text x="38" y="48" fill="#a2efdb" font-size="21" font-weight="700" text-anchor="start">ACAACS    /    SYSTEM MAP                                    02    /    03</text>
+<text x="36" y="108" fill="white" font-size="43" font-weight="700" text-anchor="start">From a request to a follow-up</text>
+<path d="M891 53 L942 30" fill="none" stroke="#6299a8" stroke-width="3" stroke-dasharray="none"/>
+<path d="M942 30 L992 65" fill="none" stroke="#6299a8" stroke-width="3" stroke-dasharray="none"/>
+<path d="M891 53 L933 106" fill="none" stroke="#6299a8" stroke-width="3" stroke-dasharray="none"/>
+<path d="M992 65 L933 106" fill="none" stroke="#6299a8" stroke-width="3" stroke-dasharray="none"/>
+<path d="M942 30 L933 106" fill="none" stroke="#6299a8" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="891" cy="53" r="8" fill="#a2efdb"/>
+<circle cx="942" cy="30" r="10" fill="#a2efdb"/>
+<circle cx="992" cy="65" r="9" fill="#a2efdb"/>
+<circle cx="933" cy="106" r="13" fill="#a2efdb"/>
+<path d="M69 225 L69 357" fill="none" stroke="#8094a8" stroke-width="4" stroke-dasharray="none"/>
+<circle cx="69" cy="231" r="31" fill="#2055a0"/>
+<text x="69" y="239" fill="white" font-size="23" font-weight="700" text-anchor="middle">01</text>
+<rect x="122" y="177" width="878" height="112" rx="14" fill="white" stroke="#c8d5e2" stroke-width="2" stroke-dasharray="none"/>
+<text x="143" y="219" fill="#0b2338" font-size="28" font-weight="700" text-anchor="start">Hold the source</text>
+<text x="976" y="218" fill="#2055a0" font-size="19" font-weight="700" text-anchor="end">SYNAPSE-CHANNEL</text>
+<text x="143" y="259" fill="#42576a" font-size="23" font-weight="450" text-anchor="start">Record the request. Keep external text separate from instructions.</text>
+<path d="M69 357 L69 489" fill="none" stroke="#8094a8" stroke-width="4" stroke-dasharray="7 6"/>
+<circle cx="69" cy="363" r="31" fill="#00695e"/>
+<text x="69" y="371" fill="white" font-size="23" font-weight="700" text-anchor="middle">02</text>
+<rect x="122" y="309" width="878" height="112" rx="14" fill="white" stroke="#c8d5e2" stroke-width="2" stroke-dasharray="none"/>
+<text x="143" y="351" fill="#0b2338" font-size="28" font-weight="700" text-anchor="start">Select eligible work</text>
+<text x="976" y="350" fill="#00695e" font-size="19" font-weight="700" text-anchor="end">ORDINANTIA</text>
+<text x="143" y="391" fill="#42576a" font-size="23" font-weight="450" text-anchor="start">Check prerequisites, the intended recipient and the review window.</text>
+<path d="M69 489 L69 621" fill="none" stroke="#8094a8" stroke-width="4" stroke-dasharray="7 6"/>
+<circle cx="69" cy="495" r="31" fill="#944907"/>
+<text x="69" y="503" fill="white" font-size="23" font-weight="700" text-anchor="middle">03</text>
+<rect x="122" y="441" width="878" height="112" rx="14" fill="#fff8ed" stroke="#944907" stroke-width="2" stroke-dasharray="8 5"/>
+<text x="143" y="483" fill="#0b2338" font-size="28" font-weight="700" text-anchor="start">Does a contract apply?</text>
+<text x="976" y="482" fill="#944907" font-size="19" font-weight="700" text-anchor="end">IURISPRUDENTIA</text>
+<text x="143" y="523" fill="#42576a" font-size="23" font-weight="450" text-anchor="start">Proposed referral. Hold the affected decision for a named reviewer.</text>
+<path d="M69 621 L69 753" fill="none" stroke="#8094a8" stroke-width="4" stroke-dasharray="none"/>
+<circle cx="69" cy="627" r="31" fill="#694098"/>
+<text x="69" y="635" fill="white" font-size="23" font-weight="700" text-anchor="middle">04</text>
+<rect x="122" y="573" width="878" height="112" rx="14" fill="white" stroke="#c8d5e2" stroke-width="2" stroke-dasharray="none"/>
+<text x="143" y="615" fill="#0b2338" font-size="28" font-weight="700" text-anchor="start">Verify the proposed change</text>
+<text x="976" y="614" fill="#694098" font-size="19" font-weight="700" text-anchor="end">RIGOR-FOUNDRY</text>
+<text x="143" y="655" fill="#42576a" font-size="23" font-weight="450" text-anchor="start">Compare the rebuilt evidence with the signed release statement.</text>
+<path d="M69 753 L69 885" fill="none" stroke="#8094a8" stroke-width="4" stroke-dasharray="none"/>
+<circle cx="69" cy="759" r="31" fill="#2055a0"/>
+<text x="69" y="767" fill="white" font-size="23" font-weight="700" text-anchor="middle">05</text>
+<rect x="122" y="705" width="878" height="112" rx="14" fill="white" stroke="#c8d5e2" stroke-width="2" stroke-dasharray="none"/>
+<text x="143" y="747" fill="#0b2338" font-size="28" font-weight="700" text-anchor="start">Decide and record</text>
+<text x="976" y="746" fill="#2055a0" font-size="19" font-weight="700" text-anchor="end">OPERATOR</text>
+<text x="143" y="787" fill="#42576a" font-size="23" font-weight="450" text-anchor="start">Authorise separately. Record the observed outcome or mark it unknown.</text>
+<circle cx="69" cy="891" r="31" fill="#00695e"/>
+<text x="69" y="899" fill="white" font-size="23" font-weight="700" text-anchor="middle">06</text>
+<rect x="122" y="837" width="878" height="112" rx="14" fill="white" stroke="#c8d5e2" stroke-width="2" stroke-dasharray="none"/>
+<text x="143" y="879" fill="#0b2338" font-size="28" font-weight="700" text-anchor="start">Carry obligations forward</text>
+<text x="976" y="878" fill="#00695e" font-size="19" font-weight="700" text-anchor="end">ORDINANTIA  +  REMANENTIA</text>
+<text x="143" y="919" fill="#42576a" font-size="23" font-weight="450" text-anchor="start">Keep the owner, due date and source. Recheck recalled information.</text>
+<rect x="38" y="981" width="962" height="77" rx="14" fill="#0b2338" stroke="none" stroke-width="2" stroke-dasharray="none"/>
+<text x="519" y="1029" fill="#a2efdb" font-size="25" font-weight="700" text-anchor="middle">Changed source or withdrawn approval? Reopen the affected decision.</text>
+</svg>

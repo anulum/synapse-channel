@@ -1,0 +1,89 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Commercial license available -->
+<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
+<!-- ORCID: 0009-0009-3560-0851 -->
+<!-- Contact: www.anulum.li | protoscience@anulum.li -->
+<!-- ACAACS — projects -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="1142" viewBox="0 0 1040 1142" role="img" aria-labelledby="title desc" font-family="Arial, Liberation Sans, sans-serif">
+<title id="title">Twelve projects, six responsibilities</title><desc id="desc">Each project has its own delivery status. ORDINANTIA is local. IURISPRUDENTIA is a proposed review workflow.</desc>
+<rect x="1" y="1" width="1038" height="1140" rx="22" fill="#f3f6fa" stroke="#c8d5e2" stroke-width="2" stroke-dasharray="none"/>
+<rect x="1" y="1" width="1038" height="143" rx="21" fill="#0b2338" stroke="none" stroke-width="2" stroke-dasharray="none"/>
+<rect x="1" y="113" width="1038" height="32" rx="0" fill="#0b2338" stroke="none" stroke-width="2" stroke-dasharray="none"/>
+<text x="38" y="48" fill="#a2efdb" font-size="21" font-weight="700" text-anchor="start">ACAACS    /    SYSTEM MAP                                    01    /    03</text>
+<text x="36" y="108" fill="white" font-size="43" font-weight="700" text-anchor="start">Twelve projects, six responsibilities</text>
+<path d="M891 53 L942 30" fill="none" stroke="#6299a8" stroke-width="3" stroke-dasharray="none"/>
+<path d="M942 30 L992 65" fill="none" stroke="#6299a8" stroke-width="3" stroke-dasharray="none"/>
+<path d="M891 53 L933 106" fill="none" stroke="#6299a8" stroke-width="3" stroke-dasharray="none"/>
+<path d="M992 65 L933 106" fill="none" stroke="#6299a8" stroke-width="3" stroke-dasharray="none"/>
+<path d="M942 30 L933 106" fill="none" stroke="#6299a8" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="891" cy="53" r="8" fill="#a2efdb"/>
+<circle cx="942" cy="30" r="10" fill="#a2efdb"/>
+<circle cx="992" cy="65" r="9" fill="#a2efdb"/>
+<circle cx="933" cy="106" r="13" fill="#a2efdb"/>
+<rect x="30" y="176" width="478" height="380" rx="17" fill="white" stroke="#c8d5e2" stroke-width="2" stroke-dasharray="none"/>
+<rect x="53" y="196" width="40" height="38" rx="10" fill="#2055a0" stroke="none" stroke-width="2" stroke-dasharray="none"/>
+<text x="73" y="223" fill="white" font-size="23" font-weight="700" text-anchor="middle">1</text>
+<text x="109" y="225" fill="#0b2338" font-size="29" font-weight="700" text-anchor="start">Coordination</text>
+<path d="M53 252 L484 252" fill="none" stroke="#c8d5e2" stroke-width="2" stroke-dasharray="none"/>
+<text x="53" y="290" fill="#2055a0" font-size="24" font-weight="700" text-anchor="start">SYNAPSE-CHANNEL</text>
+<text x="53" y="325" fill="#42576a" font-size="23" font-weight="450" text-anchor="start">Coordinate claims and receipts</text>
+<path d="M53 350 L484 350" fill="none" stroke="#c8d5e2" stroke-width="2" stroke-dasharray="none"/>
+<text x="53" y="388" fill="#2055a0" font-size="24" font-weight="700" text-anchor="start">SYNAPSE-CHANNEL-FLEET</text>
+<text x="53" y="423" fill="#42576a" font-size="23" font-weight="450" text-anchor="start">Connect hubs across machines</text>
+<path d="M53 448 L484 448" fill="none" stroke="#c8d5e2" stroke-width="2" stroke-dasharray="none"/>
+<text x="53" y="486" fill="#2055a0" font-size="24" font-weight="700" text-anchor="start">ORDINANTIA</text>
+<text x="53" y="521" fill="#42576a" font-size="23" font-weight="450" text-anchor="start">Select work and track obligations</text>
+<rect x="330" y="460" width="154" height="33" rx="16" fill="#e5efff" stroke="none" stroke-width="2" stroke-dasharray="none"/>
+<text x="407" y="484" fill="#2055a0" font-size="19" font-weight="700" text-anchor="middle">LOCAL</text>
+<rect x="532" y="176" width="478" height="380" rx="17" fill="white" stroke="#c8d5e2" stroke-width="2" stroke-dasharray="none"/>
+<rect x="555" y="196" width="40" height="38" rx="10" fill="#00695e" stroke="none" stroke-width="2" stroke-dasharray="none"/>
+<text x="575" y="223" fill="white" font-size="23" font-weight="700" text-anchor="middle">2</text>
+<text x="611" y="225" fill="#0b2338" font-size="29" font-weight="700" text-anchor="start">Assurance</text>
+<path d="M555 252 L986 252" fill="none" stroke="#c8d5e2" stroke-width="2" stroke-dasharray="none"/>
+<text x="555" y="290" fill="#00695e" font-size="24" font-weight="700" text-anchor="start">DIRECTOR-AI</text>
+<text x="555" y="325" fill="#42576a" font-size="23" font-weight="450" text-anchor="start">Check answers against evidence</text>
+<path d="M555 350 L986 350" fill="none" stroke="#c8d5e2" stroke-width="2" stroke-dasharray="none"/>
+<text x="555" y="388" fill="#00695e" font-size="24" font-weight="700" text-anchor="start">DIRECTOR-CLASS-AI</text>
+<text x="555" y="423" fill="#42576a" font-size="23" font-weight="450" text-anchor="start">Review proposed actions</text>
+<path d="M555 448 L986 448" fill="none" stroke="#c8d5e2" stroke-width="2" stroke-dasharray="none"/>
+<text x="555" y="486" fill="#00695e" font-size="24" font-weight="700" text-anchor="start">DIRECTOR-AI-CLOUD</text>
+<text x="555" y="521" fill="#42576a" font-size="23" font-weight="450" text-anchor="start">Manage access and quotas</text>
+<rect x="30" y="580" width="478" height="280" rx="17" fill="white" stroke="#c8d5e2" stroke-width="2" stroke-dasharray="none"/>
+<rect x="53" y="600" width="40" height="38" rx="10" fill="#694098" stroke="none" stroke-width="2" stroke-dasharray="none"/>
+<text x="73" y="627" fill="white" font-size="23" font-weight="700" text-anchor="middle">3</text>
+<text x="109" y="629" fill="#0b2338" font-size="29" font-weight="700" text-anchor="start">Release checks</text>
+<path d="M53 656 L484 656" fill="none" stroke="#c8d5e2" stroke-width="2" stroke-dasharray="none"/>
+<text x="53" y="694" fill="#694098" font-size="24" font-weight="700" text-anchor="start">RIGOR-FOUNDRY</text>
+<text x="53" y="729" fill="#42576a" font-size="23" font-weight="450" text-anchor="start">Bind findings to evidence</text>
+<path d="M53 754 L484 754" fill="none" stroke="#c8d5e2" stroke-width="2" stroke-dasharray="none"/>
+<text x="53" y="792" fill="#694098" font-size="24" font-weight="700" text-anchor="start">SYNAPSE-POLICY-CHECK-ACTION</text>
+<text x="53" y="827" fill="#42576a" font-size="23" font-weight="450" text-anchor="start">Check receipts against CI policy</text>
+<rect x="532" y="580" width="478" height="280" rx="17" fill="white" stroke="#c8d5e2" stroke-width="2" stroke-dasharray="none"/>
+<rect x="555" y="600" width="40" height="38" rx="10" fill="#2055a0" stroke="none" stroke-width="2" stroke-dasharray="none"/>
+<text x="575" y="627" fill="white" font-size="23" font-weight="700" text-anchor="middle">4</text>
+<text x="611" y="629" fill="#0b2338" font-size="29" font-weight="700" text-anchor="start">Continuity</text>
+<path d="M555 656 L986 656" fill="none" stroke="#c8d5e2" stroke-width="2" stroke-dasharray="none"/>
+<text x="555" y="694" fill="#2055a0" font-size="24" font-weight="700" text-anchor="start">REMANENTIA</text>
+<text x="555" y="729" fill="#42576a" font-size="23" font-weight="450" text-anchor="start">Recall earlier work and sources</text>
+<path d="M555 754 L986 754" fill="none" stroke="#c8d5e2" stroke-width="2" stroke-dasharray="none"/>
+<text x="555" y="792" fill="#2055a0" font-size="24" font-weight="700" text-anchor="start">REMANENTIA-PORTAL</text>
+<text x="555" y="827" fill="#42576a" font-size="23" font-weight="450" text-anchor="start">Manage product access</text>
+<rect x="30" y="884" width="478" height="183" rx="17" fill="white" stroke="#944907" stroke-width="2" stroke-dasharray="9 6"/>
+<rect x="53" y="904" width="40" height="38" rx="10" fill="#944907" stroke="none" stroke-width="2" stroke-dasharray="none"/>
+<text x="73" y="931" fill="white" font-size="23" font-weight="700" text-anchor="middle">5</text>
+<text x="109" y="933" fill="#0b2338" font-size="29" font-weight="700" text-anchor="start">Specialist review</text>
+<path d="M53 960 L484 960" fill="none" stroke="#c8d5e2" stroke-width="2" stroke-dasharray="none"/>
+<text x="53" y="998" fill="#944907" font-size="24" font-weight="700" text-anchor="start">IURISPRUDENTIA</text>
+<text x="53" y="1033" fill="#42576a" font-size="23" font-weight="450" text-anchor="start">Prepare questions for a reviewer</text>
+<rect x="330" y="972" width="154" height="33" rx="16" fill="#fff0d9" stroke="none" stroke-width="2" stroke-dasharray="none"/>
+<text x="407" y="996" fill="#944907" font-size="19" font-weight="700" text-anchor="middle">PROPOSED</text>
+<rect x="532" y="884" width="478" height="183" rx="17" fill="white" stroke="#c8d5e2" stroke-width="2" stroke-dasharray="none"/>
+<rect x="555" y="904" width="40" height="38" rx="10" fill="#00695e" stroke="none" stroke-width="2" stroke-dasharray="none"/>
+<text x="575" y="931" fill="white" font-size="23" font-weight="700" text-anchor="middle">6</text>
+<text x="611" y="933" fill="#0b2338" font-size="29" font-weight="700" text-anchor="start">Output filtering</text>
+<path d="M555 960 L986 960" fill="none" stroke="#c8d5e2" stroke-width="2" stroke-dasharray="none"/>
+<text x="555" y="998" fill="#00695e" font-size="24" font-weight="700" text-anchor="start">HushLine</text>
+<text x="555" y="1033" fill="#42576a" font-size="23" font-weight="450" text-anchor="start">Limit and redact command output</text>
+<text x="520" y="1114" fill="#42576a" font-size="23" font-weight="500" text-anchor="middle">Groups show responsibilities. Each project has its own release cycle.</text>
+</svg>

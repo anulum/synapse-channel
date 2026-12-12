@@ -1,0 +1,51 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Commercial license available -->
+<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
+<!-- ORCID: 0009-0009-3560-0851 -->
+<!-- Contact: www.anulum.li | protoscience@anulum.li -->
+<!-- ACAACS — pair -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="846" viewBox="0 0 1040 846" role="img" aria-labelledby="title desc" font-family="Arial, Liberation Sans, sans-serif">
+<title id="title">Can these builds ship together?</title><desc id="desc">Fleet 0.14.0 pins Core 0.99.74. A mismatch in any of three independent records holds the pair. Passing checks cannot authorise publication.</desc>
+<rect x="1" y="1" width="1038" height="844" rx="22" fill="#f3f6fa" stroke="#c8d5e2" stroke-width="2" stroke-dasharray="none"/>
+<rect x="1" y="1" width="1038" height="143" rx="21" fill="#0b2338" stroke="none" stroke-width="2" stroke-dasharray="none"/>
+<rect x="1" y="113" width="1038" height="32" rx="0" fill="#0b2338" stroke="none" stroke-width="2" stroke-dasharray="none"/>
+<text x="38" y="48" fill="#a2efdb" font-size="21" font-weight="700" text-anchor="start">ACAACS    /    SYSTEM MAP                                    03    /    03</text>
+<text x="36" y="108" fill="white" font-size="43" font-weight="700" text-anchor="start">Can these builds ship together?</text>
+<path d="M891 53 L942 30" fill="none" stroke="#6299a8" stroke-width="3" stroke-dasharray="none"/>
+<path d="M942 30 L992 65" fill="none" stroke="#6299a8" stroke-width="3" stroke-dasharray="none"/>
+<path d="M891 53 L933 106" fill="none" stroke="#6299a8" stroke-width="3" stroke-dasharray="none"/>
+<path d="M992 65 L933 106" fill="none" stroke="#6299a8" stroke-width="3" stroke-dasharray="none"/>
+<path d="M942 30 L933 106" fill="none" stroke="#6299a8" stroke-width="3" stroke-dasharray="none"/>
+<circle cx="891" cy="53" r="8" fill="#a2efdb"/>
+<circle cx="942" cy="30" r="10" fill="#a2efdb"/>
+<circle cx="992" cy="65" r="9" fill="#a2efdb"/>
+<circle cx="933" cy="106" r="13" fill="#a2efdb"/>
+<rect x="34" y="178" width="446" height="173" rx="17" fill="white" stroke="#c8d5e2" stroke-width="2" stroke-dasharray="none"/>
+<text x="62" y="220" fill="#2055a0" font-size="23" font-weight="700" text-anchor="start">CORE</text>
+<text x="60" y="278" fill="#0b2338" font-size="51" font-weight="700" text-anchor="start">0.99.74</text>
+<text x="62" y="323" fill="#42576a" font-size="23" font-weight="450" text-anchor="start">Required by this Fleet release</text>
+<rect x="560" y="178" width="446" height="173" rx="17" fill="white" stroke="#c8d5e2" stroke-width="2" stroke-dasharray="none"/>
+<text x="588" y="220" fill="#00695e" font-size="23" font-weight="700" text-anchor="start">FLEET</text>
+<text x="586" y="278" fill="#0b2338" font-size="51" font-weight="700" text-anchor="start">0.14.0</text>
+<text x="588" y="323" fill="#42576a" font-size="23" font-weight="450" text-anchor="start">Private consumer</text>
+<path d="M482 265 L558 265" fill="none" stroke="#0b2338" stroke-width="4" stroke-dasharray="none"/>
+<path d="M482 265 L498 253" fill="none" stroke="#0b2338" stroke-width="4" stroke-dasharray="none"/>
+<path d="M482 265 L498 277" fill="none" stroke="#0b2338" stroke-width="4" stroke-dasharray="none"/>
+<text x="40" y="413" fill="#0b2338" font-size="30" font-weight="700" text-anchor="start">Three records must agree</text>
+<rect x="34" y="440" width="972" height="65" rx="10" fill="white" stroke="#c8d5e2" stroke-width="2" stroke-dasharray="none"/>
+<text x="56" y="482" fill="#2055a0" font-size="23" font-weight="700" text-anchor="start">01</text>
+<text x="114" y="482" fill="#0b2338" font-size="25" font-weight="700" text-anchor="start">Manifest</text>
+<text x="441" y="482" fill="#42576a" font-size="24" font-weight="450" text-anchor="start">Runtime, optional and test requirements</text>
+<rect x="34" y="516" width="972" height="65" rx="10" fill="white" stroke="#c8d5e2" stroke-width="2" stroke-dasharray="none"/>
+<text x="56" y="558" fill="#2055a0" font-size="23" font-weight="700" text-anchor="start">02</text>
+<text x="114" y="558" fill="#0b2338" font-size="25" font-weight="700" text-anchor="start">Dependency lock</text>
+<text x="441" y="558" fill="#42576a" font-size="24" font-weight="450" text-anchor="start">Exact wheel version and SHA-256 digest</text>
+<rect x="34" y="592" width="972" height="65" rx="10" fill="white" stroke="#c8d5e2" stroke-width="2" stroke-dasharray="none"/>
+<text x="56" y="634" fill="#2055a0" font-size="23" font-weight="700" text-anchor="start">03</text>
+<text x="114" y="634" fill="#0b2338" font-size="25" font-weight="700" text-anchor="start">Packaged contract</text>
+<text x="441" y="634" fill="#42576a" font-size="24" font-weight="450" text-anchor="start">Product pin, test window and capabilities</text>
+<rect x="34" y="693" width="972" height="119" rx="13" fill="#fff1db" stroke="none" stroke-width="2" stroke-dasharray="none"/>
+<text x="60" y="738" fill="#944907" font-size="28" font-weight="700" text-anchor="start">HOLD    /    Core 0.99.76 with unchanged Fleet 0.14.0</text>
+<text x="60" y="780" fill="#0b2338" font-size="24" font-weight="450" text-anchor="start">A newer wheel needs matching evidence and installed compatibility tests.</text>
+</svg>
