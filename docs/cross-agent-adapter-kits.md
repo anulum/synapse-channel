@@ -153,7 +153,10 @@ override the user default. Skill installation itself does not modify
 `config.toml`. The separate opt-in `--with-hook` flag installs the native
 `PreToolUse` claim guard once even when both Kimi skill scopes are selected.
 `--home` overrides and isolates the default user root for tests; otherwise both
-the user Skill and hook config respect `$KIMI_CODE_HOME`.
+the user Skill and hook config respect `$KIMI_CODE_HOME`. The
+[hook installer](claim-guard-hooks.md#getting-started) requires an
+owner-controlled config directory and a single-link configuration file.
+A separate hook failure can leave the selected skill installed.
 
 ### Local custody and recovery
 

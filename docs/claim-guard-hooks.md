@@ -159,11 +159,19 @@ synapse adapters install kimi --identity my-repo/kimi --with-hook
 
 The installer owns only the
 `synapse-channel:kimi-hook:{begin,end}` block. It validates the surrounding TOML,
-limits automatic edits to one MiB, rejects a final-component symlink or a config
-owned by another user, preserves the existing mode, writes a private `0600` file
-when creating one, and refuses a snapshot changed before replacement. It uses a
-same-directory temporary file, fsync, and atomic replacement. Kimi's host-level
-fail-open limitation still applies after installation.
+limits automatic edits to one MiB and rejects a final-component symlink, multiple
+hard links or a config owned by another user. Keep the config and its parent
+under your control. On POSIX a group write bit is acceptable only for a verified
+private group belonging to the owner. The installer preserves an existing mode
+and creates new files with mode `0600`.
+
+Each edit records the destination and the nearest existing parent, even for a
+missing config. The installer checks each new directory, writes and syncs a
+temporary file beside the config, verifies its identity and bytes, then checks
+for concurrent edits before atomic replacement. If the installer reports that
+the directory sync failed after a change, inspect the config before retrying.
+The change has already taken effect. Kimi's host-level fail-open limitation
+still applies after installation.
 
 For a secured hub, pass a file path rather than a token value:
 

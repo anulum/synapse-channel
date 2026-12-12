@@ -35,6 +35,9 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- The Kimi hook installer binds a file snapshot to its destination and parent.
+  It checks the staged file and target before replacement, preserves files that
+  replace its temporary file and reports directory sync failures after an edit.
 - The pane bridge now closes both output streams when a wait exits
   during a pane check or heartbeat. A refused check still discards the wake.
   The wait protocol accepts the standard Python subprocess signature

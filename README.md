@@ -803,6 +803,8 @@ repeatable paths and the unsupported behaviour that remains outside each demo.
   `$KIMI_CODE_HOME/config.toml` (default `~/.kimi-code/config.toml`), and
   `--uninstall-config` removes only that block. The equivalent combined Kimi
   path is `synapse adapters install kimi --identity my-repo/kimi --with-hook`.
+  Keep the Kimi config directory under your control. The installer refuses
+  multiple hard links and stops when it detects a concurrent edit.
 
   The [provider claim-hook guide](docs/claim-guard-hooks.md) documents exact tool
   coverage, token-file setup, and the native-host limits. These are bounded file
@@ -2012,7 +2014,7 @@ an installed protected runtime or revocation fencing.
 | Classes | 1846 |
 | Wire message types | 139 |
 | CLI subcommands | 377 |
-| Test functions | 17739 |
+| Test functions | 17749 |
 | Benchmark harnesses | 17 |
 | Documentation pages | 108 |
 | GitHub Actions workflows | 34 |

@@ -21,11 +21,14 @@ import os
 import stat
 import tempfile
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
 
+from synapse_channel.adapter_custody_files import validate_directory
 from synapse_channel.core.errors import SynapseError
+from synapse_channel.core.owner_private_group import write_bits_refusal
+from synapse_channel.durable_dir import sync_directory
 from synapse_channel.kimi_hook_installer import (
     contains_hook_block,
     plan_install_hook,
@@ -61,6 +64,9 @@ class ConfigSnapshot:
     file did not exist). The compare-before-write guard verifies it alongside the
     stat ``fingerprint``, so a same-size in-place rewrite within one ``mtime``/
     ``ctime`` resolution tick — invisible to stat metadata — is still refused.
+    The resolved destination and nearest existing parent bind an observation
+    to its original location, including observations of a missing file.
+    They are excluded from value comparisons for legacy content-only callers.
     """
 
     text: str
@@ -68,6 +74,8 @@ class ConfigSnapshot:
     fingerprint: _Fingerprint | None
     digest: bytes | None = None
     mode: int = 0o600
+    target: Path | None = field(default=None, compare=False)
+    boundary: tuple[Path, int, int] | None = field(default=None, compare=False)
 
 
 @dataclass(frozen=True)
@@ -104,30 +112,44 @@ def resolve_kimi_config_path(
 
 
 def _validate_regular_owner(path: Path, info: os.stat_result) -> None:
-    if not stat.S_ISREG(info.st_mode):
-        raise KimiHookConfigFileError(f"Kimi config must be a regular file: {path}")
+    """Reject non-regular, shared, exposed and oversized files before editing."""
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+        raise KimiHookConfigFileError(f"Kimi config must be a regular file with one link: {path}")
     if hasattr(os, "geteuid"):
         if info.st_uid != os.geteuid():
             raise KimiHookConfigFileError(f"Kimi config must be owned by the current user: {path}")
-    elif os.name == "nt":
+        if write_bits_refusal(info, path, expected_uid=os.geteuid()) is not None:
+            raise KimiHookConfigFileError(f"Kimi config is writable by another user: {path}")
+    else:
         from synapse_channel.core.secure_path import SecurePathError, assert_owner_only_file_path
 
         try:
-            assert_owner_only_file_path(path, purpose="Kimi config")
+            assert_owner_only_file_path(path, purpose="Kimi config", require_single_link=True)
         except SecurePathError as exc:
             raise KimiHookConfigFileError(f"Kimi config must be owner-only: {path}") from exc
-    if info.st_size > MAX_KIMI_CONFIG_BYTES:
+    _check_size(info.st_size)
+
+
+def _check_size(size: int) -> None:
+    """Apply the same byte ceiling to metadata and accumulated reads."""
+    if size > MAX_KIMI_CONFIG_BYTES:
         raise KimiHookConfigFileError(
             f"Kimi config exceeds the {MAX_KIMI_CONFIG_BYTES}-byte automatic-edit limit."
         )
 
 
-def _read_bounded(path: Path) -> tuple[os.stat_result, bytes]:
+def _read_bounded(path: Path, expected: os.stat_result) -> tuple[os.stat_result, bytes]:
     """Open ``path`` with ``O_NOFOLLOW``, validate it, and read its bounded bytes.
 
-    Returns the post-open ``fstat`` and the raw content.
+    Check the expected entry against the descriptor before and after reading,
+    then return the final metadata and the raw bytes.
     """
-    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    flags = (
+        os.O_RDONLY
+        | getattr(os, "O_NOFOLLOW", 0)
+        | getattr(os, "O_BINARY", 0)
+        | getattr(os, "O_NONBLOCK", 0)
+    )
     descriptor = os.open(path, flags)
     try:
         after = os.fstat(descriptor)
@@ -140,26 +162,57 @@ def _read_bounded(path: Path) -> tuple[os.stat_result, bytes]:
                 break
             chunks.append(chunk)
             total += len(chunk)
-            if total > MAX_KIMI_CONFIG_BYTES:
-                raise KimiHookConfigFileError(
-                    f"Kimi config exceeds the {MAX_KIMI_CONFIG_BYTES}-byte automatic-edit limit."
-                )
+            _check_size(total)
+        final = os.fstat(descriptor)
+        if (
+            _fingerprint(expected) != _fingerprint(after)
+            or total != final.st_size
+            or _fingerprint(after) != _fingerprint(final)
+            or not os.path.samestat(final, path.lstat())
+        ):
+            raise KimiHookConfigFileError("Kimi config changed while it was being opened or read.")
     finally:
         os.close(descriptor)
-    return after, b"".join(chunks)
+    return final, b"".join(chunks)
+
+
+def _boundary(directory: Path) -> tuple[Path, int, int]:
+    """Capture the nearest existing directory without creating it."""
+    for parent in directory.parents:
+        try:
+            info = directory.lstat()
+        except FileNotFoundError:
+            directory = parent
+        else:
+            return directory, info.st_dev, info.st_ino
+    info = directory.lstat()
+    return directory, info.st_dev, info.st_ino
+
+
+def _snapshot_target(path: Path, snapshot: ConfigSnapshot) -> Path:
+    """Refuse a different target or replacement of its observed parent."""
+    target = path.parent.resolve() / path.name
+    if snapshot.target is not None and target != snapshot.target:
+        raise KimiHookConfigFileError("Kimi config snapshot belongs to a different target.")
+    if snapshot.boundary is not None and _boundary(snapshot.boundary[0]) != snapshot.boundary:
+        raise KimiHookConfigFileError("Kimi config parent changed during the edit.")
+    return target
 
 
 def read_config_snapshot(path: Path) -> ConfigSnapshot:
     """Read one owner-controlled regular file without following its final symlink."""
+    path = path.parent.resolve() / path.name
+    boundary = _boundary(path.parent)
     try:
         before = path.lstat()
     except FileNotFoundError:
-        return ConfigSnapshot(text="", existed=False, fingerprint=None)
+        return ConfigSnapshot(
+            text="", existed=False, fingerprint=None, target=path, boundary=boundary
+        )
     _validate_regular_owner(path, before)
+    _check_parent(path.parent)
 
-    after, raw = _read_bounded(path)
-    if (before.st_dev, before.st_ino) != (after.st_dev, after.st_ino):
-        raise KimiHookConfigFileError("Kimi config changed while it was being opened.")
+    after, raw = _read_bounded(path, before)
     try:
         text = raw.decode("utf-8", errors="strict")
     except UnicodeDecodeError as exc:
@@ -172,10 +225,19 @@ def read_config_snapshot(path: Path) -> ConfigSnapshot:
         fingerprint=_fingerprint(after),
         digest=hashlib.sha256(raw).digest(),
         mode=stat.S_IMODE(after.st_mode),
+        target=path,
+        boundary=boundary,
     )
 
 
 def _assert_snapshot_current(path: Path, snapshot: ConfigSnapshot) -> None:
+    """Compare the observed destination, parent, metadata and exact bytes."""
+    _snapshot_target(path, snapshot)
+    directory, _, _ = snapshot.boundary or _boundary(path.parent)
+    _check_parent(directory)
+    for component in path.parent.relative_to(directory).parts:
+        directory /= component
+        _check_parent(directory)
     try:
         current = path.lstat()
     except FileNotFoundError:
@@ -190,7 +252,7 @@ def _assert_snapshot_current(path: Path, snapshot: ConfigSnapshot) -> None:
     # Re-read and compare the content digest as well as the stat fingerprint: a
     # same-size in-place rewrite within one mtime/ctime tick leaves the fingerprint
     # identical, so only the digest catches it.
-    info, raw = _read_bounded(path)
+    info, raw = _read_bounded(path, current)
     if (
         snapshot.fingerprint != _fingerprint(info)
         or snapshot.digest != hashlib.sha256(raw).digest()
@@ -198,72 +260,100 @@ def _assert_snapshot_current(path: Path, snapshot: ConfigSnapshot) -> None:
         raise KimiHookConfigFileError("Kimi config changed concurrently; no update was written.")
 
 
-def _fsync_directory(directory: Path) -> None:
-    """Durably flush directory metadata when the platform supports it.
+def _check_parent(directory: Path) -> None:
+    """Require the same owner-controlled parent as other local adapters."""
+    try:
+        validate_directory(directory)
+    except ValueError as exc:
+        raise KimiHookConfigFileError(
+            f"Kimi config parent is not a directory under owner control: {directory}"
+        ) from exc
 
-    Windows refuses ``os.open`` on directories (PermissionError / errno 13), so
-    directory fsync is skipped there after the file itself has already been
-    fsynced. On POSIX, keep the O_DIRECTORY + fsync durability path.
-    """
-    if os.name == "nt" or not hasattr(os, "O_DIRECTORY"):
-        return
-    flags = os.O_RDONLY | os.O_DIRECTORY
+
+def _prepare_parent(directory: Path, snapshot: ConfigSnapshot) -> None:
+    """Walk from the observed boundary, checking even concurrently created parents."""
+    current, _, _ = snapshot.boundary or _boundary(directory)
+    _check_parent(current)
+    for component in directory.relative_to(current).parts:
+        current /= component
+        try:
+            current.mkdir(mode=0o700)
+        except FileExistsError:
+            _check_parent(current)
+        else:
+            _check_parent(current)
+            sync_directory(current.parent)
+
+
+def _sync_change(directory: Path) -> None:
+    """Report a failed directory sync separately from a refused edit."""
     try:
-        descriptor = os.open(directory, flags)
-    except OSError:
-        return
+        sync_directory(directory)
+    except OSError as exc:
+        raise KimiHookConfigFileError(
+            f"Kimi config changed but its directory could not be synced: {directory}"
+        ) from exc
+
+
+def _same_stage(path: Path, created: os.stat_result) -> bool:
+    """Identify the original temporary file without following a replacement link."""
     try:
-        os.fsync(descriptor)
-    finally:
-        os.close(descriptor)
+        return os.path.samestat(created, path.lstat())
+    except FileNotFoundError:
+        return False
 
 
 def write_config_snapshot(path: Path, text: str, snapshot: ConfigSnapshot) -> None:
-    """Atomically replace ``path`` only when ``snapshot`` is still current."""
+    """Replace only the observed config, retaining owner edits and unrelated files."""
+    from synapse_channel.core.secure_path import apply_owner_only_file
+
+    path = _snapshot_target(path, snapshot)
     data = text.encode("utf-8")
     if len(data) > MAX_KIMI_CONFIG_BYTES:
         raise KimiHookConfigFileError(
             f"Updated Kimi config exceeds the {MAX_KIMI_CONFIG_BYTES}-byte limit."
         )
-    try:
-        path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    except FileExistsError as exc:
-        raise KimiHookConfigFileError(
-            f"Kimi config parent is not a directory: {path.parent}"
-        ) from exc
+    _prepare_parent(path.parent, snapshot)
     _assert_snapshot_current(path, snapshot)
-
-    from synapse_channel.core.secure_path import apply_owner_only_file
-
     descriptor, temporary_name = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
     temporary = Path(temporary_name)
+    created = None
     try:
-        if hasattr(os, "fchmod"):
-            os.fchmod(descriptor, snapshot.mode if snapshot.existed else 0o600)
-        with os.fdopen(descriptor, "wb", closefd=True) as handle:
-            descriptor = -1
+        with os.fdopen(descriptor, "wb") as handle:
+            created = os.fstat(descriptor)
+            if not hasattr(os, "fchmod"):
+                apply_owner_only_file(temporary)
             handle.write(data)
             handle.flush()
-            os.fsync(handle.fileno())
+            if hasattr(os, "fchmod"):
+                os.fchmod(descriptor, snapshot.mode if snapshot.existed else 0o600)
+            os.fsync(descriptor)
+        if not _same_stage(temporary, created):
+            raise KimiHookConfigFileError("Kimi config temporary file changed before publication.")
+        staged, raw = _read_bounded(temporary, temporary.lstat())
+        if not os.path.samestat(created, staged) or raw != data:
+            raise KimiHookConfigFileError(
+                "Kimi config temporary content changed before publication."
+            )
         _assert_snapshot_current(path, snapshot)
+        # Re-reading a large destination can outlast an edit to the stage.
+        if _fingerprint(temporary.lstat()) != _fingerprint(staged):
+            raise KimiHookConfigFileError("Kimi config temporary file changed during comparison.")
         os.replace(temporary, path)
-        # POSIX already has fchmod for mode preservation; Windows needs DACL.
-        if not hasattr(os, "fchmod"):
-            apply_owner_only_file(path)
-        _fsync_directory(path.parent)
+        _sync_change(path.parent)
     finally:
-        if descriptor >= 0:
-            os.close(descriptor)
-        temporary.unlink(missing_ok=True)
+        if created is not None and _same_stage(temporary, created):
+            temporary.unlink(missing_ok=True)
 
 
 def remove_config_snapshot(path: Path, snapshot: ConfigSnapshot) -> None:
     """Remove ``path`` only when the captured file identity is still current."""
     if not snapshot.existed:
         return
+    path = _snapshot_target(path, snapshot)
     _assert_snapshot_current(path, snapshot)
     path.unlink()
-    _fsync_directory(path.parent)
+    _sync_change(path.parent)
 
 
 def install_hook_config(
