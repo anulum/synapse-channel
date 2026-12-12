@@ -35,6 +35,10 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- The pane bridge now closes both output streams when a wait exits
+  during a pane check or heartbeat. A refused check still discards the wake.
+  The wait protocol accepts the standard Python subprocess signature
+  under runtime type checking.
 - A hub requesting port `0` on several addresses now retries only when
   another listener takes the port. A different failure closes all sockets
   from that attempt and reports its original cause. Embedders can use

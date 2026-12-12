@@ -1756,9 +1756,11 @@ active agent pane. If the pane disappeared or became inactive, the bridge stops
 that wait at once, so the hub drops the receiver within the interval plus a
 two-second stop, and the bridge exits without injecting or starting an owner
 application; supervision may then report and repair it through the ordinary
-service path. A
-delivered wake is followed by one more fresh check before any key is sent; the
-wait only signals the wake, so the message itself stays in the hub. The wait is
+service path. If the wait exits during a pane check, the bridge closes both
+output streams. A failed check still prevents delivery of that wake.
+
+A delivered wake is followed by one more fresh check before any key is sent.
+The wait only signals the wake, so the message itself stays in the hub. The wait is
 bound to the bridge: it exits when the bridge dies, even after `SIGKILL`. A
 `--synapse-bin` older than this behaviour is detected once and keeps the former
 one-wait-per-interval cycle. The same single wait serves a pane whose wake is

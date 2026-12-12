@@ -13,6 +13,7 @@ import os
 import subprocess
 import sys
 from collections.abc import Mapping, Sequence
+from pathlib import Path
 
 import pytest
 
@@ -121,3 +122,60 @@ def test_stopping_kills_a_child_that_ignores_sigterm_and_reaps_a_finished_one() 
     ) as finished:
         finished.wait(timeout=20)
         assert stop_wait(finished) == 5
+
+
+@pytest.mark.parametrize("outcome", ["accepted", "refused", "probe_error", "heartbeat_error"])
+def test_child_exiting_during_a_callback_closes_both_pipes(tmp_path: Path, outcome: str) -> None:
+    """A wait may exit between its communicate timeout and the callback returning."""
+    ready = tmp_path / "finish"
+    command = [
+        sys.executable,
+        "-c",
+        "import pathlib, sys, time\n"
+        "finish = pathlib.Path(sys.argv[1])\n"
+        "end = time.monotonic() + 20\n"
+        "while not finish.exists() and time.monotonic() < end: time.sleep(0.01)\n"
+        "print('wake')\n"
+        "print('notice', file=sys.stderr)\n",
+        str(ready),
+    ]
+    spawner = _Recorder()
+
+    def heartbeat() -> None:
+        """Let the real child write and exit while the callback owns the thread."""
+        ready.touch()
+        (child,) = spawner.children
+        assert child.wait(timeout=10) == 0
+        if outcome == "heartbeat_error":
+            raise RuntimeError("heartbeat_error")
+
+    def probe() -> int:
+        """Report the target state only after the wait has exited."""
+        if outcome == "probe_error":
+            raise RuntimeError("probe_error")
+        return 7 if outcome == "refused" else 0
+
+    def run() -> tuple[subprocess.CompletedProcess[str], int]:
+        """Run the bridge against its real, synchronised waiter."""
+        return run_probed_wait(
+            command, env=os.environ, interval=0.1, probe=probe, heartbeat=heartbeat, spawner=spawner
+        )
+
+    if outcome.endswith("_error"):
+        with pytest.raises(RuntimeError, match=outcome):
+            run()
+    else:
+        result, refusal = run()
+        if outcome == "refused":
+            assert (result.returncode, result.stdout, result.stderr, refusal) == (2, "", "", 7)
+        else:
+            assert (result.returncode, result.stdout, result.stderr, refusal) == (
+                0,
+                "wake\n",
+                "notice\n",
+                0,
+            )
+    (child,) = spawner.children
+    assert child.returncode == 0
+    assert child.stdout is not None and child.stdout.closed
+    assert child.stderr is not None and child.stderr.closed

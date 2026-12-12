@@ -34,25 +34,22 @@ class WaitProcess(Protocol):
 
     returncode: int | None
 
-    def communicate(self, *, timeout: float | None = None) -> tuple[str, str]:
-        """Wait for exit, returning standard output and error."""
-        ...
+    def communicate(
+        self, input: str | None = None, timeout: float | None = None
+    ) -> tuple[str, str]:
+        """Exchange text with the child and return its standard output and error."""
 
     def poll(self) -> int | None:
         """Return the exit code, or ``None`` while running."""
-        ...
 
     def wait(self, timeout: float | None = None) -> int:
         """Wait for exit and return the exit code."""
-        ...
 
     def terminate(self) -> None:
         """Send ``SIGTERM``."""
-        ...
 
     def kill(self) -> None:
         """Send ``SIGKILL``."""
-        ...
 
 
 class WaitSpawner(Protocol):
@@ -68,7 +65,6 @@ class WaitSpawner(Protocol):
         env: Mapping[str, str],
     ) -> WaitProcess:
         """Start the wait child."""
-        ...
 
 
 def _popen(
@@ -80,7 +76,10 @@ def _popen(
 
 
 def stop_wait(process: WaitProcess, *, grace: float = DEFAULT_TERMINATE_GRACE) -> int:
-    """Stop a running wait: ``SIGTERM``, a bounded wait, then ``SIGKILL``; always reap it.
+    """Drain and reap the wait, even if it exited during a pane callback.
+
+    A running child gets ``SIGTERM`` and a bounded grace period before ``SIGKILL``.
+    Polling a finished child collects its status but leaves both pipes open.
 
     Parameters
     ----------
@@ -96,11 +95,11 @@ def stop_wait(process: WaitProcess, *, grace: float = DEFAULT_TERMINATE_GRACE) -
     """
     if process.poll() is None:
         process.terminate()
-        try:
-            process.communicate(timeout=grace)
-        except process_launch.TimeoutExpired:
-            process.kill()
-            process.communicate()
+    try:
+        process.communicate(timeout=grace)
+    except process_launch.TimeoutExpired:
+        process.kill()
+        process.communicate()
     return process.wait()
 
 
@@ -141,6 +140,7 @@ def run_probed_wait(
     process = spawner(
         command, stdout=process_launch.PIPE, stderr=process_launch.PIPE, text=True, env=env
     )
+    drained = False
     try:
         while True:
             try:
@@ -150,10 +150,10 @@ def run_probed_wait(
                     heartbeat()
                 refusal = probe()
                 if refusal:
-                    stop_wait(process)
                     return process_launch.CompletedProcess(command, 2, "", ""), refusal
                 continue
+            drained = True
             return process_launch.CompletedProcess(command, process.wait(), stdout, stderr), 0
     finally:
-        if process.poll() is None:
+        if not drained:
             stop_wait(process)
