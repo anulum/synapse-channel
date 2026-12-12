@@ -20,16 +20,13 @@ import urllib.parse
 import urllib.request
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from http.client import HTTPException, HTTPResponse, IncompleteRead
 from typing import Any
 
 from synapse_channel.client.provider_budget import EstimatedSpendGuard
 from synapse_channel.client.provider_profiles import ProviderProfile
 from synapse_channel.core.errors import SynapseError
-from synapse_channel.core.http_response import (
-    DEFAULT_RESPONSE_LIMIT,
-    BoundedReadError,
-    read_bounded,
-)
+from synapse_channel.core.http_response import DEFAULT_RESPONSE_LIMIT
 from synapse_channel.core.protocol import loads_document
 
 
@@ -304,6 +301,49 @@ def _merge_google(events: list[dict[str, Any]], headers: Mapping[str, str]) -> P
     )
 
 
+def _declared_size(response: HTTPResponse) -> int | None:
+    """Require a single unambiguous byte count when the provider declares one."""
+    codings = response.headers.get_all("Transfer-Encoding", [])
+    if codings and (len(codings) != 1 or not response.chunked):
+        raise ProviderHTTPError("invalid_transfer_encoding")
+    lengths = response.headers.get_all("Content-Length", [])
+    if not lengths:
+        return None
+    if len(lengths) != 1 or codings:
+        raise ProviderHTTPError("invalid_content_length")
+    value = lengths[0].strip(" \t")
+    if not value.isascii() or not value.isdecimal():
+        raise ProviderHTTPError("invalid_content_length")
+    digits = value.lstrip("0") or "0"
+    if len(digits) > len(str(DEFAULT_RESPONSE_LIMIT)) or int(digits) > DEFAULT_RESPONSE_LIMIT:
+        raise ProviderHTTPError("response_too_large")
+    return int(digits)
+
+
+def _check_cancelled(cancel: threading.Event | None) -> None:
+    """Stop before dispatch or before using any received bytes after cancellation."""
+    if cancel is not None and cancel.is_set():
+        raise ProviderHTTPError("cancelled") from None
+
+
+def _read_reply(response: HTTPResponse, cancel: threading.Event | None) -> bytes:
+    """Bound JSON and event streams alike and refuse premature end of body."""
+    _check_cancelled(cancel)
+    expected = _declared_size(response)
+    body = bytearray()
+    while True:
+        chunk = response.read1(min(8192, DEFAULT_RESPONSE_LIMIT + 1 - len(body)))
+        _check_cancelled(cancel)
+        if not chunk:
+            break
+        body.extend(chunk)
+        if len(body) > DEFAULT_RESPONSE_LIMIT:
+            raise ProviderHTTPError("response_too_large")
+    if expected is not None and len(body) != expected:
+        raise ProviderHTTPError("incomplete_response")
+    return bytes(body)
+
+
 class ProviderHTTPClient:
     """Explicit provider HTTP client with bounded responses and secret-safe errors."""
 
@@ -315,6 +355,24 @@ class ProviderHTTPClient:
         base_url: str | None = None,
         timeout: float = 30.0,
     ) -> None:
+        """Configure a provider endpoint without sending a request.
+
+        Parameters
+        ----------
+        profile : ProviderProfile
+            Wire format, default URL and paid-access policy.
+        api_key : str
+            Credential for this provider, required for paid profiles.
+        base_url : str or None, optional
+            Override the profile endpoint. Paid traffic outside loopback requires HTTPS.
+        timeout : float, optional
+            Maximum wait in seconds for an individual socket operation. Defaults to 30.
+
+        Raises
+        ------
+        ValueError
+            If the endpoint, credentials or socket timeout are invalid.
+        """
         self.profile = profile
         self.api_key = api_key
         self.base_url = (base_url or profile.base_url).rstrip("/")
@@ -341,8 +399,8 @@ class ProviderHTTPClient:
             }
         ):
             raise ValueError("paid provider endpoint requires HTTPS outside loopback")
-        if timeout <= 0:
-            raise ValueError("provider timeout must be positive")
+        if not 0 < timeout <= threading.TIMEOUT_MAX:
+            raise ValueError("provider timeout must be positive and within the system limit")
         self.timeout = timeout
 
     def _request(
@@ -369,39 +427,18 @@ class ProviderHTTPClient:
         self,
         request: urllib.request.Request,
         cancel: threading.Event | None,
-        *,
-        stream: bool = False,
     ) -> tuple[bytes, dict[str, str]]:
-        if cancel is not None and cancel.is_set():
-            raise ProviderHTTPError("cancelled")
+        """Return a complete bounded body or a redacted transport error."""
+        _check_cancelled(cancel)
         try:
             with open_provider_request(request, timeout=self.timeout) as response:
-                if stream:
-                    chunks: list[bytes] = []
-                    total = 0
-                    while True:
-                        if cancel is not None and cancel.is_set():
-                            raise ProviderHTTPError("cancelled")
-                        chunk = response.read(min(8192, DEFAULT_RESPONSE_LIMIT + 1 - total))
-                        if not chunk:
-                            break
-                        total += len(chunk)
-                        if total > DEFAULT_RESPONSE_LIMIT:
-                            raise ProviderHTTPError("response_too_large")
-                        chunks.append(chunk)
-                    raw = b"".join(chunks)
-                else:
-                    try:
-                        raw = read_bounded(
-                            response, limit=DEFAULT_RESPONSE_LIMIT, purpose="provider response"
-                        )
-                    except BoundedReadError:
-                        raise ProviderHTTPError("response_too_large") from None
+                raw = _read_reply(response, cancel)
                 headers = dict(response.headers.items())
         except urllib.error.HTTPError as exc:
             # The refused response still holds its socket; the raised error would
             # keep it open as context until garbage collection, so close it now.
             exc.close()
+            _check_cancelled(cancel)
             retry_after = exc.headers.get("Retry-After", "")[:128]
             raise ProviderHTTPError(
                 "http_error",
@@ -409,10 +446,10 @@ class ProviderHTTPClient:
                 retry_after=retry_after,
                 rate_limits=_rate_headers(dict(exc.headers.items())),
             ) from None
-        except urllib.error.URLError:
-            raise ProviderHTTPError("connection_error") from None
-        if cancel is not None and cancel.is_set():
-            raise ProviderHTTPError("cancelled")
+        except (OSError, HTTPException) as exc:
+            _check_cancelled(cancel)
+            code = "incomplete_response" if isinstance(exc, IncompleteRead) else "connection_error"
+            raise ProviderHTTPError(code) from None
         return raw, headers
 
     def models(self) -> tuple[str, ...]:
@@ -484,7 +521,7 @@ class ProviderHTTPClient:
             }
             if tools:
                 body["tools"] = [{"functionDeclarations": tools}]
-        raw, headers = self._send(self._request(path, body, stream=stream), cancel, stream=stream)
+        raw, headers = self._send(self._request(path, body, stream=stream), cancel)
         if stream:
             events = _sse_events(raw)
             merge = {

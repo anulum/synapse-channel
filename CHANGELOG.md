@@ -31,6 +31,10 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- The provider HTTP client now rejects incomplete or ambiguously framed
+  responses before returning model lists, text or tool calls. Both JSON
+  and event streams enforce the 8 MiB limit. A connection failure during
+  cancellation now reports `cancelled`.
 - Core limits JSON documents to 512 nested objects and arrays in the
   remaining readers, including task stores, retained operations,
   protected writes and journal imports. Stricter limits still apply.

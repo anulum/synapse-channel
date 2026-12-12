@@ -25,6 +25,36 @@ Observed 2026-09-19 UTC. This matrix describes the `synapse worker` HTTP path. `
 | xAI | Chat Completions | Local | Unverified | Local family parser | Local family parser; execution unsupported | Local family parser | Local | Local request abort; server stop unverified | Unverified |
 | Moonshot | Chat Completions | Local | Unverified | Local family parser | Local family parser; execution unsupported | Local family parser | Local | Local request abort; server stop unverified | Unverified |
 
-`ProviderHTTPClient` returns tool calls as data. It accepts only a list of tool-call objects in a non-stream provider response and reports malformed collections as `invalid_shape` without exposing provider content. It never runs tools, retries a turn, or executes model output. The synchronous worker asks for one non-stream completion; its lower-level client can request SSE and normalizes the buffered result. Cancellation checks before and during reads, bounded by the socket timeout; provider-side cancellation acknowledgement is unknown. Rate headers are returned in `ProviderReply`; the worker does not yet adapt its scheduling to them. A quoted API price never implies a current account quota.
+## Response handling
+
+`ProviderHTTPClient` returns tool calls as data. When present in a non-stream
+response, tool calls must form a list of objects. Malformed collections produce
+`invalid_shape` without exposing provider content. The client never runs tools,
+executes model output or retries a turn. The synchronous worker requests one
+JSON response. The client can also buffer server-sent events (SSE).
+
+Both formats and model discovery share an 8 MiB response limit. The client
+checks any declared length before reading and counts the bytes it receives.
+It accepts a body delimited by connection close when no length or transfer
+coding is present. In that case the connection itself supplies the boundary,
+so a premature close can be indistinguishable from a complete response.
+
+| Error | When it occurs |
+| --- | --- |
+| `response_too_large` | The declared or received body exceeds 8 MiB. |
+| `invalid_content_length` | The length is malformed, repeated or combined with a transfer coding. |
+| `invalid_transfer_encoding` | The transport sees a repeated or unsupported transfer coding. Only a single chunked coding is supported. |
+| `incomplete_response` | The body ends before the declared length or the chunked transfer ends prematurely. |
+| `connection_error` | The connection fails or a socket operation times out. |
+| `cancelled` | The caller signals cancellation before dispatch or while waiting for a reply. |
+
+A cancelled request discards the reply. Reads check for cancellation between
+blocks. A blocked socket operation can delay that check until it returns or
+times out. The default socket timeout is 30 seconds. It applies to individual
+operations, so a multi-block response can take longer. Local cancellation
+does not establish whether the provider stopped processing the request.
+
+`ProviderReply` includes rate headers. The worker does not yet adapt its
+scheduling to them. A quoted API price never implies a current account quota.
 
 The relevant documented surfaces are [OpenAI Chat Completions](https://platform.openai.com/docs/api-reference/chat/create), [DeepSeek chat completion](https://api-docs.deepseek.com/api/create-chat-completion/), [OpenRouter chat](https://openrouter.ai/docs/quickstart), [Qwen compatible API](https://help.aliyun.com/zh/model-studio/qwen-api-via-openai-chat-completions), [Mistral chat completion](https://docs.mistral.ai/api/endpoint/chat), [Anthropic Messages](https://platform.claude.com/docs/en/api/overview), [Gemini API](https://ai.google.dev/api), [xAI chat completion](https://docs.x.ai/developers/rest-api-reference/inference/chat-completions), and [Moonshot API](https://platform.moonshot.ai/docs/guide/prompt-best-practice). Vendor endpoint and model availability can change; review the exact vendor documentation and conduct an authorised live test before marking a vendor/version supported.

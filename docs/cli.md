@@ -2307,6 +2307,11 @@ synapse worker --name TIER --provider tiered --model small --heavy-model big
 synapse worker --prefix remanentia/ --name FAST --provider rule
 ```
 
+For [paid providers](provider_pricing.md), a dispatched request keeps its
+budget reservation if the response fails. The worker rejects responses over
+8 MiB and incomplete HTTP bodies. It does not retry the request. See
+[provider response handling](provider_matrix.md#response-handling).
+
 A `tiered` worker classifies each request and routes trivial requests to a cheap
 rule path and hard requests to the heavy model.
 

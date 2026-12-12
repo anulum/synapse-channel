@@ -17,7 +17,11 @@ import pytest
 
 from http_server_helpers import LocalHttpResponder
 from synapse_channel.client.provider_budget import EstimatedSpendGuard, ProviderQuote
-from synapse_channel.client.provider_http import ProviderHTTPClient, ProviderWorkerBackend
+from synapse_channel.client.provider_http import (
+    ProviderHTTPClient,
+    ProviderHTTPError,
+    ProviderWorkerBackend,
+)
 from synapse_channel.client.provider_profiles import PROFILES
 
 
@@ -69,6 +73,26 @@ def test_paid_worker_exhaustion_sends_no_second_request(tmp_path: Path) -> None:
         client = ProviderHTTPClient(PROFILES["openai"], api_key="k", base_url=server.url)
         worker = ProviderWorkerBackend(client, model="model-one", budget=budget)
         worker.generate(system_prompt="s", user_prompt="u")
+        with pytest.raises(ValueError, match="exhausted"):
+            worker.generate(system_prompt="s", user_prompt="u")
+    assert len(server.requests) == 1
+
+
+def test_truncated_completion_keeps_the_reservation_and_never_retries(tmp_path: Path) -> None:
+    """A dispatched call consumes its estimate even when the reply cannot be used."""
+    quote = _quote(tmp_path / "quote.json")
+    estimate = quote.estimate(1026, 1024)
+    budget = EstimatedSpendGuard(quote, budget_usd=estimate)
+    body = b'{"choices":[{"message":{"content":"private"}}]}'
+    with LocalHttpResponder(
+        body=body, response_headers={"Content-Length": str(len(body) + 1)}
+    ) as server:
+        client = ProviderHTTPClient(PROFILES["openai"], api_key="k", base_url=server.url)
+        worker = ProviderWorkerBackend(client, model="model-one", budget=budget)
+        with pytest.raises(ProviderHTTPError) as caught:
+            worker.generate(system_prompt="s", user_prompt="u")
+        assert str(caught.value) == "provider incomplete_response"
+        assert budget.reserved_usd == estimate
         with pytest.raises(ValueError, match="exhausted"):
             worker.generate(system_prompt="s", user_prompt="u")
     assert len(server.requests) == 1

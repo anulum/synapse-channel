@@ -27,3 +27,8 @@ synapse worker --provider openai --model your-model \
 ```
 
 The guard reserves an estimate using request UTF-8 bytes plus protocol overhead and the worker's maximum output tokens. It refuses stale or mismatched quotes and further requests once its local estimated budget is exhausted. This is **not a hard billing cap**: provider tokenization, cache, reasoning, tool charges, errors, and concurrent processes can differ. Set an account-side spending limit for financial enforcement. CI and offline tests use only local HTTP fixtures and make no paid provider calls.
+
+A dispatched request retains its local reservation even if the
+[provider response](provider_matrix.md#response-handling) ends early or
+exceeds the size limit. The worker does not retry automatically. A new
+request must fit the remaining local budget.

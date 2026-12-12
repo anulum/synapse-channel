@@ -209,6 +209,13 @@ def test_family_request_and_usage(
             "anthropic",
             [
                 {"type": "message_start", "message": {"usage": {"input_tokens": 3}}},
+                {"type": "ping"},
+                {"type": "content_block_start", "index": 0, "content_block": {"type": "text"}},
+                {
+                    "type": "content_block_delta",
+                    "index": 0,
+                    "delta": {"type": "thinking_delta", "thinking": "omit"},
+                },
                 {
                     "type": "content_block_start",
                     "index": 1,
@@ -258,7 +265,8 @@ def test_stream_tools_and_usage(
 ) -> None:
     """SSE responses cross a real socket and retain tool and usage evidence."""
     body = (
-        b"".join(b"data: " + json.dumps(frame).encode() + b"\n\n" for frame in frames)
+        b": keep-alive\n\n"
+        + b"".join(b"data: " + json.dumps(frame).encode() + b"\n\n" for frame in frames)
         + b"data: [DONE]\n\n"
     )
     with LocalHttpResponder(body=body, content_type="text/event-stream") as server:
@@ -454,11 +462,18 @@ def test_model_discovery_refuses_missing_list(name: str) -> None:
 
 @pytest.mark.parametrize("name", ["openai", "anthropic", "google"])
 def test_model_discovery(name: str) -> None:
-    """Each family uses its own documented model list response field."""
+    """Return the family-specific model list only after receiving the whole response."""
     data = {"models": [{"name": "models/m"}]} if name == "google" else {"data": [{"id": "m"}]}
     with LocalHttpResponder(body=json.dumps(data).encode()) as server:
         client = ProviderHTTPClient(PROFILES[name], api_key="k", base_url=server.url)
         assert client.models() == (("models/m",) if name == "google" else ("m",))
+    body = json.dumps(data).encode()
+    with LocalHttpResponder(
+        body=body, response_headers={"Content-Length": str(len(body) + 1)}
+    ) as server:
+        client = ProviderHTTPClient(PROFILES[name], api_key="k", base_url=server.url)
+        with pytest.raises(ProviderHTTPError, match="incomplete_response"):
+            client.models()
     assert server.requests[0].method == "GET"
 
 

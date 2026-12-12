@@ -663,6 +663,10 @@ synapse hub --max-connections-per-host 4             # cap simultaneous sockets 
 synapse send --token s3cret --name USER "hello"      # agents present the token to a secured hub
 ```
 
+For a paid worker, configure a [local budget](docs/provider_pricing.md).
+The [provider client](docs/provider_matrix.md#response-handling) rejects
+incomplete or oversized replies without retrying the request.
+
 Python embedders can configure a hub with `HubConfig` and use
 `SynapseHub.from_config(config)`. The explicit composition factory also supports
 substituting complete collaborator families; see [embedding a hub](docs/api.md#embedding-a-hub).
@@ -1997,7 +2001,7 @@ an installed protected runtime or revocation fencing.
 | Classes | 1844 |
 | Wire message types | 139 |
 | CLI subcommands | 377 |
-| Test functions | 17679 |
+| Test functions | 17689 |
 | Benchmark harnesses | 17 |
 | Documentation pages | 108 |
 | GitHub Actions workflows | 34 |
