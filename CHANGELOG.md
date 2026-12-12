@@ -20,6 +20,9 @@ execution evidence when carrying a release claim forward.
 
 ### Changed
 
+- The weekly discovery review updated the public baseline to 1,147 MCP
+  and provider observations. Withdrawn entries and publisher conflicts
+  no longer receive integration suggestions. No new integration was approved.
 - Make the multi-hub board select only among task heads. Regression tests
   cover two updates sharing a parent, their resolution across hubs, and a
   clock that puts the ancestor ahead of both updates.

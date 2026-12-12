@@ -120,5 +120,19 @@ held 763 items against the 2026-09-19 baseline: 572 new (280 MCP, 183 host,
 109 provider), 181 changed (169 provider, 12 MCP), 9 withdrawn (1 MCP and 8
 whose removal the publisher must confirm) and 1 MCP entry held for broken
 provenance. No candidate is admitted and no publisher conflict was reported.
-The public baseline now holds 913 unreviewed signals, 582 MCP and 331
+The December 1 baseline held 913 unreviewed signals, 582 MCP and 331
 provider; the 183 host names stay in the owner-private review record.
+
+The 2026-12-12 weekly review used the authenticated workflow snapshot from
+2026-12-09. Models.dev supplied 329 providers. The MCP registry and GitHub
+search returned partial results with 293 and 194 entries respectively.
+Of the 194 hosts, 40 were inspected and 154 were not. All host observations
+remain private. Seven MCP identifiers were quarantined and one additional
+repository was unreachable.
+
+The queue contained 424 new signals, 146 changes, four explicit withdrawals
+and one new provenance hold. The review retained all four withdrawals and
+both the previous and new holds. No publisher conflicts were found.
+Withdrawn records and publisher conflicts no longer receive integration
+suggestions. The public baseline contains 1,147 observations, 810 MCP and
+337 provider records. No integration was admitted.
