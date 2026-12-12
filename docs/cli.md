@@ -1419,6 +1419,15 @@ path computes the domain-separated SHA-256 content digest under
 idempotency key, and RFC 6962 inclusion proof) alongside `verification.merkle`
 before signing `verification.body_signature`.
 
+The online client supplies an `idem_key`. The hub rejects a missing or empty
+key with `release_receipt_idem_key_required` before charging the recording
+quota. If the journal cannot confirm the write, the recorder receives
+`release_receipt_unavailable`. A caller that supplies the same key and
+request receives the original proof even after a hub restart. Reusing
+the key for a different digest returns `idempotency_conflict`.
+Each `verify-release` invocation generates a new key. Check the journal
+before repeating a command whose outcome is uncertain.
+
 Without `--merkle-db`, `synapse policy-check` verifies an embedded
 `verification.log_binding` offline. If the receipt lacks a binding, the
 offline report omits the `receipt_log_binding` decision.

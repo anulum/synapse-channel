@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import hashlib
+import sqlite3
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
@@ -81,6 +82,7 @@ def _check_admission_gates(
     data: dict[str, Any],
     websocket: Any,
 ) -> tuple[EventStore, dict[str, object]] | tuple[str, str, dict[str, Any] | None]:
+    """Validate provenance, payload and replay key before charging ingress quota."""
     journal = hub.journal
     if journal is None:
         return (
@@ -99,6 +101,12 @@ def _check_admission_gates(
         payload = parse_release_receipt_record_request(data, sender=sender)
     except ReceiptLogBindingError as exc:
         return (str(exc), exc.code, None)
+    if not str(data.get("idem_key") or ""):
+        return (
+            "release receipt records require an idem_key",
+            "release_receipt_idem_key_required",
+            None,
+        )
     quota_reason = hub.guard_evidence_quota.allow(
         f"release-receipt:{principal}", nbytes=chat_frame_bytes(data)
     )
@@ -120,7 +128,7 @@ async def handle_release_receipt_record(
     data: dict[str, Any],
     websocket: Any,
 ) -> None:
-    """Journal a validated release-receipt digest and return its Merkle inclusion proof."""
+    """Return a committed inclusion proof or a private error for the recorder."""
     admitted = _check_admission_gates(hub, sender, data, websocket)
     if len(admitted) == 3:
         message, code, extra = admitted
@@ -154,11 +162,22 @@ async def handle_release_receipt_record(
             finalize_response=finalize,
         )
 
-    execution = await hub.run_atomic_operation(data, mutate, prepare)
-    if execution is not None and execution.response is not None:
-        await hub.send_json(websocket, execution.response)
-        if execution.outcome == "inserted":
-            await hub.settle_atomic_operation(data)
+    try:
+        execution = await hub.run_atomic_operation(data, mutate, prepare)
+    except (sqlite3.Error, OSError, ReceiptLogBindingError):
+        execution = None
+    if execution is None or execution.response is None:
+        await _send_error(
+            hub,
+            websocket,
+            sender,
+            "release receipt binding could not be confirmed",
+            error_code="release_receipt_unavailable",
+        )
+        return
+    await hub.send_json(websocket, execution.response)
+    if execution.outcome == "inserted":
+        await hub.settle_atomic_operation(data)
 
 
 VERB_SPECS = (
