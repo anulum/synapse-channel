@@ -20,11 +20,18 @@ The table is generated from `tools/guarantee_register.toml` by
 | --- | --- |
 | described | Public documentation pages that exist |
 | implemented | Package source files that exist |
-| wired | A CLI subcommand, a console script's entry module or a named module from which a chain of run-time imports reaches an implementing module. Imports under `if TYPE_CHECKING:` do not count; a module named only by a string at run time is not seen |
+| wired | A CLI subcommand, a console script's entry module or a named module from which a chain of run-time imports reaches an implementing module. Parser calls and imports in type-only branches do not count; a module named only by a string at run time is not seen |
 | qualified | A passing public receipt in `docs/qualification/` for one platform and one artefact: a source commit or a wheel with its version and SHA-256 |
 | released | A passing receipt for the released wheel of that version |
 
 A stage counts only if every earlier stage has also been reached.
+
+Each invocation indexes literal CLI registrations in one package scan.
+The JSON and Markdown views use the same validated rows. The next
+invocation reads the source again. For direct and qualified
+`TYPE_CHECKING` guards, the register follows the runtime branch, including
+the body of `if not TYPE_CHECKING:`. Other conditions remain a static
+approximation. A wired stage alone cannot establish that a command ran.
 
 Two kinds of claim are refused:
 

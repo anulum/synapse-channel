@@ -16,7 +16,7 @@ code:
 - implemented: package source files that exist;
 - wired: a CLI subcommand (the modules that register it with
   ``add_parser``), a console script's entry module, or a named importer, from
-  which a chain of run-time imports reaches an implementing module. Imports
+  which a chain of run-time imports reaches an implementing module. Calls and imports
   under ``if TYPE_CHECKING:`` do not count; modules named only by a string at
   run time are not seen;
 - qualified: a public qualification receipt for one platform and one
@@ -37,7 +37,6 @@ are rebuilt from the registry; ``--check`` refuses stale output.
 from __future__ import annotations
 
 import argparse
-import ast
 import json
 import os
 import re
@@ -46,6 +45,12 @@ import tempfile
 import tomllib
 from pathlib import Path
 from typing import Any
+
+if __package__ in {None, ""}:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from tools.guarantee_wiring import RegistrationIndex, module_name
+from tools.guarantee_wiring import imported_modules as imported_modules
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 CONFIG_PATH = REPO_ROOT / "tools" / "guarantee_register.toml"
@@ -153,20 +158,7 @@ def registering_modules(root: Path, name: str) -> tuple[str, ...]:
     tuple[str, ...]
         Dotted names of the registering modules, sorted.
     """
-    found: set[str] = set()
-    package = root / "src" / "synapse_channel"
-    for path in sorted(package.rglob("*.py")):
-        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
-            if (
-                isinstance(node, ast.Call)
-                and isinstance(node.func, ast.Attribute)
-                and node.func.attr == "add_parser"
-                and node.args
-                and isinstance(node.args[0], ast.Constant)
-                and node.args[0].value == name
-            ):
-                found.add(_module_name(path.relative_to(root).as_posix()))
-    return tuple(sorted(found))
+    return RegistrationIndex(root).lookup(name)
 
 
 def console_script_module(root: Path, name: str) -> str | None:
@@ -188,56 +180,6 @@ def console_script_module(root: Path, name: str) -> str | None:
         scripts = tomllib.load(handle).get("project", {}).get("scripts", {})
     entry = scripts.get(name)
     return entry.split(":", 1)[0] if isinstance(entry, str) else None
-
-
-def _module_name(path: str) -> str:
-    parts = Path(path).with_suffix("").parts[1:]
-    return ".".join(parts[:-1] if parts[-1] == "__init__" else parts)
-
-
-def _is_type_checking(node: ast.If) -> bool:
-    test = node.test
-    return (isinstance(test, ast.Name) and test.id == "TYPE_CHECKING") or (
-        isinstance(test, ast.Attribute) and test.attr == "TYPE_CHECKING"
-    )
-
-
-def imported_modules(source: Path, module: str) -> frozenset[str]:
-    """Return every module an import statement in ``source`` names at run time.
-
-    Imports under ``if TYPE_CHECKING:`` are left out: they never run. Imports
-    inside functions are included, because calling the function runs them.
-
-    Parameters
-    ----------
-    source : Path
-        Python file to read.
-    module : str
-        Dotted name of ``source``, used to resolve relative imports.
-
-    Returns
-    -------
-    frozenset[str]
-        Imported modules, and ``module.name`` for each ``from`` import.
-    """
-    package = module if source.name == "__init__.py" else module.rpartition(".")[0]
-    found: set[str] = set()
-    pending: list[ast.AST] = [ast.parse(source.read_text(encoding="utf-8"))]
-    while pending:
-        node = pending.pop()
-        if isinstance(node, ast.If) and _is_type_checking(node):
-            pending.extend(node.orelse)
-            continue
-        if isinstance(node, ast.Import):
-            found.update(alias.name for alias in node.names)
-        elif isinstance(node, ast.ImportFrom):
-            parts = package.split(".")
-            base = parts[: len(parts) - node.level + 1] if node.level else []
-            stem = ".".join([*base, node.module] if node.module else base)
-            found.add(stem)
-            found.update(f"{stem}.{alias.name}" for alias in node.names)
-        pending.extend(ast.iter_child_nodes(node))
-    return frozenset(found)
 
 
 def reaches(root: Path, start: str, targets: frozenset[str]) -> bool:
@@ -277,9 +219,12 @@ def reaches(root: Path, start: str, targets: frozenset[str]) -> bool:
     return False
 
 
-def _wired(root: Path, value: object, label: str, implemented: list[str]) -> list[dict[str, str]]:
+def _wired(
+    registrations: RegistrationIndex, value: object, label: str, implemented: list[str]
+) -> list[dict[str, str]]:
     """Validate that each declared entry point reaches an implementing module."""
-    targets = frozenset(_module_name(path) for path in implemented)
+    root = registrations.root
+    targets = frozenset(module_name(path) for path in implemented)
     entries: list[dict[str, str]] = []
     for index, item in enumerate(_list(value, label)):
         where = f"{label}[{index}]"
@@ -288,7 +233,7 @@ def _wired(root: Path, value: object, label: str, implemented: list[str]) -> lis
         kind = _text(item["kind"], f"{where}.kind")
         name = _text(item["name"], f"{where}.name")
         if kind == "cli":
-            starts = registering_modules(root, name)
+            starts = registrations.lookup(name)
             if not starts:
                 raise RegisterError(f"{where}: no CLI subcommand {name!r} is registered")
         elif kind == "console_script":
@@ -298,7 +243,7 @@ def _wired(root: Path, value: object, label: str, implemented: list[str]) -> lis
             starts = (module,)
         elif kind == "imported_by":
             importer = _public_file(root, name, f"{where}.name", prefix="src/", suffix=".py")
-            starts = (_module_name(importer),)
+            starts = (module_name(importer),)
         else:
             raise RegisterError(f"{where}.kind is unknown: {kind}")
         if not any(reaches(root, start, targets) for start in starts):
@@ -434,8 +379,9 @@ def _released(root: Path, value: object, label: str, capability: str) -> list[di
     return rows
 
 
-def _capability(root: Path, item: object, index: int) -> dict[str, Any]:
+def _capability(registrations: RegistrationIndex, item: object, index: int) -> dict[str, Any]:
     """Validate one capability and derive its stages."""
+    root = registrations.root
     label = f"capability[{index}]"
     if not isinstance(item, dict) or set(item) != CAPABILITY_FIELDS:
         raise RegisterError(f"{label} fields must be exactly {sorted(CAPABILITY_FIELDS)}")
@@ -456,7 +402,7 @@ def _capability(root: Path, item: object, index: int) -> dict[str, Any]:
             root, item["described"], f"{label}.described", prefix="docs/", suffix=".md"
         ),
         "implemented": implemented,
-        "wired": _wired(root, item["wired"], f"{label}.wired", implemented),
+        "wired": _wired(registrations, item["wired"], f"{label}.wired", implemented),
         "qualified": _qualified(root, item["qualified"], f"{label}.qualified", identifier),
         "released": _released(root, item["released"], f"{label}.released", identifier),
     }
@@ -491,8 +437,9 @@ def validate_register(raw: dict[str, Any], root: Path = REPO_ROOT) -> list[dict[
         raise RegisterError(f"top-level fields must be exactly {sorted(TOP_LEVEL_FIELDS)}")
     if raw["schema_version"] != SCHEMA_VERSION:
         raise RegisterError(f"schema_version must be {SCHEMA_VERSION}")
+    registrations = RegistrationIndex(root)
     rows = [
-        _capability(root, item, index)
+        _capability(registrations, item, index)
         for index, item in enumerate(_list(raw["capability"], "capability"))
     ]
     if not rows:
@@ -532,7 +479,11 @@ def render_json(raw: dict[str, Any], root: Path = REPO_ROOT) -> bytes:
     bytes
         Sorted, indented UTF-8 JSON ending in a newline.
     """
-    rows = validate_register(raw, root)
+    return _json_from_rows(validate_register(raw, root))
+
+
+def _json_from_rows(rows: list[dict[str, Any]]) -> bytes:
+    """Serialize the same validated stages used for the page."""
     summary = {stage: sum(row["stage"] == stage for row in rows) for stage in ("none", *STAGES)}
     document = {"schema_version": SCHEMA_VERSION, "summary": summary, "capabilities": rows}
     return (json.dumps(document, indent=2, sort_keys=True, ensure_ascii=False) + "\n").encode()
@@ -557,12 +508,17 @@ def render_table(raw: dict[str, Any], root: Path = REPO_ROOT) -> str:
     str
         Marker-delimited table block.
     """
+    return _table_from_rows(validate_register(raw, root))
+
+
+def _table_from_rows(rows: list[dict[str, Any]]) -> str:
+    """Format the validated stages without revisiting mutable source evidence."""
     lines = [
         PAGE_START,
         "| Capability | Stage | Wired through | Qualified (platform: artefact) | Released |",
         "| --- | --- | --- | --- | --- |",
     ]
-    for row in validate_register(raw, root):
+    for row in rows:
         wired = [f"`{entry['name']}` ({entry['kind']})" for entry in row["wired"]]
         qualified = [
             f"{entry['platform']}: {entry['artefact']['kind']} "
@@ -576,7 +532,9 @@ def render_table(raw: dict[str, Any], root: Path = REPO_ROOT) -> str:
     return "\n".join(lines)
 
 
-def _page_with_table(raw: dict[str, Any], root: Path) -> tuple[Path, str]:
+def _render_outputs(raw: dict[str, Any], root: Path) -> tuple[Path, bytes, Path, str]:
+    """Validate once and derive both public documents before writing either one."""
+    target = root / _output(raw, "generated_output", ".json", root)
     page = root / _output(raw, "page", ".md", root)
     text = page.read_text(encoding="utf-8")
     if (
@@ -587,7 +545,8 @@ def _page_with_table(raw: dict[str, Any], root: Path) -> tuple[Path, str]:
         raise RegisterError(f"{page.relative_to(root)} must contain one ordered marker pair")
     before, rest = text.split(PAGE_START, 1)
     after = rest.split(PAGE_END, 1)[1]
-    return page, before + render_table(raw, root) + after
+    rows = validate_register(raw, root)
+    return target, _json_from_rows(rows), page, before + _table_from_rows(rows) + after
 
 
 def _write_atomic(target: Path, data: bytes) -> None:
@@ -605,7 +564,7 @@ def _write_atomic(target: Path, data: bytes) -> None:
 
 
 def update_register(raw: dict[str, Any], root: Path = REPO_ROOT) -> None:
-    """Regenerate the JSON output and the page table atomically.
+    """Regenerate both views from one validation and atomically replace each file.
 
     Parameters
     ----------
@@ -614,9 +573,8 @@ def update_register(raw: dict[str, Any], root: Path = REPO_ROOT) -> None:
     root : Path, optional
         Repository root.
     """
-    rendered = render_json(raw, root)
-    page, text = _page_with_table(raw, root)
-    _write_atomic(root / _output(raw, "generated_output", ".json", root), rendered)
+    target, rendered, page, text = _render_outputs(raw, root)
+    _write_atomic(target, rendered)
     _write_atomic(page, text.encode("utf-8"))
 
 
@@ -635,9 +593,8 @@ def check_register(raw: dict[str, Any], root: Path = REPO_ROOT) -> None:
     RegisterError
         If either generated artefact differs from the register.
     """
-    target = root / _output(raw, "generated_output", ".json", root)
-    page, text = _page_with_table(raw, root)
-    if not target.is_file() or target.read_bytes() != render_json(raw, root):
+    target, rendered, page, text = _render_outputs(raw, root)
+    if not target.is_file() or target.read_bytes() != rendered:
         raise RegisterError(
             f"{target.relative_to(root)} is stale; run tools/guarantee_register.py --update"
         )

@@ -527,3 +527,53 @@ def test_an_output_directory_linked_out_of_public_docs_is_refused(
     with pytest.raises(register.RegisterError, match="generated_output must be a public"):
         register.update_register(_raw(generated_output="docs/public-output/register.json"), root)
     assert not (root / "docs" / "internal" / "register.json").exists()
+
+
+@pytest.mark.parametrize("guard", ["TYPE_CHECKING", "typing.TYPE_CHECKING"])
+def test_type_only_parsers_cannot_wire_a_capability(tmp_path: Path, guard: str) -> None:
+    """Reject type-only calls even in a module that imports the implementation at runtime."""
+    root = _tree(tmp_path)
+    source = root / "src/synapse_channel/cli_feature.py"
+    source.write_text(
+        "import typing\nfrom typing import TYPE_CHECKING\n"
+        "from synapse_channel import feature\n"
+        "def add(sub):\n"
+        f"    if {guard}:\n        sub.add_parser('hidden')\n"
+        "    else:\n        sub.add_parser('feature')\n"
+        f"    if not {guard}:\n        sub.add_parser('live')\n"
+        "    else:\n        sub.add_parser('also-hidden')\n",
+        encoding="utf-8",
+    )
+    for name in ("hidden", "also-hidden"):
+        with pytest.raises(register.RegisterError, match="no CLI subcommand"):
+            register.validate_register(
+                _raw(_capability(wired=[{"kind": "cli", "name": name}])), root
+            )
+    raw = _raw(_capability(wired=[{"kind": "cli", "name": n} for n in ("feature", "live")]))
+    register.update_register(raw, root)
+    register.check_register(raw, root)
+
+
+def test_register_rechecks_every_command_after_source_changes(tmp_path: Path) -> None:
+    """Index duplicate names once per operation and refuse stale wiring on a later check."""
+    root = _tree(tmp_path)
+    package = root / "src/synapse_channel"
+    duplicate = package / "cli_alias.py"
+    duplicate.write_text(
+        "from synapse_channel import feature\n"
+        "def add(sub):\n    sub.add_parser('feature')\n    sub.add_parser('feature')\n"
+        "    sub.add_parser('alias')\n",
+        encoding="utf-8",
+    )
+    raw = _raw(_capability(), _capability(id="alias", wired=[{"kind": "cli", "name": "alias"}]))
+    register.update_register(raw, root)
+    register.check_register(raw, root)
+    assert register.registering_modules(root, "feature") == (
+        "synapse_channel.cli_alias",
+        "synapse_channel.cli_feature",
+    )
+    duplicate.write_text("from synapse_channel import feature\n", encoding="utf-8")
+    with pytest.raises(register.RegisterError, match="no CLI subcommand 'alias'"):
+        register.check_register(raw, root)
+    with pytest.raises(register.RegisterError, match="no CLI subcommand 'alias'"):
+        register.update_register(raw, root)

@@ -35,6 +35,9 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- The guarantee register now rejects CLI commands registered only during
+  type checking. Each check scans the package once for CLI registrations
+  and uses the same validated evidence for the JSON and Markdown reports.
 - Cancelling a concurrent OpenCode API turn could abort a different session
   or let a prompt start later. The participant now tracks cancellation per
   turn and rejects overlapping prompts on the same session. It also rejects
