@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import os
 import platform
+import select
 import shutil
 import subprocess
 import sys
@@ -67,7 +68,16 @@ def test_this_process_is_live(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
     # The first 15 bytes of this filename end in the middle of the last character.
     executable = tmp_path / "editor (notes)π"
     shutil.copy2("/bin/cat", executable)
-    with subprocess.Popen([str(executable)], stdin=subprocess.PIPE) as child:
+    # Multicall coreutils selects the applet by argv[0]. Linux still records the
+    # truncated executable filename in /proc. Require a live echo before probing.
+    with subprocess.Popen(
+        ["cat"], executable=executable, stdin=subprocess.PIPE, stdout=subprocess.PIPE
+    ) as child:
+        assert child.stdin is not None and child.stdout is not None
+        child.stdin.write(b"ready\n")
+        child.stdin.flush()
+        assert select.select([child.stdout], [], [], 5)[0]
+        assert os.read(child.stdout.fileno(), 6) == b"ready\n"
         record.write_bytes(f"{child.pid}\r\n".encode("ascii"))
         assert has_active_tmux_provider("local/worker")
         result = subprocess.run(
@@ -90,7 +100,6 @@ def test_this_process_is_live(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
         )
         assert result.returncode == NO_RESTART_EXIT_CODE
         assert "active tmux provider detected for local/worker" in result.stdout
-        assert child.stdin is not None
         child.stdin.close()
         os.waitid(os.P_PID, child.pid, os.WEXITED | os.WNOWAIT)
         assert not has_active_tmux_provider("local/worker")
