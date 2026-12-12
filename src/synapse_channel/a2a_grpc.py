@@ -427,18 +427,30 @@ class A2AGrpcClient:
         )
 
     def send_message(self, payload: JsonMap) -> JsonMap:
-        """Call ``SendMessage`` with an A2A send payload."""
+        """Send an A2A message and require a non-empty JSON object in reply.
+
+        Raises
+        ------
+        TypeError
+            If the peer reports success without returning a result object.
+        """
         result = self._send(
             payload,
             timeout=self._timeout_seconds,
             metadata=self._metadata,
         )
-        if not isinstance(result, dict):
-            raise TypeError("SendMessage response must be a JSON object")
+        if not isinstance(result, dict) or not result:
+            raise TypeError("SendMessage response must be a non-empty JSON object")
         return result
 
     def get_task(self, task_id: str, *, history_length: int | None = None) -> JsonMap:
-        """Call ``GetTask`` for ``task_id``."""
+        """Fetch the task with the requested history window.
+
+        Raises
+        ------
+        TypeError
+            If the peer reports success without returning a result object.
+        """
         body: JsonMap = {"id": task_id}
         if history_length is not None:
             body["historyLength"] = history_length
@@ -447,8 +459,8 @@ class A2AGrpcClient:
             timeout=self._timeout_seconds,
             metadata=self._metadata,
         )
-        if not isinstance(result, dict):
-            raise TypeError("GetTask response must be a JSON object")
+        if not isinstance(result, dict) or not result:
+            raise TypeError("GetTask response must be a non-empty JSON object")
         return result
 
     def close(self) -> None:

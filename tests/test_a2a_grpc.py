@@ -10,8 +10,13 @@
 from __future__ import annotations
 
 import asyncio
+import importlib
 import secrets
+import socket
+import threading
 import time
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any, cast
 
@@ -20,9 +25,12 @@ import pytest
 from a2a_server_helpers import RecordingAgent, free_port
 from synapse_channel.a2a_conformance import conformance_rows
 from synapse_channel.a2a_grpc import (
+    SERVICE_NAME,
     A2AGrpcClient,
     A2AGrpcPolicy,
+    build_a2a_grpc_server,
     grpc_available,
+    serve_a2a_grpc,
     start_grpc_in_background,
 )
 from synapse_channel.a2a_server import A2ABridge
@@ -58,6 +66,12 @@ async def test_native_grpc_exchange_preserves_operation_observation(tmp_path: Pa
                 )
                 await completed_task(http_port, task_id)
                 retained = await asyncio.to_thread(client.get_task, task_id)
+                assert len(retained["history"]) >= 2
+                latest = await asyncio.to_thread(client.get_task, task_id, history_length=1)
+                assert latest["history"] == retained["history"][-1:]
+                summary = await asyncio.to_thread(client.get_task, task_id, history_length=0)
+                assert summary["history"] == []
+                assert await asyncio.to_thread(client.get_task, task_id) == retained
                 result = retained["metadata"]["synapseExecutionOutcome"]
                 assert result["operation_id"] == observed["operation_id"]
                 assert result["state"] == "confirmed_done"
@@ -219,3 +233,179 @@ def test_grpc_client_refuses_non_positive_timeout() -> None:
         A2AGrpcClient("127.0.0.1:1", timeout_seconds=float("nan"))
     with pytest.raises(ValueError, match="bearer_token must not be empty"):
         A2AGrpcClient("127.0.0.1:1", bearer_token="")
+
+
+@pytest.mark.parametrize("body", [b"", b"{}"])
+@pytest.mark.parametrize("method", ["SendMessage", "GetTask"])
+def test_grpc_success_requires_a_nonempty_result(method: str, body: bytes) -> None:
+    """An OK transport status alone cannot confirm a send or a task lookup."""
+    grpc = importlib.import_module("grpc")
+    requests: list[bytes] = []
+
+    def empty_result(request: bytes, context: Any) -> bytes:
+        """Record the actual wire request and send the selected empty reply."""
+        requests.append(request)
+        return body
+
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        server = grpc.server(executor)
+        handlers = {method: grpc.unary_unary_rpc_method_handler(empty_result)}
+        server.add_generic_rpc_handlers(
+            (grpc.method_handlers_generic_handler(SERVICE_NAME, handlers),)
+        )
+        port = server.add_insecure_port("127.0.0.1:0")
+        server.start()
+        try:
+            with A2AGrpcClient(f"127.0.0.1:{port}", timeout_seconds=5) as client:
+                with pytest.raises(
+                    TypeError, match=rf"^{method} response must be a non-empty JSON object$"
+                ):
+                    if method == "SendMessage":
+                        client.send_message({"message": request_message("pending")})
+                    else:
+                        client.get_task("pending")
+            assert len(requests) == 1
+            assert b"pending" in requests[0]
+        finally:
+            assert server.stop(grace=0).wait(timeout=5)
+
+
+def _loopback_bridge() -> A2ABridge:
+    """Create an isolated bridge whose task store shows any dispatch."""
+    return A2ABridge(
+        agent=RecordingAgent(),
+        agent_card={"name": "grpc-bridge"},
+        target="WORKER",
+        store=A2ATaskStore(),
+    )
+
+
+def test_grpc_bind_refusal_reported_as_port_zero(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A failed socket bind must still abort startup if the backend returns zero."""
+    grpc = importlib.import_module("grpc")
+    create = grpc.server
+
+    def reporting_server(*args: Any, **kwargs: Any) -> Any:
+        """Expose an actual address conflict using the zero-port convention."""
+        server = create(*args, **kwargs)
+        bind = server.add_insecure_port
+
+        def bind_port(address: str) -> int:
+            """Convert a bind exception to the alternate failure result."""
+            try:
+                return int(bind(address))
+            except RuntimeError:
+                return 0
+
+        server.add_insecure_port = bind_port
+        return server
+
+    monkeypatch.setattr(grpc, "server", reporting_server)
+    with socket.socket() as occupied:
+        occupied.bind(("127.0.0.1", 0))
+        occupied.listen()
+        port = occupied.getsockname()[1]
+        with pytest.raises(RuntimeError, match="gRPC listener could not bind"):
+            build_a2a_grpc_server(_loopback_bridge(), port=port)
+    server = build_a2a_grpc_server(_loopback_bridge(), port=port)
+    try:
+        with A2AGrpcClient(f"127.0.0.1:{port}", timeout_seconds=5) as client:
+            with pytest.raises(grpc.RpcError) as caught:
+                client.get_task("absent")
+            assert caught.value.code() == grpc.StatusCode.NOT_FOUND
+    finally:
+        assert server.stop(grace=0).wait(timeout=5)
+
+
+def test_grpc_foreground_interrupt_releases_listener(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Serve a real request, interrupt the foreground wait and verify shutdown."""
+    grpc = importlib.import_module("grpc")
+    create = grpc.server
+    port = free_port()
+    bridge = _loopback_bridge()
+
+    waits: list[Callable[[float], bool]] = []
+
+    def interruptible_server(*args: Any, **kwargs: Any) -> Any:
+        """Interrupt only the blocking wait after the server returns a task."""
+        server = create(*args, **kwargs)
+
+        waits.append(server.wait_for_termination)
+
+        def interrupt() -> None:
+            """Model a supervisor interrupt while the listener is active."""
+            with A2AGrpcClient(f"127.0.0.1:{port}", timeout_seconds=5) as client:
+                message = request_message("foreground")
+                del message["taskId"]
+                sent = client.send_message({"message": message})
+                assert client.get_task(sent["task"]["id"]) == sent["task"]
+            assert waits[0](0.01)
+            raise KeyboardInterrupt
+
+        server.wait_for_termination = interrupt
+        return server
+
+    monkeypatch.setattr(grpc, "server", interruptible_server)
+    with pytest.raises(KeyboardInterrupt):
+        serve_a2a_grpc(bridge, port=port)
+    assert not waits[0](5)
+    assert len(bridge.store.list_tasks()) == 1
+    with socket.socket() as probe:
+        probe.settimeout(2)
+        assert probe.connect_ex(("127.0.0.1", port)) != 0
+
+
+def test_grpc_deadline_expires_between_admission_and_dispatch(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A client deadline can expire just after the server admits a real request."""
+    grpc = importlib.import_module("grpc")
+    unary = grpc.unary_unary_rpc_method_handler
+    expired = threading.Event()
+    finished = threading.Event()
+    samples: list[float] = []
+
+    def paused_handler(behavior: Any, **kwargs: Any) -> Any:
+        """Pause the handler after it samples the live RPC's admission budget."""
+
+        def dispatch(request: Any, context: Any) -> Any:
+            """Resume on the same context only after the client sees expiry."""
+            remaining = context.time_remaining
+
+            def sample() -> float:
+                """Keep both readings real and hold only the first one."""
+                seconds = float(remaining())
+                samples.append(seconds)
+                if len(samples) == 1:
+                    assert expired.wait(timeout=10)
+                    # The server may round the wire deadline beyond the client deadline.
+                    time.sleep(float(remaining()))
+                return seconds
+
+            context.time_remaining = sample
+            try:
+                return behavior(request, context)
+            finally:
+                finished.set()
+
+        return unary(dispatch, **kwargs)
+
+    monkeypatch.setattr(grpc, "unary_unary_rpc_method_handler", paused_handler)
+    bridge = _loopback_bridge()
+    port = free_port()
+    server = build_a2a_grpc_server(bridge, port=port)
+    try:
+        with A2AGrpcClient(f"127.0.0.1:{port}", timeout_seconds=2) as client:
+            message = request_message("expires")
+            del message["taskId"]
+            with pytest.raises(grpc.RpcError) as caught:
+                client.send_message({"message": message})
+            assert caught.value.code() == grpc.StatusCode.DEADLINE_EXCEEDED
+            expired.set()
+            assert finished.wait(timeout=5)
+        assert samples[0] > 0 and samples[-1] == 0
+        assert bridge.store.list_tasks() == []
+        assert bridge.agent.messages == []
+    finally:
+        expired.set()
+        assert server.stop(grace=0).wait(timeout=5)

@@ -77,6 +77,12 @@ finite call-deadline ceiling, and stable value-free errors into gRPC. The
 shared bearer is not per-client identity or a method-level ACL. See the
 [current gRPC activation boundary](a2a-deployment-threat-model.md#current-grpc-activation-boundary).
 
+For both methods, `A2AGrpcClient` raises `TypeError` if the peer returns
+gRPC status `OK` with an empty body or `{}`. For `GetTask`, omit
+`history_length` to read the full history, set it to zero for an empty
+history or request the latest entries with a positive limit. These limits
+apply only to the response.
+
 The real-webhook row is `partial`: focused tests deliver to real local HTTPS
 receivers with a test CA, follow a real 307 proxy redirect, and block a
 delivery-time DNS rebinding attempt before send. Authenticated redirect tests

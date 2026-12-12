@@ -3660,7 +3660,9 @@ Operational boundaries:
   gRPC call to carry a finite deadline no longer than
   `--request-read-timeout`; pending hub work is cancelled when the deadline
   expires. The shipped `A2AGrpcClient` supplies that deadline and accepts the
-  shared bearer and channel credentials explicitly. With native TLS the
+  shared bearer and channel credentials explicitly. If either method returns
+  `OK` with an empty body or `{}`, the client raises `TypeError`. Check the
+  task state before retrying a send. With native TLS the
   advertised interface uses `grpcs://`; otherwise it uses `grpc://`. HTTP
   Host/Origin checks are browser/HTTP controls and do not apply to gRPC. The
   shared bearer is not per-client identity or a method-level ACL, and the custom

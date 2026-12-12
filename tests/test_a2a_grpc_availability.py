@@ -15,7 +15,7 @@ from types import ModuleType
 
 import pytest
 
-from synapse_channel.a2a_grpc import build_grpc_server_credentials
+from synapse_channel.a2a_grpc import build_grpc_server_credentials, grpc_available
 
 
 class _RefuseGrpc(importlib.abc.MetaPathFinder):
@@ -33,7 +33,7 @@ class _RefuseGrpc(importlib.abc.MetaPathFinder):
 
 
 def test_grpc_credentials_name_the_missing_install() -> None:
-    """Building server credentials without grpcio names the optional install."""
+    """Discovery and credential construction agree when grpcio is absent."""
     saved = {
         name: module
         for name, module in sys.modules.items()
@@ -44,6 +44,7 @@ def test_grpc_credentials_name_the_missing_install() -> None:
     finder = _RefuseGrpc()
     sys.meta_path.insert(0, finder)
     try:
+        assert not grpc_available()
         with pytest.raises(RuntimeError, match="grpcio"):
             build_grpc_server_credentials(certfile="missing.pem", keyfile="missing.pem")
     finally:

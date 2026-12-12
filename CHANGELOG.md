@@ -31,6 +31,10 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- `A2AGrpcClient` now raises `TypeError` when `SendMessage` or `GetTask`
+  returns an empty body or `{}` with gRPC status `OK`. Previously the
+  client returned an empty dictionary as a successful result.
+
 - Mailbox drains, closes and handovers now wait 30 seconds per verdict
   by default. A slow reply could stop a drain after 10 seconds. If a
   later reply times out, the drain keeps the confirmed counts and warns

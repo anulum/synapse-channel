@@ -76,7 +76,9 @@ capacity after a call exits; every call must include a finite deadline no
 longer than the configured ceiling; pending hub work is cancelled when that
 deadline expires; and errors contain stable value-free details. The shipped
 client applies a finite deadline and accepts bearer and channel credentials
-explicitly.
+explicitly. It rejects an empty body or `{}` even when the peer reports
+`OK`. An empty reply leaves the outcome of a send unknown. Check the
+task state before retrying to avoid duplicate work.
 
 Host/Origin policy is specific to the HTTP/browser boundary and is not a gRPC
 authentication mechanism. The shared bearer authorises both shipped methods;
