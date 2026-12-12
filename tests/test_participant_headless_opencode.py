@@ -7,8 +7,8 @@
 
 import json
 import os
-import shutil
 import subprocess
+import sys
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
@@ -135,20 +135,56 @@ def test_prompt_composition_is_stable() -> None:
     assert compose_opencode_prompt("context", "ask").endswith("----- TASK -----\n\nask")
 
 
-def test_identity_channel_and_health_are_exact_version_gated(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    monkeypatch.setattr(shutil, "which", lambda _binary: "/bin/opencode")
-    participant = OpenCodeParticipant("seat/opencode", directory=tmp_path, runner=FakeRunner())
+def test_identity_channel_and_health_are_exact_version_gated(tmp_path: Path) -> None:
+    """A custom runner still needs a local executable for a successful health check."""
+    participant = OpenCodeParticipant(
+        "seat/opencode", directory=tmp_path, binary=sys.executable, runner=FakeRunner()
+    )
     assert participant.identity == "seat/opencode"
     assert participant.channel.value == "headless"
     assert participant.health().available is True
     drift = OpenCodeParticipant(
-        "seat/drift", directory=tmp_path, runner=FakeRunner(version="1.18.0")
+        "seat/drift", directory=tmp_path, binary=sys.executable, runner=FakeRunner(version="1.18.0")
     )
     assert drift.health().available is False
-    monkeypatch.setattr(shutil, "which", lambda _binary: None)
-    assert participant.health().available is False
+    runner = FakeRunner()
+    missing = OpenCodeParticipant(
+        "seat/missing", directory=tmp_path, binary=str(tmp_path / "missing"), runner=runner
+    )
+    assert missing.health().available is False
+    assert not runner.calls
+
+
+@pytest.mark.parametrize("problem", ["directory", "binary", "version"])
+def test_local_probe_failures_agree_before_a_turn(tmp_path: Path, problem: str) -> None:
+    """A failed launch or an unrelated executable must never receive the prompt."""
+    directory = tmp_path / "removed" if problem == "directory" else tmp_path
+    binary = str(tmp_path / "absent") if problem == "binary" else sys.executable
+    participant = OpenCodeParticipant("seat/local", directory=directory, binary=binary)
+    health = participant.health()
+    turn = participant.run_turn(TurnRequest("probe", "private prompt"))
+    assert not health.available
+    assert turn["is_error"] and not turn["answer"] and not turn["session"]
+    assert turn["reason"] == health.detail
+    expected = {
+        "directory": "project directory",
+        "binary": "executable not found",
+        "version": "outside verified schema 1.18.32",
+    }
+    assert expected[problem] in health.detail
+    assert str(tmp_path) not in health.detail
+    assert "Python" not in health.detail
+    assert "private prompt" not in health.detail
+
+
+def test_malformed_binary_is_a_controlled_probe_failure(tmp_path: Path) -> None:
+    """Invalid process arguments must return typed failures without echoing them."""
+    participant = OpenCodeParticipant("seat/local", directory=tmp_path, binary="invalid\0name")
+    health = participant.health()
+    turn = participant.run_turn(TurnRequest("probe", "private prompt"))
+    assert not health.available
+    assert turn["is_error"] and turn["reason"] == health.detail
+    assert "invalid" not in health.detail and "\0" not in health.detail
 
 
 class ExceptionalRunner(FakeRunner):

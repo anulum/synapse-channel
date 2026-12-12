@@ -35,6 +35,10 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- OpenCode readiness checks now resolve a relative executable path from
+  the participant project directory. The native turn runs the executable
+  at the path that passed its version check.
+
 - Prevent damaged waiter PID files from interrupting `arm`, `worker-session`
   and `syn reap`. Linux provider checks now handle process names truncated
   inside a multibyte character and distinguish live processes from zombies.

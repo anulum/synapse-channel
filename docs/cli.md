@@ -4624,6 +4624,10 @@ synapse participant costs ~/synapse/hub.db              # per-session spend and 
 synapse participant costs ~/synapse/hub.db --json       # the same report, machine-readable
 ```
 
+For a local OpenCode participant, `--opencode-binary ./tools/opencode`
+selects a program relative to `--opencode-directory`. The version check
+and the turn use the same executable path. Choose a project you trust.
+
 The [OpenCode API participant](opencode.md#participant-fabric) checks that
 each reply belongs to the requested session. Cancelling a dispatched turn
 requests an abort for that session. Confirm server state before retrying.

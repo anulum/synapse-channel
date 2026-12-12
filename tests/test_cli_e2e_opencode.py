@@ -10,8 +10,11 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import sys
 from pathlib import Path
+
+import pytest
 
 from cli_e2e_helpers import git_repo, isolated_hub, run_cli
 from fixtures.opencode.acp import acp_session_prompt
@@ -55,7 +58,7 @@ def _attached_stdout_is_the_server_turn(stdout: str, answer: str) -> None:
     if not stdout:
         return
     outcome = parse_opencode_stream(stdout.splitlines())
-    assert outcome.is_error is False
+    assert outcome.is_error is False, "attached turn reported an error"
     assert outcome.subtype == "success"
     assert outcome.answer == answer
 
@@ -121,11 +124,8 @@ def test_drained_attach_stream_is_the_enqueued_answer() -> None:
     assert _CI_DRAINED_ATTACH_STREAM != ""
     _attached_stdout_is_the_server_turn(_CI_DRAINED_ATTACH_STREAM, "attached server response")
     _attached_stdout_is_the_server_turn("", "attached server response")
-    try:
+    with pytest.raises(AssertionError, match="attached turn reported an error"):
         _attached_stdout_is_the_server_turn('{"type":"error"}\n', "attached server response")
-    except AssertionError:
-        return
-    raise AssertionError("a drifted attach stream was accepted")
 
 
 def test_real_cli_jsonl_emitter_and_acp_handshake(tmp_path: Path) -> None:
@@ -158,6 +158,13 @@ def test_real_cli_jsonl_emitter_and_acp_handshake(tmp_path: Path) -> None:
         assert outcome.session_id
         assert [request["model"] for request in llm.prompt_requests] == ["test-model"]
 
+        # Launch outside the project. Only the participant directory contains the executable.
+        tools = tmp_path / "tools"
+        tools.mkdir()
+        resolved = shutil.which(binary)
+        assert resolved is not None
+        executable = tools / Path(resolved).name
+        shutil.copy(resolved, executable)
         llm.enqueue_text("Synapse OpenCode answer")
         participant = run_cli(
             "participant",
@@ -167,11 +174,11 @@ def test_real_cli_jsonl_emitter_and_acp_handshake(tmp_path: Path) -> None:
             "--model",
             TEST_MODEL,
             "--opencode-binary",
-            binary,
+            str(executable.relative_to(tmp_path)),
             "--opencode-directory",
             str(tmp_path),
             "--json",
-            cwd=tmp_path,
+            cwd=home,
             env=environment,
             timeout=60,
         )

@@ -164,31 +164,37 @@ class OpenCodeParticipant:
             env=env,
         )
 
-    def _version(self) -> str:
-        """Read the renderer version within the version probe deadline."""
-        completed = self._run_cli([self._binary, "--version"], timeout=min(self._timeout, 10.0))
-        return (completed.stdout or "").strip() if completed.returncode == 0 else ""
+    def _probe(self, *, require_local: bool) -> tuple[str, str]:
+        """Return the probed executable and a safe refusal, empty on success.
+
+        A supplied runner may provide its own executable for a turn. Local
+        readiness and native turns use the launcher's project-relative lookup.
+        """
+        binary = self._binary
+        try:
+            if require_local:
+                if not self._directory.is_dir():
+                    return "", "OpenCode project directory is unavailable"
+                candidate = process_launch.resolve_argv([binary], cwd=self._directory)[0]
+                executable = shutil.which(candidate)
+                if executable is None:
+                    raise FileNotFoundError(candidate)
+                # A Windows PATH lookup can return a path relative to this
+                # process. Anchor it before the launcher applies the project cwd.
+                binary = str(Path(executable).absolute())
+            completed = self._run_cli([binary, "--version"], timeout=min(self._timeout, 10.0))
+        except (OSError, ValueError, process_launch.SubprocessError) as exc:
+            return "", format_process_start_failure(binary=DEFAULT_BINARY, error=exc)
+        version = (completed.stdout or "").strip() if completed.returncode == 0 else ""
+        if version != OPENCODE_SCHEMA_VERSION or not OPENCODE_SCHEMA_VERIFIED:
+            return "", f"OpenCode is outside verified schema {OPENCODE_SCHEMA_VERSION}"
+        return binary, ""
 
     def health(self) -> ParticipantHealth:
-        """Require both a resolvable binary and the exact verified emitter version."""
-        resolved = shutil.which(self._binary)
-        if resolved is None:
-            return ParticipantHealth(
-                self._identity, ParticipantChannel.HEADLESS, False, "opencode binary not found"
-            )
-        try:
-            version = self._version()
-        except (OSError, ValueError, process_launch.SubprocessError):
-            version = ""
-        available = OPENCODE_SCHEMA_VERIFIED and version == OPENCODE_SCHEMA_VERSION
-        detail = (
-            f"opencode {version} at {resolved}"
-            if available
-            else (
-                f"opencode version {version or 'unknown'} is not verified {OPENCODE_SCHEMA_VERSION}"
-            )
-        )
-        return ParticipantHealth(self._identity, ParticipantChannel.HEADLESS, available, detail)
+        """Require both a resolvable local binary and the exact verified emitter version."""
+        binary, refusal = self._probe(require_local=True)
+        detail = refusal or f"opencode {OPENCODE_SCHEMA_VERSION} at {binary}"
+        return ParticipantHealth(self._identity, self.channel, not refusal, detail)
 
     def _environment(self) -> Mapping[str, str] | None:
         if not self._attach or not self._password_file:
@@ -198,13 +204,13 @@ class OpenCodeParticipant:
         environment["OPENCODE_SERVER_PASSWORD"] = load_password_file(self._password_file)
         return environment
 
-    def _build_turn_argv(self, request: TurnRequest) -> list[str] | TurnResult:
+    def _build_turn_argv(self, request: TurnRequest, binary: str) -> list[str] | TurnResult:
         """Build validated OpenCode argv or return a refused error result."""
         try:
             return build_opencode_argv(
                 prompt=compose_opencode_prompt(request.context, request.prompt),
                 directory=self._directory,
-                binary=self._binary,
+                binary=binary,
                 model=self._model,
                 resume_session=request.resume_session,
                 attach=self._attach,
@@ -220,26 +226,12 @@ class OpenCodeParticipant:
 
     def run_turn(self, request: TurnRequest) -> TurnResult:
         """Run one exact-version JSONL turn and normalize its typed result."""
-        try:
-            version = self._version()
-        except (OSError, ValueError, process_launch.SubprocessError) as exc:
+        binary, refusal = self._probe(require_local=self._runner is None)
+        if refusal:
             return error_turn_result(
-                participant=self._identity,
-                channel=self.channel,
-                request=request,
-                reason=format_process_start_failure(binary=self._binary, error=exc),
+                participant=self._identity, channel=self.channel, request=request, reason=refusal
             )
-        if version != OPENCODE_SCHEMA_VERSION or not OPENCODE_SCHEMA_VERIFIED:
-            return error_turn_result(
-                participant=self._identity,
-                channel=self.channel,
-                request=request,
-                reason=(
-                    f"OpenCode {version or 'unknown'} is outside verified schema "
-                    f"{OPENCODE_SCHEMA_VERSION}"
-                ),
-            )
-        built = self._build_turn_argv(request)
+        built = self._build_turn_argv(request, binary)
         if not isinstance(built, list):
             return built
         argv = built

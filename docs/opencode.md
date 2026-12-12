@@ -346,6 +346,17 @@ For the `opencode` provider, `--opencode-endpoint` selects `run --attach`, while
 alternate executable, `--opencode-thinking` includes verified thinking events,
 and `--opencode-allow-insecure-http` is the explicit remote-cleartext opt-out.
 
+For a local turn, the readiness check and the version probe use the project
+selected by `--opencode-directory`. A relative executable path such as
+`--opencode-binary ./tools/opencode` starts there, even when you invoke
+Synapse from another directory. A bare name uses the process search path.
+Select a project you trust. Each native turn reuses the executable path
+that passed its own version check.
+
+If the project directory is unavailable, the program cannot start or its
+version does not match, the participant refuses the turn before sending
+the prompt. The failure report omits unverified version output.
+
 Applications can construct the participant directly as well:
 
 <!-- example: runs -->
