@@ -71,9 +71,16 @@ claude plugin details synapse-channel@skills-dir
 For an authenticated hub, add `--token-file /owner-only/path/hub.token`.
 The file must satisfy Synapse's owner-only secret-file check. Its contents are
 read only by the MCP and hook processes; they are never written into the
-plugin, command arguments or diagnostic output. The selected `synapse` binary
-must support `mcp --token-file`. Use `--synapse-bin` to select an exact installed
-binary and `--claude-bin` to select the host validator.
+plugin, command arguments or diagnostic output.
+
+Use `--synapse-bin` to select an installed executable and `--claude-bin` to
+select the host validator. Before staging an install or upgrade, the installer
+checks the version and reads help for both `synapse mcp` and
+`synapse adapters claude-claim-hook`. Each command must declare the options
+the plugin will use, including `--token-file` on both when configured. Native
+sessions also require `--native-client claude` on the bridge and
+`--native-session` on the hook. If either check fails, the profile stays
+unchanged. A dry run previews the files without probing these commands.
 
 Installation writes only `skills/synapse-channel/` under the chosen Claude
 profile. It refuses a foreign or modified target. The installer stages the

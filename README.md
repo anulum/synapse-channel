@@ -749,6 +749,8 @@ repeatable paths and the unsupported behaviour that remains outside each demo.
   Claude Code can instead use the optional, separately versioned
   [Synapse plugin](docs/claude-plugin.md), which packages this MCP face with
   the existing claim-aware edit hook and reversible profile onboarding.
+  Before changing the profile, the installer checks that the selected
+  `synapse` executable supports the options for both commands.
   The [vendor compatibility watch](docs/vendor-watch.md) checks official
   releases daily and records which host versions have actually been verified.
   [Vendor and provider discovery](docs/vendor-discovery.md) reviews bounded

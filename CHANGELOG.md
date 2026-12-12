@@ -31,6 +31,10 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- Claude Code plugin installs and upgrades now check both the MCP bridge
+  and the claim hook before staging files. A version check alone could
+  accept an incomplete Synapse installation and leave the plugin unable
+  to start one of its commands.
 - `synapse integrations` now keeps the Claude Code or OpenCode verdict
   when a check exits with code 1. OpenCode inspection and diagnosis
   report adapter failures as `error` with exit code 2. Previously a

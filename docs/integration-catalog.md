@@ -64,14 +64,15 @@ credentials, a query or a fragment; keep authentication in the token file.
 The configured file path is visible to the host, so keep it outside the working
 repository. Codex profile changes require a new session to load.
 
-Claude Code delegates to the existing strict host plugin validator and
-checksum-owned installer. OpenCode delegates to its existing owned MCP/plugin
-adapter. The catalog reads the complete adapter response to determine the
-operation's state. It includes up to 2,000 characters of that response in
-`details`. Both adapters require a reviewed host version for installation and
-diagnosis. Their native setup, claim boundaries and rollback instructions
-remain in the
-[Claude plugin](claude-plugin.md) and [OpenCode](opencode.md) guides.
+For Claude Code, the installer checks that the selected Synapse executable
+supports the options needed by both the MCP bridge and the claim hook before
+staging the plugin. The host then validates the staged files. OpenCode
+uses its own MCP and plugin adapter. The catalog reads the complete adapter
+response to determine the operation's state. It includes up to 2,000
+characters of that response in `details`. Both adapters require a reviewed
+host version for installation and diagnosis. For setup, claim boundaries
+and rollback, see the [Claude plugin](claude-plugin.md) and
+[OpenCode](opencode.md) guides.
 
 ## Inspection and diagnosis
 

@@ -58,9 +58,10 @@ def _validate(host: str, path: Path) -> bool:
 
 
 def _run_probe(argv: list[str], output: BinaryIO) -> int:
-    """Run a fixed argument vector without input and stop at the admission deadline."""
+    """Read plain machine-checked output even when the caller forces terminal colours."""
     result = process_launch.run(
         argv,
+        env={**os.environ, "PYTHON_COLORS": "0", "NO_COLOR": "1"},
         stdout=output,
         stderr=process_launch.DEVNULL,
         timeout=10,
@@ -86,22 +87,33 @@ def _host_version(host: str) -> str:
     return version
 
 
+def _require_options(label: str, help_text: str, required: set[str]) -> None:
+    """Require declarations for the recipe flags, ignoring mentions in descriptions."""
+    declared = set(re.findall(r"^  (--[a-z0-9-]+)(?=[ \t]|$)", help_text, re.MULTILINE))
+    missing = required - declared
+    if missing:
+        options = ", ".join(sorted(missing))
+        raise ClaudePluginInstallError(f"selected Synapse {label} lacks {options} support")
+
+
 def _admit_commands(binary: str, token_file: bool, native: bool) -> None:
-    """Require the installed commands needed by both halves of the proposed recipe."""
-    if not (token_file or native):
-        return
+    """Check both installed commands before staging a fixed or native plugin."""
+    mcp_options = {"--name", "--uri"}
+    hook_options = {"--identity", "--uri", "--ready-timeout"}
+    if token_file:
+        mcp_options.add("--token-file")
+        hook_options.add("--token-file")
     mcp = _command_output(binary, "mcp", "--help")
-    if token_file and "--token-file" not in mcp:
-        raise ClaudePluginInstallError("selected Synapse MCP command lacks --token-file support")
     if native:
-        clients = re.search(r"--native-client\s+\{([^}]+)\}", mcp)
+        clients = re.search(r"^  --native-client\s+\{([^}]+)\}", mcp, re.MULTILINE)
         if clients is None or "claude" not in clients[1].split(","):
             raise ClaudePluginInstallError(
                 "selected Synapse MCP command lacks native Claude support"
             )
-        hook = _command_output(binary, "adapters", "claude-claim-hook", "--help")
-        if not re.search(r"^\s*--native-session(?:\s|$)", hook, re.MULTILINE):
-            raise ClaudePluginInstallError("selected Synapse claim hook lacks --native-session")
+        hook_options.add("--native-session")
+    _require_options("MCP command", mcp, mcp_options)
+    hook = _command_output(binary, "adapters", "claude-claim-hook", "--help")
+    _require_options("claim hook", hook, hook_options)
 
 
 def _core_supported(binary: str) -> bool:

@@ -107,9 +107,10 @@ def _record_owned_file(directory: Path, relative: str, data: bytes) -> None:
     marker.write_text(json.dumps(receipt), encoding="utf-8")
 
 
+@pytest.mark.parametrize("native", [False, True])
 @pytest.mark.parametrize("choice", [None, False, True])
 def test_owned_mismatched_recipes_refuse_before_upgrade(
-    tmp_path: Path, choice: bool | None
+    tmp_path: Path, choice: bool | None, native: bool
 ) -> None:
     """A checksum-owned bundle with incompatible bridge and hook modes needs manual review."""
     binary = _binary()
@@ -119,12 +120,16 @@ def test_owned_mismatched_recipes_refuse_before_upgrade(
         identity="P/claude",
         uri="ws://localhost:1",
         synapse_bin=binary,
-        native_session=True,
+        native_session=native,
     )
-    fixed = render_plugin(
-        identity="P/claude", uri="ws://localhost:1", token_file=None, synapse_bin=binary
+    opposite = render_plugin(
+        identity="P/claude",
+        uri="ws://localhost:1",
+        token_file=None,
+        synapse_bin=binary,
+        native_session=not native,
     )
-    _record_owned_file(state.path, "hooks/hooks.json", fixed["hooks/hooks.json"])
+    _record_owned_file(state.path, "hooks/hooks.json", opposite["hooks/hooks.json"])
     before = {p: p.read_bytes() for p in state.path.rglob("*") if p.is_file()}
     assert inspect_plugin(tmp_path).state == "owned"
     with pytest.raises(ClaudePluginInstallError, match="unrecognised owned plugin recipe"):

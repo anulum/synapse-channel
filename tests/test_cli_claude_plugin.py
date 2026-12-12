@@ -15,6 +15,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from zipfile import ZipFile
 
 import pytest
 
@@ -60,7 +61,13 @@ def test_dry_run_and_inspect_do_not_touch_a_profile(
 def test_diagnose_and_install_fail_cleanly_for_missing_host_or_bad_identity(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """A failed host probe must leave the target untouched and explain the refusal."""
     root = tmp_path / "profile"
+    failed = shutil.which("where.exe" if os.name == "nt" else "false")
+    assert failed is not None
+    assert _invoke(root, "install", "--claude-bin", failed) == 2
+    assert "Claude Code version probe failed" in capsys.readouterr().err
+    assert not root.exists()
     assert _invoke(root, "install", "--claude-bin", str(tmp_path / "missing")) == 2
     assert "unavailable" in capsys.readouterr().err
     assert not root.exists()
@@ -87,6 +94,7 @@ def test_installer_rejects_a_non_synapse_command_before_any_write(
 def test_installer_requires_token_file_capable_synapse_and_never_embeds_secret(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """Honor the same token path on the fixed install and a native upgrade."""
     source_bin = Path(__file__).resolve().parents[1] / ".venv/bin/synapse"
     if not source_bin.is_file():
         pytest.skip("source environment has no token-file-capable Synapse command")
@@ -101,6 +109,19 @@ def test_installer_requires_token_file_capable_synapse_and_never_embeds_secret(
     assert "private-test-token" not in (root / "skills/synapse-channel/.mcp.json").read_text(
         encoding="utf-8"
     )
+    common = ["--synapse-bin", str(source_bin), "--token-file", str(token)]
+    assert _invoke(root, "upgrade", *common, "--native-session") == 0
+    assert "private-test-token" not in capsys.readouterr().out
+    plugin = root / "skills/synapse-channel"
+    mcp = json.loads((plugin / ".mcp.json").read_bytes())["mcpServers"]["synapse"]
+    hooks = json.loads((plugin / "hooks/hooks.json").read_bytes())["hooks"]["PreToolUse"]
+    assert mcp["args"][-4:] == ["--token-file", str(token.resolve()), "--native-client", "claude"]
+    assert hooks[0]["hooks"][0]["args"][-3:] == [
+        "--token-file",
+        str(token.resolve()),
+        "--native-session",
+    ]
+    assert "private-test-token" not in json.dumps([mcp, hooks])
     assert _invoke(root, "uninstall") == 0
     capsys.readouterr()
 
@@ -109,22 +130,62 @@ def test_installer_requires_token_file_capable_synapse_and_never_embeds_secret(
 def test_installer_refuses_an_unverified_claude_version(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """Reject a probe that succeeds but reports a different program's version."""
     root = tmp_path / "profile"
     assert _invoke(root, "install", "--claude-bin", "/bin/echo") == 2
     assert "unverified" in capsys.readouterr().err
     assert not root.exists()
 
 
+def _refuse_incomplete_package(
+    root: Path,
+    action: str,
+    missing: str,
+    command: str,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Run a real versioned installation missing one command and verify no files change."""
+    binary = shutil.which("synapse")
+    assert binary is not None
+    package = Path(cli.__file__).parent
+    incomplete = root.parent / Path(missing).with_suffix(".zip")
+    with ZipFile(incomplete, "w") as archive:
+        for source in package.rglob("*.py"):
+            if source.name != missing:
+                archive.write(source, source.relative_to(package.parent))
+    before = {p.relative_to(root): p.read_bytes() for p in root.rglob("*") if p.is_file()}
+    with monkeypatch.context() as env:
+        env.setenv("PYTHONPATH", str(incomplete), prepend=os.pathsep)
+        version = subprocess.run(
+            [binary, "--version"], capture_output=True, text=True, check=True, timeout=10
+        )
+        assert version.stdout.startswith("synapse-channel ")
+        for mode in ((), ("--native-session",)):
+            assert _invoke(root, action, "--synapse-bin", binary, *mode) == 2
+            failure = capsys.readouterr()
+            assert f"selected Synapse {command}" in failure.err
+            assert not failure.out
+    assert {p.relative_to(root): p.read_bytes() for p in root.rglob("*") if p.is_file()} == before
+    assert not list((root / "skills").glob(".synapse-*"))
+
+
 @pytest.mark.skipif(shutil.which("claude") is None, reason="Claude Code host unavailable")
 def test_real_host_validates_install_upgrade_and_removal(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """Reject broken packages before staging, then complete the full real host lifecycle."""
     root = tmp_path / "profile"
     root.mkdir()
     settings = root / "settings.json"
     settings.write_text('{"theme":"dark"}\n', encoding="utf-8")
     original = settings.read_bytes()
-    assert _invoke(root, "install") == 0
+    _refuse_incomplete_package(root, "install", "cli_mcp.py", "MCP", capsys, monkeypatch)
+    assert not (root / "skills").exists()
+    with monkeypatch.context() as env:
+        env.setenv("PYTHON_COLORS", "1")
+        env.setenv("FORCE_COLOR", "1")
+        assert _invoke(root, "install") == 0
     assert json.loads(capsys.readouterr().out)["state"] == "owned"
     host_environment = dict(os.environ, CLAUDE_CONFIG_DIR=str(root))
     loaded = subprocess.run(
@@ -154,6 +215,9 @@ def test_real_host_validates_install_upgrade_and_removal(
     diagnosed = json.loads(capsys.readouterr().out)
     assert diagnosed["host_valid"] is True
     assert "2.1.311" in diagnosed["host_version"]
+    _refuse_incomplete_package(
+        root, "upgrade", "cli_claude_claim_hook.py", "claim hook", capsys, monkeypatch
+    )
     assert _invoke(root, "upgrade") == 0
     assert json.loads(capsys.readouterr().out)["state"] == "owned"
     assert _invoke(root, "uninstall") == 0

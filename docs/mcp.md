@@ -109,8 +109,9 @@ an explicit distinct name such as `my-repo/codex` or `my-repo/claude`.
 
 For a separately versioned plugin that combines this MCP face with the
 claim-aware edit hook, see [Claude Code plugin](claude-plugin.md). The plugin
-installer preserves unrelated Claude settings and supports an owner-only
-`--token-file` path; `synapse mcp --token-file PATH` reads that token at process
+installer preserves unrelated Claude settings. If you supply an owner-only
+`--token-file` path, installation and upgrades first check that both the MCP
+bridge and the claim hook support that option. The bridge reads the token at
 startup without putting its value in argv. `--token` and `--token-file` are
 mutually exclusive.
 
