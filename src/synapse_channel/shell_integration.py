@@ -14,7 +14,7 @@ import re
 import shlex
 from pathlib import Path
 
-from synapse_channel.reap import provider_runtime_dir
+from synapse_channel.reap import find_waiter_pid, provider_runtime_dir
 
 DEFAULT_PROVIDER_COMMANDS = (
     "codex",
@@ -37,30 +37,29 @@ _PROVIDER_COMMAND_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_.+-]*\Z")
 
 
 def pid_is_live_process(pid: int) -> bool:
-    """Return whether ``pid`` is a non-zombie process.
+    """Check for a reachable, non-zombie process with Linux procfs evidence.
 
-    ``os.kill(pid, 0)`` succeeds for zombie entries still in the process table,
-    so a defunct agent-tmux would look "active" forever and keep plain waiters
-    yielding (or block waiter restart). Read ``/proc/<pid>/stat`` and reject
-    state ``Z``.
+    Only positive signed 32-bit process IDs can be probed. The kernel can
+    truncate the command name inside a multibyte character, so locate the
+    state after the last closing parenthesis without decoding the name.
+    Missing or unreadable process records cannot establish liveness.
     """
-    if pid <= 0:
+    if type(pid) is not int or not 0 < pid < 2**31 or os.name != "posix":
         return False
     try:
         os.kill(pid, 0)
-    except (ProcessLookupError, PermissionError, OSError):
-        return False
-    try:
-        # /proc/<pid>/stat: pid (comm) state ... — state is the field after the
-        # closing paren of the comm, which may itself contain spaces/parens.
-        stat_text = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8")
+        record = Path(f"/proc/{pid}/stat").read_bytes()
     except OSError:
         return False
-    close = stat_text.rfind(")")
-    if close < 0 or close + 2 >= len(stat_text):
-        return False
-    state = stat_text[close + 2 : close + 3]
-    return state != "Z"
+    name, _, fields = record.rpartition(b") ")
+    state, separator, _ = fields.partition(b" ")
+    return (
+        name.startswith(f"{pid} (".encode("ascii"))
+        and separator == b" "
+        and len(state) == 1
+        and state.isalpha()
+        and state not in {b"Z", b"X", b"x"}
+    )
 
 
 def has_active_tmux_provider(identity: str) -> bool:
@@ -89,11 +88,8 @@ def has_active_tmux_provider(identity: str) -> bool:
     pidfile = runtime / f"{key}.pid"
     if not pidfile.is_file():
         return False
-    try:
-        pid = int(pidfile.read_text().strip())
-    except (ValueError, OSError):
-        return False
-    return pid_is_live_process(pid)
+    pid = find_waiter_pid(pidfile)
+    return pid is not None and pid_is_live_process(pid)
 
 
 def normalise_shell(shell: str, *, env_shell: str | None = None) -> str:

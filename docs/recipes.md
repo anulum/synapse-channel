@@ -300,7 +300,8 @@ The discipline that makes it reliable:
   automatic restart without killing the tmux provider; only `waker resume`
   re-arms it. Keep the passive mailbox arm alongside it for gap recovery.
 - **Clean up by identity and PID only.** Use `syn reap` to list the resolved
-  identity's shell-hook waiter pidfile, then `syn reap --pid <pid>` when that
+  identity's shell-hook waiter. A malformed record is ignored and left in
+  place. For a valid record, use `syn reap --pid <pid>` when that
   exact PID needs cleanup. It removes dead pidfiles and signals only a verified
   `synapse arm --name <identity>-rx --for <project>` waiter; it never pattern-kills.
 

@@ -5,16 +5,23 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE_CHANNEL — liveness probe never treats a non-positive pid as a process
-"""Zero and negative pids name process groups for kill(2); none is reported as live."""
+"""Check provider liveness through real process transitions and the passive arm CLI."""
 
 from __future__ import annotations
 
 import os
 import platform
+import shutil
+import subprocess
+import sys
+from pathlib import Path
 
 import pytest
 
-from synapse_channel.shell_integration import pid_is_live_process
+from synapse_channel.cli_arm import NO_RESTART_EXIT_CODE
+from synapse_channel.ergonomics import Identity
+from synapse_channel.reap import discover_waiters
+from synapse_channel.shell_integration import has_active_tmux_provider, pid_is_live_process
 
 
 # Stable ids: a PID in the test id would differ per process and break sharded collection.
@@ -26,7 +33,66 @@ def test_a_non_positive_pid_is_never_a_live_process(pid: int) -> None:
     assert pid_is_live_process(pid) is False
 
 
+def test_invalid_pidfile_does_not_break_provider_detection(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An invalid or absent record must not suppress a different seat's passive arm."""
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
+    assert not pid_is_live_process(True)
+    assert not pid_is_live_process(2**31)
+    monkeypatch.setenv("SYN_TMUX_PROVIDER", "1")
+    monkeypatch.setenv("SYN_IDENTITY", "local/owner")
+    assert has_active_tmux_provider("local/owner")
+    assert not has_active_tmux_provider("local/worker")
+    root = tmp_path / "synapse-provider-tmux"
+    root.mkdir()
+    record = root / "local_worker.pid"
+    worker = Identity("local", "local/worker", "env", True)
+    for invalid in (b"", b"unknown", b"\xff", b"0", b"9" * 80, b"1_2", b"123\n456", b"2147483648"):
+        record.write_bytes(invalid)
+        assert not has_active_tmux_provider("local/worker")
+        assert discover_waiters(worker, runtime=root) == []
+        assert record.read_bytes() == invalid
+
+
 @pytest.mark.skipif(platform.system() != "Linux", reason="Requires Linux /proc process identity")
-def test_this_process_is_live() -> None:
-    """The control: the probe sees its own running process."""
+def test_this_process_is_live(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Check our live process and the arm decision for a live, defunct then reaped child."""
     assert pid_is_live_process(os.getpid()) is True
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
+    monkeypatch.delenv("SYN_TMUX_PROVIDER", raising=False)
+    root = tmp_path / "synapse-provider-tmux"
+    root.mkdir()
+    record = root / "local_worker.pid"
+    # The first 15 bytes of this filename end in the middle of the last character.
+    executable = tmp_path / "editor (notes)π"
+    shutil.copy2("/bin/cat", executable)
+    with subprocess.Popen([str(executable)], stdin=subprocess.PIPE) as child:
+        record.write_bytes(f"{child.pid}\r\n".encode("ascii"))
+        assert has_active_tmux_provider("local/worker")
+        result = subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "synapse_channel.cli",
+                "arm",
+                "--name",
+                "local/worker",
+                "--uri",
+                "ws://127.0.0.1:1",
+                "--directed-only",
+            ],
+            env={**os.environ, "SYN_PROJECT": "local", "SYN_IDENTITY": "local/worker"},
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=False,
+        )
+        assert result.returncode == NO_RESTART_EXIT_CODE
+        assert "active tmux provider detected for local/worker" in result.stdout
+        assert child.stdin is not None
+        child.stdin.close()
+        os.waitid(os.P_PID, child.pid, os.WEXITED | os.WNOWAIT)
+        assert not has_active_tmux_provider("local/worker")
+    assert child.returncode == 0
+    assert not has_active_tmux_provider("local/worker")

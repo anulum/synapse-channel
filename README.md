@@ -1043,7 +1043,11 @@ legacy frames without a valid positive sequence remain visible. The waiter
 joins its connection cleanup before persisting the surfaced cursor.
 Agent-tmux uses a distinct `<identity>-pane-rx` receiver, so the mailbox arm can
 stay online beside live pane injection without either sidecar taking over the
-other's name. `synapse release` can attach a hub-echoed receipt with evidence, artifacts,
+other's name. On Linux, a plain arm yields to a live provider even if its
+process name is truncated mid-character. A malformed PID file or zombie
+does not count as a live provider.
+
+`synapse release` can attach a hub-echoed receipt with evidence, artifacts,
 changed files, approvals, known failures, confidence, and evidence freshness; the
 receipt carries advisory `epistemic_status` metadata (`supported`,
 `needs_freshness`, `stale`, `degraded`, or `unsupported`) with reasons derived
@@ -2015,7 +2019,7 @@ an installed protected runtime or revocation fencing.
 | Classes | 1847 |
 | Wire message types | 139 |
 | CLI subcommands | 377 |
-| Test functions | 17772 |
+| Test functions | 17773 |
 | Benchmark harnesses | 17 |
 | Documentation pages | 108 |
 | GitHub Actions workflows | 34 |

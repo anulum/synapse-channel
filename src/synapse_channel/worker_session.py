@@ -136,22 +136,15 @@ def _waiter_paths(identity: str, env: Mapping[str, str]) -> tuple[Path, Path]:
 
 
 def _pid_is_alive(pidfile: Path) -> bool:
-    """Return whether ``pidfile`` points at a live non-zombie process."""
-    try:
-        pid_text = pidfile.read_text(encoding="utf-8").strip()
-    except FileNotFoundError:
-        return False
-    if not pid_text:
-        return False
-    try:
-        pid = int(pid_text)
-    except ValueError:
-        return False
-    # Shared with shell_integration: reject zombies so a defunct agent-tmux does
-    # not block waiter restart (kill(pid,0) is true for zombies).
+    """Reuse only a live waiter. Propagate unexpected PID record I/O errors."""
+    from synapse_channel.reap import read_waiter_pid
     from synapse_channel.shell_integration import pid_is_live_process
 
-    return pid_is_live_process(pid)
+    try:
+        pid = read_waiter_pid(pidfile)
+    except FileNotFoundError:
+        return False
+    return pid is not None and pid_is_live_process(pid)
 
 
 def _waiter_command(

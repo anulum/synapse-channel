@@ -1607,6 +1607,11 @@ the other. `synapse doctor` and ready-task dispatch recognise either sidecar;
 the shared owner remains `api-dev`. A plain arm without `--mailbox` still yields
 beside an active provider because it contributes no independent durability.
 
+On Linux, the plain arm and `worker-session` check that the recorded provider
+PID is live. A zombie or a malformed PID record cannot suppress a fresh
+waiter. Process names may include parentheses or end in a partial multibyte
+character in `/proc`. The check reads the state without decoding the name.
+
 When the shell hook launches an interactive provider command, `worker-session`
 automatically starts or attaches a persistent tmux session and keeps a directed
 wake bridge alive. The user still types the provider command normally, for
@@ -1779,7 +1784,8 @@ Set jitter to `0` only for a latency-critical single-waiter setup.
 
 The shell hook records its background waiter in an identity-scoped pidfile under
 `$XDG_RUNTIME_DIR/synapse-shell` (or `/tmp/synapse-shell`). Use `syn reap` to list
-the pidfile for the resolved identity. If the pidfile points at a dead PID,
+the pidfile for the resolved identity. Listing and sweeping ignore malformed
+records and leave them in place. If the pidfile points at a dead PID,
 `syn reap --pid <pid>` removes only that pidfile; if the PID is live, it sends
 SIGTERM only after the command line verifies as this exact `synapse arm --name
 <identity>-rx --for <project>` waiter. It refuses unrelated PIDs instead of

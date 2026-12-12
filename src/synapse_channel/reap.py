@@ -210,16 +210,53 @@ def pidfile_for(identity: ReapIdentity, *, runtime: Path) -> Path:
     return runtime / f"{safe_key(identity.identity)}.pid"
 
 
-def _read_pidfile(path: Path) -> int | None:
-    """Return the positive PID recorded in ``path``, if valid."""
+def read_waiter_pid(path: Path) -> int | None:
+    """Read a single decimal PID written by a shell hook or tmux waiter.
+
+    Parameters
+    ----------
+    path : Path
+        PID record, optionally terminated by LF or CRLF.
+
+    Returns
+    -------
+    int or None
+        A positive signed 32-bit PID, or None for malformed records.
+
+    Raises
+    ------
+    OSError
+        The record could not be opened or read. Worker startup needs to
+        distinguish a missing record from a directory or permission error.
+    """
+    # Ten digits, CRLF and one extra byte to detect an oversized record.
+    with path.open("rb") as stream:
+        raw = stream.read(13)
+    if re.fullmatch(rb"[0-9]{1,10}(?:\r?\n)?", raw) is None:
+        return None
+    pid = int(raw)
+    return pid if 0 < pid < 2**31 else None
+
+
+def find_waiter_pid(path: Path) -> int | None:
+    """Look up a waiter PID for passive detection or discovery.
+
+    Parameters
+    ----------
+    path : Path
+        Shell or provider waiter PID file to inspect.
+
+    Returns
+    -------
+    int or None
+        The recorded PID, or None for invalid or inaccessible records.
+        Callers starting a replacement use ``read_waiter_pid`` directly
+        so they can report unexpected I/O errors.
+    """
     try:
-        text = path.read_text(encoding="utf-8").strip()
+        return read_waiter_pid(path)
     except OSError:
         return None
-    if not text.isdigit():
-        return None
-    pid = int(text)
-    return pid if pid > 0 else None
 
 
 def read_proc_cmdline(pid: int) -> tuple[str, ...] | None:
@@ -332,7 +369,7 @@ def discover_waiters(
     """
     root = runtime_dir(env) if runtime is None else runtime
     pidfile = pidfile_for(identity, runtime=root)
-    pid = _read_pidfile(pidfile)
+    pid = find_waiter_pid(pidfile)
     if pid is None:
         return []
     argv = tuple(cmdline_reader(pid) or ())
@@ -469,7 +506,7 @@ def sweep_stale_waiters(
         return []
     verdicts: list[StaleVerdict] = []
     for pidfile in pidfiles:
-        pid = _read_pidfile(pidfile)
+        pid = find_waiter_pid(pidfile)
         if pid is None:
             continue
         argv = tuple(cmdline_reader(pid) or ())

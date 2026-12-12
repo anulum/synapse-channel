@@ -35,6 +35,10 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- Prevent damaged waiter PID files from interrupting `arm`, `worker-session`
+  and `syn reap`. Linux provider checks now handle process names truncated
+  inside a multibyte character and distinguish live processes from zombies.
+
 - Kimi hook installation and status checks now accept unchanged Windows
   configuration files whose creation and change times differ. Reinstalling
   or removing a hook preserves CRLF line endings.

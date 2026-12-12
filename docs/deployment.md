@@ -100,6 +100,12 @@ detected because it adds no durable function. Existing installed services pick
 up this arbitration only after an explicitly authorised package update and
 service restart; installation does not restart unrelated live units.
 
+Keep each waiter PID file to one positive decimal PID (1 to 2147483647,
+at most ten ASCII digits, optionally followed by LF or CRLF). A damaged
+record does not establish that a provider is running. If `worker-session`
+cannot read an existing record, check the runtime directory and file
+permissions. Startup reports the I/O error to avoid launching a duplicate.
+
 For a remote or secured hub, bake the URI and a protected token-file path into
 the unit:
 
