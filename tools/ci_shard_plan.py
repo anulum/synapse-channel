@@ -47,7 +47,10 @@ def _collect(args: argparse.Namespace) -> int:
     if selection and selection[0] == "--":
         selection = selection[1:]
     status = pytest.main(
-        ["--collect-only", "-q", "-p", "no:cacheprovider", *selection], plugins=[collector]
+        # No assertion runs during discovery. Syrupy would report every approved
+        # snapshot as unused. Workers still load it and enforce their snapshots.
+        ["--collect-only", "-q", "-p", "no:cacheprovider", "-p", "no:syrupy", *selection],
+        plugins=[collector],
     )
     if status != pytest.ExitCode.OK:
         return int(status)

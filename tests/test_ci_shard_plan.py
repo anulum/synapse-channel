@@ -619,3 +619,29 @@ def test_plan_loader_refuses_a_repeated_json_key(tmp_path: Path) -> None:
     path.write_bytes(b'{"schema": 1,' + plan.json_bytes()[1:])
     with pytest.raises(ValueError, match="duplicate shard plan field"):
         load_shard_plan(path)
+
+
+def test_discovery_preserves_snapshots_and_workers_still_check_them(tmp_path: Path) -> None:
+    """Collect a snapshot module without consuming or rewriting the approved value."""
+    (tmp_path / "pyproject.toml").write_text('[tool.pytest.ini_options]\ntestpaths = ["tests"]\n')
+    module = tmp_path / "tests/test_report.py"
+    approved = module.parent / "__snapshots__/test_report.ambr"
+    approved.parent.mkdir(parents=True)
+    original = "# serializer version: 1\n# name: test_report\n  'ready'\n# ---\n"
+    approved.write_text(original)
+    module.write_text("def test_report(snapshot):\n    assert snapshot == 'ready'\n")
+    collect = _command(
+        tmp_path,
+        ["tools.ci_shard_plan", "collect", "--lane", "package", "--output", "modules.json"],
+    )
+    assert collect.returncode == 0, collect.stdout + collect.stderr
+    inventory = json.loads((tmp_path / "modules.json").read_text())
+    assert inventory["modules"] == ["tests/test_report.py"]
+    assert approved.read_text() == original
+    matched = _command(tmp_path, ["pytest", "-q"])
+    assert matched.returncode == 0, matched.stdout + matched.stderr
+    module.write_text("def test_report(snapshot):\n    assert snapshot == 'changed'\n")
+    changed = _command(tmp_path, ["pytest", "-q"])
+    assert changed.returncode == pytest.ExitCode.TESTS_FAILED
+    assert "changed" in changed.stdout and "ready" in changed.stdout
+    assert approved.read_text() == original

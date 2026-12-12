@@ -171,7 +171,7 @@ directories that appear during creation. Links and Windows reparse points
 inside the tree cause a refusal. On POSIX you must own the managed
 directories. If the root is missing, the check starts at its nearest
 existing parent. Group write requires a
-[verified private group](../SECURITY.md#group-writable-paths-of-your-private-group).
+[verified private group](https://github.com/anulum/synapse-channel/blob/main/SECURITY.md#group-writable-paths-of-your-private-group).
 A private `plugins/` directory cannot compensate for a project writable
 by other users.
 
