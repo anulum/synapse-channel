@@ -71,8 +71,14 @@ def test_diagnose_and_install_fail_cleanly_for_missing_host_or_bad_identity(
     assert _invoke(root, "install", "--claude-bin", str(tmp_path / "missing")) == 2
     assert "unavailable" in capsys.readouterr().err
     assert not root.exists()
-    if shutil.which("claude") is None:
-        pytest.skip("Claude Code host unavailable")
+
+
+@pytest.mark.skipif(shutil.which("claude") is None, reason="Claude Code host unavailable")
+def test_diagnose_absent_plugin_and_refuse_invalid_identity(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Diagnose an empty profile and refuse a malformed seat before writing."""
+    root = tmp_path / "profile"
     assert _invoke(root, "diagnose") == 1
     assert json.loads(capsys.readouterr().out)["host_valid"] is False
     assert _invoke(root, "install", "--identity", "invalid") == 2
@@ -95,33 +101,38 @@ def test_installer_requires_token_file_capable_synapse_and_never_embeds_secret(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """Honor the same token path on the fixed install and a native upgrade."""
-    source_bin = Path(__file__).resolve().parents[1] / ".venv/bin/synapse"
-    if not source_bin.is_file():
-        pytest.skip("source environment has no token-file-capable Synapse command")
+    binary = shutil.which("synapse")
+    assert binary is not None
     root = tmp_path / "profile"
     token = tmp_path / "secret"
     token.write_text("private-test-token\n", encoding="utf-8")
     token.chmod(0o600)
-    assert (
-        _invoke(root, "install", "--synapse-bin", str(source_bin), "--token-file", str(token)) == 0
-    )
-    assert "private-test-token" not in capsys.readouterr().out
-    assert "private-test-token" not in (root / "skills/synapse-channel/.mcp.json").read_text(
-        encoding="utf-8"
-    )
-    common = ["--synapse-bin", str(source_bin), "--token-file", str(token)]
-    assert _invoke(root, "upgrade", *common, "--native-session") == 0
-    assert "private-test-token" not in capsys.readouterr().out
     plugin = root / "skills/synapse-channel"
-    mcp = json.loads((plugin / ".mcp.json").read_bytes())["mcpServers"]["synapse"]
-    hooks = json.loads((plugin / "hooks/hooks.json").read_bytes())["hooks"]["PreToolUse"]
-    assert mcp["args"][-4:] == ["--token-file", str(token.resolve()), "--native-client", "claude"]
-    assert hooks[0]["hooks"][0]["args"][-3:] == [
-        "--token-file",
-        str(token.resolve()),
-        "--native-session",
-    ]
-    assert "private-test-token" not in json.dumps([mcp, hooks])
+    for action, options, mcp_tail, hook_tail in (
+        ("install", (), [], []),
+        ("upgrade", ("--native-session",), ["--native-client", "claude"], ["--native-session"]),
+    ):
+        assert (
+            _invoke(root, action, "--synapse-bin", binary, "--token-file", str(token), *options)
+            == 0
+        )
+        result = capsys.readouterr()
+        assert "private-test-token" not in result.out + result.err
+        manifest = (plugin / ".mcp.json").read_bytes()
+        assert b"private-test-token" not in manifest
+        mcp = json.loads(manifest)["mcpServers"]["synapse"]
+        hooks = json.loads((plugin / "hooks/hooks.json").read_bytes())["hooks"]["PreToolUse"]
+        hook = hooks[0]["hooks"][0]
+        assert mcp["command"] == hook["command"] == str(Path(binary).resolve())
+        for command, tail in ((mcp, mcp_tail), (hook, hook_tail)):
+            args = command["args"]
+            assert args.count("--token-file") == 1
+            assert args[args.index("--token-file") :] == [
+                "--token-file",
+                str(token.resolve()),
+                *tail,
+            ]
+        assert "private-test-token" not in json.dumps([mcp, hooks])
     assert _invoke(root, "uninstall") == 0
     capsys.readouterr()
 
@@ -230,16 +241,14 @@ async def test_installed_plugin_reads_real_hub_and_enforces_live_claim(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    """Run the installed MCP server and claim hook against an isolated live hub."""
     mcp = pytest.importorskip("mcp")
     mcp_stdio = pytest.importorskip("mcp.client.stdio")
     root = tmp_path / "profile"
     repo = git_repo(tmp_path / "workspace")
     git_run(repo, "branch", "-M", "main")
-    source_bin = Path(__file__).resolve().parents[1] / ".venv/bin/synapse"
-    if not source_bin.is_file():
-        source_bin = Path(sys.executable).parent / "synapse"
-    if not source_bin.is_file():
-        pytest.skip("source environment has no synapse entrypoint")
+    binary = shutil.which("synapse")
+    assert binary is not None
     with isolated_hub(tmp_path) as hub:
         install = run_cli(
             "adapters",
@@ -252,7 +261,7 @@ async def test_installed_plugin_reads_real_hub_and_enforces_live_claim(
             "--uri",
             hub.uri,
             "--synapse-bin",
-            str(source_bin),
+            binary,
         )
         assert install.returncode == 0, install.stderr
         plugin = root / "skills/synapse-channel"

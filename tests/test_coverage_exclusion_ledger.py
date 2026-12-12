@@ -224,7 +224,7 @@ SKIP_LEDGER: dict[str, tuple[int, str]] = {
     # Embedded NT-only subprocess fixture verifies that real platform skips survive sharding.
     "tests/test_ci_portable_shards.py": (1, "platform-guard"),
     "tests/test_cli_completions.py": (2, "platform-guard"),
-    "tests/test_cli_claude_plugin.py": (8, "optional-dep-guard"),
+    "tests/test_cli_claude_plugin.py": (6, "optional-dep-guard"),
     "tests/test_cli_doctor.py": (1, "platform-guard"),
     "tests/test_cli_encrypt_key.py": (1, "platform-guard"),
     "tests/test_cli_git.py": (1, "platform-guard"),
