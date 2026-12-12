@@ -52,6 +52,10 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- Studio checks the dependency graph before listing blockers on task cards.
+  Completed and cancelled prerequisites stay satisfied when the dashboard
+  omits their closed cards.
+
 - Keep ready tasks out of the Cockpit blocker count when a board cap
   or project scope hides their prerequisites. Distinguish unavailable
   evidence from missing tasks in the board, drawer and export.

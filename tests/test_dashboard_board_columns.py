@@ -16,6 +16,9 @@ from synapse_channel.dashboard_board_columns import (
     TRUST_BOUNDARY,
     build_board_columns,
 )
+from synapse_channel.dashboard_bounds import bound_snapshot
+from synapse_channel.dashboard_task_graph import build_task_dependency_graph
+from synapse_channel.studio_snapshot import build_scoped_studio_snapshot
 
 
 def _columns(projection: Mapping[str, object]) -> list[Mapping[str, object]]:
@@ -281,3 +284,39 @@ def test_capped_blackboard_snapshot_never_fabricates_dependency_evidence() -> No
     assert waiting_card["ready"] is False
     assert waiting_card["blocked_by"] == []
     assert waiting_card["unknown_dependencies"] == ["open"]
+
+
+def test_studio_cards_keep_exact_edge_evidence_when_closed_rows_are_removed() -> None:
+    """Compare full and bounded projections, including a missing and an open blocker."""
+    ledger = Blackboard()
+    for name in ("done", "cancelled", "live"):
+        ledger.post_task(task_id=name, title=name, author="P", now=1.0)
+        if name != "live":
+            ledger.update_task(name, status=name, now=2.0)
+    for task, deps in (
+        ("ready", ["cancelled", "done"]),
+        ("waiting", ["cancelled", "done", "missing", "live"]),
+    ):
+        ledger.post_task(task_id=task, title=task, author="P", depends_on=deps, now=3.0)
+    board = ledger.snapshot()
+    graph = build_task_dependency_graph(board).to_dict()
+    document = {"board": board, "fleet": {"task_graph": graph}}
+    bounded = bound_snapshot(document)
+    studio = build_scoped_studio_snapshot(bounded)
+    cards = _cards(studio["tasks"]["columns"])
+    complete = _cards(build_board_columns(board, {}))
+    assert cards == {key: complete[key] for key in ("live", "ready", "waiting")}
+    assert cards["waiting"]["blocked_by"] == ["live", "missing"]
+    assert cards["waiting"]["unknown_dependencies"] == []
+    assert cards["ready"]["ready"] is True
+    assert cards["ready"]["blocked_by"] == []
+
+    # The retained evidence for one card cannot fill in another card's absent edges.
+    retained = [edge for edge in bounded["fleet"]["task_graph"]["edges"] if edge["to"] == "ready"]
+    partial = build_board_columns(
+        bounded["board"], {}, closed_omitted=2, task_graph={"edges": retained}
+    )
+    assert _cards(partial)["waiting"]["blocked_by"] == ["live"]
+    assert _cards(partial)["waiting"]["unknown_dependencies"] == ["cancelled", "done", "missing"]
+    without_graph = build_board_columns(bounded["board"], {}, closed_omitted=2)
+    assert _cards(without_graph)["ready"] == complete["ready"]

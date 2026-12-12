@@ -2039,10 +2039,10 @@ an installed protected runtime or revocation fencing.
 | Package version | 0.99.76 |
 | Public API exports | 70 |
 | Package modules | 1263 |
-| Classes | 1847 |
+| Classes | 1848 |
 | Wire message types | 139 |
 | CLI subcommands | 377 |
-| Test functions | 17875 |
+| Test functions | 17876 |
 | Benchmark harnesses | 17 |
 | Documentation pages | 108 |
 | GitHub Actions workflows | 34 |

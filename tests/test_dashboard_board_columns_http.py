@@ -53,19 +53,20 @@ def _column_members(studio: Mapping[str, object]) -> dict[str, list[str]]:
 
 
 async def test_live_hub_tasks_and_claims_reach_studio_columns_and_assets() -> None:
+    """Check real Studio cards against graph edges retained after omitting closed tasks."""
     async with running_hub(SynapseHub()) as (_hub, uri):
         planner = await connect_agent("SYNAPSE-CHANNEL/board-columns-planner", uri)
         watcher = await connect_agent("SYNAPSE-CHANNEL/board-columns-watcher", uri)
         try:
-            await _post_task(planner, "READY", "Ready task")
+            await _post_task(planner, "DONE", "Done task")
+            await _post_task(planner, "READY", "Ready task", depends_on=["DONE"])
             await _post_task(planner, "WORKING", "Working task")
             await _post_task(
                 planner,
                 "BLOCKED",
                 "Blocked task",
-                depends_on=["WORKING"],
+                depends_on=["WORKING", "DONE"],
             )
-            await _post_task(planner, "DONE", "Done task")
 
             await planner.agent.update_ledger_task("WORKING", status="in_progress")
             await watcher.recorder.wait_for(
@@ -152,6 +153,12 @@ async def test_live_hub_tasks_and_claims_reach_studio_columns_and_assets() -> No
         "other": [],
     }
     projection = studio["tasks"]["columns"]
+    cards = {row["task_id"]: row for col in projection["columns"] for row in col["tasks"]}
+    assert cards["READY"]["ready"] is True
+    assert cards["READY"]["depends_on"] == ["DONE"]
+    assert cards["READY"]["blocked_by"] == []
+    assert cards["BLOCKED"]["blocked_by"] == ["WORKING"]
+    assert cards["BLOCKED"]["unknown_dependencies"] == []
     # The bounded snapshot leaves the closed task out; its column still counts it.
     closed_column = next(c for c in projection["columns"] if c["id"] == "closed")
     assert (closed_column["count"], closed_column["omitted"]) == (1, 1)

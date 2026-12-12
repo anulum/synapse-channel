@@ -225,6 +225,12 @@ each column reports its full `count` and how many cards were `omitted`, the Clos
 column shows "N not loaded" instead of cards it did not receive, and
 `total_declared_tasks` includes them.
 
+Studio checks the retained graph edge for each omitted prerequisite. Completed
+and cancelled prerequisites stay satisfied even on a card waiting for other
+work. A missing prerequisite still appears under **waiting on** when the graph
+confirms it. If the row and its evidence are both unavailable, the card shows
+**dependency state unknown** unless the hub has confirmed the task is ready.
+
 The projection is read-only. It does not claim, assign, route, reserve, approve, release,
 or update work, and the free Studio page renders no mutation controls. Evidence and
 approval notes remain progress-ledger facts; they do not become a fictional "review"

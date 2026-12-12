@@ -139,27 +139,47 @@ def _index_rows(rows: Sequence[Mapping[str, object]]) -> dict[str, Mapping[str, 
     return indexed
 
 
-def _dependency_evidence(
-    task: Mapping[str, object],
-    tasks_by_id: Mapping[str, Mapping[str, object]],
-    *,
-    ready: bool,
-    source_truncated: bool,
-) -> tuple[tuple[str, ...], tuple[str, ...]]:
-    """Return proven blockers and dependencies hidden by a cap or scope."""
-    blocked: list[str] = []
-    unknown: list[str] = []
-    unloaded = set(_strings(task.get("unloaded_dependencies")))
-    for dependency in _strings(task.get("depends_on")):
-        dependency_row = tasks_by_id.get(dependency)
-        if dependency_row is None and (source_truncated or dependency in unloaded):
-            if not ready:
-                unknown.append(dependency)
-            continue
-        status = _text((dependency_row or {}).get("status"))
-        if status not in TERMINAL_LEDGER_STATUSES:
-            blocked.append(dependency)
-    return tuple(blocked), tuple(unknown)
+def _retained_statuses(graph: Mapping[str, object]) -> dict[tuple[str, str], str]:
+    """Index proven terminal and missing edges by both endpoints before joining cards."""
+    statuses: dict[tuple[str, str], str] = {}
+    for edge in _mappings(graph.get("edges")):
+        status = _text(edge.get("from_status"))
+        key = (_text(edge.get("to")), _text(edge.get("from")))
+        if status in TERMINAL_LEDGER_STATUSES and edge.get("satisfied") is True:
+            statuses[key] = status
+        elif status == "missing" and edge.get("missing") is True:
+            statuses[key] = status
+    return statuses
+
+
+@dataclass(frozen=True)
+class _Dependencies:
+    """Visible declarations and edge evidence retained when closed rows were cut."""
+
+    rows: Mapping[str, Mapping[str, object]]
+    retained: Mapping[tuple[str, str], str]
+    partial: bool
+
+    def evidence(
+        self, task_id: str, task: Mapping[str, object], *, ready: bool
+    ) -> tuple[tuple[str, ...], tuple[str, ...]]:
+        """Separate proven blockers from unseen dependencies without fabricating cards."""
+        blocked: list[str] = []
+        unknown: list[str] = []
+        unloaded = set(_strings(task.get("unloaded_dependencies")))
+        for dependency in _strings(task.get("depends_on")):
+            row = self.rows.get(dependency)
+            status = (
+                _text(row.get("status"))
+                if row is not None
+                else self.retained.get((task_id, dependency))
+            )
+            if status is None and (self.partial or dependency in unloaded):
+                if not ready:
+                    unknown.append(dependency)
+            elif status not in TERMINAL_LEDGER_STATUSES:
+                blocked.append(dependency)
+        return tuple(blocked), tuple(unknown)
 
 
 def _column_for(board_status: str, claim_status: str) -> tuple[str, str]:
@@ -191,9 +211,8 @@ def _card(
     claim: Mapping[str, object] | None,
     *,
     ready_ids: set[str],
-    tasks_by_id: Mapping[str, Mapping[str, object]],
+    dependencies: _Dependencies,
     snapshot_at: float | None,
-    source_truncated: bool,
 ) -> _BoardCard:
     """Build one card by joining optional blackboard and claim rows."""
     task_row: Mapping[str, object] = task or {}
@@ -204,14 +223,7 @@ def _card(
     lease_expires_at = _float_or_none(claim_row.get("lease_expires_at"))
     ready = task_id in ready_ids
     blocked_by, unknown_dependencies = (
-        _dependency_evidence(
-            task_row,
-            tasks_by_id,
-            ready=ready,
-            source_truncated=source_truncated,
-        )
-        if task is not None
-        else ((), ())
+        dependencies.evidence(task_id, task_row, ready=ready) if task is not None else ((), ())
     )
     title = _text(task_row.get("title"))
     if not title:
@@ -266,6 +278,7 @@ def build_board_columns(
     *,
     now: float | None = None,
     closed_omitted: int = 0,
+    task_graph: Mapping[str, object] | None = None,
 ) -> JsonDict:
     """Build deterministic board columns from blackboard and claim snapshots.
 
@@ -281,6 +294,9 @@ def build_board_columns(
     closed_omitted : int, optional
         Closed tasks the bounded snapshot left out; the closed column counts
         them and reports them as ``omitted`` without cards.
+    task_graph : Mapping[str, object] or None, optional
+        Graph from the same snapshot. When closed rows are omitted, its retained
+        edges distinguish completed or cancelled prerequisites from missing ones.
 
     Returns
     -------
@@ -291,6 +307,11 @@ def build_board_columns(
     claims_by_id = _index_rows(_mappings(state.get("active_claims")))
     ready_ids = set(_strings(board.get("ready")))
     source_truncated = board.get("truncated") is True
+    dependencies = _Dependencies(
+        tasks_by_id,
+        _retained_statuses(task_graph or {}) if closed_omitted > 0 else {},
+        partial=source_truncated or closed_omitted > 0,
+    )
     snapshot_at = (
         _float_or_none(now) if now is not None else _float_or_none(state.get("generated_at"))
     )
@@ -300,9 +321,8 @@ def build_board_columns(
             task,
             claims_by_id.get(task_id),
             ready_ids=ready_ids,
-            tasks_by_id=tasks_by_id,
+            dependencies=dependencies,
             snapshot_at=snapshot_at,
-            source_truncated=source_truncated,
         )
         for task_id, task in sorted(tasks_by_id.items())
     ]
@@ -313,9 +333,8 @@ def build_board_columns(
             None,
             claims_by_id[task_id],
             ready_ids=ready_ids,
-            tasks_by_id=tasks_by_id,
+            dependencies=dependencies,
             snapshot_at=snapshot_at,
-            source_truncated=source_truncated,
         )
         for task_id in ad_hoc_ids
     )
