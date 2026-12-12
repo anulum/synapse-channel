@@ -44,7 +44,9 @@ are separate source claims. Account, privacy, pricing, support level and
 licence are unknown unless a feed explicitly supplies a signal, and even that
 signal needs independent review. Aliases must be hand-entered for a proven
 rename. A publisher mismatch after aliasing becomes `publisher_conflict`, not
-an automatic merge.
+an automatic merge. Neither a publisher conflict nor a withdrawn record
+receives an integration suggestion. Reviewers confirm withdrawals with the
+publisher. A later reappearance can receive a fresh suggestion.
 
 The MCP scan reads at most three 100-record pages of updates from the last
 seven days. GitHub topic search reads at most 100 best-match and 100 recently

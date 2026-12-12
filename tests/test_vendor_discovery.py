@@ -352,7 +352,9 @@ def test_alias_duplicate_rename_publisher_conflict_and_reappearance() -> None:
     config["aliases"]["mcp:other/new"] = "mcp:acme/old"
     rows, complete = _scan(_fixture(mcp_names=("other/new",)), later)
     conflict, _ = discovery.reconcile(config, catalog, rows, {}, complete, now=later)
-    assert any(item["status"] == "publisher_conflict" for item in conflict["review_queue"])
+    row = next(item for item in conflict["review_queue"] if item["key"] == "mcp:acme/old")
+    assert row["status"] == "publisher_conflict"
+    assert row["suggested_lane"] is None
 
     rows, complete = _scan(_fixture(model_names=()), later)
     withdrawn, state = discovery.reconcile(config, catalog, rows, {}, complete, now=later)
@@ -361,7 +363,9 @@ def test_alias_duplicate_rename_publisher_conflict_and_reappearance() -> None:
     rows, complete = _scan(_fixture(), later)
     returned, state = discovery.reconcile(config, state, rows, {}, complete, now=later)
     assert state["candidates"]["provider:acme"]["status"] == "reappeared"
-    assert any(item["status"] == "reappeared" for item in returned["review_queue"])
+    row = next(item for item in returned["review_queue"] if item["key"] == "provider:acme")
+    assert row["status"] == "reappeared"
+    assert row["suggested_lane"] == "provider-adapter"
 
 
 def test_partial_source_never_proves_removal_and_deleted_status_does() -> None:
@@ -382,7 +386,10 @@ def test_partial_source_never_proves_removal_and_deleted_status_does() -> None:
     rows, complete = _scan(fixture, now)
     report, state = discovery.reconcile(config, catalog, rows, {}, complete, now=now)
     assert state["candidates"]["mcp:acme/tool"]["status"] == "withdrawn"
-    assert any(item["status"] == "withdrawn" for item in report["review_queue"])
+    row = next(item for item in report["review_queue"] if item["key"] == "mcp:acme/tool")
+    assert row["status"] == "withdrawn"
+    assert row["suggested_lane"] is None
+    assert row["action"] == "confirm removal with publisher"
     again, _ = discovery.reconcile(config, state, rows, {}, complete, now=now)
     assert not any(item["key"] == "mcp:acme/tool" for item in again["review_queue"])
 

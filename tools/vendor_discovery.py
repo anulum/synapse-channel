@@ -635,6 +635,14 @@ def _inspection_summary(
     }
 
 
+_REVIEW_ACTIONS = {
+    "rejected": "exclude from admission; retain evidence for owner review",
+    "hold_broken_provenance": "hold; repository provenance is unreachable",
+    "withdrawn": "confirm removal with publisher",
+    "publisher_conflict": "verify publisher and official docs",
+}
+
+
 def reconcile(
     config: Mapping[str, Any],
     previous: Mapping[str, Any],
@@ -786,7 +794,7 @@ def reconcile(
                     "status": status,
                     "kind": sightings[0]["kind"],
                     "suggested_lane": None
-                    if status in {"rejected", "hold_broken_provenance"}
+                    if status not in {"new", "changed", "reappeared"}
                     or host_unverified
                     or mcp_unverified
                     else {
@@ -805,15 +813,12 @@ def reconcile(
                         }
                         for item in sightings
                     ],
-                    "action": "exclude from admission; retain evidence for owner review"
-                    if rejected
-                    else "hold; repository provenance is unreachable"
-                    if broken_provenance
-                    else "verify repository source and provenance"
-                    if host_unverified or mcp_unverified
-                    else "verify publisher and official docs"
-                    if conflict
-                    else "review candidate evidence",
+                    "action": _REVIEW_ACTIONS.get(
+                        status,
+                        "verify repository source and provenance"
+                        if host_unverified or mcp_unverified
+                        else "review candidate evidence",
+                    ),
                 }
             )
     for key, row in candidates.items():
@@ -827,7 +832,7 @@ def reconcile(
         if associated and all(complete_by_url.get(source, False) for source in associated):
             row["status"] = "withdrawn"
             queue.append(
-                {"key": key, "status": "withdrawn", "action": "confirm removal with publisher"}
+                {"key": key, "status": "withdrawn", "action": _REVIEW_ACTIONS["withdrawn"]}
             )
     queue.sort(key=lambda item: (-item.get("review_score", 0), item["key"]))
     report = {
