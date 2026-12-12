@@ -73,7 +73,8 @@ async def _listen(
         Seconds to wait for the hub connection readiness event.
     max_messages : int or None, optional
         Stop after printing this many messages; ``None`` listens until the
-        connection ends.
+        connection ends. Zero checks readiness through the post-welcome
+        interval without rendering chat or presence.
     decrypt_key_file : str or None, optional
         Local 32-byte payload key used to decrypt encrypted chat envelopes.
     replay_ledger : str or None, optional
@@ -113,8 +114,9 @@ async def _listen(
 
     async def show(data: dict[str, Any]) -> None:
         nonlocal printed, intentional_stop
+        if max_messages == 0:
+            return
         msg_type = data.get("type")
-        did_print = False
         if msg_type == MessageType.CHAT:
             if for_name and not is_recipient(str(data.get("target", "all")), for_name):
                 return
@@ -125,14 +127,14 @@ async def _listen(
                 require_replay_protection=require_replay_protection,
             )
             print(terminal_chat_line(data.get("sender"), rendered))
-            did_print = True
         elif msg_type == MessageType.PRESENCE_UPDATE and not for_name:
             online = ", ".join(
                 terminal_text(agent_name) for agent_name in data.get("online_agents", [])
             )
             print(f"[presence] {terminal_text(data.get('event'))} -> online: {online}")
-            did_print = True
-        if did_print and max_messages is not None:
+        else:
+            return
+        if max_messages is not None:
             printed += 1
             if printed >= max_messages:
                 intentional_stop = True
@@ -146,13 +148,6 @@ async def _listen(
         if not await agent.wait_until_ready(timeout=ready_timeout):
             print(describe_attempt_failure(name, uri, agent, ready_timeout=ready_timeout))
             return registration_failure_exit_code(agent.last_close_code, agent.last_close_reason)
-        # Finite zero-cap probe: connected successfully, then stop without listening.
-        if max_messages == 0:
-            intentional_stop = True
-            agent.running = False
-            if agent.connection is not None:
-                await agent.connection.close()
-            return 0
         # Name conflicts (4009) often land after welcome. Wait only for a hub
         # close *code* so an intentional client stop cannot look like a refusal.
         if await _hub_close_code_after_ready(agent):
@@ -165,6 +160,10 @@ async def _listen(
                 )
             )
             return registration_failure_exit_code(agent.last_close_code, agent.last_close_reason)
+        # A clean remote close may finish the task without recording a code.
+        # A live probe uses the same task cleanup as every early return.
+        if max_messages == 0 and not conn_task.done():
+            return 0
         await conn_task
         if intentional_stop:
             return 0
@@ -223,6 +222,7 @@ def _cmd_listen(
                 name=args.name,
                 token=args.token,
                 for_name=args.for_name,
+                max_messages=getattr(args, "max_messages", None),
                 ready_timeout=args.ready_timeout,
                 decrypt_key_file=getattr(args, "decrypt_key_file", None),
                 replay_ledger=getattr(args, "replay_ledger", None),

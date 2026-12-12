@@ -85,7 +85,7 @@ and unknown commands still load the whole command table.
 | `synapse feed` | `read` prints one page of the hub's forward event feed (findings and marked chat) after a cursor bound to the hub and its journal instance; `ack` records, durably, the highest sequence a consumer has ingested; `bind` moves a legacy, sequence-only position onto a bound cursor once, by proof of its last row. Needs the `feed-read` grant. Experimental. See [The forward event feed](protocol.md#the-forward-event-feed). |
 | `synapse send` | Connect, send one message, optionally await replies, and exit. |
 | `synapse wait` | Block until a message addressed to you arrives, then exit (a wake trigger). |
-| `synapse listen` | Connect and stream channel messages until interrupted. |
+| `synapse listen` | Stream channel messages until interrupted or until `--max-messages N` is reached. |
 | `synapse arm` | Keep a waiter armed, or use `arm install --identity NAME [--start]` to write a permanent Linux systemd user waiter with mailbox replay and `Restart=always`. |
 | `synapse relay` | Decode and print a lite relay log a hub mirrored to a file. |
 | `synapse ingest` | Stream durable event-store records since a sequence cursor. |
@@ -2442,7 +2442,7 @@ observation only, not process termination.
 the wake capability `passive`, because it prints what it receives and never acts
 on it: the hub's delivery receipts say "passive receiver" for it, and `who`, `doctor`
 and the dashboard read it as presence, not as an agent. An intentional
-stop — Ctrl+C, or a finite message cap in tests/tools — exits `0`. If the hub
+stop with Ctrl+C or at the requested message limit exits `0`. If the hub
 refuses the name (close `4009` name conflict, including after the welcome
 handshake) or the socket dies for any other hub-initiated reason while listening,
 the process exits **nonzero** and prints the close code and reason via the same
@@ -2450,8 +2450,17 @@ connect-failure wording as `send`. There is no silent dead listener: a lost
 connection never leaves the process advertised as a healthy long-running listen
 with exit `0`.
 
+Use `--max-messages N` to stop after the listener prints N chat or presence
+updates. With `--for`, only matching chats and broadcasts count. Without a
+limit the listener keeps running. Use `0` to check the connection through the
+250 ms interval after welcome. The probe prints connection diagnostics and
+suppresses chat and presence. It exits with an error if the hub disconnects
+during that interval.
+
 ```bash
 synapse listen --name USER
+synapse listen --name WATCH --for USER --max-messages 3
+synapse listen --name PROBE --max-messages 0
 synapse board
 synapse manifest
 synapse directory --task-class chat --json

@@ -69,6 +69,13 @@ _TARGET = (
 )
 
 
+def _message_limit(value: str) -> int:
+    """Parse a non-negative decimal count before connecting to a hub."""
+    if not value.isdecimal():
+        raise argparse.ArgumentTypeError("expected a non-negative integer")
+    return int(value)
+
+
 def add_parsers(subparsers: _SubParsers) -> None:
     """Register the ``send``, ``wait``, and ``listen`` subparsers."""
     send = subparsers.add_parser("send", help="Send one message and optionally await replies.")
@@ -189,12 +196,23 @@ def add_parsers(subparsers: _SubParsers) -> None:
     )
     wait.set_defaults(func=_cmd_wait)
 
+    _add_listen_parser(subparsers)
+
+
+def _add_listen_parser(subparsers: _SubParsers) -> None:
+    """Register listener selection, output limits and payload display options."""
     listen = subparsers.add_parser("listen", help="Stream channel messages until interrupted.")
     listen.add_argument("--uri", default=default_hub_uri())
     listen.add_argument("--name", default="USER")
     listen.add_argument("--token", default=None, help="Shared-secret token for a secured hub.")
     listen.add_argument(
         "--ready-timeout", type=float, default=5.0, help="Seconds to await hub readiness."
+    )
+    listen.add_argument(
+        "--max-messages",
+        type=_message_limit,
+        metavar="N",
+        help="Stop after N displayed chat or presence updates. Use 0 to probe the connection.",
     )
     listen.add_argument(
         "--for",
