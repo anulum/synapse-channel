@@ -641,14 +641,10 @@ def test_main_routes_to_doctor(
     assert "did not answer" in capsys.readouterr().out
 
 
-def test_public_main_continues_when_a_real_console_refuses_utf8(
+def test_public_main_reports_usage_when_stdout_is_closed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """``main(None)`` survives a real closed stdout that refuses reconfigure.
-
-    The refusal is ``TextIOWrapper.reconfigure`` raising ``ValueError`` on a
-    closed file. The private console helper is not called directly.
-    """
+    """The CLI replaces closed stdout before reporting the usage error on stderr."""
     stdout = (tmp_path / "stdout.txt").open("w", encoding="utf-8")
     stderr_path = tmp_path / "stderr.txt"
     stderr = stderr_path.open("w+", encoding="utf-8")

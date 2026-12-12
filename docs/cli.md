@@ -17,6 +17,14 @@ vendor. Reproduce the relevant command on your selected runtime and configuratio
 For end-to-end examples that combine these commands with existing agent tools,
 see the [Integration demos](integration-demos.md).
 
+When the console starts with a closed output stream or a detached Python
+text wrapper, it discards writes to that stream. A supervisor that detached
+the wrapper keeps its binary buffer. The other stream still carries its
+usual output. For example, with standard output detached, an invalid
+argument still reports a usage error on standard error and exits with
+status 2. With standard error detached, `synapse --version` still prints
+the build identity on standard output.
+
 Start-up is proportional to the command you run: the CLI imports only the
 module family that owns the requested subcommand, so frequent short calls
 (`synapse who`, `synapse send`, wake loops) skip the import cost of the rest

@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 
+from synapse_channel import cli
 from synapse_channel.console_streams import (
     discarding_text_stream,
     replace_closed_standard_streams,
@@ -95,3 +96,67 @@ def test_a_parser_builds_once_a_closed_stdout_is_replaced(
         parser.print_help()
     finally:
         replaced.close()
+
+
+@pytest.mark.parametrize(
+    ("detached", "arguments", "exit_code", "expected"),
+    [
+        ("stdout", ["git-claim", "--limit", "invalid"], 2, "--limit"),
+        ("stderr", ["--version"], 0, "synapse-channel"),
+    ],
+)
+def test_main_preserves_the_other_stream_after_detach(
+    monkeypatch: pytest.MonkeyPatch,
+    detached: str,
+    arguments: list[str],
+    exit_code: int,
+    expected: str,
+) -> None:
+    """A supervisor may retain the detached buffer while CLI output continues."""
+    active = "stderr" if detached == "stdout" else "stdout"
+    wrapper = io.TextIOWrapper(io.BytesIO(), encoding="utf-8")
+    with (
+        wrapper.detach() as retained,
+        io.TextIOWrapper(io.BytesIO(), encoding="ascii") as output,
+        monkeypatch.context() as patch,
+    ):
+        patch.setenv("SYNAPSE_NO_UPDATE_CHECK", "1")
+        patch.setattr(sys, "argv", ["synapse", *arguments])
+        patch.setattr(sys, detached, wrapper)
+        patch.setattr(sys, active, output)
+        with pytest.raises(SystemExit) as caught:
+            cli.main()
+        assert caught.value.code == exit_code
+        assert getattr(sys, active) is output
+        output.seek(0)
+        assert expected in output.read()
+        replacement = getattr(sys, detached)
+        assert replacement is not wrapper
+        replacement.write("discarded → ✓")
+        replacement.flush()
+        replacement.close()
+        assert not retained.closed
+        assert retained.tell() == 0
+
+
+def test_main_keeps_an_open_stream_that_cannot_change_encoding(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Reading from an update stream prevents reconfiguration but still permits writes."""
+    with (
+        io.TextIOWrapper(io.BytesIO(b"x"), encoding="ascii") as stream,
+        monkeypatch.context() as patch,
+    ):
+        assert stream.read(1) == "x"
+        with pytest.raises(io.UnsupportedOperation):
+            stream.reconfigure(encoding="utf-8", errors="backslashreplace")
+        patch.setenv("SYNAPSE_NO_UPDATE_CHECK", "1")
+        patch.setattr(sys, "argv", ["synapse", "--version"])
+        patch.setattr(sys, "stdout", stream)
+        patch.setattr(sys, "stderr", io.StringIO())
+        with pytest.raises(SystemExit) as caught:
+            cli.main()
+        assert caught.value.code == 0
+        assert sys.stdout is stream
+        stream.seek(0)
+        assert stream.read().startswith("xsynapse-channel ")

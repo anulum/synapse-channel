@@ -42,6 +42,10 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- Keep the CLI usable when a supervisor detaches the Python text wrapper
+  for standard output or standard error. The remaining stream still reports
+  version information or usage errors.
+
 - Keep Git claim suggestions specific to each file. A match in one Python
   module no longer adds unrelated files to a draft. The preview ranks
   paths without parsing repository source files.

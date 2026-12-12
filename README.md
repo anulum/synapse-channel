@@ -2039,7 +2039,7 @@ an installed protected runtime or revocation fencing.
 | Classes | 1847 |
 | Wire message types | 139 |
 | CLI subcommands | 377 |
-| Test functions | 17813 |
+| Test functions | 17815 |
 | Benchmark harnesses | 17 |
 | Documentation pages | 108 |
 | GitHub Actions workflows | 34 |
@@ -2201,6 +2201,9 @@ The threat model and how to report a vulnerability are in
   flag, which warns at parse time and will be removed in 0.101.0 because query
   tokens leak easily into logs and history. The live board, state, and manifest
   also remain available over the CLI and the MCP resources.
+- **Supervised CLI output.** When a supervisor closes or detaches one Python
+  output stream, the CLI discards writes to that stream and keeps the other
+  available for [output or diagnostics](docs/cli.md#cli-reference).
 - **`synapse --version` is network-silent by default.** Set
   `SYNAPSE_UPDATE_CHECK=1` to opt in to a best-effort PyPI newer-release check
   (fresh successful cache reused for 24 hours; failed/stale checks may retry).
