@@ -4529,7 +4529,10 @@ validates a capability manifest and pre-flights or runs a `.wasm` tool against
 it (running needs the `wasm` extra). For `sandbox run --json`, check the receipt's
 `exit` field. Fuel exhaustion and timer interruption return `trap:out_of_fuel`
 and `trap:epoch_deadline` respectively, even when the CLI emitted the receipt
-successfully.
+successfully. With `--attest DB --json`, stdout contains only the receipt.
+The CLI confirms the journal write on stderr. If the write fails after
+execution, the CLI reports the error on stderr, leaves stdout empty and
+exits with code 2.
 
 `workflow` validates a declarative workflow
 and compiles blackboard task declarations for agents to execute. Step-level

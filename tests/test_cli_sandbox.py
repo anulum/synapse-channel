@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from collections.abc import Sequence
 from pathlib import Path
 
 import pytest
@@ -17,6 +18,7 @@ from wasmtime import wat2wasm
 
 from cli_e2e_helpers import run_cli
 from synapse_channel.cli_sandbox import _cmd_run, _cmd_test, add_parsers
+from synapse_channel.core.sandbox_paths import PreopenCheck, check_preopen_host
 from synapse_channel.core.sandbox_policy import CapabilityManifest
 from synapse_channel.core.sandbox_receipt import (
     EXIT_ERROR,
@@ -198,9 +200,10 @@ def test_validate_refuses_a_non_boolean_write_before_any_preopen(
     """A write flag that is not a boolean is malformed, so no host path is preopened."""
     preopened: list[str] = []
 
-    def _preopen(host_path: str, *, approved_roots: object = ()) -> object:
+    def _preopen(host_path: str, *, approved_roots: Sequence[str] = ()) -> PreopenCheck:
+        """Record each path and run the real host check."""
         preopened.append(host_path)
-        raise AssertionError("a malformed manifest must not preopen")
+        return check_preopen_host(host_path, approved_roots=approved_roots)
 
     monkeypatch.setattr("synapse_channel.cli_sandbox.check_preopen_host", _preopen)
     work = tmp_path / "work"
@@ -214,6 +217,12 @@ def test_validate_refuses_a_non_boolean_write_before_any_preopen(
         assert args.func(args) == 2
         assert "boolean" in capsys.readouterr().err
     assert preopened == []
+
+    # A valid boolean must reach the same observer and pass the real directory check.
+    valid = _manifest_file(tmp_path, filesystem=[_fs_grant(str(work), write=False)])
+    args = _args("validate", str(valid), "--check-paths")
+    assert args.func(args) == 0
+    assert preopened == [str(work)]
 
 
 def test_run_refuses_a_non_boolean_write_before_preopening(
@@ -456,15 +465,15 @@ def test_test_runs_end_to_end_against_the_real_runtime(tmp_path: Path) -> None:
 # -- attestation -----------------------------------------------------------
 
 
-def test_run_attests_the_receipt_to_a_durable_store(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
+@pytest.mark.parametrize("json_out", [False, True], ids=["text", "json"])
+def test_run_attests_the_receipt_to_a_durable_store(tmp_path: Path, json_out: bool) -> None:
     """Persist the real run result in the CLI's chosen audit journal."""
     from synapse_channel.core.journal import EventKind
     from synapse_channel.core.persistence import EventStore
 
     db = tmp_path / "audit.db"
-    args = _args(
+    result = run_cli(
+        "sandbox",
         "run",
         str(_tool(tmp_path)),
         "--manifest",
@@ -472,10 +481,10 @@ def test_run_attests_the_receipt_to_a_durable_store(
         "--approve",
         "--attest",
         str(db),
+        *(["--json"] if json_out else []),
     )
 
-    assert args.func(args) == 0
-    assert f"attested to {db}" in capsys.readouterr().out
+    assert result.returncode == 0, result.stderr
 
     store = EventStore(db)
     try:
@@ -483,6 +492,12 @@ def test_run_attests_the_receipt_to_a_durable_store(
     finally:
         store.close()
     assert len(events) == 1
+    if json_out:
+        assert json.loads(result.stdout) == events[0].payload
+        assert f"attested to {db}" in result.stderr
+    else:
+        assert f"attested to {db}" in result.stdout
+        assert "ran 'calc'" in result.stdout
     assert events[0].payload["tool_id"] == "calc"
     assert events[0].payload["exit"] == EXIT_OK
     assert events[0].payload["content_digest"] == digest_bytes(_WASM)
@@ -502,13 +517,13 @@ def test_run_without_attest_writes_no_store(
     assert set(tmp_path.iterdir()) == {tool, manifest}
 
 
-def test_run_reports_an_unwritable_attestation_target(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
+@pytest.mark.parametrize("json_out", [False, True], ids=["text", "json"])
+def test_run_reports_an_unwritable_attestation_target(tmp_path: Path, json_out: bool) -> None:
     """Report a real successful run followed by a journal write failure."""
     blocker = tmp_path / "occupied"
     blocker.write_text("not a directory", encoding="utf-8")
-    args = _args(
+    result = run_cli(
+        "sandbox",
         "run",
         str(_tool(tmp_path)),
         "--manifest",
@@ -516,11 +531,12 @@ def test_run_reports_an_unwritable_attestation_target(
         "--approve",
         "--attest",
         str(blocker / "audit.db"),
+        *(["--json"] if json_out else []),
     )
 
-    exit_code = args.func(args)
-    assert exit_code == 2
-    assert "could not attest it" in capsys.readouterr().err
+    assert result.returncode == 2
+    assert "could not attest it" in result.stderr
+    assert result.stdout == ""
 
 
 def test_record_sandbox_run_round_trips_through_the_journal(tmp_path: Path) -> None:

@@ -34,8 +34,10 @@ past it.
 Every run produces a bounded `RunReceipt` — tool id, content digest,
 input/output **digests** (never the bytes), exit token, fuel used, granted
 capabilities, and any containment reason. `synapse sandbox run --attest DB`
-appends it to an event store as a `sandbox_run` event, so an auditor
-can inspect the runner's record of the module, grants and exit through
+appends it to an event store as a `sandbox_run` event. With `--json`, the CLI
+prints the receipt on stdout only after the write succeeds and sends the
+confirmation to stderr. A failed write returns exit code 2 even though the
+tool already ran. An auditor can inspect the runner's record of the module, grants and exit through
 the same `synapse event-query` and replay path as any coordination event —
 without those input or output bytes entering the record. This is a local runner
 declaration, not independent proof of execution or an authenticated operator

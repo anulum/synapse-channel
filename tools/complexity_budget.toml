@@ -36,7 +36,6 @@ max_complexity = 10
 "src/synapse_channel/cli_native_record.py::_exchange" = 11
 "src/synapse_channel/cli_query_transport.py::_query_attempt" = 11
 "src/synapse_channel/cli_release.py::_release" = 31
-"src/synapse_channel/cli_sandbox.py::_cmd_run" = 11
 "src/synapse_channel/cli_services.py::_cmd_worker_session" = 12
 "src/synapse_channel/cli_setup.py::_print_document" = 13
 "src/synapse_channel/cli_status.py::render_status_line" = 13

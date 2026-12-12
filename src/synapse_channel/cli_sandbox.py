@@ -60,6 +60,7 @@ from synapse_channel.core.wasm_sandbox import (
 )
 
 Runner = Callable[..., RunReceipt]
+# Keep the public callback type available to callers that annotate journal writers.
 Attestor = Callable[[Path, RunReceipt], None]
 
 
@@ -259,10 +260,10 @@ def _cmd_run(
     args: argparse.Namespace,
     *,
     runner: Runner = run_sandboxed,
-    attestor: Attestor = _attest_run,
 ) -> int:
     """Run a tool after matching its manifest digest and requiring ``--approve``.
 
+    With JSON output, send the journal confirmation to stderr so stdout holds only the receipt.
     The flag is local caller confirmation, not authenticated approval evidence.
     This path does not verify signed cards, caller identity or revocation.
     """
@@ -308,15 +309,11 @@ def _cmd_run(
     if args.attest is not None:
         try:
             db_path = Path(args.attest).expanduser()
-            key_file = getattr(args, "db_key_file", None)
-            if attestor is _attest_run:
-                _attest_run(db_path, receipt, key_file=key_file)
-            else:
-                attestor(db_path, receipt)
+            _attest_run(db_path, receipt, key_file=args.db_key_file)
         except (OSError, sqlite3.Error, ValueError) as exc:
             print(f"ran the tool but could not attest it: {exc}", file=sys.stderr)
             return 2
-        print(f"attested to {args.attest}")
+        print(f"attested to {args.attest}", file=sys.stderr if args.json else sys.stdout)
     _print_receipt(receipt, json_out=args.json)
     return 0
 
@@ -404,5 +401,5 @@ def add_parsers(subparsers: _SubParsers) -> None:
         default=None,
         help="Owner-only SQLCipher key when --attest targets an encrypted event store.",
     )
-    runner.add_argument("--json", action="store_true", help="Emit the run receipt as JSON.")
+    runner.add_argument("--json", action="store_true", help="Emit only the receipt as JSON.")
     runner.set_defaults(func=_cmd_run)
