@@ -74,6 +74,12 @@ record boundary delivery, acknowledgement or task outcome; the evidence remains
 recipient-supplied. The hub does not independently inspect the provider's
 execution or external effects.
 
+Evidence that repeats a task or request identifier must match the admitted
+delivery. The check applies to retries and to stored transitions at startup.
+Before upgrading, verify a copy of the journal with the candidate build.
+Older records can omit optional identifiers, but conflicting values stop
+[delivery replay](delivery-journal-recovery.md).
+
 An ACK without a completed or failed outcome remains incomplete. Unsupported
 modes must not be inferred from a successful chat or generic wake. A reconnect
 must use the current recipient incarnation rather than reuse an old process's

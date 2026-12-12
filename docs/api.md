@@ -477,6 +477,16 @@ never continue. The frames are described in
       show_root_heading: true
       show_source: false
 
+## Delivery stage evidence
+
+`EventStore.delivery.advance` checks any `request_id` and `task_id` supplied
+in evidence against the admitted operation before looking up a mutation.
+A conflict raises `DeliveryRefusal` with code `invalid_shape`. A corrected
+first attempt can reuse the same mutation ID. Direct callers must supply
+both identifiers for completed and failed outcomes. The wire handler fills
+them from the admitted request if omitted. See the
+[replay requirements](delivery-journal-recovery.md) for existing journals.
+
 ## Read-only delivery receipts
 
 Use the explicit storage module for one directed chat's durable receipt:

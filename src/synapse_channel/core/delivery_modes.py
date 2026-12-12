@@ -69,6 +69,35 @@ class DeliveryRefusal(ValueError):
         self.code = code
 
 
+def delivery_evidence_matches(
+    stage: DeliveryStage, request: Mapping[str, Any], evidence: Mapping[str, Any]
+) -> bool:
+    """Check stored stage evidence against the admitted delivery.
+
+    Parameters
+    ----------
+    stage : DeliveryStage
+        Transition being committed or replayed.
+    request : Mapping[str, Any]
+        Admitted request containing the original request and task identifiers.
+    evidence : Mapping[str, Any]
+        Evidence supplied for the transition.
+
+    Returns
+    -------
+    bool
+        Whether every supplied identifier agrees with the request. Completed
+        and failed outcomes must carry both identifiers in storage.
+    """
+    required = stage in ("completed", "failed")
+    for field in ("request_id", "task_id"):
+        if field not in evidence and not required:
+            continue
+        if evidence.get(field) != request[field]:
+            return False
+    return True
+
+
 def _bounded_text(value: object, field: str, maximum: int, *, allow_empty: bool = False) -> str:
     """Require a printable UTF-8 string with a bounded encoded length."""
     if not isinstance(value, str):

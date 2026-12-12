@@ -42,6 +42,11 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- Reject delivery evidence that identifies a different task or request,
+  including repeated mutations. Older journals with conflicting identifiers
+  now stop at startup with `replay_incompatible`. See
+  [delivery recovery](docs/delivery-journal-recovery.md).
+
 - The hub reports missing queued offers and refuses stale status replies
   when a delivery record disappears during expiry. A missing offer no
   longer goes unnoticed when the recipient reconnects.

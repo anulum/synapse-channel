@@ -1789,6 +1789,9 @@ forwarded over pinned mutual TLS to that peer. The peer must grant the target's
 namespace. Chats are retried from a durable outbox until answered or expired,
 and the peer deduplicates retries so a chat is queued there only once
 ([protocol](docs/protocol.md#cross-hub-message-forwarding-wire-version-5)).
+For delivery intents, the receiving hub checks request and task identifiers
+in stage evidence before handling a retry and again during
+[journal replay](docs/delivery-journal-recovery.md).
 Overlapping initial and retry attempts share one exchange per forward; other
 chats remain independent. Terminal receipts are coalesced and stay pending for
 an offline sender's next registration, including after restart.
@@ -2030,7 +2033,7 @@ an installed protected runtime or revocation fencing.
 | Classes | 1847 |
 | Wire message types | 139 |
 | CLI subcommands | 377 |
-| Test functions | 17794 |
+| Test functions | 17797 |
 | Benchmark harnesses | 17 |
 | Documentation pages | 108 |
 | GitHub Actions workflows | 34 |

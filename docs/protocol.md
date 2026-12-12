@@ -1370,8 +1370,12 @@ aggregate, and a stable `delivery_offer` notification before socket delivery.
 Retries with the same sender, request ID, idempotency key and content return the
 original operation; changed content returns `id_conflict`. The recipient's
 `delivery_boundary`, `delivery_ack`, and `delivery_outcome` frames must name the
-operation, request, task, and stable mutation ID. `completed` and `failed`
-outcomes also require an executor reference and outcome code. The hub commits
+operation, request, task, and stable mutation ID. If `evidence` repeats a
+`request_id` or `task_id`, each supplied value must match the admitted request.
+A mismatch returns `invalid_shape` before retry lookup. A refused first
+attempt leaves its mutation ID available for a corrected submission.
+`completed` and `failed` outcomes also require an executor reference and
+outcome code. The hub records both identifiers with those outcomes. The hub commits
 each transition and notification atomically. The status view reports receiver
 reachability, active session, boundary delivery, explicit ACK, cancellation
 request, and task completion as separate facts. Socket delivery or ACK alone

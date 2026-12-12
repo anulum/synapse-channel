@@ -30,6 +30,7 @@ from synapse_channel.core.delivery_modes import (
     DeliveryQuality,
     DeliveryRefusal,
     DeliveryStage,
+    delivery_evidence_matches,
 )
 from synapse_channel.core.delivery_notifications import StatusProjection, offer_matches
 from synapse_channel.core.hub_address import parse_hub_qualified
@@ -713,7 +714,7 @@ class DeliveryPersistence:
         source: Literal["recipient", "hub"],
         evidence: Mapping[str, Any],
     ) -> DeliveryWrite:
-        """Commit a checked transition, mutation identity, event, and outbox frame."""
+        """Check stage evidence before deduplication and commit the transition atomically."""
         if (
             not mutation_id
             or len(mutation_id.encode()) > 128
@@ -745,6 +746,10 @@ class DeliveryPersistence:
                     if owner is None or actor != owner:
                         raise DeliveryRefusal(
                             "unauthorised_requester", "stage evidence is not from its owning actor"
+                        )
+                    if not delivery_evidence_matches(stage, current.request, evidence):
+                        raise DeliveryRefusal(
+                            "invalid_shape", "delivery evidence lacks matching correlation"
                         )
                 prior = self._conn.execute(
                     "SELECT mutation_digest FROM delivery_mutations "
@@ -780,13 +785,6 @@ class DeliveryPersistence:
                             )
                     if stage == "expired" and source != "hub":
                         raise DeliveryRefusal("unauthorised_requester", "expiry is a hub decision")
-                    if stage in ("completed", "failed") and (
-                        evidence.get("request_id") != current.request.get("request_id")
-                        or evidence.get("task_id") != current.request.get("task_id")
-                    ):
-                        raise DeliveryRefusal(
-                            "invalid_shape", "outcome evidence lacks matching correlation"
-                        )
                     lifecycle = DeliveryLifecycle(current.stage, current.cancel_requested).advance(
                         stage
                     )

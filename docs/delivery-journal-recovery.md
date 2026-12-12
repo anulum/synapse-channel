@@ -32,6 +32,13 @@ Each status notice must match the event that created it, including its
 audience, sequence, stage and cancellation state. A later event can change
 the current stage without changing an earlier notice.
 
+The ledger compares any `request_id` or `task_id` in transition evidence
+with the original request before looking up a repeated mutation. Cold
+replay repeats this check. Stored `completed` and `failed` outcomes require
+both identifiers. Other stages can omit either identifier, including in
+older journals. Conflicting values in a previously accepted boundary or
+acknowledgement also stop replay.
+
 A disagreement stops startup with `replay_incompatible`. Keep the original
 journal intact and compare it with your last verified backup before
 attempting recovery.

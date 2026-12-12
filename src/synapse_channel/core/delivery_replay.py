@@ -25,6 +25,7 @@ from synapse_channel.core.delivery_modes import (
     DeliveryLifecycle,
     DeliveryRefusal,
     DeliveryStage,
+    delivery_evidence_matches,
     parse_delivery_intent,
 )
 from synapse_channel.core.delivery_notifications import StatusProjection, offer_matches
@@ -328,7 +329,7 @@ def _transition(
     payload: dict[str, Any],
     seq: int,
 ) -> None:
-    """Reapply one contiguous transition or cancellation request."""
+    """Recheck correlation and reapply one contiguous transition or cancellation request."""
     state = states.get(key)
     if state is None or state.stage == "accepted":
         raise _incompatible("delivery transition lacks a queued predecessor")
@@ -392,11 +393,8 @@ def _transition(
             evidence = payload.get("evidence")
             if not isinstance(evidence, dict):
                 raise _incompatible("delivery transition evidence is malformed")
-            if next_stage in ("completed", "failed") and (
-                evidence.get("request_id") != state.request.get("request_id")
-                or evidence.get("task_id") != state.request.get("task_id")
-            ):
-                raise _incompatible("delivery outcome correlation changed")
+            if not delivery_evidence_matches(next_stage, state.request, evidence):
+                raise _incompatible("delivery evidence correlation changed")
             audience = state.request["sender"]
     except DeliveryRefusal as exc:
         raise _incompatible("delivery transition violates its lifecycle") from exc

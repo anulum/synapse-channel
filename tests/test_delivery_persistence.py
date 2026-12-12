@@ -793,3 +793,30 @@ def test_aggregate_loss_never_commits_an_orphaned_notification(tmp_path: Path, a
             assert row is None
         else:
             assert row is not None and row.stage == "queued" and not row.cancel_requested
+
+
+def test_retry_cannot_reuse_a_digest_with_conflicting_stage_evidence(tmp_path: Path) -> None:
+    """A supplied digest never makes an unrelated task a valid duplicate."""
+    with EventStore(tmp_path / "hub.db") as store:
+        intent = _intent()
+        _create(store, intent)
+
+        def boundary(task: str) -> DeliveryWrite:
+            """Submit the original boundary identity with a caller-supplied task."""
+            return store.delivery.advance(
+                intent.operation_key,
+                stage="boundary_delivered",
+                mutation_id="boundary-1",
+                mutation_digest="b" * 64,
+                actor="P/receiver",
+                source="recipient",
+                evidence={"boundary": "turn", "task_id": task},
+            )
+
+        accepted = boundary("T-1")
+        with pytest.raises(DeliveryRefusal) as failure:
+            boundary("different")
+        assert failure.value.code == "invalid_shape"
+        assert boundary("T-1").disposition == "replayed"
+        assert store.delivery.get(intent.operation_key) == accepted.record
+        assert len(tuple(store.iter_events())) == 3

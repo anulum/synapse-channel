@@ -575,3 +575,26 @@ def test_replay_refuses_noncanonical_kind_under_case_insensitive_collation(tmp_p
     with pytest.raises(DeliveryRefusal, match="event kind is unknown") as failure:
         EventStore(path)
     assert failure.value.code == "replay_incompatible"
+
+
+@pytest.mark.parametrize("field", ["request_id", "task_id"])
+def test_boundary_evidence_cannot_change_its_delivery_on_reopen(tmp_path: Path, field: str) -> None:
+    """Accept an omitted identifier but refuse a conflicting identifier in the same row."""
+    path = tmp_path / "hub.db"
+    key = _seed(path)
+    with EventStore(path) as store:
+        store.delivery.advance(
+            key,
+            stage="boundary_delivered",
+            mutation_id="boundary-1",
+            mutation_digest="b" * 64,
+            actor="P/receiver",
+            source="recipient",
+            evidence={"boundary": "turn-1"},
+        )
+    with EventStore(path) as reopened:
+        reopened.delivery.verify_replay()
+    _change_event(path, 3, {"evidence": {"boundary": "turn-1", field: "different"}})
+    with pytest.raises(DeliveryRefusal) as failure:
+        EventStore(path)
+    assert failure.value.code == "replay_incompatible"

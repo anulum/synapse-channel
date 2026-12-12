@@ -221,7 +221,8 @@ family relies on its own retry and conflict rule instead, as listed in the
 - the progress ledger, findings, recall log, resources and native message
   records use `idem_key` apply-once;
 - delivery steps bind `request_id`, `idempotency_key` and `mutation_id` to one
-  delivery record;
+  delivery record. Any `request_id` or `task_id` repeated in stage evidence
+  must agree with that record before retry lookup and during journal replay;
 - attachments bind the content digest, the `upload_id` and each chunk's
   `offset`;
 - identity rotation and pin reclaim name `expected_key_id`;
