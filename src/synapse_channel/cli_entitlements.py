@@ -37,6 +37,7 @@ from synapse_channel.core.entitlement_store import (
     EntitlementStoreError,
     append_event,
     default_entitlement_store,
+    entitlement_object,
     read_events,
 )
 from synapse_channel.core.entitlement_view import entitlement_view
@@ -62,8 +63,10 @@ def _read_input(path: str) -> dict[str, object]:
     """Load one owner-only JSON event without following a symlink."""
     raw = read_owner_only_file_bytes(path, purpose="entitlement input", max_bytes=65536)
     try:
-        decoded = loads_document(raw)
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        decoded = loads_document(raw, object_pairs_hook=entitlement_object)
+    except EntitlementError:
+        raise
+    except ValueError as exc:
         raise EntitlementError("entitlement input must be a UTF-8 JSON object") from exc
     if not isinstance(decoded, dict):
         raise EntitlementError("entitlement input must be a JSON object")
@@ -177,20 +180,12 @@ def _history(args: argparse.Namespace) -> int:
     return 0
 
 
-def _compute_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
-    """Reject repeated JSON names before one value can replace another."""
-    fields = dict(pairs)
-    if len(fields) != len(pairs):
-        raise ComputeCreditError("duplicate JSON field in compute task input")
-    return fields
-
-
 def _compute_tasks(path: str) -> list[dict[str, object]]:
     """Read a private, bounded list of exact candidate work specifications."""
     raw = read_owner_only_file_bytes(path, purpose="compute tasks", max_bytes=65536)
     try:
-        decoded = loads_document(raw, object_pairs_hook=_compute_object)
-    except ComputeCreditError:
+        decoded = loads_document(raw, object_pairs_hook=entitlement_object)
+    except EntitlementError:
         raise
     except ValueError as exc:
         raise ComputeCreditError(

@@ -652,7 +652,7 @@ The [operator guide](entitlements.md) describes the file format.
 
 ::: synapse_channel.core.entitlement_store
     options:
-      members: [EntitlementStoreError, default_entitlement_store, append_event, read_events]
+      members: [EntitlementStoreError, default_entitlement_store, entitlement_object, append_event, read_event_rows, read_events]
       show_root_heading: true
       show_source: false
 

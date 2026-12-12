@@ -138,6 +138,73 @@ def open_entitlement_store(path: Path, *, read_only: bool = False) -> sqlite3.Co
         raise EntitlementStoreError("cannot open entitlement store") from exc
 
 
+def entitlement_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    """Reject duplicate JSON names at every level of a ledger or task document.
+
+    Parameters
+    ----------
+    pairs : list[tuple[str, object]]
+        Decoded JSON names and values in input order.
+
+    Returns
+    -------
+    dict[str, object]
+        One object with its original fields.
+
+    Raises
+    ------
+    EntitlementError
+        If two names decode to the same string.
+    """
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise EntitlementError("duplicate JSON field in entitlement input")
+    return fields
+
+
+def read_event_rows(connection: sqlite3.Connection) -> tuple[dict[str, object], ...]:
+    """Read the caller's snapshot and check identity before any projection.
+
+    Parameters
+    ----------
+    connection : sqlite3.Connection
+        Existing private ledger connection, possibly inside a write transaction.
+
+    Returns
+    -------
+    tuple[dict[str, object], ...]
+        Events in insertion order. Domain and correction checks remain with the caller.
+
+    Raises
+    ------
+    EntitlementStoreError
+        If a row is ambiguous or disagrees with its stored event.
+    sqlite3.DatabaseError
+        If SQLite cannot read the rows.
+    """
+    events: list[dict[str, object]] = []
+    rows = connection.execute("SELECT event_id, recorded_at, payload FROM events ORDER BY rowid")
+    for event_id, recorded_at, payload in rows:
+        if not isinstance(payload, str):
+            raise EntitlementStoreError("entitlement record must be JSON text")
+        try:
+            event = loads_document(payload, object_pairs_hook=entitlement_object)
+        except ValueError as exc:
+            raise EntitlementStoreError("entitlement records are corrupt") from exc
+        if not isinstance(event, dict):
+            raise EntitlementStoreError("entitlement record must be a JSON object")
+        if (
+            not isinstance(event_id, str)
+            or event.get("event_id") != event_id
+            or event.get("recorded_at") != recorded_at
+        ):
+            raise EntitlementStoreError(
+                "stored entitlement event is invalid: row metadata mismatch"
+            )
+        events.append(cast("dict[str, object]", event))
+    return tuple(events)
+
+
 def append_event(path: Path, event: Mapping[str, object]) -> bool:
     """Append one immutable record, returning false for an exact replay.
 
@@ -162,19 +229,19 @@ def append_event(path: Path, event: Mapping[str, object]) -> bool:
         validated = validate_event(event)
     except EntitlementError as exc:
         raise EntitlementStoreError(str(exc)) from exc
-    event_id = str(validated["event_id"])
-    recorded_at = str(validated["recorded_at"])
     try:
         payload = json.dumps(validated, sort_keys=True, separators=(",", ":"), allow_nan=False)
     except (TypeError, ValueError) as exc:
         raise EntitlementStoreError("event is not finite JSON") from exc
+    # Use the exact JSON values for both indexing and replay. A string
+    # enum can display a name different from its serialized value.
+    snapshot: dict[str, object] = loads_document(payload)
+    event_id = snapshot["event_id"]
+    recorded_at = snapshot["recorded_at"]
     with closing(open_entitlement_store(path)) as connection, connection:
         try:
             connection.execute("BEGIN IMMEDIATE")
-            prior = [
-                loads_document(row[0])
-                for row in connection.execute("SELECT payload FROM events ORDER BY rowid")
-            ]
+            prior = read_event_rows(connection)
             try:
                 active_events(prior)
             except (EntitlementError, TypeError, AttributeError, KeyError) as exc:
@@ -187,7 +254,7 @@ def append_event(path: Path, event: Mapping[str, object]) -> bool:
                     return False
                 raise EntitlementStoreError("event id already exists with different content")
             try:
-                active_events([*prior, validated])
+                active_events([*prior, snapshot])
             except (EntitlementError, TypeError, AttributeError, KeyError) as exc:
                 raise EntitlementStoreError(f"event conflicts with ledger: {exc}") from exc
             connection.execute(
@@ -195,7 +262,7 @@ def append_event(path: Path, event: Mapping[str, object]) -> bool:
                 (event_id, recorded_at, payload),
             )
             connection.commit()
-        except (sqlite3.DatabaseError, json.JSONDecodeError) as exc:
+        except sqlite3.DatabaseError as exc:
             raise EntitlementStoreError("cannot append entitlement event") from exc
     return True
 
@@ -203,19 +270,16 @@ def append_event(path: Path, event: Mapping[str, object]) -> bool:
 def read_events(path: Path) -> tuple[dict[str, object], ...]:
     """Return immutable records in insertion order after integrity checks.
 
-    The caller must validate each domain event before projecting it. Private
+    The read-only connection checks each JSON event against its row ID
+    and original timestamp. Validate each domain event before projecting it. Private
     fields must never be returned to an unauthorised MCP caller.
     """
     if path.is_symlink():
         raise EntitlementStoreError("entitlement store must not be a symlink")
     if not path.exists():
         return ()
-    with closing(open_entitlement_store(path)) as connection:
+    with closing(open_entitlement_store(path, read_only=True)) as connection:
         try:
-            rows = connection.execute("SELECT payload FROM events ORDER BY rowid").fetchall()
-            decoded = [loads_document(payload) for (payload,) in rows]
-        except (sqlite3.DatabaseError, json.JSONDecodeError) as exc:
+            return read_event_rows(connection)
+        except sqlite3.DatabaseError as exc:
             raise EntitlementStoreError("entitlement records are corrupt") from exc
-    if not all(isinstance(item, dict) for item in decoded):
-        raise EntitlementStoreError("entitlement record must be a JSON object")
-    return tuple(cast("dict[str, object]", item) for item in decoded)

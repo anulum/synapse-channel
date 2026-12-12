@@ -32,7 +32,17 @@ The input must contain `event_id`, `kind`, `recorded_at`, `source` and
 `confidence`. `recorded_at` and all other times require an explicit UTC offset;
 quota windows use half-open `[starts_at, ends_at)` boundaries. Confidence is
 `official`, `operator` or `inferred`; it is provenance, not a guarantee that a
-vendor's current balance is known. The JSON field set is strict. Every quantity
+vendor's current balance is known. Each JSON object must have unique field names.
+The ledger stores `event_id` and `recorded_at` both as columns and in the
+event text. The writer derives both columns from the serialized JSON, so a
+Python string enum contributes its value even if its display name differs.
+The two copies must match exactly, including the original UTC
+offset. Reads, allowance lookups and appends check every row before returning
+results, even on a replay. A mismatch stops the operation and leaves the
+ledger unchanged. The CLI reports the error on standard error and exits
+with code 2. A consistent edit to both copies is outside the scope of this check.
+
+The JSON field set is strict. Every quantity
 is a finite, non-negative **decimal string** in the pool's declared unit.
 Currency, token, percentage and call units remain separate pools and are never
 added into a combined balance. Product surfaces (Chat, coding CLI and API) are

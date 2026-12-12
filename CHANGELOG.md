@@ -42,6 +42,11 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- Check stored entitlement event IDs and timestamps against their SQLite
+  columns before reading accounts, returning history or accepting a replay.
+  Derive both columns from the serialized event, including Python string
+  enums. Reject duplicate JSON fields on input and when reading stored events.
+
 - Reject repeated task IDs and duplicate JSON fields in compute candidate
   files. `entitlements compute-subjects` can no longer silently replace one
   approval subject with another. `suggest-compute` checks the same rules

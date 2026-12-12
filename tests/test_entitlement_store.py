@@ -9,13 +9,18 @@
 
 from __future__ import annotations
 
+import json
 import os
 import sqlite3
+from collections import UserString
 from contextlib import closing
+from enum import Enum
 from pathlib import Path
 
 import pytest
 
+from synapse_channel.cli import main
+from synapse_channel.core.allowance_ledger import bound_allowance_accounts
 from synapse_channel.core.entitlement_store import (
     EntitlementStoreError,
     append_event,
@@ -41,6 +46,8 @@ def _account() -> dict[str, object]:
 def test_private_durable_record_and_duplicate_replay(tmp_path: Path) -> None:
     path = tmp_path / "private" / "ledger.sqlite3"
     assert read_events(path) == ()
+    assert bound_allowance_accounts(path) == {}
+    assert not path.exists()
     assert append_event(path, _account()) is True
     assert append_event(path, _account()) is False
     assert read_events(path) == (_account(),)
@@ -142,11 +149,17 @@ def test_default_store_is_private_and_independent_of_shared_syn_home(
         assert path.parent.parent.stat().st_mode & 0o777 == 0o700
 
 
-def test_corrupt_domain_record_cannot_be_replayed_as_valid(tmp_path: Path) -> None:
+@pytest.mark.parametrize("metadata_only", [False, True])
+def test_corrupt_domain_record_cannot_be_replayed_as_valid(
+    tmp_path: Path, metadata_only: bool
+) -> None:
+    """Reject incomplete events even when their indexed fields agree."""
     path = tmp_path / "private" / "ledger.sqlite3"
     append_event(path, _account())
     with closing(sqlite3.connect(path)) as connection, connection:
-        connection.execute("UPDATE events SET payload='{}'")
+        event = _account()
+        body = {k: event[k] for k in ("event_id", "recorded_at")} if metadata_only else {}
+        connection.execute("UPDATE events SET payload=?", (json.dumps(body),))
     with pytest.raises(EntitlementStoreError, match="stored entitlement event is invalid"):
         append_event(path, _account())
 
@@ -177,3 +190,111 @@ def test_missing_parent_and_store_symlink_fail_closed(tmp_path: Path) -> None:
     alias.symlink_to(actual / "ledger.sqlite3")
     with pytest.raises(EntitlementStoreError, match="symlink"):
         read_events(alias)
+
+
+@pytest.mark.parametrize(
+    "damage",
+    ["id", "time", "duplicate", "blob", "null-id"],
+)
+def test_inconsistent_event_refuses_every_ledger_path(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], damage: str
+) -> None:
+    """A valid SQLite file can still disagree with its immutable event body."""
+    path = tmp_path / "private" / "ledger.sqlite3"
+    account = _account()
+    assert append_event(path, account)
+    second = {**account, "event_id": "a2", "account_id": "second"}
+    assert append_event(path, second)
+    with closing(sqlite3.connect(path)) as connection, connection:
+        if damage == "id":
+            connection.execute("UPDATE events SET event_id='renamed' WHERE event_id='a2'")
+        elif damage == "time":
+            connection.execute(
+                "UPDATE events SET recorded_at='2026-09-19T08:00:00Z' WHERE event_id='a2'"
+            )
+        elif damage == "duplicate":
+            payload = json.dumps(second).replace(
+                '"event_id":', r'"event\u005fid":"other","event_id":'
+            )
+            connection.execute("UPDATE events SET payload=? WHERE event_id='a2'", (payload,))
+        elif damage == "blob":
+            connection.execute(
+                "UPDATE events SET payload=CAST(payload AS BLOB) WHERE event_id='a2'"
+            )
+        else:
+            connection.execute("UPDATE events SET event_id=NULL WHERE event_id='a2'")
+        assert connection.execute("PRAGMA quick_check").fetchone() == ("ok",)
+    before = path.read_bytes()
+
+    with pytest.raises(EntitlementStoreError):
+        read_events(path)
+    with pytest.raises(EntitlementStoreError):
+        bound_allowance_accounts(path, include_unbound=True)
+    with pytest.raises(EntitlementStoreError):
+        append_event(path, account)
+    with pytest.raises(EntitlementStoreError):
+        append_event(path, {**account, "event_id": "a3", "account_id": "third"})
+    for command in ("history", "show"):
+        assert main(["entitlements", command, "--store", str(path)]) == 2
+        output = capsys.readouterr()
+        assert output.out == ""
+        assert "entitlements:" in output.err
+        assert "Private account" not in output.err
+    assert path.read_bytes() == before
+
+
+def test_record_rejects_duplicate_fields_before_creating_a_ledger(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Do not let a repeated field silently choose the identity of a new event."""
+    path = tmp_path / "private" / "ledger.sqlite3"
+    source = tmp_path / "account.json"
+    document = json.dumps(_account()).replace('"event_id":', '"event_id":"other","event_id":')
+    source.write_text(document, encoding="utf-8")
+    source.chmod(0o600)
+    result = main(["entitlements", "record", "--file", str(source), "--store", str(path)])
+    output = capsys.readouterr()
+    assert result == 2
+    assert output.out == ""
+    assert "duplicate JSON field" in output.err
+    assert not path.parent.exists()
+
+
+def test_index_and_replay_use_the_serialized_event_id(tmp_path: Path) -> None:
+    """String enums serialize by value even when their display name differs."""
+
+    EventId = Enum("EventId", {"ACCOUNT": "account-record-1"}, type=str)
+    assert str(EventId.ACCOUNT) != EventId.ACCOUNT.value
+    path = tmp_path / "private" / "ledger.sqlite3"
+    assert append_event(path, {**_account(), "event_id": EventId.ACCOUNT})
+    assert read_events(path) == (_account(),)
+    assert append_event(path, _account()) is False
+    assert append_event(path, {**_account(), "event_id": EventId.ACCOUNT}) is False
+    assert read_events(path) == (_account(),)
+
+
+def test_unencodable_pool_metadata_leaves_the_account_intact(tmp_path: Path) -> None:
+    """A string-like Python key can pass lookup and still be invalid as a JSON key."""
+    path = tmp_path / "private" / "ledger.sqlite3"
+    assert append_event(path, _account())
+    pool = {
+        "kind": "pool",
+        "event_id": "pool-1",
+        "account_id": "opaque-1",
+        "recorded_at": "2026-09-19T10:01:00Z",
+        "source": "operator",
+        "confidence": "operator",
+        "pool_id": "compute",
+        "unit": "gpu_seconds",
+        "resource_kind": "gpu_time",
+        "capabilities": ["cuda"],
+        "eligible_projects": ["P"],
+        "data_classes": ["internal"],
+    }
+    idle = {"amount_per_hour": "0.4", UserString("currency"): "USD"}
+    before = path.read_bytes()
+    with pytest.raises(EntitlementStoreError, match="event is not finite JSON"):
+        append_event(path, {**pool, "idle_cost": idle})
+    assert path.read_bytes() == before
+    assert read_events(path) == (_account(),)
+    assert append_event(path, {**pool, "idle_cost": {str(k): v for k, v in idle.items()}})

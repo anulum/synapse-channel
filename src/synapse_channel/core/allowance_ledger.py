@@ -35,7 +35,11 @@ from synapse_channel.core.allowance_snapshot import (
     label,
     parse_reported_allowance,
 )
-from synapse_channel.core.entitlement_store import EntitlementStoreError, open_entitlement_store
+from synapse_channel.core.entitlement_store import (
+    EntitlementStoreError,
+    open_entitlement_store,
+    read_event_rows,
+)
 from synapse_channel.core.entitlements import EntitlementError, active_events, parse_time
 from synapse_channel.core.protocol import loads_document
 
@@ -64,8 +68,7 @@ class AllowanceAccountMismatchError(EntitlementStoreError):
 
 
 def _active_accounts(connection: sqlite3.Connection) -> dict[str, dict[str, object]]:
-    rows = connection.execute("SELECT payload FROM events ORDER BY rowid")
-    entries = active_events([loads_document(row[0]) for row in rows])
+    entries = active_events(read_event_rows(connection))
     return {str(entry["account_id"]): entry for entry in entries if entry["kind"] == "account"}
 
 
