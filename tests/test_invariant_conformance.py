@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from syrupy.assertion import SnapshotAssertion
 from tools import invariant_conformance as conformance
 
 # An absolute path on this platform: "/tests/..." has no drive on Windows and is
@@ -182,7 +183,10 @@ def test_check_rejects_stale_generated_json(tmp_path: Path, registry: dict[str, 
         conformance.check_registry(registry, root)
 
 
-def test_update_is_atomic_and_makes_check_pass(tmp_path: Path, registry: dict[str, Any]) -> None:
+def test_update_is_atomic_and_makes_check_pass(
+    tmp_path: Path, registry: dict[str, Any], snapshot: SnapshotAssertion
+) -> None:
+    """Require explicit approval when a published boundary changes status or limitations."""
     root = tmp_path
     _scratch_root(root, registry)
 
@@ -192,6 +196,16 @@ def test_update_is_atomic_and_makes_check_pass(tmp_path: Path, registry: dict[st
     target = root / registry["generated_output"]
     assert target.is_file()
     assert not list(target.parent.glob(f".{target.name}.*.tmp"))
+    report = json.loads(target.read_bytes())
+    assert snapshot == {
+        "schema_version": report["schema_version"],
+        "overall_status": report["overall_status"],
+        "summary": report["summary"],
+        "boundaries": [
+            {key: row[key] for key in ("id", "status", "spec_invariants", "limitations")}
+            for row in report["boundaries"]
+        ],
+    }
 
 
 def test_enforcement_passes_when_all_boundaries_conform(

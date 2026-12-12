@@ -137,6 +137,29 @@ notebooks in local kernels. An error or an unexecuted code cell fails the job.
 The [tutorial](docs/tutorial.md) uses a disposable hub, so it needs no
 running service.
 
+## Reviewing generated reports
+
+The development lock includes Syrupy. Three tests compare generated reports
+with approved snapshots in `tests/__snapshots__`. The capability inventory
+and guarantee register use small repositories with known inputs. They
+check every line of the generated JSON and Markdown, including blank lines.
+The conformance test reads the real registry and checks the published
+status, invariant IDs and limitations for every boundary. The existing
+freshness checks still compare the generated files with their sources.
+
+```bash
+python -m pytest --no-cov \
+  tests/test_capability_manifest.py::test_main_update_branch \
+  tests/test_guarantee_register.py::test_update_then_check_and_stale_outputs_are_refused \
+  tests/test_invariant_conformance.py::test_update_is_atomic_and_makes_check_pass
+```
+
+Read the diff against the specification and the underlying evidence. If
+a change is intentional, run the affected test alone with
+`--snapshot-update`, inspect its `.ambr` diff and rerun the command above
+without update mode. Commit the reviewed snapshot with the change that
+requires it. CI only compares snapshots.
+
 ## Complete CI shards
 
 The Linux planning job collects the modules for each interpreter and publishes

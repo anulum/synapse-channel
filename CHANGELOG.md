@@ -20,6 +20,10 @@ execution evidence when carrying a release claim forward.
 
 ### Changed
 
+- The development test suite now checks the capability inventory,
+  guarantee register and invariant status report against reviewed
+  snapshots. Refresh the development environment from the updated lock
+  before running these tests or the type checker.
 - Python 3.12 Linux CI checks runtime types across the package before
   measuring coverage. Command registration now resolves parser annotations
   at runtime. The hub recognizes asyncio's bound socket views and the

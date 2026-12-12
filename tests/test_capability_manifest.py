@@ -16,6 +16,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from syrupy.assertion import SnapshotAssertion
 
 _PATH = Path(__file__).resolve().parents[1] / "tools" / "capability_manifest.py"
 _SPEC = importlib.util.spec_from_file_location("capability_manifest", _PATH)
@@ -135,13 +136,22 @@ def test_main_check_returns_zero() -> None:
     assert cap.main(["--check"]) == 0
 
 
-def test_main_update_branch(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_main_update_branch(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], snapshot: SnapshotAssertion
+) -> None:
+    """Approve the full public inventory and its placement between existing README lines."""
     _write_manifest_repo(tmp_path)
     assert cap.main(["--update"], root=tmp_path) == 0
     assert "updated" in capsys.readouterr().out
     readme = (tmp_path / "README.md").read_text(encoding="utf-8")
     assert "capability inventory" in readme
-    assert (tmp_path / "docs" / "_generated" / "capability_manifest.json").exists()
+    manifest = tmp_path / "docs" / "_generated" / "capability_manifest.json"
+    assert manifest.exists()
+    assert snapshot == {
+        "README.md": readme.split("\n"),
+        "capability_manifest.json": manifest.read_text(encoding="utf-8").split("\n"),
+    }
+    assert cap.main(["--check"], root=tmp_path) == 0
 
 
 def test_main_check_stale_returns_one(tmp_path: Path) -> None:

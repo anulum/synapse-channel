@@ -1698,6 +1698,7 @@ pytest==9.2.0 \
     #   synapse-channel (pyproject.toml:dev)
     #   pytest-asyncio
     #   pytest-cov
+    #   syrupy
 pytest-asyncio==1.4.1.post1 \
     --hash=sha256:0755e488cc0a2b9bd2eab7292cc6390d4cbb8390f1020745647bae5a708e0165 \
     --hash=sha256:f582d9ea4a1c082195abe8bd29a1fe106aeb1cd435e3dad2d3bc2749935c36a2
@@ -2318,6 +2319,12 @@ stevedore==5.9.1 \
     --hash=sha256:5c8ff3a9f336cc1a06ac0f597bc79d11a2f950bfd32e290ca56b5a301fafafbf \
     --hash=sha256:e97a2667923efda926e8713fde6a73616df68210a3cbc6f02b48967b676fd8bf
     # via bandit
+syrupy==7.0.4 \
+    --hash=sha256:c64bb3fab57ba4f2b1d2f0453648fa4e0be423b092582398f8cdf41557bf21af \
+    --hash=sha256:c800567e58860075a8b1da7743f5eb2f711edb3cf55895207cb897c3948b792a
+    # via
+    #   synapse-channel (pyproject.toml)
+    #   synapse-channel (pyproject.toml:dev)
 tiktoken==0.14.0 \
     --hash=sha256:087538c080e5ff421abd3a0785ed63c5111d06af98e6cd0d374dbe5969147ca3 \
     --hash=sha256:10f31e63e40313f2e518d87f7086cfa44e45f64cc14d8ae14103b41220c30a14 \

@@ -1,0 +1,103 @@
+# serializer version: 1
+# name: test_update_is_atomic_and_makes_check_pass
+  dict({
+    'boundaries': list([
+      dict({
+        'id': 'single-authority',
+        'limitations': list([
+        ]),
+        'spec_invariants': list([
+          'INV-ME-1',
+          'INV-ME-2',
+          'INV-MH-1',
+          'INV-MH-2',
+          'INV-MH-4',
+        ]),
+        'status': 'conformant',
+      }),
+      dict({
+        'id': 'immediate-effect-fencing',
+        'limitations': list([
+          'Repository or external side effects performed outside hub mediation cannot be fenced immediately.',
+          'Universal write mediation is not implemented.',
+          'Without --require-fencing-epoch, a lease mutation that names no epoch is checked against the owner name only.',
+          'expected_version stays optional, even under --require-fencing-epoch.',
+        ]),
+        'spec_invariants': list([
+          'INV-EF-1',
+          'INV-EF-2',
+          'INV-EF-3',
+          'INV-EF-4',
+          'INV-CR-1',
+        ]),
+        'status': 'partial',
+      }),
+      dict({
+        'id': 'atomic-operation-truth',
+        'limitations': list([
+          'Atomic truth is not yet a universal transaction boundary for every command and external side effect.',
+          "The origin hub's outbound relay audit is not part of the owning hub's keyed transaction.",
+        ]),
+        'spec_invariants': list([
+          'INV-JA-1',
+          'INV-JA-2',
+          'INV-JA-3',
+          'INV-CR-1',
+          'INV-DG-2',
+          'INV-RR-4',
+        ]),
+        'status': 'partial',
+      }),
+      dict({
+        'id': 'content-bound-global-event-identity',
+        'limitations': list([
+        ]),
+        'spec_invariants': list([
+          'INV-MH-5',
+        ]),
+        'status': 'conformant',
+      }),
+      dict({
+        'id': 'causal-conflict-handling',
+        'limitations': list([
+          'Timestamp order remains display-only among unresolved causal heads and does not establish happens-before causality.',
+          'One optional parent is not a vector clock; missing edges do not prove concurrency and no automatic resolution policy is applied.',
+        ]),
+        'spec_invariants': list([
+          'INV-MH-1',
+          'INV-MH-2',
+          'INV-MH-5',
+          'INV-MH-6',
+          'INV-MH-7',
+        ]),
+        'status': 'partial',
+      }),
+      dict({
+        'id': 'evidence-completeness',
+        'limitations': list([
+          'Not every command or external side effect emits a universal receipt.',
+          'Evidence completeness across all adapters and deployment effects is not yet proven.',
+          'Execution observations do not grant authority or independently verify business effects, remote stop or undo; some transport errors occur before a tool envelope exists.',
+        ]),
+        'spec_invariants': list([
+          'INV-JA-1',
+          'INV-JA-2',
+          'INV-DG-1',
+          'INV-DG-3',
+          'INV-DG-4',
+          'INV-MH-5',
+          'INV-RR-5',
+        ]),
+        'status': 'partial',
+      }),
+    ]),
+    'overall_status': 'partial',
+    'schema_version': 'synapse-invariant-conformance.v1',
+    'summary': dict({
+      'conformant': 2,
+      'not-implemented': 0,
+      'partial': 4,
+      'total': 6,
+    }),
+  })
+# ---

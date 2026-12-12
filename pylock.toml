@@ -1035,6 +1035,11 @@ version = "0.6.3"
 wheels = [{ url = "https://files.pythonhosted.org/packages/f1/7b/ce1eafaf1a76852e2ec9b22edecf1daa58175c090266e9f6c64afcd81d91/stack_data-0.6.3-py3-none-any.whl", upload-time = 2023-09-30T13:58:03Z, size = 24521, hashes = { sha256 = "d5558e0c25a4cb0853cddad3d77da9891a08cb85dd9f9f91b9f8cd66e511e695" } }]
 
 [[packages]]
+name = "syrupy"
+version = "7.0.4"
+wheels = [{ url = "https://files.pythonhosted.org/packages/ae/8a/45acb0af2a16a8028d017d9c225ba5a38721d8621b6c5ab1331a6b8b1822/syrupy-7.0.4-py3-none-any.whl", upload-time = 2026-12-06T15:36:12Z, size = 70301, hashes = { sha256 = "c64bb3fab57ba4f2b1d2f0453648fa4e0be423b092582398f8cdf41557bf21af" } }]
+
+[[packages]]
 name = "tornado"
 version = "6.6.2"
 wheels = [

@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from syrupy.assertion import SnapshotAssertion
 from tools import guarantee_register as register
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -329,8 +330,10 @@ def test_outputs_must_be_public_docs_paths(tmp_path: Path, key: str, value: str)
         register.update_register(raw, root)
 
 
-def test_update_then_check_and_stale_outputs_are_refused(tmp_path: Path) -> None:
-    """``--update`` writes both outputs; any later edit to either is refused by ``--check``."""
+def test_update_then_check_and_stale_outputs_are_refused(
+    tmp_path: Path, snapshot: SnapshotAssertion
+) -> None:
+    """Approve both generated views and require the checker to reject drift in either one."""
     root = _tree(tmp_path)
     raw = _raw()
 
@@ -340,12 +343,16 @@ def test_update_then_check_and_stale_outputs_are_refused(tmp_path: Path) -> None
     register.check_register(raw, root)
 
     json_path = root / "docs" / "_generated" / "register.json"
+    page = root / "docs" / "register.md"
+    assert snapshot == {
+        "register.json": json_path.read_text(encoding="utf-8").split("\n"),
+        "register.md": page.read_text(encoding="utf-8").split("\n"),
+    }
     json_path.write_text("{}\n", encoding="utf-8")
     with pytest.raises(register.RegisterError, match="register.json is stale"):
         register.check_register(raw, root)
     register.update_register(raw, root)
 
-    page = root / "docs" / "register.md"
     page.write_text(page.read_text(encoding="utf-8").replace("wired", "released"), encoding="utf-8")
     with pytest.raises(register.RegisterError, match="register.md table is stale"):
         register.check_register(raw, root)
