@@ -1117,6 +1117,11 @@ name. For `--me`, pass the identity whose presence and waiter you intend to
 inspect; the command itself connects as `<name>-who`, so it does not create the
 subject presence it reports.
 
+On an open hub, `synapse who --name observer/query --project demo` lists
+`demo` and its seats, including their waiters. It leaves out `demo-extra` and
+the observer. This project filter also works when the CLI cannot store local
+data. The hub still decides whether to accept the connection.
+
 `synapse who --me` queries as `<name>-who`, then reports `<name>` and
 `<name>-rx`, so the check does not create the presence it describes. It keeps the
 output honest: presence is not a wake loop, and a missing `-rx` waiter means
