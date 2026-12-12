@@ -7,11 +7,8 @@
 # SYNAPSE CHANNEL — intent-driven semantic claim suggestion
 """Suggest file-scope claim paths from a free-text intent.
 
-This first slice uses deterministic token matching against repository paths,
-module names, and directory names. It requires no network, no embeddings, and
-no optional dependencies, so it stays local-first and runs everywhere the core
-package does. Future slices may layer lightweight embedding expansion behind an
-``--experimental-embedding`` flag.
+Rank regular files by their own paths and module names. The scan uses local
+filesystem metadata only, so source contents and imports cannot affect scores.
 """
 
 from __future__ import annotations
@@ -20,12 +17,13 @@ import argparse
 import json
 import os
 import re
+import stat
 import sys
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from synapse_channel.git import test_ownership_map
+from synapse_channel.git.test_ownership_map import DEFAULT_SOURCE_ROOT
 from synapse_channel.terminal_text import shell_command_arg, shell_long_option
 
 REPO_ROOT = Path.cwd()
@@ -120,14 +118,12 @@ def _iter_repo_files(repo_root: Path) -> Iterable[Path]:
             if _is_ignored_segment(filename):
                 continue
             path = directory / filename
-            if path.is_symlink():
-                continue
             try:
-                if path.stat().st_size > max_file_bytes:
-                    continue
+                info = path.stat(follow_symlinks=False)
             except OSError:
                 continue
-            yield path
+            if stat.S_ISREG(info.st_mode) and info.st_size <= max_file_bytes:
+                yield path
 
 
 def _repo_relative(path: Path, repo_root: Path) -> str:
@@ -135,18 +131,21 @@ def _repo_relative(path: Path, repo_root: Path) -> str:
     return path.relative_to(repo_root).as_posix()
 
 
-def _token_in_module_index(token: str, module_index: dict[str, str]) -> bool:
-    """Return whether ``token`` exactly matches a module path segment."""
-    for module in module_index:
-        if any(token == part for part in module.lower().split(".")):
-            return True
-    return False
+def _module_segments(path: Path) -> tuple[str, ...]:
+    """Derive the candidate's dotted module segments using the ownership map layout."""
+    if (
+        path.suffix != ".py"
+        or path.name == "__init__.py"
+        or not path.is_relative_to(DEFAULT_SOURCE_ROOT)
+    ):
+        return ()
+    module = path.relative_to(DEFAULT_SOURCE_ROOT.parent).with_suffix("")
+    return tuple(".".join(module.parts).lower().split("."))
 
 
 def _score_path(
     path: str,
     tokens: tuple[str, ...],
-    module_index: dict[str, str],
 ) -> tuple[float, tuple[str, ...]]:
     """Score a path against intent tokens and return matched tokens.
 
@@ -160,8 +159,10 @@ def _score_path(
     never suggested.
     """
     path_lower = path.lower()
-    parts = Path(path).parts
-    filename = Path(path).stem.lower()
+    candidate = Path(path)
+    module_segments = _module_segments(candidate)
+    parts = candidate.parts
+    filename = candidate.stem.lower()
     matched: list[str] = []
     score = 0.0
     for token in tokens:
@@ -171,7 +172,7 @@ def _score_path(
             score += 8.0
         elif any(token == part.lower() for part in parts[:-1]):
             score += 5.0
-        elif _token_in_module_index(token, module_index):
+        elif token in module_segments:
             score += 4.0
         elif any(token in part.lower() for part in parts[:-1]):
             score += 3.0
@@ -183,25 +184,11 @@ def _score_path(
     if not matched:
         return 0.0, ()
     # Small source-code bonus so .py files beat generated artefacts of the same name.
-    if Path(path).suffix in SOURCE_SUFFIXES:
+    if candidate.suffix in SOURCE_SUFFIXES:
         score += 0.5
     # Penalise very deep paths slightly to keep suggestions readable.
     score -= 0.1 * max(0, len(parts) - 4)
     return round(score, 2), tuple(matched)
-
-
-def _build_module_index(repo_root: Path) -> dict[str, str]:
-    """Map importable module names to their source paths.
-
-    The ownership map already performs AST-based discovery; reusing it avoids
-    duplicating source scanning logic and keeps module suggestions consistent
-    with explicit ``--module`` selectors.
-    """
-    try:
-        records = test_ownership_map.build_ownership_map(repo_root)
-    except (OSError, ValueError, SyntaxError):
-        return {}
-    return {record.module: record.source for record in records}
 
 
 def suggest_paths(
@@ -231,11 +218,10 @@ def suggest_paths(
     if not tokens:
         return ()
     repo_root = repo_root.resolve()
-    module_index = _build_module_index(repo_root)
     scored: dict[str, SuggestedPath] = {}
     for absolute_path in _iter_repo_files(repo_root):
         relative = _repo_relative(absolute_path, repo_root)
-        score, matched = _score_path(relative, tokens, module_index)
+        score, matched = _score_path(relative, tokens)
         if score <= 0:
             continue
         scored[relative] = SuggestedPath(

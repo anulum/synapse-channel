@@ -12,6 +12,7 @@ import argparse
 import importlib.util
 import json
 import os
+import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -20,6 +21,7 @@ from typing import Any
 import pytest
 
 from synapse_channel import cli_git
+from synapse_channel.cli import main
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 TOOL = REPO_ROOT / "tools" / "semantic_claim_suggest.py"
@@ -282,10 +284,10 @@ def test_iter_repo_files_skips_unstattable_file(
     real_stat = Path.stat
 
     def flaky_stat(self: Path, *, follow_symlinks: bool = True) -> os.stat_result:
-        # Only the size-check stat (follow_symlinks=True) races away; the
-        # is_symlink probe (follow_symlinks=False) must still resolve.
-        if self.name == "gone.py" and follow_symlinks:
-            raise OSError("vanished")
+        """Remove the candidate just before the real metadata read."""
+        if self == tmp_path / "gone.py":
+            assert not follow_symlinks
+            self.unlink()
         return real_stat(self, follow_symlinks=follow_symlinks)
 
     monkeypatch.setattr(Path, "stat", flaky_stat)
@@ -296,29 +298,35 @@ def test_iter_repo_files_skips_unstattable_file(
 
 def test_score_path_matches_a_suffix_only_token() -> None:
     """A token found only as a path substring (the suffix) scores lowest."""
-    score, matched = _impl._score_path("src/config.yaml", ("yaml",), {})
+    score, matched = _impl._score_path("src/config.yaml", ("yaml",))
     assert matched == ("yaml",)
     assert score == 1.0
 
 
-def test_score_path_uses_the_module_index_over_a_parent_substring() -> None:
-    """A module-index hit (4.0) outranks a mere parent-directory substring (3.0)."""
-    module_index = {"pkg.widget.core": "authentication/x.py"}
-    score, matched = _impl._score_path("authentication/x.py", ("widget",), module_index)
-    assert matched == ("widget",)
-    assert score == 4.5  # 4.0 module-index + 0.5 source bonus
+def test_module_segment_outranks_a_parent_substring(tmp_path: Path) -> None:
+    """Only the module under the package gets the exact component bonus."""
+    source = "src/synapse_channel/pkg.widget/x.py"
+    other = "src/other/pkg.widget/x.py"
+    _write(tmp_path / source)
+    _write(tmp_path / other)
+    ranked = semantic_claim_suggest.suggest_paths(tmp_path, "widget")
+    assert [(row.path, row.score, row.matched_tokens) for row in ranked] == [
+        (source, 4.5, ("widget",)),
+        (other, 3.5, ("widget",)),
+    ]
 
 
-def test_build_module_index_is_empty_when_discovery_fails(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A discovery error degrades to an empty module index, not a crash."""
-
-    def boom(_root: Path) -> object:
-        raise ValueError("bad tree")
-
-    monkeypatch.setattr(_impl.test_ownership_map, "build_ownership_map", boom)
-    assert _impl._build_module_index(tmp_path) == {}
+def test_invalid_source_does_not_break_module_suggestions(tmp_path: Path) -> None:
+    """Invalid Python in the source or tests cannot disable path-based scoring."""
+    source = "src/synapse_channel/pkg.widget/x.py"
+    _write(tmp_path / source, "def broken(")
+    _write(tmp_path / "tests/test_broken.py", "class unfinished:")
+    _write(tmp_path / "src/synapse_channel/pkg.widget/__init__.py")
+    ranked = semantic_claim_suggest.suggest_paths(tmp_path, "widget")
+    assert [(row.path, row.score) for row in ranked] == [
+        (source, 4.5),
+        ("src/synapse_channel/pkg.widget/__init__.py", 3.5),
+    ]
 
 
 def test_tokenize_deduplicates_repeated_words() -> None:
@@ -394,3 +402,70 @@ def test_cli_git_claim_dispatches_suggest_only_with_intent(
     monkeypatch.setattr(cli_git, "_cmd_git_claim_suggest", lambda _args: 7)
     monkeypatch.setattr(cli_git, "_resolve_git_claim_task_id", lambda _args: "suggest")
     assert cli_git._cmd_git_claim(_suggest_args(intent="find auth")) == 7
+
+
+def test_cli_suggestions_bind_each_token_to_its_candidate(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A module match cannot enroll unrelated files or inflate another match."""
+    _build_temp_repo(tmp_path)
+    _write(tmp_path / "docs" / "tokens.md")
+    _write(tmp_path / "auth" / ".coverage")
+    _write(tmp_path / "tokens.egg-info")
+    monkeypatch.chdir(tmp_path)
+    argv = ["git-claim", "suggest", "--intent", "auth tokens", "--limit", "30"]
+    assert main([*argv, "--json"]) == 0
+    rows = json.loads(capsys.readouterr().out)
+    assert [(r["path"], r["score"], r["matched_tokens"]) for r in rows] == [
+        ("src/synapse_channel/auth/tokens.py", 17.5, ["auth", "tokens"]),
+        ("tests/test_auth_tokens.py", 16.5, ["auth", "tokens"]),
+        ("docs/tokens.md", 12.0, ["tokens"]),
+        ("src/synapse_channel/auth/session.py", 5.5, ["auth"]),
+    ]
+    assert main([*argv, "--draft", "--draft-task-id", "FILES-1"]) == 0
+    draft = shlex.split(capsys.readouterr().out)
+    assert draft[:3] == ["synapse", "git-claim", "FILES-1"]
+    assert [arg for arg in draft if arg.startswith("--paths=")] == [
+        "--paths=" + row["path"] for row in rows
+    ]
+
+
+def test_checkout_tool_ignores_artifact_files_and_other_modules(tmp_path: Path) -> None:
+    """A path with no intent evidence must never fill unused result slots."""
+    _build_temp_repo(tmp_path)
+    _write(tmp_path / "receipts.egg-info")
+    _write(tmp_path / "receipts" / ".git")
+    result = _run_tool("--repo-root", str(tmp_path), "--intent", "receipts", "--json")
+    assert result.returncode == 0, result.stderr
+    assert json.loads(result.stdout) == [
+        {
+            "path": "src/synapse_channel/core/receipts.py",
+            "score": 12.5,
+            "matched_tokens": ["receipts"],
+        }
+    ]
+
+
+def test_module_draft_has_no_claim_for_a_build_only_match(tmp_path: Path) -> None:
+    """An ignored module cannot turn unrelated paths into a draft command."""
+    _build_temp_repo(tmp_path)
+    _write(tmp_path / "src/synapse_channel/build/scratchpad.py")
+    _write(tmp_path / "scratchpad.egg-info")
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "synapse_channel.git.semantic_claim_suggest",
+            "--repo-root",
+            str(tmp_path),
+            "--intent",
+            "scratchpad",
+            "--draft",
+        ],
+        cwd=REPO_ROOT,
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == "# no paths matched the intent; add --paths manually"

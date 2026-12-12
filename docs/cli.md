@@ -1446,6 +1446,13 @@ paths this commit changed, and prints `synapse release <task> --name <you>`.
 The installed hook keeps `|| true`, so that result does not fail the commit.
 When a manual drop is needed, use `synapse release <task> --name <owner>`.
 
+Use `synapse git-claim suggest --intent "delivery receipts" --limit 5`
+to [preview paths](git-claims.md#preview-claim-paths) in the current
+directory. Each result matches its own path or module. Use `--json` for
+scores and matched words or `--draft` for a command to review. A preview
+does not acquire a claim. The task ID `suggest` without `--intent` follows
+the ordinary claim flow.
+
 `synapse claim-parse --from-text "fix the parser" --provider ollama-api
 --model gemma3:1b --name PROJECT/agent` asks the explicitly selected provider
 to draft a structured claim and prints the exact `synapse git-claim` command

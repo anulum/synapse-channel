@@ -42,6 +42,10 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- Keep Git claim suggestions specific to each file. A match in one Python
+  module no longer adds unrelated files to a draft. The preview ranks
+  paths without parsing repository source files.
+
 - Preserve empty OpenCode files and explicit `null` configuration entries.
   Install and uninstall now refuse an empty plugin before changing either
   asset. Uninstall can remove a marked plugin beside a blank configuration

@@ -202,6 +202,33 @@ structured fields. `synapse git-release` is reserved for the installed hooks and
 auto-detects releasable claims from the git diff; for a manual release, use
 `synapse release <task> --name <owner>`.
 
+## Preview claim paths
+
+Run the preview from the checkout root. It scans the current directory
+locally, including untracked files. It neither contacts the hub nor grants
+permission to edit.
+
+```bash
+synapse git-claim suggest --intent "delivery receipts" --limit 5 --json
+synapse git-claim suggest --intent "delivery receipts" --limit 5 --draft --draft-task-id DELIVERY-1 --name project/agent
+```
+
+The first command returns ranked paths with scores and matched words.
+The second prints a command for review. Use the same limit for both
+commands to compare the same paths. Without a limit the preview returns
+up to ten paths. With no matches, the draft is a comment.
+
+A word contributes only to files whose own path or Python module matches
+it. For example, a module named `receipts.py` cannot add `receipts` to
+the evidence for `docs/delivery.md`. Matching uses names and file metadata,
+so a syntax error in an unrelated file cannot affect the ranking. The scan
+skips symlinks, nonregular files, files larger than 2 MiB and common build
+and cache artifacts. It uses a fixed exclusion list, independent of Git
+ignore rules.
+
+For a checkout at another path, run
+`python tools/semantic_claim_suggest.py --repo-root PATH --intent "delivery receipts" --json`.
+
 ## Claim a semantic selector
 
 Use the semantic flags when the work is naturally described by a module, symbol,

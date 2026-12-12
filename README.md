@@ -1399,6 +1399,10 @@ synapse git-hook install                         # (git-init already does this) 
 synapse conflicts --check-diff                   # predict cross-branch merge conflicts
 ```
 
+To [preview paths](docs/git-claims.md#preview-claim-paths) without reserving
+them, run `synapse git-claim suggest --intent "delivery receipts" --json`.
+Each result shows the words that matched that file's path or module.
+
 Around those claims sits a family of **security and governance profiles**. Each
 one is documented with an honest status — what runs today, and what each layer
 explicitly does *not* claim:
@@ -2035,7 +2039,7 @@ an installed protected runtime or revocation fencing.
 | Classes | 1847 |
 | Wire message types | 139 |
 | CLI subcommands | 377 |
-| Test functions | 17807 |
+| Test functions | 17810 |
 | Benchmark harnesses | 17 |
 | Documentation pages | 108 |
 | GitHub Actions workflows | 34 |
