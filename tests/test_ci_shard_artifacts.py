@@ -227,7 +227,9 @@ def test_real_failed_or_premature_pytest_cannot_publish(tmp_path: Path, failure:
 
 
 @pytest.mark.parametrize(
-    ("threshold_args", "expected_floor"), [(("--fail-under", "98"), "98"), ((), "99.76")]
+    ("threshold_args", "expected_floor"),
+    # Four of six observations display as 67% at zero precision but fall short.
+    [(("--fail-under", "98"), "98"), (("--fail-under", "67"), "67"), ((), "99.85")],
 )
 def test_complete_union_still_refuses_insufficient_real_coverage(
     tmp_path: Path, threshold_args: tuple[str, ...], expected_floor: str
@@ -1095,7 +1097,7 @@ def test_platform_coverage_is_named_once_with_its_directory(
 
 
 def test_ci_joins_the_hosted_windows_part_to_the_unchanged_complete_gate() -> None:
-    """The Windows job packs a win32 part, and test-complete counts it at 99.76 percent."""
+    """The Windows job packs a win32 part, and test-complete counts it at 99.85 percent."""
     import tomllib
 
     import yaml
@@ -1136,13 +1138,13 @@ def test_ci_joins_the_hosted_windows_part_to_the_unchanged_complete_gate() -> No
         for step in complete["steps"]
         if "ci_shard_artifacts.py verify" in step.get("run", "")
     )
-    assert "--fail-under 99.76" in command
+    assert "--fail-under 99.85" in command
     assert "--platform-coverage win32=ci-windows" in command
     listed = windows["env"]["WINDOWS_PYTEST_FILES"].split()
     assert listed and listed == sorted(set(listed))
     assert all((ROOT / token).is_file() for token in listed)
     config = tomllib.loads((ROOT / "pyproject.toml").read_text())
-    assert config["tool"]["coverage"]["report"]["fail_under"] == 99.76
+    assert config["tool"]["coverage"]["report"]["fail_under"] == 99.85
     assert config["tool"]["coverage"]["paths"]["source"] == [
         "src/synapse_channel",
         "*/src/synapse_channel",

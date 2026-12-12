@@ -18,7 +18,7 @@ clear. The figures below are reproducible from the repository.
 - The `tests/` tree contains unit and real runtime profiles. Test-function,
   module and surface counts in the README inventory describe the source tree;
   they do not prove that every module, platform or deployment was exercised.
-- CI enforces an aggregate line-and-branch coverage floor of **99.76%**.
+- CI enforces an aggregate line-and-branch coverage floor of **99.85%**.
   The combined Linux and Windows report for `e2e07909` measured
   99.75935% in [CI run 48686122947](https://github.com/anulum/synapse-channel/actions/runs/48686122947).
   The floor rises toward 100% and rounds down to report precision to account
@@ -48,7 +48,7 @@ Every change must clear these gates (run locally with `make preflight`):
 | Release claim hygiene | `tools/check_release_claim_hygiene.py --check` | configured prohibited prose patterns are absent; runtime claim qualification remains separate |
 | Commercial claim hygiene | `tools/check_commercial_claim_hygiene.py --check` | required licence-boundary and prohibited feature-split phrases are checked; this is not legal validation |
 | Types | `mypy` (strict) | no errors |
-| Tests + coverage | `pytest --cov` | pass, ≥ 99.76% |
+| Tests + coverage | `pytest --cov` | pass, ≥ 99.85% |
 | Licensing | `reuse lint` | REUSE 3.x compliant |
 | Spelling | `typos` | clean |
 | Security lint | `bandit` | clean |
@@ -57,7 +57,7 @@ Every change must clear these gates (run locally with `make preflight`):
 ## Coverage policy
 
 The coverage gate is configured in `pyproject.toml` (`[tool.coverage]`,
-`fail_under = 99.76`). Branch coverage is on. Its configured exclusion patterns
+`fail_under = 99.85`). Branch coverage is on. Its configured exclusion patterns
 cover `pragma: no cover`, the `__main__` guard, `TYPE_CHECKING`,
 `raise NotImplementedError` and `@overload`/`@typing.overload`. A pragma or
 matching pattern does not prove that code is non-executable. The coverage

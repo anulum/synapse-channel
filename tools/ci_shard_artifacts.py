@@ -39,7 +39,7 @@ from tools.pytest_shard_schedule import (
     validate_module_durations,
 )
 
-DEFAULT_COMPLETE_COVERAGE = 99.76
+DEFAULT_COMPLETE_COVERAGE = 99.85
 NATIVE_PREFIX = "tests/fixtures/opencode/metadata_denial_linux.py::"
 
 
@@ -235,7 +235,7 @@ def _profile(
 
 
 def _coverage(paths: list[Path], config: Path, output: Path, fail_under: float) -> None:
-    """Combine actual data files and apply the unchanged whole-package coverage threshold.
+    """Combine actual data files and apply the whole-package threshold before display rounding.
 
     The configuration's ``[paths]`` aliases map a platform part's checkout onto this
     repository's source while the parts are combined. The combined data is reported
@@ -254,10 +254,8 @@ def _coverage(paths: list[Path], config: Path, output: Path, fail_under: float) 
     try:
         measured.load()
         total = measured.report()
-        # Match coverage CLI precision and its special requirement for an exact 100%.
-        precision = cast("int", measured.get_option("report:precision"))
-        if (fail_under == 100 and total < 100) or round(total, precision) < fail_under:
-            raise ValueError(f"complete coverage {total:.2f}% is below {fail_under:g}%")
+        if total < fail_under:
+            raise ValueError(f"complete coverage {total:.8f}% is below {fail_under:g}%")
         measured.json_report(outfile=str(output / "coverage.json"))
         measured.xml_report(outfile=str(output / "coverage.xml"))
     finally:

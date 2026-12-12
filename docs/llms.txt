@@ -44,7 +44,7 @@
 - [Wire protocol](https://anulum.github.io/synapse-channel/protocol/): Every message is a JSON envelope with a small, fixed shape: sender, target, type, payload, and a timestamp; hub-originated messages also carry a hub_id.
 - [Delivery journal recovery](https://anulum.github.io/synapse-channel/delivery-journal-recovery/): A forwarded delivery has two hub identities.
 - [Delivery matrix](https://anulum.github.io/synapse-channel/delivery-matrix/): This page answers, for every request type a client can send to a hub, five questions: how often it takes effect, what makes a retry safe, which clock it depends on, where the rule is enforced, and…
-- [Checking the coverage figure](https://anulum.github.io/synapse-channel/coverage/): The coverage gate requires 99.76 % line and branch coverage of src/synapse_channel ([tool.coverage.report] in pyproject.toml).
+- [Checking the coverage figure](https://anulum.github.io/synapse-channel/coverage/): The coverage gate requires 99.85 % line and branch coverage of src/synapse_channel ([tool.coverage.report] in pyproject.toml).
 - [Files below 100 % coverage](https://anulum.github.io/synapse-channel/coverage-debt/): This page lists every file of SYNAPSE CHANNEL main below 100 % real coverage, as measured by the hosted coverage report.
 - [Scoped attachments](https://anulum.github.io/synapse-channel/attachments/): Attachments are an optional, local WebSocket API for small evidence objects.
 - [API and wire stability](https://anulum.github.io/synapse-channel/api-stability/): SYNAPSE CHANNEL is in its pre-1.0 (0.x) line.
