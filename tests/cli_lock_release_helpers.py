@@ -30,13 +30,18 @@ async def release_reply_proxy(
     inject_foreign: bool = False,
     drop_release: bool = False,
     release_applied: asyncio.Event | None = None,
+    retire_on_conflict: bool = False,
 ) -> AsyncIterator[tuple[str, dict[str, bool | int]]]:
     """Drop selected real hub replies while forwarding actual mutations unchanged.
 
     ``drop_release`` loses each real release frame on its way to the hub, and
     ``release_applied`` is set when the hub's release grant passes back through the proxy.
+    With ``retire_on_conflict``, keep the claiming socket open until the hub refuses
+    the first reconnect, forcing the real owner registration retry without a sleep.
     """
+    conflict = asyncio.Event()
     fault: dict[str, bool | int] = {
+        "name_conflict": False,
         "active": True,
         "claim_denied": False,
         "release_seen": False,
@@ -47,6 +52,7 @@ async def release_reply_proxy(
     async def bridge(client: ServerConnection) -> None:
         """Relay the actual connection and join both forwarding tasks on disconnect."""
         async with connect(uri) as upstream:
+            claimed = False
 
             async def inbound() -> None:
                 async for raw in client:
@@ -60,8 +66,12 @@ async def release_reply_proxy(
                     await upstream.send(raw)
 
             async def outbound() -> None:
+                """Relay verdicts and identify the socket that acquired the claim."""
+                nonlocal claimed
                 async for raw in upstream:
                     frame = json.loads(raw)
+                    if frame.get("type") == MessageType.CLAIM_GRANTED:
+                        claimed = True
                     if inject_foreign and frame.get("type") in (
                         MessageType.CLAIM_GRANTED,
                         MessageType.RELEASE_GRANTED,
@@ -93,10 +103,17 @@ async def release_reply_proxy(
             tasks = [asyncio.create_task(inbound()), asyncio.create_task(outbound())]
             try:
                 await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+                # A normal close hides the hub's retryable registration refusal.
+                if upstream.close_code == 4009 and upstream.close_reason == "name conflict":
+                    fault["name_conflict"] = True
+                    conflict.set()
+                    await client.close(code=upstream.close_code, reason=upstream.close_reason)
             finally:
                 for task in tasks:
                     task.cancel()
                 await asyncio.gather(*tasks, return_exceptions=True)
+            if claimed and retire_on_conflict:
+                await asyncio.wait_for(conflict.wait(), timeout=10)
 
     async def handler(client: ServerConnection) -> None:
         with contextlib.suppress(ConnectionClosed):

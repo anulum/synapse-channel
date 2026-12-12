@@ -24,7 +24,7 @@ from websockets.asyncio.client import connect
 from websockets.asyncio.server import ServerConnection, serve
 from websockets.exceptions import ConnectionClosed
 
-from cli_e2e_helpers import run_cli
+from cli_e2e_helpers import CliResult, run_cli
 from cli_lock_release_helpers import release_reply_proxy
 from hub_e2e_helpers import running_hub
 from synapse_channel.cli_lock_release import LockRelease
@@ -35,13 +35,13 @@ from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.persistence import EventStore
 from synapse_channel.core.protocol import MessageType
 
-_DROPPED_REPLY_BUDGET = "2"
-"""Seconds ``--release-timeout`` gives each release exchange where the proxy drops a reply.
+_DROPPED_REPLY_BUDGET = "5"
+"""Seconds per exchange when the proxy loses a release or its reply.
 
-The same budget also bounds the exchanges that must succeed: the fresh epoch read before the
-release, and the confirmation read after it. It must cover one real round trip on a loaded
-runner; a dropped reply costs exactly this long. At 0.1 s the epoch read missed it on a hosted
-runner (main, 2026-11-13), so no release was sent and the claim stayed.
+The same deadline bounds the epoch read before dispatch and the confirmation read
+afterwards. Delaying the epoch snapshot by 2.5 s exhausted the old two-second budget
+before an operation existed. The CLI still exited with code 3 but had no recovery key.
+Each deliberately dropped exchange costs one full deadline.
 """
 
 _RENEW = """
@@ -306,6 +306,21 @@ async def test_refused_cleanup_is_visible_without_losing_child_failure(
         journal.close()
 
 
+def _recovery_arguments(result: CliResult, *, private_uri: bool) -> list[str]:
+    """Require an actionable read-only command before running it against the hub."""
+    _, marker, command = result.stderr.partition("Read-only recovery: ")
+    assert marker and command.strip(), result.output
+    assert "child exit=0" in result.stderr
+    assert "Do not replay release" in result.stderr
+    assert "fixture-query-private" not in result.output
+    if private_uri:
+        assert "Restore the original hub URI privately" in result.stderr
+    arguments = shlex.split(command)
+    assert arguments[:2] == ["synapse", "release"], result.output
+    assert "--confirm-only" in arguments, result.output
+    return arguments[1:]
+
+
 @pytest.mark.asyncio
 @pytest.mark.real_hub
 @pytest.mark.parametrize(
@@ -322,7 +337,8 @@ async def test_lost_reply_recovers_only_the_original_durable_operation(
 
     An unknown outcome is reported whenever the grant is not seen, whether or not the release
     reached the hub. When it did not, the claim stays held, nothing is journalled, and the
-    read-only recovery stays unknown without ever sending the release again.
+    read-only recovery stays unknown without ever sending the release again. Force the
+    old owner to linger in that case so a registration retry must precede dispatch.
     """
     journal = EventStore(tmp_path / "hub.db")
     release_applied = asyncio.Event()
@@ -333,6 +349,7 @@ async def test_lost_reply_recovers_only_the_original_durable_operation(
                 drop_confirmation=drop_confirmation,
                 drop_release=lose_release,
                 release_applied=release_applied,
+                retire_on_conflict=lose_release,
             ) as (
                 proxy,
                 fault,
@@ -344,6 +361,8 @@ async def test_lost_reply_recovers_only_the_original_durable_operation(
                     "mutex",
                     "--name",
                     "mutex-owner",
+                    "--ready-timeout",
+                    "10",
                     "--release-timeout",
                     _DROPPED_REPLY_BUDGET,
                     "--",
@@ -351,45 +370,33 @@ async def test_lost_reply_recovers_only_the_original_durable_operation(
                     "-c",
                     "pass",
                     uri=requested_uri,
+                    # Allow two registrations, an epoch read and both dropped exchanges.
+                    timeout=60,
                 )
                 assert result.returncode == (3 if drop_confirmation else 0), result.output
+                arguments = (
+                    _recovery_arguments(result, private_uri=private_uri)
+                    if drop_confirmation
+                    else None
+                )
                 if lose_release:
-                    # The release was lost on its way and never reached the hub.
-                    assert "mutex" in hub.state.claims
-                    assert not [e for e in journal.iter_events() if e.kind == "release"]
-                    recovery = result.stderr.split("Read-only recovery: ", 1)[1].strip()
-                    fault["active"] = False
-                    readback = await asyncio.to_thread(
-                        run_cli, *shlex.split(recovery)[1:], env={"SYNAPSE_URI": requested_uri}
-                    )
-                    assert readback.returncode == 3, readback.output
-                    assert fault["release_dispatches"] == 1
-                    assert "mutex" in hub.state.claims
-                    assert not [e for e in journal.iter_events() if e.kind == "release"]
-                    return
-                if drop_confirmation:
-                    # The reply was lost, so the release may still be on its way; wait for the
-                    # hub's own grant instead of assuming it arrived before the command gave up.
+                    assert fault["name_conflict"], result.output
+                elif drop_confirmation:
+                    # The grant may reach the proxy after the CLI gives up waiting.
                     await asyncio.wait_for(release_applied.wait(), timeout=30)
-                assert "mutex" not in hub.state.claims
+                assert ("mutex" in hub.state.claims) is lose_release
                 before = [event.seq for event in journal.iter_events() if event.kind == "release"]
-                assert len(before) == 1
-                if drop_confirmation:
-                    assert "child exit=0" in result.stderr
-                    assert "Do not replay release" in result.stderr
-                    assert "fixture-query-private" not in result.stderr
-                    if private_uri:
-                        assert "Restore the original hub URI privately" in result.stderr
-                    recovery = result.stderr.split("Read-only recovery: ", 1)[1].strip()
-                    arguments = shlex.split(recovery)[1:]
-                    assert "--confirm-only" in arguments
+                assert len(before) == (0 if lose_release else 1)
+                if arguments is not None:
                     fault["active"] = False
                     readback = await asyncio.to_thread(
-                        run_cli, *arguments, env={"SYNAPSE_URI": requested_uri}
+                        run_cli, *arguments, env={"SYNAPSE_URI": requested_uri}, timeout=60
                     )
-                    assert readback.returncode == 0, readback.output
+                    assert readback.returncode == (3 if lose_release else 0), readback.output
+                    assert ("mutex" in hub.state.claims) is lose_release
                 else:
                     assert not result.stderr
+                assert fault["release_dispatches"] == 1
                 after = [event.seq for event in journal.iter_events() if event.kind == "release"]
                 assert after == before
     finally:
@@ -415,6 +422,7 @@ async def test_absent_claim_without_durable_confirmation_is_unknown() -> None:
                 "-c",
                 "pass",
                 uri=proxy,
+                timeout=60,
             )
             assert result.returncode == 3, result.output
             assert "mutex" not in hub.state.claims
