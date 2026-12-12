@@ -347,6 +347,18 @@ focus, the board header can include blockers beyond the loaded page. **Shown tas
 missing snapshot hides the counts until a current reading arrives.
 The summary is absent in historical replay and the Fleet mirror.
 
+### Find work in progress
+
+Select **In progress** on the task board to see every loaded task counted
+as in progress in **Team and work**. Select **blocked** as well to include
+both groups. **open** covers the remaining open rows outside the ready,
+blocked and in-progress groups. Search by task ID or title within the
+selection. **reset** clears the search and all selected groups together.
+
+Group counts follow the current identity focus and the loaded board before
+search. In history and comparison they follow position B. The report puts
+started work under `in_progress` and includes each matching task once.
+
 ### Inspect a blocked task
 
 Choose a task on the board or focus its name and press Enter. The drawer

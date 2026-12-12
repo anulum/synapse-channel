@@ -40,6 +40,22 @@ describe("matchesBoardQuery / filterBoard", () => {
     expect(matchesBoardQuery(tasks[0] as BoardTask, { text: "  ", buckets: null })).toBe(true);
   });
 
+  it("separates started work from other open tasks and keeps multi-select additive", () => {
+    const running = task("run", { status: "in_progress" });
+    const queued = task("next");
+    const blocked = task("wait", { bucket: "blocked", status: "blocked" });
+    const rows = [blocked, running, queued];
+    const query = toggleBucket(OPEN_BOARD_QUERY, "in_progress");
+    expect(bucketCounts(rows)).toEqual({ blocked: 1, in_progress: 1, ready: 0, open: 1, done: 0 });
+    expect(filterBoard(rows, query)).toEqual([running]);
+    const started = { ...running, bucket: "ready" as const };
+    expect(filterBoard([started], query)).toEqual([started]);
+    expect(filterBoard(rows, toggleBucket(OPEN_BOARD_QUERY, "open"))).toEqual([queued]);
+    expect(filterBoard(rows, toggleBucket(query, "blocked"))).toEqual([blocked, running]);
+    expect(filterBoard(rows, { ...query, text: "next" })).toEqual([]);
+    expect(filterBoard([queued], query)).toEqual([]);
+  });
+
   it("slices by bucket and composes bucket with text", () => {
     const tasks = [task("a", { bucket: "blocked" }), task("b", { bucket: "done" }), task("ab", { bucket: "done" })];
     expect(filterBoard(tasks, { text: "", buckets: ["done"] })).toHaveLength(2);
@@ -59,7 +75,7 @@ describe("bucketCounts", () => {
   it("counts the unfiltered board per bucket", () => {
     expect(
       bucketCounts([task("a", { bucket: "blocked" }), task("b", { bucket: "blocked" }), task("c", { bucket: "done" })]),
-    ).toEqual({ blocked: 2, ready: 0, open: 0, done: 1 });
+    ).toEqual({ blocked: 2, in_progress: 0, ready: 0, open: 0, done: 1 });
   });
 });
 

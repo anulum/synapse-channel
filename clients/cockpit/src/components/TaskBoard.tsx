@@ -15,6 +15,7 @@ import { taskMatchesSelection } from "../lib/selection";
 import { Ident } from "./Ident";
 import type { CockpitSelection } from "../lib/workspace";
 import {
+  BOARD_GROUPS,
   boardQueryConstrained,
   bucketCounts,
   filterBoard,
@@ -24,9 +25,6 @@ import {
 } from "../lib/boardFilter";
 import { useCockpitI18n } from "../context/CockpitI18n";
 import { ScopeTag } from "./ScopeTag";
-
-/** Bucket chips in triage order. */
-const BUCKET_ORDER: readonly BoardBucket[] = ["blocked", "ready", "open", "done"];
 
 /** Glyph per bucket — redundant with colour and order, never colour alone. */
 const BUCKET_GLYPH: Record<BoardBucket, string> = {
@@ -206,7 +204,7 @@ function TaskBoardView({
           placeholder="find a task (id, title)"
           aria-label="Find a task by id or title"
         />
-        {BUCKET_ORDER.map((bucket) => (
+        {BOARD_GROUPS.map((bucket) => (
           <button
             key={bucket}
             type="button"
@@ -215,9 +213,8 @@ function TaskBoardView({
             }`}
             onClick={() => setQuery(toggleBucket(query, bucket))}
             aria-pressed={query.buckets?.includes(bucket) === true}
-            title={`Only ${bucket} tasks`}
           >
-            {`${bucket} ${counts[bucket]}`}
+            {`${bucket === "in_progress" ? t("overview.working") : bucket} ${counts[bucket]}`}
           </button>
         ))}
         {constrained && (

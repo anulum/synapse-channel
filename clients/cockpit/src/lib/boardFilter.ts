@@ -14,10 +14,19 @@
 
 import type { BoardBucket, BoardTask } from "./board";
 
+/** Disjoint display groups shared by the filters and the downloaded report. */
+export type BoardGroup = BoardBucket | "in_progress";
+export const BOARD_GROUPS: readonly BoardGroup[] = ["blocked", "in_progress", "ready", "open", "done"];
+
+/** Match the overview without changing the recorded status or dependency verdict. */
+export function boardGroup(task: BoardTask): BoardGroup {
+  return task.bucket !== "blocked" && task.status === "in_progress" ? "in_progress" : task.bucket;
+}
+
 /** The operator's board query. `buckets` null = every bucket. */
 export interface BoardQuery {
   readonly text: string;
-  readonly buckets: readonly BoardBucket[] | null;
+  readonly buckets: readonly BoardGroup[] | null;
 }
 
 /** The unconstrained query — the whole board. */
@@ -30,7 +39,7 @@ export function boardQueryConstrained(query: BoardQuery): boolean {
 
 /** Case-insensitive match over the task's id and title. */
 export function matchesBoardQuery(task: BoardTask, query: BoardQuery): boolean {
-  if (query.buckets !== null && !query.buckets.includes(task.bucket)) return false;
+  if (query.buckets !== null && !query.buckets.includes(boardGroup(task))) return false;
   const needle = query.text.trim().toLowerCase();
   if (needle === "") return true;
   return (
@@ -44,14 +53,14 @@ export function filterBoard(tasks: readonly BoardTask[], query: BoardQuery): Boa
 }
 
 /** Per-bucket counts over the UNFILTERED board, for the chips' labels. */
-export function bucketCounts(tasks: readonly BoardTask[]): Record<BoardBucket, number> {
-  const counts: Record<BoardBucket, number> = { blocked: 0, ready: 0, open: 0, done: 0 };
-  for (const task of tasks) counts[task.bucket] += 1;
+export function bucketCounts(tasks: readonly BoardTask[]): Record<BoardGroup, number> {
+  const counts: Record<BoardGroup, number> = { blocked: 0, in_progress: 0, ready: 0, open: 0, done: 0 };
+  for (const task of tasks) counts[boardGroup(task)] += 1;
   return counts;
 }
 
 /** Toggle one bucket in the query: null⇄single, add/remove, empty→null. */
-export function toggleBucket(query: BoardQuery, bucket: BoardBucket): BoardQuery {
+export function toggleBucket(query: BoardQuery, bucket: BoardGroup): BoardQuery {
   if (query.buckets === null) return { ...query, buckets: [bucket] };
   const next = query.buckets.includes(bucket)
     ? query.buckets.filter((entry) => entry !== bucket)

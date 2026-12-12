@@ -63,6 +63,13 @@ test("the opening view leads from real work and blockers to the matching details
       await expect(page.getByRole("dialog", { name: "Task " + id })).toBeVisible();
       await page.getByRole("button", { name: "Close the drawer" }).click();
     }
+    await page.getByRole("button", { name: "board", exact: true }).click();
+    const toolbar = page.locator(".board-controls");
+    const working = toolbar.getByRole("button", { name: "V práci 3", exact: true });
+    await working.click();
+    await expect(working).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator(".board-row__status")).toHaveText(Array(3).fill("in_progress"));
+    expect(await toolbar.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
   } finally {
     if (fleet !== undefined) await stop(fleet.started);
     await stop(harness);

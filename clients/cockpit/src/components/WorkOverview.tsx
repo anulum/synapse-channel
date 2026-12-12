@@ -8,6 +8,7 @@
 
 import { useMemo, type JSX } from "react";
 import { useCockpitI18n } from "../context/CockpitI18n";
+import { boardGroup } from "../lib/boardFilter";
 import type { BoardTask } from "../lib/board";
 import type { RosterEntry } from "../lib/roster";
 
@@ -27,10 +28,11 @@ function summarize(tasks: readonly BoardTask[]) {
   let firstWork: BoardTask | undefined;
   let firstBlock: BoardTask | undefined;
   for (const task of tasks) {
-    if (task.bucket === "blocked") {
+    const group = boardGroup(task);
+    if (group === "blocked") {
       blocked++;
       firstBlock ??= task;
-    } else if (task.status === "in_progress") {
+    } else if (group === "in_progress") {
       working++;
       firstWork ??= task;
     }

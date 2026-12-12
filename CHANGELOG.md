@@ -51,6 +51,9 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- Filter work in progress separately from other open tasks in the Cockpit.
+  Keep the team overview, board filters and Markdown groups consistent.
+
 - Preserve full task IDs in Cockpit button names. Make drawer IDs reachable
   by keyboard and restore focus safely when live work changes.
 

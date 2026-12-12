@@ -56,11 +56,9 @@ const bearer = requiredBearer();
 
 async function unlock(page: Page): Promise<void> {
   await page.goto("/cockpit/");
-  const input = page.getByLabel("Dashboard bearer token");
-  if (await input.isVisible()) {
-    await input.fill(bearer);
-    await page.getByRole("button", { name: "unlock cockpit" }).click();
-  }
+  // Each test starts in a fresh tab. Wait for the form to mount before unlocking.
+  await page.getByLabel("Dashboard bearer token").fill(bearer);
+  await page.getByRole("button", { name: "unlock cockpit" }).click();
   await expect(page.getByRole("banner").getByText("live", { exact: true })).toBeVisible();
 }
 

@@ -63,7 +63,10 @@ across all five interface languages and both display densities.
   and labelled while armed. Replay uses the recorded ready set and the same
   board rules as the live graph. Completed and cancelled prerequisites both
   satisfy their own edges. Other prerequisites or a manual block can remain.
-  The board counts blockers within the focus before applying its local search.
+  The board's **In progress** and **blocked** filters use the same focused
+  rows as Team and work. Select both to see either group. Search narrows
+  the results without changing the counts. Markdown reports group started
+  tasks under `in_progress` and keep each recorded status.
   The spine, log, and roster stay live — presence
   is not journalled, and the two truths never blend.
 - **Toasts** — transitions said once: a task newly blocked, a new advisory

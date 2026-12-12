@@ -41,6 +41,19 @@ test("board exports follow the snapshot, filters, whole-hub history and observed
     expect(whole).not.toContain("unblocked HARBOUR-102");
     expect(whole).not.toContain("full board");
 
+    const working = (count: number) =>
+      board.getByRole("button", { name: "In progress " + count, exact: true });
+    const summary = page.locator(".work-overview strong").nth(1);
+    await expect(summary).toHaveText("3");
+    await expect(working(3)).toBeVisible();
+    await working(3).click();
+    await expect(board.locator(".board-row__status")).toHaveText(Array(3).fill("in_progress"));
+    const running = await report(page);
+    expect(running).toContain("## in_progress · 3");
+    expect(running).toContain("- tasks: 3");
+    expect(running).not.toContain("## open");
+    await working(3).click();
+
     const picker = page.locator(".hud__scope-select");
     await picker.selectOption("group:ships");
     await expect(board).toContainText("scope: group:ships");
@@ -56,21 +69,33 @@ test("board exports follow the snapshot, filters, whole-hub history and observed
     expect(project).toContain("- tasks: 4");
     await page.getByLabel("Focus the claims and board on one identity").fill("harbour/api");
     await expect(board.locator(".board-row")).toHaveCount(3);
+    await expect(summary).toHaveText("1");
+    await working(1).click();
+    await expect(board.locator(".board-row__task")).toHaveText(["HARBOUR-101"]);
+    await board.getByRole("button", { name: "blocked 2", exact: true }).click();
+    await expect(board.locator(".board-row")).toHaveCount(3);
+    await board.getByRole("button", { name: "reset", exact: true }).click();
     const focused = await report(page);
     expect(focused).toContain("focus harbour/api");
     expect(focused).toContain("- tasks: 3");
     expect(focused).not.toContain("HARBOUR-104");
     await page.getByRole("button", { name: "Clear the focus lens" }).click();
     const search = board.getByLabel("Find a task by id or title");
+    await expect(summary).toHaveText("2");
+    await working(2).click();
     await search.fill("HARBOUR-101");
     const filtered = await report(page);
     expect(filtered).toContain("board query applied");
     expect(filtered).toContain("- tasks: 1");
     expect(filtered).toContain("in_progress");
     await search.clear();
+    await expect(board.locator(".board-row")).toHaveCount(2);
 
     const modes = page.getByRole("group", { name: "Fleet evidence time mode" });
     await modes.getByRole("button", { name: "history", exact: true }).click();
+    await expect(working(3)).toHaveAttribute("aria-pressed", "true", { timeout: 20_000 });
+    await expect(board.locator(".board-row__status")).toHaveText(Array(3).fill("in_progress"));
+    await working(3).click();
     await expect(board).toContainText("LIGHT-203", { timeout: 20_000 });
     const historical = await report(page);
     expect(historical).toMatch(/- scope: whole hub replay at sequence [1-9][0-9]*/u);

@@ -12,6 +12,7 @@
 // pasted report can never masquerade as the whole plan when it is a slice.
 
 import type { BoardTask, BoardTruncation } from "./board";
+import { BOARD_GROUPS, boardGroup } from "./boardFilter";
 import type { SnapshotStatus } from "./snapshotStore";
 import type { ScopeSummary } from "../types";
 
@@ -46,8 +47,6 @@ export function boardReportScope(
   return parts.join(" · ");
 }
 
-const BUCKET_ORDER: readonly BoardTask["bucket"][] = ["blocked", "ready", "open", "done"];
-
 function taskLine(task: BoardTask): string {
   const deps =
     task.dependsOn.length === 0
@@ -79,8 +78,8 @@ export function renderBoardReport(
     `- tasks: ${tasks.length}`,
     "",
   ];
-  for (const bucket of BUCKET_ORDER) {
-    const inBucket = tasks.filter((task) => task.bucket === bucket);
+  for (const bucket of BOARD_GROUPS) {
+    const inBucket = tasks.filter((task) => boardGroup(task) === bucket);
     if (inBucket.length === 0) continue;
     lines.push(`## ${bucket} · ${inBucket.length}`, "");
     for (const task of inBucket) lines.push(taskLine(task));
