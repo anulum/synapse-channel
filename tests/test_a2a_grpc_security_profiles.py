@@ -19,7 +19,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import AsyncExitStack
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Any, cast
+from typing import Any
 
 import pytest
 
@@ -315,6 +315,8 @@ def test_grpc_bind_failure_does_not_leave_a_listener() -> None:
 def test_grpc_start_failure_stops_constructed_server(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    """Stop the constructed server if startup fails with a valid bridge."""
+
     class Server:
         def __init__(self) -> None:
             self.stop_calls: list[object] = []
@@ -339,8 +341,14 @@ def test_grpc_start_failure_stops_constructed_server(
     )
     monkeypatch.setattr("synapse_channel.a2a_grpc._require_grpc", lambda: fake_grpc)
 
+    bridge = A2ABridge(
+        agent=RecordingAgent(),
+        agent_card={"name": "grpc-bridge"},
+        target="WORKER",
+        store=A2ATaskStore(),
+    )
     with pytest.raises(RuntimeError, match="injected start failure"):
-        build_a2a_grpc_server(cast(Any, object()))
+        build_a2a_grpc_server(bridge)
 
     assert server.stop_calls == [None]
 
@@ -478,8 +486,14 @@ def test_grpc_response_limit_and_duplicate_bearer_fail_before_disclosure() -> No
 
 
 def test_grpc_admission_recovers_and_internal_errors_are_value_free() -> None:
+    """Keep the only RPC slot occupied until the competing call is refused."""
+
     class BlockingBridge:
+        """Record admitted messages and hold only the first one."""
+
         def __init__(self) -> None:
+            """Expose admission and release independently of thread scheduling."""
+            self.admitted: list[str] = []
             self.entered = threading.Event()
             self.release = threading.Event()
 
@@ -490,9 +504,13 @@ def test_grpc_admission_recovers_and_internal_errors_are_value_free() -> None:
             protocol_version: str | None = None,
             operation_timeout_seconds: float | None = None,
         ) -> dict[str, Any]:
-            self.entered.set()
-            self.release.wait(timeout=2.0)
-            return {"task": {"id": payload["message"]["messageId"]}}
+            """Fail the first call if the test never explicitly releases it."""
+            message_id = payload["message"]["messageId"]
+            self.admitted.append(message_id)
+            if message_id == "first":
+                self.entered.set()
+                assert self.release.wait(timeout=20.0), "first RPC was never released"
+            return {"task": {"id": message_id}}
 
         def get_task(
             self,
@@ -500,48 +518,45 @@ def test_grpc_admission_recovers_and_internal_errors_are_value_free() -> None:
             *,
             history_length: int | None = None,
         ) -> dict[str, Any] | None:
+            """Provide a private error that the public RPC must redact."""
             raise RuntimeError("/private/path bearer-value")
 
     bridge = BlockingBridge()
     port = free_port()
-    server, _thread = start_grpc_in_background(
+    address = f"127.0.0.1:{port}"
+    server, thread = start_grpc_in_background(
         bridge,
         host="127.0.0.1",
         port=port,
         policy=A2AGrpcPolicy(max_concurrent_rpcs=1),
     )
-    time.sleep(0.05)
     try:
         with ThreadPoolExecutor(max_workers=1) as executor:
-            first = executor.submit(
-                lambda: _send_with_client(
-                    f"127.0.0.1:{port}",
-                    _send_payload("first"),
+            first = executor.submit(_send_with_client, address, _send_payload("first"))
+            try:
+                assert bridge.entered.wait(timeout=10.0), f"first RPC never entered: {first}"
+                exhausted = _rpc_error(
+                    lambda: _send_with_client(address, _send_payload("second"), timeout_seconds=5.0)
                 )
-            )
-            assert bridge.entered.wait(timeout=1.0)
-            exhausted = _rpc_error(
-                lambda: _send_with_client(
-                    f"127.0.0.1:{port}",
-                    _send_payload("second"),
-                    timeout_seconds=1.0,
-                )
-            )
-            assert exhausted.code().name == "RESOURCE_EXHAUSTED"
-            bridge.release.set()
-            assert first.result(timeout=1.0)["task"]["id"] == "first"
+                assert exhausted.code().name == "RESOURCE_EXHAUSTED"
+                assert not first.done(), "the competing call must overlap the first RPC"
+            finally:
+                bridge.release.set()
+            assert first.result(timeout=5.0)["task"]["id"] == "first"
 
-        with A2AGrpcClient(f"127.0.0.1:{port}") as client:
+        with A2AGrpcClient(address) as client:
             recovered = client.send_message(_send_payload("recovered"))
             internal = _rpc_error(lambda: client.get_task("known"))
         assert recovered["task"]["id"] == "recovered"
+        assert bridge.admitted == ["first", "recovered"]
         assert internal.code().name == "INTERNAL"
         assert internal.details() == "request failed"
         assert "/private/path" not in internal.details()
         assert "bearer-value" not in internal.details()
     finally:
-        bridge.release.set()
-        server.stop(grace=None)
+        assert server.stop(grace=0).wait(timeout=5.0)
+        thread.join(timeout=5.0)
+        assert not thread.is_alive()
 
 
 @pytest.mark.asyncio
