@@ -32,11 +32,24 @@ The group answers three questions:
 SYNAPSE CHANNEL is the coordination layer: the bus the agents meet on. This
 page is the canonical map of the group.
 
-_Last reviewed: 2026-12-02 (previous full review 2026-11-28). Status describes each project's documented
-delivery boundary. It is not a qualification of every feature, platform or
-deployment. What each project has delivered since the previous review
-(2026-11-06), and what its roadmap plans, is in
-[capabilities by project](#capabilities-by-project)._
+_Project map reviewed on 2026-12-12. Release numbers refer to individual
+projects. The [handoff example](#following-a-change-across-projects)
+distinguishes local checks from proposed interfaces._
+
+The group covers twelve projects. [ORDINANTIA](#ordinantia) connects a
+work item to its prerequisites, evidence and outstanding obligations.
+[IURISPRUDENTIA](#iurisprudentia) is the proposed place for questions
+about rules, contracts and legal authority that need specialist review.
+The table groups the projects by the decisions they support.
+
+| Question | Projects |
+| --- | --- |
+| Who owns the work and what can proceed? | [SYNAPSE-CHANNEL](#synapse-channel), [SYNAPSE-CHANNEL-FLEET](#synapse-channel-fleet), [ORDINANTIA](#ordinantia) |
+| What evidence supports the answer or action? | [DIRECTOR-AI](#director-ai), [DIRECTOR-CLASS-AI](#director-class-ai), [DIRECTOR-AI-CLOUD](#director-ai-cloud) |
+| Which release checks apply? | [RIGOR-FOUNDRY](#rigor-foundry), [SYNAPSE-POLICY-CHECK-ACTION](#synapse-policy-check-action) |
+| What needs specialist interpretation? | [IURISPRUDENTIA](#iurisprudentia) · proposed |
+| Where can a team find earlier work or manage access? | [REMANENTIA](#remanentia), [REMANENTIA-PORTAL](#remanentia-portal) |
+| Which command output should reach the caller? | [HushLine](#hushline) |
 
 ## What the group is becoming
 
@@ -64,6 +77,8 @@ order the rest is admitted.
 | Audit a repository with evidence bound to each finding | [RIGOR-FOUNDRY](https://github.com/anulum/rigor-foundry) |
 | Give agents memory that survives the session | [REMANENTIA](https://pypi.org/project/remanentia/) |
 | Keep noisy or sensitive command output away from an agent | [HushLine](https://github.com/anulum/HushLine) |
+| Decide which work can proceed and explain a blocked item | [ORDINANTIA](#ordinantia) · local implementation |
+| Identify a contract question that needs an authorised reviewer | [IURISPRUDENTIA](#iurisprudentia) · proposed workflow |
 | See how far each SYNAPSE CHANNEL capability has come | [Guarantee register](guarantee-register.md) |
 
 ## How to read status
@@ -92,20 +107,22 @@ until an operator configures it.
 
 ## Status at a glance
 
-Versions and maturity are each project's own, read from its packaging and
-changelog on 2026-11-28. "Maturity" is the development status its package
-declares.
+This snapshot uses the project tags, changelogs and package metadata
+available on 2026-12-12. A source version identifies development work.
+Check the dependency selected by the consumer before combining releases.
 
 | Project | Visibility | Latest release | Maturity | How far it is proven |
 | --- | --- | --- | --- | --- |
-| SYNAPSE-CHANNEL | Public | 0.99.71 | Beta, before 1.0 | Per capability in the [guarantee register](guarantee-register.md): ten capabilities are wired or implemented; none is yet qualified, because no qualification receipt has been committed. CI runs on Linux, macOS and Windows. |
-| SYNAPSE-CHANNEL-FLEET | Private delivery | 0.12.0 | Alpha | Tested against one exact SYNAPSE CHANNEL version per release; no external qualification. |
+| SYNAPSE-CHANNEL | Public | 0.99.76 | Beta, before 1.0 | Per capability in the [guarantee register](guarantee-register.md): ten capabilities are wired and one is implemented; none is yet qualified, because no qualification receipt has been committed. CI runs on Linux, macOS and Windows. |
+| SYNAPSE-CHANNEL-FLEET | Private delivery | 0.14.0 | Alpha | Fleet 0.14.0 requires Core 0.99.74. A newer Core release needs its own compatibility checks. |
+| ORDINANTIA | Local | none (0.1.0 in source) | Pre-alpha | Offline work selection, reviewed handoffs and release checks exercised locally. |
+| IURISPRUDENTIA | Design only | none | Architecture documented | Proposed research and referral workflow. No product or operational service. |
 | SYNAPSE-POLICY-CHECK-ACTION | Public | none; used by commit pin | — | It installs one exact, hash-verified SYNAPSE CHANNEL release; its CI audits every lock. |
-| DIRECTOR-AI | Public | 3.21.0 (4.0.0 in development) | Beta | Its validation guide states the benchmark scope; external security testing and live deployments are gated. |
+| DIRECTOR-AI | Public | 4.0.0 | Beta | Its validation guide states the benchmark scope; external security testing and live deployments are gated. |
 | DIRECTOR-CLASS-AI | Private delivery | 0.1.0 (0.2.0 in development) | Alpha | Local functional evidence; no deployment is claimed. |
 | DIRECTOR-AI-CLOUD | Private | none (0.1.0 in source) | — | No production service, billing or rate enforcement is claimed. |
 | RIGOR-FOUNDRY | Public | 1.0.0 | Pre-alpha declared; 1.0 is the compatibility contract | The CLI, stable imports and schemas have a compatibility contract; detection rules stay in probation. |
-| REMANENTIA | Public | 0.5.0 | Alpha | Benchmarks on the realistic full setting, reported in its validation guide. |
+| REMANENTIA | Public | 0.6.0 | Alpha | Benchmarks on the realistic full setting, reported in its validation guide. |
 | REMANENTIA-PORTAL | Private | none (0.6.0 in source) | — | Provider activation and billing are not claimed. |
 | HushLine | Public | 0.1.7 | — | Four cores held to identical output by shared tests. |
 
@@ -124,6 +141,8 @@ responsibility owner.
 
 | Your team | Projects to look at | What you would do | Interfaces to inspect first |
 | --- | --- | --- | --- |
+| Work planning and handover | [ORDINANTIA](#ordinantia), SYNAPSE-CHANNEL, REMANENTIA | Find the next eligible task and keep follow-up work visible after a change of owner. | Work graph, event receipts, reviewed briefs and outstanding obligations. |
+| Contract and policy review | [IURISPRUDENTIA](#iurisprudentia), ORDINANTIA | Define the question, responsible reviewer and conditions for reopening it. | Proposed referral record and follow-up task. |
 | Platform and developer-tools engineering | [SYNAPSE-CHANNEL](https://github.com/anulum/synapse-channel), SYNAPSE-CHANNEL-FLEET | Run several coding agents on shared repositories, on one machine or across machines. | [Coordination model](coordination-model.md), file-scope claims, [protocol](protocol.md), [MCP](mcp.md). |
 | CI and release engineering | [SYNAPSE-POLICY-CHECK-ACTION](https://github.com/anulum/synapse-policy-check-action), [SYNAPSE-CHANNEL](https://github.com/anulum/synapse-channel) | Check release receipts against a policy file in CI. | [Policy engine](policy-engine.md), release receipts. |
 | Security and compliance | [SYNAPSE-CHANNEL](https://github.com/anulum/synapse-channel), DIRECTOR-CLASS-AI, [HushLine](https://github.com/anulum/HushLine) | Control what agents may change, which actions need approval, and what output reaches an agent. | [Identity and ACL](identity-and-acl.md), [compliance](compliance.md), approvals, output filtering. |
@@ -138,10 +157,13 @@ responsibility owner.
 | Coordination and continuity | SYNAPSE CHANNEL can recall participant memory from REMANENTIA; REMANENTIA can mirror its recall telemetry to a hub and take findings authored on a hub into memory. | Exists in source, off until an operator configures it. |
 | Assurance and continuity | DIRECTOR-AI can use REMANENTIA as a retrieval backend and send it correctness feedback; its advanced tier binds that feedback to the exact recall event and original source REMANENTIA served. REMANENTIA can score recalled answers with DIRECTOR-AI. | Exists in source, off until an operator configures it. |
 | Action control and continuity | DIRECTOR-CLASS-AI's MCP gateway governs REMANENTIA's MCP memory tools: a memory write needs a signed memory contract, a high-impact memory change goes to human approval, and recalled memory is reviewed for secret-shaped content before it reaches later agent context. | Exists in source. It applies only when an operator routes REMANENTIA's MCP server through the gateway; neither project depends on the other's package. |
-| Coordination and assurance | — | Not built. |
+| Work selection and coordination | ORDINANTIA reads an exported SYNAPSE CHANNEL event batch and can run through the optional `synapse work` command. | Tested locally. The operator chooses the input and review. |
+| Work selection and assurance | RIGOR-FOUNDRY generates release evidence. A trusted host can use ORDINANTIA to verify the signed statement and check a pair of distributions. | Local tests with disposable signing identities. Production trust and publication require separate decisions. |
+| Obligations and specialist review | ORDINANTIA would track the question, owner, due date and review outcome. IURISPRUDENTIA would prepare the source record. | Proposed. No automatic referral or transfer of documents. |
 
-Today there is no interface between SYNAPSE CHANNEL and the assurance projects.
-This page will list one when it exists.
+The offline checks above leave execution with the operator. The planned
+[coordination and assurance sequence](#coordination-with-assurance-the-order-and-the-gate-for-each-step)
+covers a further step, controlling an action while it runs.
 
 ## What exists today
 
@@ -155,6 +177,7 @@ This page will list one when it exists.
 
 | Repository | Function | Current status |
 | --- | --- | --- |
+| [ORDINANTIA](#ordinantia) | Read dependencies, select eligible work, explain a hold and track obligations across handovers. | **Unreleased**. Local CLI and optional integration with SYNAPSE CHANNEL. |
 | SYNAPSE-CHANNEL-FLEET | Multi-machine operation of the bus: durable follower daemon, per-peer trust and configuration, claim forwarding and diagnostics. | **Private delivery** as a wheel under agreement; proprietary licence. Alpha. |
 | [SYNAPSE-POLICY-CHECK-ACTION](https://github.com/anulum/synapse-policy-check-action) | GitHub Action that checks a SYNAPSE CHANNEL release receipt against a policy file in CI. | Public, AGPL-3.0-or-later. No tagged release; used by commit pin. |
 
@@ -181,6 +204,12 @@ input for human review, and a clean scan is not a clean-repository claim.
 Director-AI's correctness feedback to REMANENTIA carries the guard's own
 judgement of a recalled grounding. It is not independent truth, and a feedback
 error does not stop an answer.
+
+### Specialist review
+
+| Project | Function | Current status |
+| --- | --- | --- |
+| [IURISPRUDENTIA](#iurisprudentia) | Prepare legal and contractual questions for an authorised reviewer when a decision depends on them. | **Architecture documented**. Only the proposed routing rules have been exercised on synthetic examples. |
 
 ### Continuity
 
@@ -343,6 +372,14 @@ only through its delivery agreement.
   and the standing multi-hub watch. The public multi-hub view is now
   `public-v3`, and every released view stays available by version.
 
+#### Released through 0.99.76
+
+- The session ledger can restore seats across supported agent clients.
+  Version 0.99.76 uses a shared process launcher with deadlines and bounds
+  the depth of more JSON inputs. See the
+  [release history](https://github.com/anulum/synapse-channel/blob/main/CHANGELOG.md)
+  for the changes between the earlier milestones and this release.
+
 **Planned** (roadmap, before 1.0):
 
 - A smaller golden path from install to a verified receipt, a frozen 1.0 wire
@@ -359,6 +396,51 @@ only through its delivery agreement.
 - Per-operation, non-transferable capability tokens, and managed workload
   identity after demonstrated demand.
 
+### ORDINANTIA
+
+#### Unreleased · local implementation
+
+A work graph records tasks, dependencies and the conditions for accepting
+a result. A team can inspect why an item is blocked, pass it to a successor
+and compare two snapshots to find outstanding work. Closing a task can
+leave a review, renewal or correction due later.
+
+- **Intake.** An external file or exported event batch starts on hold.
+  A receipt identifies the input. The host checks a separately reviewed
+  brief against its recipient, source, validity window and withdrawals.
+  Text inside the source cannot authorise an action.
+- **Continuity.** The next worker can read a verified change to an earlier
+  queue or the complete snapshot. Use the smaller form only if it reproduces
+  the same reviewed result. Recheck the source before reusing recalled work.
+- **Release checks.** A host can compare independently regenerated documents
+  with a signed statement, then check two wheels against their manifests,
+  the consumer's dependency lock and its packaged compatibility record.
+  A changed host decision invalidates the pair.
+
+Local trials used the standalone command and the optional SYNAPSE CHANNEL
+plugin. The release checks run in a host application. Installing the plugin
+does not enable a signing service or automatic publication.
+
+### IURISPRUDENTIA
+
+#### Architecture documented · proposed on-demand review
+
+A team may need to know which version of a rule applies, what a contract
+requires or whether a proposed act needs a qualified professional. The
+proposed workflow starts with a specific question and the minimum material
+the reviewer is authorised to read.
+
+| Review step | Record to retain |
+| --- | --- |
+| Establish scope | Jurisdiction, relevant date, parties, mandate and missing facts. Leave unresolved scope open. |
+| Check sources | Official text or contract version, effective dates, relevant passages and conflicting interpretations. |
+| Prepare a decision | Separate quoted terms from interpretation, identify uncertainty and name the person responsible for review. |
+| Refer or follow up | Route signature, certification or notarial work to the authorised person. Track deadlines, corrections and changes to the underlying rule. |
+
+Synthetic routing cases exercise how incomplete records are held. They
+establish no legal conclusion. The project has no live service, signing
+authority or notarial function.
+
 ### SYNAPSE-CHANNEL-FLEET
 
 **Released** (private deliveries 0.9.0 to 0.12.0):
@@ -374,9 +456,12 @@ only through its delivery agreement.
 - Attachment transfer from a peer hub's grant, with resumable owner-only
   staging and an optional import into the local hub's store.
 
-**In review:** systemd readiness and a watchdog for the follower daemon,
-offline signed provenance for its artefacts, and checks of journal replay,
-checkpoint causality and claim-forward caching.
+#### Private delivery through 0.14.0
+
+- The follower reports readiness and watchdog updates to systemd.
+  Fleet 0.14.0 selects Core 0.99.74 in its package and compatibility record.
+  The Core release number at the top of this page describes a separate
+  release line.
 
 ### SYNAPSE-POLICY-CHECK-ACTION
 
@@ -391,7 +476,7 @@ checkpoint causality and claim-forward caching.
 
 ### DIRECTOR-AI
 
-**Unreleased:**
+#### Capabilities through 4.0.0
 
 - A production support contract: a typed catalogue that classifies every
   public export and command once, and one generated support block in the
@@ -520,7 +605,7 @@ the lockfile's recorded digest, built after the report semantics it depends on.
 
 ### REMANENTIA
 
-**Unreleased:**
+#### Capabilities through 0.6.0
 
 - Whole-result custody, with withdrawals recorded as digest-only tombstones.
 - Installed interfaces for the exact served event, current access to its
@@ -609,6 +694,23 @@ memory or coordination product cannot provide alone. The group's audits since
 
 ![Status of each advantage in the table above: one built, thirteen partly built and two planned. Generated from this table.](assets/agentic_advantage_status.png)
 
+## Following a change across projects
+
+Suppose a team wants to upgrade a shared dependency. The review can
+outlive the release if a contract later changes or a build is withdrawn.
+
+| Decision | Evidence and owner | Boundary |
+| --- | --- | --- |
+| Can work start? | ORDINANTIA explains unresolved dependencies. SYNAPSE CHANNEL records the worker's claim. | Local work selection. A claim reserves scope, without approving the change. |
+| Does a term need interpretation? | The proposed IURISPRUDENTIA review would identify the applicable text and refer open questions to a person. | Only when requested. Keep the affected decision open while the answer is unresolved. |
+| Can the builds be used together? | RIGOR-FOUNDRY supplies the evidence. The host checks both versions, digests and signed statements through ORDINANTIA. | Local pilot. Matching version strings alone cannot establish compatibility. |
+| What should the next worker see? | SYNAPSE CHANNEL retains the event. REMANENTIA can recall relevant context. ORDINANTIA carries forward the remaining obligation. | Recheck the source and current authority before acting on recalled material. |
+
+For example, a new Core wheel can pass its own checks while Fleet still
+requires the earlier version. Changing only the dependency declaration
+leaves the lock and packaged compatibility record stale. The host checks all three.
+The release team must also test the installed products.
+
 ## How the projects are meant to work together
 
 _Architecture documented · not built._ This section describes the intended
@@ -641,11 +743,10 @@ A receipt at any step is evidence, never permission.
 
 ### Coordination with assurance: the order and the gate for each step
 
-Today the coordination layer has no interface to the assurance projects (see
-[programme connections](#programme-connections)). The first integrated slice
-joins them for one ordinary operation, in this order. Each port is off until an
-operator turns it on, and each project passes its own gate before any live
-wiring.
+The [programme connections](#programme-connections) include local checks
+on exported evidence. The sequence below describes the additional controls
+needed for a live operation. Each project must pass its own checks before
+an operator enables the next connection.
 
 | Order | What joins | Gate that admits the step | Today |
 | --- | --- | --- | --- |
@@ -695,6 +796,15 @@ Nothing in this table is a released capability; the
 [download PNG](assets/agentic_programme_to_1_0.png), or
 [download JPG](assets/agentic_programme_to_1_0.jpg).
 
+### Work that continues after delivery
+
+The next step for ORDINANTIA is to carry a reviewed obligation through
+a change of owner and a later correction across independently operated
+systems. For IURISPRUDENTIA the first proposed handoff is a question with
+dated sources, a named reviewer and a condition for reopening the case.
+A withdrawn source should trigger reassessment of the affected decision.
+Any external notice or corrective action needs its own approval.
+
 ### Milestones
 
 | Milestone | Intended result | Evidence required before claiming it |
@@ -733,6 +843,9 @@ evidence exists today.
 
 | Claim | Evidence that settles it | Today |
 | --- | --- | --- |
+| A successor receives the same outstanding obligations. | Replay the handover, apply a correction and compare the result with a complete snapshot. | **Partial**. Local replay checks cover duplicate delivery and corrections. |
+| An incompatible pair is held before release. | Change the wheel, lock or packaged contract independently and repeat on the installed products. | **Partial**. Local tests cover mismatches and withdrawn decisions. |
+| A changed rule reopens affected decisions. | An authorised reviewer traces a changed source to prior decisions and records each follow-up. | **None**. Proposed IURISPRUDENTIA workflow. |
 | Two agents never hold overlapping write claims on one path through one hub. | Concurrency and crash tests on each platform, committed as qualification receipts for a released package. | **Partial**: tests run in CI on Linux, macOS and Windows, including a whole-hub crash test; no qualification receipt yet. |
 | An approval admits exactly one attempt of exactly the approved intent. | Conformance cases in which a changed intent and a second use are refused, also across processes at the executor. | **Partial**: built and tested inside SYNAPSE CHANNEL; executor-side single use across processes is planned. |
 | A denied operation leaves no effect, a repeat has one effect, and an unknown outcome stays unknown. | The effect-safety test set, run by an independent party against an executor. | **Partial**: the set runs against SYNAPSE CHANNEL's own stack. |
@@ -768,6 +881,11 @@ projects together.
 
 ## How to read the schematic
 
+The diagram shows the earlier ten-project layout. Read it together with
+the [programme connections](#programme-connections) for ORDINANTIA and
+the proposed IURISPRUDENTIA review. Neither adds a mandatory runtime
+dependency to the projects shown here.
+
 ![Agentic Coordination, Assurance and Continuity Systems: the SYNAPSE CHANNEL coordination layer, eight further repositories in the coordination, assurance and continuity areas, and the supporting tools area. Functions and status are in the tables above.](assets/agentic_group_map.svg)
 
 [Open the full-size SVG](assets/agentic_group_map.svg),
@@ -794,6 +912,8 @@ The coloured areas group projects for navigation; they are not dependencies.
 
 | You are | Read in this order |
 | --- | --- |
+| Incoming task owner | [ORDINANTIA](#ordinantia) → [following a change](#following-a-change-across-projects) → [proof requirements](#what-the-system-must-be-able-to-prove) |
+| Contract reviewer | [IURISPRUDENTIA](#iurisprudentia) → [work after delivery](#work-that-continues-after-delivery) |
 | Engineer running agents | [Quickstart](quickstart.md) → [coordination model](coordination-model.md) → [MCP](mcp.md) → [operations](operations.md) |
 | Security reviewer | [Identity and ACL](identity-and-acl.md) → [compliance](compliance.md) → [guarantee register](guarantee-register.md) → [offline AEF verification](aef-verification.md) |
 | Auditor or evaluator | [Guarantee register](guarantee-register.md) → [execution outcomes](execution-outcomes.md) → [RIGOR-FOUNDRY](https://github.com/anulum/rigor-foundry) |
