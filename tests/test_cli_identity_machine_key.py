@@ -14,16 +14,25 @@ machine key here is a real provisioned key that the real client also signs with.
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
 import pytest
 
+from cli_e2e_helpers import run_cli
 from hub_e2e_helpers import running_hub
 from synapse_channel import cli, cli_identity, cli_queries
 from synapse_channel.core.auth import TokenAuthenticator
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.identity_binding import load_identity_trust_bundle
-from synapse_channel.machine_identity import ensure_machine_identity
+from synapse_channel.core.identity_keys import IdentityKeyError, write_signing_key
+from synapse_channel.machine_identity import (
+    MACHINE_KEY_FILENAME,
+    ensure_machine_identity,
+    identity_dir,
+    machine_identity_agent_kwargs,
+    who_query_identity,
+)
 
 
 def _run(argv: list[str]) -> int:
@@ -113,3 +122,113 @@ def test_machine_key_refuses_a_second_enrolment_in_the_same_bundle(
     assert _run(argv) == 2
     assert "identity machine-key error" in capsys.readouterr().out
     assert len(json.loads(trust.read_text(encoding="utf-8"))["keys"]) == 1
+
+
+@pytest.mark.parametrize("existing", [False, True], ids=["first-entry", "existing-bundle"])
+def test_machine_key_refuses_an_occupied_path_and_recovers_after_it_is_moved(
+    tmp_path: Path, existing: bool
+) -> None:
+    """A directory at the key path cannot count as a successful concurrent provision."""
+    trust = tmp_path / "trust.json"
+    prior = b""
+    if existing:
+        first = run_cli(
+            "identity",
+            "machine-key",
+            "--sender",
+            "P/first",
+            "--trust",
+            str(trust),
+            env={"XDG_DATA_HOME": str(tmp_path / "first")},
+        )
+        assert first.returncode == 0
+        prior = trust.read_bytes()
+
+    home = tmp_path / "second"
+    occupied = identity_dir(base=home) / MACHINE_KEY_FILENAME
+    occupied.mkdir(parents=True, mode=0o700)
+    marker = occupied / "keep.txt"
+    marker.write_bytes(b"owner data")
+    command = ("identity", "machine-key", "--sender", "P/second", "--trust", str(trust))
+    environment = {"XDG_DATA_HOME": str(home)}
+    refused = run_cli(*command, env=environment)
+    assert refused.returncode == 2
+    assert "identity machine-key error: cannot write identity key" in refused.stdout
+    assert str(occupied) in refused.stdout
+    with pytest.raises(IdentityKeyError, match="cannot write identity key"):
+        ensure_machine_identity(base=home)
+    assert machine_identity_agent_kwargs(base=home) == {}
+    assert who_query_identity("P/second", base=home) is None
+    assert list(occupied.iterdir()) == [marker]
+    assert marker.read_bytes() == b"owner data"
+    assert trust.exists() is existing
+    if existing:
+        assert trust.read_bytes() == prior
+
+    saved = occupied.rename(home / "saved")
+    recovered = run_cli(*command, env=environment)
+    assert recovered.returncode == 0
+    assert (saved / marker.name).read_bytes() == b"owner data"
+    machine = ensure_machine_identity(base=home)
+    assert machine.key_path == occupied
+    entries = json.loads(trust.read_bytes())["keys"]
+    assert entries[:-1] == (json.loads(prior)["keys"] if existing else [])
+    assert entries[-1] == {
+        "key_id": machine.key_id,
+        "public_key": machine.public_key,
+        "senders": ["P/second"],
+    }
+    assert machine_identity_agent_kwargs(base=home)["identity_key_id"] == machine.key_id
+    assert who_query_identity("P/second", base=home) is not None
+
+
+def test_machine_key_keeps_the_winning_cli_registration(tmp_path: Path) -> None:
+    """Let another process finish provisioning between the initial check and creation."""
+    trust = tmp_path / "trust.json"
+    previous = sys.getprofile()
+
+    def enroll_first() -> None:
+        """Run the competing CLI once, without replacing either real file operation."""
+        sys.setprofile(None)
+        result = run_cli(
+            "identity",
+            "machine-key",
+            "--sender",
+            "P/winner",
+            "--trust",
+            str(trust),
+            env={"XDG_DATA_HOME": str(tmp_path)},
+        )
+        assert result.returncode == 0
+
+    try:
+        # Pause only this thread at entry to the public writer. The child uses
+        # the same data home and completes its exclusive create before we resume.
+        sys.setprofile(
+            lambda frame, event, _arg: (
+                sys.call_tracing(enroll_first, ())
+                if event == "call" and frame.f_code is write_signing_key.__code__
+                else None
+            )
+        )
+        second = ensure_machine_identity(base=tmp_path)
+    finally:
+        sys.setprofile(previous)
+    (entry,) = json.loads(trust.read_bytes())["keys"]
+    assert entry["senders"] == ["P/winner"]
+    assert entry["key_id"] == second.key_id
+    assert entry["public_key"] == second.public_key
+    assert ensure_machine_identity(base=tmp_path) == second
+
+
+def test_machine_key_refuses_a_file_in_place_of_the_identity_directory(tmp_path: Path) -> None:
+    """Keep the owner's file intact and avoid publishing an unusable entry."""
+    directory = identity_dir(base=tmp_path)
+    directory.parent.mkdir(parents=True)
+    directory.write_bytes(b"owner file")
+    result = run_cli(
+        "identity", "machine-key", "--sender", "P/seat", env={"XDG_DATA_HOME": str(tmp_path)}
+    )
+    assert result.returncode == 2
+    assert "identity machine-key error: cannot create identity directory" in result.stdout
+    assert directory.read_bytes() == b"owner file"
