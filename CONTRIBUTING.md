@@ -300,6 +300,19 @@ are collected and run, this is equivalent to passing
 a command-line `-W` also covers warnings raised when the interpreter starts.
 `tests/test_pytest_leak_warnings.py` proves the setting with a real leaking probe.
 
+Linux CI checks that the sandbox CLI copies binary data between read-only and
+writable directories with both Wasmtime APIs. The current development wheel
+uses `fs_mutable`. A separate Python process loads Wasmtime 47.0.1 from the
+test cache to exercise `DirPerms` and `FilePerms`. Prepare the second wheel
+without changing your development environment and run both cases locally.
+
+```bash
+python -m pip install --require-hashes --no-deps --only-binary=:all: \
+  -r .github/requirements/requirements-wasmtime-preopens.txt \
+  --target .pytest_cache/wasmtime-preopens
+python -m pytest tests/fixtures/wasmtime_preopens_linux.py
+```
+
 The CLI release compatibility tests run the complete published 0.48.0 and
 0.99.27 hubs. Their missing exact-confirmation extension refuses a fresh manual
 release without mutating the claim; legacy lock cleanup still works. Prepare

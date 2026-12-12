@@ -160,6 +160,11 @@ jobs:
       - run: python -m pip install -e . --no-deps
       - name: Prepare the native foreign-owner fixture
         uses: ./.github/actions/native-file-owner
+      - name: Prepare the isolated Wasmtime preopen fixture
+        run: >-
+          python -m pip install --require-hashes --no-deps --only-binary=:all:
+          -r .github/requirements/requirements-wasmtime-preopens.txt
+          --target .pytest_cache/wasmtime-preopens
       # A fixture or capability whose dependencies have no 3.16 wheel is recorded as not
       # prepared; tests that then report its absence are listed as not run, by name.
       - name: Prepare the published release fixtures where 3.16 wheels allow
