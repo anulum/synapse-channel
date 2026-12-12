@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import os
 import stat
 import sys
@@ -80,14 +81,17 @@ def test_read_missing_config_returns_empty_snapshot(tmp_path: Path) -> None:
 
 
 def test_read_regular_config_captures_text_mode_and_identity(tmp_path: Path) -> None:
+    """The default text writer may translate newlines before the snapshot."""
     path = tmp_path / "config.toml"
     path.write_text('model = "x"\n', encoding="utf-8")
     path.chmod(0o640)
+    raw = path.read_bytes()
+    assert raw == b'model = "x"' + os.linesep.encode()
     snapshot = read_config_snapshot(path)
-    assert snapshot.text == 'model = "x"\n'
+    assert snapshot.text == raw.decode("utf-8")
     assert snapshot.existed is True
     assert snapshot.fingerprint is not None
-    assert snapshot.digest is not None
+    assert snapshot.digest == hashlib.sha256(raw).digest()
     # Windows reports a fixed stat mode and does not store the Unix bits.
     if os.name == "nt":
         assert snapshot.mode == stat.S_IMODE(path.stat().st_mode)
@@ -380,3 +384,44 @@ def test_install_partial_marker_leaves_file_unchanged(tmp_path: Path) -> None:
     with pytest.raises(KimiHookInstallerError, match="partial, duplicated, or misordered"):
         _install(path)
     assert path.read_text(encoding="utf-8") == malformed
+
+
+@pytest.mark.parametrize("ending", [b"\n", b"\r\n"])
+def test_hook_round_trip_preserves_owner_line_endings(tmp_path: Path, ending: bytes) -> None:
+    """Edit a pre-existing config after its creation and keep every owner line."""
+    path = tmp_path / "config.toml"
+    path.write_bytes(b"# initial\n")
+    original = ending.join([b"# local settings", 'model = "žltá"'.encode(), b""])
+    path.write_bytes(original)
+    os.utime(path, (1_700_000_000, 1_700_000_000))
+    snapshot = read_config_snapshot(path)
+    assert snapshot.digest == hashlib.sha256(original).digest()
+    assert snapshot.text.encode() == original
+    assert _install(path).outcome == "installed"
+    installed = path.read_bytes()
+    assert installed.startswith(original + ending)
+    assert installed.splitlines(keepends=True) == [line + ending for line in installed.splitlines()]
+    assert _install(path).outcome == "unchanged"
+    assert path.read_bytes() == installed
+    assert _install(path, identity="seat/two").outcome == "updated"
+    assert path.read_bytes().startswith(original + ending)
+    assert uninstall_hook_config(path).outcome == "removed"
+    assert path.read_bytes() == original
+
+
+def test_reinstall_keeps_a_hook_only_crlf_file_unchanged(tmp_path: Path) -> None:
+    """An editor may convert even a managed-only config to Windows line endings."""
+    path = tmp_path / "config.toml"
+    assert _install(path).outcome == "installed"
+    converted = b"\r\n".join(path.read_bytes().splitlines()) + b"\r\n"
+    path.write_bytes(converted)
+    original = path.stat()
+    assert _install(path).outcome == "unchanged"
+    assert os.path.samestat(original, path.stat())
+    assert path.read_bytes() == converted
+    assert _install(path, identity="seat/two").outcome == "updated"
+    updated = path.read_bytes()
+    assert b"seat/two" in updated
+    assert updated == b"\r\n".join(updated.splitlines()) + b"\r\n"
+    assert uninstall_hook_config(path).outcome == "removed-file"
+    assert not path.exists()

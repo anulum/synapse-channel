@@ -20,7 +20,8 @@ import hashlib
 import os
 import stat
 import tempfile
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Literal
@@ -138,11 +139,13 @@ def _check_size(size: int) -> None:
         )
 
 
-def _read_bounded(path: Path, expected: os.stat_result) -> tuple[os.stat_result, bytes]:
-    """Open ``path`` with ``O_NOFOLLOW``, validate it, and read its bounded bytes.
+@contextmanager
+def _read_bounded(path: Path, expected: os.stat_result) -> Iterator[tuple[os.stat_result, bytes]]:
+    """Keep the verified file open until the caller finishes its comparisons.
 
-    Check the expected entry against the descriptor before and after reading,
-    then return the final metadata and the raw bytes.
+    On Windows a path lookup can report creation time as ctime while fstat
+    reports change time. Compare full fingerprints within each source and
+    bind the two observations by identity, size and modification time.
     """
     flags = (
         os.O_RDONLY
@@ -163,17 +166,24 @@ def _read_bounded(path: Path, expected: os.stat_result) -> tuple[os.stat_result,
             chunks.append(chunk)
             total += len(chunk)
             _check_size(total)
-        final = os.fstat(descriptor)
         if (
-            _fingerprint(expected) != _fingerprint(after)
-            or total != final.st_size
-            or _fingerprint(after) != _fingerprint(final)
-            or not os.path.samestat(final, path.lstat())
+            not os.path.samestat(expected, after)
+            or expected.st_mtime_ns != after.st_mtime_ns
+            or expected.st_size != after.st_size
+            or total != after.st_size
         ):
             raise KimiHookConfigFileError("Kimi config changed while it was being opened or read.")
+        yield after, b"".join(chunks)
+        final = os.fstat(descriptor)
+        entry = path.lstat()
+        if (
+            not os.path.samestat(final, entry)
+            or _fingerprint(after) != _fingerprint(final)
+            or _fingerprint(expected) != _fingerprint(entry)
+        ):
+            raise KimiHookConfigFileError("Kimi config changed during comparison.")
     finally:
         os.close(descriptor)
-    return final, b"".join(chunks)
 
 
 def _boundary(directory: Path) -> tuple[Path, int, int]:
@@ -212,13 +222,13 @@ def read_config_snapshot(path: Path) -> ConfigSnapshot:
     _validate_regular_owner(path, before)
     _check_parent(path.parent)
 
-    after, raw = _read_bounded(path, before)
-    try:
-        text = raw.decode("utf-8", errors="strict")
-    except UnicodeDecodeError as exc:
-        raise KimiHookConfigFileError(
-            "Kimi config is not valid UTF-8; refusing to edit it."
-        ) from exc
+    with _read_bounded(path, before) as (after, raw):
+        try:
+            text = raw.decode("utf-8", errors="strict")
+        except UnicodeDecodeError as exc:
+            raise KimiHookConfigFileError(
+                "Kimi config is not valid UTF-8; refusing to edit it."
+            ) from exc
     return ConfigSnapshot(
         text=text,
         existed=True,
@@ -252,12 +262,14 @@ def _assert_snapshot_current(path: Path, snapshot: ConfigSnapshot) -> None:
     # Re-read and compare the content digest as well as the stat fingerprint: a
     # same-size in-place rewrite within one mtime/ctime tick leaves the fingerprint
     # identical, so only the digest catches it.
-    info, raw = _read_bounded(path, current)
-    if (
-        snapshot.fingerprint != _fingerprint(info)
-        or snapshot.digest != hashlib.sha256(raw).digest()
-    ):
-        raise KimiHookConfigFileError("Kimi config changed concurrently; no update was written.")
+    with _read_bounded(path, current) as (info, raw):
+        if (
+            snapshot.fingerprint != _fingerprint(info)
+            or snapshot.digest != hashlib.sha256(raw).digest()
+        ):
+            raise KimiHookConfigFileError(
+                "Kimi config changed concurrently; no update was written."
+            )
 
 
 def _check_parent(directory: Path) -> None:
@@ -330,15 +342,13 @@ def write_config_snapshot(path: Path, text: str, snapshot: ConfigSnapshot) -> No
             os.fsync(descriptor)
         if not _same_stage(temporary, created):
             raise KimiHookConfigFileError("Kimi config temporary file changed before publication.")
-        staged, raw = _read_bounded(temporary, temporary.lstat())
-        if not os.path.samestat(created, staged) or raw != data:
-            raise KimiHookConfigFileError(
-                "Kimi config temporary content changed before publication."
-            )
-        _assert_snapshot_current(path, snapshot)
-        # Re-reading a large destination can outlast an edit to the stage.
-        if _fingerprint(temporary.lstat()) != _fingerprint(staged):
-            raise KimiHookConfigFileError("Kimi config temporary file changed during comparison.")
+        with _read_bounded(temporary, temporary.lstat()) as (staged, raw):
+            if not os.path.samestat(created, staged) or raw != data:
+                raise KimiHookConfigFileError(
+                    "Kimi config temporary content changed before publication."
+                )
+            # The final stage checks bracket even a slow destination read.
+            _assert_snapshot_current(path, snapshot)
         os.replace(temporary, path)
         _sync_change(path.parent)
     finally:

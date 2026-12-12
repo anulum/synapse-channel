@@ -163,12 +163,19 @@ limits automatic edits to one MiB and rejects a final-component symlink, multipl
 hard links or a config owned by another user. Keep the config and its parent
 under your control. On POSIX a group write bit is acceptable only for a verified
 private group belonging to the owner. The installer preserves an existing mode
-and creates new files with mode `0600`.
+and creates new files with mode `0600`. On Windows the installer applies an
+owner-only access list before writing the temporary file. The marker block
+follows the first line ending in a nonempty config, so an existing CRLF file
+keeps its line endings through installation, updates and removal.
 
 Each edit records the destination and the nearest existing parent, even for a
 missing config. The installer checks each new directory, writes and syncs a
 temporary file beside the config, verifies its identity and bytes, then checks
-for concurrent edits before atomic replacement. If the installer reports that
+for concurrent edits before atomic replacement. The file stays open during
+the comparison. On Windows, the path and the open file can report different
+timestamps for the same file. The installer checks each timestamp against its
+own earlier value and compares file identity, size and modification time across
+both sources. If the installer reports that
 the directory sync failed after a change, inspect the config before retrying.
 The change has already taken effect. Kimi's host-level fail-open limitation
 still applies after installation.

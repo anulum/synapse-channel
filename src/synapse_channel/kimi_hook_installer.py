@@ -97,7 +97,7 @@ def _marker_bounds(text: str) -> tuple[int, int] | None:
 
 def _strip_hook_block(text: str) -> str:
     """Return ``text`` with any Synapse hook block (and its padding) removed."""
-    lines = text.splitlines()
+    lines = text.splitlines(keepends=True)
     bounds = _marker_bounds(text)
     if bounds is None:
         return text
@@ -107,7 +107,7 @@ def _strip_hook_block(text: str) -> str:
         remaining.pop(0)
     while remaining and not remaining[-1].strip():
         remaining.pop()
-    return "\n".join(remaining) + "\n" if remaining else ""
+    return "".join(remaining)
 
 
 def contains_hook_block(text: str) -> bool:
@@ -144,10 +144,10 @@ def plan_install_hook(existing: str | None, block: str) -> str:
     validate_config_toml(current)
     validate_config_toml(block)
     base = _strip_hook_block(current).rstrip()
-    if not base:
-        result = block
-    else:
-        result = f"{base}\n\n{block}"
+    template = current if "\n" in current else block
+    ending = "\r\n" if template.partition("\n")[0].endswith("\r") else "\n"
+    marked = block.replace("\r\n", "\n").replace("\n", ending)
+    result = f"{base}{ending}{ending}{marked}" if base else marked
     validate_config_toml(result)
     return result
 

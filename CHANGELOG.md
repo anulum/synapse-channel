@@ -35,6 +35,10 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- Kimi hook installation and status checks now accept unchanged Windows
+  configuration files whose creation and change times differ. Reinstalling
+  or removing a hook preserves CRLF line endings.
+
 - OpenCode mini now checks the current editor request and deadline after
   syncing the response file. A delayed callback leaves the newer response
   and the draft intact. Invalid process records stop the readback.
