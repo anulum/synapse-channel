@@ -80,7 +80,7 @@ async def drain_hub_inbox(
         )
         if response is None:
             raise ValueError("durable inbox response unavailable")
-        page = validate_inbox_page(response, agent.name, cursor, roles=agent.roles)
+        page = validate_inbox_page(response, agent.name, cursor, roles=agent.roles, limit=limit)
         if page["hub_id"] != agent.hub_id:
             raise ValueError("inbox page does not belong to the connected hub")
         output = json.dumps(

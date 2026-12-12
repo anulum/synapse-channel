@@ -4925,7 +4925,10 @@ The endpoint and exact identity select an owner-only cursor under
 and waiter ACKs do not substitute for this sequence cursor. Corrupt cursors,
 a different hub, a cursor beyond retained history, an absent journal or an
 unsupported response return unavailable without advancing the cursor.
-There is no automatic local-feed fallback. Journal retention bounds recovery.
+The reader ignores pages without a matching request ID. If the hub returns
+more messages than requested with `--limit`, the reader rejects the whole
+page and keeps the previous cursor. There is no automatic local-feed fallback.
+Journal retention bounds recovery.
 
 The command connects as the requested identity without takeover. If that
 identity already has a connected MCP bridge, call its `synapse_inbox` instead.

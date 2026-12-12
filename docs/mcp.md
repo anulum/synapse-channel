@@ -847,6 +847,8 @@ Hub pages report `available`, `hub_id`, `identity`, `cursor`, `messages`,
 The bridge has an independent endpoint and identity sequence cursor under
 `$SYN_HOME/hub-inbox-cursor/`. A refused, malformed, missing or unsupported
 response returns fixed unavailable JSON and retains the prior cursor; it
-never drains the local feed. Admitted roles participate in recipient matching.
+never drains the local feed. Both hub inbox tools require a matching request
+ID and reject pages larger than the requested limit before filtering or
+saving a cursor. Admitted roles participate in recipient matching.
 Channel-tagged chat is excluded. See [remote inbox CLI](cli.md#reading-an-inbox-on-another-machine)
 for bounds, retention and replay. Reading does not prove model processing.

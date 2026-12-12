@@ -35,6 +35,9 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- Hub inbox readers now reject a page that exceeds the requested message
+  count. The CLI also ignores inbox pages without a matching request ID,
+  so an unrelated response cannot move the reader's cursor.
 - The Kimi hook installer binds a file snapshot to its destination and parent.
   It checks the staged file and target before replacement, preserves files that
   replace its temporary file and reports directory sync failures after an edit.

@@ -2014,7 +2014,7 @@ an installed protected runtime or revocation fencing.
 | Classes | 1846 |
 | Wire message types | 139 |
 | CLI subcommands | 377 |
-| Test functions | 17749 |
+| Test functions | 17751 |
 | Benchmark harnesses | 17 |
 | Documentation pages | 108 |
 | GitHub Actions workflows | 34 |

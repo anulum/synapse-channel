@@ -65,6 +65,7 @@ def validate_inbox_page(
     cursor: HubInboxCursor,
     *,
     roles: Iterable[str] = (),
+    limit: int = 100,
 ) -> dict[str, Any]:
     """Validate a journal page before any local cursor can advance.
 
@@ -78,6 +79,8 @@ def validate_inbox_page(
         Previously accepted hub binding and sequence.
     roles : Iterable[str], optional
         Full roles declared by this connection, used to validate role-directed rows.
+    limit : int, optional
+        Requested maximum number of messages before any local filtering.
 
     Returns
     -------
@@ -89,6 +92,7 @@ def validate_inbox_page(
     ValueError
         When the hub is legacy, the page is malformed, or its cursor crosses hubs.
     """
+    _require_page_limit(limit)
     page = response.get("inbox_page")
     if not isinstance(page, dict) or type(page.get("version")) is not int or page["version"] != 1:
         raise ValueError("hub does not support durable inbox pages")
@@ -105,11 +109,18 @@ def validate_inbox_page(
         or seq > 9223372036854775807
         or type(page.get("has_more")) is not bool
         or not isinstance(messages, list)
-        or len(messages) > 100
+        or len(messages) > limit
         or (page.get("has_more") and seq == cursor.seq)
     ):
         raise ValueError("invalid durable inbox page")
-    previous = cursor.seq
+    _validate_messages(messages, identity, tuple(roles), cursor.seq, seq)
+    return page
+
+
+def _validate_messages(
+    messages: list[Any], identity: str, roles: tuple[str, ...], previous: int, seq: int
+) -> None:
+    """Check each row against the same recipient set and ascending journal window."""
     for frame in messages:
         if (
             not isinstance(frame, dict)
@@ -122,7 +133,6 @@ def validate_inbox_page(
         ):
             raise ValueError("invalid durable inbox message")
         previous = frame["seq"]
-    return page
 
 
 # A hang guard, not a measurement. Registration waits for the welcome.
@@ -131,12 +141,17 @@ def validate_inbox_page(
 INBOX_READY_HANG_GUARD_SECONDS = 30.0
 
 
+def _require_page_limit(limit: int) -> None:
+    """Apply the same page size contract to requests and received pages."""
+    if type(limit) is not int or not 1 <= limit <= 100:
+        raise ValueError("invalid inbox read bounds")
+
+
 def _require_read_bounds(limit: int, timeout: float, since: int | None) -> None:
     """Refuse a page size, deadline or explicit sequence outside the contract."""
+    _require_page_limit(limit)
     if (
-        type(limit) is not int
-        or not 1 <= limit <= 100
-        or not math.isfinite(timeout)
+        not math.isfinite(timeout)
         or timeout <= 0
         or (
             since is not None
@@ -166,6 +181,20 @@ def _unavailable(agent: SynapseAgent) -> str:
     return (
         "hub inbox connection is unavailable "
         f"(close code {agent.last_close_code}, reason {agent.last_close_reason!r})"
+    )
+
+
+def _report_page(page: dict[str, Any], uri: str) -> None:
+    """Flush a validated page with its source before the caller persists the cursor."""
+    print(
+        json.dumps(
+            {
+                **page,
+                "source": uri,
+                "transport_boundary": "read does not prove model processing",
+            }
+        ),
+        flush=True,
     )
 
 
@@ -237,8 +266,10 @@ async def read_hub_inbox(
         reply: asyncio.Future[dict[str, Any]] = asyncio.get_running_loop().create_future()
 
         async def receive(data: dict[str, Any]) -> None:
+            """Accept the matching page or an unversioned legacy refusal only."""
             if data.get("type") == MessageType.HISTORY_SNAPSHOT and not reply.done():
-                if data.get("request_id") in (None, request_id):
+                echo = data.get("request_id")
+                if echo == request_id or (echo is None and "inbox_page" not in data):
                     reply.set_result(data)
 
         agent = SynapseAgent(
@@ -261,19 +292,10 @@ async def read_hub_inbox(
             inbox_query=inbox_query(identity, query_cursor, limit),
         )
         response = await asyncio.wait_for(reply, timeout=timeout)
-        page = validate_inbox_page(response, identity, query_cursor, roles=agent.roles)
+        page = validate_inbox_page(response, identity, query_cursor, roles=agent.roles, limit=limit)
         if page["hub_id"] != agent.hub_id:
             raise ValueError("inbox page does not belong to the connected hub")
-        print(
-            json.dumps(
-                {
-                    **page,
-                    "source": uri,
-                    "transport_boundary": "read does not prove model processing",
-                }
-            ),
-            flush=True,
-        )
+        _report_page(page, uri)
         save_hub_inbox_cursor(path, HubInboxCursor(page["hub_id"], page["cursor"]))
         return 0
     except (TimeoutError, OSError, ValueError, WebSocketException) as exc:

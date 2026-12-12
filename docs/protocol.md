@@ -1761,8 +1761,12 @@ enforcement requires `mailbox` on `agent:<identity>`; this does not grant
 
 The private `history_snapshot` echoes a request ID of 1–128 characters and
 contains `inbox_page`: `version`, `available`, `identity`, `hub_id`, `cursor`,
-`messages` and `has_more`. Messages carry durable journal `seq`. Ascending
-reads scan at most 1,000 chat rows, with a 7 MiB encoded-message budget.
+`messages` and `has_more`. Messages carry durable journal `seq`. Clients
+that supply a request ID accept only the matching page. A missing or unrelated
+ID cannot advance their cursor. Reject a page containing more than the
+requested `limit` before filtering the messages or saving the cursor.
+
+Ascending reads scan at most 1,000 chat rows, with a 7 MiB encoded-message budget.
 The cursor advances past inspected foreign rows and returned messages,
 without consuming the next matching message. `has_more` may be true with
 no messages.

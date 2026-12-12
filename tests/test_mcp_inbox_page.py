@@ -18,6 +18,7 @@ import pytest
 from mcp.types import CallToolResult
 
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
+from invalid_arguments import invalid_arguments
 from mcp_server_helpers import BridgeHandle, start_bridge
 from synapse_channel.core.acl import AclPolicy
 from synapse_channel.core.hub import SynapseHub
@@ -120,10 +121,16 @@ async def test_pages_are_repeatable_exact_and_independent_of_local_cursors(tmp_p
         {"limit": 101},
     ],
 )
-async def test_invalid_cursors_refuse_before_connecting(arguments: dict[str, Any]) -> None:
+async def test_invalid_cursors_refuse_before_connecting(
+    arguments: dict[str, Any], pytestconfig: pytest.Config
+) -> None:
     """The public bridge rejects malformed bounds without opening or reading any source."""
     bridge = SynapseHubBridge(uri="ws://127.0.0.1:1", name="P/reader", request_timeout=0.05)
-    with pytest.raises(ValueError, match="invalid durable inbox page"):
+    errors = ("hub_id", "mcp.inbox_page:hub_id") if arguments.get("hub_id", "") is None else ()
+    with (
+        invalid_arguments(pytestconfig, "mcp.inbox_queries", *errors),
+        pytest.raises(ValueError, match="invalid durable inbox page"),
+    ):
         await bridge.inbox_page(**arguments)
     assert bridge.agent.connection is None
 
@@ -157,7 +164,17 @@ async def test_unavailable_native_profiles_refuse_without_consumption(
         store.close()
 
 
-@pytest.mark.parametrize("case", ["connection-binding", "page-limit", "correlation"])
+async def test_initial_page_needs_an_admitted_hub() -> None:
+    """An empty initial cursor cannot select a hub until the client is connected."""
+    bridge = SynapseHubBridge(uri="ws://127.0.0.1:1", name="P/reader", request_timeout=0.05)
+    with pytest.raises(ValueError, match="durable inbox page has no hub"):
+        await bridge.inbox_page()
+    assert bridge.agent.connection is None
+
+
+@pytest.mark.parametrize(
+    "case", ["connection-binding", "foreign-cursor", "page-limit", "correlation"]
+)
 async def test_native_wire_pages_preserve_binding_limit_and_correlation(case: str) -> None:
     """The public bridge validates actual wire replies before publishing page content."""
     from websockets.asyncio.server import ServerConnection, serve
@@ -172,7 +189,9 @@ async def test_native_wire_pages_preserve_binding_limit_and_correlation(case: st
                 "version": 1,
                 "available": True,
                 "identity": "P/reader",
-                "hub_id": "other-hub" if case == "connection-binding" else "syn-page-wire",
+                "hub_id": "other-hub"
+                if case in {"connection-binding", "foreign-cursor"}
+                else "syn-page-wire",
                 "cursor": 2,
                 "has_more": False,
                 "messages": [
@@ -214,6 +233,8 @@ async def test_native_wire_pages_preserve_binding_limit_and_correlation(case: st
                 assert [row["payload"] for row in page["messages"]] == ["wire message"]
             else:
                 with pytest.raises(RuntimeError, match="caller cursor unchanged"):
-                    await handle.bridge.inbox_page(limit=1)
+                    await handle.bridge.inbox_page(
+                        hub_id="other-hub" if case == "foreign-cursor" else "", limit=1
+                    )
         finally:
             await handle.close()

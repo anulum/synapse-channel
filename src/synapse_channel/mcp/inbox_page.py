@@ -109,9 +109,9 @@ async def read_inbox_page(
         )
         if response is None:
             raise ValueError("durable inbox response unavailable")
-        page = validate_inbox_page(response, agent.name, cursor, roles=agent.roles)
-        if page["hub_id"] != agent.hub_id or len(page["messages"]) > limit:
-            raise ValueError("durable inbox response binding or size mismatch")
+        page = validate_inbox_page(response, agent.name, cursor, roles=agent.roles, limit=limit)
+        if page["hub_id"] != agent.hub_id:
+            raise ValueError("durable inbox response binding mismatch")
         return json.dumps(
             {
                 **page,

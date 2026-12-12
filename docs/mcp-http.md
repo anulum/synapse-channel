@@ -235,6 +235,10 @@ cursor. A restart of the hub keeps the replay only when its journal and hub
 identity are kept. Another hub identity, or a refused or unavailable query, is
 a fixed MCP error.
 
+The native reader checks the hub reply against the requested message count
+before filtering by recipient. It rejects the entire page if that count is
+exceeded. The HTTP reply has a separate byte limit.
+
 A page is held to the reply limit of the table below. A page that would exceed
 it is shortened from its end: `cursor` is then the sequence of the last message
 returned and `has_more` is `true`, so the next read starts at the first message

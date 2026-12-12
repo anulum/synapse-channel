@@ -19,7 +19,10 @@ import pytest
 
 from synapse_channel.hub_inbox import read_hub_inbox
 from synapse_channel.hub_inbox_cursor import (
+    HubInboxCursor,
     hub_inbox_cursor_path,
+    load_hub_inbox_cursor,
+    save_hub_inbox_cursor,
 )
 from synapse_channel.mcp.bridge import SynapseHubBridge
 from test_cli_lock_legacy_runtime import legacy_release_profile as legacy_release_profile
@@ -48,6 +51,13 @@ from test_cli_lock_legacy_runtime import legacy_release_profile as legacy_releas
         {"messages": [{"type": "chat", "seq": 1, "sender": "P/reader"}]},
         {"messages": [{"type": "chat", "seq": 1, "target": "P/foreign"}]},
         {"messages": [{"type": "chat", "seq": 1, "target": "P/reader"}] * 101},
+        {
+            "cursor": 2,
+            "messages": [
+                {"type": "chat", "seq": seq, "target": "P/reader", "sender": "P/writer"}
+                for seq in (1, 2)
+            ],
+        },
     ],
 )
 @pytest.mark.parametrize("mode", ["cli", "mcp"])
@@ -58,12 +68,19 @@ async def test_untrusted_network_pages_cannot_advance_cursor(
     mutation: dict[str, Any],
     mode: str,
 ) -> None:
+    """Require a real query and page response before accepting a refusal as evidence."""
     from websockets.asyncio.server import ServerConnection, serve
 
+    sent_limits: list[int] = []
+
     async def endpoint(socket: ServerConnection) -> None:
+        """Acknowledge registration and deliver the candidate reply over the connection."""
         await socket.send(json.dumps({"type": "welcome", "hub_id": "adversarial-hub"}))
         async for raw in socket:
             request = json.loads(raw)
+            if request.get("type") == "who_request":
+                await socket.send(json.dumps({"type": "who_snapshot", "agents": []}))
+                continue
             if request.get("type") != "history_request":
                 continue
             page = {
@@ -91,13 +108,18 @@ async def test_untrusted_network_pages_cannot_advance_cursor(
                 )
             )
 
+            sent_limits.append(request["inbox_query"]["limit"])
+
     async with serve(endpoint, "127.0.0.1", 0) as server:
         port = server.sockets[0].getsockname()[1]
         uri = f"ws://127.0.0.1:{port}"
         home = tmp_path / "reader"
         path = hub_inbox_cursor_path(home, uri, "P/reader")
         if mode == "cli":
-            assert await read_hub_inbox(uri=uri, identity="P/reader", home=home, timeout=1) == 1
+            assert (
+                await read_hub_inbox(uri=uri, identity="P/reader", home=home, timeout=1, limit=1)
+                == 1
+            )
             result = json.loads(capsys.readouterr().out)
         else:
             monkeypatch.setenv("SYN_INBOX_SOURCE", "hub")
@@ -106,7 +128,7 @@ async def test_untrusted_network_pages_cannot_advance_cursor(
             task = asyncio.create_task(bridge.agent.connect())
             try:
                 assert await bridge.agent.wait_until_ready(1)
-                result = json.loads(await bridge.inbox())
+                result = json.loads(await bridge.inbox(limit=1))
             finally:
                 bridge.agent.running = False
                 if bridge.agent.connection is not None:
@@ -114,6 +136,7 @@ async def test_untrusted_network_pages_cannot_advance_cursor(
                 task.cancel()
                 with contextlib.suppress(asyncio.CancelledError):
                     await task
+        assert sent_limits == [1]
         assert result["available"] is False
         assert result["error"] == "cannot read durable hub inbox; cursor unchanged"
         assert not path.exists()
@@ -144,3 +167,70 @@ async def test_handshake_refusal_returns_fixed_result_without_traceback(
         assert json.loads(output.out)["error"] == "cannot read durable hub inbox; cursor unchanged"
         assert "Traceback" not in output.err
         assert not (tmp_path / "hub-inbox-cursor").exists()
+
+
+@pytest.mark.parametrize("unbound", [False, True])
+async def test_explicit_start_requires_a_known_hub_and_the_requested_reply(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], unbound: bool
+) -> None:
+    """Only the requested page may move a stored cursor, and a start needs a hub."""
+    from websockets.asyncio.server import ServerConnection, serve
+
+    queries: list[dict[str, Any]] = []
+
+    async def endpoint(socket: ServerConnection) -> None:
+        """Send an unrelated page without an echo before the actual correlated page."""
+        welcome = {"type": "welcome"}
+        if not unbound:
+            welcome["hub_id"] = "review-hub"
+        await socket.send(json.dumps(welcome))
+        async for raw in socket:
+            frame = json.loads(raw)
+            if frame.get("type") == "who_request":
+                await socket.send(json.dumps({"type": "who_snapshot", "agents": []}))
+            if frame.get("type") != "history_request":
+                continue
+            queries.append(frame["inbox_query"])
+            page = {
+                "version": 1,
+                "available": True,
+                "identity": "P/reader",
+                "hub_id": "review-hub",
+                "cursor": 6,
+                "has_more": False,
+                "messages": [],
+            }
+            await socket.send(
+                json.dumps(
+                    {
+                        "type": "history_snapshot",
+                        "inbox_page": {**page, "cursor": 99},
+                    }
+                )
+            )
+            await socket.send(
+                json.dumps(
+                    {
+                        "type": "history_snapshot",
+                        "request_id": frame["request_id"],
+                        "inbox_page": page,
+                    }
+                )
+            )
+
+    async with serve(endpoint, "127.0.0.1", 0) as server:
+        uri = f"ws://127.0.0.1:{server.sockets[0].getsockname()[1]}"
+        path = hub_inbox_cursor_path(tmp_path, uri, "P/reader")
+        if not unbound:
+            save_hub_inbox_cursor(path, HubInboxCursor("review-hub", 5))
+        code = await read_hub_inbox(uri=uri, identity="P/reader", home=tmp_path, since=5, timeout=3)
+        captured = capsys.readouterr()
+        result = json.loads(captured.out)
+        if unbound:
+            assert code == 1 and result["available"] is False
+            assert "explicit inbox start has no hub" in captured.err
+            assert not queries and not path.exists()
+        else:
+            assert code == 0 and result["cursor"] == 6
+            assert [q["since_seq"] for q in queries] == [5]
+            assert load_hub_inbox_cursor(path) == HubInboxCursor("review-hub", 6)
