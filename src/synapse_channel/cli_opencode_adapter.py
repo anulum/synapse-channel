@@ -41,6 +41,7 @@ from synapse_channel.opencode_adapter import (
     resolve_opencode_paths,
 )
 from synapse_channel.opencode_adapter_files import (
+    FileSnapshot,
     OpenCodeAdapterFileError,
     read_text_snapshot,
     remove_snapshot,
@@ -147,6 +148,14 @@ def _render_assets(args: argparse.Namespace) -> tuple[dict[str, Any], str]:
     return entry, plugin
 
 
+def _plugin_for_edit(path: Path, root: Path) -> FileSnapshot:
+    """Distinguish an absent plugin from a file without an ownership line."""
+    snapshot = read_text_snapshot(path, root=root)
+    if snapshot.existed and not snapshot.text:
+        raise OpenCodeAdapterError("Empty OpenCode plugin is not Synapse-owned.")
+    return snapshot
+
+
 def _cmd_install(args: argparse.Namespace) -> int:
     """Install or update the owned plugin and MCP entry."""
     try:
@@ -156,7 +165,9 @@ def _cmd_install(args: argparse.Namespace) -> int:
         )
         entry, rendered_plugin = _render_assets(args)
         config_snapshot = read_text_snapshot(paths.config, root=paths.root)
-        plugin_snapshot = read_text_snapshot(paths.plugin, root=paths.root)
+        plugin_snapshot = _plugin_for_edit(paths.plugin, paths.root)
+        if config_snapshot.existed and not config_snapshot.text.strip():
+            raise OpenCodeAdapterError("Empty OpenCode config must contain a JSON object.")
         config = plan_config_install(config_snapshot.text, entry)
         plugin = plan_plugin_install(plugin_snapshot.text, rendered_plugin)
         if args.dry_run:
@@ -183,10 +194,10 @@ def _cmd_uninstall(args: argparse.Namespace) -> int:
             scope=args.scope, project=project, home=home, config_root=config_root
         )
         config_snapshot = read_text_snapshot(paths.config, root=paths.root)
-        plugin_snapshot = read_text_snapshot(paths.plugin, root=paths.root)
+        plugin_snapshot = _plugin_for_edit(paths.plugin, paths.root)
         config = plan_config_uninstall(config_snapshot.text)
         plan_plugin_uninstall(plugin_snapshot.text)
-        if config_snapshot.existed:
+        if config_snapshot.text:
             if config is None:
                 remove_snapshot(paths.config, config_snapshot)
             elif config != config_snapshot.text:
@@ -211,7 +222,7 @@ def _cmd_status(args: argparse.Namespace) -> int:
         plugin_snapshot = read_text_snapshot(paths.plugin, root=paths.root)
         config = parse_config(config_snapshot.text)
         mcp = config.get("mcp")
-        if mcp is not None and not isinstance(mcp, dict):
+        if "mcp" in config and not isinstance(mcp, dict):
             raise OpenCodeAdapterError("OpenCode config field 'mcp' must be an object.")
         entry = mcp.get("synapse") if isinstance(mcp, dict) else None
         config_owned = (

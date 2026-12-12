@@ -41,7 +41,9 @@ Use `--profile-root` to keep a host's settings isolated. The root means
 the host's corresponding environment variable or normal user directory is used.
 No action edits a different host's profile. For OpenCode, the native adapter
 [checks the selected root and managed directories](opencode.md#ownership-and-reversible-changes)
-before editing either asset. Inspect the profile permissions if a private
+before editing either asset. A blank config blocks installation. Empty
+plugins and explicit `null` values at `mcp` or `mcp.synapse` block both
+installation and removal. Inspect the profile permissions if a private
 plugin directory still produces an unsafe parent error.
 
 ```bash

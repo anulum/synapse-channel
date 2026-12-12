@@ -259,3 +259,98 @@ def test_nested_parsers_register_lifecycle_and_hook_commands() -> None:
     install = parser.parse_args(["opencode", "install", "--identity", "seat/one"])
     assert hook.func is cli_opencode_adapter._cmd_opencode_claim_hook
     assert install.func is cli_opencode_adapter._cmd_install
+
+
+@pytest.mark.parametrize("action", ["install", "uninstall"])
+def test_cli_preserves_empty_plugin_and_owned_config(
+    tmp_path: Path, action: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """An existing empty plugin has no owner, even beside an owned config."""
+    args = ["--project", str(tmp_path)]
+    install = ["adapters", "opencode", "install", *args, "--identity", "seat/one"]
+    assert main(install) == 0
+    config = tmp_path / ".opencode" / "opencode.json"
+    original = config.read_bytes()
+    plugin = config.parent / "plugins" / "synapse-claim-guard.js"
+    plugin.write_bytes(b"")
+    command = install if action == "install" else ["adapters", "opencode", action, *args]
+    assert main(command) == 2
+    assert "not Synapse-owned" in capsys.readouterr().err
+    assert config.read_bytes() == original
+    assert plugin.read_bytes() == b""
+
+
+@pytest.mark.parametrize("content", [b"", b'{"theme": "dark"}\n', b'{"mcp":{"other":{}}}'])
+def test_cli_uninstall_preserves_unrelated_config(tmp_path: Path, content: bytes) -> None:
+    """Removing an owned plugin must leave unrelated config bytes and inode intact."""
+    args = ["--project", str(tmp_path)]
+    assert main(["adapters", "opencode", "install", *args, "--identity", "seat/one"]) == 0
+    config = tmp_path / ".opencode" / "opencode.json"
+    config.write_bytes(content)
+    before = config.stat()
+    assert main(["adapters", "opencode", "uninstall", *args]) == 0
+    assert config.read_bytes() == content
+    assert config.stat().st_ino == before.st_ino
+    assert not (config.parent / "plugins" / "synapse-claim-guard.js").exists()
+
+
+@pytest.mark.parametrize("content", [b'{"mcp":null}', b'{"mcp":{"synapse":null}}'])
+def test_cli_refuses_null_config_slots(tmp_path: Path, content: bytes) -> None:
+    """Explicit JSON null does not make a user key available to the installer."""
+    config = tmp_path / ".opencode" / "opencode.json"
+    config.parent.mkdir(mode=0o700)
+    config.write_bytes(content)
+    config.chmod(0o600)
+    args = ["--project", str(tmp_path)]
+    assert main(["adapters", "opencode", "install", *args, "--identity", "seat/one"]) == 2
+    assert main(["adapters", "opencode", "uninstall", *args]) == 2
+    assert config.read_bytes() == content
+    assert not (config.parent / "plugins").exists()
+
+
+def test_cli_directory_is_not_a_config_input_file(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Refuse a directory before creating either installation asset."""
+    argv = [
+        "opencode",
+        "install",
+        "--project",
+        str(tmp_path),
+        "--identity",
+        "seat/one",
+        "--token-file",
+        str(tmp_path),
+    ]
+    assert main(["adapters", *argv]) == 2
+    assert "cannot read token file" in capsys.readouterr().err
+    parser = argparse.ArgumentParser()
+    cli_opencode_adapter.add_opencode_adapter_parser(parser.add_subparsers(required=True))
+    args = parser.parse_args(argv)
+    assert args.func(args) == 2
+    assert "user-owned regular file" in capsys.readouterr().err
+    assert not (tmp_path / ".opencode").exists()
+
+
+@pytest.mark.parametrize("content", [b"", b"  \n"])
+def test_cli_does_not_adopt_blank_config(tmp_path: Path, content: bytes) -> None:
+    """Preserve a pre-existing blank file on both a preview and an install."""
+    config = tmp_path / ".opencode" / "opencode.json"
+    config.parent.mkdir(mode=0o700)
+    config.write_bytes(content)
+    config.chmod(0o600)
+    argv = ["adapters", "opencode", "install", "--identity", "seat/one", "--project", str(tmp_path)]
+    assert main([*argv, "--dry-run"]) == 2
+    assert main(argv) == 2
+    assert config.read_bytes() == content
+    assert not (config.parent / "plugins").exists()
+
+
+def test_cli_uninstall_is_idempotent_with_an_empty_profile(tmp_path: Path) -> None:
+    """A second uninstall must keep both previously removed assets absent."""
+    args = ["--project", str(tmp_path)]
+    assert main(["adapters", "opencode", "install", *args, "--identity", "seat/one"]) == 0
+    for _ in range(2):
+        assert main(["adapters", "opencode", "uninstall", *args]) == 0
+        assert not (tmp_path / ".opencode" / "opencode.json").exists()
+        assert not (tmp_path / ".opencode" / "plugins" / "synapse-claim-guard.js").exists()

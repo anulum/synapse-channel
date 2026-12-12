@@ -169,7 +169,15 @@ The installer owns only:
   `SYNAPSE_ADAPTER_OWNER=synapse-channel`; and
 - the plugin file whose first line is the exact Synapse ownership marker.
 
-It refuses to overwrite an unowned entry or plugin. Configuration reads are
+Install and uninstall refuse to change either asset if the plugin exists
+without its marker, even when the file is empty. An explicit JSON `null`
+at `mcp` or `mcp.synapse` also stops both operations. To install, supply a
+JSON object or leave the configuration path absent. A blank file blocks
+both installation and its dry run. Uninstall leaves a blank file or a
+configuration without a Synapse entry byte-for-byte intact and can still
+remove a marked plugin.
+
+Configuration reads are
 bounded to one MiB and 512 JSON levels. Automatic editing accepts strict
 JSON only and refuses to rewrite JSONC. It preserves existing user keys and
 the OpenCode `$schema` key.

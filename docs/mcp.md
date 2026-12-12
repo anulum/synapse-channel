@@ -204,7 +204,9 @@ synapse adapters opencode status --scope project --project .
 
 The adapter owns only the marked `mcp.synapse` object and marked plugin file,
 preserves unrelated strict-JSON configuration, refuses unowned collisions, and
-can uninstall its own assets without deleting user settings. A remote Synapse
+can uninstall its own assets without deleting user settings. An empty plugin
+or an explicit `null` at `mcp` or `mcp.synapse` blocks both operations. A
+blank config blocks installation and survives removal. A remote Synapse
 hub is still reached by this local stdio MCP process; pass `--uri wss://…` and
 an owner-only `--token-file` path rather than embedding a raw secret. See the
 [OpenCode bridge](opencode.md) for project/global paths, the participant and API

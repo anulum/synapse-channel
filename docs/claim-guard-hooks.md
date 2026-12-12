@@ -126,7 +126,9 @@ refuses project-scope hooks inside untrusted folders. Grok global hooks are
 always trusted; a project `.grok/hooks/` copy would require folder trust.
 
 OpenCode has a reversible project/global installer that owns only its marked
-plugin and marked `mcp.synapse` entry:
+plugin and marked `mcp.synapse` entry. It leaves empty plugins and explicit
+`null` entries untouched. See [OpenCode file ownership](opencode.md#ownership-and-reversible-changes)
+before installing or removing either asset.
 
 ```bash
 synapse adapters opencode install \

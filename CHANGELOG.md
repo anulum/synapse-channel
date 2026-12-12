@@ -42,6 +42,11 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- Preserve empty OpenCode files and explicit `null` configuration entries.
+  Install and uninstall now refuse an empty plugin before changing either
+  asset. Uninstall can remove a marked plugin beside a blank configuration
+  without deleting the configuration.
+
 - Reject delivery evidence that identifies a different task or request,
   including repeated mutations. Older journals with conflicting identifiers
   now stop at startup with `replay_incompatible`. See

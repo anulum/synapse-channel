@@ -122,14 +122,10 @@ def _owned(entry: object) -> bool:
 def plan_config_install(existing: str, entry: dict[str, Any]) -> str:
     """Install or update only the owned ``mcp.synapse`` entry."""
     config = parse_config(existing)
-    mcp = config.get("mcp")
-    if mcp is None:
-        mcp = {}
-        config["mcp"] = mcp
+    mcp = config.setdefault("mcp", {})
     if not isinstance(mcp, dict):
         raise OpenCodeAdapterError("OpenCode config field 'mcp' must be an object.")
-    current = mcp.get(MCP_KEY)
-    if current is not None and not _owned(current):
+    if MCP_KEY in mcp and not _owned(mcp[MCP_KEY]):
         raise OpenCodeAdapterError(
             "OpenCode mcp.synapse exists but is not Synapse-owned; refusing to overwrite it."
         )
@@ -140,15 +136,12 @@ def plan_config_install(existing: str, entry: dict[str, Any]) -> str:
 def plan_config_uninstall(existing: str) -> str | None:
     """Remove only an owned ``mcp.synapse`` entry, preserving user config."""
     config = parse_config(existing)
-    mcp = config.get("mcp")
-    if mcp is None:
-        return existing or None
+    mcp = config.get("mcp", {})
     if not isinstance(mcp, dict):
         raise OpenCodeAdapterError("OpenCode config field 'mcp' must be an object.")
-    current = mcp.get(MCP_KEY)
-    if current is None:
+    if MCP_KEY not in mcp:
         return existing or None
-    if not _owned(current):
+    if not _owned(mcp[MCP_KEY]):
         raise OpenCodeAdapterError(
             "OpenCode mcp.synapse is not Synapse-owned; refusing to remove it."
         )
