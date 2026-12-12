@@ -1975,7 +1975,7 @@ an installed protected runtime or revocation fencing.
 | `dashboard_setup_http` | Whether one dashboard start serves setup (`--setup-apply`, `--setup-receipts`), and its two reads: `/setup/preflight.json`, the command line's inspection projected without anything it measured, and `/setup/receipts.json`, the setup receipt chain, newest first or one by sequence. |
 | `pane_wake` | Staged wake preparation and submission through `agent_tmux.inject_wake`, with verified pane binding and retry state. |
 | `agent_pane_state` | Provider marker precedence, submit readiness, staged-hint observations and opt-in native input readiness, used by the `agent_tmux` facade. |
-| `opencode_composer`, `opencode_composer_files`, `opencode_composer_probe`, `opencode_composer_startup`, `opencode_composer_state` | Opt-in [OpenCode mini input verification](docs/opencode.md#wake-a-managed-mini-terminal): private callback files, exact draft comparisons, qualified new-client startup, process-bound readback and launch-bound wake state. |
+| `opencode_composer`, `opencode_composer_files`, `opencode_composer_probe`, `opencode_composer_startup`, `opencode_composer_state` | Opt-in [OpenCode mini input verification](docs/opencode.md#wake-a-managed-mini-terminal): private callback files, exact draft comparisons, qualified new-client startup, process-bound readback with a final request and deadline check, and launch-bound wake state. |
 | `lingering_close` | Orderly end of an HTTP connection whose request was not read to its end, bounded in time, bytes and count, for both HTTP servers. |
 | `client` | The reusable async agent connection and coordination helpers. |
 | `persistence` | WAL-backed event store with documented durability classes and recovery of retained supported events. |
@@ -2015,7 +2015,7 @@ an installed protected runtime or revocation fencing.
 | Classes | 1847 |
 | Wire message types | 139 |
 | CLI subcommands | 377 |
-| Test functions | 17767 |
+| Test functions | 17770 |
 | Benchmark harnesses | 17 |
 | Documentation pages | 108 |
 | GitHub Actions workflows | 34 |

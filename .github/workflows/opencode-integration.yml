@@ -151,6 +151,7 @@ jobs:
             tests/test_opencode_composer.py
             tests/test_opencode_composer_startup.py
             tests/test_opencode_composer_protocol.py
+            tests/test_opencode_composer_publication.py
             tests/test_opencode_composer_probe.py
             tests/test_opencode_composer_states.py
             tests/test_pane_wake.py
@@ -234,6 +235,7 @@ jobs:
           set -euo pipefail
           pytest tests/test_opencode_composer.py tests/test_opencode_composer_startup.py \
             tests/test_opencode_composer_protocol.py \
+            tests/test_opencode_composer_publication.py \
             tests/test_opencode_composer_probe.py \
             tests/test_opencode_composer_states.py \
             --junitxml="$RUNNER_TEMP/opencode-composer.xml"

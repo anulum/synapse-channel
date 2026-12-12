@@ -29,6 +29,7 @@ from synapse_channel.opencode_composer import (
     PROFILE_ENV,
     PROTOCOL,
     SUPPORTED_VERSION,
+    parse_process_stamp,
     process_stamp,
     require_native_process,
 )
@@ -508,3 +509,27 @@ def test_native_readback_rejects_corrupted_receipts_and_preserves_the_draft(
             write_document(root, "profile.json", original_profile)
         assert native.readback().matches(draft)
         assert len(native.provider.prompt_requests) == 1
+
+
+def test_process_record_rejects_partial_or_foreign_rows_and_invalid_parents() -> None:
+    """Check the selected PID and parent column against a real UTC process record."""
+    pid = os.getpid()
+    record = subprocess.check_output(
+        ["/bin/ps", "-p", str(pid), "-o", "pid=,ppid=,lstart=,comm="],
+        env={"LC_ALL": "C", "TZ": "UTC0"},
+        text=True,
+        timeout=5,
+    )
+    assert parse_process_stamp(pid, record) == process_stamp(pid)
+    with pytest.raises(ComposerError, match="identity is unavailable"):
+        parse_process_stamp(pid + 1, record)
+    with pytest.raises(ComposerError, match="identity is unavailable"):
+        parse_process_stamp(pid, record.splitlines()[0].split()[0])
+    with pytest.raises(ComposerError, match="identity is unavailable"):
+        parse_process_stamp(pid, record + record)
+    with pytest.raises(ComposerError, match="identity is unavailable"):
+        parse_process_stamp(1, record)
+    selected, _, remainder = record.split(maxsplit=2)
+    for invalid in ("-", "-1", "١", "9" * 11):
+        with pytest.raises(ComposerError, match="parent process id is invalid"):
+            parse_process_stamp(pid, f"{selected} {invalid} {remainder}")

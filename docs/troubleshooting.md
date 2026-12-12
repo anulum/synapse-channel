@@ -180,7 +180,10 @@ private profile is not bound; preserve the terminal and inspect the configured
 identity, session, pinned version and storage permissions. A mount that creates
 requested private files as `0644` or directories as `0755` is unsuitable for
 this profile until its creation semantics are qualified. Keep the privacy
-checks enabled. See the [managed OpenCode terminal
+checks enabled. A slow filesystem can also exhaust the five-second readback
+window. A callback that finds an expired or replaced request leaves the
+previous response intact. Check storage latency and allow a fresh probe
+before retrying a pending wake. See the [managed OpenCode terminal
 profile](opencode.md#wake-a-managed-mini-terminal), including its external-editor
 limitation. A pane-consumption observation alone does not prove a model turn.
 

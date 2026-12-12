@@ -755,7 +755,11 @@ session available. A client that fails qualification is retired with its
 session: its pane's process group gets SIGTERM, then SIGKILL after two seconds,
 because tmux only hangs up on the pane. `opencode_composer_probe` compares content-free native
 snapshots before a wake is pasted or submitted; `opencode_composer_files` bounds
-and protects its local metadata. The callback in `opencode_composer` rejects
+and protects its local metadata. Its `publish_readback` function checks the
+response nonce, syncs the staged file and verifies the original request and
+its monotonic deadline under `publication.lock` before replacement. A busy
+lock or stale request raises `ComposerError` and leaves the existing response
+untouched. The callback in `opencode_composer` rejects
 the editor transaction even after a successful observation, preserving the
 native draft. Read-only status never invokes that callback. See the
 [operator contract](opencode.md#wake-a-managed-mini-terminal) for the deliberate
@@ -764,7 +768,9 @@ model completion.
 
 `opencode_composer.process_stamp` normalises its process start timestamp to UTC
 and English month names, so callback and controller locale settings cannot
-invalidate the same live process receipt.
+invalidate the same live process receipt. Its decoder, `parse_process_stamp`,
+requires a single row for the requested PID and an ASCII decimal parent PID
+of at most ten digits. It raises `ComposerError` for a malformed record.
 
 Both HTTP servers end a connection in order after its answer. A connection
 whose request was not read to its end, for example one refused before its

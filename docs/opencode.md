@@ -82,6 +82,13 @@ draft unchanged. Private composer-protocol JSON has a 512-level depth limit.
 Normal terminal editing remains available. Other processes and
 global editor/keybinding configuration are unaffected.
 
+A slow callback cannot replace a newer observation. After syncing its temporary
+file, the callback takes the same short lock used to publish a request. It
+checks that the original request is still current and its five-second deadline
+has not passed before renaming the file. If the lock is busy, the request has
+changed or time has run out, the callback discards the temporary file. The
+controller accepts only a response carrying the current request nonce.
+
 Process start timestamps use UTC and English month names for both the callback
 and controller. Different locale or time-zone settings do not change the receipt
 for the same live process.

@@ -27,9 +27,9 @@ from synapse_channel.core.secure_path import assert_owner_only_dir_path
 from synapse_channel.core.terminal_text import terminal_text
 from synapse_channel.opencode_composer_files import (
     ComposerError,
+    publish_readback,
     read_document,
     read_native_draft,
-    write_document,
 )
 from synapse_channel.waker_commands import run_waker_command
 
@@ -43,6 +43,8 @@ LAUNCH_ENV = "SYN_OPENCODE_STARTUP_ID"
 
 def process_stamp(pid: int) -> tuple[int, str, str]:
     """Read a bounded POSIX parent/start/name tuple without process arguments.
+
+    Decode the selected row with parse_process_stamp after a successful query.
 
     Parameters
     ----------
@@ -77,14 +79,38 @@ def process_stamp(pid: int) -> tuple[int, str, str]:
         text=True,
         timeout=1.0,
     )
-    fields = result.stdout.strip().split(maxsplit=7)
-    if result.returncode or len(fields) != 8 or fields[0] != str(pid):
+    if result.returncode:
         raise ComposerError("native process identity is unavailable")
-    try:
-        parent = int(fields[1])
-    except ValueError as exc:
-        raise ComposerError("native parent process id is invalid") from exc
-    return parent, " ".join(fields[2:7]), Path(fields[7]).name
+    return parse_process_stamp(pid, result.stdout)
+
+
+def parse_process_stamp(pid: int, output: str) -> tuple[int, str, str]:
+    """Decode a single POSIX process record without interpreting command arguments.
+
+    Parameters
+    ----------
+    pid : int
+        Process selected by the caller.
+    output : str
+        Output of the UTC pid, ppid, lstart and comm query used by process_stamp.
+
+    Returns
+    -------
+    tuple of int, str, str
+        Parent identifier, UTC start and executable basename.
+
+    Raises
+    ------
+    ComposerError
+        The record does not identify the selected process or its parent is malformed.
+    """
+    fields = output.strip().split(maxsplit=7)
+    if pid <= 1 or len(fields) != 8 or fields[0] != str(pid) or "\n" in output.strip():
+        raise ComposerError("native process identity is unavailable")
+    parent = fields[1]
+    if not parent.isascii() or not parent.isdecimal() or len(parent) > 10:
+        raise ComposerError("native parent process id is invalid")
+    return int(parent), " ".join(fields[2:7]), Path(fields[7]).name
 
 
 def require_native_process(pid: int, started: str, pane_pid: int) -> None:
@@ -201,18 +227,16 @@ def observe_native_draft(root: Path, draft: Path) -> None:
     Notes
     -----
     The response contains a digest and byte count, never the draft text.
-    No response is written if the request was replaced or its deadline expired.
+    Publication rechecks the request and deadline after syncing the staged
+    file, while holding the same short lock as request replacement.
     """
     request, nonce, pane = _request(root)
     parent, started = _bound_native_parent(pane)
     data = read_native_draft(root, draft)
-    current = read_document(root / "request.json")
-    if current != request or time.monotonic_ns() >= int(str(request["deadline_ns"])):
-        raise ComposerError("native editor request was replaced or expired")
     _, callback_started, _ = process_stamp(os.getpid())
-    write_document(
+    publish_readback(
         root,
-        "response.json",
+        request,
         {
             "protocol": PROTOCOL,
             "nonce": nonce,

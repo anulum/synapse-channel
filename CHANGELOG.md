@@ -35,6 +35,9 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- OpenCode mini now checks the current editor request and deadline after
+  syncing the response file. A delayed callback leaves the newer response
+  and the draft intact. Invalid process records stop the readback.
 - Python delivery calls check that the WebSocket which negotiated the
   request is still open before and after the write. A busy callback can
   keep a closed socket attached until the listener finishes.

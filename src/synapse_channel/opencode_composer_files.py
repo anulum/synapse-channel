@@ -13,9 +13,10 @@ import json
 import os
 import re
 import stat
+import time
 import uuid
 from collections.abc import Iterator, Mapping
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
 from typing import cast
 
@@ -74,8 +75,16 @@ def _private_descriptor(root: Path) -> int:
     return descriptor
 
 
+def _document_bytes(document: Mapping[str, object]) -> bytes:
+    """Encode metadata deterministically for storage and type-sensitive comparison."""
+    return (json.dumps(dict(document), sort_keys=True) + "\n").encode()
+
+
 def write_document(root: Path, name: str, document: Mapping[str, object]) -> None:
     """Durably replace one small document beneath a pinned private directory.
+
+    Request replacement shares a nonblocking lock with callback publication.
+    Callbacks must use publish_readback to check freshness before replacement.
 
     Parameters
     ----------
@@ -91,8 +100,45 @@ def write_document(root: Path, name: str, document: Mapping[str, object]) -> Non
     ValueError, OSError
         Serialization, directory validation or the bounded atomic write fails.
     """
-    data = (json.dumps(dict(document), sort_keys=True) + "\n").encode()
-    write_private_bytes(root, name, data)
+    write_private_bytes(root, name, _document_bytes(document))
+
+
+def publish_readback(
+    root: Path, request: Mapping[str, object], response: Mapping[str, object]
+) -> None:
+    """Publish a native observation only for the request still current after file sync.
+
+    Parameters
+    ----------
+    root : pathlib.Path
+        Private composer directory used by the controller and callback.
+    request : mapping of str to object
+        Original request validated before reading the native export.
+    response : mapping of str to object
+        Content-free observation carrying the same request nonce.
+
+    Raises
+    ------
+    ComposerError
+        The nonce differs, the request changed or expired, or publication is busy.
+    OSError, ValueError
+        A private file cannot be read, serialised or replaced.
+    """
+    if not request.get("nonce") or response.get("nonce") != request["nonce"]:
+        raise ComposerError("native editor response does not match its request")
+    _replace_bytes(root, "response.json", _document_bytes(response), dict(request))
+
+
+def _check_request(root: Path, request: Mapping[str, object]) -> None:
+    """Compare JSON types as well as values, then check the monotonic deadline."""
+    current = read_document(root / "request.json")
+    deadline = request.get("deadline_ns")
+    if (
+        _document_bytes(current) != _document_bytes(request)
+        or type(deadline) is not int
+        or time.monotonic_ns() >= deadline
+    ):
+        raise ComposerError("native editor request was replaced or expired")
 
 
 def write_private_bytes(root: Path, name: str, data: bytes) -> None:
@@ -118,7 +164,15 @@ def write_private_bytes(root: Path, name: str, data: bytes) -> None:
     -----
     The temporary file and replacement use the same pinned directory descriptor.
     A completed write syncs both the file and its containing directory.
+    Request and response replacement share a short nonblocking lock.
     """
+    _replace_bytes(root, name, data, None)
+
+
+def _replace_bytes(
+    root: Path, name: str, data: bytes, request: Mapping[str, object] | None
+) -> None:
+    """Stage outside the publication lock so a slow write cannot block the next request."""
     if not re.fullmatch(r"[a-z][a-z-]*\.(?:json|py)", name):
         raise ComposerError("native composer document name is invalid")
     if len(data) > DOCUMENT_LIMIT:
@@ -132,7 +186,15 @@ def write_private_bytes(root: Path, name: str, data: bytes) -> None:
                 stream.write(data)
                 stream.flush()
                 os.fsync(stream.fileno())
-            os.replace(temporary, name, src_dir_fd=descriptor, dst_dir_fd=descriptor)
+            publication = (
+                probe_lock(root, name="publication.lock")
+                if name in {"request.json", "response.json"}
+                else nullcontext()
+            )
+            with publication:
+                if request is not None:
+                    _check_request(root, request)
+                os.replace(temporary, name, src_dir_fd=descriptor, dst_dir_fd=descriptor)
             os.fsync(descriptor)
         finally:
             try:
@@ -152,7 +214,8 @@ def probe_lock(root: Path, *, name: str = "probe.lock") -> Iterator[None]:
     root : pathlib.Path
         Owner-only native profile directory.
     name : str, optional
-        probe.lock for one readback or wake.lock for a whole wake/startup.
+        Use probe.lock for a readback, wake.lock for a whole wake or startup,
+        and publication.lock for the final request or response replacement.
 
     Yields
     ------
@@ -166,7 +229,7 @@ def probe_lock(root: Path, *, name: str = "probe.lock") -> Iterator[None]:
     OSError
         The private directory or no-follow lock cannot be opened.
     """
-    if name not in {"probe.lock", "wake.lock"}:
+    if name not in {"probe.lock", "wake.lock", "publication.lock"}:
         raise ComposerError("native composer lock name is invalid")
     if os.name != "posix":
         raise ComposerError("native editor readback requires POSIX")

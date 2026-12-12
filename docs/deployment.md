@@ -353,6 +353,8 @@ existing clients are preserved. A qualified status reports `readback-required`
 until the bridge checks exact input for a wake. Missing or stale process proof
 reports `readback-unavailable` and cannot authorize input. This mode replaces
 external-editor editing in the new client with a draft-preserving callback.
+The private profile filesystem must support nonblocking file locks and atomic
+replacement within one directory for both requests and responses.
 See the [OpenCode terminal profile](opencode.md#wake-a-managed-mini-terminal)
 before enabling it. These CLI states do not imply a dashboard configuration
 control or prove a model completed the requested work.
