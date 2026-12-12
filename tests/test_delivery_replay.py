@@ -142,12 +142,15 @@ def test_unmodified_delivery_history_reopens(tmp_path: Path) -> None:
         (1, "request.deadline", float("nan")),
         (1, "request.deadline", 160),
         (1, "request.mode", "unknown"),
+        (1, "request.allowed_fallbacks", "not-a-list"),
         (1, "request.extra", "unexpected"),
         (1, "digest", "0" * 64),
         (1, "receiving_hub", ""),
         (1, "receiving_hub", "different-hub"),
         (2, "profile", 3),
         (2, "ordinal", 4),
+        (2, "ordinal", True),
+        (2, "ordinal", 1.0),
         (2, "stage", "completed"),
         (2, "selected_mode", "interrupt"),
         (2, "quality", "unknown"),
@@ -243,6 +246,7 @@ def test_reopen_refuses_duplicate_admission_event(tmp_path: Path) -> None:
     ("field", "value"),
     [
         ("ordinal", 9),
+        ("ordinal", 2.0),
         ("prior_stage", "accepted"),
         ("mutation_id", ""),
         ("mutation_digest", "invalid"),
@@ -315,6 +319,8 @@ def test_reopen_refuses_forged_deadline_or_cancellation_authority(
                 mutation_digest="c" * 64,
                 actor="P/author",
             )
+    with EventStore(path) as reopened:
+        reopened.delivery.verify_replay()
     _change_event(path, 3, changes)
     with pytest.raises(DeliveryRefusal) as failure:
         EventStore(path)
@@ -465,3 +471,107 @@ def test_reopen_refuses_a_missing_aggregate_row(tmp_path: Path) -> None:
         connection.execute("DELETE FROM delivery_requests WHERE operation_key = ?", (key,))
     with pytest.raises(DeliveryRefusal, match="aggregate count differs"):
         EventStore(path)
+
+
+@pytest.mark.parametrize(
+    ("ordinal", "field", "value"),
+    [
+        (1, "target", "P/other"),
+        (1, "target_incarnation", "b" * 64),
+        (1, "type", "delivery_status"),
+        (1, "body", "changed"),
+        (1, "selected_mode", "interrupt"),
+        (1, "request_id", "req-2"),
+        (1, "protocol_version", 3.0),
+        (2, "audience", "P/other"),
+        (2, "stage", "completed"),
+        (2, "type", "delivery_offer"),
+        (2, "source", "hub"),
+        (2, "request_id", "req-2"),
+        (2, "target_incarnation", "b" * 64),
+        (2, "protocol_version", 3.0),
+        (2, "cancel_requested", 0),
+        (2, "event_seq", 4),
+        (2, "event_seq", float("inf")),
+    ],
+)
+def test_reopen_rejects_divergent_notification_content(
+    tmp_path: Path, ordinal: int, field: str, value: object
+) -> None:
+    """Retain the original journal on refusal even when both notification IDs still agree."""
+    path = tmp_path / "hub.db"
+    key = _seed(path)
+    with EventStore(path) as store:
+        store.delivery.advance(
+            key,
+            stage="boundary_delivered",
+            mutation_id="boundary-1",
+            mutation_digest="b" * 64,
+            actor="P/receiver",
+            source="recipient",
+            evidence={"boundary": "turn-1"},
+        )
+    identity = f"delivery:{key}:{ordinal}"
+    select = "SELECT frame_json FROM delivery_notifications WHERE notification_id = ?"
+    with closing(sqlite3.connect(path)) as connection, connection:
+        frame = json.loads(connection.execute(select, (identity,)).fetchone()[0])
+        frame[field] = value
+        damaged = json.dumps(frame)
+        connection.execute(
+            "UPDATE delivery_notifications SET frame_json = ? WHERE notification_id = ?",
+            (damaged, identity),
+        )
+    with pytest.raises(DeliveryRefusal) as failure:
+        EventStore(path)
+    assert failure.value.code == "replay_incompatible"
+    with closing(sqlite3.connect(path)) as connection:
+        assert connection.execute(select, (identity,)).fetchone() == (damaged,)
+
+
+@pytest.mark.parametrize("field", ["request_id", "task_id"])
+def test_outcome_correlation_is_verified_again_on_reopen(tmp_path: Path, field: str) -> None:
+    """Reject an outcome that now refers to a different request or task."""
+    path = tmp_path / "hub.db"
+    key = _seed(path)
+    outcome = {"request_id": "req-1", "task_id": "T-1"}
+    with EventStore(path) as store:
+        store.delivery.advance(
+            key,
+            stage="boundary_delivered",
+            mutation_id="boundary-1",
+            mutation_digest="b" * 64,
+            actor="P/receiver",
+            source="recipient",
+            evidence={"boundary": "turn-1"},
+        )
+        store.delivery.advance(
+            key,
+            stage="failed",
+            mutation_id="failure-1",
+            mutation_digest="f" * 64,
+            actor="P/receiver",
+            source="recipient",
+            evidence=outcome,
+        )
+    with EventStore(path) as store:
+        store.delivery.verify_replay()
+    _change_event(path, 4, {"evidence": {**outcome, field: "different"}})
+    with pytest.raises(DeliveryRefusal) as failure:
+        EventStore(path)
+    assert failure.value.code == "replay_incompatible"
+
+
+def test_replay_refuses_noncanonical_kind_under_case_insensitive_collation(tmp_path: Path) -> None:
+    """Accept only exact event names even when SQLite returns a case-insensitive match."""
+    path = tmp_path / "hub.db"
+    with closing(sqlite3.connect(path)) as connection, connection:
+        connection.execute(
+            "CREATE TABLE events (seq INTEGER PRIMARY KEY AUTOINCREMENT, "
+            "ts REAL NOT NULL, kind TEXT COLLATE NOCASE NOT NULL, payload TEXT NOT NULL)"
+        )
+    _seed(path)
+    with closing(sqlite3.connect(path)) as connection, connection:
+        connection.execute("UPDATE events SET kind = upper(kind) WHERE seq = 1")
+    with pytest.raises(DeliveryRefusal, match="event kind is unknown") as failure:
+        EventStore(path)
+    assert failure.value.code == "replay_incompatible"

@@ -16,6 +16,7 @@ from typing import Any, Literal, cast
 
 import pytest
 
+from invalid_arguments import invalid_arguments
 from synapse_channel.core.delivery_modes import DeliveryRefusal, parse_delivery_intent
 from synapse_channel.core.persistence import EventStore
 
@@ -108,13 +109,18 @@ def _advance(
     ],
 )
 def test_malformed_mutation_is_refused_without_a_write(
-    tmp_path: Path, changes: dict[str, Any], reason: str
+    tmp_path: Path, changes: dict[str, Any], reason: str, pytestconfig: pytest.Config
 ) -> None:
     """Shape, size and source errors are refused and leave the aggregate and events alone."""
     with EventStore(tmp_path / "hub.db") as store:
         key = _queued(store)
         before = (store.delivery.get(key), tuple(store.iter_events()))
-        with pytest.raises(DeliveryRefusal, match=f"^{reason}$") as caught:
+        # Both advance and its transactional writer check the evidence source.
+        errors = ("source", "source") if "source" in changes else ()
+        with (
+            invalid_arguments(pytestconfig, "core.delivery_persistence", *errors),
+            pytest.raises(DeliveryRefusal, match=f"^{reason}$") as caught,
+        ):
             _advance(store, key, **changes)
         assert caught.value.code == "invalid_shape"
         assert (store.delivery.get(key), tuple(store.iter_events())) == before

@@ -19,6 +19,7 @@ from typing import Any
 
 import pytest
 
+from invalid_arguments import invalid_arguments
 from synapse_channel.core.delivery_modes import DeliveryRefusal, DeliveryStage
 from synapse_channel.core.event_row_mac import load_or_create_row_mac_key
 from synapse_channel.core.hub import SynapseHub
@@ -261,6 +262,7 @@ def test_real_sqlite_cleanup_failure_preserves_the_committed_disposition(
 def test_invalid_recovery_evidence_leaves_real_legacy_history_untouched(
     legacy_journal: tuple[Path, str],
     changes: dict[str, Any],
+    pytestconfig: pytest.Config,
 ) -> None:
     """Malformed operator input refuses before any receiving ownership is written."""
     path, key = legacy_journal
@@ -271,7 +273,15 @@ def test_invalid_recovery_evidence_leaves_real_legacy_history_untouched(
     }
     arguments.update(changes)
     with EventStore(path) as store:
-        with pytest.raises(DeliveryRefusal) as refusal:
+        errors = (
+            ("retry_authority_refusals", "core.delivery_ownership:retry_authority_refusals")
+            if "retry_authority_refusals" in changes
+            else ()
+        )
+        with (
+            invalid_arguments(pytestconfig, "core.delivery_persistence", *errors),
+            pytest.raises(DeliveryRefusal) as refusal,
+        ):
             store.delivery.bind_legacy_receiving_hub(**arguments)
         assert refusal.value.code == "invalid_shape"
         record = store.delivery.get(key)

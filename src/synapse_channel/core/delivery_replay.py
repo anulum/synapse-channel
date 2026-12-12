@@ -27,6 +27,7 @@ from synapse_channel.core.delivery_modes import (
     DeliveryStage,
     parse_delivery_intent,
 )
+from synapse_channel.core.delivery_notifications import StatusProjection, offer_matches
 from synapse_channel.core.delivery_ownership import validate_receiving_hub, validate_recovery_ref
 from synapse_channel.core.delivery_persistence import (
     DELIVERY_ACCEPTED,
@@ -37,6 +38,8 @@ from synapse_channel.core.delivery_persistence import (
 )
 from synapse_channel.core.hub_address import parse_hub_qualified
 from synapse_channel.core.protocol import loads_document
+
+_Notifications = dict[str, tuple[str, str, StatusProjection | None]]
 
 _REQUEST_FIELDS = frozenset(
     {
@@ -119,7 +122,7 @@ def verify_delivery_replay(connection: Any) -> None:
     """
     states: dict[str, _ReplayState] = {}
     idempotency: dict[tuple[str, str], str] = {}
-    notifications: dict[str, tuple[str, str]] = {}
+    notifications: _Notifications = {}
     mutations: dict[tuple[str, str], tuple[str, int]] = {}
     rows = connection.execute(_DELIVERY_REPLAY_EVENTS_SQL).fetchall()
     for seq_raw, kind, raw_payload in rows:
@@ -130,6 +133,11 @@ def verify_delivery_replay(connection: Any) -> None:
         key = payload.get("operation_key")
         if not isinstance(key, str) or len(key) != 64:
             raise _incompatible("stored delivery operation key is malformed")
+        if (
+            kind in (DELIVERY_QUEUED, DELIVERY_TRANSITION, DELIVERY_CANCEL_REQUESTED)
+            and type(payload.get("ordinal")) is not int
+        ):
+            raise _incompatible("stored delivery ordinal is malformed")
         if kind == DELIVERY_ACCEPTED:
             _accept(states, idempotency, key, payload, seq)
         elif kind == DELIVERY_OWNER_BOUND:
@@ -142,28 +150,11 @@ def verify_delivery_replay(connection: Any) -> None:
             raise _incompatible("stored delivery event kind is unknown")
     _verify_aggregates(connection, states)
     _verify_mutations(connection, mutations)
-    _verify_notifications(connection, notifications)
+    _verify_notifications(connection, notifications, states)
 
 
-def _accept(
-    states: dict[str, _ReplayState],
-    idempotency: dict[tuple[str, str], str],
-    key: str,
-    payload: dict[str, Any],
-    seq: int,
-) -> None:
-    """Validate one first event and bind its exact canonical request content."""
-    if key in states:
-        raise _incompatible("duplicate accepted delivery request")
-    request = payload.get("request")
-    if not isinstance(request, dict) or set(request) != _REQUEST_FIELDS:
-        raise _incompatible("stored delivery request shape is incompatible")
-    if request.get("profile") != 3:
-        raise _incompatible("stored delivery request profile is incompatible")
-    sender = _required_text(request.get("sender"))
-    hub = _required_text(request.get("origin_hub"))
-    request_id = _required_text(request.get("request_id"))
-    idem = _required_text(request.get("idempotency_key"))
+def _validate_request(request: dict[str, Any], sender: str, hub: str) -> None:
+    """Apply admission checks and compare the precise canonical request shape."""
     deadline = request.get("deadline")
     if isinstance(deadline, bool) or not isinstance(deadline, (int, float)):
         raise _incompatible("stored delivery deadline is malformed")
@@ -187,6 +178,30 @@ def _accept(
         raise _incompatible("stored delivery request violates its profile") from exc
     if _canonical({"profile": 3, **asdict(parsed)}) != _canonical(request):
         raise _incompatible("stored delivery request changed after parsing")
+
+
+def _accept(
+    states: dict[str, _ReplayState],
+    idempotency: dict[tuple[str, str], str],
+    key: str,
+    payload: dict[str, Any],
+    seq: int,
+) -> None:
+    """Validate one first event and bind its exact canonical request content."""
+    if key in states:
+        raise _incompatible("duplicate accepted delivery request")
+    request = payload.get("request")
+    if not isinstance(request, dict) or set(request) != _REQUEST_FIELDS:
+        raise _incompatible("stored delivery request shape is incompatible")
+    if request.get("profile") != 3:
+        raise _incompatible("stored delivery request profile is incompatible")
+    if not isinstance(request["allowed_fallbacks"], list):
+        raise _incompatible("stored delivery fallback list is malformed")
+    sender = _required_text(request.get("sender"))
+    hub = _required_text(request.get("origin_hub"))
+    request_id = _required_text(request.get("request_id"))
+    idem = _required_text(request.get("idempotency_key"))
+    _validate_request(request, sender, hub)
     expected_key = hashlib.sha256(
         json.dumps([hub, sender, request_id], ensure_ascii=True, separators=(",", ":")).encode(
             "ascii"
@@ -272,7 +287,7 @@ def _bind_owner(
 
 def _queue(
     states: dict[str, _ReplayState],
-    notifications: dict[str, tuple[str, str]],
+    notifications: _Notifications,
     key: str,
     payload: dict[str, Any],
     seq: int,
@@ -286,10 +301,7 @@ def _queue(
     if payload.get("stage") != "queued":
         raise _incompatible("queued delivery stage is malformed")
     selected = payload.get("selected_mode")
-    fallbacks = state.request.get("allowed_fallbacks")
-    if not isinstance(fallbacks, list):
-        raise _incompatible("stored delivery fallback list is malformed")
-    allowed = (state.request.get("mode"), *fallbacks)
+    allowed = (state.request["mode"], *state.request["allowed_fallbacks"])
     if (
         not isinstance(selected, str)
         or selected not in allowed
@@ -304,12 +316,12 @@ def _queue(
     state.event_seq = seq
     state.selected_mode = selected
     state.quality = str(payload["quality"])
-    notifications[notification_id] = (key, state.request["target"])
+    notifications[notification_id] = (key, state.request["target"], None)
 
 
 def _transition(
     states: dict[str, _ReplayState],
-    notifications: dict[str, tuple[str, str]],
+    notifications: _Notifications,
     mutations: dict[tuple[str, str], tuple[str, int]],
     key: str,
     kind: str,
@@ -393,6 +405,23 @@ def _transition(
         or payload.get("cancel_requested") is not next_lifecycle.cancel_requested
     ):
         raise _incompatible("delivery transition projection changed")
+    notification_id = _apply_transition(state, payload, key, next_lifecycle, seq)
+    mutations[mutation_key] = (mutation_digest, seq)
+    notifications[notification_id] = (
+        key,
+        audience,
+        StatusProjection(state.stage, state.cancel_requested, seq, payload["source"]),
+    )
+
+
+def _apply_transition(
+    state: _ReplayState,
+    payload: dict[str, Any],
+    key: str,
+    next_lifecycle: DeliveryLifecycle,
+    seq: int,
+) -> str:
+    """Validate acknowledgement and notification identity before advancing the projection."""
     boundary_delivered = state.boundary_delivered or next_lifecycle.stage == "boundary_delivered"
     explicitly_acknowledged = (
         state.explicitly_acknowledged or next_lifecycle.stage == "acknowledged"
@@ -411,8 +440,7 @@ def _transition(
     state.explicitly_acknowledged = explicitly_acknowledged
     state.ordinal += 1
     state.event_seq = seq
-    mutations[mutation_key] = (mutation_digest, seq)
-    notifications[notification_id] = (key, audience)
+    return notification_id
 
 
 def _required_text(value: object) -> str:
@@ -490,18 +518,28 @@ def _verify_mutations(connection: Any, expected: dict[tuple[str, str], tuple[str
         raise _incompatible("delivery mutation index differs from event stream")
 
 
-def _verify_notifications(connection: Any, expected: dict[str, tuple[str, str]]) -> None:
-    """Require one exact identity and audience per committed notification."""
+def _verify_notifications(
+    connection: Any, expected: _Notifications, states: dict[str, _ReplayState]
+) -> None:
+    """Require one event-bound frame and exact audience per committed notification."""
     rows = connection.execute(
         "SELECT notification_id, operation_key, audience, frame_json FROM delivery_notifications"
     ).fetchall()
     if len(rows) != len(expected):
         raise _incompatible("delivery notification count differs from event stream")
     for notification_id, key, audience, raw_frame in rows:
-        if expected.get(notification_id) != (key, audience):
+        notice = expected.get(notification_id)
+        if notice is None or notice[:2] != (key, audience):
             raise _incompatible("delivery notification audience changed")
         frame = _object(raw_frame, label="delivery notification")
-        if frame.get("operation_key") != key or frame.get("notification_id") != notification_id:
-            raise _incompatible("delivery notification frame identity changed")
-        if frame.get("type") == "delivery_status" and frame.get("audience") != audience:
-            raise _incompatible("delivery status notification audience changed")
+        state = states[key]
+        status = notice[2]
+        if status is None:
+            if not offer_matches(
+                frame, state.request, key, notification_id, state.selected_mode, state.quality
+            ):
+                raise _incompatible("delivery notification offer changed")
+        elif _canonical(frame) != _canonical(
+            status.frame(state.request, key, notification_id, audience)
+        ):
+            raise _incompatible("delivery status notification changed")

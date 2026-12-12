@@ -667,11 +667,15 @@ async def test_expired_queue_is_terminal_and_cannot_be_acknowledged(
         try:
             assert session is not None
             request = _intent(session["incarnation"])
-            request["deadline"] = time.time() + 0.2
+            # Allow the synced SQLite commit to finish before the five-second sweep.
+            deadline = time.time() + 2.0
+            request["deadline"] = deadline
             await sender.send(json.dumps(request))
             queued = await read_until_type(sender, MessageType.DELIVERY_STATUS)
-            await read_until_type(receiver, MessageType.DELIVERY_OFFER)
-            await asyncio.sleep(0.25)
+            assert queued["stage"] == "queued"
+            offer = await read_until_type(receiver, MessageType.DELIVERY_OFFER)
+            assert offer["operation_key"] == queued["operation_key"]
+            await asyncio.sleep(max(0.0, deadline - time.time()) + 0.05)
             if expiry_trigger == "sweep":
                 assert await expire_due_deliveries(hub) == 1
             else:
@@ -1284,11 +1288,13 @@ async def test_a_status_read_after_the_deadline_expires_the_queued_request(
         try:
             assert session is not None
             request = _intent(session["incarnation"])
-            request["deadline"] = time.time() + 0.2
+            # Allow the synced SQLite commit to finish before the five-second sweep.
+            deadline = time.time() + 2.0
+            request["deadline"] = deadline
             await sender.send(json.dumps(request))
             queued = await read_until_type(sender, MessageType.DELIVERY_STATUS)
             assert queued["stage"] == "queued"
-            await asyncio.sleep(0.25)
+            await asyncio.sleep(max(0.0, deadline - time.time()) + 0.05)
             await sender.send(
                 json.dumps(
                     {
@@ -1300,11 +1306,13 @@ async def test_a_status_read_after_the_deadline_expires_the_queued_request(
                     }
                 )
             )
-            for _ in range(5):
-                status = await read_until_type(sender, MessageType.DELIVERY_STATUS)
-                if status["stage"] == "expired":
-                    break
+            notice = await read_until_type(sender, MessageType.DELIVERY_STATUS)
+            assert notice["operation_key"] == queued["operation_key"]
+            assert notice["stage"] == "expired"
+            status = await read_until_type(sender, MessageType.DELIVERY_STATUS)
+            assert status["operation_key"] == queued["operation_key"]
             assert status["stage"] == "expired"
+            assert status["latest_event_seq"] == notice["event_seq"]
         finally:
             await sender.close()
             await receiver.close()

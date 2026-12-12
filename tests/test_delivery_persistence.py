@@ -417,6 +417,12 @@ def test_notification_failure_rolls_back_events_and_aggregate(tmp_path: Path) ->
 @pytest.mark.parametrize(
     "change",
     [
+        {"body": "unrelated"},
+        {"sender": "P/other"},
+        {"selected_mode": "interrupt"},
+        {"quality": "emulated"},
+        {"type": "delivery_status"},
+        {"protocol_version": 3.0},
         {"notification_id": "wrong"},
         {"operation_key": "wrong"},
         {"target": "P/other"},
@@ -724,3 +730,66 @@ def test_every_known_stage_is_restored_and_an_unknown_one_refused() -> None:
         assert delivery_persistence._stage(stage) == stage
     with pytest.raises(DeliveryRefusal, match="stored delivery stage is unknown"):
         delivery_persistence._stage("teleported")
+
+
+@pytest.mark.parametrize(
+    "action",
+    ["create", "cancel", "ignored_update", "missing_notice", "changed_notice", "stale_sequence"],
+)
+def test_aggregate_loss_never_commits_an_orphaned_notification(tmp_path: Path, action: str) -> None:
+    """A damaged projection must roll back its events, mutation and notification together."""
+    path = tmp_path / "hub.db"
+    intent = _intent()
+    key = intent.operation_key
+    with EventStore(path) as store:
+        if action != "create":
+            assert _create(store, intent).disposition == "inserted"
+        before = tuple(store.iter_events())
+        with closing(sqlite3.connect(path)) as connection, connection:
+            if action == "ignored_update":
+                connection.execute(
+                    "CREATE TRIGGER lose_update BEFORE UPDATE ON delivery_requests "
+                    "BEGIN SELECT RAISE(IGNORE); END"
+                )
+            elif action == "missing_notice":
+                connection.execute(
+                    "CREATE TRIGGER omit_notice BEFORE INSERT ON delivery_notifications "
+                    "BEGIN SELECT RAISE(IGNORE); END"
+                )
+            elif action == "changed_notice":
+                connection.execute(
+                    "CREATE TRIGGER change_notice AFTER INSERT ON delivery_notifications "
+                    "BEGIN UPDATE delivery_notifications SET audience = 'P/other' "
+                    "WHERE notification_id = NEW.notification_id; END"
+                )
+            elif action == "stale_sequence":
+                connection.execute(
+                    "CREATE TRIGGER stale_sequence AFTER INSERT ON delivery_notifications "
+                    "BEGIN UPDATE delivery_requests SET latest_event_seq = 2 "
+                    "WHERE operation_key = NEW.operation_key; END"
+                )
+            else:
+                connection.execute(
+                    "CREATE TRIGGER lose_aggregate AFTER INSERT ON delivery_notifications "
+                    "BEGIN DELETE FROM delivery_requests "
+                    "WHERE operation_key = NEW.operation_key; END"
+                )
+        with pytest.raises(DeliveryRefusal) as failure:
+            if action == "create":
+                _create(store, intent)
+            else:
+                store.delivery.request_cancel(
+                    key, mutation_id="cancel-1", mutation_digest="c" * 64, actor=intent.sender
+                )
+        assert failure.value.code == "state_conflict"
+        assert tuple(store.iter_events()) == before
+        assert (
+            store.delivery.notification(f"delivery:{key}:{1 if action == 'create' else 2}") is None
+        )
+    with EventStore(path) as reopened:
+        reopened.delivery.verify_replay()
+        row = reopened.delivery.get(key)
+        if action == "create":
+            assert row is None
+        else:
+            assert row is not None and row.stage == "queued" and not row.cancel_requested

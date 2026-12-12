@@ -31,6 +31,7 @@ from synapse_channel.core.delivery_modes import (
     DeliveryRefusal,
     DeliveryStage,
 )
+from synapse_channel.core.delivery_notifications import StatusProjection, offer_matches
 from synapse_channel.core.hub_address import parse_hub_qualified
 from synapse_channel.core.protocol import loads_document
 
@@ -291,11 +292,11 @@ class DeliveryPersistence:
                     (operation_key, reason_code, time.time()),
                 )
                 self._conn.commit()
-                committed = True
             except BaseException:
-                if not committed:
-                    self._conn.rollback()
+                self._conn.rollback()
                 raise
+            else:
+                committed = True
             finally:
                 self._finish(committed)
 
@@ -467,11 +468,26 @@ class DeliveryPersistence:
         self, notification_id: str, operation_key: str, audience: str, frame: Mapping[str, Any]
     ) -> None:
         """Insert the exact notification identity and frame before publishing it."""
+        encoded = _encode(frame)
         self._conn.execute(
             "INSERT INTO delivery_notifications "
             "(notification_id, operation_key, audience, frame_json) VALUES (?, ?, ?, ?)",
-            (notification_id, operation_key, audience, _encode(frame)),
+            (notification_id, operation_key, audience, encoded),
         )
+        pending = self._conn.execute(
+            "SELECT operation_key, audience, frame_json FROM delivery_notifications "
+            "WHERE notification_id = ?",
+            (notification_id,),
+        ).fetchone()
+        if pending is None or tuple(pending) != (operation_key, audience, encoded):
+            raise DeliveryRefusal("state_conflict", "pending delivery notification changed")
+
+    def _pending_delivery(self, key: str, event_seq: int) -> StoredDelivery:
+        """Check the projection under the writer lock while rollback is still possible."""
+        stored = self._fetch("key", (key,))
+        if stored is None or stored.latest_event_seq != event_seq:
+            raise DeliveryRefusal("state_conflict", "pending delivery aggregate changed")
+        return stored
 
     def create(
         self,
@@ -532,12 +548,7 @@ class DeliveryPersistence:
             "emulated",
         ):
             raise DeliveryRefusal("invalid_shape", "selected delivery capability is inconsistent")
-        if (
-            offer.get("notification_id") != notification_id
-            or offer.get("operation_key") != key
-            or offer.get("target") != intent.target
-            or offer.get("target_incarnation") != intent.target_incarnation
-        ):
+        if not offer_matches(offer, request, key, notification_id, selected_mode, quality):
             raise DeliveryRefusal("invalid_shape", "recipient offer does not bind the request")
         with self._lock:
             committed = False
@@ -625,16 +636,14 @@ class DeliveryPersistence:
                     ),
                 )
                 self._notification(notification_id, key, intent.target, offer)
+                stored = self._pending_delivery(key, queued_seq)
                 self._conn.commit()
-                committed = True
-                stored = self._fetch("key", (key,))
-                if stored is None:
-                    raise RuntimeError("committed delivery aggregate is missing")
-                return DeliveryWrite("inserted", stored)
             except BaseException:
-                if not committed:
-                    self._conn.rollback()
+                self._conn.rollback()
                 raise
+            else:
+                committed = True
+                return DeliveryWrite("inserted", stored)
             finally:
                 self._finish(committed)
 
@@ -832,22 +841,12 @@ class DeliveryPersistence:
                     "VALUES (?, ?, ?, ?)",
                     (operation_key, mutation_id, mutation_digest, event_seq),
                 )
-                frame = {
-                    "type": "delivery_status",
-                    "sender": "SynapseHub",
-                    "audience": audience,
-                    "operation_key": operation_key,
-                    "request_id": current.request.get("request_id"),
-                    "task_id": current.request.get("task_id"),
-                    "target": target,
-                    "target_incarnation": current.request.get("target_incarnation"),
-                    "stage": lifecycle.stage,
-                    "cancel_requested": lifecycle.cancel_requested,
-                    "notification_id": notification_id,
-                    "event_seq": event_seq,
-                    "source": source if stage is not None else "sender",
-                    "protocol_version": 3,
-                }
+                frame = StatusProjection(
+                    lifecycle.stage,
+                    lifecycle.cancel_requested,
+                    event_seq,
+                    source if stage is not None else "sender",
+                ).frame(current.request, operation_key, notification_id, str(audience))
                 self._notification(notification_id, operation_key, str(audience), frame)
                 if lifecycle.stage in TERMINAL_STAGES:
                     self._conn.execute(
@@ -855,15 +854,13 @@ class DeliveryPersistence:
                         "WHERE operation_key = ? AND audience = ? AND delivered_at IS NULL",
                         (stamp, operation_key, target),
                     )
+                stored = self._pending_delivery(operation_key, event_seq)
                 self._conn.commit()
-                committed = True
-                stored = self._fetch("key", (operation_key,))
-                if stored is None:
-                    raise RuntimeError("committed delivery aggregate is missing")
-                return DeliveryWrite("inserted", stored)
             except BaseException:
-                if not committed:
-                    self._conn.rollback()
+                self._conn.rollback()
                 raise
+            else:
+                committed = True
+                return DeliveryWrite("inserted", stored)
             finally:
                 self._finish(committed)

@@ -24,7 +24,23 @@ unchanged. An agent cannot choose the receiving hub through a request field.
 
 Delivery request, replay and outbox JSON reads use a 512-level depth limit.
 Startup reports `replay_incompatible` if a delivery document exceeds it.
-A refusal leaves the original delivery records in the journal.
+The replay check also requires integer event ordinals. It compares the
+recipient and incarnation of each queued offer with the admitted request.
+Compact older offers remain valid when they omit optional fields. Any
+supplied request, capability and protocol fields must agree with admission.
+Each status notice must match the event that created it, including its
+audience, sequence, stage and cancellation state. A later event can change
+the current stage without changing an earlier notice.
+
+A disagreement stops startup with `replay_incompatible`. Keep the original
+journal intact and compare it with your last verified backup before
+attempting recovery.
+
+Before acknowledging a write, the store reads back the pending notification
+and checks the aggregate against the new event sequence inside the same
+transaction. A missing or inconsistent projection returns `state_conflict`
+and rolls back the operation. Retrying a failed write cannot publish a
+notification left behind by that transaction.
 
 ## Legacy journals
 

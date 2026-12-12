@@ -1390,8 +1390,11 @@ journal under a changed stable `hub_id`; restore the original identity or use
 the [explicit legacy ownership recovery procedure](delivery-journal-recovery.md).
 Storage profile 4 binds the receiving hub separately from the immutable request
 origin; forwarded storage-profile-3 history needs offline binding before startup.
-Sender notifications missed while
-offline replay by stable ID. The hub promises at-least-once notification and
+The hub checks queued offer routing and supplied request fields at admission
+and again on restart. Replay requires integer ordinals and verifies each
+status frame against its own transition. A mismatch stops startup with
+`replay_incompatible`. Sender notifications missed while offline replay
+by stable ID. The hub promises at-least-once notification and
 recipient deduplication,
 not exactly-once external provider effects. `DeliveryParticipantBridge` executes
 follow-up and next-turn offers in an ordered queue through a `Participant` and

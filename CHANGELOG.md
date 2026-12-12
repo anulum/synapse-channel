@@ -35,6 +35,11 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- The delivery journal now refuses inconsistent offers, status frames and
+  non-integer event ordinals on restart. The store checks notification
+  contents and the aggregate sequence before committing, so a missing
+  projection rolls back together with its event. See the
+  [recovery guide](docs/delivery-journal-recovery.md).
 - OpenCode now checks the selected directory tree before inspecting or
   changing its assets. A private plugin directory could hide an unsafe
   project root. A link created during installation could also redirect
