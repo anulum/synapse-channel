@@ -35,6 +35,10 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- Allow `a2a-client` and `a2a-interop-trace` to replace receipts whose
+  filenames approach the filesystem limit. A failed replacement leaves
+  the original in place and cleans up the temporary file.
+
 - OpenCode participants now withhold partial text on failed turns and
   reject costs that cannot fit in a finite number. A malformed local
   event returns a failed turn, even if later events report success.

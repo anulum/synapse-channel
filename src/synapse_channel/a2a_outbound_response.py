@@ -123,37 +123,36 @@ def serialize_a2a_receipt(receipt: Mapping[str, Any]) -> str:
 
 
 def write_a2a_receipt(path: str | Path, receipt: Mapping[str, Any]) -> Path:
-    """Atomically replace ``path`` with an owner-only A2A receipt."""
+    """Atomically replace ``path`` with a complete owner-only A2A receipt.
+
+    Stage beside the destination using a short independent name so a valid
+    target near the filesystem's filename limit can still be replaced.
+    Close the file before replacement and discard it on error or cancellation.
+    """
     target = Path(path)
-    fd: int | None = None
-    temporary_name: str | None = None
+    document = serialize_a2a_receipt(receipt)
+    temporary: Path | None = None
     try:
-        document = serialize_a2a_receipt(receipt)
         target.parent.mkdir(parents=True, exist_ok=True)
-        fd, temporary_name = tempfile.mkstemp(
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
             dir=target.parent,
-            prefix=f".{target.name}.",
+            prefix=".a2a-",
             suffix=".tmp",
-        )
-        handle = os.fdopen(fd, "w", encoding="utf-8")
-        fd = None
-        with handle:
+            delete=False,
+        ) as handle:
+            temporary = Path(handle.name)
             handle.write(document)
             handle.flush()
             os.fsync(handle.fileno())
-        os.replace(Path(temporary_name), target)
-        temporary_name = None
+        os.replace(temporary, target)
+        temporary = None
         _fsync_parent(target)
-    except BaseException as exc:
-        if fd is not None:
+    except Exception as exc:
+        raise A2AReceiptWriteError("A2A receipt write failed") from exc
+    finally:
+        if temporary is not None:
             with suppress(OSError):
-                os.close(fd)
-        if temporary_name is not None:
-            with suppress(OSError):
-                Path(temporary_name).unlink(missing_ok=True)
-        if isinstance(exc, A2AReceiptWriteError):
-            raise
-        if isinstance(exc, Exception):
-            raise A2AReceiptWriteError("A2A receipt write failed") from exc
-        raise
+                temporary.unlink(missing_ok=True)
     return target

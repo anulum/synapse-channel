@@ -95,8 +95,11 @@ It is the deterministic second client stack for the independent matrix row.
 Both this stack and `synapse a2a-client` cap peer responses at one MiB, apply
 the shared 64-level JSON nesting guard and a 4,096-member cumulative shape
 ceiling, and keep peer values out of failure messages. `--output` uses an
-owner-only temporary file plus fsync and atomic replacement. This protects
-local receipt custody; it does not establish certificate pinning,
+owner-only temporary file plus fsync and atomic replacement. The temporary
+file has a short name independent of the destination. A long receipt name
+can use the filesystem's full filename allowance. If replacement fails,
+the client removes its temporary file and leaves the original in place.
+These local file guarantees do not establish certificate pinning,
 client-certificate identity, public-network validation, or certification.
 
 ## Official SDK and TCK receipt (2026-07-10)

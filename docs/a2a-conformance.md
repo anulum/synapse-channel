@@ -155,7 +155,8 @@ Outbound bearer-over-HTTP is refused outside a literal loopback IP unless the
 operator explicitly supplies `--a2a-allow-insecure-http`. Both clients also
 cap responses at one MiB, enforce 64-level nesting and 4,096 cumulative JSON
 members, sanitize peer-controlled failures, and atomically write owner-only
-receipts. These controls do not add certificate pinning or outbound
+receipts. Each client stages the file in the destination directory without
+extending the requested filename. These controls do not add certificate pinning or outbound
 client-certificate identity. These receipts are not certification or full
 conformance. An outbound
 external-server pass, public webhook, reverse-proxy production sign-off,

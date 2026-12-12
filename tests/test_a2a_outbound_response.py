@@ -158,9 +158,33 @@ def test_receipt_replaces_a_broad_mode_symlink_with_owner_only_file(tmp_path: Pa
     assert victim.read_text(encoding="utf-8") == "unchanged"
 
 
+def test_long_receipt_name_survives_atomic_replacement(tmp_path: Path) -> None:
+    """A valid 245-byte UTF-8 filename must not grow when staging the receipt."""
+    target = tmp_path / ("記" * 80 + ".json")
+    target.write_bytes(b"old")
+    receipt = {"task": "úloha", "state": "complete"}
+    assert write_a2a_receipt(target, receipt) == target
+    assert json.loads(target.read_bytes()) == receipt
+    assert list(tmp_path.iterdir()) == [target]
+
+
+def test_real_receipt_replace_failure_leaves_directory_untouched(tmp_path: Path) -> None:
+    """The OS refuses to replace a directory and the writer removes only its own file."""
+    target = tmp_path / "occupied"
+    target.mkdir()
+    marker = target / "keep"
+    marker.write_bytes(b"original")
+    with pytest.raises(A2AReceiptWriteError, match="write failed") as caught:
+        write_a2a_receipt(target, {"task": "t-2"})
+    assert isinstance(caught.value.__cause__, OSError)
+    assert marker.read_bytes() == b"original"
+    assert list(tmp_path.iterdir()) == [target]
+
+
 def test_receipt_replace_failure_preserves_target_and_cleans_temp(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """A replacement error preserves the prior receipt without temporary files."""
     target = tmp_path / "receipt.json"
     target.write_text("old\n", encoding="utf-8")
 
@@ -173,12 +197,13 @@ def test_receipt_replace_failure_preserves_target_and_cleans_temp(
 
     assert isinstance(caught.value.__cause__, OSError)
     assert target.read_text(encoding="utf-8") == "old\n"
-    assert list(tmp_path.glob(".receipt.json.*.tmp")) == []
+    assert list(tmp_path.iterdir()) == [target]
 
 
 def test_receipt_cancellation_cleans_temp_and_preserves_cancellation(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """Cancellation escapes unchanged and leaves no staged receipt."""
     target = tmp_path / "receipt.json"
 
     def cancel_replace(_source: Path, _target: Path) -> None:
@@ -189,10 +214,11 @@ def test_receipt_cancellation_cleans_temp_and_preserves_cancellation(
         write_a2a_receipt(target, {"new": True})
 
     assert not target.exists()
-    assert list(tmp_path.glob(".receipt.json.*.tmp")) == []
+    assert list(tmp_path.iterdir()) == []
 
 
 def test_receipt_serialization_failure_preserves_target_and_cleans_temp(tmp_path: Path) -> None:
+    """A cyclic value leaves only the original receipt in place."""
     target = tmp_path / "receipt.json"
     target.write_text("old\n", encoding="utf-8")
     cyclic: dict[str, object] = {}
@@ -203,7 +229,7 @@ def test_receipt_serialization_failure_preserves_target_and_cleans_temp(tmp_path
 
     assert isinstance(caught.value.__cause__, ValueError)
     assert target.read_text(encoding="utf-8") == "old\n"
-    assert list(tmp_path.glob(".receipt.json.*.tmp")) == []
+    assert list(tmp_path.iterdir()) == [target]
 
 
 def test_receipt_rejects_non_finite_values_before_creating_output(tmp_path: Path) -> None:

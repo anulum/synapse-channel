@@ -1358,6 +1358,9 @@ intentionally **local-first HTTP+JSON bridge**:
   outbound commands. Explicit `--a2a-token` remains a process-visible
   compatibility override. Outbound clients refuse bearer-over-HTTP except to a
   literal loopback IP unless `--a2a-allow-insecure-http` accepts the risk.
+- Both outbound A2A clients write `--output` receipts atomically using short
+  temporary names in the same directory. Long filenames need no extra space
+  for a staging suffix.
 - Task correlation travels in structured chat metadata (`a2aTaskId`,
   `a2aContextId`) — the bridge never appends or trusts inline markers in chat
   text, so user-authored message bodies stay data rather than task selectors.
@@ -2021,7 +2024,7 @@ an installed protected runtime or revocation fencing.
 | Classes | 1847 |
 | Wire message types | 139 |
 | CLI subcommands | 377 |
-| Test functions | 17781 |
+| Test functions | 17783 |
 | Benchmark harnesses | 17 |
 | Documentation pages | 108 |
 | GitHub Actions workflows | 34 |

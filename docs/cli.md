@@ -3668,7 +3668,8 @@ Operational boundaries:
   64-level JSON nesting guard plus a 4,096-member cumulative shape ceiling,
   and reduce malformed or wrong-shape peer bodies to fixed value-free failure
   kinds. Their `--output` receipts use owner-only sibling temporary files,
-  fsync, and atomic replacement. Certificate pinning and outbound
+  fsync, and atomic replacement. The temporary name is independent of the
+  requested filename, so no suffix space is needed. Certificate pinning and outbound
   client-certificate identity are not provided by these controls.
 - `--grpc-port PORT` enables a default-off, optional JSON-over-gRPC
   `SendMessage` / `GetTask` subset on the same `--host`. The integrated CLI
