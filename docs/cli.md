@@ -1735,6 +1735,10 @@ records the operator's answer once. Neither command wakes a seat. See
 profile; `--no-opencode-editor-readback` disables it. Omitting both preserves an
 existing choice and defaults to disabled on a new configuration. Schema version
 two stores the flag; a version-one file reads as disabled without being rewritten.
+When replacing a readback-enabled command with one that lacks OpenCode mini
+support, pass `--no-opencode-editor-readback` in the same install.
+Otherwise the stored choice conflicts with the new command. The installer
+rejects the change and keeps the previous configuration and generation.
 
 `install` writes an owner-only exact-seat JSON configuration and the shared
 `synapse-waker@.service` template. Add `--uri` and `--token-file` for a secured
