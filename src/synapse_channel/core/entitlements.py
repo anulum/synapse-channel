@@ -92,6 +92,11 @@ def parse_time(value: object, field: str) -> datetime:
     -------
     datetime.datetime
         Corresponding UTC instant.
+
+    Raises
+    ------
+    EntitlementError
+        If the timestamp lacks an offset or cannot be represented in UTC.
     """
     if not isinstance(value, str):
         raise EntitlementError(f"{field} must be an offset-aware ISO timestamp")
@@ -101,7 +106,10 @@ def parse_time(value: object, field: str) -> datetime:
         raise EntitlementError(f"{field} must be an offset-aware ISO timestamp") from exc
     if parsed.tzinfo is None or parsed.utcoffset() is None:
         raise EntitlementError(f"{field} must include a UTC offset")
-    return parsed.astimezone(UTC)
+    try:
+        return parsed.astimezone(UTC)
+    except OverflowError as exc:
+        raise EntitlementError(f"{field} is outside the supported UTC range") from exc
 
 
 def parse_quantity(value: object, field: str) -> Decimal:

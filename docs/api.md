@@ -640,6 +640,16 @@ These APIs operate on an owner-local ledger, separate from hub events. See the
       show_root_heading: true
       show_source: false
 
+Validate a full compute batch before indexing approval subjects by task ID.
+The batch validator rejects repeated IDs even for identical specifications.
+The [operator guide](entitlements.md) describes the file format.
+
+::: synapse_channel.core.compute_credit
+    options:
+      members: [ComputeCreditError, validate_compute_task, validate_compute_tasks, approval_subject, suggest_compute_work]
+      show_root_heading: true
+      show_source: false
+
 ::: synapse_channel.core.entitlement_store
     options:
       members: [EntitlementStoreError, default_entitlement_store, append_event, read_events]

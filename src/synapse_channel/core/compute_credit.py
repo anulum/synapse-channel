@@ -135,6 +135,32 @@ def validate_compute_task(raw: Mapping[str, object]) -> dict[str, object]:
     return dict(raw)
 
 
+def validate_compute_tasks(tasks: Sequence[Mapping[str, object]]) -> list[dict[str, object]]:
+    """Validate an entire candidate batch before indexing it by task ID.
+
+    Parameters
+    ----------
+    tasks : Sequence[Mapping[str, object]]
+        Candidate specifications in their original order.
+
+    Returns
+    -------
+    list[dict[str, object]]
+        Validated copies with one specification per exact task ID.
+
+    Raises
+    ------
+    ComputeCreditError
+        If a specification is invalid or an ID occurs more than once.
+    EntitlementError
+        If a quantity or timestamp is invalid.
+    """
+    validated = [validate_compute_task(task) for task in tasks]
+    if len({task["task_id"] for task in validated}) != len(validated):
+        raise ComputeCreditError("duplicate task id in candidate file")
+    return validated
+
+
 def approval_subject(task: Mapping[str, object]) -> str:
     """Bind an approval note to every exact task, data and cost constraint.
 
@@ -209,13 +235,8 @@ def suggest_compute_work(
     ready = {task.task_id: task for task in board.ready_tasks()}
     suggestions: list[dict[str, object]] = []
     excluded: list[dict[str, str]] = []
-    seen: set[str] = set()
-    for raw in tasks:
-        task = validate_compute_task(raw)
+    for task in validate_compute_tasks(tasks):
         task_id = str(task["task_id"])
-        if task_id in seen:
-            raise ComputeCreditError("duplicate task id in candidate file")
-        seen.add(task_id)
         if not _matching_ready_task(ready, task):
             excluded.append({"task_id": task_id, "reason": "no_matching_ready_board_task"})
             continue

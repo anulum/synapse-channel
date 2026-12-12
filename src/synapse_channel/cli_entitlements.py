@@ -30,7 +30,7 @@ from synapse_channel.core.compute_credit import (
     ComputeCreditError,
     approval_subject,
     suggest_compute_work,
-    validate_compute_task,
+    validate_compute_tasks,
 )
 from synapse_channel.core.entitlement_advert import EntitlementAdvertError, build_advert
 from synapse_channel.core.entitlement_store import (
@@ -177,13 +177,25 @@ def _history(args: argparse.Namespace) -> int:
     return 0
 
 
+def _compute_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    """Reject repeated JSON names before one value can replace another."""
+    fields = dict(pairs)
+    if len(fields) != len(pairs):
+        raise ComputeCreditError("duplicate JSON field in compute task input")
+    return fields
+
+
 def _compute_tasks(path: str) -> list[dict[str, object]]:
     """Read a private, bounded list of exact candidate work specifications."""
     raw = read_owner_only_file_bytes(path, purpose="compute tasks", max_bytes=65536)
     try:
-        decoded = loads_document(raw)
-    except (UnicodeError, json.JSONDecodeError) as exc:
-        raise ComputeCreditError("compute task input must be UTF-8 JSON") from exc
+        decoded = loads_document(raw, object_pairs_hook=_compute_object)
+    except ComputeCreditError:
+        raise
+    except ValueError as exc:
+        raise ComputeCreditError(
+            "compute task input must be UTF-8 JSON within decoder limits"
+        ) from exc
     if not isinstance(decoded, dict) or set(decoded) != {"tasks"}:
         raise ComputeCreditError("compute task input must contain only tasks")
     tasks = decoded["tasks"]
@@ -191,7 +203,7 @@ def _compute_tasks(path: str) -> list[dict[str, object]]:
         raise ComputeCreditError("compute task input must list at most 128 tasks")
     if not all(isinstance(item, dict) for item in tasks):
         raise ComputeCreditError("each compute task must be a JSON object")
-    return [validate_compute_task(item) for item in tasks]
+    return validate_compute_tasks(tasks)
 
 
 def _compute_subjects(args: argparse.Namespace) -> int:

@@ -42,6 +42,13 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- Reject repeated task IDs and duplicate JSON fields in compute candidate
+  files. `entitlements compute-subjects` can no longer silently replace one
+  approval subject with another. `suggest-compute` checks the same rules
+  before reading the hub or ledger. Both commands report invalid input when
+  a JSON integer exceeds the decoder limit or an expiry falls outside the
+  supported UTC range.
+
 - Keep the CLI usable when a supervisor detaches the Python text wrapper
   for standard output or standard error. The remaining stream still reports
   version information or usage errors.

@@ -328,8 +328,17 @@ positive `required_amount`, `estimated_total_cost`, `max_total_cost`,
 `board_version` and
 `authorisation_expires_at`. Amounts and costs are decimal strings. The cost
 estimate is operator evidence, not a provider quote. Its approved maximum must
-cover the estimate. For each task, obtain the exact digest-bound approval
-subject and route it through the existing hub approval workflow:
+cover the estimate.
+
+Use each exact `task_id` once per file, even when two specifications are
+identical. Each JSON object must also have unique field names. Both
+`compute-subjects` and `suggest-compute` reject the entire file with exit
+code 2 before reading the hub or ledger if either rule fails. They print
+no subjects or suggestions for that file. The authorisation expiry must
+include an offset and fall within years 1 through 9999 after conversion to UTC.
+
+For each task, obtain the exact digest-bound approval subject and route it
+through the existing hub approval workflow:
 
 ```sh
 synapse entitlements compute-subjects --file private-tasks.json
