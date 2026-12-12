@@ -24,10 +24,11 @@ execution evidence when carrying a release claim forward.
   checks required before adopting the latest CLI releases. Supported
   versions stay the same.
 
-- Open the first team member, task in progress or blocked task directly
-  from the cockpit summary. Counts follow the visible board and disappear
-  when the snapshot goes stale. Tablets show the team beside the board,
-  and event search wraps inside narrow panels.
+- Select a count in the cockpit summary to see the team, tasks in
+  progress or blockers. Select a name or task ID for its details.
+  Counts follow the visible board and disappear when the snapshot goes
+  stale. Tablets show the team beside the board, and event search
+  wraps inside narrow panels.
 
 - The weekly discovery review updated the public baseline to 1,147 MCP
   and provider observations. Withdrawn entries and publisher conflicts

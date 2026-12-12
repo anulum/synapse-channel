@@ -40,6 +40,28 @@ function task(taskId: string, bucket: BoardBucket, overrides: Partial<BoardTask>
 }
 
 describe("TaskBoard", () => {
+  it("reopens the whole requested group and leaves subsequent local queries editable", async () => {
+    const tasks = [
+      task("WAIT-1", "blocked"), task("WAIT-2", "blocked", { status: "open" }),
+      task("BUILD-1", "open", { status: "in_progress" }),
+    ];
+    const view = render(<TaskBoard connected tasks={tasks} />);
+    const search = screen.getByRole<HTMLInputElement>("textbox");
+    const user = userEvent.setup();
+    for (const group of ["blocked", "blocked", "in_progress"] as const) {
+      await user.type(search, "absent");
+      expect(screen.queryByRole("listitem")).toBeNull();
+      const body = view.container.querySelector<HTMLDivElement>(".panel__body")!;
+      if (group === "blocked") body.scrollTop = 90;
+      view.rerender(<TaskBoard connected tasks={tasks} requestedGroup={group} />);
+      expect(body.scrollTop).toBe(0);
+      view.rerender(<TaskBoard connected tasks={tasks} />);
+      expect(search.value).toBe("");
+      expect(screen.getAllByRole("listitem")).toHaveLength(group === "blocked" ? 2 : 1);
+      expect(screen.getByText(identText(group === "blocked" ? "WAIT-2" : "BUILD-1"))).toBeTruthy();
+    }
+  });
+
   it("names split identifiers exactly and focuses the subject on a status click", async () => {
     const inspect = vi.fn();
     render(<TaskBoard connected tasks={[

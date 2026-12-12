@@ -7,7 +7,7 @@
 // SYNAPSE_CHANNEL — the task board: the shared plan with hub-verdicted dependency edges
 
 import type { JSX } from "react";
-import { memo, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 
 import { unknownDependency, type BoardBucket, type BoardTask, type BoardTruncation, type DependencyChip } from "../lib/board";
 import { boardReportScope, renderBoardReport } from "../lib/boardReport";
@@ -109,6 +109,8 @@ function TaskRow({ task, onInspect, selected }: TaskRowProps): JSX.Element {
 }
 
 interface TaskBoardProps {
+  /** One-shot navigation from the summary, replacing any narrower local query. */
+  readonly requestedGroup?: "in_progress" | "blocked" | null;
   /** Board rows, already bucket-ranked by the board lib. */
   readonly tasks: readonly BoardTask[];
   /** Whether a snapshot has arrived at all (drives the honest empty state). */
@@ -126,6 +128,7 @@ interface TaskBoardProps {
 }
 
 function TaskBoardView({
+  requestedGroup = null,
   tasks,
   connected,
   truncation,
@@ -138,6 +141,12 @@ function TaskBoardView({
   // The board query is panel-local: a fifty-task board needs finding, not
   // sharing, so it does not ride the URL the way the log's query does.
   const [query, setQuery] = useState<BoardQuery>(OPEN_BOARD_QUERY);
+  const body = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (requestedGroup === null) return;
+    setQuery({ text: "", buckets: [requestedGroup] });
+    if (body.current?.scrollTop) body.current.scrollTop = 0;
+  }, [requestedGroup]);
   const constrained = boardQueryConstrained(query);
   const counts = bucketCounts(tasks);
   const shown = filterBoard(tasks, query);
@@ -248,7 +257,7 @@ function TaskBoardView({
           report
         </button>
       </div>
-      <div className="panel__body" tabIndex={0}>
+      <div ref={body} className="panel__body" tabIndex={0}>
         {!connected ? (
           <p className="panel__placeholder">Waiting for the hub.</p>
         ) : tasks.length === 0 ? (

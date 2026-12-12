@@ -12,7 +12,11 @@ import { boardGroup } from "../lib/boardFilter";
 import type { BoardTask } from "../lib/board";
 import type { RosterEntry } from "../lib/roster";
 
+/** Lists reached from the live summary, within the current scope. */
+export type OverviewList = "roster" | "in_progress" | "blocked";
+
 interface OverviewProps {
+  readonly showList: (list: OverviewList) => void;
   readonly current: boolean;
   readonly partial: boolean;
   readonly roster: readonly RosterEntry[];
@@ -41,19 +45,25 @@ function summarize(tasks: readonly BoardTask[]) {
 }
 
 /** Open the named row directly, without implying an empty or stale view is actionable. */
-function Metric({ label, count, name, open }: {
+function Metric({ label, count, name, open, show }: {
+  readonly show: () => void;
   readonly label: string;
   readonly count: number;
   readonly name: string | undefined;
   readonly open: () => void;
 }): JSX.Element {
-  const content = <><span>{label}</span>{" "}<strong>{count}</strong>{" "}<small>{name ?? "—"}</small></>;
-  return name === undefined ? <div>{content}</div> :
-    <button type="button" title={name} data-inspect-id={name} aria-haspopup="dialog" onClick={open}>{content}</button>;
+  const heading = <><span>{label}</span>{" "}<strong>{count}</strong></>;
+  return name === undefined ? <div>{heading}<small>—</small></div> : (
+    <div>
+      <button type="button" onClick={show}>{heading}</button>
+      <button type="button" title={name} data-inspect-id={name} aria-haspopup="dialog"
+        aria-label={label + " " + count + " " + name} onClick={open}><small>{name}</small></button>
+    </div>
+  );
 }
 
 /** Show roster membership and work in the current scope, separate from live presence. */
-export function WorkOverview({ current, partial, roster, tasks, inspectAgent, inspectTask }: OverviewProps): JSX.Element {
+export function WorkOverview({ current, partial, roster, tasks, showList, inspectAgent, inspectTask }: OverviewProps): JSX.Element {
   const { t } = useCockpitI18n();
   const { working, blocked, firstWork, firstBlock } = useMemo(() => summarize(tasks), [tasks]);
   const agent = roster[0]?.agent;
@@ -61,12 +71,12 @@ export function WorkOverview({ current, partial, roster, tasks, inspectAgent, in
     <section className="work-overview" tabIndex={-1} aria-label={t("overview.label")}>
       {!current ? <p>{t("overview.unavailable")}</p> : <>
         <div className="work-overview__metrics" data-blocked={blocked > 0}>
-          <Metric label={t("overview.team")} count={roster.length}
+          <Metric show={() => showList("roster")} label={t("overview.team")} count={roster.length}
             name={agent}
             open={() => agent !== undefined && inspectAgent(agent)} />
-          <Metric label={t("overview.working")} count={working} name={firstWork?.taskId}
+          <Metric show={() => showList("in_progress")} label={t("overview.working")} count={working} name={firstWork?.taskId}
             open={() => firstWork && inspectTask(firstWork.taskId)} />
-          <Metric label={t("overview.blocked")} count={blocked} name={firstBlock?.taskId}
+          <Metric show={() => showList("blocked")} label={t("overview.blocked")} count={blocked} name={firstBlock?.taskId}
             open={() => firstBlock && inspectTask(firstBlock.taskId)} />
         </div>
         {partial && <small>{t("overview.partial")}</small>}

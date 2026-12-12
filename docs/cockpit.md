@@ -320,7 +320,13 @@ policy schema and file-mode requirements.
 ## Open team and work details
 
 **Team and work** sits beside the activity timeline on a wide screen and
-above it on a phone. Select a name or task ID to open its detail drawer.
+above it on a phone. Select the team count to open the roster. Select
+**In progress** or **Blocked** to show that group on the board. This clears
+the board search and replaces any selected status filters. The project and
+focus lens stay in place. On a phone the matching panel opens automatically.
+Use **reset** on the board to see all groups again.
+
+Select the name or task ID below a count to open its detail drawer.
 The first item follows the same order as the roster or task board.
 
 Use Tab to select a task, then Enter or Space to open it. The button's

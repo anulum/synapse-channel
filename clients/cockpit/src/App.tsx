@@ -7,7 +7,7 @@
 // SYNAPSE_CHANNEL — cockpit app shell
 
 import type { JSX } from "react";
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { ActivitySpine } from "./components/ActivitySpine";
 import { Allowances } from "./components/Allowances";
@@ -35,7 +35,7 @@ import { ScopePicker } from "./components/ScopePicker";
 import { ScopeProvider } from "./components/ScopeTag";
 import { SelectionBar } from "./components/SelectionBar";
 import { SetupAssistant } from "./components/SetupAssistant";
-import { WorkOverview } from "./components/WorkOverview";
+import { WorkOverview, type OverviewList } from "./components/WorkOverview";
 import { TaskBoard } from "./components/TaskBoard";
 import { ToastStack } from "./components/ToastStack";
 import { useCockpitI18n } from "./context/CockpitI18n";
@@ -108,6 +108,22 @@ export function App(): JSX.Element {
   const [brush, setBrush] = useState<TimeWindow | null>(null);
   const [mobileSegment, setMobileSegment] = useState<MobileSegment>("signals");
   const [rosterPanel, setRosterPanel] = useState<"roster" | "host" | "allowances">("roster");
+  const deck = useRef<HTMLDivElement>(null);
+  const [destination, setDestination] = useState<OverviewList | null>(null);
+  /** Switch hidden phone segments and the host subpanel before moving keyboard focus. */
+  function showList(list: OverviewList): void {
+    if (list === "roster") setRosterPanel("roster");
+    setMobileSegment(list === "roster" ? "roster" : "board");
+    setDestination(list);
+  }
+  useEffect(() => {
+    if (destination === null) return;
+    const selector = destination === "roster" ? ".roster-row__inspect" : ".board-chip--" + destination;
+    const target = deck.current?.querySelector<HTMLButtonElement>(selector);
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: "nearest" });
+    setDestination(null);
+  }, [destination]);
   const ownerAllowances = !observed && access.phase === "ready" && access.descriptor.capabilities.read &&
     (access.descriptor.role === "operator" || access.descriptor.role === "admin");
   const visibleRosterPanel = rosterPanel === "allowances" && !ownerAllowances ? "roster" : rosterPanel;
@@ -253,6 +269,7 @@ export function App(): JSX.Element {
           <div className="work-band">
             {!replay.travelling && (
               <WorkOverview
+                showList={showList}
                 current={feeds.snap.status === "live" && view.connected}
                 partial={preferences.focus !== "" || boardTruncation(feeds.snap.snapshot).truncated}
                 roster={view.roster}
@@ -299,6 +316,7 @@ export function App(): JSX.Element {
         )}
         <MobileNav active={mobileSegment} onSelect={setMobileSegment} />
         <div
+          ref={deck}
           id="cockpit-main"
           tabIndex={-1}
           className={`deck deck--seg-${mobileSegment}${visibleRosterPanel === "allowances" ? " deck--allowances" : ""}`}
@@ -439,6 +457,7 @@ export function App(): JSX.Element {
                 <FleetBoardPanel state={mirror} />
               ) : (
               <TaskBoard
+                requestedGroup={destination === "roster" ? null : destination}
                 tasks={view.lensedBoard}
                 connected={view.connected}
                 reportSource={boardReportSource(

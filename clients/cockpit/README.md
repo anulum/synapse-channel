@@ -44,7 +44,9 @@ across all five interface languages and both display densities.
   otherwise), liveness beacon + freshness stamp.
 - **[Team and work](../../docs/cockpit.md#open-team-and-work-details)**
   shows the roster size and the visible in-progress and blocked tasks.
-  Select the first member or task in each group to inspect it. The summary
+  Select a count to open the roster or filter the board to that group,
+  replacing the board search and chips. Select the name or ID below the
+  count to inspect the first member or task directly. The summary
   sits above the activity spine on phones. Event search and its controls
   wrap inside the log panel even on a wide screen with narrow columns.
 - **Activity spine** — four lanes (presence, claims, task, risk) of discrete

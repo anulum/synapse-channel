@@ -36,8 +36,12 @@ it("shows the first subject in board order and passes its complete identity to i
     row("finished", "done", "done"),
   ];
   const user = userEvent.setup();
-  render(<WorkOverview current partial roster={[member]} tasks={tasks} inspectAgent={inspect} inspectTask={inspect} />);
+  render(<WorkOverview current partial showList={inspect} roster={[member]} tasks={tasks} inspectAgent={inspect} inspectTask={inspect} />);
   expect(screen.getByText("Shown tasks only")).toBeTruthy();
+  for (const name of ["Team 1", "In progress 2", "Blocked 2"]) {
+    await user.click(screen.getByRole("button", { name }));
+  }
+  expect(actions.splice(0)).toEqual(["roster", "in_progress", "blocked"]);
   for (const name of ["Team 1 P/worker", "In progress 2 design", "Blocked 2 dependency"]) {
     await user.click(screen.getByRole("button", { name }));
   }
@@ -46,7 +50,7 @@ it("shows the first subject in board order and passes its complete identity to i
 
 it("withdraws previous names and counts while stale and shows real zeros on recovery", () => {
   const unexpected = () => { throw new Error("No subject to open"); };
-  const props = { inspectAgent: unexpected, inspectTask: unexpected, partial: false };
+  const props = { showList: unexpected, inspectAgent: unexpected, inspectTask: unexpected, partial: false };
   const { rerender } = render(<WorkOverview {...props} current roster={[member]} tasks={[row("work", "in_progress", "open")]} />);
   expect(screen.getByText("work")).toBeTruthy();
   rerender(<WorkOverview {...props} current={false} roster={[member]} tasks={[row("work", "in_progress", "open")]} />);

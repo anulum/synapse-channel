@@ -69,7 +69,34 @@ test("the opening view leads from real work and blockers to the matching details
     await working.click();
     await expect(working).toHaveAttribute("aria-pressed", "true");
     await expect(page.locator(".board-row__status")).toHaveText(Array(3).fill("in_progress"));
-    expect(await toolbar.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+    const overview = page.locator(".work-overview");
+    const search = toolbar.getByRole("textbox");
+    const blockers = toolbar.getByRole("button", { name: "blocked 3", exact: true });
+    for (const width of [390, 768, 1280]) {
+      await page.setViewportSize({ width, height: 720 });
+      await search.fill("no-such-card");
+      await overview.getByRole("button", { name: "Blokované 3", exact: true }).click();
+      await expect(blockers).toBeFocused();
+      await expect(blockers).toBeInViewport();
+      await expect(search).toHaveValue("");
+      await expect(working).toHaveAttribute("aria-pressed", "false");
+      await expect(page.locator(".board-row")).toHaveCount(3);
+      await expect(page.locator(".board-row--blocked")).toHaveCount(3);
+      await expect(page.locator(".board-row").first()).toBeInViewport();
+      await overview.getByRole("button", { name: "V práci 3", exact: true }).press("Enter");
+      await expect(working).toBeFocused();
+      await expect(page.locator(".board-row__status")).toHaveText(Array(3).fill("in_progress"));
+      if (width === 1280) {
+        await page.getByRole("button", { name: "Relácie hostiteľa", exact: true }).click();
+        await expect(page.locator(".roster-row")).toHaveCount(0);
+      }
+      await overview.getByRole("button", { name: /^Tím [0-9]+$/ }).click();
+      await expect(page.locator(".roster-row__inspect").first()).toBeFocused();
+      await expect(page.locator(".roster-row").first()).toBeInViewport();
+      await overview.getByRole("button", { name: "V práci 3", exact: true }).click();
+      await expect(working).toBeFocused();
+      expect(await toolbar.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+    }
   } finally {
     if (fleet !== undefined) await stop(fleet.started);
     await stop(harness);
