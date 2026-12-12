@@ -315,6 +315,12 @@ or resume token. An invalid response produces a failed turn or health check.
 The `--timeout` value must be finite, positive and within the system limit.
 It applies to each socket operation.
 
+Both participants withhold answer and reasoning text on a failed turn.
+The local parser rejects malformed events, mixed sessions and streams
+without a finish event. Each step adds its reported token counts. A step
+without token data leaves the earlier counts intact. The local and API
+participants reject a cost or total that cannot fit in a finite number.
+
 One `OpenCodeApiParticipant` can run turns on different sessions concurrently.
 It refuses a second prompt on a session while its first prompt or abort is
 still in progress. This reservation is local to that participant instance.

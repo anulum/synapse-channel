@@ -35,6 +35,10 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- OpenCode participants now withhold partial text on failed turns and
+  reject costs that cannot fit in a finite number. A malformed local
+  event returns a failed turn, even if later events report success.
+
 - Return a `sandbox run` receipt on Wasmtime versions whose Python bindings
   omit the fuel trap code. Fuel exhaustion, timer interrupts and other traps
   retain their distinct outcomes.

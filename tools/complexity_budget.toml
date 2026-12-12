@@ -153,7 +153,6 @@ max_complexity = 10
 "src/synapse_channel/participants/gemini_stream.py::parse_gemini_stream" = 13
 "src/synapse_channel/participants/headless_pi.py::PiParticipant.take_turn" = 14
 "src/synapse_channel/participants/opencode_auth.py::load_password_file" = 11
-"src/synapse_channel/participants/opencode_stream.py::parse_opencode_stream" = 14
 "src/synapse_channel/participants/pi_process.py::PiRpcProcess._collect_turn" = 11
 "src/synapse_channel/participants/pi_process.py::PiRpcProcess._read_stdout" = 11
 "src/synapse_channel/participants/provider_route.py::_rejection_code" = 14
