@@ -74,8 +74,10 @@ contested namespace, have shipped:
   the grow-only progress ledger, and the
   **observed claim** view — the latest claim each peer reports, tagged with its hub, marked
   advisory, cleared on release or once the granting hub's own journal reaches the claim's
-  `lease_expires_at` (a hub expires a lapsed claim without journalling a release, and only
-  that hub's clock counts), and **never granted**. A claim is observed by its public
+  `lease_expires_at`, and **never granted**. Only the granting hub's clock counts.
+  The follower compares integer expiries exactly, including renewals beyond
+  the precision or range of floating-point timestamps. It can observe a lapse
+  before the granting hub's release event arrives. A claim is observed by its public
   fields only: a hub serves, and a follower keeps, the public view of each claim,
   task update, checkpoint and handoff event
   (`core/multihub_public_view.py`), so the credential-derived quota principal and the

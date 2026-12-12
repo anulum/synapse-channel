@@ -24,6 +24,7 @@ from synapse_channel.core.journal import EventKind
 from synapse_channel.core.multihub_fold import asserting_owners_from_events, fold_observed_state
 from synapse_channel.core.multihub_follower import EventFetcher
 from synapse_channel.core.multihub_merge import HubEvent, merge_event_logs
+from synapse_channel.core.multihub_public_view import public_event_view
 from synapse_channel.core.multihub_watch import MultiHubWatch
 from synapse_channel.core.namespace_ownership import NamespaceOwnership
 from synapse_channel.core.persistence import EventStore, StoredEvent
@@ -45,6 +46,47 @@ def _claim(hub: str, seq: int, ts: float, task: str, lease: float | None) -> Hub
     if lease is not None:
         payload["lease_expires_at"] = lease
     return _ev(hub, seq, ts, EventKind.CLAIM, **payload)
+
+
+@pytest.mark.parametrize(
+    ("expiry", "clock", "active"),
+    [
+        (2**53 + 1, float(2**53), True),
+        (2**53 + 1, float(2**53 + 2), False),
+        (10**400, 100.0, True),
+        (-(10**400), 100.0, False),
+    ],
+    ids=["before-boundary", "past-boundary", "large-future", "large-past"],
+)
+def test_integral_lease_survives_public_journal_replay(
+    tmp_path: Path, expiry: int, clock: float, active: bool
+) -> None:
+    """Replaying a peer renewal must neither round its expiry nor lose its namespace."""
+    path = tmp_path / "peer.db"
+    store = EventStore(path)
+    try:
+        claim = {"task_id": "T", "owner": "OWNED/alice"}
+        store.append(EventKind.CLAIM, {**claim, "lease_expires_at": 5}, ts=1.0)
+        store.append(EventKind.TASK_UPDATE, {**claim, "lease_expires_at": expiry}, ts=2.0)
+        store.append(EventKind.CHAT, {"sender": "OWNED/alice", "payload": "later"}, ts=clock)
+    finally:
+        store.close()
+
+    reopened = EventStore(path)
+    try:
+        events = merge_event_logs(
+            HubEvent.from_stored("hub-a", public_event_view(row)) for row in reopened.read_since(0)
+        )
+    finally:
+        reopened.close()
+    owners = asserting_owners_from_events(events, project_of=_project_of)
+    observed = fold_observed_state(events).observed_claims
+    if active:
+        assert owners == {"OWNED": frozenset({"hub-a"})}
+        assert observed["T"].claim["lease_expires_at"] == expiry
+    else:
+        assert owners == {}
+        assert observed == {}
 
 
 def test_a_claim_lapsed_on_its_own_hub_no_longer_asserts() -> None:

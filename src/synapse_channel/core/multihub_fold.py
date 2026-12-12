@@ -51,13 +51,14 @@ _CLAIM_KINDS = frozenset({EventKind.CLAIM, EventKind.TASK_UPDATE})
 """Event kinds that assert or refresh a claim on a task (folded as observed, never granted)."""
 
 
-def _lease_of(payload: Mapping[str, Any]) -> float | None:
-    """Return a claim's finite ``lease_expires_at``, or ``None`` when it states none."""
+def _lease_of(payload: Mapping[str, Any]) -> int | float | None:
+    """Return a finite expiry without rounding integer deadlines to the hub clock."""
     value = payload.get("lease_expires_at")
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
-    lease = float(value)
-    return lease if math.isfinite(lease) else None
+    # A mixed float/int comparison is exact. Converting a large integer first
+    # can expire a live claim early or overflow before the comparison.
+    return value if isinstance(value, int) or math.isfinite(value) else None
 
 
 class _LeaseLapse:
@@ -70,7 +71,7 @@ class _LeaseLapse:
     """
 
     def __init__(self) -> None:
-        self._leases: dict[tuple[str, str], float] = {}
+        self._leases: dict[tuple[str, str], int | float] = {}
         self._latest: dict[str, float] = {}
 
     def observe(self, event: HubEvent, task_id: str) -> None:

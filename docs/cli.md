@@ -3502,7 +3502,10 @@ Observe or follow a peer hub's event log with `synapse multihub observe` or
 board and claims; `multihub follow --peer-uri ws://peer:8876` pulls the same
 snapshot from a live peer over a connection (`--pin sha256:<hex>` accepts a
 self-signed `wss://` peer by certificate pin). Both are read-only observations
-tagged with a peer id and neither mutates the local hub.
+tagged with a peer id and neither mutates the local hub. A claim lapses in
+the observed view when the granting hub's journal reaches its expiry. Integer
+deadlines retain their full precision even when the journal clock uses
+floating-point timestamps.
 
 If a standing watcher durably quarantines an equivocating peer, stop the local hub,
 verify the replacement peer log or checkpoint out of band, and record the accepted

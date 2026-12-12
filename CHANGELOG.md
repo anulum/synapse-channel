@@ -42,6 +42,10 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- Preserve integer lease deadlines in multi-hub observations and namespace
+  checks. Large values could expire a claim early or stop journal replay
+  during conversion to floating point.
+
 - Legacy delivery recovery preserves active SQLite transactions and reports
   the original recovery error if SQLite also refuses the sync reset.
 

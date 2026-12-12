@@ -1777,7 +1777,9 @@ routed by single-owner-per-namespace and fail closed on a partition. The shipped
 surface is operator-managed peering: `synapse multihub follow` and
 `--observed-peer HUB=URI` views observe peer logs as advisory `observed@HUB`
 state; local claim authority remains local or explicitly routed to the owning
-hub. When two task updates diverge from the same parent, the board shows
+hub. The observed claim view and the namespace check compare integer lease
+deadlines exactly against the granting hub's journal clock.
+When two task updates diverge from the same parent, the board shows
 both contenders. Only unresolved heads compete for display, even when the
 parent has a later timestamp.
 
@@ -2028,7 +2030,7 @@ an installed protected runtime or revocation fencing.
 | Classes | 1847 |
 | Wire message types | 139 |
 | CLI subcommands | 377 |
-| Test functions | 17790 |
+| Test functions | 17791 |
 | Benchmark harnesses | 17 |
 | Documentation pages | 108 |
 | GitHub Actions workflows | 34 |
