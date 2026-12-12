@@ -42,6 +42,10 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- The cockpit groups each account's allowance history in one pass. Dense
+  ledgers take less work to report while preserving the order of each
+  bucket and the existing response size limit.
+
 - Check stored entitlement event IDs and timestamps against their SQLite
   columns before reading accounts, returning history or accepting a replay.
   Derive both columns from the serialized event, including Python string

@@ -88,6 +88,8 @@ def test_closes_outer_schema(key: str, value: object) -> None:
         ("reserved_percent", "25"),
         ("window_minutes", -5),
         ("resets_at", "yesterday"),
+        ("resets_at", 1_800_000_000),
+        ("resets_at", False),
         ("window_started", True),
         ("window_started", 1),
         ("plan", "custom-private-plan"),

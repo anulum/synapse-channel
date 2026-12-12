@@ -199,15 +199,16 @@ def _percent(value: object) -> Decimal:
 
 
 def _window_timing(
-    value: dict[str, object],
+    raw_minutes: object,
+    raw_reset: object,
+    started: object,
 ) -> tuple[int | None, datetime | None, bool | None]:
     """Validate reported reset metadata without assigning an inferred clock."""
-    duration = minutes(value["window_minutes"])
-    reset = utc_instant(value["resets_at"])
-    started = value["window_started"]
+    duration = None if raw_minutes is None else minutes(raw_minutes)
+    reset = None if raw_reset is None else utc_instant(raw_reset)
     if (
-        (value["window_minutes"] is not None and duration is None)
-        or (value["resets_at"] is not None and reset is None)
+        (raw_minutes is not None and duration is None)
+        or (raw_reset is not None and reset is None)
         or (started is not None and not isinstance(started, bool))
         or (started is False and reset is not None)
         or (started is True and reset is None)
@@ -224,7 +225,9 @@ def _reported_window(value: object, vendor: str) -> ReportedAllowanceWindow:
     if bucket is None:
         raise AllowanceSnapshotError("invalid allowance bucket")
     reserve = value["reserved_percent"]
-    duration, reset, started = _window_timing(value)
+    duration, reset, started = _window_timing(
+        value["window_minutes"], value["resets_at"], value["window_started"]
+    )
     plan = value["plan"]
     if plan is not None and (
         vendor != "openai" or not isinstance(plan, str) or plan not in CODEX_PLANS

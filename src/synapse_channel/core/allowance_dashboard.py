@@ -28,19 +28,10 @@ def _time(value: datetime | None) -> str | None:
     return None if value is None else value.isoformat()
 
 
-def _point(point: AllowanceHistoryPoint) -> dict[str, object]:
-    return {
-        "observed_at": point.observed_at.isoformat(),
-        "remaining_percent": str(point.remaining_percent),
-        "resets_at": _time(point.resets_at),
-        "reset_reason": point.reset_reason,
-    }
-
-
 def _bucket(
     name: str,
     current: AllowanceHeadroom,
-    history: tuple[AllowanceHistoryPoint, ...],
+    history: list[AllowanceHistoryPoint],
     as_of: datetime,
 ) -> dict[str, object]:
     age = (as_of - current.observed_at).total_seconds()
@@ -53,7 +44,15 @@ def _bucket(
         "observed_at": current.observed_at.isoformat(),
         "age_seconds": age,
         "resets_at": _time(current.observation.resets_at),
-        "history": [_point(point) for point in history if point.bucket == name],
+        "history": [
+            {
+                "observed_at": point.observed_at.isoformat(),
+                "remaining_percent": str(point.remaining_percent),
+                "resets_at": None if point.resets_at is None else point.resets_at.isoformat(),
+                "reset_reason": point.reset_reason,
+            }
+            for point in history
+        ],
     }
 
 
@@ -129,8 +128,12 @@ def allowance_dashboard_report(path: Path, *, as_of: datetime, days: int = 30) -
     )
     accounts: list[dict[str, object]] = []
     for account_id, account in sorted(observed.items()):
+        # Index once per account, preserving the ledger order within each series.
+        series: dict[str, list[AllowanceHistoryPoint]] = {}
+        for point in account.projection.history:
+            series.setdefault(point.bucket, []).append(point)
         buckets = [
-            _bucket(name, value, account.projection.history, as_of)
+            _bucket(name, value, series.get(name, []), as_of)
             for name, value in sorted(account.projection.buckets.items())
         ]
         accounts.append(

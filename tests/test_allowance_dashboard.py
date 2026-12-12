@@ -35,6 +35,41 @@ def test_missing_ledger_is_empty_and_is_not_created(tmp_path: Path) -> None:
     assert not path.exists() and not path.parent.exists()
 
 
+def test_interleaved_series_stay_with_their_account_and_bucket(tmp_path: Path) -> None:
+    """Each series keeps its own time order, even when the same bucket occurs in both accounts."""
+    path = tmp_path / "private" / "ledger.sqlite3"
+    now = datetime.now(UTC)
+    for account_id in ("account-a", "account-b"):
+        create_allowance_account(path, account_id, now - timedelta(days=10))
+    for offset, (account_id, bucket, used) in enumerate(
+        (
+            ("account-a", "seven_day", 11),
+            ("account-b", "seven_day", 21),
+            ("account-a", "five_hour", 31),
+            ("account-a", "seven_day", 41),
+            ("account-b", "seven_day", 51),
+        )
+    ):
+        observed = now - timedelta(minutes=6 - offset)
+        record_allowance(path, account_id, observed, now, bucket=bucket, used=used)
+    report = allowance_dashboard_report(path, as_of=now, days=7)
+    accounts = report["accounts"]
+    assert isinstance(accounts, list)
+    assert [
+        (
+            account["account_id"],
+            bucket["bucket"],
+            [p["remaining_percent"] for p in bucket["history"]],
+        )
+        for account in accounts
+        for bucket in account["buckets"]
+    ] == [
+        ("account-a", "five_hour", ["69"]),
+        ("account-a", "seven_day", ["89", "59"]),
+        ("account-b", "seven_day", ["79", "49"]),
+    ]
+
+
 def test_effective_history_keeps_the_prior_cap_and_verified_resets(tmp_path: Path) -> None:
     """A quota before the plot window constrains later points until a real reset."""
     now = datetime.now(UTC)
