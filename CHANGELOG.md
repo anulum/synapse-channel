@@ -42,6 +42,10 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- Keep other providers eligible when a price, quota or timestamp exceeds
+  the numeric range. Reject boolean measurements and task estimates. Use
+  the same cost estimate for the ceiling, ranking and reported choice.
+
 - The cockpit groups each account's allowance history in one pass. Dense
   ledgers take less work to report while preserving the order of each
   bucket and the existing response size limit.

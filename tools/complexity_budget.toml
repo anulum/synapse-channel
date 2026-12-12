@@ -154,7 +154,6 @@ max_complexity = 10
 "src/synapse_channel/participants/opencode_auth.py::load_password_file" = 11
 "src/synapse_channel/participants/pi_process.py::PiRpcProcess._collect_turn" = 11
 "src/synapse_channel/participants/pi_process.py::PiRpcProcess._read_stdout" = 11
-"src/synapse_channel/participants/provider_route.py::_rejection_code" = 14
 "src/synapse_channel/pi_claim_guard.py::_parse_event" = 12
 "src/synapse_channel/pi_claim_guard.py::claim_epoch_from_snapshot" = 13
 "src/synapse_channel/reap.py::sweep_stale_waiters" = 11

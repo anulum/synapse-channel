@@ -41,6 +41,7 @@ from synapse_channel.participants.provider_route_policy import (
     RoutingPolicy,
     price_status,
     quota_status,
+    valid_routing_number,
 )
 
 _CHANNEL_RANK = {channel: rank for rank, channel in enumerate(ParticipantChannel)}
@@ -163,10 +164,11 @@ class TaskProfile:
 
     def __post_init__(self) -> None:
         """Reject invalid task estimates before evaluating candidates."""
-        if self.estimated_input_tokens < 0 or self.estimated_output_tokens < 0:
-            raise ValueError("estimated token counts must be nonnegative")
-        if self.max_estimated_cost is not None and (
-            not math.isfinite(self.max_estimated_cost) or self.max_estimated_cost < 0
+        for count in (self.estimated_input_tokens, self.estimated_output_tokens):
+            if not isinstance(count, int) or isinstance(count, bool) or count < 0:
+                raise ValueError("estimated token counts must be nonnegative integers")
+        if self.max_estimated_cost is not None and not valid_routing_number(
+            self.max_estimated_cost
         ):
             raise ValueError("max_estimated_cost must be finite and nonnegative")
         if not self.currency or not self.data_classification:
@@ -245,7 +247,7 @@ def route_candidates(
         Chosen route, if any, and a reason code per excluded candidate.
     """
     observed_now = time.time() if now is None else now
-    if not math.isfinite(observed_now) or observed_now < 0:
+    if not valid_routing_number(observed_now):
         raise ValueError("now must be finite and nonnegative")
     eligible: list[_Eligible] = []
     rejected: list[RouteRejection] = []
@@ -265,7 +267,8 @@ def route_candidates(
             rejected.append(RouteRejection(candidate.name, "unreachable"))
             continue
         price_state, quota_state = _evidence(candidate, observed_now)
-        code = _rejection_code(task, candidate, price_state, quota_state)
+        cost = None if price_state is EvidenceStatus.INVALID else _estimated_cost(candidate, task)
+        code = _rejection_code(task, candidate, price_state, quota_state, cost)
         if code is not None:
             rejected.append(RouteRejection(candidate.name, code))
             continue
@@ -273,7 +276,6 @@ def route_candidates(
         if code is not None:
             rejected.append(RouteRejection(candidate.name, code))
             continue
-        cost = _estimated_cost(candidate, task)
         eligible.append((candidate, channel, cost, price_state, quota_state, utilisation))
     if not eligible:
         return RoutingDecision(choice=None, rejected=tuple(rejected))
@@ -390,6 +392,7 @@ def _rejection_code(
     candidate: ModelCandidate,
     price_state: EvidenceStatus,
     quota_state: EvidenceStatus,
+    estimated: float | None,
 ) -> str | None:
     """Return the first stable exclusion reason in policy precedence order."""
     if not task.required_tags <= candidate.tags:
@@ -400,13 +403,23 @@ def _rejection_code(
         return "account_" + candidate.account_status
     if price_state is EvidenceStatus.INVALID:
         return "invalid_price"
-    estimated = _estimated_cost(candidate, task)
-    if estimated is not None and (not math.isfinite(estimated) or estimated < 0):
+    if estimated is not None and not valid_routing_number(estimated):
         return "invalid_price"
     if quota_state is EvidenceStatus.INVALID:
         return "invalid_quota"
     if candidate.rate_limit_utilisation is not None and candidate.rate_limit_utilisation >= 1:
         return "quota_exhausted"
+    cost_code = _cost_rejection(task, candidate, price_state, estimated)
+    return cost_code or _policy_code(task, price_state, quota_state)
+
+
+def _cost_rejection(
+    task: TaskProfile,
+    candidate: ModelCandidate,
+    price_state: EvidenceStatus,
+    estimated: float | None,
+) -> str | None:
+    """Apply metering, currency and ceiling rules to the estimate used for ranking."""
     if (
         candidate.effective_price_kind is PriceKind.PRICED
         and candidate.locality == "hosted"
@@ -419,13 +432,11 @@ def _rejection_code(
     ):
         return "currency_mismatch"
     if task.max_estimated_cost is not None:
-        if price_state is not EvidenceStatus.CURRENT:
-            return "cost_unverified"
-        if estimated is None or not math.isfinite(estimated):
+        if estimated is None or price_state is not EvidenceStatus.CURRENT:
             return "cost_unverified"
         if estimated > task.max_estimated_cost:
             return "cost_ceiling"
-    return _policy_code(task, price_state, quota_state)
+    return None
 
 
 def _policy_code(

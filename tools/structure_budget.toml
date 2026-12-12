@@ -311,7 +311,6 @@ names = ["argparse._SubParsersAction"]
 "src/synapse_channel/participants/gemini_stream.py::parse_gemini_stream" = 16
 "src/synapse_channel/participants/grok_stream.py::parse_grok_stream" = 16
 "src/synapse_channel/participants/headless_pi.py::PiParticipant.take_turn" = 28
-"src/synapse_channel/participants/provider_route.py::_rejection_code" = 20
 "src/synapse_channel/participants/remanentia_http.py::_endpoint" = 17
 "src/synapse_channel/pi_claim_guard.py::_parse_event" = 18
 "src/synapse_channel/pi_claim_guard.py::claim_epoch_from_snapshot" = 16

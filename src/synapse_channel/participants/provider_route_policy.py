@@ -9,7 +9,7 @@
 
 from __future__ import annotations
 
-import math
+import sys
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Literal
@@ -70,6 +70,15 @@ class RoutingPolicy:
                 raise ValueError("routing uncertainty policy must be 'allow' or 'refuse'")
 
 
+def valid_routing_number(value: float) -> bool:
+    """Accept nonnegative, finite observations within the routing float range.
+
+    Compare directly so Python can check large integers without converting
+    them to floats first. Boolean flags are never measurements.
+    """
+    return not isinstance(value, bool) and 0 <= value <= sys.float_info.max
+
+
 def price_status(
     kind: PriceKind,
     price: ModelPrice | None,
@@ -89,7 +98,7 @@ def price_status(
         if price is not None:
             return EvidenceStatus.INVALID
     elif price is None or not all(
-        math.isfinite(value) and value >= 0 for value in (price.input_per_1k, price.output_per_1k)
+        valid_routing_number(value) for value in (price.input_per_1k, price.output_per_1k)
     ):
         return EvidenceStatus.INVALID
     return _freshness(observed_at, valid_until, now)
@@ -105,17 +114,17 @@ def quota_status(
     """Validate utilisation in ``[0, 1]`` and classify its freshness."""
     if utilisation is None:
         return EvidenceStatus.UNKNOWN
-    if not math.isfinite(utilisation) or not 0 <= utilisation <= 1:
+    if not valid_routing_number(utilisation) or utilisation > 1:
         return EvidenceStatus.INVALID
     return _freshness(observed_at, valid_until, now)
 
 
 def _freshness(observed_at: float | None, valid_until: float | None, now: float) -> EvidenceStatus:
     """Return current, stale, or invalid for optional observation timestamps."""
-    if not math.isfinite(now) or now < 0:
+    if not valid_routing_number(now):
         return EvidenceStatus.INVALID
     for value in (observed_at, valid_until):
-        if value is not None and (not math.isfinite(value) or value < 0):
+        if value is not None and not valid_routing_number(value):
             return EvidenceStatus.INVALID
     if observed_at is not None and observed_at > now:
         return EvidenceStatus.INVALID

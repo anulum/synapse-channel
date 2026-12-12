@@ -22,6 +22,14 @@ Pass `now` in Unix seconds to evaluate all candidates at the same instant.
 The default is the current system time. A negative or nonfinite `now` raises
 `ValueError` before the router checks any candidate, even for an empty list.
 
+Use nonnegative integers for token counts. Prices, cost ceilings, quota
+utilisation and timestamps must fit the finite range of a Python float.
+Boolean flags are invalid for all of these fields. A bad clock or task
+estimate raises `ValueError` before selection. A bad candidate measurement
+excludes that candidate with `invalid_price` or `invalid_quota`. The router
+continues to evaluate the other candidates. It uses the same cost estimate
+for the task ceiling, ranking and the reported choice.
+
 Price and quota observations have separate validity windows. Each takes effect
 at its observation time and expires at its own deadline. If a quota expires at
 10 and a price expires at 20, refreshing the quota at 10 leaves the price

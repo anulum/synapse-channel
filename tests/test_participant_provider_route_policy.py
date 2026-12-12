@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import math
+import sys
 from dataclasses import replace
 from typing import Any, cast
 
@@ -160,6 +161,10 @@ def test_invalid_operator_policy_is_rejected_at_configuration_time() -> None:
     "task_input",
     [
         {"estimated_input_tokens": -1},
+        {"estimated_input_tokens": True},
+        {"estimated_output_tokens": False},
+        {"max_estimated_cost": True},
+        {"max_estimated_cost": 10**400},
         {"estimated_output_tokens": -1},
         {"max_estimated_cost": float("nan")},
         {"max_estimated_cost": -1.0},
@@ -213,7 +218,9 @@ def test_token_estimate_overflow_does_not_dispatch_an_unbounded_route() -> None:
     assert decision.rejected[0].code == "invalid_price"
 
 
-@pytest.mark.parametrize("now", [-1.0, math.nan, math.inf, -math.inf])
+@pytest.mark.parametrize(
+    "now", [-1.0, math.nan, math.inf, -math.inf, False, pytest.param(10**400, id="oversized-clock")]
+)
 def test_invalid_clock_cannot_authorise_a_provider(now: float) -> None:
     """Classifiers flag unusable evidence and the router refuses a populated roster."""
     quote = ModelPrice(0.25, 0.50)
@@ -268,3 +275,45 @@ def test_bounded_route_expires_price_and_quota_independently() -> None:
     expired_price = route_candidates(task, [refreshed], now=20.0)
     assert expired_price.choice is None
     assert [item.code for item in expired_price.rejected] == ["cost_unverified"]
+
+
+@pytest.mark.parametrize(
+    ("changes", "reason"),
+    [
+        ({"price": ModelPrice(10**400, 1)}, "invalid_price"),
+        ({"price": ModelPrice(1, False)}, "invalid_price"),
+        ({"price_observed_at": 10**400}, "invalid_price"),
+        ({"price_valid_until": 10**400}, "invalid_price"),
+        ({"price_observed_at": True}, "invalid_price"),
+        ({"rate_limit_utilisation": 10**400}, "invalid_quota"),
+        ({"rate_limit_utilisation": False}, "invalid_quota"),
+        ({"quota_observed_at": 10**400}, "invalid_quota"),
+        ({"quota_valid_until": 10**400}, "invalid_quota"),
+        ({"quota_valid_until": True}, "invalid_quota"),
+    ],
+)
+def test_invalid_numeric_evidence_preserves_the_rest_of_the_roster(
+    changes: dict[str, object], reason: str
+) -> None:
+    """Reject only the affected candidate, even when a bad quote would rank first."""
+    task = TaskProfile(estimated_input_tokens=1000, max_estimated_cost=1, metered_ref="run-1")
+    evidence = {"price": ModelPrice(0, 0), "rate_limit_utilisation": 0, **changes}
+    invalid = _candidate("bad", **evidence)
+    valid = _candidate("valid", price=ModelPrice(1, 0), rate_limit_utilisation=0.5)
+    for roster in ([invalid, valid], [valid, invalid]):
+        decision = route_candidates(task, roster, now=100)
+        assert decision.choice is not None
+        assert decision.choice.candidate == valid
+        assert decision.choice.estimated_cost == 1
+        assert [(r.candidate, r.code) for r in decision.rejected] == [("bad", reason)]
+
+
+def test_largest_finite_quote_can_still_supply_a_bounded_route() -> None:
+    """A finite quote at the float limit remains valid when its estimate fits."""
+    limit = sys.float_info.max
+    task = TaskProfile(estimated_input_tokens=1, max_estimated_cost=limit, metered_ref="run-1")
+    valid = _candidate("valid", price=ModelPrice(limit, 0), price_valid_until=limit)
+    decision = route_candidates(task, [valid], now=0)
+    assert decision.choice is not None
+    assert decision.choice.estimated_cost == limit / 1000
+    assert decision.rejected == ()
