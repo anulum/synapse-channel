@@ -31,7 +31,7 @@ from collections.abc import Callable, Mapping
 from pathlib import Path
 
 from synapse_channel.adapter_custody import manage_adapter
-from synapse_channel.adapter_custody_files import AdapterCustodyError, validate_target
+from synapse_channel.adapter_custody_files import AdapterCustodyError, capture_target
 from synapse_channel.adapters import (
     CATALOGUE,
     AdapterTool,
@@ -69,7 +69,6 @@ from synapse_channel.kimi_hook_config_file import (
 from synapse_channel.kimi_hook_installer import (
     KimiHookInstallerError,
 )
-from synapse_channel.opencode_adapter_files import read_text_snapshot
 
 _KIMI_KEYS = frozenset({"kimi", "kimi-project"})
 """Adapter keys whose tool uses KIMI's ``[[hooks]]`` claim guard."""
@@ -93,8 +92,8 @@ def _target_environment(args: argparse.Namespace) -> Environment:
 def _is_installed(tool: AdapterTool, *, home: Path, project: Path, environ: Environment) -> bool:
     """Return whether a Synapse adapter block is present for ``tool``."""
     root = resolve_root(tool, home=home, project=project, environ=environ)
-    target = validate_target(root, tool.target, create=False)
-    return contains_block(read_text_snapshot(target).text)
+    _, snapshot = capture_target(root.expanduser().resolve(), tool.target, create=False)
+    return contains_block(snapshot.text)
 
 
 def _selected(args: argparse.Namespace) -> list[AdapterTool]:

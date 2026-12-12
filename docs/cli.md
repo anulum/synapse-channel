@@ -51,7 +51,7 @@ and unknown commands still load the whole command table.
 | `synapse mcp-registry` | Inspect signed registry entries with `list` or `show NAME`, using `--registry FILE --trust-bundle FILE`. The seed keys must be in an owner-only file outside the checkout. Inspection retains owner-only generation state; `--state FILE` overrides its location. `diff --from BEFORE --to AFTER --trust-bundle FILE` authenticates both local inputs without writing state. See [signed registry inspection](mcp-registry.md) for signatures, key rotation and exit codes. |
 | `synapse mcp-gate` | `serve --config FILE` runs a stable-bearer gate in front of the [authenticated HTTP MCP listener](mcp-http.md) for a client that keeps one static secret: the bearer is checked on every request and replaced with the seat's current issuer token, the listener's certificate is pinned, and only allow-listed headers pass. `new-bearer --config FILE --seat PROJECT/seat` requires exactly one of `--secret-out FILE` and `--print-secret`, and still accepts `[--replace]`. `--secret-out` writes a new 256-bit bearer to a new owner-only file and prints only that path; `--print-secret` prints it once. The old form, which printed the secret with no flag, now refuses, and the message names both options. Only the digest is stored. Exits 2 on an unusable configuration, a seat with a work-changing grant, or an unusable bearer record. See [MCP bearer gate](mcp-gate.md). |
 | `synapse sandbox` | Validate a capability manifest and pre-flight or run a `.wasm` tool against it (`validate`/`test`/`run`). |
-| `synapse adapters` | Detect coding tools, wire claim-aware adapters, and inspect mutation posture (`list`/`install`/`uninstall`/`mutation-status`). |
+| `synapse adapters` | Detect coding tools, wire claim-aware adapters, and inspect mutation posture (`list`/`install`/`uninstall`/`recover`/`mutation-status`). |
 | `synapse integrations` | List accepted host versions and run supported `inspect`/`install`/`diagnose`/`uninstall` operations. Use `--profile-root` to isolate settings. For Claude Code and OpenCode, [inspection and diagnosis](integration-catalog.md#inspection-and-diagnosis) distinguish a negative verdict (exit 1) from an adapter error (exit 2). |
 | `synapse a2a-card` | Print an Agent2Agent Agent Card projected from the live capability manifest. |
 | `synapse a2a-conformance` | Print the local Agent2Agent conformance matrix. |
@@ -4180,7 +4180,10 @@ restores their retained original bytes. Shared files retain outside text exactly
 Changed dedicated content, edited blocks and ambiguous markers refuse mutation.
 `--dry-run` creates no files and does not settle pending intent. Keep the private
 `.<filename>.synapse-custody/` directory with its target for later removal and
-recovery. Recovery observes recorded before/after bytes and never replays a write.
+recovery. Keep it accessible only to its owner. Preview and recovery both refuse
+unrecorded replacement files, even dangling links. If an edit interrupts
+installation, inspect the target and keep the journal intact. Recovery observes
+recorded before/after bytes and never replays a write.
 See [adapter custody and recovery](cross-agent-adapter-kits.md#local-custody-and-recovery)
 for file bounds, partial multi-tool outcomes and platform limits.
 

@@ -35,6 +35,10 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- Generic adapter installation checks each parent before creating a child and
+  verifies the prepared file and destination before replacement. This preserves
+  edits made during staging. Preview and recovery both refuse exposed custody
+  directories and unrecorded replacement links.
 - The delivery journal now refuses inconsistent offers, status frames and
   non-integer event ordinals on restart. The store checks notification
   contents and the aggregate sequence before committing, so a missing

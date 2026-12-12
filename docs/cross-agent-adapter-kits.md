@@ -162,10 +162,17 @@ an advisory lock and `custody.sqlite3`. Keep it with the target: it contains the
 single retained original and any pending before/after intent. It is recovery
 state, not a disposable build cache. No backup history accumulates. The installer
 accepts owner-controlled regular UTF-8 files up to 1 MiB, refuses symbolic links
-below the selected root and multiple hard links, and rejects group/other-writable
-targets. Newly created state is owner-only; existing target read permissions are
-preserved on replacement. An explicitly selected root resolves its own existing
-ancestors before validating all components below it.
+below the selected root and multiple hard links, and rejects targets writable by
+other users. On POSIX, a group write bit is acceptable only for a verified
+private group belonging to the owner. The custody directory itself must remain
+private to its owner. Preview and recovery both refuse an exposed directory or
+an unrecorded replacement, including a dangling link.
+
+The installer resolves the selected root once. It checks each parent before
+creating a child, including a parent another process just created. Before
+publishing, it checks the prepared file's identity and bytes, then compares the
+target with the version observed under the lock. A change stops publication.
+Existing target read permissions are preserved on replacement.
 
 The intent is committed before atomic replacement or removal; file and directory
 syncs are requested where supported. Recovery retains conflicting target bytes

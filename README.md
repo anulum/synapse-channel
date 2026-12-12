@@ -1754,7 +1754,9 @@ no new coordination primitive.
 Generic installation refuses existing unowned dedicated files; explicit
 `--adopt-existing` retains their original bytes for uninstall. Recorded custody
 also preserves outside text in shared files and refuses changed owned content.
-Use `synapse adapters recover TOOL` to reconcile an interrupted update.
+The installer checks for concurrent edits before replacing a file. Keep the
+adjacent [custody directory](docs/cross-agent-adapter-kits.md#local-custody-and-recovery)
+private and use `synapse adapters recover TOOL` to reconcile an interrupted update.
 
 The [multi-hub sync (CRDT) research](docs/multi-hub-sync.md) asks whether several
 hubs could synchronise state while keeping claim safety and local-first. Its
@@ -2006,7 +2008,7 @@ an installed protected runtime or revocation fencing.
 | Classes | 1846 |
 | Wire message types | 139 |
 | CLI subcommands | 377 |
-| Test functions | 17714 |
+| Test functions | 17724 |
 | Benchmark harnesses | 17 |
 | Documentation pages | 108 |
 | GitHub Actions workflows | 34 |

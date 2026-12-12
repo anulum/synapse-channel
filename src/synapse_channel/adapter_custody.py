@@ -20,17 +20,17 @@ from typing import Literal
 
 from synapse_channel.adapter_custody_files import (
     AdapterCustodyError,
+    capture_target,
     clear_replacement,
     replace_target,
     snapshot_value,
     validate_auxiliary,
     validate_private_directory,
-    validate_target,
 )
 from synapse_channel.adapter_custody_store import CustodyStore, Ownership, PendingUpdate
 from synapse_channel.adapters import APPEND_MODE, FILE_MODE, MARKER_BEGIN, MARKER_END, AdapterTool
 from synapse_channel.advisory_lock import locked
-from synapse_channel.opencode_adapter_files import FileSnapshot, read_text_snapshot
+from synapse_channel.opencode_adapter_files import FileSnapshot
 
 AdapterAction = Literal["install", "uninstall", "recover"]
 
@@ -110,13 +110,20 @@ def _plan(
     return (before or "") + segment, Ownership(tool.key, tool.mode, before, segment)
 
 
-def _reconcile(store: CustodyStore, directory: Path) -> Ownership | None:
+def _has_replacement(directory: Path) -> bool:
+    """Count dangling links as unrecorded state, including during preview."""
+    stage = directory / "replacement"
+    return stage.exists() or stage.is_symlink()
+
+
+def _reconcile(store: CustodyStore, directory: Path, snapshot: FileSnapshot) -> Ownership | None:
+    """Settle only the exact bytes observed under the installer lock."""
     owned, pending = store.load()
     if pending is None:
-        if (directory / "replacement").exists() or (directory / "replacement").is_symlink():
+        if _has_replacement(directory):
             raise AdapterCustodyError("Unrecorded adapter replacement requires inspection.")
         return owned
-    current = snapshot_value(read_text_snapshot(store.target))
+    current = snapshot_value(snapshot)
     if current == pending.after:
         settled = pending.ownership
     elif current == pending.before:
@@ -131,6 +138,7 @@ def _reconcile(store: CustodyStore, directory: Path) -> Ownership | None:
 def _preview(
     tool: AdapterTool,
     target: Path,
+    snapshot: FileSnapshot,
     *,
     action: AdapterAction,
     block: str,
@@ -145,12 +153,12 @@ def _preview(
         validate_private_directory(directory)
         with CustodyStore(journal, target, readonly=True) as store:
             owned, pending = store.load()
-        if pending is not None or (directory / "replacement").exists():
+        if pending is not None or _has_replacement(directory):
             raise AdapterCustodyError("Interrupted adapter transaction requires recovery.")
     if action != "recover":
         _plan(
             tool,
-            read_text_snapshot(target),
+            snapshot,
             owned,
             action=action,
             block=block,
@@ -163,16 +171,16 @@ def _apply(
     store: CustodyStore,
     tool: AdapterTool,
     directory: Path,
+    snapshot: FileSnapshot,
     *,
     action: AdapterAction,
     block: str,
     adopt_existing: bool,
 ) -> str:
     """Settle previous intent and commit the next operation under the caller's lock."""
-    owned = _reconcile(store, directory)
+    owned = _reconcile(store, directory, snapshot)
     if action == "recover":
         return "recovered"
-    snapshot = read_text_snapshot(store.target)
     before = snapshot_value(snapshot)
     after, following = _plan(
         tool, snapshot, owned, action=action, block=block, adopt_existing=adopt_existing
@@ -230,18 +238,22 @@ def manage_adapter(
         APPEND_MODE,
     }:
         raise AdapterCustodyError("Unsupported adapter operation or ownership mode.")
-    target = validate_target(root, tool.target, create=False)
+    anchor = root.expanduser().resolve()
+    target, snapshot = capture_target(anchor, tool.target, create=False)
     directory = target.parent / f".{target.name}.synapse-custody"
-    snapshot = read_text_snapshot(target)
     journal = directory / "custody.sqlite3"
     if dry_run:
-        return _preview(tool, target, action=action, block=block, adopt_existing=adopt_existing)
-    if not directory.exists() and not directory.is_symlink() and action == "install":
+        return _preview(
+            tool, target, snapshot, action=action, block=block, adopt_existing=adopt_existing
+        )
+    if directory.exists() or directory.is_symlink():
+        validate_private_directory(directory)
+    elif action == "install":
         _plan(tool, snapshot, None, action=action, block=block, adopt_existing=adopt_existing)
-    if action != "install" and not directory.exists() and not directory.is_symlink():
+    else:
         _plan(tool, snapshot, None, action="uninstall", block="", adopt_existing=False)
         return "not-installed"
-    validate_target(root, tool.target, create=True)
+    capture_target(anchor, tool.target, create=True)
     lock_path = directory / "lock"
     if lock_path.exists() or lock_path.is_symlink():
         validate_auxiliary(lock_path)
@@ -249,7 +261,14 @@ def manage_adapter(
         if not acquired:
             raise AdapterCustodyError("Another installer owns this adapter transaction.")
         validate_auxiliary(lock_path)
+        _, snapshot = capture_target(anchor, tool.target, create=False)
         with CustodyStore(journal, target) as store:
             return _apply(
-                store, tool, directory, action=action, block=block, adopt_existing=adopt_existing
+                store,
+                tool,
+                directory,
+                snapshot,
+                action=action,
+                block=block,
+                adopt_existing=adopt_existing,
             )

@@ -14,7 +14,7 @@ import stat
 from pathlib import Path
 
 from synapse_channel.core.errors import SynapseError
-from synapse_channel.core.owner_private_group import UNSAFE_WRITE_BITS, write_bits_refusal
+from synapse_channel.core.owner_private_group import write_bits_refusal
 from synapse_channel.core.secure_path import (
     assert_owner_only_dir_path,
     assert_owner_only_file_path,
@@ -48,6 +48,11 @@ def validate_directory(path: Path) -> None:
         or fails the native Windows owner-only ACL floor.
     """
     info = path.lstat()
+    if (
+        stat.S_ISLNK(info.st_mode)
+        or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+    ):
+        raise AdapterCustodyError("Adapter parent is a symbolic link.")
     if not stat.S_ISDIR(info.st_mode):
         raise AdapterCustodyError("Adapter parent is not a regular directory.")
     if hasattr(os, "geteuid"):
@@ -61,7 +66,7 @@ def validate_directory(path: Path) -> None:
 
 
 def validate_private_directory(path: Path) -> None:
-    """Validate a directory Synapse created for itself: owned and writable by its owner only.
+    """Require private Synapse state to be accessible only to its owner.
 
     Parameters
     ----------
@@ -71,14 +76,17 @@ def validate_private_directory(path: Path) -> None:
     Raises
     ------
     AdapterCustodyError, OSError, ValueError
-        The directory is linked, foreign-owned, writable by its group or others,
+        The directory is linked, foreign-owned, accessible by its group or others,
         or fails the native Windows owner-only ACL floor.
     """
     info = path.lstat()
-    if not stat.S_ISDIR(info.st_mode):
+    if (
+        not stat.S_ISDIR(info.st_mode)
+        or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+    ):
         raise AdapterCustodyError("Adapter custody directory is not a regular directory.")
     if hasattr(os, "geteuid"):
-        if info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) & UNSAFE_WRITE_BITS:
+        if info.st_uid != os.geteuid() or stat.S_IMODE(info.st_mode) & 0o077:
             raise AdapterCustodyError("Adapter custody directory is not owner-only.")
     else:
         assert_owner_only_dir_path(path, purpose="adapter custody")
@@ -107,34 +115,68 @@ def validate_target(root: Path, relative: str, *, create: bool) -> Path:
     AdapterCustodyError, OSError
         A path is outside the root, linked, replaceable or not owner-controlled.
     """
-    part = Path(relative)
-    if part.is_absolute() or not part.parts or ".." in part.parts:
-        raise AdapterCustodyError("Adapter target must remain below its selected root.")
-    anchor = root.expanduser().resolve()
-    target = anchor / part
-    if anchor.exists():
-        validate_directory(anchor)
-    missing: list[Path] = []
-    current = target.parent
-    while not current.exists() and not current.is_symlink():
-        missing.append(current)
-        current = current.parent
-    validate_directory(current)
-    if create:
-        for directory in reversed(missing):
-            directory.mkdir(mode=0o700, exist_ok=True)
-            sync_directory(directory.parent)
-    current = anchor
-    for component in part.parts[:-1]:
-        current /= component
-        if current.is_symlink():
-            raise AdapterCustodyError("Adapter parent is a symbolic link.")
-        if current.exists():
-            validate_directory(current)
-    read_text_snapshot(target)
-    if target.exists() and target.lstat().st_nlink != 1:
-        raise AdapterCustodyError("Adapter target has multiple hard links.")
+    target, _ = capture_target(root.expanduser().resolve(), relative, create=create)
     return target
+
+
+def _prepare_parents(anchor: Path, parent: Path, *, create: bool) -> None:
+    """Check the nearest existing boundary and every child before descending."""
+    current = anchor
+    for ancestor in anchor.parents:
+        try:
+            current.lstat()
+        except FileNotFoundError:
+            current = ancestor
+        else:
+            break
+    validate_directory(current)
+    for component in parent.relative_to(current).parts:
+        current /= component
+        try:
+            validate_directory(current)
+        except FileNotFoundError:
+            if not create:
+                return
+            try:
+                current.mkdir(mode=0o700)
+            except FileExistsError:
+                # A concurrent creator won. Its entry must pass the same checks.
+                pass
+            validate_directory(current)
+            sync_directory(current.parent)
+
+
+def capture_target(anchor: Path, relative: str, *, create: bool) -> tuple[Path, FileSnapshot]:
+    """Capture an adapter under a root resolved once by the caller.
+
+    Parameters
+    ----------
+    anchor : pathlib.Path
+        Absolute resolved home or project directory selected for this operation.
+    relative : str
+        Catalogue path below the selected directory.
+    create : bool
+        Create missing parents in order only after validating their parents.
+
+    Returns
+    -------
+    tuple[pathlib.Path, FileSnapshot]
+        Lexical path and its bounded observation, including the selected root.
+
+    Raises
+    ------
+    AdapterCustodyError, OSError
+        The catalogue path, a directory or the target fails validation.
+    """
+    part = Path(relative)
+    if part.anchor or not part.parts or ".." in part.parts:
+        raise AdapterCustodyError("Adapter target must remain below its selected root.")
+    target = anchor / part
+    _prepare_parents(anchor, target.parent, create=create)
+    snapshot = read_text_snapshot(target, root=anchor)
+    if snapshot.existed and target.lstat().st_nlink != 1:
+        raise AdapterCustodyError("Adapter target has multiple hard links.")
+    return target, snapshot
 
 
 def validate_auxiliary(path: Path, *, allow_readable: bool = False) -> None:
@@ -235,21 +277,26 @@ def replace_target(
     stage = directory / "replacement"
     if after is not None:
         flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
-        descriptor = os.open(stage, flags, 0o600)
+        descriptor = os.open(stage, flags | getattr(os, "O_BINARY", 0), 0o600)
         with os.fdopen(descriptor, "wb") as handle:
             handle.write(after.encode("utf-8"))
             handle.flush()
-            os.fsync(handle.fileno())
+            mode = before.mode if before.existed else 0o600
+            os.chmod(descriptor if os.chmod in os.supports_fd else stage, mode)
+            os.fsync(descriptor)
+            created = os.fstat(descriptor)
         sync_directory(directory)
-    if read_text_snapshot(target) != before:
+        validate_auxiliary(stage, allow_readable=True)
+        if not os.path.samestat(created, stage.lstat()) or read_text_snapshot(stage).text != after:
+            raise AdapterCustodyError(
+                "Prepared adapter replacement changed during the transaction."
+            )
+    if read_text_snapshot(target, root=before.root) != before:
         raise AdapterCustodyError("Adapter target changed during the transaction.")
     if after is None:
         if before.existed:
             target.unlink()
     else:
-        stage.chmod(before.mode if before.existed else 0o600)
-        with stage.open("rb") as handle:
-            os.fsync(handle.fileno())
         os.replace(stage, target)
         sync_directory(directory)
     sync_directory(target.parent)
