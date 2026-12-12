@@ -115,3 +115,47 @@ test("board exports follow the snapshot, filters, whole-hub history and observed
     await stop(harness);
   }
 });
+
+test("a capped board keeps the hub's ready verdict and marks unseen prerequisites", async ({ page, request }) => {
+  test.setTimeout(90_000);
+  const { harness, url } = await startHarness({ taskCap: 2 });
+  try {
+    const origin = new URL(url).origin;
+    const headers = { Authorization: "Bearer " + bearer, Origin: origin };
+    for (const [id, depends_on] of [["base", []], ["build", ["base"]], ["waiting", ["elsewhere"]]] as const) {
+      const post = await request.post(origin + "/task", { headers, data: { id, title: id, depends_on } });
+      expect(post.status()).toBe(200);
+      if (id === "base") {
+        const update = await request.post(origin + "/task/update", { headers, data: { id, status: "done" } });
+        expect(update.status()).toBe(200);
+      }
+    }
+    await page.goto(url);
+    await page.getByLabel("Dashboard bearer token").fill(bearer);
+    await page.getByRole("button", { name: "unlock cockpit" }).click();
+    const board = page.getByRole("region", { name: "Task board", exact: true });
+    await expect(board).toContainText("2 of 3");
+    await expect(page.locator(".work-overview strong").last()).toHaveText("1");
+    await expect(board.locator(".board-row--ready")).toContainText("build");
+    await expect(board.locator(".board-row--blocked")).toContainText("waiting");
+    await expect(board.locator(".dep-chip--missing")).toHaveCount(0);
+    const markdown = await report(page);
+    expect(markdown).toContain("capped reply from 3 tasks");
+    expect(markdown).toContain("base (satisfied)");
+    expect(markdown).toContain("elsewhere (not loaded)");
+    for (const id of ["build", "waiting"]) {
+      await board.getByRole("button", { name: id + " " + id }).click();
+      const drawer = page.getByRole("dialog", { name: "Task " + id });
+      await expect(drawer).toContainText("Not loaded");
+      if (id === "waiting") {
+        await expect(drawer).toContainText("Confirmed unmet: 0 · Unknown: 1");
+      } else {
+        await expect(drawer).toContainText("Unmet prerequisites: 0 of 1");
+        await expect(drawer).toContainText("satisfied");
+      }
+      await page.keyboard.press("Escape");
+    }
+  } finally {
+    await stop(harness);
+  }
+});

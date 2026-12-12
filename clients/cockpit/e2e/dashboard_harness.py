@@ -415,7 +415,10 @@ async def _serve() -> None:
         await _journal_operations(scratch_path / "hub.db")
     journal = EventStore(scratch_path / "hub.db")
     _seed_journal(journal, scratch_path)
-    hub = SynapseHub(hub_id="cockpit-e2e", journal=journal)
+    cap = os.environ.get("SYNAPSE_COCKPIT_E2E_TASK_CAP")
+    hub = SynapseHub(
+        hub_id="cockpit-e2e", journal=journal, board_task_cap=int(cap) if cap else None
+    )
     hub_task = asyncio.create_task(hub.serve(HOST, hub_port))
     dashboard = None
     peers = contextlib.AsyncExitStack()

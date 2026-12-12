@@ -142,6 +142,20 @@ describe("TaskBoard", () => {
     expect(screen.queryByText("+3 more done")).toBeNull();
   });
 
+  it("labels a cap without treating the global total as the size of one person's work", () => {
+    const tasks = [task("inspect", "blocked", { dependsOn: [
+      { taskId: "unseen", missing: false, satisfied: false, status: "not_loaded" },
+    ] })];
+    const limits = { totalTasks: 500, truncated: true, taskCap: 20, closedOmitted: 0, blocked: 9 };
+    const view = render(<TaskBoard connected lens="P/a" tasks={tasks} truncation={limits} />);
+    expect(screen.queryByText("1 of 500")).toBeNull();
+    expect(screen.getByText("capped reply")).toBeTruthy();
+    expect(chip("unseen").textContent).toBe("?unseen");
+    expect(chip("unseen").title).toContain("Not loaded");
+    view.rerender(<TaskBoard connected tasks={tasks} truncation={{ ...limits, totalTasks: null }} />);
+    expect(screen.getByText("capped reply")).toBeTruthy();
+  });
+
   it("states the hub's cap signal in the head count", () => {
     render(
       <TaskBoard

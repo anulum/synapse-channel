@@ -67,6 +67,10 @@ across all five interface languages and both display densities.
   rows as Team and work. Select both to see either group. Search narrows
   the results without changing the counts. Markdown reports group started
   tasks under `in_progress` and keep each recorded status.
+  A cap or project selection can omit prerequisites. A ready task stays
+  ready. Other unseen edges carry a question mark and **Not loaded** in
+  the drawer, distinct from confirmed missing tasks. Only a whole-hub
+  count uses the full board total as its denominator.
   The spine, log, and roster stay live — presence
   is not journalled, and the two truths never blend.
 - **Toasts** — transitions said once: a task newly blocked, a new advisory

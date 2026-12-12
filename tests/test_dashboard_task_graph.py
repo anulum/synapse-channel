@@ -8,6 +8,8 @@
 
 from __future__ import annotations
 
+from synapse_channel.core.ledger import Blackboard
+from synapse_channel.dashboard_hub_snapshot import DashboardSnapshot
 from synapse_channel.dashboard_task_graph import (
     build_task_dependency_graph,
     render_task_dependency_graph_html,
@@ -140,3 +142,39 @@ def test_task_dependency_graph_html_labels_missing_prerequisites() -> None:
 
     assert "UNKNOWN" in html
     assert "missing; prerequisite status: missing" in html
+
+
+def test_capped_graph_preserves_readiness_without_fabricating_status() -> None:
+    """Bounded edges distinguish ready, unseen and confirmed unmet prerequisites."""
+    board = Blackboard()
+    board.post_task(task_id="base", title="Base", author="P", now=1.0)
+    board.update_task("base", status="cancelled", now=2.0)
+    board.post_task(task_id="build", title="Build", author="P", depends_on=["base"], now=3.0)
+    board.post_task(task_id="wait", title="Wait", author="P", depends_on=["unknown"], now=4.0)
+    board.post_task(
+        task_id="release", title="Release", author="P", depends_on=["base", "wait"], now=5.0
+    )
+    board.update_task("release", status="blocked", now=6.0)
+    page = board.snapshot(task_cap=3)
+    snapshot = DashboardSnapshot([], {}, page, []).to_dict()
+    fleet = snapshot["fleet"]
+    graph = fleet["task_graph"]
+    assert graph["ready"] == ["build"]
+    assert (
+        graph["blocked"]
+        == fleet["tasks"]["blocked"]
+        == [{"task_id": "release", "blocked_by": ["wait"]}]
+    )
+    assert snapshot["headline"]["tasks_blocked"] == 2
+    assert snapshot["headline"]["tasks_blocked_waiting"] == 1
+    unseen = [edge for edge in graph["edges"] if edge["from_status"] == "not_loaded"]
+    assert [(e["to"], e["satisfied"], e["missing"]) for e in unseen] == [
+        ("build", True, False),
+        ("release", False, False),
+        ("wait", False, False),
+    ]
+    html = render_task_dependency_graph_html(page)
+    assert "unknown; prerequisite status: not_loaded" in html
+    assert "satisfied; prerequisite status: not_loaded" in html
+    full = build_task_dependency_graph(board.snapshot())
+    assert [edge.dependency for edge in full.edges if edge.missing] == ["unknown"]

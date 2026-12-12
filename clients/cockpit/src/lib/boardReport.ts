@@ -11,7 +11,7 @@
 // header, with counts per bucket and each task's dependency verdicts, so a
 // pasted report can never masquerade as the whole plan when it is a slice.
 
-import type { BoardTask, BoardTruncation } from "./board";
+import { unknownDependency, type BoardTask, type BoardTruncation } from "./board";
 import { BOARD_GROUPS, boardGroup } from "./boardFilter";
 import type { SnapshotStatus } from "./snapshotStore";
 import type { ScopeSummary } from "../types";
@@ -52,7 +52,7 @@ function taskLine(task: BoardTask): string {
     task.dependsOn.length === 0
       ? ""
       : ` — depends on ${task.dependsOn
-          .map((chip) => `${chip.taskId} (${chip.missing ? "missing" : chip.satisfied ? "satisfied" : "waiting"})`)
+          .map((chip) => `${chip.taskId} (${chip.missing ? "missing" : chip.satisfied ? "satisfied" : unknownDependency(chip) ? "not loaded" : "waiting"})`)
           .join(", ")}`;
   const relation = task.bucket === "done" ? "satisfied prerequisite for" : "gates";
   const unblocks = task.unblocks.length === 0 ? "" : ` — ${relation} ${task.unblocks.join(", ")}`;

@@ -8,7 +8,7 @@
 
 import type { PendingApprovalView } from "./approvals";
 import type { AttentionReport, StoredAttentionKind } from "./attentionFeed";
-import type { BoardTask } from "./board";
+import { unknownDependency, type BoardTask } from "./board";
 import type { BranchConflictView, ClaimView } from "./claims";
 import type { CommunicationModel } from "./communications";
 import type { DeadLetterView } from "./deadLetters";
@@ -130,9 +130,12 @@ function conflictEvidence(conflict: BranchConflictView): string {
 }
 
 function blockedEvidence(task: BoardTask): string {
-  const unmet = task.dependsOn.filter((dependency) => !dependency.satisfied);
-  if (unmet.length === 0) return `hub status: ${task.status}`;
-  return `unmet: ${unmet.map((dependency) => dependency.taskId).join(", ")}`;
+  const unmet = task.dependsOn.filter((edge) => !edge.satisfied && !unknownDependency(edge));
+  const unseen = task.dependsOn.filter(unknownDependency);
+  const evidence = unmet.length === 0
+    ? `hub status: ${task.status}`
+    : `unmet: ${unmet.map((edge) => edge.taskId).join(", ")}`;
+  return unseen.length === 0 ? evidence : `${evidence} · not loaded: ${unseen.map((edge) => edge.taskId).join(", ")}`;
 }
 
 function taskAction(taskId: string): AttentionAction | null {

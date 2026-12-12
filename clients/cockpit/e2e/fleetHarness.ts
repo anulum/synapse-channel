@@ -104,6 +104,8 @@ export async function stop(started: Started | undefined): Promise<void> {
  */
 export async function startHarness(
   options: {
+    /** Apply the real hub board limit before the dashboard receives the snapshot. */
+    readonly taskCap?: number;
     readonly observedPeer?: boolean;
     readonly scopeGroups?: boolean;
     readonly operations?: boolean;
@@ -118,6 +120,7 @@ export async function startHarness(
     SYNAPSE_COCKPIT_E2E_HUB_PORT: hubPort,
     // The demonstration fleet records its own finding; the gate's seeded ones stay out.
     SYNAPSE_COCKPIT_E2E_SEED_FINDINGS: "0",
+    SYNAPSE_COCKPIT_E2E_TASK_CAP: String(options.taskCap ?? ""),
     SYNAPSE_COCKPIT_E2E_OBSERVED_PEER: options.observedPeer === true ? "1" : "0",
     SYNAPSE_COCKPIT_E2E_SCOPE_GROUPS: options.scopeGroups === true ? "1" : "0",
     SYNAPSE_COCKPIT_E2E_OPERATIONS: options.operations === true ? "1" : "0",

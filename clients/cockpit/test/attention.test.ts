@@ -248,6 +248,18 @@ describe("deriveAttentionQueue", () => {
     expect(items.map((item) => item.evidence)).toContain("stale hold by unknown owner");
   });
 
+  it("does not attribute a block to an unseen prerequisite", () => {
+    const items = deriveAttentionQueue({ ...EMPTY, board: [{
+      taskId: "publish", title: "Release", status: "open", bucket: "blocked", unblocks: [],
+      dependsOn: [
+        { taskId: "known", status: "open", satisfied: false, missing: false },
+        { taskId: "omitted", status: "not_loaded", satisfied: false, missing: false },
+        { taskId: "closed", status: "done", satisfied: true, missing: false },
+      ],
+    }] });
+    expect(items.map((item) => item.evidence)).toEqual(["unmet: known · not loaded: omitted"]);
+  });
+
   it("states singular and plural receipt evidence without inventing timestamps", () => {
     const items = deriveAttentionQueue({
       ...EMPTY,

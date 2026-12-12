@@ -342,9 +342,12 @@ and filters. The keyboard shortcuts still work when their hints are hidden.
 
 The focus filter narrows the task counts in the summary and board header.
 The team still covers the selected scope. A board search or bucket filter
-changes the rows shown and leaves both blocker counts intact. Without a
-focus, the board header can include blockers beyond the loaded page. **Shown tasks only** marks a focused or capped board. A stale or
-missing snapshot hides the counts until a current reading arrives.
+changes the rows shown and leaves both blocker counts intact. **Shown tasks
+only** marks a focused or capped board. A stale or missing snapshot hides the
+summary counts until a current reading arrives. A capped snapshot counts
+blockers on the served page. The whole hub's task total is not a total for
+one person or project. **Capped reply** remains visible even when that
+scope's full size is unknown.
 The summary is absent in historical replay and the Fleet mirror.
 
 ### Find work in progress
@@ -363,8 +366,17 @@ started work under `in_progress` and includes each matching task once.
 
 Choose a task on the board or focus its name and press Enter. The drawer
 lists its prerequisites with their recorded statuses and counts the unmet
-ones. A missing prerequisite counts as unmet. Both completion and
-cancellation satisfy the corresponding prerequisite.
+ones. A prerequisite absent from a complete board counts as missing and
+unmet. Both completion and cancellation satisfy a prerequisite.
+
+A hub cap or project selection can hide a prerequisite. The graph marks
+such edges with `from_status=not_loaded` and `missing=false`. The hub's ready
+list proves that all prerequisites of a ready task are satisfied, even
+when the exact terminal status is unavailable. Otherwise **?** means the
+individual edge is unknown. The drawer separates confirmed unmet and
+unknown counts. An open task with unresolved prerequisites can still be
+blocked, but the attention queue and report do not name an unseen task as
+a confirmed cause. Select the whole hub to check cross-project links.
 
 **Dependent tasks** shows the state of each direct dependent and its own
 unmet count. A task can still be blocked after one prerequisite is met,

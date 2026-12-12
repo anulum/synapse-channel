@@ -22,8 +22,13 @@ export interface DependencyChip {
   readonly satisfied: boolean;
   /** True when the prerequisite is absent from the board entirely. */
   readonly missing: boolean;
-  /** Prerequisite status as the hub reports it, or `missing`. */
+  /** Recorded status, `missing` on a full board, or `not_loaded` under a cap. */
   readonly status: string;
+}
+
+/** A capped page may prove readiness without revealing a prerequisite's status. */
+export function unknownDependency(chip: DependencyChip): boolean {
+  return !chip.satisfied && chip.status === "not_loaded";
 }
 
 /** One blackboard task shaped for the board panel. */

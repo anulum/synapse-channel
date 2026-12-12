@@ -186,8 +186,17 @@ def _scoped_board(
     board: Mapping[str, Any], scope: DashboardScope
 ) -> tuple[dict[str, Any], set[str]]:
     """Return the board's tasks, ready ids and notes in ``scope``, and the kept task ids."""
-    tasks = [task for task in _records(board.get("tasks")) if scope.holds(_task_namespace(task))]
+    source = _records(board.get("tasks"))
+    tasks = [task for task in source if scope.holds(_task_namespace(task))]
     task_ids = {str(task.get("task_id")) for task in tasks}
+    outside = {str(task.get("task_id")) for task in source} - task_ids
+    for task in tasks:
+        # Only mark ids already named by the retained row. Never copy an outside task.
+        dependencies = task.get("depends_on")
+        if isinstance(dependencies, list) and (
+            hidden := outside.intersection(map(str, dependencies))
+        ):
+            task["unloaded_dependencies"] = sorted(hidden)
     scoped = {
         **board,
         "tasks": tasks,
@@ -196,6 +205,11 @@ def _scoped_board(
             note for note in _records(board.get("progress")) if str(note.get("task_id")) in task_ids
         ],
     }
+    # A whole-hub cap says nothing about the total size of the requested scope.
+    if board.get("truncated") is True:
+        scoped.pop("total_tasks", None)
+    elif "total_tasks" in board:
+        scoped["total_tasks"] = len(tasks)
     return scoped, task_ids
 
 

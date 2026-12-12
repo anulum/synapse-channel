@@ -308,6 +308,20 @@ describe("DetailDrawer", () => {
     }
   });
 
+  it("counts known unmet edges separately from unavailable evidence under a cap", () => {
+    const task = TASK.task;
+    if (!task) throw new Error("Missing task fixture");
+    const detail = { ...TASK, task: { ...task, dependsOn: [
+      ...task.dependsOn,
+      { taskId: "unknown", satisfied: false, missing: false, status: "not_loaded" },
+      { taskId: "proven", satisfied: true, missing: false, status: "not_loaded" },
+    ] } };
+    render(<DetailDrawer task={detail} onClose={() => {}} onFilterLog={() => {}} />);
+    expect(screen.getByText("Confirmed unmet: 1 · Unknown: 1")).toBeTruthy();
+    expect(screen.getByText("unknown").closest("li")?.textContent).toContain("Not loaded");
+    expect(screen.getByText("proven").closest("li")?.textContent).toContain("satisfied · Not loaded");
+  });
+
   it("states a task absent from the board", () => {
     render(
       <DetailDrawer

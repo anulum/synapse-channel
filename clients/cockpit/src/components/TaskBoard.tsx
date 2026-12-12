@@ -9,7 +9,7 @@
 import type { JSX } from "react";
 import { memo, useState } from "react";
 
-import type { BoardBucket, BoardTask, BoardTruncation, DependencyChip } from "../lib/board";
+import { unknownDependency, type BoardBucket, type BoardTask, type BoardTruncation, type DependencyChip } from "../lib/board";
 import { boardReportScope, renderBoardReport } from "../lib/boardReport";
 import { taskMatchesSelection } from "../lib/selection";
 import { Ident } from "./Ident";
@@ -38,6 +38,7 @@ const BUCKET_GLYPH: Record<BoardBucket, string> = {
 const DONE_SHOWN = 6;
 
 function chipClass(chip: DependencyChip): string {
+  if (unknownDependency(chip)) return "dep-chip";
   if (chip.missing) return "dep-chip dep-chip--missing";
   if (chip.satisfied) return "dep-chip dep-chip--satisfied";
   return "dep-chip dep-chip--waiting";
@@ -85,8 +86,8 @@ function TaskRow({ task, onInspect, selected }: TaskRowProps): JSX.Element {
       {(task.dependsOn.length > 0 || (task.bucket === "done" && task.unblocks.length > 0)) && (
         <span className="board-row__edges">
           {task.dependsOn.map((chip) => (
-            <span key={chip.taskId} className={chipClass(chip)} title={chipTitle(chip)}>
-              <span aria-hidden="true">{chip.missing ? "✕" : chip.satisfied ? "✓" : "…"}</span>
+            <span key={chip.taskId} className={chipClass(chip)} title={chip.status === "not_loaded" ? chip.taskId + " · " + t("board.notLoaded") : chipTitle(chip)}>
+              <span aria-hidden="true">{chip.missing ? "✕" : chip.satisfied ? "✓" : unknownDependency(chip) ? "?" : "…"}</span>
               <Ident value={chip.taskId} />
             </span>
           ))}
@@ -145,10 +146,10 @@ function TaskBoardView({
   // A constrained board is being searched: show every match, no done-cap.
   const doneShown = constrained ? done : done.slice(0, DONE_SHOWN);
   const doneOverflow = done.length - doneShown.length;
-  // The hub headline includes rows beyond a cap. A focus or replay has its
+  // The headline describes the served snapshot. A focus or replay has its
   // own board, counted before the panel-local search, just like the chips.
   const blocked = lens === "" ? truncation?.blocked ?? counts.blocked : counts.blocked;
-  const capped = truncation?.truncated === true && truncation.totalTasks !== null;
+  const capped = truncation?.truncated === true;
   // Headroom against the hub's own applied cap — plain arithmetic on two
   // hub facts, no prediction. Loud from nine tenths full.
   const taskCap = truncation?.taskCap ?? null;
@@ -166,7 +167,7 @@ function TaskBoardView({
           className="panel__count"
           title={capped ? "The hub capped this reply; the full board is larger." : undefined}
         >
-          {capped ? `${tasks.length} of ${truncation.totalTasks}` : tasks.length}
+          {capped && lens === "" && truncation.totalTasks !== null ? `${tasks.length} of ${truncation.totalTasks}` : tasks.length}
         </span>
         {lens !== "" && <span className="panel__sub panel__sub--warn">{`lens: ${lens}`}</span>}
         {constrained && (
@@ -186,7 +187,7 @@ function TaskBoardView({
             {`cap ${taskCap}`}
           </span>
         )}
-        {capped && blocked === 0 && !constrained && <span className="panel__sub">capped reply</span>}
+        {capped && <span className="panel__sub">capped reply</span>}
         {truncation !== undefined && truncation.closedOmitted > 0 && (
           <span
             className="panel__sub"

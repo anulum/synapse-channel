@@ -62,11 +62,11 @@ class TaskGraphEdge:
     task_id : str
         Dependent task identifier.
     satisfied : bool
-        Whether the prerequisite has reached a terminal status.
+        Whether its status or the full ready set proves satisfaction.
     missing : bool
-        Whether the prerequisite is absent from the current board snapshot.
+        Whether the prerequisite is absent from a complete board.
     from_status : str
-        Prerequisite status or ``missing`` when absent.
+        Prerequisite status, ``missing`` or ``not_loaded`` outside the served view.
     """
 
     dependency: str
@@ -146,32 +146,18 @@ def _task_index(tasks: Sequence[Mapping[str, object]]) -> dict[str, Mapping[str,
 def _dependency_status(
     dependency: str,
     tasks_by_id: Mapping[str, Mapping[str, object]],
+    *,
+    partial: bool,
+    ready: bool,
 ) -> tuple[str, bool, bool]:
-    """Return dependency status, satisfaction flag, and missing flag."""
+    """Use the full ready set for unseen edges without inferring a terminal status."""
     task = tasks_by_id.get(dependency)
     if task is None:
+        if partial:
+            return "not_loaded", ready, False
         return "missing", False, True
     status = str(task.get("status", ""))
     return status, status in TERMINAL_LEDGER_STATUSES, False
-
-
-def _blocked_rows(
-    tasks: Sequence[Mapping[str, object]],
-    tasks_by_id: Mapping[str, Mapping[str, object]],
-) -> list[JsonDict]:
-    """Return blocked task rows with unmet dependency ids."""
-    rows: list[JsonDict] = []
-    for task in tasks:
-        if str(task.get("status", "")) != "blocked":
-            continue
-        blocked_by: list[str] = []
-        for dependency in _as_strings(task.get("depends_on")):
-            _status, satisfied, _missing = _dependency_status(dependency, tasks_by_id)
-            if not satisfied:
-                blocked_by.append(dependency)
-        rows.append({"task_id": str(task.get("task_id", "")), "blocked_by": blocked_by})
-    rows.sort(key=lambda row: str(row["task_id"]))
-    return rows
 
 
 def build_task_dependency_graph(board: Mapping[str, object]) -> TaskDependencyGraph:
@@ -202,10 +188,21 @@ def build_task_dependency_graph(board: Mapping[str, object]) -> TaskDependencyGr
         for task_id, task in sorted(tasks_by_id.items())
     ]
     edges: list[TaskGraphEdge] = []
+    blocked: list[JsonDict] = []
+    truncated = board.get("truncated") is True
     for task in tasks:
         task_id = str(task.get("task_id", ""))
+        unloaded = set(_as_strings(task.get("unloaded_dependencies")))
+        unmet: list[str] = []
         for dependency in _as_strings(task.get("depends_on")):
-            status, satisfied, missing = _dependency_status(dependency, tasks_by_id)
+            status, satisfied, missing = _dependency_status(
+                dependency,
+                tasks_by_id,
+                partial=truncated or dependency in unloaded,
+                ready=task_id in ready_set,
+            )
+            if not satisfied and status != "not_loaded":
+                unmet.append(dependency)
             edges.append(
                 TaskGraphEdge(
                     dependency=dependency,
@@ -215,10 +212,13 @@ def build_task_dependency_graph(board: Mapping[str, object]) -> TaskDependencyGr
                     from_status=status,
                 )
             )
+        if task.get("status") == "blocked":
+            blocked.append({"task_id": task_id, "blocked_by": unmet})
+    blocked.sort(key=lambda row: str(row["task_id"]))
     return TaskDependencyGraph(
         nodes=nodes,
         edges=edges,
-        blocked=_blocked_rows(tasks, tasks_by_id),
+        blocked=blocked,
         ready=ready,
     )
 
@@ -254,6 +254,8 @@ def _render_edges(edges: Sequence[TaskGraphEdge]) -> str:
         state = "satisfied" if edge.satisfied else "blocked"
         if edge.missing:
             state = "missing"
+        elif edge.from_status == "not_loaded" and not edge.satisfied:
+            state = "unknown"
         rows.append(
             "<li>"
             f"<strong>{_escape(edge.dependency)}</strong> -> "

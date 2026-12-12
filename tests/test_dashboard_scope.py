@@ -14,6 +14,7 @@ import json
 import pytest
 
 from dashboard_scope_fleet import scope_fleet
+from synapse_channel.dashboard_board_columns import build_board_columns
 from synapse_channel.dashboard_scope import (
     SCOPE_FORMS,
     WHOLE_HUB,
@@ -232,3 +233,36 @@ def test_the_summary_lists_every_declared_group_with_its_counts() -> None:
     ]
     document = scoped_document(whole, pair)
     assert document["scope"]["groups"] == summary["groups"]
+
+
+def test_scope_preserves_outside_dependencies_without_importing_their_tasks() -> None:
+    """A retained edge is not evidence that the source task is absent from the hub."""
+    original = scope_fleet()
+    board = original.board
+    first, _, other, *_ = board["tasks"]
+    first["depends_on"] = ["B1"]
+    other.update(status="done", title="Outside detail")
+    board.update(total_tasks=5, truncated=False, task_cap=6)
+    alpha = DashboardScope("project", "ALPHA")
+    page = scoped_document(original, alpha)
+    assert "unloaded_dependencies" not in first
+    assert "Outside detail" not in json.dumps(page)
+    assert page["board"]["total_tasks"] == 2
+    assert page["headline"]["tasks_blocked"] == 0
+    (edge,) = page["fleet"]["task_graph"]["edges"]
+    assert edge["satisfied"] and not edge["missing"] and edge["from_status"] == "not_loaded"
+
+    board["ready"] = []
+    first["depends_on"].append("missing")
+    other["status"] = "open"
+    page = scoped_document(original, alpha)
+    unseen, absent = page["fleet"]["task_graph"]["edges"]
+    assert not unseen["satisfied"] and not unseen["missing"]
+    assert absent["missing"] and page["headline"]["tasks_blocked"] == 1
+    columns = build_board_columns(page["board"], {})
+    assert isinstance(columns["columns"], list)
+    cards = [row for column in columns["columns"] for row in column["tasks"]]
+    assert cards[0]["unknown_dependencies"] == ["B1"]
+    assert cards[0]["blocked_by"] == ["missing"]
+    board.update(total_tasks=1000, truncated=True)
+    assert "total_tasks" not in scoped_document(original, alpha)["board"]

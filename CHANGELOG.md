@@ -51,6 +51,10 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- Keep ready tasks out of the Cockpit blocker count when a board cap
+  or project scope hides their prerequisites. Distinguish unavailable
+  evidence from missing tasks in the board, drawer and export.
+
 - Filter work in progress separately from other open tasks in the Cockpit.
   Keep the team overview, board filters and Markdown groups consistent.
 

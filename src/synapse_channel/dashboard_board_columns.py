@@ -146,12 +146,13 @@ def _dependency_evidence(
     ready: bool,
     source_truncated: bool,
 ) -> tuple[tuple[str, ...], tuple[str, ...]]:
-    """Return proven blockers and dependencies hidden by a capped snapshot."""
+    """Return proven blockers and dependencies hidden by a cap or scope."""
     blocked: list[str] = []
     unknown: list[str] = []
+    unloaded = set(_strings(task.get("unloaded_dependencies")))
     for dependency in _strings(task.get("depends_on")):
         dependency_row = tasks_by_id.get(dependency)
-        if dependency_row is None and source_truncated:
+        if dependency_row is None and (source_truncated or dependency in unloaded):
             if not ready:
                 unknown.append(dependency)
             continue

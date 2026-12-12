@@ -116,6 +116,14 @@ describe("renderBoardReport", () => {
     expect(report).toContain("— Open one");
   });
 
+  it("keeps unloaded evidence distinct from missing and satisfied in reports", () => {
+    const report = renderBoardReport([task("publish", { dependsOn: [
+      { ...dep("hidden", false), status: "not_loaded" },
+      { ...dep("proven", true), status: "not_loaded" },
+    ] })], "capped", "now");
+    expect(report).toContain("hidden (not loaded), proven (satisfied)");
+  });
+
   it("states an empty shown board honestly", () => {
     expect(renderBoardReport([], "full board", "t")).toContain("The shown board is empty.");
   });

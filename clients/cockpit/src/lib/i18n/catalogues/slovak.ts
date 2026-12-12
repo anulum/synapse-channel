@@ -218,6 +218,7 @@ export const SLOVAK: Catalogue = {
   "board.dependents": "Nadväzujúce úlohy",
   "board.history": "História v sledovanom období",
   "board.historyThrough": "Zachytená história po udalosť č. {seq} vrátane",
+  "board.unresolved": "Potvrdené nesplnené: {count} · Neznáme: {unknown}",
   "board.unmet": "Nesplnené predpoklady: {count} z {total}",
   "board.missing": "chýba",
   "board.satisfied": "splnené",

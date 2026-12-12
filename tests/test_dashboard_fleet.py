@@ -408,14 +408,17 @@ def test_float_or_none_rejects_unparsable_text() -> None:
 
 def test_unmet_dependencies_skips_terminal_dependencies() -> None:
     """A dependency already done or cancelled never blocks its dependant."""
-    from synapse_channel.dashboard_fleet import _unmet_dependencies
-
-    by_id = {
-        "closed": {"task_id": "closed", "status": "done"},
-        "open": {"task_id": "open", "status": "in_progress"},
+    board = {
+        "tasks": [
+            {"task_id": "closed", "status": "done"},
+            {"task_id": "cancelled", "status": "cancelled"},
+            {"task_id": "open", "status": "in_progress"},
+            {"task_id": "T", "status": "blocked", "depends_on": ["closed", "cancelled", "open"]},
+        ]
     }
-    task = {"task_id": "T", "depends_on": ["closed", "open"]}
-    assert _unmet_dependencies(task, by_id) == ["open"]
+    fleet = build_fleet_visibility(DashboardSnapshot([], {}, board, []))
+    assert fleet.tasks.blocked == [{"task_id": "T", "blocked_by": ["open"]}]
+    assert fleet.task_graph.blocked == fleet.tasks.blocked
 
 
 def test_a2a_summary_counts_a_task_without_an_id(tmp_path: Path) -> None:

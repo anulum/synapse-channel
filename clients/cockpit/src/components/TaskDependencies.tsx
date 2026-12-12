@@ -8,16 +8,17 @@
 
 import type { JSX } from "react";
 import { useCockpitI18n } from "../context/CockpitI18n";
-import type { BoardTask } from "../lib/board";
+import { unknownDependency, type BoardTask } from "../lib/board";
 import type { TaskDetail } from "../lib/detail";
 
 /** Count pending edges independently of manual blocks and the task's own status. */
 function Unmet({ row }: { readonly row: BoardTask }): JSX.Element {
   const { t } = useCockpitI18n();
-  return <span>{t("board.unmet", {
-    count: row.dependsOn.filter((edge) => !edge.satisfied).length,
-    total: row.dependsOn.length,
-  })}</span>;
+  const unknown = row.dependsOn.filter(unknownDependency).length;
+  const count = row.dependsOn.filter((edge) => !edge.satisfied).length - unknown;
+  return <span>{unknown > 0
+    ? t("board.unresolved", { count, unknown })
+    : t("board.unmet", { count, total: row.dependsOn.length })}</span>;
 }
 
 /** Show both directions of the graph without inferring readiness from a single edge. */
@@ -34,8 +35,12 @@ export function TaskDependencies({ detail }: { readonly detail: TaskDetail }): J
           <li key={chip.taskId} className="drawer__item">
             <span className="drawer__item-id">{chip.taskId}</span>
             <span className="drawer__item-note">
-              <span>{t(chip.missing ? "board.missing" : chip.satisfied ? "board.satisfied" : "board.waiting")}</span>
-              {!chip.missing && chip.status !== "" && " · " + chip.status}
+              {unknownDependency(chip) ? t("board.notLoaded") : <>
+                <span>{t(chip.missing ? "board.missing" : chip.satisfied ? "board.satisfied" : "board.waiting")}</span>
+                {!chip.missing && chip.status !== "" && " · " + (
+                  chip.status === "not_loaded" ? t("board.notLoaded") : chip.status
+                )}
+              </>}
             </span>
           </li>
         ))}

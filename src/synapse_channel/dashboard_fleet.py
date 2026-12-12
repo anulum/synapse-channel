@@ -19,7 +19,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from synapse_channel.a2a_store import A2ATaskStore
-from synapse_channel.core.ledger import TERMINAL_LEDGER_STATUSES
 from synapse_channel.core.receipts import is_release_receipt_note
 from synapse_channel.dashboard_task_graph import (
     TaskDependencyGraph,
@@ -317,37 +316,6 @@ def _branch_conflicts(claims: FleetClaims) -> list[JsonDict]:
     ]
 
 
-def _task_index(tasks: list[Mapping[str, object]]) -> dict[str, Mapping[str, object]]:
-    """Return a task-id keyed index for blackboard tasks."""
-    return {str(task.get("task_id", "")): task for task in tasks if str(task.get("task_id", ""))}
-
-
-def _unmet_dependencies(
-    task: Mapping[str, object], by_id: Mapping[str, Mapping[str, object]]
-) -> list[str]:
-    """Return dependency ids that are not terminal in ``by_id``."""
-    blocked_by: list[str] = []
-    for dependency in _as_strings(task.get("depends_on")):
-        status = str(by_id.get(dependency, {}).get("status", ""))
-        if status not in TERMINAL_LEDGER_STATUSES:
-            blocked_by.append(dependency)
-    return blocked_by
-
-
-def _fleet_tasks(board: Mapping[str, object]) -> FleetTasks:
-    """Derive ready and blocked task lists from a board snapshot."""
-    tasks = _as_mappings(board.get("tasks"))
-    by_id = _task_index(tasks)
-    blocked: list[JsonDict] = []
-    for task in tasks:
-        if str(task.get("status", "")) != "blocked":
-            continue
-        task_id = str(task.get("task_id", ""))
-        blocked.append({"task_id": task_id, "blocked_by": _unmet_dependencies(task, by_id)})
-    blocked.sort(key=lambda item: str(item["task_id"]))
-    return FleetTasks(ready=_sort_unique(_as_strings(board.get("ready"))), blocked=blocked)
-
-
 def _release_receipts(board: Mapping[str, object]) -> list[JsonDict]:
     """Return the board's release receipts: exactly the notes the release path writes.
 
@@ -425,11 +393,12 @@ def build_fleet_visibility(
     timestamp = time.time() if now is None else float(now)
     path = Path(a2a_state_file) if a2a_state_file is not None else None
     claims = _fleet_claims(snapshot.state, now=timestamp)
+    graph = build_task_dependency_graph(snapshot.board)
     return FleetVisibility(
         agents=_fleet_agents(snapshot.online_agents, snapshot.wake_capabilities),
         claims=claims,
-        tasks=_fleet_tasks(snapshot.board),
-        task_graph=build_task_dependency_graph(snapshot.board),
+        tasks=FleetTasks(ready=graph.ready, blocked=graph.blocked),
+        task_graph=graph,
         receipts=_release_receipts(snapshot.board),
         branch_conflicts=_branch_conflicts(claims),
         a2a=_a2a_summary(path),

@@ -218,6 +218,7 @@ export const SPANISH: Catalogue = {
   "board.dependents": "Tareas dependientes",
   "board.history": "Historial en el intervalo observado",
   "board.historyThrough": "Historial observado hasta la secuencia {seq} inclusive",
+  "board.unresolved": "Pendientes confirmados: {count} · Desconocidos: {unknown}",
   "board.unmet": "Requisitos pendientes: {count} de {total}",
   "board.missing": "ausente",
   "board.satisfied": "cumplido",

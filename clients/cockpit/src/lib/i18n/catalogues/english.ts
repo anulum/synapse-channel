@@ -216,6 +216,7 @@ export const ENGLISH = {
   "board.dependents": "Dependent tasks",
   "board.history": "History in the observed window",
   "board.historyThrough": "Observed history through sequence {seq}",
+  "board.unresolved": "Confirmed unmet: {count} · Unknown: {unknown}",
   "board.unmet": "Unmet prerequisites: {count} of {total}",
   "board.missing": "missing",
   "board.satisfied": "satisfied",

@@ -218,6 +218,7 @@ export const FRENCH: Catalogue = {
   "board.dependents": "Tâches dépendantes",
   "board.history": "Historique de la période observée",
   "board.historyThrough": "Historique observé jusqu’à la séquence {seq} incluse",
+  "board.unresolved": "Non satisfaits confirmés : {count} · Inconnus : {unknown}",
   "board.unmet": "Prérequis en attente : {count} sur {total}",
   "board.missing": "absent",
   "board.satisfied": "satisfait",
