@@ -12,7 +12,6 @@ from __future__ import annotations
 import os
 import platform
 import select
-import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -67,17 +66,22 @@ def test_this_process_is_live(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -
     record = root / "local_worker.pid"
     # The first 15 bytes of this filename end in the middle of the last character.
     executable = tmp_path / "editor (notes)π"
-    shutil.copy2("/bin/cat", executable)
-    # Multicall coreutils selects the applet by argv[0]. Linux still records the
-    # truncated executable filename in /proc. Require a live echo before probing.
-    with subprocess.Popen(
-        ["cat"], executable=executable, stdin=subprocess.PIPE, stdout=subprocess.PIPE
-    ) as child:
+    # A renamed multicall binary can dispatch on its filename even with an
+    # explicit argv[0]. Run this interpreter without site or startup hooks.
+    executable.symlink_to(sys.executable)
+    command = [
+        str(executable),
+        "-I",
+        "-S",
+        "-u",
+        "-c",
+        "import sys; sys.stdout.write('R'); sys.stdin.read()",
+    ]
+    with subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as child:
         assert child.stdin is not None and child.stdout is not None
-        child.stdin.write(b"ready\n")
-        child.stdin.flush()
         assert select.select([child.stdout], [], [], 5)[0]
-        assert os.read(child.stdout.fileno(), 6) == b"ready\n"
+        assert os.read(child.stdout.fileno(), 1) == b"R"
+        assert Path(f"/proc/{child.pid}/comm").read_bytes() == executable.name.encode()[:15] + b"\n"
         record.write_bytes(f"{child.pid}\r\n".encode("ascii"))
         assert has_active_tmux_provider("local/worker")
         result = subprocess.run(
