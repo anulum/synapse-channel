@@ -47,7 +47,7 @@ function Metric({ label, count, name, open }: {
 }): JSX.Element {
   const content = <><span>{label}</span>{" "}<strong>{count}</strong>{" "}<small>{name ?? "—"}</small></>;
   return name === undefined ? <div>{content}</div> :
-    <button type="button" title={name} onClick={open}>{content}</button>;
+    <button type="button" title={name} data-inspect-id={name} aria-haspopup="dialog" onClick={open}>{content}</button>;
 }
 
 /** Show roster membership and work in the current scope, separate from live presence. */
@@ -56,7 +56,7 @@ export function WorkOverview({ current, partial, roster, tasks, inspectAgent, in
   const { working, blocked, firstWork, firstBlock } = useMemo(() => summarize(tasks), [tasks]);
   const agent = roster[0]?.agent;
   return (
-    <section className="work-overview" aria-label={t("overview.label")}>
+    <section className="work-overview" tabIndex={-1} aria-label={t("overview.label")}>
       {!current ? <p>{t("overview.unavailable")}</p> : <>
         <div className="work-overview__metrics" data-blocked={blocked > 0}>
           <Metric label={t("overview.team")} count={roster.length}

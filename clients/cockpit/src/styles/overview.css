@@ -129,6 +129,11 @@ button.board-row__id {
   cursor: pointer;
 }
 
+.work-overview:focus-visible {
+  outline: 2px solid var(--info);
+  outline-offset: -2px;
+}
+
 button.board-row__id:focus-visible {
   outline: 2px solid var(--info);
   outline-offset: 2px;

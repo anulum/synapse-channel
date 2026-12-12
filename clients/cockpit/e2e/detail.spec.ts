@@ -33,8 +33,13 @@ for (const width of [1440, 390]) {
       const close = dialog.getByRole("button", { name: "Close the drawer" });
       const filter = dialog.getByRole("button", { name: "filter log", exact: true });
       await expect(close).toBeFocused();
+      const title = dialog.locator(".drawer__title");
+      await page.keyboard.press("Shift+Tab");
+      await expect(title).toBeFocused();
       await page.keyboard.press("Shift+Tab");
       await expect(filter).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(title).toBeFocused();
       await page.keyboard.press("Tab");
       await expect(close).toBeFocused();
       await expect(page.getByRole("banner", { includeHidden: true })).toHaveAttribute("inert", "");

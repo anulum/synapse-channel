@@ -40,6 +40,18 @@ function task(taskId: string, bucket: BoardBucket, overrides: Partial<BoardTask>
 }
 
 describe("TaskBoard", () => {
+  it("names split identifiers exactly and focuses the subject on a status click", async () => {
+    const inspect = vi.fn();
+    render(<TaskBoard connected tasks={[
+      task("LIGHT-204", "open", { title: "Review" }), task("LIGHT-205", "blocked"),
+    ]} onInspect={inspect} />);
+    const button = screen.getByRole("button", { name: "LIGHT-204 Review" });
+    expect(screen.getByRole("button", { name: "LIGHT-205" }).getAttribute("aria-haspopup")).toBe("dialog");
+    await userEvent.click(screen.getByText("declared"));
+    expect(document.activeElement).toBe(button);
+    expect(inspect).toHaveBeenCalledExactlyOnceWith("LIGHT-204");
+  });
+
   it("distinguishes waiting, empty board, and no-match states", async () => {
     render(<TaskBoard tasks={[]} connected={false} />);
     expect(screen.getByText("Waiting for the hub.")).toBeTruthy();

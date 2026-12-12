@@ -24,7 +24,7 @@ test("task events stop at B while the roster and its claims stay live", async ({
     await page.getByRole("button", { name: "unlock cockpit" }).click();
     const modes = page.getByRole("group", { name: "Fleet evidence time mode" });
     const task = page.getByRole("region", { name: "Task board", exact: true })
-      .getByRole("button", { name: /Update the quick start/u });
+      .getByRole("button", { name: "LIGHT-204 Update the quick start", exact: true });
     const drawer = page.getByRole("dialog", { name: "Task LIGHT-204" });
     await expect(task).toBeVisible();
     await modes.getByRole("button", { name: "history", exact: true }).click();

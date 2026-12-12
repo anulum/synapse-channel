@@ -323,6 +323,13 @@ policy schema and file-mode requirements.
 above it on a phone. Select a name or task ID to open its detail drawer.
 The first item follows the same order as the roster or task board.
 
+Use Tab to select a task, then Enter or Space to open it. The button's
+accessible name includes its full ID and title. From **Close**, press
+Shift+Tab to focus the identifier and copy it. Escape returns to the task
+button, including when you clicked the status on its row. If a live update
+replaces or removes the first item you opened from **Team and work**, focus
+returns to that region so you can choose the next item.
+
 On phones the header starts with the account, **Commands** and **Guide**.
 Swipe the control row to the left or press Tab to reach **Setup**, language
 and filters. The keyboard shortcuts still work when their hints are hidden.

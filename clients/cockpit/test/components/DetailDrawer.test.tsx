@@ -167,12 +167,17 @@ describe("DetailDrawer", () => {
     await userEvent.tab({ shift: true });
     expect(document.activeElement).toBe(close);
     await userEvent.tab({ shift: true });
+    const title = screen.getByTitle("quantum/claude");
+    expect(document.activeElement).toBe(title);
+    await userEvent.tab({ shift: true });
     expect(document.activeElement).toBe(filter);
     view.rerender(<>
       <button>inspect</button>
       <DetailDrawer agent={{ ...AGENT, moreEvents: 8 }} onClose={nextClose} onFilterLog={() => {}} />
     </>);
     expect(document.activeElement).toBe(filter);
+    await userEvent.tab();
+    expect(document.activeElement).toBe(title);
     await userEvent.tab();
     expect(document.activeElement).toBe(close);
     await userEvent.keyboard("{Escape}");

@@ -51,6 +51,9 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- Preserve full task IDs in Cockpit button names. Make drawer IDs reachable
+  by keyboard and restore focus safely when live work changes.
+
 - Keep the Cockpit task history and event counts within the selected replay
   position. Show current claims in the live roster drawer during replay.
 

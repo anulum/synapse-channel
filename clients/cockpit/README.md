@@ -83,6 +83,11 @@ across all five interface languages and both display densities.
   Only retained journal events count. Locally inferred transitions have no
   journal position. Agent details follow the live roster, including its claims.
   Live data updates do not reset the selected control inside an open detail.
+  Shift+Tab from Close reaches the full identifier for copying. Board buttons
+  expose the intact task ID followed by the title, even when the display
+  shortens the ID. Clicking a status or dependency on a row uses the same
+  task button for focus return. If an overview button now refers to a
+  different person or task, focus returns to the overview region.
 - **Deck** — the fleet roster (waker-missing presence honesty included) over
   the reliability EVIDENCE panel; the claims board (per-path detail, ticking
   lease countdowns, loud branch-conflict banner) over the inspector tabs; the

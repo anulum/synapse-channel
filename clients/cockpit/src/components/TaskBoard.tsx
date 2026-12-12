@@ -63,13 +63,18 @@ function TaskRow({ task, onInspect, selected }: TaskRowProps): JSX.Element {
   return (
     <li
       className={`board-row board-row--${task.bucket}${onInspect !== undefined ? " board-row--link" : ""}${selected ? " context-match" : ""}`}
-      onClick={onInspect === undefined ? undefined : () => onInspect(task.taskId)}
+      onClick={onInspect === undefined ? undefined : (event) => {
+        // Row clicks outside the button must restore focus to the same task too.
+        event.currentTarget.querySelector<HTMLButtonElement>("button.board-row__id")?.focus({ preventScroll: true });
+        onInspect(task.taskId);
+      }}
       aria-current={selected ? "true" : undefined}
     >
       <span className="board-row__glyph" aria-hidden="true">
         {BUCKET_GLYPH[task.bucket]}
       </span>
       <Subject className="board-row__id" type={onInspect === undefined ? undefined : "button"}
+        aria-label={onInspect === undefined ? undefined : [task.taskId, task.title].filter(Boolean).join(" ")}
         aria-haspopup={onInspect === undefined ? undefined : "dialog"}>
         <Ident className="board-row__task" value={task.taskId} />
         {task.title !== "" && (

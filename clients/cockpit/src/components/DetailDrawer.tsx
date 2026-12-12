@@ -85,6 +85,8 @@ export function DetailDrawer({ agent, task, onClose, onFilterLog, onTrace }: Det
     const drawer = drawerRef.current;
     if (!open || drawer === null) return;
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    // A live summary button can stay mounted while its first task or agent changes.
+    const originalId = opener?.getAttribute("data-inspect-id");
     const fallback = opener?.parentElement?.closest<HTMLElement>("[tabindex]");
     const veil = drawer.parentElement;
     const siblings = Array.from(veil?.parentElement?.children ?? [])
@@ -98,9 +100,10 @@ export function DetailDrawer({ agent, task, onClose, onFilterLog, onTrace }: Det
         event.stopPropagation();
         closeRef.current();
       } else if (event.key === "Tab") {
-        const buttons = drawer.querySelectorAll<HTMLButtonElement>("button:not(:disabled)");
-        const first = buttons[0];
-        const last = buttons[buttons.length - 1];
+        // The title is a keyboard copy target before the close button.
+        const stops = drawer.querySelectorAll<HTMLElement>('button:not(:disabled), [tabindex="0"]');
+        const first = stops[0];
+        const last = stops[stops.length - 1];
         if (event.shiftKey && document.activeElement === first) {
           event.preventDefault();
           last?.focus();
@@ -114,7 +117,7 @@ export function DetailDrawer({ agent, task, onClose, onFilterLog, onTrace }: Det
     return () => {
       window.removeEventListener("keydown", onKey, true);
       siblings.forEach((node, index) => { node.toggleAttribute("inert", previousInert[index]); });
-      if (opener?.isConnected) opener.focus();
+      if (opener?.isConnected && opener.getAttribute("data-inspect-id") === originalId) opener.focus();
       else if (fallback?.isConnected) fallback.focus();
     };
   }, [open]);
