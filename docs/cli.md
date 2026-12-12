@@ -1417,11 +1417,17 @@ path computes the domain-separated SHA-256 content digest under
 `release_receipt_binding` event atomically into the journal, and writes
 `verification.log_binding` (sequence, content digest, task id, owner,
 idempotency key, and RFC 6962 inclusion proof) alongside `verification.merkle`
-before signing `verification.body_signature`. `synapse policy-check` verifies
-`verification.log_binding` offline when present and cross-checks the bound
-journal event when `--merkle-db` (with optional `--db-key-file` for encrypted
-stores) is given; an unbound receipt carrying `verification.merkle` emits a
-warning in advisory mode and fails under `--enforce`:
+before signing `verification.body_signature`.
+
+Without `--merkle-db`, `synapse policy-check` verifies an embedded
+`verification.log_binding` offline. If the receipt lacks a binding, the
+offline report omits the `receipt_log_binding` decision.
+
+With `--merkle-db`, the report lists `merkle_commitment` followed by
+`receipt_log_binding`. The command checks the binding against the journal
+event. A matching commitment alone can pass while the binding is missing.
+In that case the binding status is `unbound` and the rule warns in advisory
+mode or fails with `--enforce`. Use `--db-key-file` for an encrypted store.
 
 ```bash
 synapse merkle keygen ~/synapse/hub-receipt.key       # once per hub deployment

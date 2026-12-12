@@ -332,25 +332,21 @@ def _evaluate_evidence_checks(
     receipt: dict[str, Any],
     decisions: list[PolicyDecision],
 ) -> tuple[MerkleSignatureCheck | None, ReceiptBodyCheck | None, ReceiptLogBindingCheck | None]:
-    """Run Merkle commitment, log-binding, and signature checks and append their decisions."""
+    """Append evidence decisions in report order, omitting inapplicable offline binding."""
     signature_check: MerkleSignatureCheck | None = None
     body_check: ReceiptBodyCheck | None = None
     binding_check: ReceiptLogBindingCheck | None = None
-    db_key_file = getattr(args, "db_key_file", "") or None
-    if args.merkle_db:
-        decisions.append(_merkle_decision(receipt, args.merkle_db, args.task, key_file=db_key_file))
-        binding_decision, binding_check = _log_binding_decision(
-            receipt, args.merkle_db, args.task, enforce=bool(args.enforce), key_file=db_key_file
-        )
-        if binding_decision is not None:
-            decisions.append(binding_decision)
-    else:
-        binding_decision, offline_binding = _log_binding_decision(
-            receipt, None, args.task, enforce=bool(args.enforce)
-        )
-        if binding_decision is not None:
-            decisions.append(binding_decision)
-            binding_check = offline_binding
+    db_path = args.merkle_db or None
+    db_key_file = None
+    if db_path:
+        db_key_file = getattr(args, "db_key_file", "") or None
+        decisions.append(_merkle_decision(receipt, db_path, args.task, key_file=db_key_file))
+    binding_decision, check = _log_binding_decision(
+        receipt, db_path, args.task, enforce=bool(args.enforce), key_file=db_key_file
+    )
+    if binding_decision is not None:
+        decisions.append(binding_decision)
+        binding_check = check
     if args.trusted_signing_keys:
         decision, signature_check = _signature_decision(
             receipt, args.trusted_signing_keys, args.task
