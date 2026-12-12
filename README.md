@@ -1777,7 +1777,11 @@ routed by single-owner-per-namespace and fail closed on a partition. The shipped
 surface is operator-managed peering: `synapse multihub follow` and
 `--observed-peer HUB=URI` views observe peer logs as advisory `observed@HUB`
 state; local claim authority remains local or explicitly routed to the owning
-hub. Agents on two hubs can talk directly: with `synapse hub --message-peer
+hub. When two task updates diverge from the same parent, the board shows
+both contenders. Only unresolved heads compete for display, even when the
+parent has a later timestamp.
+
+Agents on two hubs can talk directly: with `synapse hub --message-peer
 HUB_ID=URI` a chat or delivery intent addressed to `PROJECT/seat@HUB_ID` is
 forwarded over pinned mutual TLS to that peer. The peer must grant the target's
 namespace. Chats are retried from a durable outbox until answered or expired,
@@ -2024,7 +2028,7 @@ an installed protected runtime or revocation fencing.
 | Classes | 1847 |
 | Wire message types | 139 |
 | CLI subcommands | 377 |
-| Test functions | 17789 |
+| Test functions | 17790 |
 | Benchmark harnesses | 17 |
 | Documentation pages | 108 |
 | GitHub Actions workflows | 34 |

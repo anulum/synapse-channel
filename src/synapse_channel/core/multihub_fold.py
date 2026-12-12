@@ -575,7 +575,7 @@ def fold_observed_state(events: Iterable[HubEvent]) -> ObservedState:
     -------
     ObservedState
         The non-authoritative board (a verified causal head when unique, then
-        last-write-wins among unresolved heads), its winning-event provenance,
+        last-write-wins only among unresolved heads), its winning-event provenance,
         payload-free unresolved divergence records, the grow-only progress
         ledger, and the observed claim view (latest claim per task, cleared on
         release or once the granting hub's own journal reaches its lease). No claim is
@@ -604,8 +604,8 @@ def fold_observed_state(events: Iterable[HubEvent]) -> ObservedState:
         heads, contenders = _verified_task_heads(
             tuple(task_events), all_task_events=all_task_events
         )
-        if not heads:
-            heads = tuple(task_events)
+        # Each task has at least one event. Cycle rejection leaves an acyclic
+        # graph, so at least one head exists and ancestors never re-enter the vote.
         winner = max(heads, key=lambda item: item.order_key)
         winner_contender = contenders[winner.identity]
         head_identities = {event.identity for event in heads}

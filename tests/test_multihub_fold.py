@@ -159,6 +159,42 @@ def test_verified_cross_hub_parent_suppresses_only_its_ancestor() -> None:
     assert provenance.to_dict()["causal_parent"] == reference.to_dict()
 
 
+def test_sibling_updates_remain_in_conflict_until_one_hub_joins_both_histories() -> None:
+    """A fast ancestor never reappears as a winner when two descendants share it."""
+    root = _ev("a", 1, 900.0, EventKind.LEDGER_TASK, task_id="T", title="ancestor")
+
+    def update(hub: str, seq: int, ts: float, title: str, parent: HubEvent) -> HubEvent:
+        """Bind a real ledger update to the exact observed parent content."""
+        return HubEvent(
+            hub_id=hub,
+            seq=seq,
+            ts=ts,
+            kind=EventKind.LEDGER_TASK,
+            payload=task_event_payload(
+                {"task_id": "T", "title": title},
+                TaskCausalParent(parent.hub_id, parent.seq, event_fingerprint(parent)),
+            ),
+        )
+
+    left = update("b", 1, 10.0, "left", root)
+    right = update("c", 1, 20.0, "right", root)
+    split = fold_observed_state(merge_event_logs([right], [root], [left]))
+    assert split.board["T"]["title"] == "right"
+    assert not split.board_provenance["T"].causal
+    assert [(c.hub_id, c.seq) for c in split.board_conflicts["T"].contenders] == [
+        ("b", 1),
+        ("c", 1),
+    ]
+
+    # The local sequence incorporates left, while the explicit reference incorporates right.
+    joined = update("b", 2, 2.0, "joined", right)
+    resolved = fold_observed_state(merge_event_logs([root], [left, joined], [right]))
+    assert resolved.board["T"]["title"] == "joined"
+    assert resolved.board_conflicts == {}
+    assert resolved.board_provenance["T"].causal
+    assert resolved.board_provenance["T"].event_fingerprint == event_fingerprint(joined)
+
+
 def test_unresolved_third_head_keeps_display_winner_explicitly_noncausal() -> None:
     parent = _ev("hub-a", 1, 1.0, EventKind.LEDGER_TASK, task_id="T", title="parent")
     child = HubEvent(
@@ -295,6 +331,10 @@ def test_verified_parent_cycle_is_rejected_without_erasing_implicit_head() -> No
 
     assert heads == (later,)
     assert contenders[earlier.identity].causal_parent_status == "cycle-rejected"
+    observed = fold_observed_state(merge_event_logs([earlier, later]))
+    assert observed.board["T"]["title"] == "later"
+    assert observed.board_conflicts == {}
+    assert observed.board_provenance["T"].seq == 2
 
 
 def test_parent_verifier_rejects_self_identity_and_ignores_external_graph_node() -> None:

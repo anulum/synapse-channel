@@ -20,6 +20,10 @@ execution evidence when carrying a release claim forward.
 
 ### Changed
 
+- Make the multi-hub board select only among task heads. Regression tests
+  cover two updates sharing a parent, their resolution across hubs, and a
+  clock that puts the ancestor ahead of both updates.
+
 - The development test suite now checks the capability inventory,
   guarantee register and invariant status report against reviewed
   snapshots. Refresh the development environment from the updated lock

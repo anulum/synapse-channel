@@ -317,6 +317,13 @@ must not use the display winner as authoritative task truth. A `causal: true` pr
 means a verified parent chain selected a unique head, not that the observed board grants
 local authority.
 
+If two hubs publish different updates to the same parent, both updates
+remain visible as contenders. The parent cannot win even if its clock ran
+ahead. A subsequent update on one hub can resolve the conflict by citing
+the other update as its causal parent. Its local sequence already covers
+the first update. If explicit references create a cycle, the fold discards
+those references for that task and keeps the per-hub sequence order.
+
 Malformed parent metadata is privately refused before a local task write or
 retry-key result is committed. Authored validation reasons are preserved;
 unexpected parser faults return fixed text. A corrected request can reuse the
