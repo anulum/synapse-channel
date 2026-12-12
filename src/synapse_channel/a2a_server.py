@@ -148,7 +148,7 @@ class SynapseAgentRuntime:
             raise TimeoutError("A2A operation timed out") from None
 
     def stop(self) -> None:
-        """Cancel private-loop tasks, then stop and close the event loop."""
+        """Drain private tasks and close the client transport before stopping its loop."""
         self.agent.running = False
         if self.loop.is_closed():
             return
@@ -156,7 +156,7 @@ class SynapseAgentRuntime:
             self.loop.close()
             return
         connection = self.agent.connection
-        drained = asyncio.run_coroutine_threadsafe(self._cancel_pending_tasks(), self.loop)
+        drained = asyncio.run_coroutine_threadsafe(self._drain(), self.loop)
         try:
             drained.result(timeout=2.0)
         except FutureTimeoutError:
@@ -178,14 +178,26 @@ class SynapseAgentRuntime:
         if not self.loop.is_closed():
             self.loop.close()
 
+    async def _drain(self) -> None:
+        """Retain the socket even if cancellation interrupts the SDK close handshake."""
+        connection = self.agent.connection
+        await self._cancel_pending_tasks()
+        await self._settle_transport(connection)
+
     async def _finish_timed_out_drain(self, connection: ClientConnection | None) -> None:
         """Close TCP and give cancelled tasks time to settle before loop shutdown."""
         if connection is None:
             connection = self.agent.connection
-        if connection is not None:
-            connection.transport.abort()
-            await connection.wait_closed()
+        await self._settle_transport(connection)
         await self._cancel_pending_tasks()
+
+    @staticmethod
+    async def _settle_transport(connection: ClientConnection | None) -> None:
+        """Join TCP teardown on the owning loop, aborting an unfinished handshake."""
+        if connection is not None:
+            if not connection.transport.is_closing():
+                connection.transport.abort()
+            await connection.wait_closed()
 
     @staticmethod
     async def _cancel_pending_tasks() -> None:

@@ -18,6 +18,12 @@ execution evidence when carrying a release claim forward.
 
 ## [Unreleased]
 
+### Fixed
+
+- The A2A bridge now closes its connection to the hub when shutdown
+  interrupts a WebSocket closing handshake. The client socket could
+  previously stay open after the event loop stopped.
+
 ## [0.99.76] - 2026-12-11
 
 Synapse Channel 0.99.76 starts every process of the package through one

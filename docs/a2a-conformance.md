@@ -55,6 +55,12 @@ push-notification configuration storage, and authenticated task-scoped delivery
 evidence. The matrix marks these as
 `supported` or `partial` according to the local behaviour and its limits.
 
+When `synapse a2a-serve` stops, the bridge drains its pending work and closes
+the WebSocket to the hub before it shuts down the client event loop. If
+cancellation interrupts the closing handshake, the bridge aborts the remaining
+TCP connection and waits for the socket to close. This releases the local
+socket even when the hub has yet to reply.
+
 The HTTP+JSON edge derives exact Host authorities from the advertised endpoint
 on every CLI start and enforces them before authentication and routing on every
 route. A present browser Origin is independently denied unless explicitly

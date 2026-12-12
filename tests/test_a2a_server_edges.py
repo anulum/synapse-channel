@@ -16,6 +16,7 @@ from typing import Any
 from urllib.error import URLError
 
 import pytest
+from websockets.protocol import State
 
 from a2a_server_helpers import RecordingAgent
 from hub_e2e_helpers import connect_agent, free_port, running_hub
@@ -221,6 +222,34 @@ def test_synapse_agent_runtime_stop_closes_unstarted_loop() -> None:
     runtime.stop()
     assert not agent.running
     assert runtime.loop.is_closed()
+
+
+async def test_stop_joins_client_already_waiting_for_close_reply() -> None:
+    """Stopping during an unanswered close handshake must release the client socket."""
+    async with running_hub() as (hub, uri):
+        agent = SynapseAgent("A2A-CLOSING", uri=uri, verbose=False)
+        runtime = SynapseAgentRuntime(agent)
+        try:
+            assert await asyncio.to_thread(runtime.start, ready_timeout=3.0)
+            connection = agent.connection
+            assert connection is not None
+            sock = connection.transport.get_extra_info("socket")
+            assert sock is not None and sock.fileno() >= 0
+            server = hub.agent_sockets[agent.name]
+            server.transport.pause_reading()
+            try:
+                agent.running = False
+                assert await hub.send_to_agent(agent.name, hub.system("stop listening"))
+                async with asyncio.timeout(3.0):
+                    while connection.state is not State.CLOSING:
+                        await asyncio.sleep(0.01)
+                await asyncio.to_thread(runtime.stop)
+                assert sock.fileno() == -1
+                assert runtime.loop.is_closed()
+            finally:
+                server.transport.resume_reading()
+        finally:
+            await asyncio.to_thread(runtime.stop)
 
 
 async def _stall_drain(entered: threading.Event, cancelling: threading.Event) -> None:
