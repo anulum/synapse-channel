@@ -7,8 +7,11 @@
 # SYNAPSE_CHANNEL — tests for the recalled-memory prompt boundary
 """Exercise hostile snippets, honesty labels, and deterministic size caps."""
 
+from typing import cast
+
 import pytest
 
+from invalid_arguments import invalid_arguments
 from synapse_channel.participants import memory_boundary
 from synapse_channel.participants.memory_boundary import (
     MEMORY_FENCE_CLOSE,
@@ -95,11 +98,20 @@ def test_renderer_reports_omitted_hits_when_the_block_has_room() -> None:
     ("max_hits", "max_chars"),
     [(0, 512), (True, 512), (1.5, 512), (1, 319), (1, True), (1, 512.5)],
 )
-def test_renderer_rejects_invalid_bounds(max_hits: object, max_chars: object) -> None:
+def test_renderer_rejects_invalid_bounds(
+    max_hits: object, max_chars: object, pytestconfig: pytest.Config
+) -> None:
     result = MemoryRecallResult("q", (), True, "REMANENTIA", "")
-    with pytest.raises(ValueError):
-        render_memory_context(
-            result,
-            max_hits=max_hits,  # type: ignore[arg-type] # not an int
-            max_chars=max_chars,  # type: ignore[arg-type] # not an int
-        )
+    # Both the renderer and its bounds validator receive the malformed value.
+    invalid = "max_hits" if isinstance(max_hits, float) else "max_chars"
+    errors = (
+        (invalid, invalid) if isinstance(max_hits, float) or isinstance(max_chars, float) else ()
+    )
+    with (
+        invalid_arguments(pytestconfig, "participants.memory_boundary", *errors),
+        pytest.raises(
+            ValueError,
+            match="max_hits" if type(max_hits) is not int or max_hits <= 0 else "max_chars",
+        ),
+    ):
+        render_memory_context(result, max_hits=cast(int, max_hits), max_chars=cast(int, max_chars))

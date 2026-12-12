@@ -14,6 +14,7 @@ from typing import cast
 
 import pytest
 
+from invalid_arguments import invalid_arguments
 from synapse_channel.core.protected_write_openat2 import verify_protected_openat2_path
 
 
@@ -38,13 +39,16 @@ from synapse_channel.core.protected_write_openat2 import verify_protected_openat
     ],
 )
 def test_invalid_descriptor_path_representation_refuses_before_kernel_access(
-    root: object, parent: object, leaf: object, relative: object
+    root: object, parent: object, leaf: object, relative: object, pytestconfig: pytest.Config
 ) -> None:
     """Malformed public inputs cannot reach accidental stdio or traversal descriptors."""
+    # Both the public operation and the descriptor validator check the path.
+    expected = ("relative_path", "relative_path") if relative is None else ()
     with pytest.raises(ValueError, match="invalid protected openat2 path or descriptor"):
-        verify_protected_openat2_path(
-            cast(int, root), cast(str, relative), cast(int, parent), cast(int | None, leaf)
-        )
+        with invalid_arguments(pytestconfig, "core.protected_write_openat2", *expected):
+            verify_protected_openat2_path(
+                cast(int, root), cast(str, relative), cast(int, parent), cast(int | None, leaf)
+            )
 
 
 def test_openat2_refuses_unknown_platform_profile_before_descriptor_access(

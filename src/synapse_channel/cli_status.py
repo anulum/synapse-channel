@@ -315,7 +315,7 @@ def status_to_json(status: HubStatus) -> dict[str, object]:
 class _StatusStream(Protocol):
     """The write, flush, and TTY checks a status watch actually uses."""
 
-    def write(self, text: str) -> int:
+    def write(self, text: str, /) -> int:
         """Append one chunk and return how many characters were accepted."""
         ...
 

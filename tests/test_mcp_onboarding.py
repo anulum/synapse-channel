@@ -11,6 +11,7 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -145,13 +146,14 @@ def test_cmd_refuses_an_unsafe_derived_identity(
     monkeypatch.delenv("SYN_IDENTITY", raising=False)
     monkeypatch.setattr(ergonomics, "cwd_basename", lambda: "home")
 
-    namespace = type("Args", (), {"name": None})()
+    namespace = cli.build_parser().parse_args(["mcp"])
 
     assert cli_mcp._cmd_mcp(namespace) == 2
     assert "cannot derive a safe project identity" in capsys.readouterr().err
 
 
 def test_cmd_reports_resolved_identity_only_on_stderr(
+    tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -162,20 +164,25 @@ def test_cmd_reports_resolved_identity_only_on_stderr(
         return 0
 
     monkeypatch.setattr(cli_mcp, "serve_stdio", stop)
-    namespace = type(
-        "Args",
-        (),
-        {
-            "uri": "ws://localhost:1",
-            "name": "PROJ/client",
-            "token": None,
-            "request_timeout": 1.0,
-            "ready_timeout": 1.0,
-            "role": ["PROJ/reviewer"],
-            "inbox_feed": "/tmp/feed",
-            "inbox_cursor": "/tmp/cursor",
-        },
-    )()
+    namespace = cli.build_parser().parse_args(
+        [
+            "mcp",
+            "--uri",
+            "ws://localhost:1",
+            "--name",
+            "PROJ/client",
+            "--request-timeout",
+            "1",
+            "--ready-timeout",
+            "1",
+            "--role",
+            "PROJ/reviewer",
+            "--inbox-feed",
+            str(tmp_path / "feed"),
+            "--inbox-cursor",
+            str(tmp_path / "cursor"),
+        ]
+    )
 
     assert cli_mcp._cmd_mcp(namespace) == 0
     captured = capsys.readouterr()
@@ -193,17 +200,19 @@ def test_cmd_surfaces_an_ambient_identity_override_only_on_stderr(
 
     monkeypatch.setenv("SYN_IDENTITY", "OTHER/foreign")
     monkeypatch.setattr(cli_mcp, "serve_stdio", stop)
-    namespace = type(
-        "Args",
-        (),
-        {
-            "uri": "ws://localhost:1",
-            "name": "PROJ/client",
-            "token": None,
-            "request_timeout": 1.0,
-            "ready_timeout": 1.0,
-        },
-    )()
+    namespace = cli.build_parser().parse_args(
+        [
+            "mcp",
+            "--uri",
+            "ws://localhost:1",
+            "--name",
+            "PROJ/client",
+            "--request-timeout",
+            "1",
+            "--ready-timeout",
+            "1",
+        ]
+    )
 
     assert cli_mcp._cmd_mcp(namespace) == 0
     captured = capsys.readouterr()

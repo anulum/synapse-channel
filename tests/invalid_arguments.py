@@ -56,3 +56,13 @@ def invalid_arguments(pytestconfig: pytest.Config, module: str, *arguments: str)
         config.typecheck_fail_callback = previous
         if not unexpected:
             assert not remaining, f"Missing runtime argument errors for {module}: {remaining}"
+
+
+@contextmanager
+def missing_return(pytestconfig: pytest.Config) -> Iterator[None]:
+    """Only a declaration whose return type excludes None should fail the runtime check."""
+    if pytestconfig.getoption("typeguard_packages", default=None):
+        with pytest.raises(TypeCheckError, match=r"^the return value \(None\) "):
+            yield
+    else:
+        yield

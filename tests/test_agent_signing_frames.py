@@ -9,46 +9,20 @@
 
 from __future__ import annotations
 
+import asyncio
 import importlib
 import json
 from pathlib import Path
-from typing import cast
+from typing import Any
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-from websockets.asyncio.client import ClientConnection
+from websockets.asyncio.server import ServerConnection, serve
 
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.client.frame_signing_client import ClientFrameSession
 from synapse_channel.core.identity_keys import write_signing_key
 from synapse_channel.core.protocol import MessageType
-
-
-class _Socket:
-    """Fake socket that records sends and ends the read loop at once."""
-
-    def __init__(self) -> None:
-        self.sent: list[str] = []
-
-    async def send(self, raw: str | bytes) -> None:
-        self.sent.append(raw.decode() if isinstance(raw, bytes) else raw)
-
-    def __aiter__(self) -> _Socket:
-        return self
-
-    async def __anext__(self) -> str:
-        raise StopAsyncIteration
-
-
-class _Open:
-    def __init__(self, socket: _Socket) -> None:
-        self._socket = socket
-
-    async def __aenter__(self) -> _Socket:
-        return self._socket
-
-    async def __aexit__(self, *_exc: object) -> None:
-        return None
 
 
 def _freeze(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -71,13 +45,14 @@ def _freeze(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(signing.secrets, "token_urlsafe", nonce)
 
 
-def _agent(tmp_path: Path) -> SynapseAgent:
+def _agent(tmp_path: Path, uri: str) -> SynapseAgent:
     identity = tmp_path / "id.pem"
     card = tmp_path / "card.pem"
     write_signing_key(identity, Ed25519PrivateKey.from_private_bytes(bytes(range(1, 33))))
     write_signing_key(card, Ed25519PrivateKey.from_private_bytes(bytes(range(33, 65))))
     return SynapseAgent(
         "proj/seat",
+        uri=uri,
         verbose=False,
         machine_identity=False,
         identity_key_path=str(identity),
@@ -101,21 +76,21 @@ async def test_signed_frames_stay_byte_identical(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _freeze(monkeypatch)
-    agent = _agent(tmp_path)
-    socket = _Socket()
+    frames: list[dict[str, Any]] = []
 
-    def open_socket(*_args: object, **_kwargs: object) -> _Open:
-        return _Open(socket)
+    async def capture(peer: ServerConnection) -> None:
+        frames.append(json.loads(await peer.recv()))
+        await agent.send_message(MessageType.CLAIM, target="System", payload="task-a")
+        agent.session.frame_session = ClientFrameSession("hub-a", "session-nonce")
+        await agent.send_message(MessageType.CHAT, target="all", payload="hello")
+        agent.session.frame_session = None
+        await agent.advertise(description="reads", skills=("review",))
+        for _ in range(3):
+            frames.append(json.loads(await peer.recv()))
 
-    monkeypatch.setattr("synapse_channel.client.agent_lifecycle.connect", open_socket)
-    await agent.connect()
-    agent.transport.connection = cast(ClientConnection, socket)
-    await agent.send_message(MessageType.CLAIM, target="System", payload="task-a")
-    agent.session.frame_session = ClientFrameSession("hub-a", "session-nonce")
-    await agent.send_message(MessageType.CHAT, target="all", payload="hello")
-    agent.session.frame_session = None
-    await agent.advertise(description="reads", skills=("review",))
-    frames = [json.loads(raw) for raw in socket.sent]
+    async with serve(capture, "127.0.0.1", 0) as server:
+        agent = _agent(tmp_path, f"ws://127.0.0.1:{server.sockets[0].getsockname()[1]}")
+        await asyncio.wait_for(agent.connect(), timeout=10)
     assert [frame["type"] for frame in frames] == [
         MessageType.HEARTBEAT,
         MessageType.CLAIM,

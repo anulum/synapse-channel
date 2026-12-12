@@ -22,8 +22,6 @@ ECMAScript's). A string holding a lone surrogate cannot be encoded and is
 refused.
 """
 
-from __future__ import annotations
-
 import base64
 import copy
 import json

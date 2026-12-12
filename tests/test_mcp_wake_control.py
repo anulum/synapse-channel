@@ -18,6 +18,7 @@ from typing import Any
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
+from invalid_arguments import invalid_arguments
 from mcp_http_helpers import provision
 from synapse_channel.mcp.http_config import load_http_auth_config
 from synapse_channel.mcp.wake_admission import WakeAdmission
@@ -166,11 +167,14 @@ def test_invalid_control_inputs_do_not_create_a_ledger(
     action: Any,
     identifier: Any,
     fence: Any,
+    pytestconfig: pytest.Config,
 ) -> None:
     _, ledger, _ = operator_ledger(tmp_path)
     absent = WakeLedger(tmp_path / "absent", ledger.scope)
+    expected = ("action",) if action == "other" else ("delivery_id",) if identifier is None else ()
     with pytest.raises(WakeLedgerError, match="invalid wake control request"):
-        absent.control_delivery(action, identifier, fence, 100)
+        with invalid_arguments(pytestconfig, "mcp.wake_ledger", *expected):
+            absent.control_delivery(action, identifier, fence, 100)
     assert not absent.path.exists()
 
 

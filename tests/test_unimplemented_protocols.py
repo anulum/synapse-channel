@@ -11,6 +11,9 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable
 from typing import cast
 
+import pytest
+
+from invalid_arguments import missing_return
 from synapse_channel.ack import AckIdentity
 from synapse_channel.cli_doctor_federation import (
     _Connector as DoctorConnector,
@@ -59,69 +62,70 @@ async def _await(member: object, *args: object) -> object:
     return await function(*args)
 
 
-def _read(member: object) -> object:
+def _assert_empty_property(pytestconfig: pytest.Config, member: object) -> None:
     """Call one protocol property body. A real type supplies its own."""
 
     function = cast(property, member).fget
     assert function is not None
-    return cast(Callable[[object], object], function)(object())
+    with missing_return(pytestconfig):
+        assert cast(Callable[[object], object], function)(object()) is None
 
 
-def test_an_unimplemented_ack_identity_does_not_name_anyone() -> None:
+def test_an_unimplemented_ack_identity_does_not_name_anyone(pytestconfig: pytest.Config) -> None:
     """The declaration reads nothing. The ergonomics identity supplies the names."""
 
-    assert _read(AckIdentity.project) is None
-    assert _read(AckIdentity.identity) is None
+    _assert_empty_property(pytestconfig, AckIdentity.project)
+    _assert_empty_property(pytestconfig, AckIdentity.identity)
 
 
-def test_an_unimplemented_commit_identity_does_not_name_anyone() -> None:
+def test_an_unimplemented_commit_identity_does_not_name_anyone(pytestconfig: pytest.Config) -> None:
     """The declaration reads nothing. The resolved identity supplies the names."""
 
-    assert _read(IdentityLike.project) is None
-    assert _read(IdentityLike.identity) is None
+    _assert_empty_property(pytestconfig, IdentityLike.project)
+    _assert_empty_property(pytestconfig, IdentityLike.identity)
 
 
-def test_an_unimplemented_lock_identity_does_not_name_anyone() -> None:
+def test_an_unimplemented_lock_identity_does_not_name_anyone(pytestconfig: pytest.Config) -> None:
     """The declaration reads nothing. The query identity supplies the names."""
 
-    assert _read(LockIdentity.project) is None
-    assert _read(LockIdentity.identity) is None
+    _assert_empty_property(pytestconfig, LockIdentity.project)
+    _assert_empty_property(pytestconfig, LockIdentity.identity)
 
 
-def test_an_unimplemented_inbox_identity_does_not_name_anyone() -> None:
+def test_an_unimplemented_inbox_identity_does_not_name_anyone(pytestconfig: pytest.Config) -> None:
     """The declaration reads nothing. The inbox identity supplies the names."""
 
-    assert _read(InboxIdentity.project) is None
-    assert _read(InboxIdentity.identity) is None
+    _assert_empty_property(pytestconfig, InboxIdentity.project)
+    _assert_empty_property(pytestconfig, InboxIdentity.identity)
 
 
-def test_an_unimplemented_reap_identity_does_not_name_a_waiter() -> None:
+def test_an_unimplemented_reap_identity_does_not_name_a_waiter(pytestconfig: pytest.Config) -> None:
     """The declaration reads nothing. The reaper identity supplies the names."""
 
-    assert _read(ReapIdentity.project) is None
-    assert _read(ReapIdentity.identity) is None
-    assert _read(ReapIdentity.waiter_name) is None
+    _assert_empty_property(pytestconfig, ReapIdentity.project)
+    _assert_empty_property(pytestconfig, ReapIdentity.identity)
+    _assert_empty_property(pytestconfig, ReapIdentity.waiter_name)
 
 
-def test_an_unimplemented_fingerprint_event_carries_nothing() -> None:
+def test_an_unimplemented_fingerprint_event_carries_nothing(pytestconfig: pytest.Config) -> None:
     """The declaration reads nothing. A stored hub event supplies the fields."""
 
-    assert _read(FingerprintableHubEvent.hub_id) is None
-    assert _read(FingerprintableHubEvent.seq) is None
-    assert _read(FingerprintableHubEvent.ts) is None
-    assert _read(FingerprintableHubEvent.kind) is None
-    assert _read(FingerprintableHubEvent.payload) is None
+    _assert_empty_property(pytestconfig, FingerprintableHubEvent.hub_id)
+    _assert_empty_property(pytestconfig, FingerprintableHubEvent.seq)
+    _assert_empty_property(pytestconfig, FingerprintableHubEvent.ts)
+    _assert_empty_property(pytestconfig, FingerprintableHubEvent.kind)
+    _assert_empty_property(pytestconfig, FingerprintableHubEvent.payload)
 
 
-def test_an_unimplemented_benchmark_run_measures_nothing() -> None:
+def test_an_unimplemented_benchmark_run_measures_nothing(pytestconfig: pytest.Config) -> None:
     """The declaration reads nothing. A stored benchmark run supplies the fields."""
 
-    assert _read(BenchmarkRun.run_id) is None
-    assert _read(BenchmarkRun.started_at) is None
-    assert _read(BenchmarkRun.package_version) is None
-    assert _read(BenchmarkRun.cpu_model) is None
-    assert _read(BenchmarkRun.governor) is None
-    assert _read(BenchmarkRun.metrics) is None
+    _assert_empty_property(pytestconfig, BenchmarkRun.run_id)
+    _assert_empty_property(pytestconfig, BenchmarkRun.started_at)
+    _assert_empty_property(pytestconfig, BenchmarkRun.package_version)
+    _assert_empty_property(pytestconfig, BenchmarkRun.cpu_model)
+    _assert_empty_property(pytestconfig, BenchmarkRun.governor)
+    _assert_empty_property(pytestconfig, BenchmarkRun.metrics)
 
 
 def test_an_unimplemented_replay_index_records_nothing() -> None:
@@ -131,36 +135,46 @@ def test_an_unimplemented_replay_index_records_nothing() -> None:
     assert classify(object(), "log", 1, "receipt") is None
 
 
-async def test_an_unimplemented_doctor_socket_does_not_transmit() -> None:
+async def test_an_unimplemented_doctor_socket_does_not_transmit(
+    pytestconfig: pytest.Config,
+) -> None:
     """The probe declarations transmit nothing. A live socket supplies the frames."""
 
     assert await _await(DoctorSocket.send, object(), "frame") is None
-    assert await _await(DoctorSocket.recv, object()) is None
-    assert _call(DoctorConnector.__call__, object(), "ws://peer") is None
+    with missing_return(pytestconfig):
+        assert await _await(DoctorSocket.recv, object()) is None
+    with missing_return(pytestconfig):
+        assert _call(DoctorConnector.__call__, object(), "ws://peer") is None
     assert _call(DoctorTransport.get_extra_info, object(), "ssl_object") is None
     assert _call(DoctorCertificate.getpeercert, object(), binary_form=True) is None
 
 
-async def test_an_unimplemented_fetch_socket_does_not_transmit() -> None:
+async def test_an_unimplemented_fetch_socket_does_not_transmit(pytestconfig: pytest.Config) -> None:
     """The fetch declarations transmit nothing. A live socket supplies the frames."""
 
     assert await _await(FetchSocket.send, object(), "frame") is None
-    assert await _await(FetchSocket.recv, object()) is None
-    assert _call(FetchConnector.__call__, object(), "ws://peer") is None
+    with missing_return(pytestconfig):
+        assert await _await(FetchSocket.recv, object()) is None
+    with missing_return(pytestconfig):
+        assert _call(FetchConnector.__call__, object(), "ws://peer") is None
     assert _call(FetchTransport.get_extra_info, object(), "ssl_object") is None
 
 
-async def test_an_unimplemented_forward_socket_does_not_transmit() -> None:
+async def test_an_unimplemented_forward_socket_does_not_transmit(
+    pytestconfig: pytest.Config,
+) -> None:
     """The forward declarations transmit nothing. A live socket supplies the frame."""
 
     assert await _await(ForwardSocket.send, object(), "frame") is None
-    assert _call(ForwardConnector.__call__, object(), "ws://owner") is None
+    with missing_return(pytestconfig):
+        assert _call(ForwardConnector.__call__, object(), "ws://owner") is None
 
 
-def test_an_unimplemented_response_reader_does_not_read() -> None:
+def test_an_unimplemented_response_reader_does_not_read(pytestconfig: pytest.Config) -> None:
     """The reader declaration returns nothing. A real response supplies the bytes."""
 
-    assert _call(_Readable.read, object(), 8) is None
+    with missing_return(pytestconfig):
+        assert _call(_Readable.read, object(), 8) is None
 
 
 def test_an_unimplemented_tls_peer_does_not_present_a_certificate() -> None:

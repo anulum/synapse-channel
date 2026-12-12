@@ -15,6 +15,7 @@ from typing import Any
 
 import pytest
 
+from invalid_arguments import invalid_arguments
 from synapse_channel.operations.spec import (
     QUALIFICATIONS,
     RUNNABLE,
@@ -160,9 +161,14 @@ def test_arguments_become_typed_values() -> None:
         ({"thread": SESSION, "api_key": "ref:"}, "not a valid secret_ref"),
     ],
 )
-def test_arguments_that_do_not_fit_are_refused(raw: dict[str, Any], message: str) -> None:
+def test_arguments_that_do_not_fit_are_refused(
+    raw: dict[str, Any], message: str, pytestconfig: pytest.Config
+) -> None:
+    # Both the argument map and the individual value require text.
+    expected = ("raw", "raw") if any(not isinstance(v, str) for v in raw.values()) else ()
     with pytest.raises(OperationSpecError, match=message):
-        queue_message().arguments_from(raw)
+        with invalid_arguments(pytestconfig, "operations.spec", *expected):
+            queue_message().arguments_from(raw)
 
 
 def test_a_description_survives_the_trip_through_plain_data() -> None:

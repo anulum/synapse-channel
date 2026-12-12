@@ -13,6 +13,7 @@ from typing import cast
 
 import pytest
 
+from invalid_arguments import invalid_arguments
 from synapse_channel.core.aef_canonical import IJSON_MAX_INTEGER, IJSON_MIN_INTEGER
 from synapse_channel.core.aef_time import (
     AefTimestampError,
@@ -62,9 +63,13 @@ def test_non_finite_legacy_timestamps_are_rejected(seconds: float) -> None:
 
 
 @pytest.mark.parametrize("seconds", [True, False, "1.25", None])
-def test_non_numeric_legacy_timestamps_are_rejected(seconds: object) -> None:
+def test_non_numeric_legacy_timestamps_are_rejected(
+    seconds: object, pytestconfig: pytest.Config
+) -> None:
+    expected = () if isinstance(seconds, int | float) else ("seconds",)
     with pytest.raises(AefTimestampError, match="integer or float"):
-        legacy_seconds_to_epoch_ms(cast("int | float", seconds))
+        with invalid_arguments(pytestconfig, "core.aef_time", *expected):
+            legacy_seconds_to_epoch_ms(cast("int | float", seconds))
 
 
 def test_huge_integer_is_rejected_without_decimal_string_conversion() -> None:
@@ -82,9 +87,13 @@ def test_epoch_millisecond_range_is_enforced(timestamp_ms: int) -> None:
 
 
 @pytest.mark.parametrize("timestamp_ms", [True, 1.5, "1000", None])
-def test_legacy_projection_requires_an_integer_millisecond(timestamp_ms: object) -> None:
+def test_legacy_projection_requires_an_integer_millisecond(
+    timestamp_ms: object, pytestconfig: pytest.Config
+) -> None:
+    expected = () if isinstance(timestamp_ms, int) else ("timestamp_ms",)
     with pytest.raises(AefTimestampError, match="integer number of milliseconds"):
-        epoch_ms_to_legacy_seconds(cast(int, timestamp_ms))
+        with invalid_arguments(pytestconfig, "core.aef_time", *expected):
+            epoch_ms_to_legacy_seconds(cast(int, timestamp_ms))
 
 
 @pytest.mark.parametrize("timestamp_ms", [-1_234_567, -1, 0, 1, 1_234_567])

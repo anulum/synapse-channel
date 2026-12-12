@@ -11,7 +11,7 @@ from __future__ import annotations
 import ssl
 from dataclasses import replace
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from cryptography.hazmat.primitives import serialization
@@ -25,7 +25,7 @@ from synapse_channel.core.federation import FederationBundle, FederationPeer, Sc
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.journal import RELAY_DIRECTION_IN, RELAY_DIRECTION_OUT, EventKind
 from synapse_channel.core.multihub_serving import MultiHubServingGrant, MultiHubServingPolicy
-from synapse_channel.core.namespace_ownership import NamespaceOwnership
+from synapse_channel.core.namespace_ownership import NamespaceOwnership, OwnershipDecision
 from synapse_channel.core.operator_relay_routing import RelayRoute, RelayRouteKind
 from synapse_channel.core.operator_relay_transport import (
     OperatorRelayPeer,
@@ -104,19 +104,15 @@ def _relay_owner_policy(namespace: str, origin_id: str, pin: str) -> MultiHubSer
     )
 
 
-class _Decision:
-    def __init__(self, owner_hub_id: str | None) -> None:
-        self.owner_hub_id = owner_hub_id
-
-
-class _Ownership:
-    def __init__(self, owner_hub_id: str | None = "syn-owner") -> None:
-        self._owner = owner_hub_id
+class _Ownership(NamespaceOwnership):
+    def __init__(self, owner_hub_id: str = "syn-owner") -> None:
+        super().__init__(owners={"lab-a/shared": owner_hub_id}, local_hub_id="syn-origin")
         self.resolve_calls: list[tuple[str, tuple[str, ...]]] = []
 
-    def resolve(self, namespace: str, *, asserting_hubs: Iterable[str]) -> Any:
-        self.resolve_calls.append((namespace, tuple(asserting_hubs)))
-        return _Decision(self._owner)
+    def resolve(self, namespace: str, *, asserting_hubs: Iterable[str] = ()) -> OwnershipDecision:
+        hubs = tuple(asserting_hubs)
+        self.resolve_calls.append((namespace, hubs))
+        return super().resolve(namespace, asserting_hubs=hubs)
 
 
 class _Recorder:
@@ -135,18 +131,18 @@ def _build(
     *,
     ownership: _Ownership | None,
     forwarder: Any,
-    journal: object | None = None,
+    journal: EventStore | None = None,
     observed: Any = None,
     recorder: _Recorder,
     acl_policy: AclPolicy | None = _RELAY_GRANT,
 ) -> orf.OperatorRelayForwarding:
     return orf.OperatorRelayForwarding(
-        namespace_ownership=cast("NamespaceOwnership | None", ownership),
+        namespace_ownership=ownership,
         relay_peers=None,
         relay_forwarder=forwarder,
         observed_asserting_hubs=observed,
         hub_id="syn-origin",
-        journal=cast("EventStore | None", journal),
+        journal=journal,
         send_json=recorder.send_json,
         system=recorder.system,
         acl_policy=acl_policy,
@@ -254,16 +250,17 @@ class TestHandledPaths:
             return verdict
 
         rec = _Recorder()
-        gate = _build(
-            ownership=_Ownership(),
-            forwarder=_forwarder,
-            journal=object(),
-            observed=lambda ns: ["syn-observer"],
-            recorder=rec,
-        )
-        proceed = await gate.route(
-            "alice", MessageType.OPERATOR_RELAY_REQUEST, {"namespace": "lab-a/shared"}, object()
-        )
+        with EventStore(":memory:") as journal:
+            gate = _build(
+                ownership=_Ownership(),
+                forwarder=_forwarder,
+                journal=journal,
+                observed=lambda ns: ["syn-observer"],
+                recorder=rec,
+            )
+            proceed = await gate.route(
+                "alice", MessageType.OPERATOR_RELAY_REQUEST, {"namespace": "lab-a/shared"}, object()
+            )
         assert proceed is False
         # The forwarded request carries this hub's id as its origin.
         assert forwarded["request"].origin_hub_id == "syn-origin"
@@ -388,10 +385,13 @@ class TestHandledPaths:
             raise RelayTransportError("owner unreachable")
 
         rec = _Recorder()
-        gate = _build(ownership=_Ownership(), forwarder=_forwarder, journal=object(), recorder=rec)
-        proceed = await gate.route(
-            "alice", MessageType.OPERATOR_RELAY_REQUEST, {"namespace": "lab-a/shared"}, object()
-        )
+        with EventStore(":memory:") as journal:
+            gate = _build(
+                ownership=_Ownership(), forwarder=_forwarder, journal=journal, recorder=rec
+            )
+            proceed = await gate.route(
+                "alice", MessageType.OPERATOR_RELAY_REQUEST, {"namespace": "lab-a/shared"}, object()
+            )
         assert proceed is False
         assert rec.sent[0]["msg_type"] == MessageType.OPERATOR_RELAY_RESULT
         assert rec.sent[0]["detail"] == orf._FORWARD_FAILED

@@ -20,6 +20,7 @@ from typing import Any
 
 import pytest
 
+from invalid_arguments import invalid_arguments
 from synapse_channel.mcp.wake_ledger import WakeLedger
 from synapse_channel.mcp.wake_pointer import MAX_WAKE_INTEGER, WakeLedgerError, WakeScope
 
@@ -134,20 +135,23 @@ def test_actual_process_exit_after_commit_keeps_all_three_pending_sources(tmp_pa
 
 
 @pytest.mark.parametrize(
-    "sources",
+    ("sources", "expected"),
     [
-        [],
-        ("messages", "messages"),
-        ("invalid",),
-        (True,),
-        ([],),
-        ("messages", "tasks", "handoffs", "messages"),
+        ([], ("sources",)),
+        (("messages", "messages"), ()),
+        (("invalid",), ("sources",)),
+        ((True,), ("sources",)),
+        (([],), ("sources",)),
+        (("messages", "tasks", "handoffs", "messages"), ()),
     ],
 )
-def test_invalid_source_sets_refuse_before_creating_storage(tmp_path: Path, sources: Any) -> None:
+def test_invalid_source_sets_refuse_before_creating_storage(
+    tmp_path: Path, sources: Any, expected: tuple[str, ...], pytestconfig: pytest.Config
+) -> None:
     ledger = _ledger(tmp_path / "ledger")
     with pytest.raises(WakeLedgerError, match="invalid wake activity sources"):
-        ledger.observe_page(0, 1, sources=sources)
+        with invalid_arguments(pytestconfig, "mcp.wake_observation", *expected):
+            ledger.observe_page(0, 1, sources=sources)
     assert not ledger.path.exists()
 
 

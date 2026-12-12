@@ -14,6 +14,7 @@ from typing import Any
 
 import pytest
 
+from invalid_arguments import invalid_arguments
 from synapse_channel.core.persistence import EventStore
 from synapse_channel.core.protected_write_storage_layout import (
     ProtectedJournalLayout,
@@ -75,9 +76,13 @@ def test_exact_layout_and_borrowed_descriptor_lifetime(root: int, tmp_path: Path
         {"owner_uid": -1},
     ],
 )
-def test_invalid_enrollment(root: int, options: dict[str, Any]) -> None:
+def test_invalid_enrollment(
+    root: int, options: dict[str, Any], pytestconfig: pytest.Config
+) -> None:
+    expected = ("root_identity",) if options.get("root_identity") == () else ()
     with pytest.raises(ValueError):
-        _inspect(root, **options)
+        with invalid_arguments(pytestconfig, "core.protected_write_storage_layout", *expected):
+            _inspect(root, **options)
 
 
 @pytest.mark.parametrize(

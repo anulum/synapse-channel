@@ -22,6 +22,7 @@ from typing import Any
 
 import pytest
 
+from invalid_arguments import invalid_arguments
 from synapse_channel.core.private_dir import PrivateDirError
 from synapse_channel.core.secure_path import (
     SecurePathError,
@@ -194,6 +195,7 @@ def test_a_launch_record_candidate_can_differ_from_the_file_that_started(tmp_pat
 )
 def test_a_running_process_has_a_start_identity_and_an_image(
     sleeper: subprocess.Popen[bytes],
+    pytestconfig: pytest.Config,
 ) -> None:
     first = process_identity(sleeper.pid)
     second = process_identity(sleeper.pid)
@@ -207,8 +209,10 @@ def test_a_running_process_has_a_start_identity_and_an_image(
     assert bool(first.boot) is LINUX and first.boot == own.boot
     not_numbers: tuple[Any, ...] = (0, -1, True, "12")
     for bad in not_numbers:
+        expected = ("pid",) if isinstance(bad, str) else ()
         with pytest.raises(LaunchRecordError, match="a positive whole number"):
-            process_identity(bad)
+            with invalid_arguments(pytestconfig, "launch_record", *expected):
+                process_identity(bad)
 
 
 def test_a_process_that_has_gone_is_recorded_as_unavailable() -> None:
@@ -367,7 +371,7 @@ def test_a_process_that_exited_and_was_not_collected_is_not_given_an_identity() 
 
 
 def test_a_record_keeps_the_command_as_a_name_a_count_and_a_digest(
-    sleeper: subprocess.Popen[bytes], tmp_path: Path
+    sleeper: subprocess.Popen[bytes], tmp_path: Path, pytestconfig: pytest.Config
 ) -> None:
     command = [sys.executable, "--api-key", "sk-live-do-not-store", "run"]
     moment = datetime(2026, 10, 12, 12, 0, 0, 123456, tzinfo=UTC)
@@ -406,15 +410,16 @@ def test_a_record_keeps_the_command_as_a_name_a_count_and_a_digest(
         make_record(seat="s", command=command, pid=sleeper.pid, declared_vendor="a\x1bb")
     with pytest.raises(LaunchRecordError, match="the key reference is 1 to 256 characters"):
         make_record(seat="s", command=command, pid=sleeper.pid, seat_public_key="k" * 257)
-    for fields, message in (
-        ({"seat": "", "command": command}, "the seat is 1 to 256 characters"),
-        ({"seat": "a\nb", "command": command}, "the seat is 1 to 256 characters"),
-        ({"seat": "s" * 257, "command": command}, "the seat is 1 to 256 characters"),
-        ({"seat": "s", "command": []}, "a launch record needs a command"),
-        ({"seat": "s", "command": [sys.executable, 5]}, "a command is a list of texts"),
-    ):
-        with pytest.raises(LaunchRecordError, match=message):
-            make_record(pid=sleeper.pid, **fields)
+    for invalid_seat in ("", "a\nb", "s" * 257):
+        with pytest.raises(LaunchRecordError, match="the seat is 1 to 256 characters"):
+            make_record(seat=invalid_seat, command=command, pid=sleeper.pid)
+    with pytest.raises(LaunchRecordError, match="a launch record needs a command"):
+        make_record(seat="s", command=[], pid=sleeper.pid)
+    # Both make_record and executable_identity check the command sequence.
+    malformed: list[Any] = [sys.executable, 5]
+    with pytest.raises(LaunchRecordError, match="a command is a list of texts"):
+        with invalid_arguments(pytestconfig, "launch_record", "command", "command"):
+            make_record(seat="s", command=malformed, pid=sleeper.pid)
     with pytest.raises(LaunchRecordError, match="a positive whole number"):
         make_record(seat="s", command=command, pid=0)
 

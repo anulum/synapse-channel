@@ -15,7 +15,7 @@ import json
 import sqlite3
 import time
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 import pytest
 
@@ -53,10 +53,15 @@ from synapse_channel.core.result_verification_record import (
     verification_from_json,
 )
 from synapse_channel.effect_suite.observer import Observer
+from synapse_channel.effect_suite.session import HubSession
+from synapse_channel.effect_suite.workspace import prepare_repository
+from synapse_channel.git.git_runtime import git_executable
 from synapse_channel.operations.component_state import (
     COMPONENT_VERIFIER,
+    plan_read,
     verify_component,
 )
+from synapse_channel.operations.projection import projection_digest
 from synapse_channel.result_verification import verify_file_change, verify_git_publication
 from synapse_channel.result_verification_effects import (
     ServiceStartRecord,
@@ -1229,54 +1234,63 @@ async def test_all_verifier_surfaces_emit_v2_when_attempt_is_known(
     out_m = json.loads(capsys.readouterr().out)
     assert out_m["schema"] == SCHEMA_V2 and out_m["attempt_id"] == ATTEMPT_1
 
-    # 5. Component-state verifier with attempt_id (exercising component_state.verify_component)
-    from synapse_channel.operations import component_state as comp_mod
+    # 5. Run the component's real observing read and verify its projected state.
+    from test_operations_component_state import PERSONAL, SUBJECT, ObservedWorld
 
-    class _FakeRow:
-        operation = "setting.read"
-
-    class _FakePlan:
-        row = _FakeRow()
-        fingerprint = "e" * 64
-
-    monkeypatch.setattr(comp_mod, "observe", lambda *_args, **_kwargs: "f" * 64)
+    world = ObservedWorld(tmp_path, monkeypatch)
+    read = plan_read(world.catalogue, world.target("setting.read"), PERSONAL)
     c_v2 = verify_component(
-        cast(Any, _FakePlan()),
-        "f" * 64,
+        read,
+        projection_digest({"mode": "lax"}),
         operation_id="op-c",
         communication="confirmed_done",
         read_id="r1",
-        subject="Q/checker",
-        grants_path=tmp_path / "grants.json",
-        journal=tmp_path / "journal",
-        timeout=5.0,
+        subject=SUBJECT,
+        grants_path=world.grants,
+        journal=world.journal,
+        timeout=30.0,
         attempt_id=ATTEMPT_1,
     )
     assert c_v2.verifier == COMPONENT_VERIFIER
+    assert c_v2.result == "verified"
     assert c_v2.to_json()["schema"] == SCHEMA_V2 and c_v2.attempt_id == ATTEMPT_1
 
-    # 6. effect_suite.Observer.observe with attempt_id sends v2 verification frame
-    sent: list[dict[str, Any]] = []
+    # 6. Validate the observer's v2 record after a real hub has accepted it.
+    await _verify_observer_attempt(tmp_path)
 
-    class _FakeRepo:
-        path = tmp_path
-        git = "git"
 
-    class _FakeSession:
-        task_id = scene.TASK
-
-        def mark(self) -> int:
-            return 1
-
-        async def ask(self, _msg_type: Any, _match: Any, **fields: Any) -> dict[str, Any]:
-            sent.append(fields)
-            return {"status": "accepted"}
-
-    from synapse_channel.effect_suite import observer as obs_mod
-
-    monkeypatch.setattr(obs_mod, "read_ref", lambda *_a, **_k: "head-sha")
-    obs = Observer(cast(Any, _FakeRepo()), cast(Any, _FakeSession()), scene.TASK)
-    monkeypatch.setattr(obs, "published", lambda _c: False)
-    assert await obs.observe("op-obs", "cand-sha", attempt_id=ATTEMPT_1) == "accepted"
-    assert sent[-1]["verification"]["schema"] == SCHEMA_V2
-    assert sent[-1]["verification"]["attempt_id"] == ATTEMPT_1
+async def _verify_observer_attempt(tmp_path: Path) -> None:
+    repository = prepare_repository(tmp_path, git=git_executable())
+    store = EventStore(tmp_path / "observer.db")
+    store.append(
+        EventKind.OPERATION_DECLARED,
+        {
+            "task_id": scene.TASK,
+            "operation_id": "op-obs",
+            "sender": scene.WORKER,
+            "effect": "git_publication",
+            "repository": "origin",
+            "branch": "main",
+            "revision": repository.commits.x,
+            "intent_sha256": INTENT_SHA,
+            "recorded_at": 1.0,
+        },
+        durable=True,
+    )
+    _seed_attempt(store, "op-obs", ATTEMPT_1, scene.WORKER, approval_seq=1)
+    hub = SynapseHub(journal=store, acl_policy=_policy_with_executors_and_seal())
+    async with running_hub(hub) as (_live, uri):
+        async with HubSession(scene.CHECKER, uri) as session:
+            observer = Observer(repository, session, scene.TASK)
+            status = await observer.observe("op-obs", repository.commits.x, attempt_id=ATTEMPT_1)
+            assert status == "accepted"
+        records = [
+            entry.payload
+            for entry in store.read_all()
+            if entry.kind == EventKind.OPERATION_VERIFIED
+        ]
+        assert len(records) == 1
+        assert records[0]["operation_id"] == "op-obs"
+        assert records[0]["schema"] == SCHEMA_V2
+        assert records[0]["attempt_id"] == ATTEMPT_1
+        assert records[0]["effect"] == "absent"

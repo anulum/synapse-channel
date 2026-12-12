@@ -18,6 +18,7 @@ from typing import Any
 
 import pytest
 
+from invalid_arguments import invalid_arguments
 from synapse_channel.core.ledger import Blackboard
 from synapse_channel.core.owned_index import OwnedWorkIndex
 from synapse_channel.core.owned_pages import read_owned_work
@@ -60,9 +61,10 @@ def test_seek_isolation_moves_and_exact_rollback_revision() -> None:
 
 
 @pytest.mark.parametrize("kind", ["invalid"])
-def test_invalid_index_family_refuses(kind: Any) -> None:
+def test_invalid_index_family_refuses(kind: Any, pytestconfig: pytest.Config) -> None:
     with pytest.raises(ValueError, match="family"):
-        OwnedWorkIndex(kind)
+        with invalid_arguments(pytestconfig, "core.owned_index", "kind"):
+            OwnedWorkIndex(kind)
 
 
 def test_current_board_and_claim_generations_follow_lifecycle_and_publication() -> None:

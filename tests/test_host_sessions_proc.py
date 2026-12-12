@@ -21,6 +21,7 @@ import pytest
 
 from _platform_caps import PROC_AVAILABLE, requires_proc
 from _sandbox_coverage import coverage_data_bind
+from invalid_arguments import invalid_arguments
 from synapse_channel.host_sessions_proc import (
     KernelClock,
     ProcessMetadata,
@@ -89,7 +90,9 @@ def test_namespace_kernel_input_limits(source: str, target: str, call: str, expe
 
 
 @requires_proc
-def test_kernel_clock_dates_a_fresh_child_within_boot_resolution() -> None:
+def test_kernel_clock_dates_a_fresh_child_within_boot_resolution(
+    pytestconfig: pytest.Config,
+) -> None:
     clock = kernel_clock()
     boot_lines = [
         line for line in Path("/proc/stat").read_text().splitlines() if line.startswith("btime ")
@@ -110,7 +113,11 @@ def test_kernel_clock_dates_a_fresh_child_within_boot_resolution() -> None:
     assert before - 2.0 <= started <= after + 2.0
     assert clock.started_at(0) == clock.boot_time
     for ticks in (-1, True, 1.5):
-        with pytest.raises(ValueError, match="start ticks"):
+        errors = ("start_ticks",) if isinstance(ticks, float) else ()
+        with (
+            invalid_arguments(pytestconfig, "host_sessions_proc", *errors),
+            pytest.raises(ValueError, match="start ticks"),
+        ):
             clock.started_at(cast(int, ticks))
 
 
@@ -173,8 +180,12 @@ def test_real_exit_and_scan_limits() -> None:
 
 
 @pytest.mark.parametrize("limit", [-1, True, 1.5])
-def test_discovery_refuses_invalid_entry_limits(limit: object) -> None:
-    with pytest.raises(ValueError, match="limit"):
+def test_discovery_refuses_invalid_entry_limits(limit: object, pytestconfig: pytest.Config) -> None:
+    errors = ("limit",) if isinstance(limit, float) else ()
+    with (
+        invalid_arguments(pytestconfig, "host_sessions_proc", *errors),
+        pytest.raises(ValueError, match="limit"),
+    ):
         discover_processes(pids=(os.getpid(),), limit=cast(int, limit))
 
 
@@ -190,8 +201,14 @@ def test_discovery_refuses_invalid_entry_limits(limit: object) -> None:
         pytest.param(-(10**400), id="negative-integer-overflow"),
     ],
 )
-def test_discovery_refuses_invalid_time_budgets(seconds: object) -> None:
-    with pytest.raises(ValueError, match="seconds"):
+def test_discovery_refuses_invalid_time_budgets(
+    seconds: object, pytestconfig: pytest.Config
+) -> None:
+    errors = ("seconds",) if isinstance(seconds, str) else ()
+    with (
+        invalid_arguments(pytestconfig, "host_sessions_proc", *errors),
+        pytest.raises(ValueError, match="seconds"),
+    ):
         discover_processes(pids=(os.getpid(),), seconds=cast(float, seconds))
 
 

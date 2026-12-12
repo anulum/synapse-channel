@@ -15,6 +15,7 @@ from typing import Any
 
 import pytest
 
+from invalid_arguments import invalid_arguments
 from synapse_channel.wake_marks import WakeMarkError, seat_key
 from synapse_channel.wake_ranking import KEEP, medians, order, record, samples
 
@@ -102,12 +103,14 @@ def test_samples_recorded_at_once_are_all_kept(tmp_path: Path) -> None:
 
 
 def test_values_that_are_not_measurements_are_refused_and_a_damaged_file_counts_as_empty(
-    tmp_path: Path,
+    tmp_path: Path, pytestconfig: pytest.Config
 ) -> None:
     bad: list[Any] = [-0.1, float("nan"), float("inf"), True, "1", None]
     for value in bad:
+        expected = () if isinstance(value, int | float) else ("seconds",)
         with pytest.raises(WakeMarkError, match="measured time"):
-            record(tmp_path, SEAT, "pane_bridge", value)
+            with invalid_arguments(pytestconfig, "wake_ranking", *expected):
+                record(tmp_path, SEAT, "pane_bridge", value)
     with pytest.raises(WakeMarkError, match="adapter kind"):
         record(tmp_path, SEAT, "Pane Bridge", 1.0)
     assert samples(tmp_path, SEAT) == {}

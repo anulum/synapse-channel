@@ -11,6 +11,7 @@ from typing import cast
 
 import pytest
 
+from invalid_arguments import invalid_arguments
 from synapse_channel import opencode_claim_guard
 from synapse_channel.file_claim_guard import GuardVerdict, MutationRequest
 from synapse_channel.opencode_claim_guard import (
@@ -95,11 +96,12 @@ def test_invalid_native_event_fails_closed(raw: str, message: str) -> None:
         parse_hook_request(raw)
 
 
-def test_non_text_event_fails_closed() -> None:
+def test_non_text_event_fails_closed(pytestconfig: pytest.Config) -> None:
     """Raw bytes from a plugin are refused before any JSON decoding."""
     raw = _event("edit", {"filePath": "a.py"}).encode("utf-8")
-    with pytest.raises(
-        OpenCodeClaimGuardError, match="^OpenCode hook input must be UTF-8 text\\.$"
+    with (
+        invalid_arguments(pytestconfig, "opencode_claim_guard", "raw"),
+        pytest.raises(OpenCodeClaimGuardError, match="^OpenCode hook input must be UTF-8 text\\.$"),
     ):
         parse_hook_request(cast(str, raw))
 

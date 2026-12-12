@@ -12,13 +12,13 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import os
+import socket
 import ssl
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import cast
 
 import pytest
 
@@ -447,9 +447,12 @@ async def test_the_gate_serves_without_a_start_callback(tmp_path: Path) -> None:
         await asyncio.gather(task, return_exceptions=True)
 
 
-def test_a_connection_without_tls_has_no_peer_certificate() -> None:
-    class Plain:
-        def get_extra_info(self, name: str) -> None:
-            return None
-
-    assert gate_server.peer_certificate(cast(asyncio.StreamWriter, Plain())) is None
+async def test_a_connection_without_tls_has_no_peer_certificate() -> None:
+    client, server = socket.socketpair()
+    with server:
+        _, writer = await asyncio.open_connection(sock=client)
+        try:
+            assert gate_server.peer_certificate(writer) is None
+        finally:
+            writer.close()
+            await writer.wait_closed()

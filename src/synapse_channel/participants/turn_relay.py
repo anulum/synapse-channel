@@ -126,7 +126,7 @@ class _ReplyCorrelator:
         cancels the shared future itself — :meth:`await_reply` reads it afterwards.
         """
         freetext_wait: asyncio.Task[Any] = asyncio.ensure_future(self._freetext_seen.wait())
-        structured_wait: asyncio.Task[Any] = asyncio.ensure_future(asyncio.shield(self._structured))
+        structured_wait = asyncio.shield(self._structured)
         try:
             await asyncio.wait(
                 {freetext_wait, structured_wait},

@@ -103,9 +103,11 @@ class WakeObservation(WakeStreamObservation, WakePendingObservation):
             if row is None:
                 return None
             try:
-                value: WakePosition = loads_document(row[0])
+                value: object = loads_document(row[0])
             except (TypeError, ValueError):
                 raise WakeLedgerError("invalid stored wake source position") from None
+            if not isinstance(value, (int, str)):
+                raise WakeLedgerError("invalid wake source position")
             validate_position(source, value)
             return value
 

@@ -350,25 +350,26 @@ def test_live_anchor_skips_sync_when_idle_and_hub_loop_uses_passive(
     # Verify HubCheckpoint.anchor_loop calls wait=False while close() calls wait=True.
     anchor_waits: list[bool] = []
 
-    class _StubLive:
-        store = None
+    with EventStore(db) as store:
+        active = open_checkpoint(store, ckpt_path)
+        real_anchor = active.anchor
 
-        def anchor(self, *, wait: bool = True) -> MerkleCheckpoint | None:
+        def record_anchor(*, wait: bool = True) -> MerkleCheckpoint | None:
             anchor_waits.append(wait)
-            if len(anchor_waits) == 1:
+            result = real_anchor(wait=wait)
+            if not wait:
                 raise asyncio.CancelledError
-            return None
+            return result
 
-        def close(self) -> None:
-            return None
+        monkeypatch.setattr(active, "anchor", record_anchor)
+        hub_ckpt = HubCheckpoint(path=ckpt_path, live=active, interval=0.001)
 
-    stub: Any = _StubLive()
-    hub_ckpt = HubCheckpoint(path=ckpt_path, live=stub, interval=0.001)
+        async def _run_once() -> None:
+            with pytest.raises(asyncio.CancelledError):
+                await hub_ckpt.anchor_loop(active)
 
-    async def _run_once() -> None:
-        with pytest.raises(asyncio.CancelledError):
-            await hub_ckpt.anchor_loop(stub)
-
-    asyncio.run(_run_once())
-    hub_ckpt.close()
-    assert anchor_waits == [False, True]
+        try:
+            asyncio.run(_run_once())
+        finally:
+            hub_ckpt.close()
+        assert anchor_waits == [False, True]

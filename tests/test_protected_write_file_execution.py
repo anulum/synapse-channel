@@ -14,6 +14,7 @@ from typing import Literal, cast
 
 import pytest
 
+from invalid_arguments import invalid_arguments
 from synapse_channel.core.protected_write_descriptors import hold_protected_path
 from synapse_channel.core.protected_write_file_execution import (
     ProtectedDescriptorLocks,
@@ -119,24 +120,30 @@ def test_create_exact_entry_and_explicit_fsync(
 
 
 @pytest.mark.parametrize("case", ["kind", "directory_content", "mode", "existing"])
-def test_creation_refuses_invalid_input(root: int, tmp_path: Path, case: str) -> None:
+def test_creation_refuses_invalid_input(
+    root: int, tmp_path: Path, case: str, pytestconfig: pytest.Config
+) -> None:
+    violations = ("kind",) if case == "kind" else ()
     expected = _observe(root, "parent/file" if case == "existing" else "parent/new")
     with hold_protected_path(root, expected, owner_uid=os.getuid(), max_bytes=64) as target:
         with pytest.raises(ValueError):
-            create_retained_protected_entry(
-                target,
-                kind=cast(
-                    Literal["file", "directory"],
-                    "other"
-                    if case == "kind"
-                    else "directory"
-                    if case == "directory_content"
-                    else "file",
-                ),
-                mode=0o777 if case == "mode" else 0o600,
-                content=b"new",
-                max_bytes=64,
-            )
+            with invalid_arguments(
+                pytestconfig, "core.protected_write_file_execution", *violations
+            ):
+                create_retained_protected_entry(
+                    target,
+                    kind=cast(
+                        Literal["file", "directory"],
+                        "other"
+                        if case == "kind"
+                        else "directory"
+                        if case == "directory_content"
+                        else "file",
+                    ),
+                    mode=0o777 if case == "mode" else 0o600,
+                    content=b"new",
+                    max_bytes=64,
+                )
     assert not (tmp_path / "parent/new").exists()
 
 

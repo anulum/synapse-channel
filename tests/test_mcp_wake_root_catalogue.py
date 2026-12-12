@@ -17,6 +17,7 @@ from pathlib import Path
 
 import pytest
 
+from invalid_arguments import invalid_arguments
 from synapse_channel.mcp.wake_limits import (
     MAX_RETIRED_GENERATIONS,
     ROOT_CATALOGUE,
@@ -66,15 +67,18 @@ from test_mcp_wake_root_archive import archive, inactive_generation
     ],
 )
 def test_corrupt_catalogue_refuses_before_native_pending_work_changes(
-    tmp_path: Path, statement: str
+    tmp_path: Path, statement: str, pytestconfig: pytest.Config
 ) -> None:
     entry = ledger(tmp_path / "state")
     entry.observe_page(0, 7, sources=("messages",))
     before = entry.path.read_bytes()
     with closing(sqlite3.connect(entry.path.parent / ROOT_CATALOGUE)) as database, database:
         database.execute(statement)
+    # A SQLite BLOB reaches the policy validator as bytes instead of text.
+    expected = ("name",) if statement == "UPDATE meta SET policy_name=x'00'" else ()
     with pytest.raises(WakeLedgerError):
-        entry.observe_page(7, 8, sources=("tasks",))
+        with invalid_arguments(pytestconfig, "mcp.wake_pointer", *expected):
+            entry.observe_page(7, 8, sources=("tasks",))
     assert entry.path.read_bytes() == before
 
 

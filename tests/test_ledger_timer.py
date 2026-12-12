@@ -18,6 +18,7 @@ from typing import cast
 
 import pytest
 
+from invalid_arguments import invalid_arguments
 from synapse_channel import cli_ledger
 from synapse_channel.service_setup import install_ledger_timer
 from synapse_channel.service_templates import (
@@ -118,9 +119,13 @@ def test_the_timer_starts_the_service_on_its_interval() -> None:
 
 
 @pytest.mark.parametrize("interval", [59, 3601, 0, -60, True, 60.0, "60"])
-def test_an_interval_outside_the_range_is_refused(interval: object) -> None:
+def test_an_interval_outside_the_range_is_refused(
+    interval: object, pytestconfig: pytest.Config
+) -> None:
+    expected = () if isinstance(interval, int) else ("interval",)
     with pytest.raises(ValueError, match="from 60 to 3600"):
-        render_ledger_timer(interval=cast(int, interval))
+        with invalid_arguments(pytestconfig, "service_templates", *expected):
+            render_ledger_timer(interval=cast(int, interval))
 
 
 @pytest.mark.skipif(

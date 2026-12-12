@@ -11,7 +11,7 @@ from __future__ import annotations
 import os
 import signal
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 import pytest
 
@@ -592,12 +592,19 @@ def test_sweep_reports_a_signal_failure_without_removing_the_pidfile(tmp_path: P
     assert path.exists()
 
 
-def test_sweep_returns_empty_when_the_runtime_dir_cannot_be_listed() -> None:
-    class _Unlistable:
-        def glob(self, *_args: Any, **_kwargs: Any) -> Any:
-            raise OSError("unlistable")
+def test_sweep_returns_empty_when_the_runtime_dir_cannot_be_listed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    attempted: list[tuple[Path, str]] = []
 
-    assert sweep_stale_waiters(runtime=cast("Path", _Unlistable())) == []
+    def unlistable(root: Path, pattern: str) -> None:
+        attempted.append((root, pattern))
+        raise OSError("unlistable")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "glob", unlistable)
+        assert sweep_stale_waiters(runtime=tmp_path) == []
+    assert attempted == [(tmp_path, "*.pid")]
 
 
 def test_sweep_dry_run_keeps_a_dead_pidfile(tmp_path: Path) -> None:

@@ -15,6 +15,7 @@ from typing import cast
 import pytest
 
 from fixtures.protected_write_subtree_linux import delegated_subtree as delegated_subtree
+from invalid_arguments import invalid_arguments
 from synapse_channel.core.protected_write_cgroup_parsing import (
     parse_protected_cgroup_events,
     parse_protected_cgroup_membership,
@@ -96,9 +97,15 @@ def test_actual_kernel_types_parse_all_supported_values(delegated_subtree: Path)
 
 
 @pytest.mark.parametrize("raw", [b"", b"x" * 129, b"\xff", b"root", b"unknown", "domain"])
-def test_invalid_type_bytes_do_not_become_kernel_root_markers(raw: object) -> None:
+def test_invalid_type_bytes_do_not_become_kernel_root_markers(
+    raw: object, pytestconfig: pytest.Config
+) -> None:
     """Refuse malformed type bytes without inventing a root marker."""
-    with pytest.raises(ValueError):
+    errors = ("raw",) if isinstance(raw, str) else ()
+    with (
+        invalid_arguments(pytestconfig, "core.protected_write_cgroup_parsing", *errors),
+        pytest.raises(ValueError),
+    ):
         parse_protected_cgroup_type(cast(bytes, raw))
 
 

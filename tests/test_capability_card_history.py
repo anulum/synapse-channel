@@ -19,6 +19,7 @@ from typing import Any
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
+from invalid_arguments import invalid_arguments
 from synapse_channel.core import capability_card_history as history_module
 from synapse_channel.core.capability import CapabilityRegistry
 from synapse_channel.core.capability_card_history import (
@@ -304,10 +305,18 @@ def test_runtime_lock_and_missing_database_project_history_unavailable(tmp_path:
     ],
 )
 def test_invalid_runtime_transition_is_fail_visible(
-    tmp_path: Path, overrides: dict[str, object]
+    tmp_path: Path, overrides: dict[str, object], pytestconfig: pytest.Config
 ) -> None:
     history = _history(tmp_path / "history.db")
-    assert _assess_unchecked(history, overrides) is CapabilityCardHistoryResult.HISTORY_UNAVAILABLE
+    expected = (
+        ("route_capabilities", "route_capabilities")
+        if isinstance(overrides.get("route_capabilities"), set)
+        else ()
+    )
+    with invalid_arguments(pytestconfig, "core.capability_card_history", *expected):
+        assert (
+            _assess_unchecked(history, overrides) is CapabilityCardHistoryResult.HISTORY_UNAVAILABLE
+        )
 
 
 _CORRUPTION_UPDATES = {

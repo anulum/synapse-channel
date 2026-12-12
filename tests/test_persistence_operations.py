@@ -10,27 +10,41 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import cast
 
 import pytest
 
+from invalid_arguments import invalid_arguments
 from synapse_channel.core.atomic_operations import OperationRecord
 from synapse_channel.core.persistence import EventStore
 
 
 @pytest.mark.parametrize("capacity", [True, 0, -1, 1.5, 2**53])
 def test_invalid_retained_capacity_cannot_insert_partial_history(
-    tmp_path: Path, capacity: int
+    tmp_path: Path, capacity: int | float, pytestconfig: pytest.Config
 ) -> None:
     """Reject a bad cap before touching events, operations or evidence intents."""
+    errors = (
+        (
+            "max_retained_operations",
+            "core.persistence_operations:max_retained_operations",
+            "core.persistence_operation_commit:max_retained_operations",
+        )
+        if isinstance(capacity, float)
+        else ()
+    )
     with EventStore(tmp_path / "capacity.db") as store:
-        with pytest.raises(ValueError, match="invalid retained operation budget"):
+        with (
+            invalid_arguments(pytestconfig, "core.persistence", *errors),
+            pytest.raises(ValueError, match="invalid retained operation budget"),
+        ):
             store.commit_operation(
                 operation_key="P/seat/one",
                 request_digest="a" * 64,
                 response={"accepted": True},
                 events=[("chat", {"body": "one"})],
                 intent={},
-                max_retained_operations=capacity,
+                max_retained_operations=cast(int, capacity),
             )
         assert store.read_all() == []
         assert store.read_operations() == ()

@@ -14,6 +14,7 @@ from typing import Any, cast
 
 import pytest
 
+from invalid_arguments import invalid_arguments
 from synapse_channel.core.protected_write_content import bind_protected_write_content
 from test_protected_write_proposal import LIMITS, _proposal
 
@@ -86,8 +87,12 @@ def test_content_binds_actual_bytes_and_ignores_later_store_changes() -> None:
 
 
 @pytest.mark.parametrize("budget", [True, 0, -1, 1.0, 2**53])
-def test_content_refuses_invalid_budget(budget: object) -> None:
-    with pytest.raises(ValueError, match="budget"):
+def test_content_refuses_invalid_budget(budget: object, pytestconfig: pytest.Config) -> None:
+    errors = ("max_artifact_bytes",) if isinstance(budget, float) else ()
+    with (
+        invalid_arguments(pytestconfig, "core.protected_write_content", *errors),
+        pytest.raises(ValueError, match="budget"),
+    ):
         bind_protected_write_content(
             json.dumps(_proposal()),
             limits=LIMITS,

@@ -13,6 +13,7 @@ from typing import Any
 
 import pytest
 
+from invalid_arguments import invalid_arguments
 from synapse_channel.core.errors import error_code
 from synapse_channel.core.path_identity import CanonicalPathIdentity, ClaimScopeIdentity
 from synapse_channel.git.claim_coverage import (
@@ -415,15 +416,19 @@ def test_malformed_covering_claim_fails_closed(
         )
 
 
-def test_non_string_target_and_error_code_fail_closed(tmp_path: Path) -> None:
+def test_non_string_target_and_error_code_fail_closed(
+    tmp_path: Path, pytestconfig: pytest.Config
+) -> None:
+    paths: tuple[Any, ...] = ("src/module.py", 7)
     with pytest.raises(ClaimCoverageError) as caught:
-        decide_claim_coverage(
-            {"active_claims": []},
-            identity="seat/one",
-            root=tmp_path,
-            branch="main",
-            paths=("src/module.py", 7),  # type: ignore[arg-type]  # runtime boundary
-        )
+        with invalid_arguments(pytestconfig, "git.claim_coverage", "paths"):
+            decide_claim_coverage(
+                {"active_claims": []},
+                identity="seat/one",
+                root=tmp_path,
+                branch="main",
+                paths=paths,
+            )
     assert error_code(caught.value) == "claim_coverage"
     assert isinstance(caught.value, RuntimeError)
 

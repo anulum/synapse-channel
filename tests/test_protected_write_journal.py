@@ -11,9 +11,11 @@ import json
 import sqlite3
 from contextlib import closing
 from pathlib import Path
+from typing import cast
 
 import pytest
 
+from invalid_arguments import invalid_arguments
 from synapse_channel.core.atomic_operations import canonical_request_digest
 from synapse_channel.core.protected_write_journal import protected_operation_response
 from test_protected_write_admission import _admission
@@ -56,14 +58,20 @@ def test_commit_marker_preserves_exact_numeric_types(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("sequence", [True, 0, -1, 2.0])
-def test_shared_commit_evidence_rejects_invalid_sequence(tmp_path: Path, sequence: object) -> None:
+def test_shared_commit_evidence_rejects_invalid_sequence(
+    tmp_path: Path, sequence: object, pytestconfig: pytest.Config
+) -> None:
     store = _committed(tmp_path)
     request, _ = _result("admit")
-    with pytest.raises(ValueError, match="mutation sequence"):
-        protected_operation_response(
-            store,
-            operation_key=_admission().operation_key,
-            request_digest=canonical_request_digest(request),
-            mutation_sequence=sequence,  # type: ignore[arg-type] # sequence is wrong
-        )
-    store.close()
+    expected = ("mutation_sequence",) if isinstance(sequence, float) else ()
+    try:
+        with pytest.raises(ValueError, match="mutation sequence"):
+            with invalid_arguments(pytestconfig, "core.protected_write_journal", *expected):
+                protected_operation_response(
+                    store,
+                    operation_key=_admission().operation_key,
+                    request_digest=canonical_request_digest(request),
+                    mutation_sequence=cast(int, sequence),
+                )
+    finally:
+        store.close()

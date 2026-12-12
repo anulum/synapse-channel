@@ -18,6 +18,7 @@ import pytest
 from claim_outcome_helpers import ClaimProxy, claim_proxy
 from cli_e2e_helpers import git_repo, git_run
 from hub_e2e_helpers import close_agents, connect_agent, free_port, running_hub
+from synapse_channel.client.agent import MessageCallback, SynapseAgent
 from synapse_channel.git.gitclaim import run_git_claim
 from synapse_channel.git.githook import RELEASE_UNREACHABLE_EXIT_CODE, run_git_release
 from synapse_channel.git.semantic_scope import semantic_scope_path
@@ -47,28 +48,10 @@ async def test_unreachable_hub_from_a_real_repository_never_blocks(
     assert f"synapse release --name=me --uri={uri} -- <task>" in captured.err
 
 
-class _NameConflictAgent:
-    """A client the hub closes with a name conflict for every attempt."""
+class _NameConflictAgent(SynapseAgent):
+    """Record each attempted connection refused by a name conflict."""
 
-    def __init__(
-        self,
-        name: str,
-        callback: object,
-        *,
-        uri: str,
-        verbose: bool,
-        token: str | None,
-    ) -> None:
-        self.name = name
-        self.callback = callback
-        self.uri = uri
-        self.verbose = verbose
-        self.token = token
-        self.running = True
-        self.last_close_code: int | None = None
-        self.last_close_reason = ""
-        self.hub_id = ""
-        self.connects = 0
+    connects = 0
 
     async def connect(self) -> None:
         """Close at once with the name-conflict code the registration retries."""
@@ -76,7 +59,7 @@ class _NameConflictAgent:
         self.last_close_code = 4009
         self.last_close_reason = "name conflict"
 
-    async def wait_until_ready(self, timeout: float) -> bool:
+    async def wait_until_ready(self, timeout: float = 5.0) -> bool:
         """Never become ready, so each attempt ends and the conflict is retried."""
         assert timeout >= 0
         return False
@@ -91,12 +74,12 @@ async def test_name_conflict_that_outlasts_the_budget_reports_held_claims(
 
     def factory(
         name: str,
-        callback: object,
+        callback: MessageCallback,
         *,
         uri: str,
         verbose: bool = False,
         token: str | None = None,
-    ) -> Any:
+    ) -> _NameConflictAgent:
         agent = _NameConflictAgent(name, callback, uri=uri, verbose=verbose, token=token)
         created.append(agent)
         return agent

@@ -29,6 +29,7 @@ from fixtures.protected_write_subtree_linux import (
 from fixtures.protected_write_subtree_linux import (
     managed_process as managed_process,
 )
+from invalid_arguments import invalid_arguments
 from synapse_channel.core.protected_write_subtree_stop import (
     stop_protected_writer_subtree,
 )
@@ -123,10 +124,13 @@ def test_invalid_deadline_refuses_before_descriptor_use(budget: float) -> None:
 @pytest.mark.parametrize("identity", [(), (1,), (0, 1), (1, True), (1, 2, 3)])
 def test_invalid_identity_refuses_before_descriptor_use(
     identity: tuple[int, int],
+    pytestconfig: pytest.Config,
 ) -> None:
     """Malformed enrolled identities never reach kernel mutation."""
+    expected = ("expected_identity",) if len(identity) != 2 else ()
     with pytest.raises(ValueError, match="stop identity"):
-        stop_protected_writer_subtree(-1, expected_identity=identity, timeout_seconds=5)
+        with invalid_arguments(pytestconfig, "core.protected_write_subtree_stop", *expected):
+            stop_protected_writer_subtree(-1, expected_identity=identity, timeout_seconds=5)
 
 
 def test_expired_real_deadline_returns_no_empty_receipt(delegated_subtree: Path) -> None:

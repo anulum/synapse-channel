@@ -21,6 +21,7 @@ from typing import Any
 
 import pytest
 
+from invalid_arguments import invalid_arguments
 from synapse_channel.core.secure_path import assert_owner_only_file_path
 from synapse_channel.mcp.wake_database import MAX_WAKE_DATABASE_BYTES, MAX_WAKE_RECEIPTS
 from synapse_channel.mcp.wake_ledger import WAKE_MAX_ATTEMPTS, WakeLedger
@@ -333,31 +334,42 @@ def test_invalid_identity_never_opens_storage(field: str, value: Any) -> None:
 
 
 @pytest.mark.parametrize(
-    "source,previous,position,relevant",
+    "source,previous,position,relevant,expected",
     [
-        ("tasks", None, "bad", True),
-        ("handoffs", None, 1, True),
-        ("other", None, "a" * 64, True),
-        ("messages", True, 1, True),
-        ("messages", None, 1, 1),
+        ("tasks", None, "bad", True, ()),
+        ("handoffs", None, 1, True, ()),
+        ("other", None, "a" * 64, True, ("source", "mcp.wake_pointer:source")),
+        ("messages", True, 1, True, ()),
+        ("messages", None, 1, 1, ("relevant",)),
     ],
 )
 def test_invalid_observations_leave_no_ledger(
-    tmp_path: Path, source: Any, previous: Any, position: Any, relevant: Any
+    tmp_path: Path,
+    source: Any,
+    previous: Any,
+    position: Any,
+    relevant: Any,
+    expected: tuple[str, ...],
+    pytestconfig: pytest.Config,
 ) -> None:
     """Reject invalid public observation values before touching durable state."""
     ledger = _ledger(tmp_path)
     with pytest.raises(WakeLedgerError):
-        ledger.observe(source, previous, position, relevant=relevant)
+        with invalid_arguments(pytestconfig, "mcp.wake_observation", *expected):
+            ledger.observe(source, previous, position, relevant=relevant)
     assert not ledger.path.exists()
 
 
 @pytest.mark.parametrize("now", [True, -1, 1.5, MAX_WAKE_INTEGER])
-def test_invalid_clock_values_cannot_claim_an_attempt(tmp_path: Path, now: Any) -> None:
+def test_invalid_clock_values_cannot_claim_an_attempt(
+    tmp_path: Path, now: Any, pytestconfig: pytest.Config
+) -> None:
     """Only bounded integer UTC times can create a persisted dispatch fence."""
     ledger = _ledger(tmp_path)
+    expected = () if isinstance(now, int) else ("now", "now")
     with pytest.raises(WakeLedgerError, match="timestamp"):
-        ledger.acquire(now)
+        with invalid_arguments(pytestconfig, "mcp.wake_ledger", *expected):
+            ledger.acquire(now)
     assert not ledger.path.exists()
 
 
@@ -373,11 +385,13 @@ def test_invalid_clock_values_cannot_claim_an_attempt(tmp_path: Path, now: Any) 
     ],
 )
 def test_pointer_requires_real_bounded_identifiers(
-    delivery_id: Any, revision: Any, bits: Any
+    delivery_id: Any, revision: Any, bits: Any, pytestconfig: pytest.Config
 ) -> None:
     """Malformed local records cannot become a signed external payload."""
+    expected = ("delivery_id",) if delivery_id is None else ()
     with pytest.raises(WakeLedgerError, match="delivery pointer"):
-        _scope().body(delivery_id, revision, bits)
+        with invalid_arguments(pytestconfig, "mcp.wake_pointer", *expected):
+            _scope().body(delivery_id, revision, bits)
 
 
 def test_valid_unicode_identity_keeps_the_pointer_bounded() -> None:
@@ -391,13 +405,15 @@ def test_valid_unicode_identity_keeps_the_pointer_bounded() -> None:
     [("unknown", 0), ("retry", True), ("retry", -1), ("retry", 1), ("retry", 600)],
 )
 def test_invalid_completion_keeps_the_attempt_live(
-    tmp_path: Path, outcome: Any, status: Any
+    tmp_path: Path, outcome: Any, status: Any, pytestconfig: pytest.Config
 ) -> None:
     """Bad child-result values cannot change a dispatch or its counters."""
     ledger = _ledger(tmp_path)
     original = _first(ledger)
+    expected = ("outcome",) if outcome == "unknown" else ()
     with pytest.raises(WakeLedgerError, match="outcome"):
-        ledger.finish(original, 101, outcome, http_status=status)
+        with invalid_arguments(pytestconfig, "mcp.wake_ledger", *expected):
+            ledger.finish(original, 101, outcome, http_status=status)
     assert ledger.acquire(102) is None
     assert ledger.summary()["transport_accepted"] == 0
 
@@ -433,23 +449,31 @@ def test_corrupt_active_record_refuses_before_dispatch(
     assert ledger.path.read_bytes() == before
 
 
-@pytest.mark.parametrize("position", ["not-json", "{}", "7.5"])
+@pytest.mark.parametrize("position", ["not-json", "{}", "7.5", "true", "null", '"1"'])
 def test_corrupt_scan_marker_is_not_defaulted_to_zero(tmp_path: Path, position: str) -> None:
     """A broken saved source position does not silently replay with an invented cursor."""
     ledger = _ledger(tmp_path)
     _first(ledger)
     with closing(sqlite3.connect(ledger.path)) as connection, connection:
         connection.execute("UPDATE sources SET position=?", (position,))
-    with pytest.raises(WakeLedgerError, match="position"):
+    expected = (
+        "invalid stored wake source position"
+        if position == "not-json"
+        else "invalid wake source position"
+    )
+    with pytest.raises(WakeLedgerError, match=f"^{expected}$"):
         ledger.position("messages")
 
 
-def test_unknown_source_position_is_refused_before_file_creation(tmp_path: Path) -> None:
+def test_unknown_source_position_is_refused_before_file_creation(
+    tmp_path: Path, pytestconfig: pytest.Config
+) -> None:
     """An unrecognized observer cannot enroll another storage lane."""
     ledger = _ledger(tmp_path)
     source: Any = "private-other-source"
     with pytest.raises(WakeLedgerError, match="source"):
-        ledger.position(source)
+        with invalid_arguments(pytestconfig, "mcp.wake_observation", "source"):
+            ledger.position(source)
     assert not ledger.path.exists()
 
 

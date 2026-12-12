@@ -12,6 +12,7 @@ from typing import Any
 
 import pytest
 
+from invalid_arguments import invalid_arguments
 from synapse_channel.core.deliberation import (
     DeliberationError,
     ExportPackage,
@@ -45,11 +46,11 @@ def test_valid_mapping_parses_into_a_package() -> None:
     assert package.license_tag == "internal-ops"
 
 
-def test_non_mapping_is_refused() -> None:
+def test_non_mapping_is_refused(pytestconfig: pytest.Config) -> None:
+    data: Any = ["not", "a", "mapping"]
     with pytest.raises(DeliberationError, match="must be a JSON object"):
-        export_package_from_mapping(
-            ["not", "a", "mapping"]  # type: ignore[arg-type] # not a mapping
-        )
+        with invalid_arguments(pytestconfig, "core.deliberation", "data"):
+            export_package_from_mapping(data)
 
 
 @pytest.mark.parametrize(

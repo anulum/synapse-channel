@@ -21,11 +21,12 @@ import subprocess
 import sys
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any, cast
 
 import pytest
+from typeguard import TypeCheckError
 
 from synapse_channel.git import semantic_diff
 from synapse_channel.git.semantic_tree_sitter import Declaration, default_parser, language_for_path
@@ -47,18 +48,14 @@ semantic_diff_tool = _load_tool()
 
 
 class _FakeGitProcess:
-    """Small binary-pipe process double for the bounded Git runner."""
+    """Script exit races and signal escalation without sending signals."""
 
     def __init__(
         self,
         *,
-        stdout: bytes = b"",
-        stderr: bytes = b"",
         returncode: int | None = 0,
         wait_results: list[int | subprocess.TimeoutExpired] | None = None,
     ) -> None:
-        self.stdout: io.BytesIO | None = io.BytesIO(stdout)
-        self.stderr = io.BytesIO(stderr)
         self.returncode = returncode
         self.pid = 4242
         self.wait_results = list(wait_results or [])
@@ -364,22 +361,45 @@ def test_missing_git_binary_is_fail_visible(
         semantic_diff._git(tmp_path, ("status",))
 
 
+@contextlib.contextmanager
+def _git_child(script: str) -> Iterator[subprocess.Popen[bytes]]:
+    """Run a controlled child with real binary pipes and reap it even on test failure."""
+    with (
+        subprocess.Popen(
+            [sys.executable, "-I", "-S", "-c", script],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            start_new_session=os.name != "nt",
+        ) as process,
+        pytest.MonkeyPatch.context() as patch,
+    ):
+        patch.setattr(shutil, "which", lambda _name: "/trusted/bin/git")
+        patch.setattr(subprocess, "Popen", lambda *_args, **_kwargs: process)
+        try:
+            yield process
+        finally:
+            if process.poll() is None:
+                process.kill()
+
+
 def test_bounded_git_runner_uses_isolated_argv_and_environment(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     captured: dict[str, Any] = {}
-    process = _FakeGitProcess(stdout=b"ok")
+    with (
+        _git_child("import sys; sys.stdout.buffer.write(b'ok')") as process,
+        monkeypatch.context() as capture,
+    ):
 
-    def popen(argv: list[str], **kwargs: object) -> _FakeGitProcess:
-        captured["argv"] = argv
-        captured["kwargs"] = kwargs
-        return process
+        def popen(argv: list[str], **kwargs: object) -> subprocess.Popen[bytes]:
+            captured["argv"] = argv
+            captured["kwargs"] = kwargs
+            return process
 
-    monkeypatch.setattr(shutil, "which", lambda _name: "/trusted/bin/git")
-    monkeypatch.setattr(subprocess, "Popen", popen)
-
-    assert semantic_diff._git(tmp_path, ("status",)) == b"ok"
+        capture.setattr(subprocess, "Popen", popen)
+        assert semantic_diff._git(tmp_path, ("status",)) == b"ok"
     assert captured["argv"] == [
         "/trusted/bin/git",
         "-c",
@@ -418,83 +438,62 @@ def test_bounded_git_runner_rejects_output_overflow_and_timeout(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    processes = [
-        _FakeGitProcess(stdout=b"12345", returncode=None),
-        _FakeGitProcess(returncode=None),
-    ]
-    terminated: list[_FakeGitProcess] = []
-
-    def popen(_argv: list[str], **_kwargs: object) -> _FakeGitProcess:
-        return processes.pop(0)
-
-    def terminate(process: _FakeGitProcess) -> None:
-        terminated.append(process)
-        process.returncode = -9
-
-    monkeypatch.setattr(shutil, "which", lambda _name: "/trusted/bin/git")
-    monkeypatch.setattr(subprocess, "Popen", popen)
-    monkeypatch.setattr(semantic_diff, "_terminate_git_process", terminate)
-
-    with pytest.raises(ValueError, match="stdout exceeded its byte limit"):
-        semantic_diff._git(tmp_path, ("status",), max_stdout_bytes=4)
+    # Keep the child alive until the runner stops it. One full read avoids
+    # relying on child exit to flush the buffered reader before overflow.
+    wait_for_input = "import sys; sys.stdin.buffer.read()"
+    write_chunk = (
+        f"import sys; sys.stdout.buffer.write(b'x' * {semantic_diff._GIT_PIPE_CHUNK_BYTES}); "
+        "sys.stdout.buffer.flush()"
+    )
+    with _git_child(f"{write_chunk}; {wait_for_input}") as overflowing:
+        with pytest.raises(ValueError, match="stdout exceeded its byte limit"):
+            semantic_diff._git(tmp_path, ("status",), max_stdout_bytes=4)
+        assert overflowing.returncode not in (None, 0)
 
     monkeypatch.setattr(semantic_diff, "GIT_READ_TIMEOUT_SECONDS", 0.001)
-    with pytest.raises(ValueError, match="git command timed out"):
-        semantic_diff._git(tmp_path, ("status",))
-    assert len(terminated) == 2
+    with _git_child(wait_for_input) as blocked:
+        with pytest.raises(ValueError, match="git command timed out"):
+            semantic_diff._git(tmp_path, ("status",))
+        assert blocked.returncode not in (None, 0)
 
 
 @pytest.mark.parametrize("pipe_name", ["stdout", "stderr"])
 def test_bounded_git_runner_rejects_midstream_pipe_failure(
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
     pipe_name: str,
-) -> None:
-    class FailingPipe(io.BytesIO):
-        def __init__(self) -> None:
-            super().__init__(b"partial")
-            self.exhausted = False
-
-        def read(self, size: int | None = -1) -> bytes:
-            chunk = super().read(size)
-            if chunk:
-                return chunk
-            if not self.exhausted:
-                self.exhausted = True
-                raise OSError("injected pipe failure")
-            return b""
-
-    process = _FakeGitProcess(returncode=None)
-    setattr(process, pipe_name, FailingPipe())
-    terminated: list[_FakeGitProcess] = []
-
-    def terminate(child: _FakeGitProcess) -> None:
-        terminated.append(child)
-        child.returncode = -9
-
-    monkeypatch.setattr(shutil, "which", lambda _name: "/trusted/bin/git")
-    monkeypatch.setattr(subprocess, "Popen", lambda *_args, **_kwargs: process)
-    monkeypatch.setattr(semantic_diff, "_terminate_git_process", terminate)
-
-    with pytest.raises(ValueError, match=rf"git {pipe_name} stream read failed"):
-        semantic_diff._git(tmp_path, ("status",))
-    assert terminated == [process]
-
-
-def test_git_failure_detail_is_terminal_safe_and_bounded(
-    tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    process = _FakeGitProcess(
-        stderr=b"\x1b[31mfailed\nsecond\x07 " + b"x" * 700,
-        returncode=2,
+    script = (
+        f"import sys; stream = sys.{pipe_name}.buffer; "
+        "stream.write(b'partial'); stream.flush(); sys.stdin.buffer.read()"
     )
-    monkeypatch.setattr(shutil, "which", lambda _name: "/trusted/bin/git")
-    monkeypatch.setattr(subprocess, "Popen", lambda *_args, **_kwargs: process)
+    with _git_child(script) as process:
+        stream = getattr(process, pipe_name)
+        read = stream.read
+        received = bytearray()
 
-    with pytest.raises(ValueError) as caught:
-        semantic_diff._git(tmp_path, ("status",))
+        def fail_after_partial(size: int) -> bytes:
+            if received:
+                raise OSError("injected pipe failure")
+            chunk: bytes = read(min(size, len(b"partial")))
+            received.extend(chunk)
+            return chunk
 
+        monkeypatch.setattr(stream, "read", fail_after_partial)
+        with pytest.raises(ValueError, match=rf"git {pipe_name} stream read failed"):
+            semantic_diff._git(tmp_path, ("status",))
+        assert received == b"partial"
+        assert stream.closed
+        assert process.returncode not in (None, 0)
+
+
+def test_git_failure_detail_is_terminal_safe_and_bounded(tmp_path: Path) -> None:
+    detail_bytes = b"\x1b[31mfailed\nsecond\x07 " + b"x" * 700
+    script = f"import sys; sys.stderr.buffer.write({detail_bytes!r}); sys.exit(2)"
+    with _git_child(script) as process:
+        with pytest.raises(ValueError) as caught:
+            semantic_diff._git(tmp_path, ("status",))
+        assert process.returncode == 2
     detail = str(caught.value)
     assert "failed second" in detail
     assert "\x1b" not in detail
@@ -512,62 +511,45 @@ def test_git_runner_rejects_invalid_limit_launch_and_pipe_failures(
     with pytest.raises(ValueError, match="limit must not be negative"):
         semantic_diff._git(tmp_path, ("status",), max_stdout_bytes=-1)
 
-    monkeypatch.setattr(
-        subprocess,
-        "Popen",
-        lambda *_args, **_kwargs: (_ for _ in ()).throw(OSError("refused")),
-    )
-    with pytest.raises(ValueError, match="could not start git"):
-        semantic_diff._git(tmp_path, ("status",))
+    with monkeypatch.context() as refused:
+        refused.setattr(
+            subprocess,
+            "Popen",
+            lambda *_args, **_kwargs: (_ for _ in ()).throw(OSError("refused")),
+        )
+        with pytest.raises(ValueError, match="could not start git"):
+            semantic_diff._git(tmp_path, ("status",))
 
-    process = _FakeGitProcess()
-    process.stdout = None
-    terminated: list[_FakeGitProcess] = []
-    monkeypatch.setattr(subprocess, "Popen", lambda *_args, **_kwargs: process)
-    monkeypatch.setattr(
-        semantic_diff,
-        "_terminate_git_process",
-        lambda child: terminated.append(child),
-    )
-    with pytest.raises(ValueError, match="pipes were unavailable"):
-        semantic_diff._git(tmp_path, ("status",))
-    assert terminated == [process]
+    with _git_child("import sys; sys.stdin.buffer.read()") as process:
+        assert process.stdout is not None
+        process.stdout.close()
+        process.stdout = None
+        with pytest.raises(ValueError, match="pipes were unavailable"):
+            semantic_diff._git(tmp_path, ("status",))
+        assert process.returncode not in (None, 0)
 
 
 def test_git_runner_denies_unclosed_reader_threads(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    class Reader:
-        def __init__(self, **_kwargs: object) -> None:
-            pass
-
-        def start(self) -> None:
-            pass
-
-        def join(self, timeout: float | None = None) -> None:
-            pass
-
-        def is_alive(self) -> bool:
-            return True
-
-    process = _FakeGitProcess()
-    terminated: list[_FakeGitProcess] = []
-    monkeypatch.setattr(shutil, "which", lambda _name: "/trusted/bin/git")
-    monkeypatch.setattr(subprocess, "Popen", lambda *_args, **_kwargs: process)
-    monkeypatch.setattr(threading, "Thread", Reader)
-    monkeypatch.setattr(
-        semantic_diff,
-        "_terminate_git_process",
-        lambda child: terminated.append(child),
-    )
-
-    with pytest.raises(ValueError, match="output streams did not close"):
-        semantic_diff._git(tmp_path, ("status",))
-    assert terminated == [process]
+    terminated: list[subprocess.Popen[bytes]] = []
+    monkeypatch.setattr(semantic_diff, "_terminate_git_process", terminated.append)
+    with _git_child("pass") as process:
+        assert process.stdout is not None
+        process.stdout.close()
+        # Keep a writer open after the child exits so a real reader cannot finish.
+        reader, writer = os.pipe()
+        process.stdout = os.fdopen(reader, "rb")
+        try:
+            with pytest.raises(ValueError, match="output streams did not close"):
+                semantic_diff._git(tmp_path, ("status",))
+            assert terminated == [process]
+        finally:
+            os.close(writer)
 
 
-def test_an_unimplemented_git_child_does_not_signal() -> None:
+def test_an_unimplemented_git_child_does_not_signal(pytestconfig: pytest.Config) -> None:
     """The declaration signals nothing. A real child supplies the process."""
 
     poll = cast(Callable[..., object], semantic_diff._GitChild.poll)
@@ -576,7 +558,13 @@ def test_an_unimplemented_git_child_does_not_signal() -> None:
     kill = cast(Callable[..., object], semantic_diff._GitChild.kill)
     child = object()
     assert poll(child) is None
-    assert wait(child, 0.5) is None
+    if pytestconfig.getoption("typeguard_packages", default=None):
+        with pytest.raises(
+            TypeCheckError, match=r"return value \(None\) is not an instance of int"
+        ):
+            wait(child, 0.5)
+    else:
+        assert wait(child, 0.5) is None
     assert terminate(child) is None
     assert kill(child) is None
 

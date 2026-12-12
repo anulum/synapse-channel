@@ -17,6 +17,7 @@ from typing import Literal, cast
 
 import pytest
 
+from invalid_arguments import invalid_arguments
 from synapse_channel.core.persistence import EventStore
 from synapse_channel.core.persistence_operation_keys import read_operation_keys
 
@@ -99,30 +100,39 @@ def test_key_bytes_are_bounded_in_both_storage_and_return_encoding(
 @pytest.mark.parametrize("field", ["max_entries", "max_key_bytes"])
 @pytest.mark.parametrize("value", [True, False, 0, -1, 1.5, 2**53])
 def test_invalid_read_budget_cannot_change_retained_history(
-    tmp_path: Path, field: Literal["max_entries", "max_key_bytes"], value: object
+    tmp_path: Path,
+    field: Literal["max_entries", "max_key_bytes"],
+    value: object,
+    pytestconfig: pytest.Config,
 ) -> None:
     """Malformed explicit bounds refuse before a real metadata query can return."""
     with EventStore(tmp_path / "invalid-budget.db") as store:
         _commit(store, "scope/one")
         before = store.read_all()
+        expected = (field,) if isinstance(value, float) else ()
         with pytest.raises(ValueError, match="read budget"):
-            read_operation_keys(
-                store,
-                "scope/",
-                max_entries=cast(int, value) if field == "max_entries" else 8,
-                max_key_bytes=cast(int, value) if field == "max_key_bytes" else 128,
-            )
+            with invalid_arguments(pytestconfig, "core.persistence_operation_keys", *expected):
+                read_operation_keys(
+                    store,
+                    "scope/",
+                    max_entries=cast(int, value) if field == "max_entries" else 8,
+                    max_key_bytes=cast(int, value) if field == "max_key_bytes" else 128,
+                )
         assert store.read_all() == before
 
 
 @pytest.mark.parametrize("prefix", [None, True, 7, "", "x" * 129, "line\nbreak", "clé/", "\ud800"])
-def test_invalid_namespace_never_widens_a_real_key_read(tmp_path: Path, prefix: object) -> None:
+def test_invalid_namespace_never_widens_a_real_key_read(
+    tmp_path: Path, prefix: object, pytestconfig: pytest.Config
+) -> None:
     """Only an explicitly bounded printable ASCII namespace is accepted."""
     with EventStore(tmp_path / "invalid-prefix.db") as store:
         _commit(store, "scope/one")
         before = store.read_all()
+        expected = () if isinstance(prefix, str) else ("prefix",)
         with pytest.raises(ValueError, match="namespace"):
-            read_operation_keys(store, cast(str, prefix), max_entries=1, max_key_bytes=128)
+            with invalid_arguments(pytestconfig, "core.persistence_operation_keys", *expected):
+                read_operation_keys(store, cast(str, prefix), max_entries=1, max_key_bytes=128)
         assert store.read_all() == before
 
 

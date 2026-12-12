@@ -19,6 +19,7 @@ from typing import Any, cast
 
 import pytest
 
+from invalid_arguments import invalid_arguments
 from synapse_channel.setup_authorization import (
     SetupAuthorizationError,
     build_setup_authorization,
@@ -296,19 +297,18 @@ def test_reserved_authorization_can_be_recovered_without_an_effect_receipt(tmp_p
     ],
 )
 def test_invalid_transitions_fail_before_mutation(
-    tmp_path: Path,
-    method: str,
-    digest: str,
-    outcome: str,
+    tmp_path: Path, method: str, digest: str, outcome: str, pytestconfig: pytest.Config
 ) -> None:
     with SetupAuthorizationLedger(tmp_path / "ledger") as ledger:
         with pytest.raises(SetupLedgerError) as caught:
             if method == "finish":
-                ledger.finish(
-                    digest,
-                    outcome=cast(Any, outcome),
-                    receipt_digest=RECEIPT,
-                )
+                expected = ("outcome",) if outcome == "unknown" else ()
+                with invalid_arguments(pytestconfig, "setup_ledger", *expected):
+                    ledger.finish(
+                        digest,
+                        outcome=cast(Any, outcome),
+                        receipt_digest=RECEIPT,
+                    )
             else:
                 ledger.recover(digest, receipt_digest=RECOVERY_RECEIPT)
         _assert_code("authorization_transition_invalid", caught.value)

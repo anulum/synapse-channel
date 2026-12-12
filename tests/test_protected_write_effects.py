@@ -13,6 +13,7 @@ from typing import Any, cast
 
 import pytest
 
+from invalid_arguments import invalid_arguments
 from synapse_channel.core.protected_write_effects import verify_protected_effects
 from test_protected_write_proposal import LIMITS, _proposal
 
@@ -106,7 +107,9 @@ def test_enrolled_lock_lifetime_does_not_replace_file_or_parent_fsync() -> None:
         "early-parent-fsync",
     ],
 )
-def test_missing_or_misordered_effect_permissions_fail_closed(case: str) -> None:
+def test_missing_or_misordered_effect_permissions_fail_closed(
+    case: str, pytestconfig: pytest.Config
+) -> None:
     proposal = _plan()
     options: dict[str, Any] = {}
     if case == "primary":
@@ -125,7 +128,14 @@ def test_missing_or_misordered_effect_permissions_fail_closed(case: str) -> None
         proposal["auxiliary_operations"].pop()
     else:
         proposal["auxiliary_operations"].insert(0, proposal["auxiliary_operations"].pop())
-    with pytest.raises(ValueError):
+    errors = {
+        "mutable-primary": ("primary_claims",),
+        "mutable-opcode": ("auxiliary_opcodes",),
+    }.get(case, ())
+    with (
+        invalid_arguments(pytestconfig, "core.protected_write_effects", *errors),
+        pytest.raises(ValueError),
+    ):
         _verify(proposal, **options)
 
 

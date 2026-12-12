@@ -256,7 +256,7 @@ async def test_default_opener_passes_the_current_stderr_stream(
         observed.update(params=params, errlog=errlog)
         yield object(), object()
 
-    class Session:
+    class Session(FakeSession):
         async def __aenter__(self) -> Session:
             return self
 
@@ -272,7 +272,7 @@ async def test_default_opener_passes_the_current_stderr_stream(
         StdioServerParameters=lambda **kwargs: SimpleNamespace(**kwargs),
         stdio_client=stdio_client,
     )
-    mcp_root = SimpleNamespace(ClientSession=lambda *_args: Session())
+    mcp_root = SimpleNamespace(ClientSession=lambda *_args: Session(tools=["echo"]))
     monkeypatch.setattr(outbound_module, "_require_mcp", lambda: (client_stdio, mcp_root))
 
     async with default_session_opener(

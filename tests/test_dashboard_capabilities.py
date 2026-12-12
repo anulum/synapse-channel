@@ -114,12 +114,13 @@ def test_configured_flags_name_only_the_stores_given() -> None:
 def test_a_bare_start_names_every_missing_surface_by_its_flag(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    from test_dashboard_cli import _FakeDashboardServer, _run_dispatcher
+    from test_dashboard_cli import _dashboard_server, _run_dispatcher
 
-    assert _run_dispatcher(monkeypatch, _FakeDashboardServer(token=None, generated=False)) == 0
+    server = _dashboard_server(token=None, generated=False)
+    assert _run_dispatcher(monkeypatch, server) == 0
     lines = capsys.readouterr().out.splitlines()
 
-    assert "capabilities JSON: http://127.0.0.1:8765/capabilities.json" in lines
+    assert f"capabilities JSON: http://127.0.0.1:{server.port}/capabilities.json" in lines
     store_feeds = ", ".join(s.name for s in OPTIONAL_SURFACES if s.flag == "--feeds-db")
     assert f"not served without --feeds-db: {store_feeds}" in lines
     assert "not served without --federation-store: federation" in lines

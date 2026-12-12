@@ -12,11 +12,12 @@ import asyncio
 import json
 import sys
 from pathlib import Path
-from typing import cast
+from typing import Any
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-from websockets.asyncio.client import ClientConnection
+from websockets.asyncio.client import connect
+from websockets.asyncio.server import ServerConnection, serve
 
 from hub_e2e_helpers import running_hub
 from synapse_channel.client.agent import SynapseAgent
@@ -37,18 +38,32 @@ _SENDER = "proj/claude"
 _KEY_ID = "k"
 
 
-class _CaptureConnection:
-    def __init__(self) -> None:
-        self.sent: list[str] = []
+async def _heartbeat(agent: SynapseAgent, *, registration: bool = True) -> dict[str, Any]:
+    """Read the envelope the agent actually sends over a local WebSocket."""
+    received: asyncio.Future[str | bytes] = asyncio.get_running_loop().create_future()
 
-    async def send(self, raw: str) -> None:
-        self.sent.append(raw)
+    async def capture(peer: ServerConnection) -> None:
+        received.set_result(await peer.recv())
 
-
-def _capture(agent: SynapseAgent) -> _CaptureConnection:
-    connection = _CaptureConnection()
-    agent.transport.connection = cast(ClientConnection, connection)
-    return connection
+    async with serve(capture, "127.0.0.1", 0) as server:
+        port = server.sockets[0].getsockname()[1]
+        async with connect(f"ws://127.0.0.1:{port}") as connection:
+            agent.transport.attach(connection)
+            try:
+                if registration:
+                    await agent.send_message(
+                        MessageType.HEARTBEAT, target="System", payload="online", sign_identity=True
+                    )
+                else:
+                    await agent.send_message(
+                        MessageType.HEARTBEAT, target="System", payload="online"
+                    )
+                frame = json.loads(await asyncio.wait_for(received, timeout=5))
+            finally:
+                agent.transport.connection = None
+    assert isinstance(frame, dict)
+    assert frame["type"] == MessageType.HEARTBEAT
+    return frame
 
 
 def _bundle(private_key: Ed25519PrivateKey) -> EventSignatureTrustBundle:
@@ -74,13 +89,7 @@ async def test_registration_heartbeat_is_identity_signed(tmp_path: Path) -> None
     agent = SynapseAgent(
         _SENDER, uri="ws://unused", identity_key_path=str(key_path), identity_key_id=_KEY_ID
     )
-    connection = _capture(agent)
-
-    await agent.send_message(
-        MessageType.HEARTBEAT, target="System", payload="online", sign_identity=True
-    )
-
-    frame = json.loads(connection.sent[0])
+    frame = await _heartbeat(agent)
     assert frame["signature"]["key_id"] == _KEY_ID
     result = verify_registration(
         frame,
@@ -97,23 +106,12 @@ async def test_keepalive_heartbeat_is_not_identity_signed(tmp_path: Path) -> Non
     agent = SynapseAgent(
         _SENDER, uri="ws://unused", identity_key_path=str(key_path), identity_key_id=_KEY_ID
     )
-    connection = _capture(agent)
-
-    # A keepalive leaves sign_identity at its default False.
-    await agent.send_message(MessageType.HEARTBEAT, target="System", payload="online")
-
-    assert "signature" not in json.loads(connection.sent[0])
+    assert "signature" not in await _heartbeat(agent, registration=False)
 
 
 async def test_opted_out_agent_signs_nothing() -> None:
     agent = SynapseAgent(_SENDER, uri="ws://unused", machine_identity=False)
-    connection = _capture(agent)
-
-    await agent.send_message(
-        MessageType.HEARTBEAT, target="System", payload="online", sign_identity=True
-    )
-
-    assert "signature" not in json.loads(connection.sent[0])
+    assert "signature" not in await _heartbeat(agent)
 
 
 async def test_agent_presents_the_machine_identity_by_default(
@@ -129,13 +127,7 @@ async def test_agent_presents_the_machine_identity_by_default(
     """
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
     agent = SynapseAgent(_SENDER, uri="ws://unused")
-    connection = _capture(agent)
-
-    await agent.send_message(
-        MessageType.HEARTBEAT, target="System", payload="online", sign_identity=True
-    )
-
-    frame = json.loads(connection.sent[0])
+    frame = await _heartbeat(agent)
     assert frame["signature"]["key_id"].startswith(MACHINE_KEY_ID_PREFIX)
 
 
@@ -148,13 +140,7 @@ async def test_an_explicit_key_wins_over_the_machine_default(
     agent = SynapseAgent(
         _SENDER, uri="ws://unused", identity_key_path=str(key_path), identity_key_id=_KEY_ID
     )
-    connection = _capture(agent)
-
-    await agent.send_message(
-        MessageType.HEARTBEAT, target="System", payload="online", sign_identity=True
-    )
-
-    frame = json.loads(connection.sent[0])
+    frame = await _heartbeat(agent)
     assert frame["signature"]["key_id"] == _KEY_ID
 
 

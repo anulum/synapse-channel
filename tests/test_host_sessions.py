@@ -27,6 +27,7 @@ import pytest
 
 from _platform_caps import PROC_AVAILABLE, requires_proc
 from _portable_exec import install_posix_script
+from invalid_arguments import invalid_arguments
 from synapse_channel.host_sessions import MAXIMUM_BUDGET_SECONDS, HostSessionMonitor
 from synapse_channel.host_sessions_proc import kernel_clock, observe_process
 
@@ -92,8 +93,12 @@ def test_zero_budget_withholds_every_row_as_partial(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("budget", [-0.001, 5.001, float("nan"), float("inf"), True, "0.25"])
-def test_invalid_budget_is_refused(budget: object) -> None:
-    with pytest.raises(ValueError, match="budget"):
+def test_invalid_budget_is_refused(budget: object, pytestconfig: pytest.Config) -> None:
+    errors = ("budget_seconds",) if isinstance(budget, str) else ()
+    with (
+        invalid_arguments(pytestconfig, "host_sessions", *errors),
+        pytest.raises(ValueError, match="budget"),
+    ):
         HostSessionMonitor(pids=(os.getpid(),), budget_seconds=cast(float, budget))
 
 
@@ -337,11 +342,19 @@ def test_invalid_explicit_scope(pids: tuple[int, ...]) -> None:
 
 
 @pytest.mark.parametrize("value", [0, 1, "yes", None])
-def test_disclosure_flags_cannot_create_unbounded_cache_profiles(value: object) -> None:
+def test_disclosure_flags_cannot_create_unbounded_cache_profiles(
+    value: object, pytestconfig: pytest.Config
+) -> None:
     monitor = HostSessionMonitor(pids=(os.getpid(),))
-    with pytest.raises(TypeError, match="booleans"):
+    with (
+        invalid_arguments(pytestconfig, "host_sessions", "paths"),
+        pytest.raises(TypeError, match="booleans"),
+    ):
         monitor.snapshot(paths=cast(bool, value))
-    with pytest.raises(TypeError, match="booleans"):
+    with (
+        invalid_arguments(pytestconfig, "host_sessions", "context"),
+        pytest.raises(TypeError, match="booleans"),
+    ):
         monitor.snapshot(context=cast(bool, value))
 
 

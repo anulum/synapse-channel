@@ -21,6 +21,7 @@ from typing import cast
 import pytest
 
 from http_server_helpers import keep_async_failure, unclosed_resources
+from invalid_arguments import invalid_arguments
 from synapse_channel.participants.remanentia_http import (
     MAX_TOKEN_BYTES,
     RemanentiaHttpRecall,
@@ -213,16 +214,25 @@ def test_transport_bounds_are_strict(changes: dict[str, object]) -> None:
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    ("query", "top_k"),
-    [("", 1), ("  ", 1), (cast(str, 1), 1), ("q", True), ("q", 0), ("q", 21), ("q", 1.5)],
+    ("query", "top_k", "expected"),
+    [
+        ("", 1, ()),
+        ("  ", 1, ()),
+        (1, 1, ("query",)),
+        ("q", True, ()),
+        ("q", 0, ()),
+        ("q", 21, ()),
+        ("q", 1.5, ("top_k",)),
+    ],
 )
-async def test_query_and_top_k_are_strict(query: str, top_k: object) -> None:
+async def test_query_and_top_k_are_strict(
+    query: object, top_k: object, expected: tuple[str, ...], pytestconfig: pytest.Config
+) -> None:
     recall = RemanentiaHttpRecall("http://127.0.0.1:8001")
-    with pytest.raises(ValueError):
-        await recall.recall(
-            query,
-            top_k=top_k,  # type: ignore[arg-type]  # invalid types exercise runtime rejection
-        )
+    message = "memory top_k" if query == "q" else "memory query"
+    with pytest.raises(ValueError, match=message):
+        with invalid_arguments(pytestconfig, "participants.remanentia_http", *expected):
+            await recall.recall(cast(str, query), top_k=cast(int, top_k))
 
 
 @pytest.mark.asyncio

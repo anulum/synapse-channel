@@ -23,6 +23,7 @@ from typing import Any
 
 import pytest
 
+from invalid_arguments import invalid_arguments
 from synapse_channel.cli import main
 from synapse_channel.work_state import (
     AUTHORITY_FIELDS,
@@ -153,10 +154,15 @@ def test_malformed_packets_are_refused(
         validate_packet({**packet, **changes})
 
 
-def test_non_objects_and_non_repositories_are_refused(tmp_path: Path) -> None:
+def test_non_objects_and_non_repositories_are_refused(
+    tmp_path: Path, pytestconfig: pytest.Config
+) -> None:
     """A packet that is not an object, or a non-repository artefact, is refused."""
     not_a_mapping: Any = ["packet"]
-    with pytest.raises(WorkStateError, match="JSON object"):
+    with (
+        invalid_arguments(pytestconfig, "work_state", "packet"),
+        pytest.raises(WorkStateError, match="JSON object"),
+    ):
         validate_packet(not_a_mapping)
     with pytest.raises(WorkStateError, match="not a git repository"):
         build_packet("T", artefacts=[tmp_path])

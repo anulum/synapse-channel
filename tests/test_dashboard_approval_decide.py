@@ -31,6 +31,7 @@ import operation_report_store as journal_helpers
 import synapse_channel.dashboard_approval_decide as decide_module
 from dashboard_helpers import own_origin
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
+from synapse_channel.client.agent import MessageCallback, SynapseAgent
 from synapse_channel.core.approvals import APPROVAL_NOTE_KIND, format_approval_note
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.operation_report import (
@@ -373,33 +374,38 @@ def test_a_decision_that_passes_every_check_is_relayed_under_the_principal(
 # --- the relay ----------------------------------------------------------------------
 
 
-class _Agent:
-    """A stand-in client: it records the note and lets the test answer as the hub."""
+class _Agent(SynapseAgent):
+    """Use the operator client with a local transport for the selected hub reply."""
 
-    def __init__(self, name: str, collect: Callable[[dict[str, Any]], Any], **_: object) -> None:
-        self.name = name
-        self.callback = collect
-        self.running = True
-        self.last_close_code: int | None = None
-        self.last_close_reason: str | None = None
+    def __init__(self, name: str, collect: MessageCallback, **options: Any) -> None:
+        super().__init__(name, collect, **options)
         self.posted: list[tuple[str, str, str]] = []
-        self.answer: Callable[[_Agent, str, str, str], list[dict[str, Any]]] = lambda *_: []
+        self.answer: Callable[[_Agent, str, str, str], list[dict[str, Any]]]
 
     async def connect(self) -> None:
-        while True:
-            await asyncio.sleep(0.02)
+        """Keep the client ready until the relay closes its listener."""
+        self.ready_event.set()
+        await asyncio.Event().wait()
 
-    async def wait_until_ready(self, timeout: float) -> bool:
-        del timeout
-        return True
-
-    async def request_who(self, hub: str | None = None) -> None:
-        del hub
-        await self.callback({"type": MessageType.WHO_SNAPSHOT})
-
-    async def post_progress(self, task_id: str, text: str, *, kind: str = "note") -> None:
-        self.posted.append((task_id, text, kind))
-        for frame in self.answer(self, task_id, text, kind):
+    async def send_message(
+        self,
+        msg_type: str,
+        *,
+        target: str = "all",
+        payload: str = "",
+        sign_identity: bool = False,
+        **extra: Any,
+    ) -> None:
+        """Confirm the roster probe and answer the actual progress note."""
+        assert target == "System"
+        assert self.callback is not None
+        if msg_type == MessageType.WHO_REQUEST:
+            await self.callback({"type": MessageType.WHO_SNAPSHOT})
+            return
+        assert msg_type == MessageType.LEDGER_PROGRESS
+        task_id, kind = extra["task_id"], extra["kind"]
+        self.posted.append((task_id, payload, kind))
+        for frame in self.answer(self, task_id, payload, kind):
             await self.callback(frame)
 
 
@@ -408,7 +414,7 @@ def _relay_with(
 ) -> tuple[OperatorRelay, list[_Agent]]:
     agents: list[_Agent] = []
 
-    def make(name: str, collect: Callable[[dict[str, Any]], Any], **kwargs: object) -> Any:
+    def make(name: str, collect: MessageCallback, **kwargs: Any) -> _Agent:
         agent = _Agent(name, collect, **kwargs)
         agent.answer = answer
         agents.append(agent)

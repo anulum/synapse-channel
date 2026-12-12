@@ -26,6 +26,7 @@ from websockets.asyncio.client import connect, unix_connect
 from websockets.asyncio.server import serve, unix_serve
 from websockets.exceptions import ConnectionClosed
 
+from invalid_arguments import invalid_arguments
 from protected_write_socket_examples import private_unix_directory as private_unix_directory
 from protected_write_socket_examples import requires_linux_peer_credentials
 from synapse_channel.core.hub import SynapseHub
@@ -111,19 +112,28 @@ def authority(tmp_path: Path) -> Iterator[tuple[ProtectedWriteAuthority, EventSt
         (frozenset(range(129)), 1),
         (frozenset({-1}), 1),
         (frozenset({True}), 1),
-        (cast(frozenset[int], {1}), 1),
+        ({1}, 1),
         (frozenset({1}), True),
         (frozenset({1}), 0),
         (frozenset({1}), 129),
     ],
 )
 def test_invalid_peer_and_capacity_policy_refuses_before_ingress(
-    authority: tuple[ProtectedWriteAuthority, EventStore], uids: frozenset[int], bound: int
+    authority: tuple[ProtectedWriteAuthority, EventStore],
+    uids: frozenset[int] | set[int],
+    bound: int,
+    pytestconfig: pytest.Config,
 ) -> None:
     """Invalid peer sets and connection bounds refuse before any real ingress work."""
     assembled, store = authority
-    with pytest.raises(ValueError, match="invalid protected Unix ingress"):
-        ProtectedWriteUnixIngress(assembled.ingress, allowed_uids=uids, max_connections=bound)
+    errors = ("allowed_uids",) if isinstance(uids, set) else ()
+    with (
+        invalid_arguments(pytestconfig, "core.protected_write_unix_ingress", *errors),
+        pytest.raises(ValueError, match="invalid protected Unix ingress"),
+    ):
+        ProtectedWriteUnixIngress(
+            assembled.ingress, allowed_uids=cast(frozenset[int], uids), max_connections=bound
+        )
     assert store.read_all() == []
 
 

@@ -14,6 +14,7 @@ from typing import Any
 import pytest
 
 from a2a_server_helpers import RecordingAgent
+from invalid_arguments import invalid_arguments
 from synapse_channel import cli, cli_a2a
 from synapse_channel.a2a_server import A2ABridge
 from synapse_channel.a2a_store import A2ATaskStore
@@ -210,12 +211,16 @@ def test_startup_reaches_the_hub_for_one_exact_seat(capsys: pytest.CaptureFixtur
         ("",),
     ],
 )
-def test_bridge_refuses_a_target_allow_that_is_not_exact_seats(allow: Any) -> None:
+def test_bridge_refuses_a_target_allow_that_is_not_exact_seats(
+    allow: Any, pytestconfig: pytest.Config
+) -> None:
     """A string, bytes, or a non-seat member never becomes the allow-list."""
+    expected = ("target_allow",) if isinstance(allow, bytes) else ()
     with pytest.raises(ValueError, match="target_allow must list exact PROJECT/seat values"):
-        A2ABridge(
-            agent=RecordingAgent(),
-            agent_card={"name": "SYNAPSE CHANNEL"},
-            target=_BRIDGE,
-            target_allow=allow,
-        )
+        with invalid_arguments(pytestconfig, "a2a_server", *expected):
+            A2ABridge(
+                agent=RecordingAgent(),
+                agent_card={"name": "SYNAPSE CHANNEL"},
+                target=_BRIDGE,
+                target_allow=allow,
+            )

@@ -9,18 +9,17 @@
 
 from __future__ import annotations
 
-import argparse
 import json
+from collections.abc import Iterator
+from contextlib import ExitStack
 from pathlib import Path
-from types import SimpleNamespace
-from typing import Any
+from typing import Never
 
 import pytest
 
 from synapse_channel.cli import build_parser
 from synapse_channel.cli_hub_auth import load_mailbox_custodians_for_hub
-from synapse_channel.cli_hub_startup import HubStartupRefused
-from synapse_channel.core.hub_config import HubConfig
+from synapse_channel.cli_hub_startup import HubStartup, HubStartupFactories, HubStartupRefused
 from synapse_channel.core.identity_namespace import project_of as identity_project_of
 from synapse_channel.core.mailbox_custodians import (
     MailboxCustodianError,
@@ -141,27 +140,44 @@ def test_a_malformed_entry_is_refused(data: dict[str, object], message: str) -> 
         parse_mailbox_custodians(data)
 
 
-def _startup(path: str) -> Any:
-    """Return the two attributes the hub startup stage reads."""
-    return SimpleNamespace(args=argparse.Namespace(mailbox_custodians=path), config=HubConfig())
+def _unexpected_start(*_args: object, **_kwargs: object) -> Never:
+    """Reading a custodian map must not start a service or open a store."""
+    raise AssertionError("custodian loading invoked a startup factory")
+
+
+@pytest.fixture
+def startup() -> Iterator[HubStartup]:
+    factories = HubStartupFactories(
+        runner=_unexpected_start,
+        hub=_unexpected_start,
+        journal=_unexpected_start,
+        replay=_unexpected_start,
+        logging=_unexpected_start,
+        tls=_unexpected_start,
+        certificate_pin_support=_unexpected_start,
+        drain_aef=_unexpected_start,
+    )
+    with ExitStack() as resources:
+        yield HubStartup(
+            args=build_parser().parse_args(["hub"]), factories=factories, resources=resources
+        )
 
 
 def test_hub_startup_loads_the_map_and_refuses_a_malformed_one(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], startup: HubStartup
 ) -> None:
-    unset = _startup("")
-    load_mailbox_custodians_for_hub(unset)
-    assert unset.config.auth.mailbox_custodians is None
+    load_mailbox_custodians_for_hub(startup)
+    assert startup.config.auth.mailbox_custodians is None
     good = tmp_path / "custodians.json"
     good.write_text(json.dumps({"P": "P/manager"}), encoding="utf-8")
-    loaded = _startup(str(good))
-    load_mailbox_custodians_for_hub(loaded)
-    assert loaded.config.auth.mailbox_custodians == {"P": "P/manager"}
+    parser = build_parser()
+    startup.args = parser.parse_args(["hub", "--mailbox-custodians", str(good)])
+    assert startup.args.mailbox_custodians == str(good)
+    load_mailbox_custodians_for_hub(startup)
+    assert startup.config.auth.mailbox_custodians == {"P": "P/manager"}
     bad = tmp_path / "bad.json"
     bad.write_text("{", encoding="utf-8")
+    startup.args = parser.parse_args(["hub", "--mailbox-custodians", str(bad)])
     with pytest.raises(HubStartupRefused):
-        load_mailbox_custodians_for_hub(_startup(str(bad)))
+        load_mailbox_custodians_for_hub(startup)
     assert "custodian map is not valid JSON" in capsys.readouterr().err
-    parser = build_parser()
-    args = parser.parse_args(["hub", "--mailbox-custodians", str(good)])
-    assert args.mailbox_custodians == str(good)

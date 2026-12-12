@@ -58,7 +58,7 @@ DEFAULT_ENTRYPOINT = "run"
 
 
 class WasmRuntime(Protocol):
-    """The ``wasmtime`` surface this module uses; the core depends on this shape only."""
+    """Shared Wasmtime API. Permission enums vary between binding versions."""
 
     Config: Any
     Engine: Any
@@ -66,8 +66,6 @@ class WasmRuntime(Protocol):
     Module: Any
     Linker: Any
     WasiConfig: Any
-    DirPerms: Any
-    FilePerms: Any
     FuncType: Any
     Trap: Any
     WasmtimeError: Any
@@ -253,7 +251,6 @@ def run_sandboxed(
     below one of the operator-approved workspace roots; a grant outside them is refused
     fail-closed before the tool runs, exactly like a symlinked or missing path.
     """
-    wasm = runtime or _require_wasm()
     config = derive_runtime_config(manifest)
     try:
         hardened = harden_preopens(config.preopens, approved_roots=approved_roots)
@@ -269,6 +266,8 @@ def run_sandboxed(
             reason=f"sandbox path refused: {exc}",
             preopened_paths=[],
         )
+    # Refused paths do not require the optional runtime.
+    wasm = runtime or _require_wasm()
     exit_token, output, reason, fuel_used = _execute(
         wasm, replace(config, preopens=hardened), wasm_bytes, entrypoint
     )

@@ -15,6 +15,7 @@ from typing import Any, NoReturn, cast
 
 import pytest
 
+from invalid_arguments import invalid_arguments
 from synapse_channel.core.atomic_operations import (
     OperationDraft,
     OperationRecord,
@@ -101,14 +102,22 @@ def test_install_publishes_metadata_and_custody_together() -> None:
 
 
 @pytest.mark.parametrize("budget", [True, 0, -1, 1.0])
-def test_install_refuses_invalid_budget_without_mutation(budget: object) -> None:
+def test_install_refuses_invalid_budget_without_mutation(
+    budget: object, pytestconfig: pytest.Config
+) -> None:
     state = SynapseState()
     state.claims["task-1"] = _claim()
+    expected = (
+        ()
+        if isinstance(budget, int)
+        else ("max_reservations", "core.protected_write_state:max_reservations")
+    )
     with pytest.raises(ValueError, match="budget"):
-        state.install_protected_write_admission(
-            _admission(),
-            max_reservations=budget,  # type: ignore[arg-type] # bad budget
-        )
+        with invalid_arguments(pytestconfig, "core.state", *expected):
+            state.install_protected_write_admission(
+                _admission(),
+                max_reservations=cast(int, budget),
+            )
     assert state.protected_write_admissions == {}
     assert state.protected_claim_custody == {}
 

@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import subprocess
 import sys
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, tzinfo
 from pathlib import Path
 
 import pytest
@@ -730,10 +730,10 @@ def test_allowance_export_refuses_to_overwrite_an_existing_path(
 
     from synapse_channel import cli_allowances
 
-    class TestClock:
+    class TestClock(datetime):
         @classmethod
-        def now(cls, tz: object = None) -> datetime:
-            return datetime(2026, 1, 2, tzinfo=UTC)
+        def now(cls, tz: tzinfo | None = None) -> TestClock:
+            return cls(2026, 1, 2, tzinfo=tz)
 
     monkeypatch.setattr(cli_allowances, "datetime", TestClock)
     monkeypatch.setattr(cli_allowances, "uuid4", lambda: UUID(int=0))

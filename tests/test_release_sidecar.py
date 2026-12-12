@@ -19,6 +19,7 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
+from synapse_channel.client.agent import MessageCallback, SynapseAgent
 from synapse_channel.core.agent_liveness import waiter_owner
 from synapse_channel.core.auth import TokenAuthenticator
 from synapse_channel.core.event_description import describe_event
@@ -222,33 +223,58 @@ async def test_a_nested_sidecar_name_is_refused_before_a_pin() -> None:
     assert store.pinned("a-rx-release") is None
 
 
+class _ReleaseAgent(SynapseAgent):
+    """Answer the client's state request and retain the actual release envelope."""
+
+    def __init__(
+        self,
+        name: str,
+        callback: MessageCallback,
+        claims: list[dict[str, Any]],
+        released: list[tuple[str, str, str]],
+        **options: Any,
+    ) -> None:
+        super().__init__(name, callback, **options)
+        self.claims = claims
+        self.released = released
+
+    async def send_message(
+        self,
+        msg_type: str,
+        *,
+        target: str = "all",
+        payload: str = "",
+        sign_identity: bool = False,
+        **extra: Any,
+    ) -> None:
+        """Deliver the requested snapshot or capture the selected owner's release."""
+        assert target == "System"
+        if msg_type == MessageType.STATE_REQUEST:
+            assert self.callback is not None
+            await self.callback(
+                {"type": MessageType.STATE_SNAPSHOT, "snapshot": {"active_claims": self.claims}}
+            )
+            return
+        assert msg_type == MessageType.RELEASE
+        self.released.append((self.name, payload, extra["trigger"]))
+
+
 def test_the_client_does_not_bind_a_sidecar_when_the_welcome_lacks_it(
     tmp_path: Path,
 ) -> None:
     repo = tmp_path / "repo"
     repo.mkdir()
     names: list[str] = []
+    released: list[tuple[str, str, str]] = []
 
-    def factory(name: str, callback: Any, **_kwargs: Any) -> Any:
+    def factory(name: str, callback: MessageCallback, **kwargs: Any) -> SynapseAgent:
         names.append(name)
-
-        class _Agent:
-            running = True
-
-            async def request_state(self) -> None:
-                await callback(
-                    {"type": MessageType.STATE_SNAPSHOT, "snapshot": {"active_claims": []}}
-                )
-
-            async def release(self, _task: str) -> None:
-                return None
-
-        return _Agent()
+        return _ReleaseAgent(name, callback, [], released, **kwargs)
 
     async def probe(_uri: str) -> bool:
         return False
 
-    async def registrar(agent: Any, _timeout: float) -> asyncio.Task[None]:
+    async def registrar(agent: SynapseAgent, _timeout: float) -> asyncio.Task[None]:
         return asyncio.create_task(asyncio.sleep(30))
 
     # git diff-tree needs a commit. The probe decides the name before any bind.
@@ -270,6 +296,7 @@ def test_the_client_does_not_bind_a_sidecar_when_the_welcome_lacks_it(
 
     assert asyncio.run(run()) == 0
     assert names == ["seat"]
+    assert released == []
 
 
 def _git(repo: Path, args: list[str]) -> str:
@@ -637,29 +664,14 @@ async def _release_through(
         "git": {"branch": branch, "auto_release_on": "commit"},
     }
 
-    def factory(name: str, callback: Any, **_kwargs: Any) -> Any:
+    def factory(name: str, callback: MessageCallback, **kwargs: Any) -> SynapseAgent:
         names.append(name)
-
-        class _Agent:
-            running = True
-
-            async def request_state(self) -> None:
-                await callback(
-                    {
-                        "type": MessageType.STATE_SNAPSHOT,
-                        "snapshot": {"active_claims": [claim]},
-                    }
-                )
-
-            async def release(self, task: str, *, trigger: str = "") -> None:
-                released.append((name, task, trigger))
-
-        return _Agent()
+        return _ReleaseAgent(name, callback, [claim], released, **kwargs)
 
     async def probe(_uri: str) -> bool | None:
         return advertised
 
-    async def registrar(_agent: Any, _timeout: float) -> asyncio.Task[None] | None:
+    async def registrar(_agent: SynapseAgent, _timeout: float) -> asyncio.Task[None] | None:
         if names[-1].endswith("-release") and not accept_sidecar:
             return None
         return asyncio.create_task(asyncio.sleep(30))

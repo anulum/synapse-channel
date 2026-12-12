@@ -26,6 +26,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
 
+from invalid_arguments import invalid_arguments
 from synapse_channel.cli import main
 from synapse_channel.operations.catalogue import Catalogue, LegacyInventory
 from synapse_channel.operations.qualification_bundle import (
@@ -214,12 +215,15 @@ def test_malformed_bundles_are_refused(changes: dict[str, Any], message: str) ->
         validate_bundle(body)
 
 
-def test_malformed_envelopes_are_refused(key: Ed25519PrivateKey) -> None:
+def test_malformed_envelopes_are_refused(
+    key: Ed25519PrivateKey, pytestconfig: pytest.Config
+) -> None:
     with pytest.raises(QualificationBundleError, match="exactly bundle, key_id and signature"):
         verify_envelope({"bundle": {}}, {})
     not_a_mapping: Any = ["not", "a", "mapping"]
     with pytest.raises(QualificationBundleError, match="exactly the fields"):
-        validate_bundle(not_a_mapping)
+        with invalid_arguments(pytestconfig, "operations.qualification_bundle", "bundle"):
+            validate_bundle(not_a_mapping)
 
 
 def _catalogue(tmp_path: Path, *rows: OperationRow) -> Path:

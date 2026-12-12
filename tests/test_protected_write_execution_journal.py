@@ -45,6 +45,7 @@ from typing import cast
 
 import pytest
 
+from invalid_arguments import invalid_arguments
 from synapse_channel.core.persistence import EventStore, StoredOperation
 from synapse_channel.core.protected_write_driver import execute_prepared_protected_write
 from synapse_channel.core.protected_write_evidence_store import ProtectedExecutionEvidenceStore
@@ -286,17 +287,23 @@ def test_two_service_connections_consume_one_begin_once_and_reopen(tmp_path: Pat
 
 
 @pytest.mark.parametrize("budget", [None, True, 0, -1, 1.0, 2**53])
-def test_execution_requires_positive_explicit_budget(tmp_path: Path, budget: object) -> None:
+def test_execution_requires_positive_explicit_budget(
+    tmp_path: Path, budget: object, pytestconfig: pytest.Config
+) -> None:
     authority, prepared, state = _begun(tmp_path)
     service = EventStore(tmp_path / "execution.db")
     try:
+        expected = () if isinstance(budget, int) else ("max_journal_operations",)
         with pytest.raises(ValueError, match="budget"):
-            record_protected_execution_start(
-                prepared,
-                state.protected_write_reservations["reservation"],
-                service_journal=service,
-                max_journal_operations=cast(int, budget),
-            )
+            with invalid_arguments(
+                pytestconfig, "core.protected_write_execution_journal", *expected
+            ):
+                record_protected_execution_start(
+                    prepared,
+                    state.protected_write_reservations["reservation"],
+                    service_journal=service,
+                    max_journal_operations=cast(int, budget),
+                )
         assert service.count() == 0
     finally:
         authority.close()
@@ -322,18 +329,30 @@ def test_start_refuses_an_admission_without_current_begin(tmp_path: Path) -> Non
 
 
 @pytest.mark.parametrize("budget", [True, 0, -1, 1.0, 2**53])
-def test_operation_store_rejects_invalid_retention_cap(tmp_path: Path, budget: object) -> None:
+def test_operation_store_rejects_invalid_retention_cap(
+    tmp_path: Path, budget: object, pytestconfig: pytest.Config
+) -> None:
     store = EventStore(tmp_path / "cap.db")
     try:
-        with pytest.raises(ValueError, match="budget"):
-            store.commit_operation(
-                operation_key="key",
-                request_digest="a" * 64,
-                response={},
-                events=(("test", {}),),
-                intent={},
-                max_retained_operations=cast(int, budget),
+        expected = (
+            (
+                "max_retained_operations",
+                "core.persistence_operations:max_retained_operations",
+                "core.persistence_operation_commit:max_retained_operations",
             )
+            if isinstance(budget, float)
+            else ()
+        )
+        with pytest.raises(ValueError, match="budget"):
+            with invalid_arguments(pytestconfig, "core.persistence", *expected):
+                store.commit_operation(
+                    operation_key="key",
+                    request_digest="a" * 64,
+                    response={},
+                    events=(("test", {}),),
+                    intent={},
+                    max_retained_operations=cast(int, budget),
+                )
     finally:
         store.close()
 

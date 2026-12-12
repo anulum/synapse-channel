@@ -26,8 +26,8 @@ from synapse_channel import cli, cli_mcp_call
 from synapse_channel.core.mcp_outbound import (
     McpDependencyError,
     McpServerSpec,
-    McpToolError,
     OutboundMcpClient,
+    SessionOpener,
 )
 
 
@@ -49,9 +49,11 @@ async def _fake_opener(spec: McpServerSpec) -> AsyncIterator[_FakeSession]:
     yield _FakeSession()
 
 
-def _patch_fake_client(monkeypatch: pytest.MonkeyPatch, allowed: list[str]) -> None:
+def _patch_fake_client(
+    monkeypatch: pytest.MonkeyPatch, allowed: list[str], *, opener: SessionOpener = _fake_opener
+) -> None:
     spec = McpServerSpec(name="echo", command="x", allowed_tools=frozenset(allowed))
-    client = OutboundMcpClient({"echo": spec}, session_opener=_fake_opener)
+    client = OutboundMcpClient({"echo": spec}, session_opener=opener)
     monkeypatch.setattr(cli_mcp_call, "_build_client", lambda config_path, **_kwargs: client)
 
 
@@ -270,23 +272,24 @@ def test_mcp_human_output_makes_server_controls_visible(
 ) -> None:
     hostile = "remote\x1b]52;c;YQ==\x07\nforged\u202e"
 
-    class HostileClient:
-        def pinned(self, _server: str) -> bool:
-            return False
+    class HostileSession(_FakeSession):
+        async def list_tools(self, *, params: Any = None) -> Any:
+            return SimpleNamespace(tools=[SimpleNamespace(name=hostile, description=hostile)])
 
-        async def list_tools(self, _server: str) -> list[dict[str, str]]:
-            return [{"name": hostile, "description": hostile}]
+        async def call_tool(self, name: str, arguments: dict[str, Any] | None = None) -> Any:
+            return SimpleNamespace(content=[SimpleNamespace(text=hostile)], is_error=False)
 
-        async def call_tool(self, _server: str, _tool: str, _arguments: dict[str, object]) -> str:
-            return hostile
+    @asynccontextmanager
+    async def open_session(spec: McpServerSpec) -> AsyncIterator[HostileSession]:
+        yield HostileSession()
 
-    monkeypatch.setattr(cli_mcp_call, "_build_client", lambda _path, **_kwargs: HostileClient())
+    _patch_fake_client(monkeypatch, ["echo", hostile], opener=open_session)
 
     assert _run(["mcp-tools", "echo", "--config", str(_config(tmp_path))]) == 0
     assert _run(["mcp-call", "echo", "echo", "--config", str(_config(tmp_path))]) == 0
 
     rendered = capsys.readouterr().out
-    assert "remote\\x1b]52;c;YQ==\\x07\\nforged\\u202e" in rendered
+    assert rendered.count("remote\\x1b]52;c;YQ==\\x07\\nforged\\u202e") == 3
     assert "\x1b" not in rendered
     assert "\x07" not in rendered
     assert "\u202e" not in rendered
@@ -318,19 +321,16 @@ def test_mcp_call_reports_a_tool_failure_with_operational_exit_code(
     capsys: pytest.CaptureFixture[str],
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    class FailingClient:
-        def pinned(self, _server: str) -> bool:
-            return False
+    class FailingSession(_FakeSession):
+        async def call_tool(self, name: str, arguments: dict[str, Any] | None = None) -> Any:
+            message = f"echo/{name} failed with {arguments!r}"
+            return SimpleNamespace(content=[SimpleNamespace(text=message)], is_error=True)
 
-        async def call_tool(
-            self,
-            server: str,
-            tool: str,
-            arguments: dict[str, object],
-        ) -> str:
-            raise McpToolError(f"{server}/{tool} failed with {arguments!r}")
+    @asynccontextmanager
+    async def open_session(spec: McpServerSpec) -> AsyncIterator[FailingSession]:
+        yield FailingSession()
 
-    monkeypatch.setattr(cli_mcp_call, "_build_client", lambda _path, **_kwargs: FailingClient())
+    _patch_fake_client(monkeypatch, ["echo"], opener=open_session)
 
     code = _run(["mcp-call", "echo", "echo", "--config", str(_config(tmp_path))])
 

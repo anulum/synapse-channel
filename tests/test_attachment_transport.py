@@ -21,6 +21,7 @@ from websockets.asyncio.client import connect
 from websockets.asyncio.server import ServerConnection, serve
 
 from hub_e2e_helpers import running_hub
+from invalid_arguments import invalid_arguments
 from synapse_channel.core.attachment_store import MAX_CHUNK_BYTES, AttachmentError
 from synapse_channel.core.attachment_transport import request_attachment
 from test_attachment_peer_e2e import DIGEST, RECIPIENT, SCOPE, SOURCE, Source
@@ -226,9 +227,13 @@ async def test_unverified_tls_context_requires_source_pin(source: Source, disabl
         await _request("wss://localhost:1", source, ssl_context=context)
 
 
-async def test_certificate_pin_requires_tls_and_canonical_digest(source: Source) -> None:
+async def test_certificate_pin_requires_tls_and_canonical_digest(
+    source: Source, pytestconfig: pytest.Config
+) -> None:
     for pin in ("wrong-format", "sha256:UPPERCASE", 123):
+        expected = () if isinstance(pin, str) else ("source_certificate_pin", "pin")
         with pytest.raises(AttachmentError):
-            await _request("wss://localhost:1", source, source_certificate_pin=pin)
+            with invalid_arguments(pytestconfig, "core.attachment_transport", *expected):
+                await _request("wss://localhost:1", source, source_certificate_pin=pin)
     with pytest.raises(AttachmentError, match="requires TLS"):
         await _request("ws://localhost:1", source, source_certificate_pin="sha256:" + "a" * 64)

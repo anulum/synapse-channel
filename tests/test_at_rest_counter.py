@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from invalid_arguments import missing_return
 from synapse_channel.core.at_rest_counter import (
     InMemoryMessageCounter,
     MessageCounter,
@@ -44,15 +45,17 @@ def test_both_counters_satisfy_the_protocol(tmp_path: Path) -> None:
     assert isinstance(PersistentMessageCounter(tmp_path / "c"), MessageCounter)
 
 
-def test_an_unimplemented_counter_does_not_count() -> None:
+def test_an_unimplemented_counter_does_not_count(pytestconfig: pytest.Config) -> None:
     """The protocol stubs are inert. A real counter supplies the bodies."""
 
     class Unimplemented(MessageCounter):
         pass
 
     bare = Unimplemented()  # type: ignore[abstract]  # built on purpose: an abstract counter must not count
-    assert bare.count is None
-    assert bare.increment() is None
+    with missing_return(pytestconfig):
+        assert bare.count is None
+    with missing_return(pytestconfig):
+        assert bare.increment() is None
 
 
 # --- persistent: durability and reserve-ahead --------------------------------------------

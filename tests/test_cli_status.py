@@ -19,6 +19,7 @@ import pytest
 
 from cli_query_reply_helpers import query_reply_proxy
 from hub_e2e_helpers import close_agents, connect_agent, free_port, running_hub
+from invalid_arguments import missing_return
 from synapse_channel import cli, cli_status
 from synapse_channel.cli_status import (
     HubStatus,
@@ -432,15 +433,17 @@ def test_status_line_and_json_include_observed_peer_counts() -> None:
     assert "max skew" not in unavailable_line
 
 
-def test_an_unimplemented_status_stream_does_not_write() -> None:
+def test_an_unimplemented_status_stream_does_not_write(pytestconfig: pytest.Config) -> None:
     """The declaration writes nothing. A real stream supplies the body."""
 
     write = cast(Callable[..., object], cli_status._StatusStream.write)
     flush = cast(Callable[..., object], cli_status._StatusStream.flush)
     isatty = cast(Callable[..., object], cli_status._StatusStream.isatty)
-    assert write(object(), "line") is None
+    with missing_return(pytestconfig):
+        assert write(object(), "line") is None
     assert flush(object()) is None
-    assert isatty(object()) is None
+    with missing_return(pytestconfig):
+        assert isatty(object()) is None
 
 
 # --- watch mode -----------------------------------------------------------------

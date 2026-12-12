@@ -231,7 +231,7 @@ class Adapter:
     sends: int = 0
     reserved: int = 0
 
-    def observe(self, _binding: BoundSeat) -> SeatState:
+    def observe(self, binding: BoundSeat) -> SeatState:
         """Return the known seat state before and under the reservation."""
         return SeatState(self.lifecycle, self.idle)
 

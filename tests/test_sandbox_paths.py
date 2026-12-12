@@ -207,21 +207,17 @@ def test_run_sandboxed_refuses_a_grant_outside_the_workspace_root(tmp_path: Path
     outside = tmp_path / "elsewhere"
     outside.mkdir()
 
-    class _Unused:
-        def __getattr__(self, name: str) -> object:  # pragma: no cover - must never be touched
-            raise AssertionError(f"the runtime must not be used: {name}")
-
     receipt = run_sandboxed(
         _manifest_granting(str(outside)),
         b"wasm",
         b"in",
-        runtime=_Unused(),
         approved_roots=[str(root)],
     )
     assert receipt["exit"] == EXIT_ERROR
     assert "sandbox path refused" in receipt["reason"]
     assert "outside the approved workspace" in receipt["reason"]
     assert receipt["preopened_paths"] == []
+    assert receipt["fuel_used"] == 0
 
 
 def _manifest_granting(host_path: str) -> CapabilityManifest:
@@ -234,19 +230,15 @@ def _manifest_granting(host_path: str) -> CapabilityManifest:
 
 
 def test_run_sandboxed_refuses_a_symlinked_grant_before_executing(tmp_path: Path) -> None:
-    # The stand-in runtime would be used only by _execute; a refused grant never reaches it,
-    # so the run fails closed with an error receipt and nothing is preopened or executed.
+    # Invalid module bytes must never reach compilation before the path decision.
     target = tmp_path / "target"
     target.mkdir()
     link = tmp_path / "link"
     link.symlink_to(target, target_is_directory=True)
 
-    class _Unused:
-        def __getattr__(self, name: str) -> object:  # pragma: no cover - must never be touched
-            raise AssertionError(f"the runtime must not be used: {name}")
-
-    receipt = run_sandboxed(_manifest_granting(str(link)), b"wasm", b"in", runtime=_Unused())
+    receipt = run_sandboxed(_manifest_granting(str(link)), b"wasm", b"in")
     assert receipt["exit"] == EXIT_ERROR
     assert "sandbox path refused" in receipt["reason"]
     assert "symlink" in receipt["reason"]
     assert receipt["preopened_paths"] == []
+    assert receipt["fuel_used"] == 0

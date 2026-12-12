@@ -32,6 +32,7 @@ from typing import Any
 
 import pytest
 
+from invalid_arguments import invalid_arguments
 from synapse_channel.core.spend_epoch import (
     OwnerRevocation,
     SpendEpochError,
@@ -377,12 +378,15 @@ def test_a_revocation_is_signed_only_under_a_plain_key_id(key_id: str) -> None:
         ({"operator-1": b"bytes"}, "base64 text"),
     ],
 )
-def test_malformed_trusted_keys_fail_as_a_revocation_error(keys: Any, match: str) -> None:
+def test_malformed_trusted_keys_fail_as_a_revocation_error(
+    keys: Any, match: str, pytestconfig: pytest.Config
+) -> None:
     """Trusted keys that are not a mapping of base64 text raise ``SpendEpochError``."""
     checkpoint = {"epoch": 1, "sequence": 3, "digest": "0" * 64}
     signed = sign_owner_revocation(_body(checkpoint), OPERATOR_KEY, "operator-1")
     with pytest.raises(SpendEpochError, match=match):
-        verify_owner_revocation(signed, keys)
+        with invalid_arguments(pytestconfig, "core.spend_epoch", "keys"):
+            verify_owner_revocation(signed, keys)
 
 
 @pytest.mark.parametrize(

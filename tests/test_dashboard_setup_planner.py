@@ -20,6 +20,7 @@ from uuid import uuid4
 import pytest
 
 import setup_plan_fixture as fixture
+from invalid_arguments import invalid_arguments
 from synapse_channel.client.diagnostics import Diagnosis
 from synapse_channel.dashboard_setup_contract import (
     SetupApplyRequest,
@@ -273,15 +274,19 @@ def test_binding_requires_a_lowercase_configuration_digest(generation: str) -> N
 
 
 @pytest.mark.parametrize("capacity", [True, 0, MAX_SETUP_PLAN_CAPACITY + 1, "1"])
-def test_store_rejects_invalid_capacity(capacity: object) -> None:
+def test_store_rejects_invalid_capacity(capacity: object, pytestconfig: pytest.Config) -> None:
+    expected = ("capacity",) if isinstance(capacity, str) else ()
     with pytest.raises(ValueError, match="capacity"):
-        SetupPlanStore(capacity=cast(int, capacity))
+        with invalid_arguments(pytestconfig, "dashboard_setup_planner", *expected):
+            SetupPlanStore(capacity=cast(int, capacity))
 
 
 @pytest.mark.parametrize("ttl", [True, 0, MAX_SETUP_PLAN_TTL_SECONDS + 1, "1"])
-def test_store_rejects_invalid_ttl(ttl: object) -> None:
+def test_store_rejects_invalid_ttl(ttl: object, pytestconfig: pytest.Config) -> None:
+    expected = ("ttl_seconds",) if isinstance(ttl, str) else ()
     with pytest.raises(ValueError, match="TTL"):
-        SetupPlanStore(ttl_seconds=cast(int, ttl))
+        with invalid_arguments(pytestconfig, "dashboard_setup_planner", *expected):
+            SetupPlanStore(ttl_seconds=cast(int, ttl))
 
 
 def test_issue_builds_a_deterministic_context_bound_plan() -> None:
@@ -525,17 +530,23 @@ def test_unknown_and_expired_plans_have_distinct_bounded_outcomes() -> None:
 
 
 @pytest.mark.parametrize("now", [True, -1, 1.5, "1"])
-def test_store_rejects_invalid_time_across_public_operations(now: object) -> None:
+def test_store_rejects_invalid_time_across_public_operations(
+    now: object, pytestconfig: pytest.Config
+) -> None:
     store = store_with_tokens(PLAN_ID, NONCE)
+    # Both public entry points pass the timestamp to the typed time validator.
+    expected = () if isinstance(now, int) else ("now", "now")
     with pytest.raises(ValueError, match="time"):
-        store.issue(
-            SetupPlanRequest(REQUEST_ID, "local-single-user"),
-            binding=binding(),
-            cli_plan=CLI,
-            now=cast(int, now),
-        )
+        with invalid_arguments(pytestconfig, "dashboard_setup_planner", *expected):
+            store.issue(
+                SetupPlanRequest(REQUEST_ID, "local-single-user"),
+                binding=binding(),
+                cli_plan=CLI,
+                now=cast(int, now),
+            )
     with pytest.raises(ValueError, match="time"):
-        store.purge_expired(now=cast(int, now))
+        with invalid_arguments(pytestconfig, "dashboard_setup_planner", *expected):
+            store.purge_expired(now=cast(int, now))
 
 
 def test_concurrent_confirmation_authorises_exactly_once() -> None:

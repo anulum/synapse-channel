@@ -13,6 +13,7 @@ from typing import Any, cast
 
 import pytest
 
+from invalid_arguments import invalid_arguments
 from synapse_channel.core.multihub_wire import (
     AFTER_SEQ_FIELD,
     EVENTS_FIELD,
@@ -279,11 +280,13 @@ def test_log_snapshot_journal_instance_round_trips_and_omission_is_none() -> Non
     ],
 )
 def test_encode_log_snapshot_rejects_invalid_journal_instance(
-    bad_instance: object, match: str
+    bad_instance: object, match: str, pytestconfig: pytest.Config
 ) -> None:
     snap = LogSnapshot(events=(), next_cursor=0, journal_instance=cast(Any, bad_instance))
+    expected = ("instance",) if isinstance(bad_instance, str) else ()
     with pytest.raises(MultiHubWireError, match=match):
-        encode_log_snapshot(snap)
+        with invalid_arguments(pytestconfig, "core.multihub_wire", *expected):
+            encode_log_snapshot(snap)
 
 
 @pytest.mark.parametrize(

@@ -56,11 +56,8 @@ class _CallSession:
         return result
 
 
-class _ListSession:
+class _ListSession(_CallSession):
     """A session whose tool list carries one result kind."""
-
-    def __init__(self, kind: Any) -> None:
-        self.kind = kind
 
     async def list_tools(self, *, params: Any = None) -> Any:
         return SimpleNamespace(

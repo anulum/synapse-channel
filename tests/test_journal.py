@@ -13,6 +13,7 @@ from typing import Any, TypedDict, Unpack
 
 import pytest
 
+from invalid_arguments import invalid_arguments
 from synapse_channel.core.journal import (
     MEMORY_KINDS,
     EventKind,
@@ -203,7 +204,7 @@ def test_multihub_equivocation_quarantine_and_recovery_are_durable(tmp_path: Pat
     ],
 )
 def test_multihub_recovery_record_rejects_incomplete_evidence(
-    tmp_path: Path, changes: dict[str, object], message: str
+    tmp_path: Path, changes: dict[str, object], message: str, pytestconfig: pytest.Config
 ) -> None:
     values: dict[str, Any] = {
         "peer_id": "east",
@@ -214,8 +215,10 @@ def test_multihub_recovery_record_rejects_incomplete_evidence(
     }
     values.update(changes)
     store = _store(tmp_path)
+    expected = ("recovered_at",) if isinstance(values["recovered_at"], str) else ()
     with pytest.raises(ValueError, match=message):
-        record_multihub_equivocation_recovery(store, **values)
+        with invalid_arguments(pytestconfig, "core.journal", *expected):
+            record_multihub_equivocation_recovery(store, **values)
     assert store.read_all() == []
     store.close()
 

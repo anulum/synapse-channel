@@ -17,10 +17,12 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from typing import cast
 
 import pytest
 
 from _platform_caps import PROC_AVAILABLE, requires_proc
+from invalid_arguments import invalid_arguments
 
 _SRC = str(Path(__file__).resolve().parents[1] / "src")
 _ACCOUNTING_HOST = pytest.mark.skipif(
@@ -364,12 +366,13 @@ def test_a_broken_gpu_tool_leaves_the_other_counters(
             child.wait(timeout=5)
 
 
-def test_a_monitor_counts_processes_only_when_asked() -> None:
+def test_a_monitor_counts_processes_only_when_asked(pytestconfig: pytest.Config) -> None:
     """Accounting is off unless the caller turns it on, and the flag is a boolean."""
     from synapse_channel.host_sessions import HostSessionMonitor
 
-    with pytest.raises(TypeError):
-        HostSessionMonitor(accounting=1)  # type: ignore[arg-type]  # refused on purpose
+    with pytest.raises(TypeError, match="accounting must be a boolean"):
+        with invalid_arguments(pytestconfig, "host_sessions", "accounting"):
+            HostSessionMonitor(accounting=cast(bool, 1))
     missing = "/nonexistent/synapse-monitor-test.sock"
     quiet = HostSessionMonitor(pids=(os.getpid(),), tmux_socket=missing).snapshot()
     counted = HostSessionMonitor(

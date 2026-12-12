@@ -19,6 +19,7 @@ from typing import Any, cast
 
 import pytest
 
+from invalid_arguments import invalid_arguments
 from synapse_channel.contracts.planning_event import (
     DOMAIN,
     PlanningEventError,
@@ -102,7 +103,9 @@ def test_version_zero_upcasts_without_changing_the_input_or_adding_a_field() -> 
         upcast({"schema_version": True})
 
 
-def test_a_body_that_grants_is_refused_and_a_bad_shape_is_named() -> None:
+def test_a_body_that_grants_is_refused_and_a_bad_shape_is_named(
+    pytestconfig: pytest.Config,
+) -> None:
     document = _document()
     granted = _resign({**document["events"][0]["document"], "body": {"approve": True}})
     with pytest.raises(PlanningEventError, match="no authority"):
@@ -114,10 +117,12 @@ def test_a_body_that_grants_is_refused_and_a_bad_shape_is_named() -> None:
         read_event(timed, previous=None, keys=_keys())
     bad: Any = {"not": "a list"}
     with pytest.raises(PlanningEventError, match="chain must be a list"):
-        read_chain(bad, _keys())
+        with invalid_arguments(pytestconfig, "contracts.planning_event", "events"):
+            read_chain(bad, _keys())
     bad_event: Any = "event"
     with pytest.raises(PlanningEventError, match="event must be an object"):
-        read_event(bad_event, previous=None, keys=_keys())
+        with invalid_arguments(pytestconfig, "contracts.planning_event", "event"):
+            read_event(bad_event, previous=None, keys=_keys())
 
 
 def test_malformed_fields_and_a_broken_chain_are_named() -> None:

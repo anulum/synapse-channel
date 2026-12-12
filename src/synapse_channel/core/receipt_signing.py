@@ -26,8 +26,6 @@ signature. Verification is deny-by-default: an unknown key, a malformed
 envelope, or a signature without a commitment all fail rather than degrade.
 """
 
-from __future__ import annotations
-
 import base64
 import hashlib
 import json
@@ -96,7 +94,7 @@ class ReceiptSigningKey:
     """
 
     key_id: str
-    private_key: Ed25519PrivateKey
+    private_key: "Ed25519PrivateKey"
 
 
 class MerkleSignatureCheck(NamedTuple):
@@ -134,7 +132,7 @@ def receipt_key_id(public_key: bytes) -> str:
     return hashlib.sha256(public_key).hexdigest()[:KEY_ID_HEX_CHARS]
 
 
-def _public_bytes(private_key: Ed25519PrivateKey) -> bytes:
+def _public_bytes(private_key: "Ed25519PrivateKey") -> bytes:
     """Return the raw public key bytes for ``private_key``."""
     from cryptography.hazmat.primitives import serialization
 

@@ -52,8 +52,9 @@ def test_derive_runtime_config_maps_resources_and_preopens() -> None:
 
 
 def test_require_wasm_returns_the_module_when_present() -> None:
-    sentinel = object()
-    assert _require_wasm(import_module=lambda _name: sentinel) is sentinel
+    import wasmtime
+
+    assert _require_wasm() is wasmtime
 
 
 def test_require_wasm_raises_the_install_hint_when_absent() -> None:

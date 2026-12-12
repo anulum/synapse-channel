@@ -62,7 +62,9 @@ class CountingAdapter:
         """Every target is reachable."""
         return Availability(True, "")
 
-    def wake(self, target: WakeTarget, wake_id: int, prompt: str, seconds: float) -> WakeOutcome:
+    def wake(
+        self, target: WakeTarget, wake_id: int, prompt: str, deadline_seconds: float
+    ) -> WakeOutcome:
         """Make the countable effect, then answer."""
         with self.effects.open("a", encoding="utf-8") as handle:
             handle.write(f"{target.seat} {wake_id}\n")

@@ -24,6 +24,7 @@ import pytest
 
 from _platform_caps import PROC_AVAILABLE, requires_proc
 from _sandbox_coverage import coverage_data_bind
+from invalid_arguments import invalid_arguments
 from synapse_channel import cli
 from synapse_channel.cli_pid_monitor import format_runtime, render_host_observation
 from synapse_channel.dashboard import start_dashboard_server
@@ -38,8 +39,14 @@ def test_runtime_format_is_whole_second_clock(seconds: float, expected: str) -> 
 
 
 @pytest.mark.parametrize("seconds", [-1, float("nan"), float("inf"), True, "3"])
-def test_runtime_format_refuses_invalid_durations(seconds: object) -> None:
-    with pytest.raises(ValueError, match="runtime"):
+def test_runtime_format_refuses_invalid_durations(
+    seconds: object, pytestconfig: pytest.Config
+) -> None:
+    errors = ("seconds",) if isinstance(seconds, str) else ()
+    with (
+        invalid_arguments(pytestconfig, "cli_pid_monitor", *errors),
+        pytest.raises(ValueError, match="runtime"),
+    ):
         format_runtime(cast(float, seconds))
 
 
