@@ -92,9 +92,13 @@ owning store's normal writer.
 Binding appends `delivery_receiving_hub_bound` events and atomically updates the
 receiver index. It preserves accepted requests, operation keys, digests, task
 stages, offers and other history. A failed write rolls back the entire binding.
-If restoring the ordinary SQLite sync setting fails after commit, the binding
-remains successful and the cleanup error is logged; cold replay verifies the
-committed state. A cleanup failure must not trigger a second ownership change.
+Start recovery on an idle connection. If a transaction is already open,
+SQLite refuses recovery and leaves that transaction to its caller.
+
+If SQLite cannot restore the normal sync setting, the store logs the
+cleanup failure. A successful commit remains valid. If recovery failed,
+the caller receives the original error. Reopen the store and verify
+replay before deciding whether to retry.
 Rebinding to the same receiver adds no events; a conflicting known receiver is
 refused. The recovery reference must be printable and contain no credentials.
 

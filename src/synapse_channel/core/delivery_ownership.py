@@ -17,7 +17,8 @@ from __future__ import annotations
 import json
 import logging
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from typing import Any
 
 from synapse_channel.core.delivery_modes import DeliveryRefusal
@@ -72,6 +73,41 @@ def validate_recovery_ref(value: object) -> None:
         raise DeliveryRefusal("invalid_shape", "delivery recovery reference is malformed")
 
 
+@contextmanager
+def _recovery_transaction(connection: Any) -> Iterator[None]:
+    """Roll back only our own transaction and preserve its outcome through cleanup."""
+    connection.execute("PRAGMA synchronous=FULL")
+    try:
+        connection.execute("BEGIN IMMEDIATE")
+        try:
+            yield
+            connection.commit()
+        except BaseException:
+            connection.rollback()
+            raise
+    finally:
+        try:
+            connection.execute("PRAGMA synchronous=NORMAL")
+        except BaseException:
+            logger.exception("Could not restore SQLite synchronous=NORMAL")
+
+
+def _check_receiver(raw: str, sender: str, receiver: str | None, hub_id: str) -> None:
+    """Check recorded ownership and origin before binding any row."""
+    request = loads_document(raw)
+    forwarded = parse_hub_qualified(sender)
+    if (
+        receiver is not None
+        and receiver != hub_id
+        or (forwarded is None and request["origin_hub"] != hub_id)
+    ):
+        raise DeliveryRefusal(
+            "hub_identity_mismatch", "delivery journal belongs to a different stable hub id"
+        )
+    if forwarded is not None and forwarded.hub_id != request["origin_hub"]:
+        raise DeliveryRefusal("replay_incompatible", "forwarded delivery origin disagrees")
+
+
 def bind_legacy_receiving_hub(
     connection: Any,
     *,
@@ -86,7 +122,8 @@ def bind_legacy_receiving_hub(
     The public ledger facade holds the event store lock. A local legacy request
     or already bound record naming another receiver refuses the entire recovery.
     Only an explicitly requested retry of the historical authority refusal can
-    clear quarantine; its reason is retained in the recovery event.
+    clear quarantine. Its reason is retained in the recovery event. Recovery
+    requires an idle connection and never rolls back another transaction.
 
     Parameters
     ----------
@@ -121,10 +158,7 @@ def bind_legacy_receiving_hub(
     validate_recovery_ref(recovery_ref)
     if not isinstance(retry_authority_refusals, bool):
         raise DeliveryRefusal("invalid_shape", "authority retry flag must be boolean")
-    committed = False
-    try:
-        connection.execute("PRAGMA synchronous=FULL")
-        connection.execute("BEGIN IMMEDIATE")
+    with _recovery_transaction(connection):
         verify_authentication()
         verify_delivery_replay(connection)
         rows = connection.execute(
@@ -132,18 +166,7 @@ def bind_legacy_receiving_hub(
             "ordinal, stage FROM delivery_requests ORDER BY operation_key"
         ).fetchall()
         for _, raw, sender, receiver, _, _, _ in rows:
-            request = loads_document(raw)
-            forwarded = parse_hub_qualified(sender)
-            if (
-                receiver is not None
-                and receiver != hub_id
-                or (forwarded is None and request["origin_hub"] != hub_id)
-            ):
-                raise DeliveryRefusal(
-                    "hub_identity_mismatch", "delivery journal belongs to a different stable hub id"
-                )
-            if forwarded is not None and forwarded.hub_id != request["origin_hub"]:
-                raise DeliveryRefusal("replay_incompatible", "forwarded delivery origin disagrees")
+            _check_receiver(raw, sender, receiver, hub_id)
         count = 0
         for key, _, _, receiver, profile, ordinal, stage in rows:
             if receiver is not None:
@@ -185,17 +208,4 @@ def bind_legacy_receiving_hub(
                 )
             count += 1
         verify_delivery_replay(connection)
-        connection.commit()
-        committed = True
-        return count
-    except BaseException:
-        if not committed:
-            connection.rollback()
-        raise
-    finally:
-        try:
-            connection.execute("PRAGMA synchronous=NORMAL")
-        except BaseException:
-            if not committed:
-                raise
-            logger.exception("Could not restore SQLite synchronous=NORMAL")
+    return count

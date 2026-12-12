@@ -60,7 +60,6 @@ max_complexity = 10
 "src/synapse_channel/core/causality_federation.py::render_federated_dot" = 12
 "src/synapse_channel/core/compute_credit.py::suggest_compute_work" = 14
 "src/synapse_channel/core/cross_repo_graph.py::build_cross_repo_graph" = 12
-"src/synapse_channel/core/delivery_ownership.py::bind_legacy_receiving_hub" = 13
 "src/synapse_channel/core/delivery_persistence.py::DeliveryPersistence._mutate" = 19
 "src/synapse_channel/core/delivery_persistence.py::DeliveryPersistence.create" = 13
 "src/synapse_channel/core/delivery_persistence.py::_stage" = 11

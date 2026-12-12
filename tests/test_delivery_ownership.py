@@ -234,7 +234,7 @@ def test_real_sqlite_cleanup_failure_preserves_the_committed_disposition(
                 )
         finally:
             store._conn.set_authorizer(None)
-        assert ("Could not restore SQLite synchronous=NORMAL" in caplog.text) is not refuse_write
+        assert caplog.messages.count("Could not restore SQLite synchronous=NORMAL") == 1
     with EventStore(path) as reopened:
         record = reopened.delivery.get(key)
         assert record is not None
@@ -544,3 +544,133 @@ def test_replay_refuses_altered_binding_evidence(
     with pytest.raises(DeliveryRefusal) as refusal:
         EventStore(path)
     assert refusal.value.code == "replay_incompatible"
+
+
+def test_recovery_leaves_an_existing_transaction_to_its_owner(
+    legacy_journal: tuple[Path, str],
+) -> None:
+    """A refused nested recovery must not discard another transaction's pending work."""
+    path, key = legacy_journal
+    with EventStore(path) as store:
+        connection = store._conn
+        connection.execute("BEGIN IMMEDIATE")
+        try:
+            connection.execute("CREATE TABLE pending_import (item TEXT)")
+            with pytest.raises(sqlite3.OperationalError, match="transaction"):
+                store.delivery.bind_legacy_receiving_hub(
+                    "laptop", recovery_ref="operator-custody/transaction-in-use"
+                )
+            assert connection.in_transaction
+            assert connection.execute("SELECT count(*) FROM pending_import").fetchone() == (0,)
+        finally:
+            connection.rollback()
+        assert connection.execute("PRAGMA synchronous").fetchone() == (1,)
+        record = store.delivery.get(key)
+        assert record is not None and record.receiving_hub is None
+        assert store.max_seq() == 2
+        store.delivery.verify_replay()
+
+
+def test_recovery_refuses_a_withheld_profile_and_retains_the_original_error(
+    legacy_journal: tuple[Path, str],
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A SQLite policy can withhold the binding profile and refuse cleanup together."""
+    path, key = legacy_journal
+    profile_reads = 0
+
+    def authorize(
+        action: int,
+        argument: str | None,
+        value: str | None,
+        database: str | None,
+        trigger: str | None,
+    ) -> int:
+        """Permit replay, withhold the profile from the binding read and deny sync reset."""
+        nonlocal profile_reads
+        if action == sqlite3.SQLITE_READ and (argument, value) == (
+            "delivery_requests",
+            "storage_profile",
+        ):
+            profile_reads += 1
+            if profile_reads > 1:
+                return sqlite3.SQLITE_IGNORE
+        if action == sqlite3.SQLITE_PRAGMA and (argument, value) == ("synchronous", "NORMAL"):
+            return sqlite3.SQLITE_DENY
+        return sqlite3.SQLITE_OK
+
+    with EventStore(path) as store:
+        before = store.delivery.get(key)
+        assert before is not None
+        store._conn.set_authorizer(authorize)
+        try:
+            with pytest.raises(DeliveryRefusal, match="unbound delivery profile") as refusal:
+                store.delivery.bind_legacy_receiving_hub(
+                    "laptop",
+                    recovery_ref="operator-custody/profile-unavailable",
+                    retry_authority_refusals=True,
+                )
+        finally:
+            store._conn.set_authorizer(None)
+        assert profile_reads == 2
+        assert refusal.value.code == "replay_incompatible"
+        assert "Could not restore SQLite synchronous=NORMAL" in caplog.text
+        assert not store._conn.in_transaction
+        assert store._conn.execute("PRAGMA synchronous").fetchone() == (2,)
+    with EventStore(path) as reopened:
+        assert reopened.delivery.get(key) == before
+        assert reopened.max_seq() == 2
+        assert reopened.delivery.due_for_expiry(float(before.request["deadline"]) + 1) == ()
+        reopened.delivery.verify_replay()
+
+
+@pytest.mark.parametrize("boundary", ["BEGIN", "COMMIT"])
+def test_recovery_can_retry_after_a_refused_transaction_boundary(
+    legacy_journal: tuple[Path, str],
+    boundary: str,
+) -> None:
+    """An actual SQLite refusal leaves the store ready to retry the complete binding."""
+    path, key = legacy_journal
+
+    def authorize(
+        action: int,
+        argument: str | None,
+        value: str | None,
+        database: str | None,
+        trigger: str | None,
+    ) -> int:
+        """Deny one transaction boundary while permitting cleanup and rollback."""
+        if action == sqlite3.SQLITE_TRANSACTION and argument == boundary:
+            return sqlite3.SQLITE_DENY
+        return sqlite3.SQLITE_OK
+
+    with EventStore(path) as store:
+        before = store.delivery.get(key)
+        assert before is not None
+        store._conn.set_authorizer(authorize)
+        try:
+            with pytest.raises(sqlite3.DatabaseError, match="not authorized"):
+                store.delivery.bind_legacy_receiving_hub(
+                    "laptop",
+                    recovery_ref="operator-custody/refused-transaction",
+                    retry_authority_refusals=True,
+                )
+        finally:
+            store._conn.set_authorizer(None)
+        assert not store._conn.in_transaction
+        assert store._conn.execute("PRAGMA synchronous").fetchone() == (1,)
+        assert store.max_seq() == 2 and store.delivery.get(key) == before
+        assert store.delivery.due_for_expiry(float(before.request["deadline"]) + 1) == ()
+        store.delivery.verify_replay()
+        assert (
+            store.delivery.bind_legacy_receiving_hub(
+                "laptop", recovery_ref="operator-custody/retry-transaction"
+            )
+            == 1
+        )
+    with EventStore(path) as reopened:
+        reopened.delivery.verify_replay()
+        assert reopened.max_seq() == 3
+        assert tuple(reopened.iter_events())[-1].payload["recovery_ref"] == (
+            "operator-custody/retry-transaction"
+        )

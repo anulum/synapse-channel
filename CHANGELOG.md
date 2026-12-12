@@ -35,6 +35,9 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- Legacy delivery recovery preserves active SQLite transactions and reports
+  the original recovery error if SQLite also refuses the sync reset.
+
 - Reject out-of-range process IDs during OpenCode mini input verification.
   An invalid callback leaves the draft intact and the wake pending.
 
