@@ -308,7 +308,9 @@ def windows_current_user_sid() -> str:
                 f"cannot read token user via GetTokenInformation (error {_last_error()})"
             )
         user = ctypes.cast(buffer, ctypes.POINTER(_TokenUser)).contents
-        return _sid_to_string(advapi32, kernel32, user.User.Sid, label="process token user SID")
+        # Reading a c_void_p structure field yields its address as a Python integer.
+        sid = ctypes.c_void_p(user.User.Sid)
+        return _sid_to_string(advapi32, kernel32, sid, label="process token user SID")
     finally:
         kernel32.CloseHandle(token)
 

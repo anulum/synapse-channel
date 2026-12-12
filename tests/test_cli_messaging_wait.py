@@ -10,24 +10,26 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import json
 import os
 import time
-from contextlib import AbstractAsyncContextManager, AsyncExitStack
+from collections.abc import AsyncIterator
+from contextlib import AbstractAsyncContextManager, AsyncExitStack, asynccontextmanager
 from pathlib import Path
-from typing import cast
 
 import pytest
+from websockets.asyncio.server import ServerConnection, serve
 
 from _platform_caps import requires_proc
 from cli_e2e_helpers import run_cli
 from home_redirect import redirect_home
 from hub_e2e_helpers import AgentHandle, close_agents, connect_agent, free_port, running_hub
 from synapse_channel import cli_messaging, cli_messaging_wait
-from synapse_channel.cli_messaging_types import AgentFactory
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.journal import EventKind
 from synapse_channel.core.persistence import EventStore
+from synapse_channel.core.protocol import MessageType
 from synapse_channel.core.wake_capability import WAKE_PANE_BRIDGE, WAKE_PASSIVE
 from synapse_channel.mailbox_cursor import load_cursor
 from synapse_channel.owner_lease import load_lease
@@ -1161,38 +1163,26 @@ async def test_wait_zero_config_machine_identity_pins_and_protects_the_waiter(
             await close_agents(observer)
 
 
-class _ClosedAgentProbe:
-    """Probe double for a connection that the hub closed with a given code.
+@asynccontextmanager
+async def _refusing_peer(
+    reason: str, *, after_welcome: bool = False
+) -> AsyncIterator[tuple[str, list[bool]]]:
+    """Record real waiter heartbeats and refuse registration at the requested phase."""
+    takeovers: list[bool] = []
 
-    It records the keyword arguments it was built with, so a test can check
-    whether the wait asked for a takeover.
-    """
+    async def refuse(socket: ServerConnection) -> None:
+        """Close either on registration or on the first roster request."""
+        registration = json.loads(await socket.recv())
+        assert registration["type"] == MessageType.HEARTBEAT
+        takeovers.append(registration.get("takeover", False))
+        if after_welcome:
+            await socket.send(json.dumps({"type": MessageType.WELCOME, "sender": "Hub"}))
+            assert json.loads(await socket.recv())["type"] == MessageType.WHO_REQUEST
+        await socket.close(4009, reason)
 
-    built: list[dict[str, object]] = []
-
-    def __init__(self, *_args: object, code: int, reason: str, ready: bool, **kwargs: object):
-        self.running = True
-        self.last_close_code: int | None = code
-        self.last_close_reason = reason
-        self.welcome_pending = False
-        self._ready = ready
-        _ClosedAgentProbe.built.append(kwargs)
-
-    async def connect(self) -> None:
-        return None
-
-    async def wait_until_ready(self, timeout: float) -> bool:
-        del timeout
-        return self._ready
-
-
-def _closed_factory(code: int, reason: str, *, ready: bool) -> AgentFactory:
-    """Return an agent factory whose connections close with ``code`` and ``reason``."""
-
-    def build(*args: object, **kwargs: object) -> _ClosedAgentProbe:
-        return _ClosedAgentProbe(*args, code=code, reason=reason, ready=ready, **kwargs)
-
-    return cast(AgentFactory, build)
+    async with serve(refuse, "127.0.0.1", 0) as server:
+        port = server.sockets[0].getsockname()[1]
+        yield f"ws://127.0.0.1:{port}", takeovers
 
 
 async def test_wait_without_takeover_never_displaces_a_live_holder(
@@ -1239,37 +1229,24 @@ async def test_wait_without_takeover_reports_a_conflict_before_readiness_as_live
     name conflict despite takeover means this hub will not hand the name over: the
     waiter stops instead of re-arming into the same refusal, as after the welcome.
     """
-    _ClosedAgentProbe.built.clear()
-    without = await cli_messaging._wait(
-        uri="ws://unused",
-        name="X-rx",
-        for_name="X",
-        timeout=0.0,
-        takeover=False,
-        agent_factory=_closed_factory(4009, "name conflict", ready=False),
-    )
-    with_takeover = await cli_messaging._wait(
-        uri="ws://unused",
-        name="X-rx",
-        for_name="X",
-        timeout=0.0,
-        agent_factory=_closed_factory(4009, "name conflict", ready=False),
-    )
+    async with _refusing_peer("name conflict") as (uri, takeovers):
+        without = await cli_messaging._wait(
+            uri=uri, name="X-rx", for_name="X", timeout=0.0, ready_timeout=2.0, takeover=False
+        )
+        with_takeover = await cli_messaging._wait(
+            uri=uri, name="X-rx", for_name="X", timeout=0.0, ready_timeout=2.0
+        )
     assert without == 6
     assert with_takeover == 5
-    assert [built["takeover"] for built in _ClosedAgentProbe.built] == [False, True]
+    assert takeovers == [False, True]
 
 
 async def test_wait_without_takeover_never_reads_a_reserved_name_as_live() -> None:
     """A reserved name can never register, so it is not a live holder."""
-    code = await cli_messaging._wait(
-        uri="ws://unused",
-        name="X-rx",
-        for_name="X",
-        timeout=0.0,
-        takeover=False,
-        agent_factory=_closed_factory(4009, "reserved identity", ready=False),
-    )
+    async with _refusing_peer("reserved identity") as (uri, _):
+        code = await cli_messaging._wait(
+            uri=uri, name="X-rx", for_name="X", timeout=0.0, ready_timeout=2.0, takeover=False
+        )
     assert code == 5
 
 
@@ -1277,7 +1254,9 @@ def test_a_conflict_after_the_welcome_is_live_only_without_takeover(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """The hub judges a sender after its welcome; that conflict is "live" only without takeover."""
-    agent = cast(SynapseAgent, _ClosedAgentProbe(code=4009, reason="name conflict", ready=True))
+    agent = SynapseAgent("X-rx")
+    agent.ready_event.set()
+    agent.transport.record_close(4009, "name conflict")
     assert (
         cli_messaging_wait._closed_connection_code(agent, name="X-rx", uri="ws://h", takeover=False)
         == cli_messaging_wait.WAIT_NAME_LIVE_EXIT_CODE
@@ -1357,22 +1336,14 @@ async def test_a_wait_with_takeover_or_a_refused_name_writes_no_registered_line(
 
 
 async def test_a_name_refused_after_the_welcome_is_never_reported_held(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """The welcome alone is not the hub's verdict: the line waits for the roster answer."""
-
-    async def refused(agent: object, *, timeout: float) -> bool:
-        return True
-
-    monkeypatch.setattr(cli_messaging_wait, "closed_after_ready", refused)
-    code = await cli_messaging._wait(
-        uri="ws://unused",
-        name="X-rx",
-        for_name="X",
-        timeout=0.0,
-        takeover=False,
-        agent_factory=_closed_factory(4009, "name conflict", ready=True),
-    )
+    """Wait for the roster verdict before reporting a name as held."""
+    async with _refusing_peer("name conflict", after_welcome=True) as (uri, takeovers):
+        code = await cli_messaging._wait(
+            uri=uri, name="X-rx", for_name="X", timeout=0.0, takeover=False
+        )
+    assert takeovers == [False]
     assert code == cli_messaging_wait.WAIT_NAME_LIVE_EXIT_CODE
     assert cli_messaging_wait.REGISTERED_PREFIX not in capsys.readouterr().err
 
@@ -1393,8 +1364,7 @@ async def test_a_name_refused_after_the_welcome_is_never_reported_held(
 def test_each_refusal_before_readiness_has_its_own_exit_code(
     code: int | None, reason: str, takeover: bool, exit_code: int
 ) -> None:
-    class Closed:
-        last_close_code, last_close_reason = code, reason
-
-    agent = cast(SynapseAgent, Closed())
+    """Classify each close recorded on a real agent before it receives a welcome."""
+    agent = SynapseAgent("X-rx", takeover=takeover)
+    agent.transport.record_close(code, reason)
     assert cli_messaging_wait._handshake_refusal_code(agent, takeover=takeover) == exit_code

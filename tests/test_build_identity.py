@@ -33,7 +33,7 @@ from synapse_channel.build_identity import (
     source_commit,
     wheel_digest_from_direct_url,
 )
-from synapse_channel.cli import main
+from synapse_channel.cli import build_parser, main
 from synapse_channel.cli_doctor import _cmd_doctor
 from synapse_channel.client.diagnostics import Diagnosis
 from synapse_channel.core.protocol import MAX_DOCUMENT_DEPTH
@@ -162,19 +162,7 @@ async def _quiet_diagnose(**_kwargs: object) -> tuple[int, list[str], list[Diagn
 
 def test_doctor_command_prints_the_same_identity(capsys: pytest.CaptureFixture[str]) -> None:
     """``doctor`` leads with the build identity even when checks are supplied."""
-    args = type(
-        "Args",
-        (),
-        {
-            "uri": "ws://127.0.0.1:9",
-            "project": None,
-            "id": None,
-            "token": None,
-            "send_name": None,
-            "json": False,
-            "mcp_config": None,
-        },
-    )()
+    args = build_parser(command="doctor").parse_args(["doctor", "--uri", "ws://127.0.0.1:9"])
     code = _cmd_doctor(args, diagnose_runner=_quiet_diagnose)
     assert code == 0
     text = capsys.readouterr().out
@@ -253,19 +241,9 @@ def test_unknown_profile_stays_on_the_package_default(
     assert mapping["profile_source"] == "environment"
     assert "qualified_profile" not in mapping
     assert mapping["source_commit"] == "abc"
-    args = type(
-        "Args",
-        (),
-        {
-            "uri": "ws://127.0.0.1:9",
-            "project": None,
-            "id": None,
-            "token": None,
-            "send_name": None,
-            "json": True,
-            "mcp_config": None,
-        },
-    )()
+    args = build_parser(command="doctor").parse_args(
+        ["doctor", "--uri", "ws://127.0.0.1:9", "--json"]
+    )
     assert _cmd_doctor(args, diagnose_runner=_quiet_diagnose) == 0
     payload = json.loads(capsys.readouterr().out)
     assert payload["build"]["declared_profile"] == "team-secure"

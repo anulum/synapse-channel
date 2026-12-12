@@ -1181,7 +1181,14 @@ def test_client_and_envelope_edge_errors(
             del timeout
             return self._ready
 
-        async def send_message(self, _msg_type: str, **_extra: Any) -> None:
+        async def send_message(
+            self, msg_type: str, *, target: str = "all", payload: str = "", **extra: Any
+        ) -> None:
+            """Check the submitted receipt before delivering a missing or malformed reply."""
+            assert msg_type == MessageType.RELEASE_RECEIPT_RECORD
+            assert target == "System"
+            assert payload == ""
+            assert extra["receipt_digest"] == "a" * 64
             if self._reply is not None:
                 await self._cb(self._reply)
 

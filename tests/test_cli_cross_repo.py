@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import sys
+from io import StringIO
 from pathlib import Path
 
 import pytest
@@ -187,35 +188,26 @@ def test_parser_flags_and_defaults() -> None:
     assert args.count == 0
 
 
-class _FakeTty:
-    """A TTY-shaped text sink capturing everything written to it."""
-
-    def __init__(self) -> None:
-        self.written: list[str] = []
-
-    def write(self, text: str) -> int:
-        self.written.append(text)
-        return len(text)
-
-    def flush(self) -> None:
-        return None
+class _TerminalBuffer(StringIO):
+    """Capture a terminal redraw on a text stream on every supported platform."""
 
     def isatty(self) -> bool:
+        """Select terminal rendering for this in-memory stream."""
         return True
 
 
 def test_watch_on_a_tty_clears_and_redraws_in_place(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    """Two terminal refreshes must clear the display and omit the pipe divider."""
     monkeypatch.delenv("NO_COLOR", raising=False)
     monkeypatch.setenv("TERM", "xterm-256color")
-    from typing import TextIO, cast
 
     from synapse_channel.cli_cross_repo import watch_cross_repo
 
     root = _org(tmp_path)
     sleeps: list[float] = []
-    out = _FakeTty()
+    out = _TerminalBuffer()
     code = watch_cross_repo(
         root=str(root),
         db=None,
@@ -223,12 +215,12 @@ def test_watch_on_a_tty_clears_and_redraws_in_place(
         as_json=False,
         interval=0.5,
         count=2,
-        out=cast(TextIO, out),
+        out=out,
         sleeper=sleeps.append,
     )
     assert code == 0
     assert sleeps == [0.5]  # count bounds the refreshes: one sleep between two
-    text = "".join(out.written)
+    text = out.getvalue()
     assert text.count("\x1b[H\x1b[2J") == 2
     assert text.count("Cross-repository dependency graph:") == 2
     assert "---" not in text

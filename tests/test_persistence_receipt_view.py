@@ -14,9 +14,11 @@ import json
 import sqlite3
 from contextlib import closing
 from pathlib import Path
+from typing import cast
 
 import pytest
 
+from invalid_arguments import invalid_arguments
 from synapse_channel.core.event_row_mac import RowMacKey, row_mac_key_path
 from synapse_channel.core.persistence import EventStore
 from synapse_channel.core.persistence_receipt_view import (
@@ -40,8 +42,6 @@ def _request(store: EventStore) -> int:
 
 def _transition(store: EventStore, seq: int, state: str) -> None:
     """Commit each real receipt phase through the public transaction API."""
-    from typing import cast
-
     from synapse_channel.core.persistence import DeliveryReceiptState
 
     kind = {
@@ -124,12 +124,14 @@ def test_absent_and_unknown_sources_remain_unavailable_and_unmodified(tmp_path: 
 
 @pytest.mark.parametrize("sequence", [True, 0, -1, 1.5, "1", 2**63])
 def test_invalid_chat_sequence_is_rejected_before_any_open(
-    tmp_path: Path, sequence: object
+    tmp_path: Path, sequence: object, pytestconfig: pytest.Config
 ) -> None:
-    """Only positive integer durable chat cursors are accepted."""
-    from typing import cast
-
-    with pytest.raises(ValueError, match="positive integer"):
+    """Reject non-integers, booleans and out-of-range cursors before opening the store."""
+    errors = () if isinstance(sequence, int) else ("message_seq",)
+    with (
+        invalid_arguments(pytestconfig, "core.persistence_receipt_view", *errors),
+        pytest.raises(ValueError, match="positive integer"),
+    ):
         read_delivery_receipt(tmp_path / "absent.db", cast(int, sequence))
     assert list(tmp_path.iterdir()) == []
 

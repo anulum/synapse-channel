@@ -11,7 +11,6 @@ from __future__ import annotations
 import json
 from collections.abc import AsyncIterator
 from pathlib import Path
-from typing import Any, cast
 
 import pytest
 
@@ -24,7 +23,6 @@ from synapse_channel.core.persistence import EventStore
 from synapse_channel.core.persistence_sqlcipher import sqlcipher_available
 from synapse_channel.core.protocol import MessageType
 from synapse_channel.core.state import TaskClaim
-from synapse_channel.mcp.advisory_actions import McpAdvisoryActions
 from synapse_channel.mcp.bridge import SynapseHubBridge
 
 pytestmark = pytest.mark.skipif(
@@ -34,6 +32,7 @@ pytestmark = pytest.mark.skipif(
 
 
 def _encrypted_claim_store(tmp_path: Path) -> tuple[Path, Path]:
+    """Write a claim, recall telemetry and a searchable finding to an encrypted store."""
     key = generate_key_file(tmp_path / "peer.key")
     db = tmp_path / "peer.db"
     store = EventStore(db, key_file=key)
@@ -59,6 +58,16 @@ def _encrypted_claim_store(tmp_path: Path) -> tuple[Path, Path]:
             "text": "remembered: packaging release notes for synapse channel",
         },
         ts=11.0,
+        durable=True,
+    )
+    store.append(
+        EventKind.FINDING,
+        {
+            "author": "agent/peer",
+            "task_id": "T-PEER",
+            "statement": "packaging release notes verified",
+        },
+        ts=12.0,
         durable=True,
     )
     store.close()
@@ -133,22 +142,12 @@ def test_multihub_observe_wrong_key_fails_closed(
     )
 
 
-def _bare_bridge_with_advisory() -> SynapseHubBridge:
-    """``__new__`` bridge for pure local recall (no hub); advisory facade attached."""
-    bridge = SynapseHubBridge.__new__(SynapseHubBridge)
-    bridge.advisory_actions = McpAdvisoryActions(
-        agent=cast(Any, None),
-        await_reply=cast(Any, None),
-    )
-    return bridge
-
-
 @pytest.mark.asyncio
 async def test_mcp_memory_recall_reads_encrypted_store(tmp_path: Path) -> None:
+    """Recall the encrypted finding through an offline MCP bridge with the correct key."""
     db, key = _encrypted_claim_store(tmp_path)
-    bridge = _bare_bridge_with_advisory()  # no hub connection needed
-    out = await SynapseHubBridge.memory_recall(
-        bridge,
+    bridge = SynapseHubBridge()
+    out = await bridge.memory_recall(
         str(db),
         "packaging",
         limit=5,
@@ -156,7 +155,10 @@ async def test_mcp_memory_recall_reads_encrypted_store(tmp_path: Path) -> None:
         event_store_key_file=str(key),
     )
     assert "file is not a database" not in out.lower()
-    # Success returns JSON (hits optional); key open must not fail closed.
+    hits = json.loads(out)["hits"]
+    assert [(hit["task_id"], hit["text"]) for hit in hits] == [
+        ("T-PEER", "packaging release notes verified")
+    ]
     assert "missing event store" not in out.lower()
     assert not out.lower().startswith("sqlcipher")
     assert "db-key-file" not in out.lower() or "packaging" in out.lower() or "{" in out
@@ -164,10 +166,10 @@ async def test_mcp_memory_recall_reads_encrypted_store(tmp_path: Path) -> None:
 
 @pytest.mark.asyncio
 async def test_mcp_memory_recall_without_key_fails_closed(tmp_path: Path) -> None:
+    """Refuse encrypted recall without a key and keep the path and content private."""
     db, _key = _encrypted_claim_store(tmp_path)
-    bridge = _bare_bridge_with_advisory()
-    out = await SynapseHubBridge.memory_recall(
-        bridge,
+    bridge = SynapseHubBridge()
+    out = await bridge.memory_recall(
         str(db),
         "packaging",
         limit=5,
@@ -181,11 +183,11 @@ async def test_mcp_memory_recall_without_key_fails_closed(tmp_path: Path) -> Non
 
 @pytest.mark.asyncio
 async def test_mcp_memory_recall_wrong_key_fails_closed(tmp_path: Path) -> None:
+    """Refuse encrypted recall with a different key without leaking the path or content."""
     db, _key = _encrypted_claim_store(tmp_path)
     wrong = generate_key_file(tmp_path / "wrong-mem.key")
-    bridge = _bare_bridge_with_advisory()
-    out = await SynapseHubBridge.memory_recall(
-        bridge,
+    bridge = SynapseHubBridge()
+    out = await bridge.memory_recall(
         str(db),
         "packaging",
         limit=5,

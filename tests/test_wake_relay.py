@@ -26,6 +26,7 @@ from typing import Any
 
 import pytest
 
+from invalid_arguments import invalid_arguments
 from synapse_channel import wake_marks
 from synapse_channel.advisory_lock import locked
 from synapse_channel.agent_tmux import build_wake_prompt
@@ -356,12 +357,18 @@ def test_a_relay_waits_while_another_process_is_at_work_for_the_seat(tmp_path: P
 
 
 def test_marks_refuse_values_that_cannot_name_one_and_are_never_rewritten(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, pytestconfig: pytest.Config
 ) -> None:
+    """Reject invalid marks before creating files and preserve the first recorded outcome."""
     marks = tmp_path / "marks"
     not_ids: list[Any] = [-1, True, "7", 1.5]
     for wake_id in not_ids:
-        with pytest.raises(WakeMarkError, match="whole number"):
+        # Both read and its directory calculation require an integer sequence.
+        errors = () if isinstance(wake_id, int) else ("wake_id", "wake_id")
+        with (
+            invalid_arguments(pytestconfig, "wake_marks", *errors),
+            pytest.raises(WakeMarkError, match="whole number"),
+        ):
             wake_marks.read(marks, SEAT, wake_id)
     with pytest.raises(WakeMarkError, match="needs a seat"):
         wake_marks.read(marks, "  ", 1)

@@ -19,6 +19,7 @@ from cli_e2e_helpers import run_cli
 from cli_processes_helpers import _hub_ns
 from cli_processes_hub_helpers import _close_runner
 from hub_e2e_helpers import AgentHandle, close_agents, connect_agent, running_hub
+from invalid_arguments import invalid_arguments
 from synapse_channel import cli_processes
 from synapse_channel.core.feed import (
     FEED_CHAT_MARKER_MAX_CHARS,
@@ -136,11 +137,16 @@ def test_a_hub_without_named_markers_serves_the_defaults() -> None:
     ],
 )
 def test_markers_the_feed_cannot_serve_are_refused_before_a_hub_exists(
-    markers: tuple[object, ...], reason: str
+    markers: tuple[object, ...], reason: str, pytestconfig: pytest.Config
 ) -> None:
+    """Both hub setup and the ledger must report the invalid marker before serving."""
     with pytest.raises(ValueError, match=reason):
         SynapseHub.from_config(HubConfig(feed_chat_markers=cast(tuple[str, ...], markers)))
-    with pytest.raises(ValueError, match=reason):
+    errors = ("markers",) if any(not isinstance(marker, str) for marker in markers) else ()
+    with (
+        invalid_arguments(pytestconfig, "core.feed", *errors),
+        pytest.raises(ValueError, match=reason),
+    ):
         FeedLedger(cast(tuple[str, ...], markers))
 
 

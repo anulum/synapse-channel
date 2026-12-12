@@ -9,9 +9,11 @@ from __future__ import annotations
 
 import json
 from dataclasses import replace
+from typing import cast
 
 import pytest
 
+from invalid_arguments import invalid_arguments
 from synapse_channel.core.protected_write_lineage import read_protected_lineage
 from synapse_channel.core.state import SynapseState
 from test_protected_write_recovery import _transfer_inputs
@@ -33,13 +35,13 @@ def test_lineage_distinguishes_parent_outcome_from_current_custody() -> None:
 
 
 @pytest.mark.parametrize("budget", [True, 0, -1, 1.0])
-def test_lineage_rejects_invalid_budget(budget: object) -> None:
+def test_lineage_rejects_invalid_budget(budget: object, pytestconfig: pytest.Config) -> None:
+    """A noninteger or nonpositive bound must fail before an absent lookup."""
+    state = SynapseState()
+    expected = () if isinstance(budget, int) else ("max_reservations",)
     with pytest.raises(ValueError, match="budget"):
-        read_protected_lineage(
-            SynapseState(),
-            "missing",
-            max_reservations=budget,  # type: ignore[arg-type] # bad budget
-        )
+        with invalid_arguments(pytestconfig, "core.protected_write_lineage", *expected):
+            read_protected_lineage(state, "missing", max_reservations=cast(int, budget))
 
 
 @pytest.mark.parametrize(

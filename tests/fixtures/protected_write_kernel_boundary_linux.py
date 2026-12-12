@@ -22,6 +22,7 @@ import pytest
 
 from fixtures.capable_bwrap import capable_bwrap
 from fixtures.protected_write_subtree_linux import delegated_subtree as delegated_subtree
+from invalid_arguments import invalid_arguments
 from synapse_channel.core.protected_write_kernel_boundary import (
     ProtectedWriterKernelPolicy,
     capture_protected_writer_kernel_evidence,
@@ -286,7 +287,9 @@ def test_kernel_capture_refuses_other_retained_subtree(
         "identical-namespace",
     ],
 )
-def test_kernel_policy_refuses_malformed_namespace_enrollment(tmp_path: Path, case: str) -> None:
+def test_kernel_policy_refuses_malformed_namespace_enrollment(
+    tmp_path: Path, case: str, pytestconfig: pytest.Config
+) -> None:
     """Invalid operator declarations cannot omit or coerce the namespace binding.
 
     Other metadata comes from actual current kernel capture. The proposed distinct
@@ -309,20 +312,24 @@ def test_kernel_policy_refuses_malformed_namespace_enrollment(tmp_path: Path, ca
             host = (evidence.mount_namespace[0], -1)
         elif case == "zero-writer-inode":
             writer = (evidence.mount_namespace[0], 0)
+        expected = (
+            ("identity",) if case in {"missing-host", "missing-writer", "mutable-host"} else ()
+        )
         with pytest.raises(ValueError, match="invalid dedicated writer kernel policy"):
-            ProtectedWriterKernelPolicy(
-                writer_uid=os.geteuid() + 1,
-                writer_gid=os.getegid() + 1,
-                shared_uid=os.geteuid(),
-                host_mount_namespace=cast(tuple[int, int], host),
-                writer_mount_namespace=cast(tuple[int, int], writer),
-                mountinfo_sha256=evidence.mountinfo_sha256,
-                roots=evidence.roots,
-                writable_mount_targets=frozenset(),
-                writer_subtree_identity=(
-                    evidence.process_subtree.device,
-                    evidence.process_subtree.inode,
-                ),
-            )
+            with invalid_arguments(pytestconfig, "core.protected_write_kernel_boundary", *expected):
+                ProtectedWriterKernelPolicy(
+                    writer_uid=os.geteuid() + 1,
+                    writer_gid=os.getegid() + 1,
+                    shared_uid=os.geteuid(),
+                    host_mount_namespace=cast(tuple[int, int], host),
+                    writer_mount_namespace=cast(tuple[int, int], writer),
+                    mountinfo_sha256=evidence.mountinfo_sha256,
+                    roots=evidence.roots,
+                    writable_mount_targets=frozenset(),
+                    writer_subtree_identity=(
+                        evidence.process_subtree.device,
+                        evidence.process_subtree.inode,
+                    ),
+                )
     finally:
         os.close(descriptor)

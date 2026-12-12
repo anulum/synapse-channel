@@ -21,6 +21,7 @@ from typing import cast
 
 import pytest
 
+from invalid_arguments import invalid_arguments
 from synapse_channel.core.persistence import EventStore, StoredOperation
 from synapse_channel.core.protected_write_evidence_store import ProtectedExecutionEvidenceStore
 from synapse_channel.core.protected_write_execution_observations import (
@@ -241,17 +242,24 @@ def test_observations_refuse_inconsistent_preparation_topology(
 
 @pytest.mark.parametrize("budget", [True, 0, -1, 1.0, 2**53, 1])
 def test_observations_enforce_exact_aggregate_budget(
-    completed_execution: Execution, budget: object
+    completed_execution: Execution, budget: object, pytestconfig: pytest.Config
 ) -> None:
+    """Both the annotated type and the aggregate byte limit must hold."""
     prepared, begun, service, _ = completed_execution
+    read = evidence_store(completed_execution).read
+    # Both the public verifier and its prefix verifier receive the same budget.
+    expected = () if isinstance(budget, int) else ("max_total_evidence_bytes",) * 2
     with pytest.raises(ValueError, match="budget"):
-        verify_protected_execution_observations(
-            prepared,
-            begun,
-            service_journal=service,
-            read_evidence=evidence_store(completed_execution).read,
-            max_total_evidence_bytes=cast(int, budget),
-        )
+        with invalid_arguments(
+            pytestconfig, "core.protected_write_execution_observations", *expected
+        ):
+            verify_protected_execution_observations(
+                prepared,
+                begun,
+                service_journal=service,
+                read_evidence=read,
+                max_total_evidence_bytes=cast(int, budget),
+            )
 
 
 @pytest.mark.parametrize("case", ["missing-verifier", "false-verifier", "wrong-bytes", "mutable"])

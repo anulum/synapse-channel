@@ -13,7 +13,7 @@ import math
 import queue
 import threading
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 import pytest
 
@@ -296,7 +296,7 @@ def test_runtime_refuses_an_unusable_caller_deadline_and_closes_the_coroutine(
     deadline: float,
 ) -> None:
     """An exhausted or non-finite deadline times out at once without scheduling work."""
-    runtime = SynapseAgentRuntime(cast("SynapseAgent", RecordingAgent()))
+    runtime = SynapseAgentRuntime(SynapseAgent("A2A-DEADLINE", verbose=False))
     try:
         coroutine = asyncio.sleep(0)
         with pytest.raises(TimeoutError, match="timed out"):

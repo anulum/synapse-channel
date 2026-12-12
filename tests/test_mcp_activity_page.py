@@ -20,6 +20,7 @@ import pytest
 from websockets.asyncio.server import ServerConnection, serve
 
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
+from invalid_arguments import invalid_arguments
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.persistence import EventStore
 from synapse_channel.core.protocol import MessageType
@@ -334,10 +335,19 @@ async def test_legacy_uncorrelated_or_rebound_connection_refuses(mode: str) -> N
         {"limit": 101},
     ],
 )
-async def test_invalid_request_bounds_refuse_before_connection(arguments: dict[str, Any]) -> None:
+async def test_invalid_request_bounds_refuse_before_connection(
+    arguments: dict[str, Any], pytestconfig: pytest.Config
+) -> None:
+    """Reject malformed activity cursors at validation before any network request."""
     bridge = SynapseHubBridge(name="ALPHA/worker", uri="ws://127.0.0.1:1")
-    with pytest.raises(ValueError, match="invalid activity query"):
+    # Invalid queries fail synchronously before the coroutine can suspend.
+    errors = ("hub_id", "mcp.activity_page:hub_id") if arguments.get("hub_id", "") is None else ()
+    with (
+        invalid_arguments(pytestconfig, "mcp.inbox_queries", *errors),
+        pytest.raises(ValueError, match="invalid activity query"),
+    ):
         await bridge.activity_page(**arguments)
+    assert bridge.agent.connection is None
 
 
 async def test_unadmitted_connection_is_explicitly_unavailable() -> None:

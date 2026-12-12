@@ -985,6 +985,8 @@ def _handle_get_security_info(state: _Win32State, args: tuple[Any, ...]) -> int:
 
 
 def _handle_convert_sid(state: _Win32State, args: tuple[Any, ...]) -> int:
+    """Check that each conversion receives the native pointer type."""
+    assert isinstance(args[0], ctypes.c_void_p)
     state.converts += 1
     out = _ptr_obj(args[1])
     if state.scenario == "convert_fail":
