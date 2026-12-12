@@ -12,7 +12,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 from collections.abc import Iterable
-from typing import Any
+from typing import TYPE_CHECKING, Any, TypeAlias
 from urllib.parse import unquote, urlsplit
 
 from anyio import fail_after
@@ -39,6 +39,13 @@ from synapse_channel.mcp.http_operation_arguments import http_tool_schema, mutat
 from synapse_channel.mcp.http_policy import HttpOperationPolicy
 from synapse_channel.mcp.http_views import ProjectMcpViews
 from synapse_channel.mcp.outcome import MCP_OUTCOME_ID
+
+# The SDK constructs Context directly. Pydantic gives Context[None, Any] a
+# distinct subclass, so keep the specialization for static checks only.
+if TYPE_CHECKING:
+    _HttpContext: TypeAlias = Context[None, Any]
+else:
+    _HttpContext: TypeAlias = Context
 
 _REPLY = TypeAdapter(object)
 _MUTATION_SUCCESS = {
@@ -159,7 +166,7 @@ class HttpMcpServer(MCPServer[None]):
         self,
         name: str,
         arguments: dict[str, Any],
-        context: Context[None, Any] | None = None,
+        context: _HttpContext | None = None,
     ) -> CallToolResult | InputRequiredResult:
         """Authorise and execute one registered tool with a stable mutation key.
 
@@ -236,7 +243,7 @@ class HttpMcpServer(MCPServer[None]):
         ]
 
     async def read_resource(
-        self, uri: AnyUrl | str, context: Context[None, Any] | None = None
+        self, uri: AnyUrl | str, context: _HttpContext | None = None
     ) -> Iterable[ReadResourceContents] | InputRequiredResult:
         """Read project views directly so SDK diagnostics cannot log hub contents.
 
