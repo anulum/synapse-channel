@@ -18,6 +18,16 @@ account, or reserve spend. The operator supplies observations and their provenan
 
 ## Declare evidence
 
+Pass `now` in Unix seconds to evaluate all candidates at the same instant.
+The default is the current system time. A negative or nonfinite `now` raises
+`ValueError` before the router checks any candidate, even for an empty list.
+
+Price and quota observations have separate validity windows. Each takes effect
+at its observation time and expires at its own deadline. If a quota expires at
+10 and a price expires at 20, refreshing the quota at 10 leaves the price
+deadline at 20. At that instant a task with a cost ceiling rejects the expired
+quote with `cost_unverified`.
+
 `price_kind=PriceKind.FREE` is an explicit assertion that use of this candidate is free.
 `price=ModelPrice(input_per_1k=..., output_per_1k=...)` is a priced quote, inferred as
 `PriceKind.PRICED` for older callers. With neither, cost is **unknown** and

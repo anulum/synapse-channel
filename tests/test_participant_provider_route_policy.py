@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import replace
 from typing import Any, cast
 
@@ -27,6 +28,8 @@ from synapse_channel.participants.provider_route_policy import (
     PriceKind,
     RoutingPolicy,
     UnknownHandling,
+    price_status,
+    quota_status,
 )
 
 
@@ -208,3 +211,60 @@ def test_token_estimate_overflow_does_not_dispatch_an_unbounded_route() -> None:
     decision = _route(task, _candidate("remote", price=ModelPrice(1.0, 1.0)))
     assert decision.choice is None
     assert decision.rejected[0].code == "invalid_price"
+
+
+@pytest.mark.parametrize("now", [-1.0, math.nan, math.inf, -math.inf])
+def test_invalid_clock_cannot_authorise_a_provider(now: float) -> None:
+    """Classifiers flag unusable evidence and the router refuses a populated roster."""
+    quote = ModelPrice(0.25, 0.50)
+    assert (
+        price_status(PriceKind.PRICED, quote, observed_at=None, valid_until=None, now=now)
+        is EvidenceStatus.INVALID
+    )
+    assert (
+        price_status(PriceKind.FREE, None, observed_at=None, valid_until=None, now=now)
+        is EvidenceStatus.INVALID
+    )
+    assert quota_status(0.0, observed_at=None, valid_until=None, now=now) is EvidenceStatus.INVALID
+    with pytest.raises(ValueError, match="now must be finite and nonnegative"):
+        route_candidates(
+            TaskProfile(metered_ref="run-1"),
+            [_candidate("remote", price=quote, rate_limit_utilisation=0.0)],
+            now=now,
+        )
+
+
+def test_bounded_route_expires_price_and_quota_independently() -> None:
+    """Observation time is inclusive and each expiry immediately changes eligibility."""
+    task = TaskProfile(
+        estimated_input_tokens=1000,
+        max_estimated_cost=0.25,
+        metered_ref="run-1",
+        policy=RoutingPolicy(stale_quota="refuse"),
+    )
+    remote = _candidate(
+        "remote",
+        price=ModelPrice(0.25, 0.50),
+        price_observed_at=0.0,
+        price_valid_until=20.0,
+        rate_limit_utilisation=0.0,
+        quota_observed_at=0.0,
+        quota_valid_until=10.0,
+    )
+    for now in (0.0, math.nextafter(10.0, 0.0)):
+        decision = route_candidates(task, [remote], now=now)
+        assert decision.choice is not None
+        assert decision.choice.estimated_cost == task.max_estimated_cost
+        assert decision.choice.price_status is EvidenceStatus.CURRENT
+        assert decision.choice.quota_status is EvidenceStatus.CURRENT
+
+    expired_quota = route_candidates(task, [remote], now=10.0)
+    assert expired_quota.choice is None
+    assert [item.code for item in expired_quota.rejected] == ["stale_quota"]
+
+    refreshed = replace(remote, quota_observed_at=10.0, quota_valid_until=30.0)
+    assert route_candidates(task, [refreshed], now=10.0).choice is not None
+    assert route_candidates(task, [refreshed], now=math.nextafter(20.0, 0.0)).choice is not None
+    expired_price = route_candidates(task, [refreshed], now=20.0)
+    assert expired_price.choice is None
+    assert [item.code for item in expired_price.rejected] == ["cost_unverified"]
