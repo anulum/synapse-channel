@@ -10,7 +10,9 @@ from __future__ import annotations
 
 import asyncio
 import json
+import shutil
 from collections.abc import Awaitable
+from functools import partial
 from pathlib import Path
 from subprocess import CompletedProcess
 from typing import Any
@@ -163,6 +165,80 @@ def test_current_platform_returns_nonempty_standard_library_facts() -> None:
     assert snapshot.system
     assert snapshot.release
     assert snapshot.machine
+
+
+def test_unlaunchable_service_probe_never_reports_a_hub_pid(tmp_path: Path) -> None:
+    """A missing executable or a directory in its place must not yield service evidence."""
+    program = tmp_path / "systemctl"
+    assert systemd_user_manager_available(str(program)) is False
+    assert systemd_user_hub_pid(str(program)) is None
+    assert not program.exists()
+
+    program.mkdir()
+    assert systemd_user_manager_available(str(program)) is False
+    assert systemd_user_hub_pid(str(program)) is None
+    assert list(program.iterdir()) == []
+
+
+@pytest.mark.asyncio
+async def test_live_inspection_separates_missing_tools_from_hub_reachability(
+    tmp_path: Path,
+) -> None:
+    """An empty executable search path leaves the live hub and waiter verdicts intact."""
+    profile = get_setup_profile("local-single-user")
+    assert profile is not None
+    tools = tmp_path / "bin"
+    tools.mkdir()
+    async with running_hub() as (_, uri):
+        waiter = await connect_agent("CHECK/claude-probe-rx", uri)
+        try:
+            report = await inspect_setup(
+                profile,
+                uri=uri,
+                project="CHECK",
+                agent_id="probe",
+                env={"HOME": str(tmp_path), "SYN_HOME": str(tmp_path)},
+                executable_probe=partial(shutil.which, path=str(tools)),
+            )
+        finally:
+            await waiter.close()
+
+    assert report["read_only"] is True
+    assert report["ready"] is False
+    checks = report["checks"]
+    assert isinstance(checks, list)
+    by_id = {check["id"]: check for check in checks}
+    assert by_id["hub"]["status"] == by_id["waiter"]["status"] == "pass"
+    assert by_id["executable"]["status"] == "fail"
+    assert by_id["executable"]["required"] is True
+    manager = by_id["service_manager"]
+    assert manager["required"] is False
+    assert manager["status"] == "unavailable"
+    assert manager["value"] == {"kind": "systemd-user", "executable": "", "hub_pid": 0}
+    assert list(tools.iterdir()) == []
+
+
+@pytest.mark.asyncio
+async def test_malformed_hub_address_preserves_local_inspection(tmp_path: Path) -> None:
+    """A URI parsing failure leaves the independent local facts in the report."""
+    profile = get_setup_profile("local-single-user")
+    assert profile is not None
+    report = await inspect_setup(
+        profile,
+        uri="ws://[::1",
+        project="CHECK",
+        agent_id="probe",
+        env={"HOME": str(tmp_path), "SYN_HOME": str(tmp_path)},
+        executable_probe=partial(shutil.which, path=str(tmp_path)),
+    )
+    assert report["ready"] is False
+    checks = report["checks"]
+    assert isinstance(checks, list)
+    by_id = {check["id"]: check for check in checks}
+    assert by_id["package"]["status"] == by_id["python"]["status"] == "pass"
+    for name in ("identity", "hub", "waiter"):
+        assert by_id[name]["status"] == "unavailable"
+        assert by_id[name]["required"] is True
 
 
 def test_systemd_probe_reports_success_nonzero_and_execution_failure(

@@ -57,6 +57,10 @@ The `inspection` document reports:
 The command uses the same identity and hub diagnostics as `synapse doctor`.
 On Linux, each systemd query has a two-second deadline and runs with stdin
 closed, so inspection leaves any piped input available to the caller.
+If the manager cannot answer, the optional `service_manager` check reports
+`unavailable`. A `hub_pid` of zero means the probe found no usable PID.
+The hub and waiter checks report reachability separately. A missing
+`synapse` executable still prevents readiness even if both answer.
 With `--json`, stdout contains one inspection or error document. Connection
 diagnostics go to stderr.
 `--project`, `--id`, and `--uri` select non-secret inputs. A secured hub may use
