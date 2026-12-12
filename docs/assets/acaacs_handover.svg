@@ -5,63 +5,58 @@
 <!-- ORCID: 0009-0009-3560-0851 -->
 <!-- Contact: www.anulum.li | protoscience@anulum.li -->
 <!-- ACAACS — handover -->
-<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="1088" viewBox="0 0 1040 1088" role="img" aria-labelledby="title desc" font-family="Arial, Liberation Sans, sans-serif">
-<title id="title">From a request to a follow-up</title><desc id="desc">A worked example. Only a named reviewer can resolve a specialist question. A changed source reopens the affected decision.</desc>
-<rect x="1" y="1" width="1038" height="1086" rx="22" fill="#f3f6fa" stroke="#c8d5e2" stroke-width="2" stroke-dasharray="none"/>
-<rect x="1" y="1" width="1038" height="143" rx="21" fill="#0b2338" stroke="none" stroke-width="2" stroke-dasharray="none"/>
-<rect x="1" y="113" width="1038" height="32" rx="0" fill="#0b2338" stroke="none" stroke-width="2" stroke-dasharray="none"/>
-<text x="38" y="48" fill="#a2efdb" font-size="21" font-weight="700" text-anchor="start">ACAACS    /    SYSTEM MAP                                    02    /    03</text>
-<text x="36" y="108" fill="white" font-size="43" font-weight="700" text-anchor="start">From a request to a follow-up</text>
-<path d="M891 53 L942 30" fill="none" stroke="#6299a8" stroke-width="3" stroke-dasharray="none"/>
-<path d="M942 30 L992 65" fill="none" stroke="#6299a8" stroke-width="3" stroke-dasharray="none"/>
-<path d="M891 53 L933 106" fill="none" stroke="#6299a8" stroke-width="3" stroke-dasharray="none"/>
-<path d="M992 65 L933 106" fill="none" stroke="#6299a8" stroke-width="3" stroke-dasharray="none"/>
-<path d="M942 30 L933 106" fill="none" stroke="#6299a8" stroke-width="3" stroke-dasharray="none"/>
-<circle cx="891" cy="53" r="8" fill="#a2efdb"/>
-<circle cx="942" cy="30" r="10" fill="#a2efdb"/>
-<circle cx="992" cy="65" r="9" fill="#a2efdb"/>
-<circle cx="933" cy="106" r="13" fill="#a2efdb"/>
-<path d="M69 225 L69 357" fill="none" stroke="#8094a8" stroke-width="4" stroke-dasharray="none"/>
-<circle cx="69" cy="231" r="31" fill="#2055a0"/>
-<text x="69" y="239" fill="white" font-size="23" font-weight="700" text-anchor="middle">01</text>
-<rect x="122" y="177" width="878" height="112" rx="14" fill="white" stroke="#c8d5e2" stroke-width="2" stroke-dasharray="none"/>
-<text x="143" y="219" fill="#0b2338" font-size="28" font-weight="700" text-anchor="start">Hold the source</text>
-<text x="976" y="218" fill="#2055a0" font-size="19" font-weight="700" text-anchor="end">SYNAPSE-CHANNEL</text>
-<text x="143" y="259" fill="#42576a" font-size="23" font-weight="450" text-anchor="start">Record the request. Keep external text separate from instructions.</text>
-<path d="M69 357 L69 489" fill="none" stroke="#8094a8" stroke-width="4" stroke-dasharray="7 6"/>
-<circle cx="69" cy="363" r="31" fill="#00695e"/>
-<text x="69" y="371" fill="white" font-size="23" font-weight="700" text-anchor="middle">02</text>
-<rect x="122" y="309" width="878" height="112" rx="14" fill="white" stroke="#c8d5e2" stroke-width="2" stroke-dasharray="none"/>
-<text x="143" y="351" fill="#0b2338" font-size="28" font-weight="700" text-anchor="start">Select eligible work</text>
-<text x="976" y="350" fill="#00695e" font-size="19" font-weight="700" text-anchor="end">ORDINANTIA</text>
-<text x="143" y="391" fill="#42576a" font-size="23" font-weight="450" text-anchor="start">Check prerequisites, the intended recipient and the review window.</text>
-<path d="M69 489 L69 621" fill="none" stroke="#8094a8" stroke-width="4" stroke-dasharray="7 6"/>
-<circle cx="69" cy="495" r="31" fill="#944907"/>
-<text x="69" y="503" fill="white" font-size="23" font-weight="700" text-anchor="middle">03</text>
-<rect x="122" y="441" width="878" height="112" rx="14" fill="#fff8ed" stroke="#944907" stroke-width="2" stroke-dasharray="8 5"/>
-<text x="143" y="483" fill="#0b2338" font-size="28" font-weight="700" text-anchor="start">Does a contract apply?</text>
-<text x="976" y="482" fill="#944907" font-size="19" font-weight="700" text-anchor="end">IURISPRUDENTIA</text>
-<text x="143" y="523" fill="#42576a" font-size="23" font-weight="450" text-anchor="start">Proposed referral. Hold the affected decision for a named reviewer.</text>
-<path d="M69 621 L69 753" fill="none" stroke="#8094a8" stroke-width="4" stroke-dasharray="none"/>
-<circle cx="69" cy="627" r="31" fill="#694098"/>
-<text x="69" y="635" fill="white" font-size="23" font-weight="700" text-anchor="middle">04</text>
-<rect x="122" y="573" width="878" height="112" rx="14" fill="white" stroke="#c8d5e2" stroke-width="2" stroke-dasharray="none"/>
-<text x="143" y="615" fill="#0b2338" font-size="28" font-weight="700" text-anchor="start">Verify the proposed change</text>
-<text x="976" y="614" fill="#694098" font-size="19" font-weight="700" text-anchor="end">RIGOR-FOUNDRY</text>
-<text x="143" y="655" fill="#42576a" font-size="23" font-weight="450" text-anchor="start">Compare the rebuilt evidence with the signed release statement.</text>
-<path d="M69 753 L69 885" fill="none" stroke="#8094a8" stroke-width="4" stroke-dasharray="none"/>
-<circle cx="69" cy="759" r="31" fill="#2055a0"/>
-<text x="69" y="767" fill="white" font-size="23" font-weight="700" text-anchor="middle">05</text>
-<rect x="122" y="705" width="878" height="112" rx="14" fill="white" stroke="#c8d5e2" stroke-width="2" stroke-dasharray="none"/>
-<text x="143" y="747" fill="#0b2338" font-size="28" font-weight="700" text-anchor="start">Decide and record</text>
-<text x="976" y="746" fill="#2055a0" font-size="19" font-weight="700" text-anchor="end">OPERATOR</text>
-<text x="143" y="787" fill="#42576a" font-size="23" font-weight="450" text-anchor="start">Authorise separately. Record the observed outcome or mark it unknown.</text>
-<circle cx="69" cy="891" r="31" fill="#00695e"/>
-<text x="69" y="899" fill="white" font-size="23" font-weight="700" text-anchor="middle">06</text>
-<rect x="122" y="837" width="878" height="112" rx="14" fill="white" stroke="#c8d5e2" stroke-width="2" stroke-dasharray="none"/>
-<text x="143" y="879" fill="#0b2338" font-size="28" font-weight="700" text-anchor="start">Carry obligations forward</text>
-<text x="976" y="878" fill="#00695e" font-size="19" font-weight="700" text-anchor="end">ORDINANTIA  +  REMANENTIA</text>
-<text x="143" y="919" fill="#42576a" font-size="23" font-weight="450" text-anchor="start">Keep the owner, due date and source. Recheck recalled information.</text>
-<rect x="38" y="981" width="962" height="77" rx="14" fill="#0b2338" stroke="none" stroke-width="2" stroke-dasharray="none"/>
-<text x="519" y="1029" fill="#a2efdb" font-size="25" font-weight="700" text-anchor="middle">Changed source or withdrawn approval? Reopen the affected decision.</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="976" viewBox="0 0 1200 976" role="img" aria-labelledby="title desc">
+<title id="title">A dependency changes</title><desc id="desc">Follow one request from the initial claim to a later review.</desc>
+<rect x="0" y="0" width="1200" height="976" rx="0" fill="#f2f6fb" stroke="none"/>
+<rect x="0" y="0" width="1200" height="168" rx="0" fill="#112c45" stroke="none"/>
+<rect x="40" y="33" width="48" height="5" rx="2" fill="#65e6d4" stroke="none"/>
+<text x="104" y="42" font-family="DejaVu Sans Mono,sans-serif" font-size="22" font-weight="700" fill="#65e6d4" text-anchor="start" data-limit="920">ACAACS   /   04   /   WORKED EXAMPLE</text>
+<text x="40" y="99" font-family="DejaVu Sans,sans-serif" font-size="43" font-weight="700" fill="#ffffff" text-anchor="start" data-limit="995">A dependency changes</text>
+<text x="42" y="141" font-family="DejaVu Sans,sans-serif" font-size="23" font-weight="400" fill="#d5e6f4" text-anchor="start" data-limit="1020">Follow one request from the initial claim to a later review.</text>
+<path d="M1080 45 L1080 123" fill="none" stroke="#658ca4" stroke-width="3" /><rect x="1072" y="51" width="16" height="16" rx="8" fill="#65e6d4" stroke="none"/>
+<path d="M1108 45 L1108 123" fill="none" stroke="#658ca4" stroke-width="3" /><rect x="1100" y="90" width="16" height="16" rx="8" fill="#65e6d4" stroke="none"/>
+<path d="M1136 45 L1136 123" fill="none" stroke="#658ca4" stroke-width="3" /><rect x="1128" y="68" width="16" height="16" rx="8" fill="#65e6d4" stroke="none"/>
+<rect x="108" y="199" width="1058" height="102" rx="10" fill="#ffffff" stroke="#ceddea"/>
+<path d="M64 270 L64 337" fill="none" stroke="#71869e" stroke-width="3" /><path fill="#71869e" transform="translate(64 337) rotate(90)" d="M0 0L-15 -8V8Z"/><rect x="36" y="218" width="56" height="56" rx="28" fill="#112c45" stroke="none"/>
+<text x="64" y="255" font-family="DejaVu Sans Mono,sans-serif" font-size="23" font-weight="700" fill="#65e6d4" text-anchor="middle" data-limit="46">01</text>
+<text x="136" y="239" font-family="DejaVu Sans,sans-serif" font-size="27" font-weight="700" fill="#112c45" text-anchor="start" data-limit="731">Reserve the work</text>
+<text x="136" y="277" font-family="DejaVu Sans,sans-serif" font-size="23" font-weight="400" fill="#41586d" text-anchor="start" data-limit="995">ORDINANTIA checks prerequisites. SYNAPSE CHANNEL records the claim.</text>
+<rect x="878" y="211" width="263" height="36" rx="18" fill="#e5f1ff" stroke="none"/>
+<text x="1009.5" y="236" font-family="DejaVu Sans,sans-serif" font-size="19" font-weight="700" fill="#165b96" text-anchor="middle" data-limit="245">Local selection</text>
+<rect x="108" y="311" width="1058" height="102" rx="10" fill="#ffffff" stroke="#ceddea"/>
+<path d="M64 382 L64 449" fill="none" stroke="#71869e" stroke-width="3" /><path fill="#71869e" transform="translate(64 449) rotate(90)" d="M0 0L-15 -8V8Z"/><rect x="36" y="330" width="56" height="56" rx="28" fill="#112c45" stroke="none"/>
+<text x="64" y="367" font-family="DejaVu Sans Mono,sans-serif" font-size="23" font-weight="700" fill="#65e6d4" text-anchor="middle" data-limit="46">02</text>
+<text x="136" y="351" font-family="DejaVu Sans,sans-serif" font-size="27" font-weight="700" fill="#112c45" text-anchor="start" data-limit="731">Check the terms when needed</text>
+<text x="136" y="389" font-family="DejaVu Sans,sans-serif" font-size="23" font-weight="400" fill="#41586d" text-anchor="start" data-limit="995">IURISPRUDENTIA would refer unresolved terms to a person.</text>
+<rect x="878" y="323" width="263" height="36" rx="18" fill="#f2e9ff" stroke="none"/>
+<text x="1009.5" y="348" font-family="DejaVu Sans,sans-serif" font-size="19" font-weight="700" fill="#70429b" text-anchor="middle" data-limit="245">Proposed branch</text>
+<rect x="108" y="423" width="1058" height="102" rx="10" fill="#ffffff" stroke="#ceddea"/>
+<path d="M64 494 L64 561" fill="none" stroke="#71869e" stroke-width="3" /><path fill="#71869e" transform="translate(64 561) rotate(90)" d="M0 0L-15 -8V8Z"/><rect x="36" y="442" width="56" height="56" rx="28" fill="#112c45" stroke="none"/>
+<text x="64" y="479" font-family="DejaVu Sans Mono,sans-serif" font-size="23" font-weight="700" fill="#65e6d4" text-anchor="middle" data-limit="46">03</text>
+<text x="136" y="463" font-family="DejaVu Sans,sans-serif" font-size="27" font-weight="700" fill="#112c45" text-anchor="start" data-limit="731">Compare both builds</text>
+<text x="136" y="501" font-family="DejaVu Sans,sans-serif" font-size="23" font-weight="400" fill="#41586d" text-anchor="start" data-limit="995">The host checks RIGOR-FOUNDRY evidence through ORDINANTIA.</text>
+<rect x="878" y="435" width="263" height="36" rx="18" fill="#e5f1ff" stroke="none"/>
+<text x="1009.5" y="460" font-family="DejaVu Sans,sans-serif" font-size="19" font-weight="700" fill="#165b96" text-anchor="middle" data-limit="245">Local pilot</text>
+<rect x="108" y="535" width="1058" height="102" rx="10" fill="#ffffff" stroke="#ceddea"/>
+<path d="M64 606 L64 673" fill="none" stroke="#71869e" stroke-width="3" /><path fill="#71869e" transform="translate(64 673) rotate(90)" d="M0 0L-15 -8V8Z"/><rect x="36" y="554" width="56" height="56" rx="28" fill="#112c45" stroke="none"/>
+<text x="64" y="591" font-family="DejaVu Sans Mono,sans-serif" font-size="23" font-weight="700" fill="#65e6d4" text-anchor="middle" data-limit="46">04</text>
+<text x="136" y="575" font-family="DejaVu Sans,sans-serif" font-size="27" font-weight="700" fill="#112c45" text-anchor="start" data-limit="731">Ask for a decision</text>
+<text x="136" y="613" font-family="DejaVu Sans,sans-serif" font-size="23" font-weight="400" fill="#41586d" text-anchor="start" data-limit="995">The reviewer sees the exact change, affected versions and evidence.</text>
+<rect x="878" y="547" width="263" height="36" rx="18" fill="#dcf5ef" stroke="none"/>
+<text x="1009.5" y="572" font-family="DejaVu Sans,sans-serif" font-size="19" font-weight="700" fill="#007263" text-anchor="middle" data-limit="245">Separate approval</text>
+<rect x="108" y="647" width="1058" height="102" rx="10" fill="#ffffff" stroke="#ceddea"/>
+<path d="M64 718 L64 785" fill="none" stroke="#71869e" stroke-width="3" /><path fill="#71869e" transform="translate(64 785) rotate(90)" d="M0 0L-15 -8V8Z"/><rect x="36" y="666" width="56" height="56" rx="28" fill="#112c45" stroke="none"/>
+<text x="64" y="703" font-family="DejaVu Sans Mono,sans-serif" font-size="23" font-weight="700" fill="#65e6d4" text-anchor="middle" data-limit="46">05</text>
+<text x="136" y="687" font-family="DejaVu Sans,sans-serif" font-size="27" font-weight="700" fill="#112c45" text-anchor="start" data-limit="731">Record the outcome</text>
+<text x="136" y="725" font-family="DejaVu Sans,sans-serif" font-size="23" font-weight="400" fill="#41586d" text-anchor="start" data-limit="995">Keep the event, its source and any outstanding obligation for the next worker.</text>
+<rect x="878" y="659" width="263" height="36" rx="18" fill="#fff0d9" stroke="none"/>
+<text x="1009.5" y="684" font-family="DejaVu Sans,sans-serif" font-size="19" font-weight="700" fill="#98531a" text-anchor="middle" data-limit="245">Continuity</text>
+<rect x="108" y="759" width="1058" height="102" rx="10" fill="#ffffff" stroke="#ceddea"/>
+<rect x="36" y="778" width="56" height="56" rx="28" fill="#112c45" stroke="none"/>
+<text x="64" y="815" font-family="DejaVu Sans Mono,sans-serif" font-size="23" font-weight="700" fill="#65e6d4" text-anchor="middle" data-limit="46">06</text>
+<text x="136" y="799" font-family="DejaVu Sans,sans-serif" font-size="27" font-weight="700" fill="#112c45" text-anchor="start" data-limit="731">Reopen if the facts change</text>
+<text x="136" y="837" font-family="DejaVu Sans,sans-serif" font-size="23" font-weight="400" fill="#41586d" text-anchor="start" data-limit="995">A withdrawn build or revised term calls for a fresh decision.</text>
+<rect x="878" y="771" width="263" height="36" rx="18" fill="#fff0d9" stroke="none"/>
+<text x="1009.5" y="796" font-family="DejaVu Sans,sans-serif" font-size="19" font-weight="700" fill="#98531a" text-anchor="middle" data-limit="245">Follow-up</text>
+<path d="M40 900 L1160 900" fill="none" stroke="#ceddea" stroke-width="3" /><text x="40" y="945" font-family="DejaVu Sans,sans-serif" font-size="22" font-weight="700" fill="#41586d" text-anchor="start" data-limit="1118">A claim reserves work. Only a separate decision can authorise the change.</text>
 </svg>

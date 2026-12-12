@@ -6,83 +6,72 @@
 <!-- Contact: www.anulum.li | protoscience@anulum.li -->
 <!-- SYNAPSE CHANNEL — the group's intended change-integrity plane -->
 
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="title desc">
-<title id="title">Agentic Coordination, Assurance and Continuity Systems — the intended change-integrity plane</title>
-<desc id="desc">Eight steps for one named operation, in order: rules, permission, declared change, exact approval, one fenced attempt, independent observation, independent acceptance, a durable and offline-checkable record. Every step can stop, a stop must reach the executor, and a receipt is evidence, never permission. Architecture documented; not built.</desc>
-<defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="7" refY="3" orient="auto-start-reverse"><path d="M0,0 L0,6 L8,3 z" fill="#3b5b7c"/></marker></defs>
-<style>text{font-family:DejaVu Sans,Arial,sans-serif;fill:#18283b}.title{font-size:34px;font-weight:700}.sub{font-size:18px;fill:#42566e}.name{font-size:19px;font-weight:700}.role{font-size:15px;fill:#26384d}.status{font-size:14px;fill:#55687f}.badge{font-size:12px;font-weight:700;letter-spacing:.8px;fill:#345372}.dep{stroke:#3b5b7c;stroke-width:2;fill:none}.stop{font-size:15px;font-weight:700;fill:#8a2f2f}</style>
-<rect width="1600" height="900" fill="#f5f8fc"/>
-<text x="48" y="62" class="title">The intended change-integrity plane</text>
-<text x="48" y="96" class="sub">For one named operation: who may act, what actually happened, what is still unknown, and how to continue safely.</text>
-<text x="1552" y="96" class="badge" text-anchor="end">ARCHITECTURE DOCUMENTED · NOT BUILT</text>
-<rect x="60" y="150" width="340" height="230" rx="10" fill="#ffffff" stroke="#9aaec4" stroke-width="1.5"/>
-<rect x="60" y="150" width="340" height="8" rx="4" fill="#7f9cc0"/>
-<text x="76" y="184" class="badge">STEP 1</text>
-<text x="76" y="212" class="name">Which rules apply to this</text>
-<text x="76" y="236" class="name">work?</text>
-<text x="76" y="266" class="role">Rules are compiled and selected</text>
-<text x="76" y="287" class="role">before the work starts; a missing</text>
-<text x="76" y="308" class="role">fact refuses.</text>
-<path class="dep" d="M403 265.0 H435" marker-end="url(#arrow)"/>
-<rect x="440" y="150" width="340" height="230" rx="10" fill="#ffffff" stroke="#9aaec4" stroke-width="1.5"/>
-<rect x="440" y="150" width="340" height="8" rx="4" fill="#7f9cc0"/>
-<text x="456" y="184" class="badge">STEP 2</text>
-<text x="456" y="212" class="name">Who may do this, until</text>
-<text x="456" y="236" class="name">when?</text>
-<text x="456" y="266" class="role">Typed, expiring permissions for one</text>
-<text x="456" y="287" class="role">actor, action and target.</text>
-<path class="dep" d="M783 265.0 H815" marker-end="url(#arrow)"/>
-<rect x="820" y="150" width="340" height="230" rx="10" fill="#ffffff" stroke="#9aaec4" stroke-width="1.5"/>
-<rect x="820" y="150" width="340" height="8" rx="4" fill="#7f9cc0"/>
-<text x="836" y="184" class="badge">STEP 3</text>
-<text x="836" y="212" class="name">What will change?</text>
-<text x="836" y="242" class="role">The agent declares the change</text>
-<text x="836" y="263" class="role">before it runs; a change beyond the</text>
-<text x="836" y="284" class="role">declaration is refused.</text>
-<path class="dep" d="M1163 265.0 H1195" marker-end="url(#arrow)"/>
-<rect x="1200" y="150" width="340" height="230" rx="10" fill="#ffffff" stroke="#9aaec4" stroke-width="1.5"/>
-<rect x="1200" y="150" width="340" height="8" rx="4" fill="#7f9cc0"/>
-<text x="1216" y="184" class="badge">STEP 4</text>
-<text x="1216" y="212" class="name">Is this exact action</text>
-<text x="1216" y="236" class="name">approved?</text>
-<text x="1216" y="266" class="role">Approval is bound to the exact</text>
-<text x="1216" y="287" class="role">action, not to a summary of it.</text>
-<rect x="60" y="470" width="340" height="230" rx="10" fill="#ffffff" stroke="#9aaec4" stroke-width="1.5"/>
-<rect x="60" y="470" width="340" height="8" rx="4" fill="#8fb79c"/>
-<text x="76" y="504" class="badge">STEP 5</text>
-<text x="76" y="532" class="name">Did it run once, in a</text>
-<text x="76" y="556" class="name">controlled place?</text>
-<text x="76" y="586" class="role">One fenced attempt; the executor,</text>
-<text x="76" y="607" class="role">not the agent, holds the access.</text>
-<path class="dep" d="M403 585.0 H435" marker-end="url(#arrow)"/>
-<rect x="440" y="470" width="340" height="230" rx="10" fill="#ffffff" stroke="#9aaec4" stroke-width="1.5"/>
-<rect x="440" y="470" width="340" height="8" rx="4" fill="#8fb79c"/>
-<text x="456" y="504" class="badge">STEP 6</text>
-<text x="456" y="532" class="name">What actually happened?</text>
-<text x="456" y="562" class="role">The effect is observed</text>
-<text x="456" y="583" class="role">independently of the agent that</text>
-<text x="456" y="604" class="role">caused it; without an observation</text>
-<text x="456" y="625" class="role">the result is unknown, not success.</text>
-<path class="dep" d="M783 585.0 H815" marker-end="url(#arrow)"/>
-<rect x="820" y="470" width="340" height="230" rx="10" fill="#ffffff" stroke="#9aaec4" stroke-width="1.5"/>
-<rect x="820" y="470" width="340" height="8" rx="4" fill="#8fb79c"/>
-<text x="836" y="504" class="badge">STEP 7</text>
-<text x="836" y="532" class="name">Is the result accepted?</text>
-<text x="836" y="562" class="role">An independent review accepts or</text>
-<text x="836" y="583" class="role">refuses it.</text>
-<path class="dep" d="M1163 585.0 H1195" marker-end="url(#arrow)"/>
-<rect x="1200" y="470" width="340" height="230" rx="10" fill="#ffffff" stroke="#9aaec4" stroke-width="1.5"/>
-<rect x="1200" y="470" width="340" height="8" rx="4" fill="#8fb79c"/>
-<text x="1216" y="504" class="badge">STEP 8</text>
-<text x="1216" y="532" class="name">Is the record durable and</text>
-<text x="1216" y="556" class="name">checkable?</text>
-<text x="1216" y="586" class="role">The complete result is retained,</text>
-<text x="1216" y="607" class="role">and the evidence can be verified</text>
-<text x="1216" y="628" class="role">offline without trusting any</text>
-<text x="1216" y="649" class="role">vendor, this group included.</text>
-<path class="dep" d="M1370.0 383 V425.0 H230.0 V465" marker-end="url(#arrow)"/>
-<rect x="60" y="740" width="1480" height="96" rx="10" fill="#fbecec" stroke="#d9a3a3" stroke-width="1.5"/>
-<text x="80" y="776" class="stop">Every step can stop. A stop or a withdrawn permission must reach the executor.</text>
-<text x="80" y="808" class="role">A receipt at any step is evidence, never permission.</text>
-<text x="48" y="878" class="status">This states the group's intended direction. No step here is an integrated product, and no interface exists unless the group map says so.</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1200" viewBox="0 0 1200 1200" role="img" aria-labelledby="title desc">
+<title id="title">One operation, eight decisions</title><desc id="desc">Carry the same operation identifier from policy selection to offline verification.</desc>
+<rect x="0" y="0" width="1200" height="1200" rx="0" fill="#f2f6fb" stroke="none"/>
+<rect x="0" y="0" width="1200" height="168" rx="0" fill="#112c45" stroke="none"/>
+<rect x="40" y="33" width="48" height="5" rx="2" fill="#65e6d4" stroke="none"/>
+<text x="104" y="42" font-family="DejaVu Sans Mono,sans-serif" font-size="22" font-weight="700" fill="#65e6d4" text-anchor="start" data-limit="920">ACAACS   /   06   /   TARGET ARCHITECTURE</text>
+<text x="40" y="99" font-family="DejaVu Sans,sans-serif" font-size="43" font-weight="700" fill="#ffffff" text-anchor="start" data-limit="995">One operation, eight decisions</text>
+<text x="42" y="141" font-family="DejaVu Sans,sans-serif" font-size="23" font-weight="400" fill="#d5e6f4" text-anchor="start" data-limit="1020">Carry the same operation identifier from policy selection to offline verification.</text>
+<path d="M1080 45 L1080 123" fill="none" stroke="#658ca4" stroke-width="3" /><rect x="1072" y="51" width="16" height="16" rx="8" fill="#65e6d4" stroke="none"/>
+<path d="M1108 45 L1108 123" fill="none" stroke="#658ca4" stroke-width="3" /><rect x="1100" y="90" width="16" height="16" rx="8" fill="#65e6d4" stroke="none"/>
+<path d="M1136 45 L1136 123" fill="none" stroke="#658ca4" stroke-width="3" /><rect x="1128" y="68" width="16" height="16" rx="8" fill="#65e6d4" stroke="none"/>
+<rect x="108" y="199" width="1058" height="102" rx="10" fill="#ffffff" stroke="#ceddea"/>
+<path d="M64 270 L64 337" fill="none" stroke="#71869e" stroke-width="3" /><path fill="#71869e" transform="translate(64 337) rotate(90)" d="M0 0L-15 -8V8Z"/><rect x="36" y="218" width="56" height="56" rx="28" fill="#112c45" stroke="none"/>
+<text x="64" y="255" font-family="DejaVu Sans Mono,sans-serif" font-size="23" font-weight="700" fill="#65e6d4" text-anchor="middle" data-limit="46">01</text>
+<text x="136" y="239" font-family="DejaVu Sans,sans-serif" font-size="27" font-weight="700" fill="#112c45" text-anchor="start" data-limit="731">Which rules apply to this work?</text>
+<text x="136" y="277" font-family="DejaVu Sans,sans-serif" font-size="23" font-weight="400" fill="#41586d" text-anchor="start" data-limit="995">Stop when a fact needed to choose a rule is missing.</text>
+<rect x="878" y="211" width="263" height="36" rx="18" fill="#e5f1ff" stroke="none"/>
+<text x="1009.5" y="236" font-family="DejaVu Sans,sans-serif" font-size="19" font-weight="700" fill="#165b96" text-anchor="middle" data-limit="245">Select rules</text>
+<rect x="108" y="311" width="1058" height="102" rx="10" fill="#ffffff" stroke="#ceddea"/>
+<path d="M64 382 L64 449" fill="none" stroke="#71869e" stroke-width="3" /><path fill="#71869e" transform="translate(64 449) rotate(90)" d="M0 0L-15 -8V8Z"/><rect x="36" y="330" width="56" height="56" rx="28" fill="#112c45" stroke="none"/>
+<text x="64" y="367" font-family="DejaVu Sans Mono,sans-serif" font-size="23" font-weight="700" fill="#65e6d4" text-anchor="middle" data-limit="46">02</text>
+<text x="136" y="351" font-family="DejaVu Sans,sans-serif" font-size="27" font-weight="700" fill="#112c45" text-anchor="start" data-limit="731">Who may do this, until when?</text>
+<text x="136" y="389" font-family="DejaVu Sans,sans-serif" font-size="23" font-weight="400" fill="#41586d" text-anchor="start" data-limit="995">Bind the actor, action, target and expiry.</text>
+<rect x="878" y="323" width="263" height="36" rx="18" fill="#e5f1ff" stroke="none"/>
+<text x="1009.5" y="348" font-family="DejaVu Sans,sans-serif" font-size="19" font-weight="700" fill="#165b96" text-anchor="middle" data-limit="245">Bind permission</text>
+<rect x="108" y="423" width="1058" height="102" rx="10" fill="#ffffff" stroke="#ceddea"/>
+<path d="M64 494 L64 561" fill="none" stroke="#71869e" stroke-width="3" /><path fill="#71869e" transform="translate(64 561) rotate(90)" d="M0 0L-15 -8V8Z"/><rect x="36" y="442" width="56" height="56" rx="28" fill="#112c45" stroke="none"/>
+<text x="64" y="479" font-family="DejaVu Sans Mono,sans-serif" font-size="23" font-weight="700" fill="#65e6d4" text-anchor="middle" data-limit="46">03</text>
+<text x="136" y="463" font-family="DejaVu Sans,sans-serif" font-size="27" font-weight="700" fill="#112c45" text-anchor="start" data-limit="731">What will change?</text>
+<text x="136" y="501" font-family="DejaVu Sans,sans-serif" font-size="23" font-weight="400" fill="#41586d" text-anchor="start" data-limit="995">Refuse a change outside the declaration.</text>
+<rect x="878" y="435" width="263" height="36" rx="18" fill="#e5f1ff" stroke="none"/>
+<text x="1009.5" y="460" font-family="DejaVu Sans,sans-serif" font-size="19" font-weight="700" fill="#165b96" text-anchor="middle" data-limit="245">Declare change</text>
+<rect x="108" y="535" width="1058" height="102" rx="10" fill="#ffffff" stroke="#ceddea"/>
+<path d="M64 606 L64 673" fill="none" stroke="#71869e" stroke-width="3" /><path fill="#71869e" transform="translate(64 673) rotate(90)" d="M0 0L-15 -8V8Z"/><rect x="36" y="554" width="56" height="56" rx="28" fill="#112c45" stroke="none"/>
+<text x="64" y="591" font-family="DejaVu Sans Mono,sans-serif" font-size="23" font-weight="700" fill="#65e6d4" text-anchor="middle" data-limit="46">04</text>
+<text x="136" y="575" font-family="DejaVu Sans,sans-serif" font-size="27" font-weight="700" fill="#112c45" text-anchor="start" data-limit="731">Is this exact action approved?</text>
+<text x="136" y="613" font-family="DejaVu Sans,sans-serif" font-size="23" font-weight="400" fill="#41586d" text-anchor="start" data-limit="995">Check the precise operation a reviewer approved.</text>
+<rect x="878" y="547" width="263" height="36" rx="18" fill="#dcf5ef" stroke="none"/>
+<text x="1009.5" y="572" font-family="DejaVu Sans,sans-serif" font-size="19" font-weight="700" fill="#007263" text-anchor="middle" data-limit="245">Approve intent</text>
+<rect x="108" y="647" width="1058" height="102" rx="10" fill="#ffffff" stroke="#ceddea"/>
+<path d="M64 718 L64 785" fill="none" stroke="#71869e" stroke-width="3" /><path fill="#71869e" transform="translate(64 785) rotate(90)" d="M0 0L-15 -8V8Z"/><rect x="36" y="666" width="56" height="56" rx="28" fill="#112c45" stroke="none"/>
+<text x="64" y="703" font-family="DejaVu Sans Mono,sans-serif" font-size="23" font-weight="700" fill="#65e6d4" text-anchor="middle" data-limit="46">05</text>
+<text x="136" y="687" font-family="DejaVu Sans,sans-serif" font-size="27" font-weight="700" fill="#112c45" text-anchor="start" data-limit="731">Did it run once, in a controlled place?</text>
+<text x="136" y="725" font-family="DejaVu Sans,sans-serif" font-size="23" font-weight="400" fill="#41586d" text-anchor="start" data-limit="995">Fence one attempt and keep access with the executor.</text>
+<rect x="878" y="659" width="263" height="36" rx="18" fill="#dcf5ef" stroke="none"/>
+<text x="1009.5" y="684" font-family="DejaVu Sans,sans-serif" font-size="19" font-weight="700" fill="#007263" text-anchor="middle" data-limit="245">Run once</text>
+<rect x="108" y="759" width="1058" height="102" rx="10" fill="#ffffff" stroke="#ceddea"/>
+<path d="M64 830 L64 897" fill="none" stroke="#71869e" stroke-width="3" /><path fill="#71869e" transform="translate(64 897) rotate(90)" d="M0 0L-15 -8V8Z"/><rect x="36" y="778" width="56" height="56" rx="28" fill="#112c45" stroke="none"/>
+<text x="64" y="815" font-family="DejaVu Sans Mono,sans-serif" font-size="23" font-weight="700" fill="#65e6d4" text-anchor="middle" data-limit="46">06</text>
+<text x="136" y="799" font-family="DejaVu Sans,sans-serif" font-size="27" font-weight="700" fill="#112c45" text-anchor="start" data-limit="731">What actually happened?</text>
+<text x="136" y="837" font-family="DejaVu Sans,sans-serif" font-size="23" font-weight="400" fill="#41586d" text-anchor="start" data-limit="995">An independent observer records the effect. Missing observations stay unknown.</text>
+<rect x="878" y="771" width="263" height="36" rx="18" fill="#dcf5ef" stroke="none"/>
+<text x="1009.5" y="796" font-family="DejaVu Sans,sans-serif" font-size="19" font-weight="700" fill="#007263" text-anchor="middle" data-limit="245">Observe effect</text>
+<rect x="108" y="871" width="1058" height="102" rx="10" fill="#ffffff" stroke="#ceddea"/>
+<path d="M64 942 L64 1009" fill="none" stroke="#71869e" stroke-width="3" /><path fill="#71869e" transform="translate(64 1009) rotate(90)" d="M0 0L-15 -8V8Z"/><rect x="36" y="890" width="56" height="56" rx="28" fill="#112c45" stroke="none"/>
+<text x="64" y="927" font-family="DejaVu Sans Mono,sans-serif" font-size="23" font-weight="700" fill="#65e6d4" text-anchor="middle" data-limit="46">07</text>
+<text x="136" y="911" font-family="DejaVu Sans,sans-serif" font-size="27" font-weight="700" fill="#112c45" text-anchor="start" data-limit="731">Is the result accepted?</text>
+<text x="136" y="949" font-family="DejaVu Sans,sans-serif" font-size="23" font-weight="400" fill="#41586d" text-anchor="start" data-limit="995">A separate reviewer decides whether the result is acceptable.</text>
+<rect x="878" y="883" width="263" height="36" rx="18" fill="#dcf5ef" stroke="none"/>
+<text x="1009.5" y="908" font-family="DejaVu Sans,sans-serif" font-size="19" font-weight="700" fill="#007263" text-anchor="middle" data-limit="245">Review result</text>
+<rect x="108" y="983" width="1058" height="102" rx="10" fill="#ffffff" stroke="#ceddea"/>
+<rect x="36" y="1002" width="56" height="56" rx="28" fill="#112c45" stroke="none"/>
+<text x="64" y="1039" font-family="DejaVu Sans Mono,sans-serif" font-size="23" font-weight="700" fill="#65e6d4" text-anchor="middle" data-limit="46">08</text>
+<text x="136" y="1023" font-family="DejaVu Sans,sans-serif" font-size="27" font-weight="700" fill="#112c45" text-anchor="start" data-limit="731">Is the record durable and checkable?</text>
+<text x="136" y="1061" font-family="DejaVu Sans,sans-serif" font-size="23" font-weight="400" fill="#41586d" text-anchor="start" data-limit="995">Retain a record a third party can verify offline.</text>
+<rect x="878" y="995" width="263" height="36" rx="18" fill="#fff0d9" stroke="none"/>
+<text x="1009.5" y="1020" font-family="DejaVu Sans,sans-serif" font-size="19" font-weight="700" fill="#98531a" text-anchor="middle" data-limit="245">Keep evidence</text>
+<path d="M40 1124 L1160 1124" fill="none" stroke="#ceddea" stroke-width="3" /><text x="40" y="1169" font-family="DejaVu Sans,sans-serif" font-size="22" font-weight="700" fill="#41586d" text-anchor="start" data-limit="1118">A stop must reach the executor. A receipt records evidence and grants no permission.</text>
 </svg>

@@ -48,9 +48,8 @@ The table groups the projects by the decisions they support.
 
 | Question | Projects |
 | --- | --- |
-| Who owns the work and what can proceed? | [SYNAPSE-CHANNEL](#synapse-channel), [SYNAPSE-CHANNEL-FLEET](#synapse-channel-fleet), [ORDINANTIA](#ordinantia) |
-| What evidence supports the answer or action? | [DIRECTOR-AI](#director-ai), [DIRECTOR-CLASS-AI](#director-class-ai), [DIRECTOR-AI-CLOUD](#director-ai-cloud) |
-| Which release checks apply? | [RIGOR-FOUNDRY](#rigor-foundry), [SYNAPSE-POLICY-CHECK-ACTION](#synapse-policy-check-action) |
+| Who owns the work and what can proceed? | [SYNAPSE-CHANNEL](#synapse-channel), [SYNAPSE-CHANNEL-FLEET](#synapse-channel-fleet), [ORDINANTIA](#ordinantia), [SYNAPSE-POLICY-CHECK-ACTION](#synapse-policy-check-action) |
+| What evidence supports the answer or action? | [DIRECTOR-AI](#director-ai), [DIRECTOR-CLASS-AI](#director-class-ai), [DIRECTOR-AI-CLOUD](#director-ai-cloud), [RIGOR-FOUNDRY](#rigor-foundry) |
 | What needs specialist interpretation? | [IURISPRUDENTIA](#iurisprudentia) · proposed |
 | Where can a team find earlier work or manage access? | [REMANENTIA](#remanentia), [REMANENTIA-PORTAL](#remanentia-portal) |
 | Which command output should reach the caller? | [HushLine](#hushline) |
@@ -65,12 +64,22 @@ projects and releases. Underneath sit one identifier spine across the projects,
 an executor that holds the access while the agent submits only an intent, and
 evidence that any third party can verify offline without trusting a vendor.
 
-![What the group is becoming: people hold the mission, the evidence and the stop; one named operation passes eight steps of the change-integrity plane; coordination, assurance, continuity and supporting tools keep their projects; one identifier spine, an executor that holds the access, and evidence verifiable offline sit underneath. Target state: architecture documented, not built as one product.](assets/agentic_target_state.png)
+![Target architecture. People control the mission and can stop the operation. The agent declares intent, the executor holds access and a reviewer checks the result.](assets/agentic_target_state.png)
 
 This is the target state. It is documented architecture, not a built product;
 [how the projects are meant to work together](#how-the-projects-are-meant-to-work-together)
 and the [development roadmap](#development-roadmap) say what exists and in what
 order the rest is admitted.
+
+## Visual guide
+
+| If you need to… | Start here | Then check |
+| --- | --- | --- |
+| Choose a project | [Project roles](assets/acaacs_projects.svg) | [Availability and maturity](#status-at-a-glance) |
+| Connect two projects | [Dependencies and interfaces](#how-to-read-the-schematic) | [Work outside the group](#connections-outside-the-group) |
+| Review a dependency change | [Handover](#following-a-change-across-projects) | [Version comparison](assets/acaacs_pair.svg) |
+| Plan an integration | [Eight decisions](#how-the-projects-are-meant-to-work-together) | [Delivery stages](#development-roadmap) |
+| Evaluate a claim | [Implementation](#what-makes-the-group-different) | [Evidence](#what-the-system-must-be-able-to-prove) |
 
 ## Where to start
 
@@ -872,7 +881,7 @@ evidence exists today.
 | Autonomy rises only on judged evidence and falls on a trigger. | Ladder tests in which a raise without a judged record, or above the cap, is refused. | **Partial**: built and tested in SYNAPSE CHANNEL and released since 0.99.55; the cap since 0.99.68. No qualification receipt yet. |
 | The system helps, measured against a simple baseline. | A pre-registered pilot with real tasks, a baseline and stop rules, reported whatever the result. | **None** |
 
-![How much settling evidence exists today for each claim above: eleven partial and two with none; none is qualified yet. Generated from this table.](assets/agentic_proof_status.png)
+![Of sixteen claims, thirteen have partial evidence and three have none. None is qualified.](assets/agentic_proof_status.png)
 
 ## Connections outside the group
 
@@ -893,13 +902,11 @@ projects together.
 
 ## How to read the schematic
 
-The historical diagram below shows the earlier ten-project layout. Use
-the [current project map](assets/acaacs_projects.svg) and
-the [programme connections](#programme-connections) for ORDINANTIA and
-the proposed IURISPRUDENTIA review. Neither adds a mandatory runtime
-dependency to the projects shown here.
+Read the map from the dependent project to the package it uses. For a
+two-way interface, check both directions in the table. ORDINANTIA can
+run locally. IURISPRUDENTIA remains a proposal.
 
-![Agentic Coordination, Assurance and Continuity Systems: the SYNAPSE CHANNEL coordination layer, eight further repositories in the coordination, assurance and continuity areas, and the supporting tools area. Functions and status are in the tables above.](assets/agentic_group_map.svg)
+![Twelve projects with four package dependencies, three optional interfaces and five products in the Portal catalogue.](assets/agentic_group_map.svg)
 
 [Open the full-size SVG](assets/agentic_group_map.svg),
 [download PNG](assets/agentic_group_map.png), or

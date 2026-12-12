@@ -154,10 +154,11 @@ meet, and this repository holds the canonical map of the group.
 
 | Part of the map | Repositories and purpose |
 | --- | --- |
-| Coordination | **SYNAPSE-CHANNEL**, **SYNAPSE-CHANNEL-FLEET** and **SYNAPSE-POLICY-CHECK-ACTION**: the coordination bus, its multi-machine operation and its release-policy check in CI. |
+| Coordination | **SYNAPSE-CHANNEL** records claims and events. **SYNAPSE-CHANNEL-FLEET** coordinates hosts. **SYNAPSE-POLICY-CHECK-ACTION** checks release policy in CI. **ORDINANTIA** selects work locally. |
 | Assurance | **DIRECTOR-AI**, **DIRECTOR-CLASS-AI**, **DIRECTOR-AI-CLOUD** and **RIGOR-FOUNDRY**: grounded answers, action control, the hosted control plane and evidence-bound repository audits. |
 | Continuity | **REMANENTIA** and **REMANENTIA-PORTAL**: memory that survives the session, and customer identity and entitlements. |
-| Supporting tools | **HushLine**: command-output filtering. Emerging tools are not designed yet. |
+| Supporting tools | **HushLine**: command-output filtering. |
+| Specialist review | **IURISPRUDENTIA** is a proposal for legal research and referral to a person. |
 
 Each project has its own development, versioning and release lifecycle; none requires
 the whole group. The [group and project map](docs/ecosystem.md) gives every
