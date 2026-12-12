@@ -22,6 +22,7 @@ import os
 import sys
 from pathlib import Path
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.work_state import WorkStateError, build_packet, load_packet, verify_packet
 
 
@@ -65,7 +66,7 @@ def _command(args: argparse.Namespace) -> int:
         return 2
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register ``work-state`` with ``build`` and ``verify``.
 
     Parameters

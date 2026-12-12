@@ -16,10 +16,10 @@ from __future__ import annotations
 import contextlib
 import math
 import sqlite3
-from collections.abc import Generator, Iterator
+from collections.abc import Generator
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Protocol, cast
+from typing import TYPE_CHECKING, cast
 
 from synapse_channel.core.at_rest_keys import load_key_file
 from synapse_channel.core.event_row_mac import RowMacAuthenticator, row_mac_key_path
@@ -46,21 +46,9 @@ _SELECT_LEGACY = (
 
 
 if TYPE_CHECKING:
-
-    class _Cursor(Protocol):
-        def __iter__(self) -> Iterator[tuple[object, ...]]: ...
-
-        def fetchone(self) -> tuple[object, ...] | None: ...
-
-    class _Connection(Protocol):
-        def execute(self, sql: str, parameters: tuple[object, ...] = ()) -> _Cursor: ...
-
-        def close(self) -> None: ...
-
-    class _Driver(Protocol):
-        DatabaseError: type[Exception]
-
-        def connect(self, database: str, *, uri: bool, timeout: float) -> _Connection: ...
+    from synapse_channel.core.record_keeping_driver import _Connection as _Connection
+    from synapse_channel.core.record_keeping_driver import _Cursor as _Cursor
+    from synapse_channel.core.record_keeping_driver import _Driver as _Driver
 
 
 @dataclass(frozen=True, slots=True)

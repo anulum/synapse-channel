@@ -13,6 +13,7 @@ import argparse
 import json
 import sys
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.core.event_query import render_human, result_to_json, run_query
 from synapse_channel.native_query import render_human as render_native
 from synapse_channel.native_query import result_to_json as native_to_json
@@ -49,7 +50,7 @@ def _cmd_event_query(args: argparse.Namespace) -> int:
     return 0
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the ``event-query`` subparser."""
     parser = subparsers.add_parser(
         "event-query",

@@ -39,6 +39,7 @@ from collections.abc import Callable
 from typing import TextIO
 
 from synapse_channel.cli_color import terminal_color_allowed
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.core import process_launch
 from synapse_channel.core.cross_repo_graph import (
     SELF_RELATION,
@@ -269,7 +270,7 @@ def _cmd_cross_repo(args: argparse.Namespace) -> int:
     return _claim_signal(graph, args.repo)
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the ``cross-repo`` subparser."""
     parser = subparsers.add_parser(
         "cross-repo",

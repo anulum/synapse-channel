@@ -214,6 +214,17 @@ async def test_resource_primary_fields_work_without_a_journal() -> None:
     assert hub.sent == []
 
 
+@pytest.mark.parametrize("capacity", ["invalid", -3, None, "0"])
+async def test_resource_normalizes_capacity_and_non_mapping_metadata(capacity: object) -> None:
+    """Malformed wire values cannot create an invalid offer in the live registry."""
+    hub = _RecordingHub(journal=None)
+    data = {"kind": "gpu", "name": "card", "capacity": capacity, "meta": ["rack"]}
+    await offerings.handle_resource(hub, "WORKER", data, object())
+    assert hub.state.query_resources("gpu")[0]["capacity"] == 1
+    assert hub.state.resources["WORKER:gpu:card"].meta == {}
+    assert hub.broadcasts[0]["key"] == "WORKER:gpu:card"
+
+
 async def test_unkeyed_offer_with_a_journal_records_one_resource(tmp_path: Path) -> None:
     """A journalled offer without an idempotency key still records one resource."""
     store = EventStore(tmp_path / "unkeyed.db")

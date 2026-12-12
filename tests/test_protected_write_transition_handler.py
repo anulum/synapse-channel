@@ -19,6 +19,7 @@ from typing import Any
 
 import pytest
 
+from invalid_arguments import invalid_arguments
 from synapse_channel.core.event_row_recovery import CorruptEventRow
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.message_auth import MessageAuthKey, MessageReplayCache, sign_frame
@@ -307,7 +308,9 @@ async def test_author_cannot_use_writer_transition_even_with_enrolled_verb(
         store.close()
 
 
-def test_transition_handler_refuses_unbound_authority_configuration(tmp_path: Path) -> None:
+def test_transition_handler_refuses_unbound_authority_configuration(
+    tmp_path: Path, pytestconfig: pytest.Config
+) -> None:
     """Construction cannot silently accept a volatile hub or mutable role set."""
     volatile = SynapseHub()
     with pytest.raises(ValueError, match="durable authority"):
@@ -321,8 +324,11 @@ def test_transition_handler_refuses_unbound_authority_configuration(tmp_path: Pa
             _handler(durable, {}, revision="")
         # Deliberately malformed dynamic input at the Python constructor boundary.
         mutable_roles: Any = {"EXAMPLE/operator"}
-        with pytest.raises(ValueError, match="immutable"):
-            _handler(durable, {}, operators=mutable_roles)
+        with invalid_arguments(
+            pytestconfig, "core.protected_write_transition_handler", "operator_principals"
+        ):
+            with pytest.raises(ValueError, match="immutable"):
+                _handler(durable, {}, operators=mutable_roles)
         with pytest.raises(ValueError, match="writer and operator principals must be separate"):
             _handler(durable, {}, operators=frozenset({"EXAMPLE/writer"}))
     finally:

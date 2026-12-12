@@ -38,6 +38,7 @@ from synapse_channel.cli_lock_supervision import (
     lease_duration,
     supervise_locked_command,
 )
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.cli_release import (
     _load_release_receipt as _load_release_receipt,
 )
@@ -355,7 +356,7 @@ def _cmd_release(args: argparse.Namespace) -> int:
     )
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the ``lock`` and ``release`` subparsers on the top-level CLI."""
     lock = subparsers.add_parser("lock", help="Supervise a command under a renewed, fenced lease.")
     lock.add_argument("task_id")

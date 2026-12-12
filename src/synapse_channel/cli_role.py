@@ -22,6 +22,7 @@ from __future__ import annotations
 import argparse
 import json
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.core.role_grants import (
     DEFAULT_STORE_PATH,
     RoleGrantError,
@@ -97,7 +98,7 @@ def _cmd_list(args: argparse.Namespace) -> int:
     return 0
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the ``role`` subparser group."""
     role = subparsers.add_parser("role", help="Grant, revoke, and list role-claim authorisations.")
     nested = role.add_subparsers(dest="role_command", required=True)

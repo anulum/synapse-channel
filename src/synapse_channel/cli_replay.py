@@ -18,6 +18,7 @@ import argparse
 import json
 import sys
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.core.replay import (
     fork_plan_to_json,
     load_task_for_seq,
@@ -120,7 +121,7 @@ def _cmd_reproduce(args: argparse.Namespace) -> int:
     return 0
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the ``debug`` and ``reproduce`` subparsers."""
     debug = subparsers.add_parser(
         "debug",

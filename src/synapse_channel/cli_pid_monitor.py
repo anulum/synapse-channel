@@ -16,6 +16,7 @@ import math
 import time
 from pathlib import Path
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.secret_files import read_secret_file
 from synapse_channel.host_sessions import HostSessionMonitor
@@ -188,7 +189,7 @@ def _port(value: str) -> int:
     return result
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register read-only local and dashboard-connected monitor modes.
 
     Parameters

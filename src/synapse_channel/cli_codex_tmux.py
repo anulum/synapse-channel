@@ -15,14 +15,13 @@ registering the same command handler with Codex naming and defaults.
 
 from __future__ import annotations
 
-import argparse
-
 from synapse_channel.cli_agent_tmux import _cmd_agent_tmux, register_parsers
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 
 __all__ = ["_cmd_agent_tmux", "add_parsers"]
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the ``codex-tmux`` subparser group (Codex-named alias)."""
     register_parsers(
         subparsers,

@@ -24,6 +24,7 @@ import math
 import sys
 from collections.abc import Callable
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.cli_participants import (
     DEFAULT_ASK_TIMEOUT,
     PROVIDERS,
@@ -152,7 +153,7 @@ def _cmd_claim_parse(
     return 0
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the opt-in ``claim-parse`` command."""
     parser = subparsers.add_parser(
         "claim-parse",

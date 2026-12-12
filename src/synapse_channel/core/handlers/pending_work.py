@@ -16,24 +16,7 @@ from synapse_channel.core.pending_work import PendingQuery, read_pending_work
 from synapse_channel.core.protocol import MessageType
 
 if TYPE_CHECKING:
-    from typing import Protocol
-
-    from synapse_channel.core.event_row_recovery import CorruptEventRow
-    from synapse_channel.core.handler_context import HandlerContext
-    from synapse_channel.core.ledger import Blackboard
-
-    class PendingContext(HandlerContext, Protocol):
-        """Native state, board and transport capabilities needed by recovery reads."""
-
-        @property
-        def blackboard(self) -> Blackboard:
-            """Return the indexed native task projection."""
-            ...
-
-        @property
-        def journal_corrupt_rows(self) -> tuple[CorruptEventRow, ...]:
-            """Return retained evidence that startup projection recovery is incomplete."""
-            ...
+    from synapse_channel.core.handlers.query_contexts import PendingContext as PendingContext
 
 
 async def handle_pending_query(

@@ -18,6 +18,8 @@ from __future__ import annotations
 
 import argparse
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
+
 
 def _cmd_attest_policy_create(args: argparse.Namespace) -> int:
     """Create an HMAC attestation policy with optional expected PCR digests."""
@@ -103,7 +105,7 @@ def _cmd_attest_verify(args: argparse.Namespace) -> int:
     return 0
 
 
-def add_attestation_parsers(nested: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_attestation_parsers(nested: _SubParsers) -> None:
     """Register the ``attest-policy-create``/``attest-create``/``attest-verify`` subcommands."""
     attest_policy = nested.add_parser(
         "attest-policy-create",

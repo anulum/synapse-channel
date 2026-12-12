@@ -19,6 +19,7 @@ from typing import Any, cast
 
 import pytest
 
+from invalid_arguments import invalid_arguments
 from synapse_channel.core.identity_binding import load_identity_trust_bundle
 from synapse_channel.core.message_auth import (
     EventSignatureKey,
@@ -704,12 +705,13 @@ def test_delegation_chain_continuity_attenuation_and_signatures() -> None:
         assert exc_info.value.reason == "delegation_signature_invalid"
 
 
-def test_parser_and_dataclass_fail_closed_edge_cases() -> None:
+def test_parser_and_dataclass_fail_closed_edge_cases(pytestconfig: pytest.Config) -> None:
     """All malformed inputs, types, and bounds fail closed with PrincipalError."""
     base = _seat_envelope().to_dict()
 
     with pytest.raises(PrincipalError):
-        parse_principal_envelope(cast(Any, 123))
+        with invalid_arguments(pytestconfig, "core.principal", "raw", "raw"):
+            parse_principal_envelope(cast(Any, 123))
     with pytest.raises(PrincipalError):
         parse_principal_envelope("[1, 2, 3]")
     with pytest.raises(PrincipalError):

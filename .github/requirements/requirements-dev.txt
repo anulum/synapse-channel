@@ -6,7 +6,7 @@
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE CHANNEL — hash-locked development, benchmark and documentation dependencies
 # Universal Python 3.11+ development, benchmark and documentation dependencies.
-# Regenerate with: uv pip compile pyproject.toml --extra dev --extra benchmark --extra docs \
+# Regenerate with: uv pip compile pyproject.toml --extra dev --extra benchmark --extra docs --group dev \
 #   --universal --generate-hashes --python-version 3.11 --no-header \
 #   -o .github/requirements/requirements-dev.txt
 annotated-types==0.8.0 \
@@ -811,7 +811,9 @@ hypothesis==6.170.15 \
     --hash=sha256:f91f27a89e8d55c7f043cb1e10705096236d4f7bcb35f3ac4f821e0c9b9bcd05 \
     --hash=sha256:f95b532f23bed43ef3c45fbd19baf4717687a4993fa6f42fc704fbde18bd744c \
     --hash=sha256:ffac67d06f765fd000a132e71117ee92dbd59863cea18403220ca4e39b50397f
-    # via synapse-channel (pyproject.toml)
+    # via
+    #   synapse-channel (pyproject.toml)
+    #   synapse-channel (pyproject.toml:dev)
 identify==2.6.20 \
     --hash=sha256:6a16b69b93187244e0548cbfd25b3e4a6f9a7a2ad784625c3bec2b8d27b81aaa \
     --hash=sha256:ad729860a923858d26917c2f4fb0a1d83d27a75b1e090c06440c573f048f3285
@@ -1363,7 +1365,9 @@ mypy==2.4.1 \
     --hash=sha256:ef8d5be90032261197ac388d945d8ff4f476c95880798a1911760af64ddfe71f \
     --hash=sha256:f44dd4c5ab22df21206dd926c98381ebdbf5bfd696df37dd38ded2d23143fcb6 \
     --hash=sha256:f9118a3f50de264b614861bb11814833a742138ac3c8e2e49a860b6977fb2704
-    # via synapse-channel (pyproject.toml)
+    # via
+    #   synapse-channel (pyproject.toml)
+    #   synapse-channel (pyproject.toml:dev)
 mypy-extensions==1.2.0 \
     --hash=sha256:993e7a20aa5671eb41a7132cf555af30062da99729601601b9a8382b11cae768 \
     --hash=sha256:c6e275a07f1c2fc096b62940452d0eaa3f3af7de45d704787866240a7c6d5a51
@@ -1691,16 +1695,21 @@ pytest==9.2.0 \
     --hash=sha256:97c4f3b1f3c7414aa36465e09b8220f1d03627993bd51b1282e193753c80557b
     # via
     #   synapse-channel (pyproject.toml)
+    #   synapse-channel (pyproject.toml:dev)
     #   pytest-asyncio
     #   pytest-cov
 pytest-asyncio==1.4.1.post1 \
     --hash=sha256:0755e488cc0a2b9bd2eab7292cc6390d4cbb8390f1020745647bae5a708e0165 \
     --hash=sha256:f582d9ea4a1c082195abe8bd29a1fe106aeb1cd435e3dad2d3bc2749935c36a2
-    # via synapse-channel (pyproject.toml)
+    # via
+    #   synapse-channel (pyproject.toml)
+    #   synapse-channel (pyproject.toml:dev)
 pytest-cov==7.1.0 \
     --hash=sha256:30674f2b5f6351aa09702a9c8c364f6a01c27aae0c1366ae8016160d1efc56b2 \
     --hash=sha256:a0461110b7865f9a271aa1b51e516c9a95de9d696734a2f71e3e78f46e1d4678
-    # via synapse-channel (pyproject.toml)
+    # via
+    #   synapse-channel (pyproject.toml)
+    #   synapse-channel (pyproject.toml:dev)
 python-dateutil==2.9.0.post0 \
     --hash=sha256:37dd54208da7e1cd875388217d5e00ebd4179249f90fb72437e91a35459a0ad3 \
     --hash=sha256:a8b2bc7bffae282281c8140a97d3aa9c14da0b136dfe83f850eea9a5f7470427
@@ -2165,7 +2174,9 @@ ruff==0.17.4 \
     --hash=sha256:e3b84eb74f260d1c2dbd236fd9d4c011d4fdd0a52bdf8aea57a10e3a1b71fca5 \
     --hash=sha256:f32d178b50e826e00f6c6c1be3f56333068acb9b67fe167143527fa9b81e890d \
     --hash=sha256:f99e95a1515161138be3cbd1b06c06e739d8feb38ade35564556999fffc3686e
-    # via synapse-channel (pyproject.toml)
+    # via
+    #   synapse-channel (pyproject.toml)
+    #   synapse-channel (pyproject.toml:dev)
 s3transfer==0.19.3 \
     --hash=sha256:24eb7535804306355e31c952a90022bf5b2f9d760f9a11062c7493a217c08553 \
     --hash=sha256:8326acc3d056d7f7b8a37110c7d2aea41f67e83f6ae79cd3b5fbcca34c726406
@@ -2582,6 +2593,12 @@ truststore==0.10.5 ; sys_platform != 'emscripten' \
     # via
     #   httpcore2
     #   httpx2
+typeguard==4.6.0 \
+    --hash=sha256:79878165bb86f2cf5d41d159a0ff1792a796cf496882d2fe1b1c6c7049b9cdd7 \
+    --hash=sha256:e7414f09111317de3e335de92cd397c5c0ca00b1cc1676de12e1d444a79b3f21
+    # via
+    #   synapse-channel (pyproject.toml)
+    #   synapse-channel (pyproject.toml:dev)
 typing-extensions==4.16.0 \
     --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8 \
     --hash=sha256:dc983d19a509c94dba722ee6abd33940f7c05a89e243c47e907eb4db6f1a43e5
@@ -2602,6 +2619,7 @@ typing-extensions==4.16.0 \
     #   pytest-asyncio
     #   referencing
     #   starlette
+    #   typeguard
     #   typing-inspection
 typing-inspection==0.4.5 \
     --hash=sha256:7f16c411e7930dc79596d42ab44672a3fe5f60eb34b781a1647e7872363120c7 \

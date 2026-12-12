@@ -14,6 +14,7 @@ import json
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.client.agent import default_hub_uri
 from synapse_channel.service_setup import (
     install_user_services,
@@ -127,7 +128,7 @@ def _cmd_worker_session(
         return 2
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register setup and worker-session subcommands."""
     init = subparsers.add_parser(
         "init",
@@ -158,7 +159,7 @@ def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser])
 
 
 def _add_worker_parser(
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
+    subparsers: _SubParsers,
 ) -> None:
     """Register provider launch and read-only process outcome inspection."""
     worker = subparsers.add_parser(

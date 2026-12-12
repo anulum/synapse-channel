@@ -10,6 +10,9 @@ from __future__ import annotations
 
 from typing import cast
 
+import pytest
+
+from invalid_arguments import invalid_arguments
 from synapse_channel.core.scoping import MAX_DECLARED_PATHS
 from synapse_channel.core.state import (
     LEASE_HEAP_COMPACT_FLOOR,
@@ -118,13 +121,20 @@ def test_quota_limits_clamp_up_to_one() -> None:
     assert state.offer_resource("A", kind="llm", name="m1", now=0.0) is None
 
 
-def test_non_finite_state_configuration_falls_back_to_defaults() -> None:
-    state = SynapseState(
-        default_ttl_seconds=float("inf"),
-        max_claims_per_agent=cast(int, float("inf")),
-        max_offers_per_agent=cast(int, float("nan")),
-        max_paths_per_claim=cast(int, float("inf")),
-    )
+def test_non_finite_state_configuration_falls_back_to_defaults(pytestconfig: pytest.Config) -> None:
+    with invalid_arguments(
+        pytestconfig,
+        "core.state",
+        "max_claims_per_agent",
+        "max_offers_per_agent",
+        "max_paths_per_claim",
+    ):
+        state = SynapseState(
+            default_ttl_seconds=float("inf"),
+            max_claims_per_agent=cast(int, float("inf")),
+            max_offers_per_agent=cast(int, float("nan")),
+            max_paths_per_claim=cast(int, float("inf")),
+        )
 
     assert state.default_ttl_seconds == 3600.0
     assert state.max_claims_per_agent == MAX_CLAIMS_PER_AGENT

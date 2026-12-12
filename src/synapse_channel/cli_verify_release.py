@@ -19,6 +19,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.core.merkle import MerkleRoot, root_to_json, run_root
 from synapse_channel.core.receipt_body_signing import sign_receipt_body
 from synapse_channel.core.receipt_log_binding import (
@@ -259,7 +260,7 @@ def _add_binding_arguments(parser: argparse.ArgumentParser) -> None:
     )
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the ``verify-release`` subcommand."""
     parser = subparsers.add_parser(
         "verify-release",

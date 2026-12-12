@@ -51,6 +51,7 @@ from synapse_channel.cli_operation_level import add_level_parser
 from synapse_channel.cli_operation_report import add_report_parser
 from synapse_channel.cli_operation_seal import add_seal_parsers
 from synapse_channel.cli_operation_stop import add_stop_parsers
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.client.agent import SynapseAgent, default_hub_uri
 from synapse_channel.core.aef_canonical import canonicalize_json
 from synapse_channel.core.protocol import MessageType, loads_document
@@ -378,7 +379,7 @@ def _add_connection(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--json", action="store_true", help="Print the verdict as JSON.")
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register every ``synapse operation`` subcommand.
 
     The subcommands are ``declare``, ``outcome``, ``verification``, ``attempt``, ``state``,
@@ -404,7 +405,7 @@ def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser])
     add_level_parser(actions, _add_connection)
 
 
-def _add_declare_parser(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def _add_declare_parser(actions: _SubParsers) -> None:
     """Register ``declare``: the operation, its epoch, its effect and that effect's identifiers."""
     declare = actions.add_parser("declare", help="Declare an operation before its effect.")
     _add_common(declare)
@@ -459,7 +460,7 @@ def _add_declare_parser(actions: argparse._SubParsersAction[argparse.ArgumentPar
     declare.set_defaults(func=_cmd_declare)
 
 
-def _add_evidence_parsers(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def _add_evidence_parsers(actions: _SubParsers) -> None:
     """Register ``outcome`` and ``verification``, which publish a record file unchanged."""
     for name, help_text, func in (
         ("outcome", "Publish an execution-outcome report file.", _cmd_outcome),

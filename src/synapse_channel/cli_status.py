@@ -28,6 +28,7 @@ from dataclasses import dataclass
 from typing import Any, Protocol
 
 from synapse_channel.cli_color import terminal_color_allowed
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.cli_query_transport import AgentFactory
 from synapse_channel.client.agent import SynapseAgent, default_hub_uri
 from synapse_channel.core.clock_skew import format_clock_skew
@@ -533,7 +534,7 @@ def _cmd_status(args: argparse.Namespace) -> int:
     return 0 if status.reachable else 1
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the ``status`` subparser."""
     status = subparsers.add_parser(
         "status",

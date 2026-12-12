@@ -22,6 +22,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.client.agent import SynapseAgent, default_hub_uri
 from synapse_channel.connect_failures import closed_after_ready
 from synapse_channel.core.approvals import run_approval_report
@@ -327,7 +328,7 @@ def _run(args: argparse.Namespace) -> int:
         return 2
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register private review binding, signed intake, inspection and routing."""
     parser = subparsers.add_parser("review-feedback", help="Route decided review to its author.")
     group = parser.add_subparsers(dest="review_command", required=True)

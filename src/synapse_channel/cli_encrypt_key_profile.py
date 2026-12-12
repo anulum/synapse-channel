@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.cli_sqlcipher import (
     run_locked_sqlcipher_migrate,
     run_locked_sqlcipher_rekey,
@@ -245,7 +246,7 @@ def _add_surface_args(parser: argparse.ArgumentParser) -> None:
     )
 
 
-def add_profile_parsers(nested: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_profile_parsers(nested: _SubParsers) -> None:
     """Register the at-rest profile lifecycle and SQLCipher subcommands."""
     profile = nested.add_parser(
         "profile",

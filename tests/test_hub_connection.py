@@ -12,8 +12,10 @@ import asyncio
 import hashlib
 import logging
 import time
+from collections.abc import Callable
+from contextlib import closing
 from pathlib import Path
-from typing import Any, cast
+from typing import Any, TypeVarTuple
 
 import pytest
 from websockets.exceptions import ConnectionClosed
@@ -110,24 +112,21 @@ class _Presence:
         self.calls.append((event, agent))
 
 
-class _RecordingRateLimiter:
-    """A rate limiter that only records which agents were forgotten."""
-
-    def __init__(self) -> None:
-        self.forgotten: list[str] = []
-
-    def forget(self, agent: str) -> None:
-        self.forgotten.append(agent)
+_Args = TypeVarTuple("_Args")
 
 
-class _Loop:
+class _Loop(asyncio.SelectorEventLoop):
     """A stand-in event loop recording (or refusing) signal-handler installs."""
 
     def __init__(self, *, unsupported: bool = False) -> None:
-        self.handlers: list[Any] = []
+        super().__init__()
+        self.handlers: list[int] = []
         self._unsupported = unsupported
 
-    def add_signal_handler(self, sig: Any, callback: Any) -> None:
+    def add_signal_handler(
+        self, sig: int, callback: Callable[[*_Args], object], *args: *_Args
+    ) -> None:
+        """Record the requested signal or simulate missing platform support."""
         if self._unsupported:
             raise NotImplementedError
         self.handlers.append(sig)
@@ -248,13 +247,15 @@ async def test_unregister_releases_a_bound_name_and_announces_departure() -> Non
     clients.agent_sockets["a"] = socket
     capabilities = CapabilityRegistry()
     capabilities.advertise("a", description="worker")
-    limiter = _RecordingRateLimiter()
+    limiter = RateLimiter(rate_per_second=1.0, burst=1.0)
+    assert limiter.allow("a", now=0.0)
+    assert not limiter.allow("a", now=0.0)
     presence = _Presence()
     dropped: list[str] = []
     forgotten: list[str] = []
     conn = _connection(
         clients,
-        rate_limiter=cast(RateLimiter, limiter),
+        rate_limiter=limiter,
         capabilities=capabilities,
         presence=presence,
         dropped=dropped,
@@ -266,7 +267,7 @@ async def test_unregister_releases_a_bound_name_and_announces_departure() -> Non
     assert socket not in clients.connected_clients
     assert dropped == ["a"]
     assert capabilities.get("a") is None
-    assert limiter.forgotten == ["a"]
+    assert limiter.allow("a", now=0.0)
     assert forgotten == ["a"]
     assert presence.calls == [("left", "a")]
 
@@ -656,22 +657,18 @@ async def test_handler_propagates_unexpected_router_failure_and_unregisters() ->
 
 
 def test_install_signal_handlers_wires_both_signals() -> None:
+    """The real loop receives one shutdown request per supported termination signal."""
     import signal
 
-    loop = _Loop()
-    stop = asyncio.Event()
-
-    HubConnection.install_signal_handlers(cast(asyncio.AbstractEventLoop, loop), stop)
-
-    assert loop.handlers == [signal.SIGTERM, signal.SIGINT]
+    with closing(_Loop()) as loop:
+        HubConnection.install_signal_handlers(loop, asyncio.Event())
+        assert loop.handlers == [signal.SIGTERM, signal.SIGINT]
 
 
 def test_install_signal_handlers_tolerates_unsupported_platforms() -> None:
-    loop = _Loop(unsupported=True)
+    """A platform without signal support leaves the shutdown event unset."""
     stop = asyncio.Event()
-
-    # A platform without add_signal_handler raises NotImplementedError, which is
-    # suppressed — the call is a no-op rather than an error.
-    HubConnection.install_signal_handlers(cast(asyncio.AbstractEventLoop, loop), stop)
-
-    assert loop.handlers == []
+    with closing(_Loop(unsupported=True)) as loop:
+        HubConnection.install_signal_handlers(loop, stop)
+        assert loop.handlers == []
+        assert not stop.is_set()

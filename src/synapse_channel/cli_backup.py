@@ -14,6 +14,7 @@ import sqlite3
 import sys
 from pathlib import Path
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.core.backup_manifest import BackupError, create_backup, verify_backup
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.persistence_store_format import StoreFormatRefused
@@ -48,7 +49,7 @@ def _cmd_backup(args: argparse.Namespace) -> int:
     return _create(args)
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the ``backup`` command."""
     parser = subparsers.add_parser(
         "backup",

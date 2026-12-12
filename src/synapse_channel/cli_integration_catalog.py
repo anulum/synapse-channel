@@ -21,6 +21,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.client.agent import default_hub_uri
 from synapse_channel.codex_mcp_package import CodexPackageError, apply_codex_package
 from synapse_channel.core import process_launch
@@ -305,7 +306,7 @@ def _command(args: argparse.Namespace) -> int:
     return 0
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the public ``synapse integrations`` review and lifecycle CLI."""
     parser = subparsers.add_parser(
         "integrations", help="Inspect and manage reviewed host packages."

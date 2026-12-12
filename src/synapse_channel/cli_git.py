@@ -26,6 +26,7 @@ from pathlib import Path
 from typing import Any
 
 from synapse_channel.cli_git_claim_options import add_claim_outcome_options
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.client.agent import default_hub_uri
 from synapse_channel.git.gitclaim import GitError, run_git_claim
 from synapse_channel.git.gitconflict import run_conflicts
@@ -421,7 +422,7 @@ def _cmd_conflicts(
 
 
 def _add_git_release_parser(
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
+    subparsers: _SubParsers,
 ) -> None:
     """Register ``git-release``, including the exit code for an unreached hub."""
     git_release = subparsers.add_parser(
@@ -467,7 +468,7 @@ def _add_git_release_parser(
     git_release.set_defaults(func=_cmd_git_release)
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the git-aware subparsers on the top-level CLI."""
     git_claim = subparsers.add_parser(
         "git-claim",

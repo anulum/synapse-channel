@@ -14,6 +14,7 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.coding_fleet_template import DEFAULT_WORKSPACE, create_coding_fleet
 
 CodingFleetCreator = Callable[[Path], list[str]]
@@ -49,7 +50,7 @@ def _cmd_new_coding_fleet(
     return 0
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register ``synapse new`` scaffold subcommands."""
     new = subparsers.add_parser("new", help="Create runnable Synapse demo workspaces.")
     nested = new.add_subparsers(dest="new_command", required=True)

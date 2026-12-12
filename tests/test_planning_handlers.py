@@ -16,7 +16,8 @@ import pytest
 
 from synapse_channel.core.atomic_operations import AtomicExecution
 from synapse_channel.core.handlers import planning, planning_events
-from synapse_channel.core.ledger import ProgressNote
+from synapse_channel.core.ledger import Blackboard, LedgerTask, ProgressNote
+from synapse_channel.core.persistence import EventStore
 from synapse_channel.core.protocol import MessageType
 from synapse_channel.core.task_causality import TaskCausalParent
 
@@ -24,20 +25,13 @@ if TYPE_CHECKING:
     from synapse_channel.core.hub import SynapseHub
 
 
-class _FakeTask:
-    def __init__(self, task_id: str) -> None:
-        self.task_id = task_id
-        self.suggested_owner = ""
-        self.assignment_origin = None
-        self.status = "open"
-        self.marker = ""
-
-    def as_dict(self) -> dict[str, Any]:
-        return {"id": self.task_id}
+def _task_record(task_id: str) -> LedgerTask:
+    """Create a stable record with the complete wire representation."""
+    return LedgerTask(task_id=task_id, title="Do", created_at=1.0, updated_at=1.0)
 
 
-class _FakeBlackboard:
-    """Configurable blackboard stand-in that records the write it received."""
+class _RecordingBoard(Blackboard):
+    """Keep the board indexes and capture the handler's write arguments."""
 
     def __init__(
         self,
@@ -46,27 +40,30 @@ class _FakeBlackboard:
         update_result: tuple[bool, str] = (True, "updated"),
         progress_result: tuple[bool, Any] = (True, None),
     ) -> None:
+        super().__init__()
         self._post_task_result = post_task_result
         self._update_result = update_result
         self._progress_result = progress_result
-        self.tasks: dict[str, _FakeTask] = {}
         self.calls: dict[str, dict[str, Any]] = {}
 
     def post_task(self, **kwargs: Any) -> tuple[bool, str]:
+        """Record a declaration and publish a real task on acceptance."""
         self.calls["post_task"] = kwargs
         ok, message = self._post_task_result
         if ok:
-            self.tasks[kwargs["task_id"]] = _FakeTask(kwargs["task_id"])
+            self.tasks[kwargs["task_id"]] = _task_record(kwargs["task_id"])
         return ok, message
 
     def update_task(self, task_id: str, **kwargs: Any) -> tuple[bool, str]:
+        """Record the proposed update alongside the target identifier."""
         self.calls["update_task"] = {"task_id": task_id, **kwargs}
         ok, message = self._update_result
         if ok:
-            self.tasks[task_id] = _FakeTask(task_id)
+            self.tasks[task_id] = _task_record(task_id)
         return ok, message
 
     def post_progress(self, **kwargs: Any) -> tuple[bool, Any]:
+        """Capture the progress arguments and return the configured outcome."""
         self.calls["post_progress"] = kwargs
         return self._progress_result
 
@@ -75,8 +72,11 @@ class _FakeBlackboard:
         self.calls["prepare_plan_spine"] = {"task_id": task_id, "frame": frame}
         return None, None
 
-    def publish_from(self, candidate: _FakeBlackboard) -> None:
-        self.__dict__.update(candidate.__dict__)
+    def publish_from(self, candidate: Blackboard) -> None:
+        """Keep recorded calls together with the committed candidate."""
+        super().publish_from(candidate)
+        assert isinstance(candidate, _RecordingBoard)
+        self.calls = candidate.calls
 
 
 class _FakeMutationActor:
@@ -98,7 +98,7 @@ class _FakeMutationActor:
 
 
 class _FakeHub:
-    def __init__(self, blackboard: _FakeBlackboard, *, journal: Any = None) -> None:
+    def __init__(self, blackboard: _RecordingBoard, *, journal: EventStore | None = None) -> None:
         self.blackboard = blackboard
         self.journal = journal
         self.state_mutations = _FakeMutationActor()
@@ -149,8 +149,8 @@ class TestHandleLedgerTask:
             captured.append(causal_parent)
 
         monkeypatch.setattr(planning_events, "record_ledger_task", record)
-        board = _FakeBlackboard()
-        hub = _FakeHub(board, journal=object())
+        board = _RecordingBoard()
+        hub = _FakeHub(board, journal=EventStore(":memory:"))
 
         await planning.handle_ledger_task(
             _as_hub(hub),
@@ -160,11 +160,11 @@ class TestHandleLedgerTask:
         )
 
         assert captured == [parent]
-        assert hub.broadcasts[0]["task"] == {"id": "t1"}
+        assert hub.broadcasts[0]["task"] == _task_record("t1").as_dict()
 
     async def test_malformed_causal_parent_is_private_and_inert(self) -> None:
-        board = _FakeBlackboard()
-        hub = _FakeHub(board, journal=object())
+        board = _RecordingBoard()
+        hub = _FakeHub(board, journal=EventStore(":memory:"))
 
         await planning.handle_ledger_task(
             _as_hub(hub),
@@ -183,8 +183,8 @@ class TestHandleLedgerTask:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         log = _capture(monkeypatch)
-        board = _FakeBlackboard()
-        hub = _FakeHub(board, journal=object())
+        board = _RecordingBoard()
+        hub = _FakeHub(board, journal=EventStore(":memory:"))
         await planning.handle_ledger_task(
             _as_hub(hub),
             "alice",
@@ -195,14 +195,14 @@ class TestHandleLedgerTask:
         assert board.calls["post_task"]["depends_on"] == ["a", "b"]
         assert board.calls["post_task"]["author"] == "alice"
         assert hub.broadcasts[0]["msg_type"] == MessageType.LEDGER_TASK_POSTED
-        assert hub.broadcasts[0]["task"] == {"id": "t1"}
+        assert hub.broadcasts[0]["task"] == _task_record("t1").as_dict()
         assert len(log["task"]) == 1
 
     async def test_non_list_depends_on_becomes_empty_and_skips_journal(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         log = _capture(monkeypatch)
-        board = _FakeBlackboard()
+        board = _RecordingBoard()
         hub = _FakeHub(board, journal=None)
         await planning.handle_ledger_task(
             _as_hub(hub), "alice", {"task_id": "t1", "depends_on": "nope"}, object()
@@ -212,7 +212,7 @@ class TestHandleLedgerTask:
         assert log["task"] == []
 
     async def test_rejected_task_is_reported_privately(self) -> None:
-        board = _FakeBlackboard(post_task_result=(False, "duplicate id"))
+        board = _RecordingBoard(post_task_result=(False, "duplicate id"))
         hub = _FakeHub(board)
         await planning.handle_ledger_task(_as_hub(hub), "alice", {"task_id": "t1"}, object())
         assert hub.broadcasts == []
@@ -226,8 +226,8 @@ class TestHandleLedgerTaskUpdate:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         log = _capture(monkeypatch)
-        board = _FakeBlackboard()
-        hub = _FakeHub(board, journal=object())
+        board = _RecordingBoard()
+        hub = _FakeHub(board, journal=EventStore(":memory:"))
         await planning.handle_ledger_task_update(
             _as_hub(hub),
             "alice",
@@ -247,7 +247,7 @@ class TestHandleLedgerTaskUpdate:
 
     async def test_absent_status_and_owner_pass_none(self, monkeypatch: pytest.MonkeyPatch) -> None:
         log = _capture(monkeypatch)
-        board = _FakeBlackboard()
+        board = _RecordingBoard()
         hub = _FakeHub(board, journal=None)
         await planning.handle_ledger_task_update(_as_hub(hub), "alice", {"task_id": "t1"}, object())
         assert board.calls["update_task"] == {
@@ -262,7 +262,7 @@ class TestHandleLedgerTaskUpdate:
         assert log["task"] == []
 
     async def test_rejected_update_is_reported_privately(self) -> None:
-        board = _FakeBlackboard(update_result=(False, "unknown task"))
+        board = _RecordingBoard(update_result=(False, "unknown task"))
         hub = _FakeHub(board)
         await planning.handle_ledger_task_update(_as_hub(hub), "alice", {"task_id": "t1"}, object())
         assert hub.broadcasts == []
@@ -281,8 +281,8 @@ class TestHandleLedgerProgress:
     ) -> None:
         log = _capture(monkeypatch)
         note = self._note()
-        board = _FakeBlackboard(progress_result=(True, note))
-        hub = _FakeHub(board, journal=object())
+        board = _RecordingBoard(progress_result=(True, note))
+        hub = _FakeHub(board, journal=EventStore(":memory:"))
         await planning.handle_ledger_progress(
             _as_hub(hub),
             "alice",
@@ -300,7 +300,7 @@ class TestHandleLedgerProgress:
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         log = _capture(monkeypatch)
-        board = _FakeBlackboard(progress_result=(True, self._note()))
+        board = _RecordingBoard(progress_result=(True, self._note()))
         hub = _FakeHub(board, journal=None)
         await planning.handle_ledger_progress(
             _as_hub(hub), "alice", {"task_id": "t1", "text": "hi"}, object()
@@ -310,7 +310,7 @@ class TestHandleLedgerProgress:
         assert log["progress"] == []
 
     async def test_rejected_kind_is_reported_privately(self) -> None:
-        board = _FakeBlackboard(progress_result=(False, "unknown kind"))
+        board = _RecordingBoard(progress_result=(False, "unknown kind"))
         hub = _FakeHub(board)
         await planning.handle_ledger_progress(_as_hub(hub), "alice", {"task_id": "t1"}, object())
         assert hub.broadcasts == []
@@ -319,7 +319,7 @@ class TestHandleLedgerProgress:
 
     async def test_non_progress_note_result_is_rejected(self) -> None:
         # ok is True but the result is not a ProgressNote -> still a private error.
-        board = _FakeBlackboard(progress_result=(True, "not-a-note"))
+        board = _RecordingBoard(progress_result=(True, "not-a-note"))
         hub = _FakeHub(board)
         await planning.handle_ledger_progress(_as_hub(hub), "alice", {"task_id": "t1"}, object())
         assert hub.broadcasts == []
@@ -339,8 +339,8 @@ class TestJournalFailureRollback:
             raise sqlite3.OperationalError("disk full")
 
         monkeypatch.setattr(planning_events, "record_ledger_task", _raise)
-        board = _FakeBlackboard()
-        hub = _FakeHub(board, journal=object())
+        board = _RecordingBoard()
+        hub = _FakeHub(board, journal=EventStore(":memory:"))
         await planning.handle_ledger_task(
             _as_hub(hub), "alice", {"task_id": "t1", "title": "Do"}, object()
         )
@@ -355,16 +355,16 @@ class TestJournalFailureRollback:
             raise sqlite3.OperationalError("disk full")
 
         monkeypatch.setattr(planning_events, "record_ledger_task", _raise)
-        board = _FakeBlackboard()
-        prior = _FakeTask("t1")
-        prior.marker = "pre-mutation"
+        board = _RecordingBoard()
+        prior = _task_record("t1")
+        prior.description = "pre-mutation"
         board.tasks["t1"] = prior
-        hub = _FakeHub(board, journal=object())
+        hub = _FakeHub(board, journal=EventStore(":memory:"))
         await planning.handle_ledger_task(
             _as_hub(hub), "alice", {"task_id": "t1", "title": "Do"}, object()
         )
         restored = board.tasks["t1"]
-        assert getattr(restored, "marker", None) == "pre-mutation"
+        assert restored.description == "pre-mutation"
         assert hub.broadcasts == []
         assert "rolled back" in hub.sent[-1]["text"]
 
@@ -375,16 +375,16 @@ class TestJournalFailureRollback:
             raise sqlite3.OperationalError("disk full")
 
         monkeypatch.setattr(planning_events, "record_ledger_task", _raise)
-        board = _FakeBlackboard()
-        prior = _FakeTask("t1")
-        prior.marker = "pre-mutation"
+        board = _RecordingBoard()
+        prior = _task_record("t1")
+        prior.description = "pre-mutation"
         board.tasks["t1"] = prior
-        hub = _FakeHub(board, journal=object())
+        hub = _FakeHub(board, journal=EventStore(":memory:"))
         await planning.handle_ledger_task_update(
             _as_hub(hub), "alice", {"task_id": "t1", "status": "done"}, object()
         )
         restored = board.tasks["t1"]
-        assert getattr(restored, "marker", None) == "pre-mutation"
+        assert restored.description == "pre-mutation"
         assert hub.broadcasts == []
         assert "rolled back" in hub.sent[-1]["text"]
 
@@ -398,8 +398,8 @@ class TestJournalFailureRollback:
         note = ProgressNote(
             task_id="t1", author="alice", kind="note", text="progress", posted_at=1.0
         )
-        board = _FakeBlackboard(progress_result=(True, note))
-        hub = _FakeHub(board, journal=object())
+        board = _RecordingBoard(progress_result=(True, note))
+        hub = _FakeHub(board, journal=EventStore(":memory:"))
         await planning.handle_ledger_progress(
             _as_hub(hub), "alice", {"task_id": "t1", "text": "progress"}, object()
         )

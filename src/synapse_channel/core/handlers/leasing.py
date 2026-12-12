@@ -90,38 +90,8 @@ _Result = TypeVar("_Result")
 """The result type a state mutation passes to its persist step."""
 
 if TYPE_CHECKING:
-    from synapse_channel.core.claim_holder_presence import ClaimHolderContext
-    from synapse_channel.core.ledger import Blackboard
+    from synapse_channel.core.lease_contexts import LeasingContext as LeasingContext
     from synapse_channel.core.state_models import TaskClaim
-
-    class LeasingContext(ClaimHolderContext, Protocol):
-        """Capabilities consumed by leasing handlers and their callees."""
-
-        @property
-        def agent_sockets(self) -> dict[str, Any]:
-            """Return the agent sockets used by this handler family."""
-            ...
-
-        @property
-        def blackboard(self) -> Blackboard:
-            """Return the blackboard used by this handler family."""
-            ...
-
-        journal: EventStore | None
-        clock: Callable[[], float]
-
-        @property
-        def require_fencing_epoch(self) -> bool:
-            """Return the require fencing epoch used by this handler family."""
-            ...
-
-        state: SynapseState
-
-        waits: dict[str, set[str]]
-
-        def release_sidecar_is_narrowed(self, websocket: Any) -> bool:
-            """Return whether a sidecar on this socket may release only its trigger."""
-            ...
 
 
 class _ClaimMutationHub(Protocol):

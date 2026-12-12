@@ -13,6 +13,7 @@ from typing import cast
 
 import pytest
 
+from invalid_arguments import invalid_arguments
 from synapse_channel.core.atomic_operations import canonical_request_digest
 from synapse_channel.core.protected_write_json import (
     ProtectedWriteJsonError,
@@ -186,6 +187,7 @@ def test_enrollment_limits_require_positive_exact_integers(value: object, field:
         ProtectedWriteJsonLimits(*values)
 
 
-def test_already_decoded_input_is_never_accepted() -> None:
+def test_already_decoded_input_is_never_accepted(pytestconfig: pytest.Config) -> None:
     with pytest.raises(ProtectedWriteJsonError, match="raw"):
-        decode_protected_write_json(cast(str, {"x": 1}), limits=LIMITS)
+        with invalid_arguments(pytestconfig, "core.protected_write_json", "raw"):
+            decode_protected_write_json(cast(str, {"x": 1}), limits=LIMITS)

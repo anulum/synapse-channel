@@ -14,6 +14,7 @@ from typing import cast
 
 import pytest
 
+from invalid_arguments import invalid_arguments
 from synapse_channel.a2a_scenario_responses import (
     TCK_DATA_ARTIFACT_BODY,
     TCK_DIRECT_MESSAGE_BODY,
@@ -127,7 +128,8 @@ def test_message_response_cannot_build_artifact() -> None:
         build_scenario_artifact(ScenarioKind.MESSAGE_RESPONSE)
 
 
-def test_an_unknown_scenario_value_is_refused() -> None:
+def test_an_unknown_scenario_value_is_refused(pytestconfig: pytest.Config) -> None:
     """A value outside the scenario enumeration is refused before an artifact is built."""
     with pytest.raises(ValueError, match="unsupported scenario"):
-        build_scenario_artifact(cast(ScenarioKind, "not-a-scenario"))
+        with invalid_arguments(pytestconfig, "a2a_scenario_responses", "kind"):
+            build_scenario_artifact(cast(ScenarioKind, "not-a-scenario"))

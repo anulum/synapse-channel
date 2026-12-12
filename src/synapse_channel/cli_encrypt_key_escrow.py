@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.core.at_rest_escrow import (
     ESCROW_KEY_KIND_AT_REST_DEK,
     ESCROW_KEY_KIND_ROW_MAC_KEY,
@@ -86,7 +87,7 @@ def _cmd_escrow_recover(args: argparse.Namespace) -> int:
     return 0
 
 
-def _add_recover_parser(nested: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def _add_recover_parser(nested: _SubParsers) -> None:
     """Register the ``escrow-recover`` subcommand."""
     escrow_recover = nested.add_parser(
         "escrow-recover",
@@ -123,7 +124,7 @@ def _add_recover_parser(nested: argparse._SubParsersAction[argparse.ArgumentPars
     escrow_recover.set_defaults(func=_cmd_escrow_recover)
 
 
-def add_escrow_parsers(nested: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_escrow_parsers(nested: _SubParsers) -> None:
     """Register the ``escrow-split`` and ``escrow-recover`` subcommands."""
     escrow_split = nested.add_parser(
         "escrow-split",

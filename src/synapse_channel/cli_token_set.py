@@ -30,6 +30,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.core.private_dir import PrivateDirError
 from synapse_channel.core.secret_files import SecretFileError, read_secret_file
 from synapse_channel.core.secure_path import apply_owner_only_file
@@ -281,7 +282,7 @@ def _instant_or_none(moment: float | None) -> str | None:
     return None if moment is None else format_instant(moment)
 
 
-def _add_new_parser(nested: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def _add_new_parser(nested: _SubParsers) -> None:
     """Register ``token-set new``."""
     new = nested.add_parser(
         "new",
@@ -323,7 +324,7 @@ def _add_new_parser(nested: argparse._SubParsersAction[argparse.ArgumentParser])
     new.set_defaults(func=_cmd_new)
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the ``token-set`` subparser group."""
     token_set = subparsers.add_parser(
         "token-set", help="Manage a hub's connect-token set (new/retire/list)."

@@ -16,6 +16,7 @@ from typing import cast
 
 import pytest
 
+from invalid_arguments import invalid_arguments
 from synapse_channel.core.protected_write_installation_set import (
     ProtectedInstallArtifactPin,
     capture_protected_install_artifact_set,
@@ -52,7 +53,9 @@ def native_pins() -> tuple[ProtectedInstallArtifactPin, ...]:
         "oversize_budget",
     ],
 )
-def test_invalid_set_enrollment_refuses(tmp_path: Path, case: str) -> None:
+def test_invalid_set_enrollment_refuses(
+    tmp_path: Path, case: str, pytestconfig: pytest.Config
+) -> None:
     """Invalid immutable scope/budget shape refuses before artifact capture."""
     artifact = tmp_path / "artifact"
     artifact.write_bytes(b"declared bytes")
@@ -95,6 +98,19 @@ def test_invalid_set_enrollment_refuses(tmp_path: Path, case: str) -> None:
     else:
         budget = 1024 * 1024 * 1024 + 1
     with pytest.raises(ValueError, match="set enrollment"):
-        capture_protected_install_artifact_set(
-            pins, expected_paths=expected, private_paths=private, max_total_bytes=budget
-        )
+        with invalid_arguments(
+            pytestconfig,
+            "core.protected_write_installation_set",
+            *(
+                {
+                    "mutable_pins": ("pins", "pins"),
+                    "pin_type": ("pins", "pins"),
+                    "mutable_expected": ("expected_paths", "expected_paths"),
+                    "expected_type": ("expected_paths", "expected_paths"),
+                    "mutable_private": ("private_paths", "private_paths"),
+                }.get(case, ())
+            ),
+        ):
+            capture_protected_install_artifact_set(
+                pins, expected_paths=expected, private_paths=private, max_total_bytes=budget
+            )

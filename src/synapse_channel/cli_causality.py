@@ -60,6 +60,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.core.causality import (
     DEFAULT_MAX_GRAPH_NODES,
     DIRECTIONS,
@@ -603,7 +604,7 @@ def _add_otel_arguments(parser: argparse.ArgumentParser) -> None:
     )
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the ``causality`` subparser."""
     causality = subparsers.add_parser(
         "causality",

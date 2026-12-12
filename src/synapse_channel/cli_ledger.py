@@ -19,6 +19,7 @@ import socket
 import sys
 from pathlib import Path
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.session_ledger import (
     LedgerError,
     Row,
@@ -35,7 +36,7 @@ HOST_UNREADABLE_EXIT_CODE = 3
 """Exit code for a snapshot that could not read the host; nothing was written."""
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register ``ledger``: show, snapshot, screen, restore, install-timer, drill, read-v0."""
     from synapse_channel.cli_ledger_restore import add_restore_parser
 

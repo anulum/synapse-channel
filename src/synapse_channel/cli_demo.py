@@ -14,6 +14,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Protocol, cast
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.demo import run_installed_demo
 from synapse_channel.demo_artifacts import DemoArtifacts
 from synapse_channel.demo_recovery import run_installed_recovery_demo
@@ -79,7 +80,7 @@ def _cmd_demo(
     return 0
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the ``demo`` subparser on the top-level CLI."""
     demo = subparsers.add_parser(
         "demo",

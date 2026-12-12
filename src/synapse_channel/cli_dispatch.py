@@ -15,6 +15,7 @@ from collections.abc import Callable, Coroutine
 from pathlib import Path
 from typing import Any
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.client.agent import default_hub_uri
 from synapse_channel.client.dispatcher import DispatcherWorker
 
@@ -46,7 +47,7 @@ def _cmd_dispatch(
         return 0
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the ``dispatch`` subcommand."""
     dispatch = subparsers.add_parser(
         "dispatch",

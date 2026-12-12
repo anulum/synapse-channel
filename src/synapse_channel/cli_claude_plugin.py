@@ -31,6 +31,7 @@ from synapse_channel.claude_plugin_install import (
     plugin_naming_mode,
     render_plugin,
 )
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.client.agent import default_hub_uri
 from synapse_channel.core import process_launch
 
@@ -209,7 +210,7 @@ def _command(args: argparse.Namespace) -> int:
         return 2
 
 
-def add_parser(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parser(subparsers: _SubParsers) -> None:
     """Register the optional Claude Code plugin command under ``adapters``."""
     parser = subparsers.add_parser(
         "claude-plugin", help="Inspect, validate and reversibly install the Claude Code plugin."

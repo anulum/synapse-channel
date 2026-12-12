@@ -148,7 +148,7 @@ async def submit_guard_denial(
         elif data.get("type") in (MessageType.ERROR, MessageType.AUTH_DENIED):
             completed.set()
 
-    agent: GuardEvidenceAgent | None = None
+    agent: SynapseAgent | GuardEvidenceAgent | None = None
     connection: asyncio.Task[None] | None = None
     readiness: asyncio.Task[bool] | None = None
     response: asyncio.Task[bool] | None = None

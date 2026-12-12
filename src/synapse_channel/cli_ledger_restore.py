@@ -37,6 +37,7 @@ from itertools import chain
 from pathlib import Path
 from typing import Any
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.client.agent import default_hub_uri
 from synapse_channel.core import process_launch
 from synapse_channel.core.private_dir import ensure_private_dir
@@ -86,7 +87,7 @@ TMUX_PROBE_TIMEOUT_SECONDS = 10.0
 """How long ``tmux has-session`` may take before the name counts as taken."""
 
 
-def add_restore_parser(nested: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_restore_parser(nested: _SubParsers) -> None:
     """Register ``ledger restore``."""
     restore = nested.add_parser(
         "restore",

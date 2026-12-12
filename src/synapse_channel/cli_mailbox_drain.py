@@ -42,6 +42,7 @@ from synapse_channel.cli_mailbox_handover import (
 )
 from synapse_channel.cli_mailbox_query import RosterProbe, add_query_arguments, find_orphans
 from synapse_channel.cli_messaging_types import AgentFactory
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.core.mailbox_orphans import MailboxStanding
 from synapse_channel.terminal_text import terminal_text
@@ -294,7 +295,7 @@ def _cmd_drain(
     return _exit_code(outcomes)
 
 
-def add_drain_parser(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_drain_parser(actions: _SubParsers) -> None:
     """Register ``mailbox drain``."""
     drain = actions.add_parser(
         "drain",

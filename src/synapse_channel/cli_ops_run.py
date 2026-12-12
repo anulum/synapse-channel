@@ -30,6 +30,7 @@ import sys
 from pathlib import Path
 
 from synapse_channel.cli_ops_qualification import json_file, trusted_keys
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.core.protocol import loads_document
 from synapse_channel.operations.catalogue import Catalogue
 from synapse_channel.operations.component_state import plan_observer
@@ -248,7 +249,7 @@ def _hub_arguments(parser: argparse.ArgumentParser) -> None:
     step.add_argument("--intent-sha256", default=None, help="Run inside an approved attempt.")
 
 
-def add_parsers(commands: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(commands: _SubParsers) -> None:
     """Register ``run`` and ``inquire`` below ``synapse ops``.
 
     Parameters

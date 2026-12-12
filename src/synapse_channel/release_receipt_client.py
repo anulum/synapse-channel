@@ -167,7 +167,7 @@ async def record_release_receipt_via_hub(
             outcome.update(data)
             completed.set()
 
-    agent: ReleaseReceiptAgent | None = None
+    agent: SynapseAgent | ReleaseReceiptAgent | None = None
     connection: asyncio.Task[None] | None = None
     readiness: asyncio.Task[bool] | None = None
     response_wait: asyncio.Task[bool] | None = None

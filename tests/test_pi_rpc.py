@@ -14,6 +14,7 @@ from typing import Any, cast
 
 import pytest
 
+from invalid_arguments import invalid_arguments
 from synapse_channel.participants.pi_rpc import (
     MAX_PENDING_BYTES,
     MAX_RECORD_BYTES,
@@ -71,7 +72,7 @@ def test_malformed_or_non_json_record_is_refused(raw: bytes) -> None:
         PiRpcDecoder().feed(raw)
 
 
-def test_large_and_truncated_frames_fail_closed() -> None:
+def test_large_and_truncated_frames_fail_closed(pytestconfig: pytest.Config) -> None:
     decoder = PiRpcDecoder()
     with pytest.raises(PiRpcError, match="byte limit"):
         decoder.feed(b"x" * (MAX_RECORD_BYTES + 1))
@@ -80,7 +81,8 @@ def test_large_and_truncated_frames_fail_closed() -> None:
     with pytest.raises(PiRpcError, match="inside a record"):
         decoder.finish()
     with pytest.raises(PiRpcError, match="chunks must be bytes"):
-        PiRpcDecoder().feed(cast(Any, "not bytes"))
+        with invalid_arguments(pytestconfig, "participants.pi_rpc", "chunk"):
+            PiRpcDecoder().feed(cast(Any, "not bytes"))
     with pytest.raises(PiRpcError, match="pending output"):
         PiRpcDecoder().feed(b"x" * (MAX_PENDING_BYTES + 1))
     with pytest.raises(PiRpcError, match="record exceeded"):

@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from typeguard import TypeCheckError
 from websockets.asyncio.client import connect
 
 from hub_e2e_helpers import read_until_type, running_hub, send_json
@@ -323,7 +324,7 @@ def _report(uri: str, **overrides: Any) -> dict[str, Any]:
 
 @pytest.mark.parametrize("timeout", ["soon", None, float("nan"), float("inf"), 0.0, -1.0, 30.5])
 async def test_reporter_refuses_an_unusable_timeout_before_connecting(
-    tmp_path: Path, timeout: object
+    tmp_path: Path, timeout: object, pytestconfig: pytest.Config
 ) -> None:
     """A timeout outside (0, 30] fails closed before any agent exists, even on a ready hub."""
     store = EventStore(tmp_path / "timeout.db")
@@ -344,10 +345,16 @@ async def test_reporter_refuses_an_unusable_timeout_before_connecting(
         )
         assert len(built) == 1
         # A different call, so only the timeout can stop a second record.
-        assert not await submit_guard_denial(
-            **_report(uri, timeout=timeout, session_id="other-session", tool_use_id="other-call"),
-            agent_factory=recording_factory,
+        arguments = _report(
+            uri, timeout=timeout, session_id="other-session", tool_use_id="other-call"
         )
+        if pytestconfig.getoption("typeguard_packages", default=None) and not isinstance(
+            timeout, (int, float)
+        ):
+            with pytest.raises(TypeCheckError, match='argument "timeout"'):
+                await submit_guard_denial(**arguments, agent_factory=recording_factory)
+        else:
+            assert not await submit_guard_denial(**arguments, agent_factory=recording_factory)
 
     assert len(built) == 1
     assert len(_guard_events(store)) == 1

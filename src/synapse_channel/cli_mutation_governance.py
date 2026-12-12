@@ -15,6 +15,7 @@ import os
 from pathlib import Path
 
 from synapse_channel.claude_plugin_install import configured_profile_root
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.mutation_governance import inspect_mutation_governance
 
 
@@ -65,7 +66,7 @@ def _command(args: argparse.Namespace) -> int:
     return 0
 
 
-def add_parser(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parser(subparsers: _SubParsers) -> None:
     """Register the read-only mutation-governance posture command."""
     parser = subparsers.add_parser(
         "mutation-status",

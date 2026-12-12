@@ -60,36 +60,7 @@ from synapse_channel.core.protocol import MessageType
 from synapse_channel.core.verb_registry import VerbSpec
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterable
-    from typing import Protocol
-
-    from synapse_channel.core.event_row_recovery import CorruptEventRow
-    from synapse_channel.core.handlers.leasing import LeasingContext
-    from synapse_channel.core.multihub_serving import MultiHubServingPolicy
-    from synapse_channel.core.namespace_ownership import NamespaceOwnership
-
-    class MultihubClaimContext(LeasingContext, Protocol):
-        """Capabilities consumed by multihub claim handlers and their callees."""
-
-        @property
-        def journal_corrupt_rows(self) -> tuple[CorruptEventRow, ...]:
-            """Return the journal corrupt rows used by this handler family."""
-            ...
-
-        @property
-        def multihub_serving_policy(self) -> MultiHubServingPolicy | None:
-            """Return the multihub serving policy used by this handler family."""
-            ...
-
-        @property
-        def namespace_ownership(self) -> NamespaceOwnership | None:
-            """Return the namespace ownership used by this handler family."""
-            ...
-
-        @property
-        def observed_asserting_hubs(self) -> Callable[[str], Iterable[str]] | None:
-            """Return the feed of hub ids observed asserting authority over a namespace."""
-            ...
+    from synapse_channel.core.lease_contexts import MultihubClaimContext as MultihubClaimContext
 
 
 logger = logging.getLogger(__name__)

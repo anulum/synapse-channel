@@ -11,14 +11,21 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable
 from typing import cast
 
+import pytest
+from typeguard import TypeCheckError
+
 from synapse_channel.core.spend_transport import SpendSocket
 
 
-async def test_an_unimplemented_spend_socket_does_not_send() -> None:
+async def test_an_unimplemented_spend_socket_does_not_send(pytestconfig: pytest.Config) -> None:
     """The protocol stubs are inert. A real socket supplies the bodies."""
 
     socket = cast(SpendSocket, object())
     send = cast(Callable[..., Awaitable[object]], SpendSocket.send)
     recv = cast(Callable[..., Awaitable[object]], SpendSocket.recv)
     assert await send(socket, "frame") is None
-    assert await recv(socket) is None
+    if pytestconfig.getoption("typeguard_packages", default=None):
+        with pytest.raises(TypeCheckError, match="return value"):
+            await recv(socket)
+    else:
+        assert await recv(socket) is None

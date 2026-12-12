@@ -27,6 +27,7 @@ import sys
 import uuid
 from pathlib import Path
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.result_verification import (
     ResultVerification,
     TimeoutExpired,
@@ -219,7 +220,7 @@ def _common(parser: argparse.ArgumentParser) -> None:
     parser.set_defaults(func=_command)
 
 
-def _add_git_parser(nested: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def _add_git_parser(nested: _SubParsers) -> None:
     """Register ``verify-result git``, with the optional attempt whose marker it also reads."""
     git_parser = nested.add_parser("git", help="Verify that a commit is on a remote branch.")
     git_parser.add_argument("--repo", type=Path, default=Path("."), help="Local repository.")
@@ -240,7 +241,7 @@ def _add_git_parser(nested: argparse._SubParsersAction[argparse.ArgumentParser])
     _common(git_parser)
 
 
-def _add_component_parser(nested: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def _add_component_parser(nested: _SubParsers) -> None:
     """Register ``verify-result component``: a read row observes a component's own state."""
     from synapse_channel.operations.qualification_bundle import PROFILES
 
@@ -279,7 +280,7 @@ def _add_component_parser(nested: argparse._SubParsersAction[argparse.ArgumentPa
     _common(parser)
 
 
-def _add_deployment_parser(nested: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def _add_deployment_parser(nested: _SubParsers) -> None:
     """Register ``verify-result deployment`` for report-based and chained targets."""
     deployment_parser = nested.add_parser(
         "deployment",
@@ -330,7 +331,7 @@ def _add_deployment_parser(nested: argparse._SubParsersAction[argparse.ArgumentP
     _common(deployment_parser)
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register ``verify-result`` with file, git, deployment, migration and component.
 
     Parameters

@@ -59,37 +59,11 @@ from synapse_channel.core.protocol import MessageType
 from synapse_channel.core.verb_registry import VerbSpec
 
 if TYPE_CHECKING:
-    from typing import Protocol
-
     from synapse_channel.core.acl import Target as AclTarget
-    from synapse_channel.core.handler_context import HandlerContext
-    from synapse_channel.core.operation_records import OperationLedger
+    from synapse_channel.core.handlers.operation_contexts import (
+        OperationAttemptContext as OperationAttemptContext,
+    )
     from synapse_channel.core.persistence import EventStore
-    from synapse_channel.core.state import SynapseState
-    from synapse_channel.core.verdict_hub import VerdictHubPolicy
-
-    class OperationAttemptContext(HandlerContext, Protocol):
-        """Capabilities the attempt handler consumes beyond the shared ones."""
-
-        @property
-        def state(self) -> SynapseState:
-            """Return the live claim state."""
-            ...
-
-        @property
-        def verdict_policy(self) -> VerdictHubPolicy:
-            """Return this hub's verdict rules."""
-            ...
-
-        @property
-        def operation_records(self) -> OperationLedger:
-            """Return the declared operations and their attempts."""
-            ...
-
-        @property
-        def ladder_enabled(self) -> bool:
-            """Return whether ``--ladder`` refuses an automated approval at A1."""
-            ...
 
 
 NO_JOURNAL = "no_journal"

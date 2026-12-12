@@ -11,6 +11,9 @@ from __future__ import annotations
 import json
 from typing import cast
 
+import pytest
+
+from invalid_arguments import invalid_arguments
 from synapse_channel.core.capability_directory import build_capability_directory
 from synapse_channel.core.capability_observations import (
     ObservedCapabilityEvidence,
@@ -149,7 +152,9 @@ def test_recommend_agents_orders_ties_deterministically_and_can_include_zero() -
     assert recommendation.candidates[2].reasons == ("no local signal match",)
 
 
-def test_recommend_agents_malformed_limit_falls_back_to_default_bound() -> None:
+def test_recommend_agents_malformed_limit_falls_back_to_default_bound(
+    pytestconfig: pytest.Config,
+) -> None:
     directory = build_capability_directory(
         manifest=[
             {"agent": "A", "skills": ["python"], "task_classes": ["code"]},
@@ -157,11 +162,12 @@ def test_recommend_agents_malformed_limit_falls_back_to_default_bound() -> None:
         ],
     )
 
-    recommendation = recommend_agents_for_task(
-        {"task_id": "T", "title": "Python code"},
-        directory,
-        limit=cast(int, float("inf")),
-    )
+    with invalid_arguments(pytestconfig, "core.semantic_routing", "limit"):
+        recommendation = recommend_agents_for_task(
+            {"task_id": "T", "title": "Python code"},
+            directory,
+            limit=cast(int, float("inf")),
+        )
 
     assert [candidate.agent for candidate in recommendation.candidates] == ["A", "B"]
 

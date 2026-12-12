@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.core.execution_progress import (
     ProgressLifetime,
     ProgressRefused,
@@ -79,7 +80,7 @@ def _cmd_progress(args: argparse.Namespace) -> int:
         store.close()
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register ``synapse progress beat`` and ``synapse progress sweep``.
 
     Parameters

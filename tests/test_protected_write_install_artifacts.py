@@ -15,6 +15,7 @@ from typing import cast
 
 import pytest
 
+from invalid_arguments import invalid_arguments
 from synapse_channel.core.protected_write_install_artifacts import (
     capture_protected_install_artifact,
 )
@@ -66,15 +67,21 @@ def test_malformed_reviewed_digest_refuses(digest: str) -> None:
         )
 
 
-def test_nonboolean_private_requirement_refuses() -> None:
+def test_nonboolean_private_requirement_refuses(pytestconfig: pytest.Config) -> None:
     """A numeric privacy flag cannot silently select a weaker artifact policy."""
     with pytest.raises(ValueError, match="enrollment"):
-        capture_protected_install_artifact(
-            "/etc/debian_version",
-            expected_sha256="0" * 64,
-            max_bytes=1024,
-            require_private=cast(bool, 0),
-        )
+        with invalid_arguments(
+            pytestconfig,
+            "core.protected_write_install_artifacts",
+            "require_private",
+            "require_private",
+        ):
+            capture_protected_install_artifact(
+                "/etc/debian_version",
+                expected_sha256="0" * 64,
+                max_bytes=1024,
+                require_private=cast(bool, 0),
+            )
 
 
 def test_missing_posix_nofollow_support_refuses_before_open(

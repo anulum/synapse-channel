@@ -86,46 +86,10 @@ from synapse_channel.core.verb_access import field_access
 from synapse_channel.core.verb_registry import VerbSpec
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable
-    from typing import Protocol
-
-    from synapse_channel.core.handler_context import HandlerContext
-    from synapse_channel.core.multihub_serving import MultiHubServingPolicy
-    from synapse_channel.core.namespace_ownership import NamespaceOwnership
+    from synapse_channel.core.handlers.coordination_contexts import (
+        OperatorRelayContext as OperatorRelayContext,
+    )
     from synapse_channel.core.persistence import EventStore
-
-    class OperatorRelayContext(HandlerContext, Protocol):
-        """Capabilities consumed by operator relay handlers and their callees."""
-
-        @property
-        def multihub_serving_policy(self) -> MultiHubServingPolicy | None:
-            """Return the multihub serving policy used by this handler family."""
-            ...
-
-        @property
-        def namespace_ownership(self) -> NamespaceOwnership | None:
-            """Return the namespace ownership used by this handler family."""
-            ...
-
-        @property
-        def relay_approvals(self) -> RelayApprovalLedger:
-            """Return the relay approvals used by this handler family."""
-            ...
-
-        @property
-        def require_relay_reason(self) -> bool:
-            """Return the require relay reason used by this handler family."""
-            ...
-
-        @property
-        def require_two_person_relay(self) -> bool:
-            """Return the require two person relay used by this handler family."""
-            ...
-
-        @property
-        def observed_asserting_hubs(self) -> Callable[[str], Iterable[str]] | None:
-            """Return the feed of hub ids observed asserting authority over a namespace."""
-            ...
 
 
 logger = logging.getLogger(__name__)

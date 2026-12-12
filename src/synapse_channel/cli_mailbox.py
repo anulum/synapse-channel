@@ -32,6 +32,7 @@ from synapse_channel.cli_mailbox_query import (
     add_query_arguments,
     find_orphans,
 )
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.core.mailbox_orphans import MailboxStanding
 from synapse_channel.terminal_text import terminal_text
 
@@ -114,7 +115,7 @@ def _cmd_orphans(
     return 0
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register ``synapse mailbox`` and its actions."""
     mailbox = subparsers.add_parser(
         "mailbox",

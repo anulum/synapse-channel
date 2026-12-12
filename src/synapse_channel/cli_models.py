@@ -18,6 +18,7 @@ from pathlib import Path
 from synapse_channel.cli_model_apply import add_apply_parser, add_resolve_parser
 from synapse_channel.cli_model_budget import add_budget_parser
 from synapse_channel.cli_model_routing import add_parsers as add_routing_parsers
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.participants.model_catalogue import CatalogueError, ModelCatalogue
 from synapse_channel.participants.model_catalogue_adapters import merge_model_list
 from synapse_channel.participants.model_catalogue_store import (
@@ -78,7 +79,7 @@ def _run(args: argparse.Namespace) -> int:
     return result
 
 
-def add_parsers(group: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(group: _SubParsers) -> None:
     """Register the model catalogue subcommands."""
     models = group.add_parser("models", help="Work with sourced model evidence.")
     model_commands = models.add_subparsers(dest="models_command", required=True)

@@ -21,6 +21,7 @@ from synapse_channel.core.acl import BOARD
 from synapse_channel.core.atomic_operations import AtomicExecution, OperationDraft
 from synapse_channel.core.identity_namespace import project_of
 from synapse_channel.core.journal import EventKind, record_resource
+from synapse_channel.core.numeric_coercion import safe_int
 from synapse_channel.core.protocol import RESOURCE_TYPE_ALIASES, MessageType
 from synapse_channel.core.state import SynapseState
 from synapse_channel.core.state_models import ResourceOffer
@@ -30,19 +31,11 @@ from synapse_channel.core.waiter_identity import waiter_owner
 
 if TYPE_CHECKING:
     from collections.abc import Callable
-    from typing import Protocol
 
-    from synapse_channel.core.capability import CapabilityRegistry
-    from synapse_channel.core.handler_context import HandlerContext
+    from synapse_channel.core.handlers.coordination_contexts import (
+        OfferingsContext as OfferingsContext,
+    )
     from synapse_channel.core.persistence import EventStore
-
-    class OfferingsContext(HandlerContext, Protocol):
-        """Capabilities consumed by offerings handlers and their callees."""
-
-        @property
-        def capabilities(self) -> CapabilityRegistry:
-            """Return the capabilities used by this handler family."""
-            ...
 
 
 _SEAT_REQUIRED = (
@@ -233,13 +226,15 @@ def _resource_offer_body(
     return draft.response
 
 
-def _resource_request(data: dict[str, Any]) -> tuple[str, str, Any, Any] | None:
-    """Return kind, name, capacity and meta, or none when kind or name is blank."""
+def _resource_request(data: dict[str, Any]) -> tuple[str, str, int, dict[str, Any]] | None:
+    """Normalize wire capacity and metadata before a resource reaches the registry."""
     kind = str(data.get("kind") or data.get("resource_kind") or "").strip()
     name = str(data.get("name") or data.get("resource_name") or "").strip()
     if not kind or not name:
         return None
-    return kind, name, data.get("capacity", 1), data.get("meta") or {}
+    capacity = safe_int(data.get("capacity"), default=1, min_value=1)
+    meta = data.get("meta")
+    return kind, name, capacity, meta if isinstance(meta, dict) else {}
 
 
 async def _reject_resource(hub: OfferingsContext, sender: str, websocket: Any, text: str) -> None:
@@ -256,8 +251,8 @@ def _store_resource_offer(
     sender: str,
     kind: str,
     name: str,
-    capacity: Any,
-    meta: Any,
+    capacity: int,
+    meta: dict[str, Any],
 ) -> tuple[str | None, ResourceOffer | None]:
     """Register one offer and return its key and the stored record."""
     key = state.offer_resource(sender, kind=kind, name=name, capacity=capacity, meta=meta)

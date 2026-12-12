@@ -17,6 +17,7 @@ from typing import Literal, cast
 
 import pytest
 
+from invalid_arguments import invalid_arguments
 from synapse_channel.core.persistence import EventStore, OperationCommitResult, StoredOperation
 from synapse_channel.core.protected_write_execution_journal import record_protected_execution_start
 from synapse_channel.core.protected_write_execution_steps import record_protected_execution_step
@@ -119,29 +120,40 @@ def test_failure_or_unknown_stops_chain_and_cannot_be_rewritten(
 
 
 @pytest.mark.parametrize("index", [-1, True, 3, 0.0])
-def test_invalid_index(execution: Fixture, index: object) -> None:
+def test_invalid_index(execution: Fixture, index: object, pytestconfig: pytest.Config) -> None:
     with pytest.raises(ValueError, match="declared execution step"):
-        _step(execution, execution[2].operation, cast(int, index), "started")
+        with invalid_arguments(
+            pytestconfig,
+            "core.protected_write_execution_steps",
+            *(("step_index",) if isinstance(index, float) else ()),
+        ):
+            _step(execution, execution[2].operation, cast(int, index), "started")
 
 
 @pytest.mark.parametrize("budget", [0, True, 1.0, 2**53])
-def test_invalid_budget(execution: Fixture, budget: object) -> None:
+def test_invalid_budget(execution: Fixture, budget: object, pytestconfig: pytest.Config) -> None:
     prepared, service, consumed = execution
     with pytest.raises(ValueError, match="budget"):
-        record_protected_execution_step(
-            prepared,
-            consumed,
-            consumed.operation,
-            step_index=0,
-            phase="started",
-            service_journal=service,
-            max_journal_operations=cast(int, budget),
-        )
+        with invalid_arguments(
+            pytestconfig,
+            "core.protected_write_execution_steps",
+            *(("max_journal_operations",) if isinstance(budget, float) else ()),
+        ):
+            record_protected_execution_step(
+                prepared,
+                consumed,
+                consumed.operation,
+                step_index=0,
+                phase="started",
+                service_journal=service,
+                max_journal_operations=cast(int, budget),
+            )
 
 
-def test_wrong_phase_and_skipped_step(execution: Fixture) -> None:
+def test_wrong_phase_and_skipped_step(execution: Fixture, pytestconfig: pytest.Config) -> None:
     with pytest.raises(ValueError, match="phase"):
-        _step(execution, execution[2].operation, 0, cast(Phase, "retry"))
+        with invalid_arguments(pytestconfig, "core.protected_write_execution_steps", "phase"):
+            _step(execution, execution[2].operation, 0, cast(Phase, "retry"))
     with pytest.raises(ValueError, match="predecessor"):
         _step(execution, execution[2].operation, 1, "started")
     with pytest.raises(ValueError, match="predecessor"):

@@ -15,6 +15,7 @@ import os
 import sys
 from pathlib import Path
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.core.aef_canonical import canonicalize_json
 from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.repository_boundary import discover_repository_root
@@ -97,12 +98,12 @@ def _command(args: argparse.Namespace) -> int:
     return 0
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register verified registry list, show and historical diff commands.
 
     Parameters
     ----------
-    subparsers : argparse._SubParsersAction[argparse.ArgumentParser]
+    subparsers : _SubParsers
         Existing top-level application command registry.
     """
     parser = subparsers.add_parser("mcp-registry", help="Inspect a signed, pinned MCP registry.")

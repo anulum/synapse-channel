@@ -43,6 +43,7 @@ from pathlib import Path
 from typing import Any
 
 from synapse_channel.cli_messaging_types import AgentFactory
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.connect_failures import closed_after_ready, describe_connect_failure
 from synapse_channel.core.attempt_markers import (
@@ -345,7 +346,7 @@ def cmd_state(args: argparse.Namespace) -> int:
 
 
 def add_seal_parsers(
-    actions: argparse._SubParsersAction[argparse.ArgumentParser],
+    actions: _SubParsers,
     add_common: Callable[[argparse.ArgumentParser], None],
 ) -> None:
     """Register ``synapse operation seal``, ``unmark`` and ``state``.

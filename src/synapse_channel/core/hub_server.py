@@ -16,7 +16,7 @@ import ssl
 from collections.abc import Callable, Sequence
 from contextlib import AsyncExitStack
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Protocol
 
 from websockets.asyncio.server import Server, serve
 
@@ -42,6 +42,13 @@ logger = logging.getLogger("synapse.hub")
 # this logger, so the filter must live on the handler (which sees child records),
 # not on this logger (whose filters a child record bypasses).
 ws_server_logger = logging.getLogger("synapse.hub.ws")
+
+
+class _BoundSocket(Protocol):
+    """An IPv4 or IPv6 listener, including asyncio's transport socket view."""
+
+    def getsockname(self) -> tuple[str, int] | tuple[str, int, int, int]:
+        """Return the bound address, with the port in the second position."""
 
 
 class HubServer:
@@ -158,7 +165,7 @@ class HubServer:
                     await server.start_serving()
                     self._record_bound(server.sockets, host)
                 else:
-                    bound: list[socket.socket] = []
+                    bound: list[_BoundSocket] = []
                     for listening in listener:
                         server = await stack.enter_async_context(open_listener(listening))
                         adopted += 1
@@ -282,7 +289,7 @@ class HubServer:
             start_serving=False,
         )
 
-    def _record_bound(self, sockets: Sequence[socket.socket], host: str) -> None:
+    def _record_bound(self, sockets: Sequence[_BoundSocket], host: str) -> None:
         """Record the listening sockets before publishing successful readiness."""
         if not sockets:
             raise RuntimeError("hub server bound without a listening socket")

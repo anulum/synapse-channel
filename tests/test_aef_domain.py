@@ -12,6 +12,7 @@ from typing import cast
 
 import pytest
 
+from invalid_arguments import invalid_arguments
 from synapse_channel.core.aef_canonical import IJSON_MAX_INTEGER
 from synapse_channel.core.aef_domain import (
     AEF_RECEIPT_DOMAIN,
@@ -135,11 +136,17 @@ def test_parser_enforces_version_bounds_after_conversion() -> None:
 
 
 @pytest.mark.parametrize("payload", [bytearray(b"x"), memoryview(b"x"), "x", None])
-def test_preimage_requires_immutable_bytes(payload: object) -> None:
+def test_preimage_requires_immutable_bytes(payload: object, pytestconfig: pytest.Config) -> None:
     with pytest.raises(AefDomainError, match="payload must be bytes"):
-        AEF_RECEIPT_DOMAIN.preimage(cast(bytes, payload))
+        with invalid_arguments(
+            pytestconfig,
+            "core.aef_domain",
+            *(("payload",) if not isinstance(payload, (bytearray, memoryview)) else ()),
+        ):
+            AEF_RECEIPT_DOMAIN.preimage(cast(bytes, payload))
 
 
-def test_preimage_rejects_a_non_domain_object() -> None:
+def test_preimage_rejects_a_non_domain_object(pytestconfig: pytest.Config) -> None:
     with pytest.raises(AefDomainError, match="text or AefDomain"):
-        aef_signature_preimage(cast("AefDomain | str", 1), b"payload")
+        with invalid_arguments(pytestconfig, "core.aef_domain", "domain"):
+            aef_signature_preimage(cast("AefDomain | str", 1), b"payload")

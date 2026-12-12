@@ -13,6 +13,7 @@ import argparse
 import json
 import sys
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.core.record_keeping_source import DEFAULT_MAX_EVENTS, DEFAULT_MAX_PAYLOAD_BYTES
 from synapse_channel.core.reputation import render_reputation, reputation_to_json, run_reputation
 
@@ -44,7 +45,7 @@ def _cmd_reputation(args: argparse.Namespace) -> int:
         return 2
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the local ranking, filters and complete-read budgets.
 
     Parameters

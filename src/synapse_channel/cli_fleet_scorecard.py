@@ -25,6 +25,7 @@ from urllib.parse import urlsplit
 
 from synapse_channel.benchmark.trend import load_history
 from synapse_channel.cli_accounting import _load_budgets, load_pricing_table
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.core.causality import DEFAULT_MAX_GRAPH_NODES
 from synapse_channel.core.causality_otel import SERVICE_NAME
 from synapse_channel.core.fleet_scorecard import (
@@ -160,7 +161,7 @@ def _write_bundle(path: Path, document: dict[str, object]) -> None:
         raise
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the ``fleet-scorecard`` command."""
     parser = subparsers.add_parser(
         "fleet-scorecard",

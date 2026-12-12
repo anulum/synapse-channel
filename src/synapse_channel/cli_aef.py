@@ -42,6 +42,7 @@ from synapse_channel.cli_aef_pq import (
     countersign_json,
     countersign_lines,
 )
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.core.aef_chain import AefChainReport, verify_aef_chain
 from synapse_channel.core.aef_countersign import CountersignReport
 from synapse_channel.core.aef_emission import AefEmissionError
@@ -367,7 +368,7 @@ def _cmd_inclusion(args: argparse.Namespace) -> int:
     return 0 if verdict is AefInclusionVerdict.INCLUSION_VALID else 1
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the ``aef`` subcommand and its actions."""
     aef = subparsers.add_parser(
         "aef",
@@ -409,7 +410,7 @@ def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser])
     inclusion.set_defaults(func=_cmd_inclusion)
 
 
-def _add_verify_parser(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def _add_verify_parser(actions: _SubParsers) -> None:
     """Register ``aef verify``."""
     verify = actions.add_parser(
         "verify", help="Verify receipts against a trust file; detect replays and conflicts."
@@ -449,7 +450,7 @@ def _add_verify_parser(actions: argparse._SubParsersAction[argparse.ArgumentPars
     verify.set_defaults(func=_cmd_verify)
 
 
-def _add_sth_parser(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def _add_sth_parser(actions: _SubParsers) -> None:
     """Register ``aef sth``."""
     sth = actions.add_parser(
         "sth", help="Sign a tree head over a hub store's whole AEF log with the log's key."

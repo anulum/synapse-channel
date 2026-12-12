@@ -31,6 +31,7 @@ from pathlib import Path
 from typing import Any
 
 from synapse_channel.cli_native_record import exchange_record
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.client.agent import default_hub_uri
 from synapse_channel.core.native_message import (
     NativeMessageError,
@@ -220,7 +221,7 @@ def _cmd_native_seat(args: argparse.Namespace) -> int:
     return 0
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register ``native-hook`` and ``native-seat``."""
     hook = subparsers.add_parser(
         "native-hook",

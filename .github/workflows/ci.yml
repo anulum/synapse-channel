@@ -52,6 +52,47 @@ jobs:
       - run: python -m pip install -e . --no-deps
       - run: ruff check src tests benchmarks examples
       - run: ruff format --check src tests benchmarks examples
+      - name: Execute the notebooks against the local package
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          bootstrap="$RUNNER_TEMP/lock-reader"
+          kernel="$RUNNER_TEMP/notebook"
+          python -m venv "$bootstrap"
+          "$bootstrap/bin/python" -m pip install --require-hashes --only-binary=:all: \
+            -r .github/requirements/requirements-lowest-dependencies.txt
+          python -m venv --without-pip "$kernel"
+          "$bootstrap/bin/uv" pip sync --python "$kernel/bin/python" \
+            --require-hashes --only-binary :all: pylock.toml
+          export PATH="$kernel/bin:$PATH" PIP_NO_INDEX=1
+          python -m pip install --no-deps --no-build-isolation .
+          python -m pip check
+          python -I - <<'PY'
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+          import nbformat
+          from nbclient import NotebookClient
+          from traitlets.config import Config
+
+          notebooks = sorted(Path("notebooks").rglob("*.ipynb"))
+          if not notebooks:
+              raise SystemExit("No notebooks found")
+          for path in notebooks:
+              book = nbformat.read(path, as_version=4)
+              nbformat.validate(book)
+              code = [cell for cell in book.cells if cell.cell_type == "code"]
+              for cell in code:
+                  cell.execution_count = None
+                  cell.outputs = []
+              with TemporaryDirectory(dir=".") as sockets:
+                  config = Config()
+                  config.KernelManager.transport = "ipc"
+                  config.KernelManager.ip = str(Path(sockets).relative_to(Path.cwd()) / "kernel")
+                  NotebookClient(book, config=config, timeout=120, force_raise_errors=True).execute()
+              if not code or any(cell.execution_count is None for cell in code):
+                  raise SystemExit(f"{path}: incomplete notebook execution")
+              print(f"{path}: executed {len(code)} code cells")
+          PY
       - name: Check Python import contracts
         run: |
           python -m pip install --require-hashes --only-binary=:all: -r .github/requirements/requirements-import-linter.txt
@@ -455,6 +496,24 @@ jobs:
         run: |
           python -m pip install --require-hashes --only-binary=:all: --no-deps -r .github/requirements/requirements-random-order.txt
           printf 'Pytest order seed %s\n' "$GITHUB_RUN_NUMBER"
+      - name: Run a complete indexed runtime typing shard
+        if: matrix.python-version == '3.12'
+        env:
+          DISABLE_TELEMETRY: "1"
+          CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1"
+          SYNAPSE_TEST_CODEX_BIN: ${{ github.workspace }}/integrations/codex-cli/node_modules/.bin/codex
+          SYNAPSE_TEST_PI_BIN: ${{ github.workspace }}/integrations/pi/node_modules/.bin/pi
+        run: >-
+          bash tools/run_delegated_tests.sh python -m pytest tests
+          -p tools.pytest_shard
+          --shard-index=${{ matrix.shard }} --shard-count=${{ needs.test-timings.outputs.count }} --shard-output=shard-typeguard.json
+          --shard-lane=linux-${{ matrix.python-version }} --shard-plan=planning/linux-${{ matrix.python-version }}.json
+          --randomly-seed="$GITHUB_RUN_NUMBER" --randomly-dont-reset-seed
+          --junitxml=typeguard.xml -o junit_family=xunit1 -o junit_duration_report=total
+          -o "$CI_PYTEST_FILES"
+          --typeguard-packages=synapse_channel --typeguard-collection-check-strategy=ALL_ITEMS
+          -W error::typeguard.InstrumentationWarning -W error::typeguard.TypeHintWarning
+          --no-cov
       - name: Run a complete indexed coverage shard
         if: matrix.python-version == '3.12'
         env:

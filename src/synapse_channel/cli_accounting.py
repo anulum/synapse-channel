@@ -23,6 +23,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.client.agent import SynapseAgent, default_hub_uri
 from synapse_channel.connect_failures import closed_after_ready, describe_connect_failure
 from synapse_channel.core.accounting import (
@@ -212,7 +213,7 @@ def _cmd_record(args: argparse.Namespace) -> int:
     )
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the ``accounting`` command group."""
     parser = subparsers.add_parser(
         "accounting",
@@ -223,7 +224,7 @@ def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser])
     _add_record_parser(group)
 
 
-def _add_report_parser(group: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def _add_report_parser(group: _SubParsers) -> None:
     """Register ``accounting report``."""
     report = group.add_parser(
         "report",
@@ -249,7 +250,7 @@ def _add_report_parser(group: argparse._SubParsersAction[argparse.ArgumentParser
     report.set_defaults(func=_cmd_report)
 
 
-def _add_record_parser(group: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def _add_record_parser(group: _SubParsers) -> None:
     """Register ``accounting record``."""
     record = group.add_parser(
         "record",

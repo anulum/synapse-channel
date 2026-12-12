@@ -42,17 +42,7 @@ from synapse_channel.core.state import SynapseState
 from synapse_channel.core.state_models import TaskClaim
 
 if TYPE_CHECKING:
-    from typing import Protocol
-
-    from synapse_channel.core.handler_context import HandlerContext
-
-    class ClaimHolderContext(HandlerContext, Protocol):
-        """Capabilities consumed by claim holder presence handlers and their callees."""
-
-        @property
-        def claim_holders(self) -> ClaimHolderPresence:
-            """Return the claim holders used by this handler family."""
-            ...
+    from synapse_channel.core.lease_contexts import ClaimHolderContext as ClaimHolderContext
 
 
 HOLDER_OFFLINE_ACTOR = "hub:holder-offline"

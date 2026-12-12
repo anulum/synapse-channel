@@ -20,33 +20,13 @@ from synapse_channel.dashboard_snapshot_gate import DashboardSnapshotGate as Das
 from synapse_channel.host_sessions import HostSessionMonitor as HostSessionMonitor
 
 if TYPE_CHECKING:
-    from collections.abc import Coroutine
     from pathlib import Path
-    from typing import Protocol
 
     from synapse_channel.dashboard import DashboardSnapshot
     from synapse_channel.dashboard_access import DashboardAccessPolicy
+    from synapse_channel.dashboard_http_contracts import SnapshotFetcher as SnapshotFetcher
     from synapse_channel.dashboard_operator import WriteRateLimiter
     from synapse_channel.observed_peers import ObservedPeerSpec
-
-    class SnapshotFetcher(Protocol):
-        """Existing asynchronous snapshot entrypoint, bound without changing it."""
-
-        def __call__(
-            self,
-            *,
-            uri: str,
-            name: str,
-            token: str | None,
-            ready_timeout: float = 5.0,
-            response_timeout: float = 2.0,
-            observed_peers: tuple[ObservedPeerSpec, ...] = (),
-            observed_token: str | None = None,
-            observed_timeout: float = 10.0,
-            observed_pins: dict[str, str] | None = None,
-        ) -> Coroutine[object, object, DashboardSnapshot]:
-            """Collect the owner's exact live-hub snapshot under its deadlines."""
-            ...
 
 
 @dataclass(frozen=True)

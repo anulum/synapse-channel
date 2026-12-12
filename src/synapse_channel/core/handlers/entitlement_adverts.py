@@ -32,29 +32,9 @@ from synapse_channel.core.verb_access import nested_access
 from synapse_channel.core.verb_registry import VerbSpec
 
 if TYPE_CHECKING:
-    from typing import Protocol
-
-    from synapse_channel.core.acl import AclPolicy
-    from synapse_channel.core.handler_context import HandlerContext
-    from synapse_channel.core.identity_pins import IdentityPinStore
-
-    class EntitlementAdvertsContext(HandlerContext, Protocol):
-        """Capabilities consumed by entitlement adverts handlers and their callees."""
-
-        @property
-        def acl_policy(self) -> AclPolicy | None:
-            """Return the acl policy used by this handler family."""
-            ...
-
-        @property
-        def identity_pins(self) -> IdentityPinStore:
-            """Return the identity pins used by this handler family."""
-            ...
-
-        @property
-        def require_identity_binding(self) -> bool:
-            """Return the require identity binding used by this handler family."""
-            ...
+    from synapse_channel.core.handlers.identity_contexts import (
+        EntitlementAdvertsContext as EntitlementAdvertsContext,
+    )
 
 
 logger = logging.getLogger("synapse.hub")

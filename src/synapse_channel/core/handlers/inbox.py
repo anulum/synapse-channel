@@ -17,16 +17,7 @@ from synapse_channel.core.journal import EventKind
 from synapse_channel.core.protocol import MessageType, is_recipient
 
 if TYPE_CHECKING:
-    from typing import Protocol
-
-    from synapse_channel.core.handler_context import HandlerContext
-
-    class InboxContext(HandlerContext, Protocol):
-        """Capabilities consumed by inbox handlers and their callees."""
-
-        def roles_of(self, name: str) -> tuple[str, ...]:
-            """Return the roles ``name`` currently answers to (empty tuple if none)."""
-            ...
+    from synapse_channel.core.handlers.query_contexts import InboxContext as InboxContext
 
 
 INBOX_SCAN_LIMIT = 1000

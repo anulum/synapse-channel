@@ -31,6 +31,7 @@ from pathlib import Path
 from websockets.exceptions import ConnectionClosed
 
 from synapse_channel.cli_doctor_mailbox import fetch_doctor_roster
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.client.agent import SynapseAgent, default_hub_uri
 from synapse_channel.hub_restart import (
     DEFAULT_ANSWER_TIMEOUT,
@@ -164,7 +165,7 @@ def _cmd_status(args: argparse.Namespace) -> int:
     return 0 if report.healthy else 1
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the ``service`` command group."""
     group = subparsers.add_parser(
         "service",
@@ -176,7 +177,7 @@ def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser])
     _add_status(nested)
 
 
-def _add_hub_restart(nested: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def _add_hub_restart(nested: _SubParsers) -> None:
     """Register ``service hub-restart``."""
     restart = nested.add_parser(
         "hub-restart",
@@ -228,7 +229,7 @@ def _add_hub_restart(nested: argparse._SubParsersAction[argparse.ArgumentParser]
     restart.set_defaults(func=_cmd_hub_restart)
 
 
-def _add_tmux_server(nested: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def _add_tmux_server(nested: _SubParsers) -> None:
     """Register ``service tmux-server``."""
     tmux_server = nested.add_parser(
         "tmux-server",
@@ -249,7 +250,7 @@ def _add_tmux_server(nested: argparse._SubParsersAction[argparse.ArgumentParser]
     tmux_server.set_defaults(func=_cmd_tmux_server)
 
 
-def _add_status(nested: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def _add_status(nested: _SubParsers) -> None:
     """Register ``service status``."""
     status = nested.add_parser(
         "status",

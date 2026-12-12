@@ -10,6 +10,9 @@ from __future__ import annotations
 
 from typing import cast
 
+import pytest
+
+from invalid_arguments import invalid_arguments
 from synapse_channel.core.state import (
     SynapseState,
 )
@@ -23,15 +26,16 @@ def test_offer_resource_returns_key_and_clamps_capacity() -> None:
     assert state.resources[key].meta == {}
 
 
-def test_offer_resource_non_finite_capacity_clamps_to_one() -> None:
+def test_offer_resource_non_finite_capacity_clamps_to_one(pytestconfig: pytest.Config) -> None:
     state = SynapseState()
-    key = state.offer_resource(
-        "A",
-        kind="llm",
-        name="m",
-        capacity=cast(int, float("inf")),
-        now=1000.0,
-    )
+    with invalid_arguments(pytestconfig, "core.state", "capacity", "core.state_resources:capacity"):
+        key = state.offer_resource(
+            "A",
+            kind="llm",
+            name="m",
+            capacity=cast(int, float("inf")),
+            now=1000.0,
+        )
 
     assert key == "A:llm:m"
     assert state.resources[key].capacity == 1

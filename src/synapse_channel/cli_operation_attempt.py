@@ -33,6 +33,7 @@ from typing import Any
 
 from synapse_channel.cli_hub_request import ask_hub
 from synapse_channel.cli_messaging_types import AgentFactory
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.core.protocol import MessageType
 from synapse_channel.terminal_text import terminal_text
@@ -178,7 +179,7 @@ def cmd_attempt(args: argparse.Namespace) -> int:
 
 
 def add_attempt_parser(
-    actions: argparse._SubParsersAction[argparse.ArgumentParser],
+    actions: _SubParsers,
     add_common: Callable[[argparse.ArgumentParser], None],
 ) -> None:
     """Register ``synapse operation attempt`` with the shared connection arguments.

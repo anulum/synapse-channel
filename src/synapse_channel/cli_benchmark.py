@@ -66,6 +66,7 @@ from synapse_channel.benchmark.trend import (
     trend_to_csv,
     trend_to_json,
 )
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 
 
 def _trend_usage_error(args: argparse.Namespace) -> str | None:
@@ -231,7 +232,7 @@ def _add_alert_arguments(parser: argparse.ArgumentParser) -> None:
     )
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the ``benchmark`` subparser."""
     parser = subparsers.add_parser(
         "benchmark",

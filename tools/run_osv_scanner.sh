@@ -10,7 +10,7 @@
 # Usage: tools/run_osv_scanner.sh OSV_SCANNER
 #
 # OSV_SCANNER is the executable tools/install_osv_scanner.py installed. Every
-# tracked hash-locked requirement profile and npm lock file is scanned, except
+# tracked hash-locked requirement profile, PEP 751 and npm lock file is scanned, except
 # Semgrep's own lock, which tools/pip_audit_gate.py audits against OSV under
 # its expiring exceptions. The scanner's exit status is the result (non-zero
 # on a known vulnerability).
@@ -27,7 +27,7 @@ while IFS= read -r lock; do
     *.txt) locks+=("--lockfile=requirements.txt:$lock") ;;
     *) locks+=("--lockfile=$lock") ;;
   esac
-done < <(git ls-files -- '.github/requirements/*.txt' '*package-lock.json')
+done < <(git ls-files -- '.github/requirements/*.txt' '*package-lock.json' 'pylock.toml')
 if [ "${#locks[@]}" -eq 0 ]; then
   printf 'no committed lock file to scan\n' >&2
   exit 2

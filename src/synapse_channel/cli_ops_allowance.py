@@ -18,6 +18,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from synapse_channel.cli_ops_qualification import json_file, trusted_keys
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.core.allowance_clock import ALLOWANCE_CLOCK_OPERATION, allowance_clock_request
 from synapse_channel.core.entitlement_store import default_entitlement_store
 from synapse_channel.operations.allowance_clock import ClockExecution, start_allowance_clock
@@ -70,7 +71,7 @@ def _start(args: argparse.Namespace) -> int:
     return 0 if report.state == "confirmed_done" else 3
 
 
-def add_parser(commands: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parser(commands: _SubParsers) -> None:
     """Register the dedicated path for the first-use account operation."""
     start = commands.add_parser(
         "start-allowance", help="Apply one granted first-use allowance start on its bound seat."

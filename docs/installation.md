@@ -2,6 +2,26 @@
 
 SYNAPSE CHANNEL requires Python 3.11 or newer.
 
+## Minimum supported dependencies
+
+We review minimum versions at each release using the support windows in
+Scientific Python [SPEC 0](https://scientific-python.org/specs/spec-0000/).
+Review a Python minor three years after its first release and a core dependency
+two years after its first feature release. Check upstream security support,
+available distributions and the impact on deployed hubs before retiring a
+version.
+
+We retain CPython 3.11 and 3.12 and `websockets` 13.0 beyond those review
+windows for existing deployments. The package declares `requires-python >=3.11`
+and `websockets>=13.0`. CI tests CPython 3.11 through 3.15. On each minor the
+`lowest-direct` job in `websockets-compatibility.yml` installs the wheel with
+the lowest compatible direct dependencies and exercises the hub and clients.
+The optional extras have their own lower bounds in `pyproject.toml`.
+
+Revisit those exceptions at each release. A change to a minimum version must
+update the package metadata, dependency locks, CI matrix and release notes
+together. Verify the installed wheel at the proposed minimum before raising it.
+
 ## From PyPI
 
 ```bash

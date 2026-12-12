@@ -18,7 +18,22 @@ execution evidence when carrying a release claim forward.
 
 ## [Unreleased]
 
+### Changed
+
+- Python 3.12 Linux CI checks runtime types across the package before
+  measuring coverage. Command registration now resolves parser annotations
+  at runtime. The hub recognizes asyncio's bound socket views and the
+  forwarding ledger accepts both SQLite and SQLCipher connections.
+- Development dependency groups and `pylock.toml` pin the tools that
+  execute every notebook against the checkout. The getting-started
+  notebook verifies claim and release replies from a temporary hub.
+  The installation guide documents minimum dependency support.
+
 ### Fixed
+
+- The hub converts resource capacity to a positive integer before
+  registration and replaces non-mapping metadata with an empty object.
+  Previously a malformed metadata value could reach the journal.
 
 - The A2A bridge now closes its connection to the hub when shutdown
   interrupts a WebSocket closing handshake. The client socket could

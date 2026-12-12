@@ -48,31 +48,10 @@ from synapse_channel.core.protocol import MessageType
 from synapse_channel.core.verb_registry import VerbSpec
 
 if TYPE_CHECKING:
-    from typing import Protocol
-
-    from synapse_channel.core.acl import AclPolicy
+    from synapse_channel.core.handlers.operation_contexts import (
+        OperationStateContext as OperationStateContext,
+    )
     from synapse_channel.core.operation_records import OperationLedger
-
-    class OperationStateContext(Protocol):
-        """Capabilities the state handler consumes."""
-
-        @property
-        def acl_policy(self) -> AclPolicy | None:
-            """Return the loaded ACL policy, or ``None``."""
-            ...
-
-        @property
-        def operation_records(self) -> OperationLedger:
-            """Return the declared operations and their attempts."""
-            ...
-
-        async def send_json(self, websocket: Any, frame: dict[str, Any]) -> None:
-            """Send one frame to one socket."""
-            ...
-
-        def system(self, payload: str, **fields: Any) -> dict[str, Any]:
-            """Build one hub frame."""
-            ...
 
 
 _OPERATION_ID = re.compile(r"[A-Za-z0-9._:-]{1,128}")

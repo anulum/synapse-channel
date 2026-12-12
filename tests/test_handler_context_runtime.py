@@ -36,3 +36,35 @@ def test_runtime_import_exposes_no_contract_class_and_loads_no_hub_module() -> N
         "synapse_channel.core",
         "synapse_channel.core.handler_context",
     ]
+
+
+def test_loading_handler_registry_does_not_materialize_static_protocols() -> None:
+    """Dispatch loads the real handlers without constructing their typing-only dependencies."""
+    program = """
+import importlib
+import sys
+
+import synapse_channel.core.handlers
+import synapse_channel.core.record_keeping_source
+import synapse_channel.dashboard_http_pages
+import synapse_channel.dashboard_http_live
+
+contracts = {
+    "synapse_channel.core.handlers.coordination_contexts",
+    "synapse_channel.core.handlers.identity_contexts",
+    "synapse_channel.core.handlers.messaging_contexts",
+    "synapse_channel.core.handlers.operation_contexts",
+    "synapse_channel.core.handlers.peer_contexts",
+    "synapse_channel.core.handlers.query_contexts",
+    "synapse_channel.core.lease_contexts",
+    "synapse_channel.core.record_keeping_driver",
+    "synapse_channel.dashboard_http_contracts",
+}
+assert contracts.isdisjoint(sys.modules), contracts.intersection(sys.modules)
+before = set(sys.modules)
+for name in contracts:
+    module = importlib.import_module(name)
+    assert not any(isinstance(value, type) for value in vars(module).values()), name
+assert set(sys.modules) - before == contracts
+"""
+    subprocess.run([sys.executable, "-c", program], check=True, timeout=30)

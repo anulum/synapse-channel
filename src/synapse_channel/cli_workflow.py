@@ -29,6 +29,7 @@ from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.client.agent import SynapseAgent, default_hub_uri
 from synapse_channel.connect_failures import closed_after_ready, describe_connect_failure
 from synapse_channel.core.causality import DEFAULT_MAX_GRAPH_NODES
@@ -433,7 +434,7 @@ def _cmd_run(args: argparse.Namespace, *, agent_factory: AgentFactory = SynapseA
     return asyncio.run(_drive_run(args, tasks, agents, agent_factory=agent_factory))
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the ``workflow`` command group."""
     parser = subparsers.add_parser(
         "workflow",

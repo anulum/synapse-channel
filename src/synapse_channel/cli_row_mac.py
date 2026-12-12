@@ -22,6 +22,7 @@ import sqlite3
 import sys
 from pathlib import Path
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.core.event_row_mac import (
     LEGACY_V1_KID,
     RowMacError,
@@ -190,7 +191,7 @@ def _cmd_status(args: argparse.Namespace) -> int:
     return 0
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the ``row-mac`` governance subparser group."""
     group = subparsers.add_parser(
         "row-mac",

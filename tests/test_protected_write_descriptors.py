@@ -17,6 +17,7 @@ from typing import Any, cast
 
 import pytest
 
+from invalid_arguments import invalid_arguments
 from synapse_channel.core.protected_write_descriptors import hold_protected_path
 from synapse_channel.core.protected_write_inspection import (
     ProtectedFileInspection,
@@ -191,7 +192,7 @@ def test_early_observation_change_does_not_open_writable_leaf(root: int, tmp_pat
         "foreign_owner",
     ],
 )
-def test_invalid_enrollment_and_access(root: int, field: str) -> None:
+def test_invalid_enrollment_and_access(root: int, field: str, pytestconfig: pytest.Config) -> None:
     expected = _observe(root)
     uid = os.getuid()
     writable = False
@@ -215,16 +216,21 @@ def test_invalid_enrollment_and_access(root: int, field: str) -> None:
     else:
         uid += 1
     with pytest.raises(ValueError), ExitStack() as stack:
-        stack.enter_context(
-            hold_protected_path(
-                root,
-                expected,
-                owner_uid=uid,
-                max_bytes=64,
-                writable=writable,
-                require_openat2=kernel_required,
+        with invalid_arguments(
+            pytestconfig,
+            "core.protected_write_descriptors",
+            *({"option": ("writable",), "kernel_option": ("require_openat2",)}.get(field, ())),
+        ):
+            stack.enter_context(
+                hold_protected_path(
+                    root,
+                    expected,
+                    owner_uid=uid,
+                    max_bytes=64,
+                    writable=writable,
+                    require_openat2=kernel_required,
+                )
             )
-        )
 
 
 def test_context_exception_closes_owned_descriptors_only(root: int) -> None:

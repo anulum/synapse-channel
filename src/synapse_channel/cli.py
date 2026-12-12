@@ -112,6 +112,7 @@ from synapse_channel.cli_argparse_introspection import (
     restore_subparsers,
     snapshot_subparsers,
 )
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.console_streams import replace_closed_standard_streams
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.secret_files import TOKEN_ENV as TOKEN_ENV
@@ -154,7 +155,7 @@ class _VersionAction(argparse.Action):
 if TYPE_CHECKING:
     from importlib.metadata import EntryPoint
 
-_Registrar = Callable[["argparse._SubParsersAction[argparse.ArgumentParser]"], object]
+_Registrar = Callable[["_SubParsers"], object]
 
 #: A plugin entry point already refused or failed: ``(entry-point name, distribution)``.
 _PluginKey = tuple[str, str | None]
@@ -280,7 +281,7 @@ _REGISTRATION_UNITS: tuple[tuple[str, tuple[str, ...]], ...] = (
 
 
 def _register_participant_group(
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
+    subparsers: _SubParsers,
 ) -> None:
     """Register ``participant`` with its deliberation and costs extensions.
 
@@ -359,7 +360,7 @@ def _exit_reason(code: object) -> str:
 def _load_plugin(
     ep: EntryPoint,
     dist_name: str | None,
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
+    subparsers: _SubParsers,
 ) -> bool:
     """Import one approved plugin and let it register; return whether it did.
 
@@ -385,7 +386,7 @@ def _load_plugin(
 
 
 def _register_cli_plugins(
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
+    subparsers: _SubParsers,
     *,
     command: str | None = None,
     diagnosed: set[_PluginKey] | None = None,

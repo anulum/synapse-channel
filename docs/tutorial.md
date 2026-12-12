@@ -100,7 +100,9 @@ asyncio.run(main())
 
 See the [Python API reference](api.md) for the full client surface, and the
 [getting-started notebook](https://github.com/anulum/synapse-channel/blob/main/notebooks/getting-started.ipynb)
-for a runnable version of this flow.
+for a self-contained version. The notebook waits for the hub to confirm
+each operation and stops its own hub when the example finishes. It leaves an
+existing service on port 8876 alone.
 
 ## Where to go next
 

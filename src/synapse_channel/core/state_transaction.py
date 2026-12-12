@@ -30,11 +30,11 @@ from synapse_channel.core.atomic_operations import (
     OperationDraft,
     OperationRecord,
 )
+from synapse_channel.core.state import SynapseState
 
 if TYPE_CHECKING:
     from synapse_channel.core.owned_index import OwnedEntry
     from synapse_channel.core.persistence import OperationCommitResult
-    from synapse_channel.core.state import SynapseState
     from synapse_channel.core.state_models import TaskClaim
 
 MutationResult = TypeVar("MutationResult")

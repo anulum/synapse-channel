@@ -26,6 +26,7 @@ from typing import Any
 
 import pytest
 
+from invalid_arguments import invalid_arguments
 from synapse_channel import cli
 from synapse_channel.core.aead_envelope import (
     AEAD_AAD_DOMAIN_V2,
@@ -743,7 +744,7 @@ def test_cli_encrypt_key_envelope_end_to_end_lifecycle(
 
 
 def test_aead_envelope_and_counter_edge_and_error_paths(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, pytestconfig: pytest.Config
 ) -> None:
     """Exercise every validation, serialisation, persistence, and counter error branch."""
     from typing import cast
@@ -811,7 +812,10 @@ def test_aead_envelope_and_counter_edge_and_error_paths(
         },
     ):
         with pytest.raises(AeadKeyRingError):
-            AeadKeyRing.from_dict(bad_doc)
+            with invalid_arguments(
+                pytestconfig, "core.aead_envelope", *(("raw",) if isinstance(bad_doc, str) else ())
+            ):
+                AeadKeyRing.from_dict(bad_doc)
 
     # HKDF / derive_purpose_key validation errors.
     with pytest.raises(AeadEnvelopeFormatError):
@@ -834,9 +838,11 @@ def test_aead_envelope_and_counter_edge_and_error_paths(
 
     # Non-bytes plaintext and non-str/bytes envelope.
     with pytest.raises(AeadEnvelopeFormatError):
-        seal(cast(Any, "not-bytes"), context=ctx, ring=ring)
+        with invalid_arguments(pytestconfig, "core.aead_envelope", "plaintext"):
+            seal(cast(Any, "not-bytes"), context=ctx, ring=ring)
     with pytest.raises(AeadEnvelopeFormatError):
-        unseal(cast(Any, 12345), context=ctx, ring=ring)
+        with invalid_arguments(pytestconfig, "core.aead_envelope", "envelope", "envelope"):
+            unseal(cast(Any, 12345), context=ctx, ring=ring)
 
     # Ring file load errors: missing file, invalid JSON, init write cleanup on failure.
     with pytest.raises(AeadKeyRingError):

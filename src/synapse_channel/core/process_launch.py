@@ -38,9 +38,6 @@ from collections.abc import Collection, Mapping, Sequence
 from pathlib import Path
 from typing import IO, TYPE_CHECKING, Any, Final, Literal, TypeAlias, overload
 
-if TYPE_CHECKING:
-    import asyncio.subprocess
-
 CompletedProcess = subprocess.CompletedProcess
 Popen = subprocess.Popen
 SubprocessError = subprocess.SubprocessError
@@ -73,8 +70,8 @@ __all__ = [
 ]
 
 if TYPE_CHECKING:
-    Process: TypeAlias = asyncio.subprocess.Process
-    """The asynchronous child process type, re-exported."""
+    # Match the lazy Process export without loading asyncio at startup.
+    from asyncio.subprocess import Process as Process
 
 
 def __getattr__(name: str) -> object:

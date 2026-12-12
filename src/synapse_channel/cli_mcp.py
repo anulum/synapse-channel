@@ -24,6 +24,7 @@ import sys
 from collections.abc import Callable, Sequence
 
 from synapse_channel.cli_mcp_http import add_http_arguments, run_http
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.client.agent import default_hub_uri
 from synapse_channel.core.secret_files import SecretFileError, read_secret_file
 from synapse_channel.mcp.native_session import (
@@ -181,7 +182,7 @@ def _add_identity_options(mcp: argparse.ArgumentParser) -> None:
     )
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the ``mcp`` subparser on the top-level CLI."""
     mcp = subparsers.add_parser(
         "mcp",

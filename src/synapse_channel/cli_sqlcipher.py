@@ -28,6 +28,7 @@ import sys
 from collections.abc import Mapping
 from pathlib import Path
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.hub_writer_lock import HubWriterLockError, hold_hub_writer_lock
 from synapse_channel.terminal_text import shell_long_option, terminal_text
 
@@ -170,7 +171,7 @@ def _cmd_migrate(args: argparse.Namespace) -> int:
     return 0
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the ``sqlcipher`` command group."""
     parser = subparsers.add_parser(
         "sqlcipher",

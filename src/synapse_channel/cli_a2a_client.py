@@ -19,6 +19,7 @@ from synapse_channel.a2a_outbound_response import (
     serialize_a2a_receipt,
     write_a2a_receipt,
 )
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.core.secret_files import SecretFileError
 
 
@@ -58,7 +59,7 @@ def _cmd_a2a_client(args: argparse.Namespace) -> int:
     return 0
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register ``a2a-client``."""
     cmd = subparsers.add_parser(
         "a2a-client",

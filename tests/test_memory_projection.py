@@ -14,6 +14,7 @@ from typing import cast
 
 import pytest
 
+from invalid_arguments import invalid_arguments
 from synapse_channel.core.journal import EventKind
 from synapse_channel.core.memory_projection import (
     MEMORY_RECALL_TRUST_BOUNDARY,
@@ -130,7 +131,7 @@ def test_recall_memory_handles_empty_query_and_limit() -> None:
     assert recall_memory(events, "transport", limit=0).hits == ()
 
 
-def test_recall_memory_coerces_malformed_cursor_and_limit() -> None:
+def test_recall_memory_coerces_malformed_cursor_and_limit(pytestconfig: pytest.Config) -> None:
     events = [
         StoredEvent(
             seq=3,
@@ -140,12 +141,13 @@ def test_recall_memory_coerces_malformed_cursor_and_limit() -> None:
         )
     ]
 
-    report = recall_memory(
-        events,
-        "transport",
-        since_seq=cast(int, float("inf")),
-        limit=cast(int, float("inf")),
-    )
+    with invalid_arguments(pytestconfig, "core.memory_projection", "since_seq", "limit"):
+        report = recall_memory(
+            events,
+            "transport",
+            since_seq=cast(int, float("inf")),
+            limit=cast(int, float("inf")),
+        )
 
     assert report.since_seq == 0
     assert report.limit == 0

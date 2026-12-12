@@ -16,7 +16,7 @@ from __future__ import annotations
 import asyncio
 import json
 from collections.abc import Awaitable, Callable, Mapping
-from typing import TYPE_CHECKING, Any, Protocol
+from typing import Any, Protocol
 
 from synapse_channel.core.atomic_operations import (
     AtomicExecution,
@@ -25,7 +25,9 @@ from synapse_channel.core.atomic_operations import (
     canonical_request_digest,
     idempotency_conflict_response,
 )
+from synapse_channel.core.hub_counters import HubCounters
 from synapse_channel.core.hub_ledger_guard import HubLedgerGuard
+from synapse_channel.core.persistence import EventStore
 from synapse_channel.core.protected_write_proposal import ProtectedWriteProposalLimits
 from synapse_channel.core.protected_write_request import (
     parse_protected_write_request,
@@ -36,12 +38,8 @@ from synapse_channel.core.protected_write_session_auth import (
     ProtectedSessionEnrollment,
     recheck_authenticated_protected_request,
 )
-
-if TYPE_CHECKING:
-    from synapse_channel.core.hub_counters import HubCounters
-    from synapse_channel.core.persistence import EventStore
-    from synapse_channel.core.state import SynapseState
-    from synapse_channel.core.state_transaction import SerializedStateMutationActor
+from synapse_channel.core.state import SynapseState
+from synapse_channel.core.state_transaction import SerializedStateMutationActor
 
 
 class AtomicOperationContext(Protocol):

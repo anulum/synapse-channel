@@ -34,6 +34,7 @@ from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 
 from synapse_channel.cli_accounting import load_pricing_table
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.cli_participants import (
     DEFAULT_ASK_TIMEOUT,
     build_participant,
@@ -505,7 +506,7 @@ def _add_shared_arguments(parser: argparse.ArgumentParser) -> None:
     add_memory_arguments(parser)
 
 
-def add_parsers(group: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(group: _SubParsers) -> None:
     """Register ``exchange`` and ``convene`` on the ``participant`` command group."""
     exchange = group.add_parser(
         "exchange",

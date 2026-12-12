@@ -48,22 +48,9 @@ from synapse_channel.core.wake_capability import (
 )
 
 if TYPE_CHECKING:
-    from typing import Protocol
-
-    from synapse_channel.core.handler_context import HandlerContext
-    from synapse_channel.core.pending_receipts import PendingReceipts
-
-    class DeliveryFeedbackContext(HandlerContext, Protocol):
-        """Capabilities consumed by delivery feedback handlers and their callees."""
-
-        @property
-        def pending_receipts(self) -> PendingReceipts:
-            """Return the pending receipts used by this handler family."""
-            ...
-
-        def wake_capability_of(self, name: str) -> str:
-            """Return the declared receiver wake capability for ``name``."""
-            ...
+    from synapse_channel.core.handlers.messaging_contexts import (
+        DeliveryFeedbackContext as DeliveryFeedbackContext,
+    )
 
 
 def _recipient_wake_capability(hub: DeliveryFeedbackContext, recipient: str) -> str:

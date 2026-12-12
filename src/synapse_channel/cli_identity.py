@@ -36,6 +36,7 @@ import json
 from typing import Any
 
 from synapse_channel.cli_messaging_types import AgentFactory
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.client.agent import SynapseAgent, default_hub_uri
 from synapse_channel.connect_failures import closed_after_ready, describe_connect_failure
 from synapse_channel.core.identity import IdentityError, IdentityInventory
@@ -476,7 +477,7 @@ def _cmd_identity_reclaim(args: argparse.Namespace) -> int:
     )
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the ``identity`` subparser group."""
     identity = subparsers.add_parser(
         "identity", help="Audit identities and generate identity signing keys."

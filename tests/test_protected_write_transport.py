@@ -18,6 +18,7 @@ from websockets.asyncio.client import connect
 from websockets.asyncio.server import serve
 from websockets.exceptions import ConnectionClosed
 
+from invalid_arguments import invalid_arguments
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.message_auth import (
     MessageAuthKey,
@@ -237,7 +238,9 @@ async def test_socket_refusals_are_private(tmp_path: Path, case: str) -> None:
 
 
 @pytest.mark.parametrize("case", ["memory", "mode", "codes", "window"])
-def test_invalid_listener_profile_is_refused(tmp_path: Path, case: str) -> None:
+def test_invalid_listener_profile_is_refused(
+    tmp_path: Path, case: str, pytestconfig: pytest.Config
+) -> None:
     store = DurableMessageAuthReplayStore(
         ":memory:" if case == "memory" else tmp_path / "config.db",
         max_entries=32,
@@ -245,19 +248,24 @@ def test_invalid_listener_profile_is_refused(tmp_path: Path, case: str) -> None:
     )
     try:
         with pytest.raises(ValueError):
-            ProtectedWriteTransport(
-                limits=LIMITS,
-                current_enrollments=lambda: {},
-                replay_store=store,
-                sequence_floor_mode=(
-                    cast(SequenceFloorMode, "strict")
-                    if case == "mode"
-                    else SequenceFloorMode.STRICT
-                ),
-                clock=lambda: NOW,
-                dispatch=Responses(),
-                reason_codes=cast(frozenset[str], set()) if case == "codes" else frozenset(),
-            )
+            with invalid_arguments(
+                pytestconfig,
+                "core.protected_write_transport",
+                *({"mode": ("sequence_floor_mode",), "codes": ("reason_codes",)}.get(case, ())),
+            ):
+                ProtectedWriteTransport(
+                    limits=LIMITS,
+                    current_enrollments=lambda: {},
+                    replay_store=store,
+                    sequence_floor_mode=(
+                        cast(SequenceFloorMode, "strict")
+                        if case == "mode"
+                        else SequenceFloorMode.STRICT
+                    ),
+                    clock=lambda: NOW,
+                    dispatch=Responses(),
+                    reason_codes=cast(frozenset[str], set()) if case == "codes" else frozenset(),
+                )
     finally:
         store.close()
 

@@ -114,56 +114,13 @@ from synapse_channel.core.protocol import MessageType
 from synapse_channel.core.verb_registry import VerbSpec
 
 if TYPE_CHECKING:
-    from typing import Protocol
-
-    from synapse_channel.core.acl import AclPolicy
     from synapse_channel.core.acl import Target as AclTarget
+    from synapse_channel.core.handlers.operation_contexts import (
+        OperationRecordContext as OperationRecordContext,
+    )
     from synapse_channel.core.operation_records import OperationLedger
     from synapse_channel.core.persistence import EventStore
-    from synapse_channel.core.state import SynapseState
     from synapse_channel.core.state_models import TaskClaim
-    from synapse_channel.core.state_transaction import SerializedStateMutationActor
-
-    class OperationRecordContext(Protocol):
-        """Capabilities consumed by the operation record handler."""
-
-        @property
-        def journal(self) -> EventStore | None:
-            """Return the hub journal, or ``None`` when the hub keeps none."""
-            ...
-
-        @property
-        def state(self) -> SynapseState:
-            """Return the live claim state."""
-            ...
-
-        @property
-        def acl_policy(self) -> AclPolicy | None:
-            """Return the loaded ACL policy, or ``None``."""
-            ...
-
-        @property
-        def operation_records(self) -> OperationLedger:
-            """Return the declared operations restored from the journal."""
-            ...
-
-        @property
-        def state_mutations(self) -> SerializedStateMutationActor:
-            """Return the hub's single mutation actor."""
-            ...
-
-        @property
-        def ladder_enabled(self) -> bool:
-            """Return whether ``--ladder`` is on, which lets an incorrect acceptance trigger."""
-            ...
-
-        async def send_json(self, websocket: Any, frame: dict[str, Any]) -> None:
-            """Send one frame to one socket."""
-            ...
-
-        def system(self, payload: str, **fields: Any) -> dict[str, Any]:
-            """Build one hub frame."""
-            ...
 
 
 @dataclass(frozen=True)

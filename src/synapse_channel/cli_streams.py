@@ -26,6 +26,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.core.archive_report import (
     ArchiveReportOptions,
     render_archive_report,
@@ -310,7 +311,7 @@ def _report_compaction(
         print(f"archive report: {args.archive_report}")
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the ``relay``, ``ingest``, and ``compact`` subparsers."""
     relay = subparsers.add_parser("relay", help="Decode and print a hub's lite relay log.")
     relay.add_argument("relay_log", help="Path to the lite relay log to read.")
@@ -401,7 +402,7 @@ def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser])
     _add_compact_parser(subparsers)
 
 
-def _add_compact_parser(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def _add_compact_parser(subparsers: _SubParsers) -> None:
     """Register the ``compact`` subparser: the retention knobs, the floor and the feed release."""
     compact_parser = subparsers.add_parser(
         "compact",

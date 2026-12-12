@@ -22,6 +22,7 @@ import json
 import sys
 from pathlib import Path
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.git.contract_conflicts import MANIFEST, ContractError, check
 
 
@@ -44,7 +45,7 @@ def _check(args: argparse.Namespace) -> int:
     return 1 if result.conflicts else 0
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register ``contracts`` with its ``check`` subcommand.
 
     Parameters

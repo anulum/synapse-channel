@@ -35,6 +35,7 @@ from synapse_channel.cli_encrypt_key_envelope import add_envelope_parsers
 from synapse_channel.cli_encrypt_key_escrow import add_escrow_parsers
 from synapse_channel.cli_encrypt_key_hardware import add_hardware_parsers
 from synapse_channel.cli_encrypt_key_profile import add_profile_parsers
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.core.at_rest_format import DEFAULT_SCRYPT_N, DEFAULT_SCRYPT_P, DEFAULT_SCRYPT_R
 from synapse_channel.core.at_rest_keys import (
     check_key_file,
@@ -173,7 +174,7 @@ def _add_scrypt_args(parser: argparse.ArgumentParser) -> None:
     )
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the ``encrypt-key`` subparser group.
 
     The registration order matches the original single-module layout so

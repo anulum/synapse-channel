@@ -87,31 +87,10 @@ from synapse_channel.core.protocol import MessageType
 from synapse_channel.core.verb_registry import VerbSpec
 
 if TYPE_CHECKING:
-    from typing import Protocol
-
-    from synapse_channel.core.acl import AclPolicy
     from synapse_channel.core.acl import Target as AclTarget
-    from synapse_channel.core.handler_context import HandlerContext
-    from synapse_channel.core.operation_records import OperationLedger
-    from synapse_channel.core.role_grants import RoleGrants
-
-    class LevelRaiseContext(HandlerContext, Protocol):
-        """Capabilities the raise handlers consume beyond the shared ones."""
-
-        @property
-        def acl_policy(self) -> AclPolicy | None:
-            """Return the loaded access file, or ``None``."""
-            ...
-
-        @property
-        def role_grants(self) -> RoleGrants | None:
-            """Return the role grants, which tell a person from an automated role."""
-            ...
-
-        @property
-        def operation_records(self) -> OperationLedger:
-            """Return the declared operations, their attempts, stops and levels."""
-            ...
+    from synapse_channel.core.handlers.operation_contexts import (
+        LevelRaiseContext as LevelRaiseContext,
+    )
 
 
 REQUEST_CRITERIA = "criteria"

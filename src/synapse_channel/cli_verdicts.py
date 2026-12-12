@@ -25,6 +25,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.client.agent import SynapseAgent, default_hub_uri
 from synapse_channel.connect_failures import closed_after_ready, describe_connect_failure
 from synapse_channel.core.ledger import progress_note_refusal
@@ -236,7 +237,7 @@ def _add_post_arguments(parser: argparse.ArgumentParser) -> None:
     parser.set_defaults(func=_cmd_post)
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the ``verdict`` command group."""
     parser = subparsers.add_parser(
         "verdict",

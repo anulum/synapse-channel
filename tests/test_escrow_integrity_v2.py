@@ -19,6 +19,7 @@ from pathlib import Path
 
 import pytest
 
+from invalid_arguments import invalid_arguments
 from synapse_channel import cli
 from synapse_channel.core.at_rest_escrow import (
     ESCROW_KEY_FP_DOMAIN_V2,
@@ -353,7 +354,7 @@ def test_escrow_integrity_error_taxonomy_and_cli_boundary() -> None:
 
 
 def test_escrow_v2_validation_manifest_and_cli_edge_paths(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], pytestconfig: pytest.Config
 ) -> None:
     """Exercise all remaining validation, manifest, v2-fingerprint, and CLI error branches."""
     from typing import Any, cast
@@ -378,7 +379,8 @@ def test_escrow_v2_validation_manifest_and_cli_edge_paths(
     with pytest.raises(EscrowIntegrityError, match="32 bytes"):
         compute_escrow_key_fingerprint("g", ESCROW_KEY_KIND_AT_REST_DEK, b"short")
     with pytest.raises(EscrowIntegrityError, match="unsupported escrow key_kind"):
-        compute_escrow_key_fingerprint("g", cast(Any, "unknown_kind"), secret)
+        with invalid_arguments(pytestconfig, "core.at_rest_escrow", "key_kind"):
+            compute_escrow_key_fingerprint("g", cast(Any, "unknown_kind"), secret)
     with pytest.raises(EscrowIntegrityError, match="group_id"):
         compute_escrow_share_digest(
             group_id="",

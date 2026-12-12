@@ -51,6 +51,7 @@ async def test_scenario_enforces_then_transfers_mutation_authority(tmp_path: Pat
         assert marker in rendered
 
     _require_completed(result)
+    _require_clean_receipt(result.receipt)
     failed_step = replace(result.steps[0], status="failed")
     assert replace(result, steps=(failed_step, *result.steps[1:])).completed is False
     assert (
@@ -73,6 +74,8 @@ async def test_scenario_enforces_then_transfers_mutation_authority(tmp_path: Pat
     failed_receipt = cast(VerifiedReleaseReceipt, dict(result.receipt))
     failed_receipt["known_failures"] = ["verification failed"]
     assert replace(result, receipt=failed_receipt).completed is False
+    with pytest.raises(RuntimeError, match="verification failed"):
+        _require_clean_receipt(failed_receipt)
     with pytest.raises(RuntimeError, match="without satisfying every invariant"):
         _require_completed(replace(result, receipt=failed_receipt))
 
@@ -92,15 +95,3 @@ def test_scenario_invariant_helpers_cover_success_and_failure() -> None:
     _require_allowed(allowed)
     with pytest.raises(RuntimeError, match="claim denied"):
         _require_allowed(denied)
-
-    clean = cast(
-        VerifiedReleaseReceipt,
-        {"known_failures": []},
-    )
-    failed = cast(
-        VerifiedReleaseReceipt,
-        {"known_failures": ["unittest exit=1"]},
-    )
-    _require_clean_receipt(clean)
-    with pytest.raises(RuntimeError, match="unittest exit=1"):
-        _require_clean_receipt(failed)

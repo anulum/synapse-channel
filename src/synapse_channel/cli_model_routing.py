@@ -18,6 +18,7 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import NoReturn
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.core.allowance_ledger import routing_allowances
 from synapse_channel.core.entitlement_store import default_entitlement_store
 from synapse_channel.core.protocol import loads_document
@@ -164,7 +165,7 @@ def add_request_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--store", type=Path, help="Owner-local allowance ledger.")
 
 
-def add_parsers(commands: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(commands: _SubParsers) -> None:
     """Register the advisory recommendation and separate escalation journal paths."""
     choose = commands.add_parser("recommend", help="Recommend a model for a new task class.")
     escalate = commands.add_parser("escalate", help="Record an explicit model escalation.")

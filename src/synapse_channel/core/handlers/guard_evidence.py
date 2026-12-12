@@ -22,24 +22,9 @@ from synapse_channel.core.verb_access import fixed_access
 from synapse_channel.core.verb_registry import VerbSpec
 
 if TYPE_CHECKING:
-    from typing import Protocol
-
-    from synapse_channel.core.auth import TokenAuthenticator
-    from synapse_channel.core.durable_ingress import DurableIngressQuota
-    from synapse_channel.core.handler_context import HandlerContext
-
-    class GuardEvidenceContext(HandlerContext, Protocol):
-        """Capabilities consumed by guard evidence handlers and their callees."""
-
-        @property
-        def authenticator(self) -> TokenAuthenticator | None:
-            """Return the authenticator used by this handler family."""
-            ...
-
-        @property
-        def guard_evidence_quota(self) -> DurableIngressQuota:
-            """Return the guard evidence quota used by this handler family."""
-            ...
+    from synapse_channel.core.handlers.coordination_contexts import (
+        GuardEvidenceContext as GuardEvidenceContext,
+    )
 
 
 async def handle_guard_denial(

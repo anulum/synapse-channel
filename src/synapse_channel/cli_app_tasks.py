@@ -15,6 +15,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.core import app_tasks
 from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.secure_path import SecurePathError, read_owner_only_file_bytes
@@ -60,7 +61,7 @@ def _run(args: argparse.Namespace) -> int:
     return 0
 
 
-def add_parsers(group: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(group: _SubParsers) -> None:
     """Register one local queue surface without app automation."""
     root = group.add_parser("app-task", help="Queue explicit human app work locally.")
     root.add_argument("--store", help="Owner-only task database; default is XDG state home.")

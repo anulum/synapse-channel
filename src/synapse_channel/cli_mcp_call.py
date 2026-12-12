@@ -21,6 +21,7 @@ import json
 import sys
 from pathlib import Path
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.core.error_boundaries import cli_exit_code_for_error
 from synapse_channel.core.mcp_outbound import (
     McpAccessError,
@@ -171,7 +172,7 @@ def _cmd_mcp_pin(args: argparse.Namespace) -> int:
     return 0
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the ``mcp-tools``, ``mcp-call`` and ``mcp-pin`` subcommands."""
     tools = subparsers.add_parser(
         "mcp-tools", help="List the allowlisted tools of an external MCP server."

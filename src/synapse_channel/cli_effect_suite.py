@@ -29,6 +29,7 @@ import asyncio
 import json
 from pathlib import Path
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.receipt_signing import ReceiptSigningError, load_receipt_verification_key
 from synapse_channel.effect_suite.cases import VARIANTS
@@ -96,7 +97,7 @@ def cmd_verify(args: argparse.Namespace) -> int:
     return EXIT_FAILED if invalid else EXIT_PASSED
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register ``synapse effect-suite run`` and ``verify``."""
     group = subparsers.add_parser(
         "effect-suite",

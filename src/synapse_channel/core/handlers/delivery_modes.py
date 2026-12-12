@@ -39,29 +39,9 @@ from synapse_channel.core.verb_access import delivery_request_access
 from synapse_channel.core.verb_registry import VerbSpec
 
 if TYPE_CHECKING:
-    from typing import Protocol
-
-    from synapse_channel.core.acl import AclPolicy
-    from synapse_channel.core.auth import TokenAuthenticator
-    from synapse_channel.core.message_forward_origin import ForwardOriginContext
-
-    class DeliveryModesContext(ForwardOriginContext, Protocol):
-        """Capabilities consumed by delivery modes handlers and their callees."""
-
-        @property
-        def acl_policy(self) -> AclPolicy | None:
-            """Return the acl policy used by this handler family."""
-            ...
-
-        @property
-        def authenticator(self) -> TokenAuthenticator | None:
-            """Return the authenticator used by this handler family."""
-            ...
-
-        @property
-        def stable_delivery_hub_id(self) -> str | None:
-            """Return the stable delivery hub id used by this handler family."""
-            ...
+    from synapse_channel.core.handlers.messaging_contexts import (
+        DeliveryModesContext as DeliveryModesContext,
+    )
 
 
 logger = logging.getLogger("synapse.delivery")

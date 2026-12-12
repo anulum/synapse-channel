@@ -18,6 +18,8 @@ import time
 from datetime import UTC, datetime
 from pathlib import Path
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
+
 # The only child is a fixed argv for the locally resolved notification program.
 from synapse_channel.core import process_launch
 from synapse_channel.core.approvals import build_approval_report
@@ -211,7 +213,7 @@ def _run(args: argparse.Namespace) -> int:
         return 2
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the owner-local ``attention`` CLI group."""
     parser = subparsers.add_parser("attention", help="Observe and manage local attention alerts.")
     group = parser.add_subparsers(dest="command", required=True)

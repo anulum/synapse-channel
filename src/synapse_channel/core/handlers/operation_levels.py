@@ -71,36 +71,10 @@ from synapse_channel.core.protocol import MessageType
 from synapse_channel.core.verb_registry import VerbSpec
 
 if TYPE_CHECKING:
-    from typing import Protocol
-
-    from synapse_channel.core.acl import AclPolicy
     from synapse_channel.core.acl import Target as AclTarget
-    from synapse_channel.core.handler_context import HandlerContext
-    from synapse_channel.core.operation_records import OperationLedger
-    from synapse_channel.core.role_grants import RoleGrants
-
-    class OperationLevelContext(HandlerContext, Protocol):
-        """Capabilities the level handler consumes beyond the shared ones."""
-
-        @property
-        def acl_policy(self) -> AclPolicy | None:
-            """Return the loaded access file, or ``None``."""
-            ...
-
-        @property
-        def operation_records(self) -> OperationLedger:
-            """Return the declared operations, their attempts, stops and levels."""
-            ...
-
-        @property
-        def ladder_enabled(self) -> bool:
-            """Return whether ``--ladder on`` routes every raise through judgement."""
-            ...
-
-        @property
-        def role_grants(self) -> RoleGrants | None:
-            """Return the role grants that tell a person from an automated identity."""
-            ...
+    from synapse_channel.core.handlers.operation_contexts import (
+        OperationLevelContext as OperationLevelContext,
+    )
 
 
 NO_JOURNAL = "no_journal"

@@ -17,6 +17,7 @@ from collections.abc import Callable, Coroutine
 from typing import Any
 
 from synapse_channel.claim_state import MAX_CLAIM_STATE_PHASE_TIMEOUT
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.git.staged_claim_check import (
     StagedClaimCheckResult,
     run_staged_claim_check,
@@ -69,7 +70,7 @@ def _cmd_git_claim_check(
     return 1
 
 
-def add_parser(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parser(subparsers: _SubParsers) -> None:
     """Register ``git-claim-check`` as its own lazy CLI unit."""
     parser = subparsers.add_parser(
         "git-claim-check",

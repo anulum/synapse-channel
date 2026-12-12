@@ -25,6 +25,7 @@ from synapse_channel.allowance_alert_delivery import (
     DirectedAllowanceAlert,
     deliver_allowance_alerts,
 )
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.client.agent import default_hub_uri
 from synapse_channel.core.allowance_alert_receipts import (
     default_alert_receipts,
@@ -109,7 +110,7 @@ def _dispatch(
 
 
 def add_allowance_alert_command(
-    commands: argparse._SubParsersAction[argparse.ArgumentParser],
+    commands: _SubParsers,
 ) -> None:
     """Register preview and exact-directed delivery with the entitlement CLI."""
     command = commands.add_parser(

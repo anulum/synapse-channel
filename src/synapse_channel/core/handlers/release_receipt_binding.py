@@ -30,25 +30,10 @@ from synapse_channel.core.verb_access import fixed_access
 from synapse_channel.core.verb_registry import VerbSpec
 
 if TYPE_CHECKING:
-    from typing import Protocol
-
-    from synapse_channel.core.auth import TokenAuthenticator
-    from synapse_channel.core.durable_ingress import DurableIngressQuota
-    from synapse_channel.core.handler_context import HandlerContext
+    from synapse_channel.core.lease_contexts import (
+        ReleaseReceiptBindingContext as ReleaseReceiptBindingContext,
+    )
     from synapse_channel.core.persistence import EventStore
-
-    class ReleaseReceiptBindingContext(HandlerContext, Protocol):
-        """Capabilities consumed by release-receipt binding handlers."""
-
-        @property
-        def authenticator(self) -> TokenAuthenticator | None:
-            """Return the hub authenticator, if configured."""
-            ...
-
-        @property
-        def guard_evidence_quota(self) -> DurableIngressQuota:
-            """Return the bounded evidence ingress quota shared by evidence verbs."""
-            ...
 
 
 async def _send_error(

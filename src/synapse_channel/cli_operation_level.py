@@ -35,6 +35,7 @@ from typing import Any
 
 from synapse_channel.cli_hub_request import ask_hub
 from synapse_channel.cli_messaging_types import AgentFactory
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.core.operation_levels import ALREADY_AT_LEVEL, LEVEL_RECORDED, LEVELS
 from synapse_channel.core.protocol import MessageType
@@ -134,7 +135,7 @@ def cmd_level(args: argparse.Namespace) -> int:
 
 
 def add_level_parser(
-    actions: argparse._SubParsersAction[argparse.ArgumentParser],
+    actions: _SubParsers,
     add_connection: Callable[[argparse.ArgumentParser], None],
 ) -> None:
     """Register ``synapse operation level`` with the identity and connection arguments."""

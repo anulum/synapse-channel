@@ -31,16 +31,10 @@ from synapse_channel.core.journal import record_chat
 from synapse_channel.core.protocol import is_recipient
 
 if TYPE_CHECKING:
-    from typing import Protocol
-
     from synapse_channel.core.handlers.messaging import MessagingContext
-
-    class DeadLetterEscalation(Protocol):
-        """The existing escalation callback bound to this routing hub."""
-
-        async def __call__(self, *, target: str, count: int, sender: str) -> None:
-            """Publish the already counted blackhole signal after chat fanout."""
-            ...
+    from synapse_channel.core.handlers.messaging_contexts import (
+        DeadLetterEscalation as DeadLetterEscalation,
+    )
 
 
 @dataclass(frozen=True)

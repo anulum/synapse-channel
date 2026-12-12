@@ -26,18 +26,9 @@ from synapse_channel.core.protocol import MessageType
 from synapse_channel.core.verb_registry import VerbSpec
 
 if TYPE_CHECKING:
-    from typing import Protocol
-
-    from synapse_channel.core.acl import AclPolicy
-    from synapse_channel.core.handler_context import HandlerContext
-
-    class GuardrailContext(HandlerContext, Protocol):
-        """Read the hub ACL in addition to the shared journal and transport."""
-
-        @property
-        def acl_policy(self) -> AclPolicy | None:
-            """Return the policy granting an identity permission to record."""
-            ...
+    from synapse_channel.core.handlers.coordination_contexts import (
+        GuardrailContext as GuardrailContext,
+    )
 
 
 _QUOTAS: WeakKeyDictionary[GuardrailContext, DurableIngressQuota] = WeakKeyDictionary()

@@ -12,6 +12,7 @@ from typing import cast
 
 import pytest
 
+from invalid_arguments import invalid_arguments
 from synapse_channel.core.message_auth import MessageAuthKey, sign_frame
 from synapse_channel.core.protected_write_request import parse_protected_write_request
 from synapse_channel.core.protected_write_result import (
@@ -140,7 +141,9 @@ def test_invalid_or_unreserved_state_refuses(field: str, value: object) -> None:
 
 
 @pytest.mark.parametrize("mutation", ["wrong-type", "no-proof", "bad-reasons"])
-def test_result_requires_declared_proof_and_reason_vocabulary(mutation: str) -> None:
+def test_result_requires_declared_proof_and_reason_vocabulary(
+    mutation: str, pytestconfig: pytest.Config
+) -> None:
     request, result = _result("status")
     codes = frozenset({"denied"})
     if mutation == "wrong-type":
@@ -150,9 +153,14 @@ def test_result_requires_declared_proof_and_reason_vocabulary(mutation: str) -> 
     else:
         codes = cast(frozenset[str], ["denied"])
     with pytest.raises(ProtectedWriteResultError):
-        parse_protected_write_result(
-            json.dumps(result), request=json.dumps(request), limits=LIMITS, reason_codes=codes
-        )
+        with invalid_arguments(
+            pytestconfig,
+            "core.protected_write_result",
+            *(("reason_codes",) if mutation == "bad-reasons" else ()),
+        ):
+            parse_protected_write_result(
+                json.dumps(result), request=json.dumps(request), limits=LIMITS, reason_codes=codes
+            )
 
 
 def test_enrolled_reason_code_allowed_without_private_free_text() -> None:

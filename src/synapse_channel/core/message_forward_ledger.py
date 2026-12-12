@@ -33,7 +33,7 @@ import threading
 import weakref
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any, Literal, cast
+from typing import Any, Literal, Protocol, cast
 
 logger = logging.getLogger("synapse.message_forward")
 
@@ -174,19 +174,43 @@ class PendingPeerSummary:
     oldest_pending_seconds: float
 
 
+class _ForwardCursor(Protocol):
+    """Results used by the forwarding ledger on SQLite and SQLCipher."""
+
+    @property
+    def rowcount(self) -> int:
+        """Return the number of rows changed by the statement."""
+
+    def fetchone(self) -> tuple[Any, ...] | None:
+        """Return the next row, if present."""
+
+    def fetchall(self) -> list[tuple[Any, ...]]:
+        """Return the remaining result rows."""
+
+
+class _ForwardConnection(Protocol):
+    """The DB-API operations required from either event store driver."""
+
+    def execute(self, sql: str, parameters: tuple[Any, ...] = (), /) -> _ForwardCursor:
+        """Execute one statement with positional parameters."""
+
+    def commit(self) -> None:
+        """Commit pending changes on this connection."""
+
+
 class MessageForwardLedger:
     """Durable outbox, inbound dedupe and remote-delivery routes for message forwarding.
 
     Parameters
     ----------
-    connection : sqlite3.Connection
+    connection : SQLite or SQLCipher connection
         The connection to create the tables on; shared with the event store when durable.
     lock : Any
         The re-entrant lock guarding ``connection``; shared with the event store when
         durable. :meth:`expire_due` writes and re-reads rows while holding it.
     """
 
-    def __init__(self, connection: sqlite3.Connection, lock: Any) -> None:
+    def __init__(self, connection: _ForwardConnection, lock: Any) -> None:
         self._conn = connection
         self._lock = lock
         with self._lock:

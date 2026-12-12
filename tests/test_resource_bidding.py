@@ -12,6 +12,9 @@ import json
 from pathlib import Path
 from typing import cast
 
+import pytest
+
+from invalid_arguments import invalid_arguments
 from synapse_channel.core.capability_directory import (
     CapabilityDirectory,
     CapabilityDirectoryEntry,
@@ -101,13 +104,16 @@ def test_resource_bids_can_include_zero_score_diagnostics() -> None:
     assert report.candidates[1].reasons == ("capacity:1",)
 
 
-def test_resource_bids_malformed_limit_falls_back_to_default_bound() -> None:
-    report = recommend_resource_bids(
-        {"task_id": "TRAIN", "title": "gpu cpu docs training"},
-        _directory(),
-        include_zero=True,
-        limit=cast(int, float("inf")),
-    )
+def test_resource_bids_malformed_limit_falls_back_to_default_bound(
+    pytestconfig: pytest.Config,
+) -> None:
+    with invalid_arguments(pytestconfig, "core.resource_bidding", "limit"):
+        report = recommend_resource_bids(
+            {"task_id": "TRAIN", "title": "gpu cpu docs training"},
+            _directory(),
+            include_zero=True,
+            limit=cast(int, float("inf")),
+        )
 
     assert [candidate.resource_kind for candidate in report.candidates] == ["gpu", "cpu"]
 

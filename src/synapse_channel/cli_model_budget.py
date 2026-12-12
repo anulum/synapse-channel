@@ -20,6 +20,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import cast
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.core.allowance_fingerprint import (
     AllowanceFingerprintError,
     default_fingerprint_key_path,
@@ -105,7 +106,7 @@ def _cmd_budget(args: argparse.Namespace) -> int:
     return 0
 
 
-def add_budget_parser(commands: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_budget_parser(commands: _SubParsers) -> None:
     """Register the models budget subcommand with explicit account provenance."""
     command = commands.add_parser("budget", help="Read a native model allowance snapshot.")
     command.add_argument("reader", choices=READERS)

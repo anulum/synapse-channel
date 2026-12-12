@@ -48,6 +48,7 @@ from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import Any
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.core.identity_keys import IdentityKeyError, load_signing_key
 from synapse_channel.core.peer_identity import (
     PeerRegistrationSigner,
@@ -190,7 +191,7 @@ def _request(args: argparse.Namespace) -> int:
     return 0 if _request_succeeded(args.action, result) else 1
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register ``synapse spend``."""
     root = subparsers.add_parser(
         "spend", help="Operate a shared-pool owner's spend ledger, or ask an owner hub."

@@ -10,7 +10,10 @@ from __future__ import annotations
 
 from typing import cast
 
+import pytest
+
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
+from invalid_arguments import invalid_arguments
 from synapse_channel.core.dead_letters import (
     DEFAULT_DEAD_LETTER_MAX_AGE_SECONDS,
     DEFAULT_DEAD_LETTER_TARGETS,
@@ -76,8 +79,11 @@ class TestLedger:
         assert DeadLetterLedger().max_targets == DEFAULT_DEAD_LETTER_TARGETS
         assert DeadLetterLedger(max_targets=0).max_targets == 1
 
-    def test_non_finite_bound_and_timestamp_degrade_to_finite_values(self) -> None:
-        ledger = DeadLetterLedger(max_targets=cast(int, float("inf")))
+    def test_non_finite_bound_and_timestamp_degrade_to_finite_values(
+        self, pytestconfig: pytest.Config
+    ) -> None:
+        with invalid_arguments(pytestconfig, "core.dead_letters", "max_targets"):
+            ledger = DeadLetterLedger(max_targets=cast(int, float("inf")))
 
         count = ledger.record("A", sender="X", ts=float("nan"))
         snapshot = ledger.snapshot(now=0.0)

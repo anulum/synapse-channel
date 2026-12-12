@@ -110,6 +110,33 @@ The `Makefile` wraps the common tasks (`make help` lists them):
 | `make reuse` | SPDX/REUSE licensing compliance |
 | `make preflight` | exhaustive opt-in local gate when resources are explicitly reserved |
 
+## Development and notebook locks
+
+The [minimum dependency policy](docs/installation.md#minimum-supported-dependencies)
+covers the installed package. For development, the PEP 735 `dev` group pins
+the shared test and analysis tools. The `assurance` group includes those tools,
+a Jupyter kernel, the notebook executor and the build backend. Neither group
+adds dependencies to a normal installation.
+
+Use the command in the header of `.github/requirements/requirements-dev.txt`
+to regenerate the hash-locked development environment. Export the notebook
+environment with the same resolutions for shared packages. Preserve the
+license header on both generated files.
+
+```bash
+uv pip compile pyproject.toml --group assurance --universal --python-version 3.11 \
+  --constraint .github/requirements/requirements-dev.txt --only-binary :all: \
+  --no-header --format pylock.toml --output-file pylock.toml
+# Restore the license header before formatting the generated file.
+taplo fmt --config .taplo.toml pylock.toml
+```
+
+The lint job syncs the PEP 751 export into a fresh environment with
+`--require-hashes`, installs the checkout without index access and runs all
+notebooks in local kernels. An error or an unexecuted code cell fails the job.
+The [tutorial](docs/tutorial.md) uses a disposable hub, so it needs no
+running service.
+
 ## Complete CI shards
 
 The Linux planning job collects the modules for each interpreter and publishes
@@ -117,6 +144,24 @@ one immutable assignment per lane. It checks the assignment's complete module
 union and emits the matrix indices before the eight shards per interpreter can
 start. Each worker checks its own pytest collection against the assigned lane and
 records the plan digest with the results.
+
+Each Python 3.12 Linux worker first runs its assigned tests with Typeguard
+checking `synapse_channel`, including all collection items. The same plan,
+host tools and random seed apply to the separate coverage run. Instrumentation
+and unresolved type warnings fail the worker. Only the ordinary run supplies
+timings and coverage. To reproduce the runtime checks for a module, use
+
+```bash
+python -m pytest tests/test_merkle.py --typeguard-packages=synapse_channel \
+  --typeguard-collection-check-strategy=ALL_ITEMS --no-cov \
+  -W error::typeguard.InstrumentationWarning -W error::typeguard.TypeHintWarning
+```
+
+Negative tests that deliberately violate an annotation must also verify
+the domain response. For a synchronous call, `tests/invalid_arguments.py`
+checks the exact sequence of module and argument names before letting the
+application validate the input. A missing or additional violation fails the
+test. Keep the scope to one call. Return type failures always propagate.
 
 The planner schedules whole modules longest first onto the least-loaded worker.
 Measured weights come from complete xunit1 JUnit reports from a qualified push to
@@ -502,8 +547,8 @@ installed authority, migration exclusion or recovery custody.
   `.github/requirements/requirements-semgrep.txt` into its own environment.
 - **OSV-Scanner.** The CI lint job installs one pinned OSV-Scanner release
   (`tools/install_osv_scanner.py` checks the checksum document and the binary
-  against two SHA-256 pins) and scans every committed requirement profile and
-  npm lock file but Semgrep's own (`tools/run_osv_scanner.sh`), which
+  against two SHA-256 pins) and scans `pylock.toml`, the npm locks and every
+  committed requirement profile except Semgrep's (`tools/run_osv_scanner.sh`), which
   `tools/pip_audit_gate.py` audits against OSV in the same step. A known
   vulnerability fails the job; the fix is a dependency update, never an ignore
   entry. The one exception is an owner-granted entry of at most thirty days in

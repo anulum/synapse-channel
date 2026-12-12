@@ -28,6 +28,7 @@ from collections.abc import AsyncIterator
 from typing import Any
 
 from synapse_channel.cli_messaging_types import AgentFactory
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.client.agent import SynapseAgent, default_hub_uri
 from synapse_channel.connect_failures import closed_after_ready, describe_connect_failure
 from synapse_channel.core.protocol import MessageType
@@ -254,7 +255,7 @@ def _add_common(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--json", action="store_true", help="Print the verdict as JSON.")
 
 
-def add_handover_parsers(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_handover_parsers(actions: _SubParsers) -> None:
     """Register ``mailbox handover`` and ``mailbox close``."""
     handover = actions.add_parser(
         "handover", help="Re-address a name's pending mail to a successor through the hub."

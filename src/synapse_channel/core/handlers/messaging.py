@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import asyncio
 import time
-from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from functools import partial
 from typing import TYPE_CHECKING, Any
@@ -51,158 +50,9 @@ from synapse_channel.core.verb_access import message_access
 from synapse_channel.core.verb_registry import VerbSpec
 
 if TYPE_CHECKING:
-    from typing import Protocol
-
-    from synapse_channel.core.acl import AclPolicy
-    from synapse_channel.core.channels import ChannelRegistry
-    from synapse_channel.core.chat_dedupe import ChatDedupe
-    from synapse_channel.core.dead_letter_forwarding import DeadLetterForwarder
-    from synapse_channel.core.dead_letters import DeadLetterLedger
-    from synapse_channel.core.durable_ingress import DurableIngressQuota
-    from synapse_channel.core.handlers.delivery_feedback import DeliveryFeedbackContext
-    from synapse_channel.core.mailbox_pending import MailboxPendingTracker
-    from synapse_channel.core.message_forward_origin import ForwardOriginContext
-    from synapse_channel.core.namespace_ownership import NamespaceOwnership
-    from synapse_channel.core.operator_relay_transport import OperatorRelayPeer
-
-    class MessagingContext(DeliveryFeedbackContext, ForwardOriginContext, Protocol):
-        """Capabilities consumed by messaging handlers and their callees."""
-
-        @property
-        def acl_policy(self) -> AclPolicy | None:
-            """Return the acl policy used by this handler family."""
-            ...
-
-        async def broadcast_directed(
-            self, data: dict[str, Any], *, names: Iterable[str], sender_socket: Any
-        ) -> frozenset[str]:
-            """Return successful writes to recipients and granted observers only."""
-            ...
-
-        @property
-        def channels(self) -> ChannelRegistry:
-            """Return the channels used by this handler family."""
-            ...
-
-        @property
-        def chat_dedupe(self) -> ChatDedupe:
-            """Return the chat dedupe used by this handler family."""
-            ...
-
-        @property
-        def dead_letter_escalation_threshold(self) -> int:
-            """Return the dead letter escalation threshold used by this handler family."""
-            ...
-
-        @property
-        def dead_letter_forwarder(self) -> DeadLetterForwarder | None:
-            """Return the dead letter forwarder used by this handler family."""
-            ...
-
-        @property
-        def dead_letters(self) -> DeadLetterLedger:
-            """Return the dead letters used by this handler family."""
-            ...
-
-        @property
-        def durable_ingress_quota(self) -> DurableIngressQuota | None:
-            """Return the durable ingress quota used by this handler family."""
-            ...
-
-        @property
-        def mailbox_pending(self) -> MailboxPendingTracker:
-            """Return the mailbox pending used by this handler family."""
-            ...
-
-        async def mirror_to_relay(self, data: dict[str, Any]) -> None:
-            """Mirror one broadcast to the lite relay log via :class:`RelayMirror`.
-
-            Handler surface: the chat handler mirrors a channel-scoped message it
-            fans out itself; the append, lite encoding, and bounded trimming live in
-            :class:`~synapse_channel.core.hub_relay.RelayMirror`.
-            """
-            ...
-
-        @property
-        def namespace_ownership(self) -> NamespaceOwnership | None:
-            """Return the namespace ownership used by this handler family."""
-            ...
-
-        def next_msg_id(self) -> int:
-            """Return a strictly increasing per-hub message sequence number."""
-            ...
-
-        @property
-        def observed_asserting_hubs(self) -> Callable[[str], Iterable[str]] | None:
-            """Return the observed asserting hubs used by this handler family."""
-            ...
-
-        def observing_identities(self, target: str) -> tuple[str, ...]:
-            """Return connected identities the ACL policy grants ``observe`` on ``target``.
-
-            Under directed-message routing an observer (a live monitor or auditor) still
-            receives a directed message it is not a party to only when it holds an
-            ``observe`` grant. With no ACL policy configured there are no observers, so
-            directed routing narrows to the recipients alone; the grant is scoped to the
-            observer's own namespace, so an operator designates observers without opening
-            the traffic to everyone.
-            """
-            ...
-
-        def online_agents(self) -> list[str]:
-            """Return the sorted names of currently registered agents."""
-            ...
-
-        def permitted_role_claims(self, name: str, roles: tuple[str, ...]) -> tuple[str, ...]:
-            """Return the subset of declared ``roles`` ``name`` is permitted to bind.
-
-            With role-claim enforcement off — the default open/loopback posture — every
-            declared role is permitted, so a single-user dev hub binds roles exactly as
-            before. With ``--require-role-claim`` on, a role is kept when either:
-
-            - the role-grant store (``synapse role`` / ``--role-grants``) authorises
-            ``name`` for it, or
-            - the loaded ACL policy grants ``role-claim`` on target kind ``role`` for
-            that role value (namespace-scoped like every other ACL rule).
-
-            An unauthorised role is dropped and logged as a squatting attempt rather
-            than dropping the socket. Enforcement with no store and no matching ACL
-            rule denies the claim (fail closed). The gate keys off the self-reported
-            ``name``, so pair it with a connect token and identity binding to be a real
-            boundary.
-            """
-            ...
-
-        def recipients_without_live_waiter(self, recipients: Iterable[str]) -> tuple[str, ...]:
-            """Present recipients with no proof of liveness — the ones to warn about.
-
-            Thin wrapper over
-            :meth:`~synapse_channel.core.hub_liveness.HubLivenessView.recipients_without_live_waiter`,
-            kept because the chat handler and tests call ``hub.recipients_without_live_waiter``.
-            """
-            ...
-
-        @property
-        def relay_peers(self) -> dict[str, OperatorRelayPeer] | None:
-            """Return the relay peers used by this handler family."""
-            ...
-
-        def roles_of(self, name: str) -> tuple[str, ...]:
-            """Return the roles ``name`` currently answers to (empty tuple if none)."""
-            ...
-
-        def set_agent_roles(self, name: str, roles: tuple[str, ...]) -> None:
-            """Bind the roles an agent answers to, as declared on its registration heartbeat."""
-            ...
-
-        def set_wake_capability(self, name: str, capability: str) -> None:
-            """Bind the receiver wake capability declared on an identity's registration."""
-            ...
-
-        @property
-        def warn_stale_recipients(self) -> bool:
-            """Return the warn stale recipients used by this handler family."""
-            ...
+    from synapse_channel.core.handlers.messaging_contexts import (
+        MessagingContext as MessagingContext,
+    )
 
 
 MAX_CLIENT_MSG_ID_BYTES = 256

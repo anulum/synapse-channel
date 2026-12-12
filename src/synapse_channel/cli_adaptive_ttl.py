@@ -13,6 +13,7 @@ import argparse
 import json
 import sys
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.core.adaptive_ttl import (
     DEFAULT_CURRENT_TTL_SECONDS,
     DEFAULT_MAX_TTL_SECONDS,
@@ -50,7 +51,7 @@ def _cmd_ttl_advice(args: argparse.Namespace) -> int:
     return 0
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the ``ttl-advice`` subparser."""
     parser = subparsers.add_parser(
         "ttl-advice",

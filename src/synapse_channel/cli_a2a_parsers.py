@@ -15,6 +15,7 @@ from synapse_channel.cli_a2a_card import _cmd_a2a_card
 from synapse_channel.cli_a2a_client import add_parsers as add_client_parsers
 from synapse_channel.cli_a2a_interop import add_parsers as add_interop_parsers
 from synapse_channel.cli_a2a_serve import _cmd_a2a_serve
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.client.agent import default_hub_uri
 
 
@@ -42,7 +43,7 @@ def _add_handoff_target_arguments(serve: argparse.ArgumentParser) -> None:
     )
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register A2A bridge subcommands."""
     add_interop_parsers(subparsers)
     add_client_parsers(subparsers)

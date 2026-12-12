@@ -13,6 +13,7 @@ from typing import Any, cast
 
 import pytest
 
+from invalid_arguments import invalid_arguments
 from synapse_channel.core.delivery_modes import DeliveryRefusal
 from synapse_channel.core.hub_clients import HubClientRegistry
 from synapse_channel.core.wake_capability import WAKE_DIRECT, WAKE_UNKNOWN
@@ -75,12 +76,20 @@ def test_capacity_predicates_clamp_limits_and_track_unauthenticated_clients() ->
     assert not registry.unauthenticated_at_capacity()
 
 
-def test_capacity_predicates_reject_non_finite_limits() -> None:
-    registry = _registry(
-        max_clients=cast(int, float("inf")),
-        max_unauth_clients=cast(int, float("nan")),
-        max_connections_per_host=cast(int, float("inf")),
-    )
+def test_capacity_predicates_reject_non_finite_limits(pytestconfig: pytest.Config) -> None:
+    """Check every out-of-contract input and the resulting single-client limit."""
+    limits = {
+        "max_clients": cast(int, float("inf")),
+        "max_unauth_clients": cast(int, float("nan")),
+        "max_connections_per_host": cast(int, float("inf")),
+    }
+    with invalid_arguments(
+        pytestconfig,
+        "core.hub_clients",
+        *limits,
+        *(f"core.connection_capacity:{name}" for name in limits),
+    ):
+        registry = _registry(**limits)
     socket = _Socket()
 
     assert registry.max_clients == 1

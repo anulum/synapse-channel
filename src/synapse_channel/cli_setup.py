@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any, cast
 from urllib.parse import urlsplit
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.client.agent import default_hub_uri
 from synapse_channel.setup_authorization import (
     SetupAuthorizationError,
@@ -478,7 +479,7 @@ def _cmd_verify(
     return 0 if document["outcome"] == "verified" else 1
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register machine-readable setup inspection and authorized application."""
     setup = subparsers.add_parser(
         "setup",

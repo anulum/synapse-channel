@@ -35,6 +35,7 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.cli_participants import (
     DEFAULT_ASK_TIMEOUT,
     PROVIDERS,
@@ -194,7 +195,7 @@ def _print_plan(workspace: Path, seats: list[str], *, doctor_ok: bool) -> None:
     print(f"  {step}. watch the fleet:                   synapse dashboard")
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the ``synapse fleet-init`` command."""
     parser = subparsers.add_parser(
         "fleet-init",

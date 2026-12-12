@@ -49,6 +49,7 @@ from synapse_channel.cli_doctor_mcp_config import (
 from synapse_channel.cli_doctor_mcp_hosts import default_project, diagnose_mcp_hosts
 from synapse_channel.cli_doctor_orphans import add_orphan_doctor_argument, orphan_diagnoses
 from synapse_channel.cli_doctor_token_set import diagnose_token_set
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.cli_queries import AgentFactory
 from synapse_channel.client.agent import SynapseAgent, default_hub_uri
 from synapse_channel.client.diagnostics import (
@@ -831,7 +832,7 @@ def _add_trust_arguments(doctor: argparse.ArgumentParser) -> None:
     )
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the ``doctor`` subparser on the top-level CLI."""
     doctor = subparsers.add_parser(
         "doctor",

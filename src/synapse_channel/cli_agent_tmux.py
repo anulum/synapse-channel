@@ -32,6 +32,7 @@ from synapse_channel.agent_tmux_types import (
     AgentTmuxWakeResult,
 )
 from synapse_channel.agent_tmux_wait import wait_and_wake
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.client.agent import default_hub_uri
 from synapse_channel.core import process_launch
 from synapse_channel.terminal_text import terminal_text
@@ -222,7 +223,7 @@ def _add_common_args(
 
 
 def register_parsers(
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
+    subparsers: _SubParsers,
     *,
     command_name: str,
     command_help: str,
@@ -300,7 +301,7 @@ def register_parsers(
     wait.set_defaults(func=_cmd_agent_tmux)
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the generic ``agent-tmux`` subparser group."""
     register_parsers(
         subparsers,

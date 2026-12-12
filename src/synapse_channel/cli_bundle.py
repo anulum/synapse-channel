@@ -14,6 +14,7 @@ import json
 import sys
 from pathlib import Path
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.core.acl import AclError, load_acl_policy
 from synapse_channel.core.forensic_bundle import (
     LEVEL_AUTHORITATIVE,
@@ -91,7 +92,7 @@ def _cmd_verify(args: argparse.Namespace) -> int:
     return 0
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register ``synapse bundle`` (``export`` and ``verify``)."""
     bundle_parser = subparsers.add_parser(
         "bundle",

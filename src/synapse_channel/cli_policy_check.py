@@ -22,6 +22,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.cli_policy_signing import load_trust_bundle
 from synapse_channel.core.policy_engine import (
     FAIL,
@@ -403,7 +404,7 @@ def _build_policy_report(
     return report, blocked
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the ``policy-check`` subparser."""
     parser = subparsers.add_parser(
         "policy-check",

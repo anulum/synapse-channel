@@ -55,24 +55,10 @@ from synapse_channel.core.approvals import (
 from synapse_channel.core.journal import record_verdict_record_refused
 
 if TYPE_CHECKING:
-    from typing import Protocol
-
     from synapse_channel.core.approval_load import ApprovalLoad, ApprovalLoadReservation
-    from synapse_channel.core.handler_context import HandlerContext
-    from synapse_channel.core.role_grants import RoleGrants
-
-    class ApprovalLoadContext(HandlerContext, Protocol):
-        """Capabilities the approval-load admission consumes."""
-
-        @property
-        def approval_load(self) -> ApprovalLoad | None:
-            """Return the hub's approval-load state, or ``None`` with no policy declared."""
-            ...
-
-        @property
-        def role_grants(self) -> RoleGrants | None:
-            """Return the hub's role grants, which tell which roles an approver holds."""
-            ...
+    from synapse_channel.core.handlers.identity_contexts import (
+        ApprovalLoadContext as ApprovalLoadContext,
+    )
 
 
 NO_JOURNAL_REFUSAL = "approval-load policy needs a durable journal"

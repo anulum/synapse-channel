@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import json
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.core.operation_report import (
     operation_report_to_json,
     render_lines,
@@ -41,7 +42,7 @@ def _cmd_report(args: argparse.Namespace) -> int:
     return 1 if report.state == "not recorded" else 0
 
 
-def add_report_parser(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_report_parser(actions: _SubParsers) -> None:
     """Register ``synapse operation report``.
 
     Parameters

@@ -14,6 +14,7 @@ import json
 import sys
 import time
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.core.compliance import (
     FRAMEWORKS,
     assess_retention,
@@ -69,7 +70,7 @@ def _cmd_compliance(args: argparse.Namespace) -> int:
         return 2
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register all local record-observation verbs and their explicit budgets.
 
     Parameters

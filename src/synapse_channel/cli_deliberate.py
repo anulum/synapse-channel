@@ -26,6 +26,7 @@ import json
 import sys
 from pathlib import Path
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.core.deliberation import (
     DeliberationError,
     export_package_from_mapping,
@@ -123,7 +124,7 @@ def _cmd_verify(args: argparse.Namespace) -> int:
     return 1
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the ``deliberate`` conclude/verify commands."""
     group = subparsers.add_parser(
         "deliberate",

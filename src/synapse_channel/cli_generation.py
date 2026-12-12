@@ -23,6 +23,7 @@ import sys
 from collections.abc import Mapping
 from pathlib import Path
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.core.generation_chain import (
     STATUS_CREATED,
     GenerationChainError,
@@ -113,7 +114,7 @@ def _dispatch(args: argparse.Namespace) -> int:
         return EXIT_INVALID
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register ``synapse generation`` with ``head``, ``read``, ``publish``, and ``seal``.
 
     Parameters

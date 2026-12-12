@@ -55,26 +55,11 @@ from synapse_channel.core.protocol import MessageType
 from synapse_channel.core.verb_registry import VerbSpec
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
-    from typing import Protocol
-
     from synapse_channel.core.acl import Target as AclTarget
-    from synapse_channel.core.handlers.messaging import MessagingContext
-    from synapse_channel.core.mailbox_handover import HandoverLedger
+    from synapse_channel.core.handlers.messaging_contexts import (
+        MailboxHandoverContext as MailboxHandoverContext,
+    )
     from synapse_channel.core.persistence import EventStore
-
-    class MailboxHandoverContext(MessagingContext, Protocol):
-        """Capabilities consumed by the mailbox handover handler."""
-
-        @property
-        def mailbox_custodians(self) -> Mapping[str, str] | None:
-            """Return the validated custodian entries, or ``None`` when the hub has none."""
-            ...
-
-        @property
-        def mailbox_handovers(self) -> HandoverLedger:
-            """Return the idempotency keys of journalled handovers."""
-            ...
 
 
 @dataclass(frozen=True)

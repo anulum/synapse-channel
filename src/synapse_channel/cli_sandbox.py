@@ -41,6 +41,7 @@ import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.sandbox_paths import PreopenCheck, check_preopen_host
 from synapse_channel.core.sandbox_policy import (
@@ -334,7 +335,7 @@ def _print_receipt(receipt: RunReceipt, *, json_out: bool) -> None:
         print(f"reason: {receipt['reason']}")
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the ``sandbox`` command group."""
     parser = subparsers.add_parser(
         "sandbox",

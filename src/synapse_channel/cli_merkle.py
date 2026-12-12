@@ -26,6 +26,7 @@ import sqlite3
 import sys
 from pathlib import Path
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.core.merkle import (
     proof_from_json,
     proof_to_json,
@@ -266,7 +267,7 @@ def _cmd_keygen(args: argparse.Namespace) -> int:
     return 0
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the ``merkle`` subcommand and its actions."""
     merkle = subparsers.add_parser(
         "merkle",

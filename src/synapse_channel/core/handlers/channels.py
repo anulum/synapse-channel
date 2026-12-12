@@ -24,23 +24,7 @@ from synapse_channel.core.verb_access import field_access
 from synapse_channel.core.verb_registry import VerbSpec
 
 if TYPE_CHECKING:
-    from typing import Protocol
-
-    from synapse_channel.core.channels import ChannelRegistry
-    from synapse_channel.core.handler_context import HandlerContext
-
-    class ChannelsContext(HandlerContext, Protocol):
-        """Capabilities consumed by channels handlers and their callees."""
-
-        @property
-        def channels(self) -> ChannelRegistry:
-            """Return the channels used by this handler family."""
-            ...
-
-        @property
-        def max_history(self) -> int:
-            """Return the max history used by this handler family."""
-            ...
+    from synapse_channel.core.handlers.query_contexts import ChannelsContext as ChannelsContext
 
 
 async def _reply(

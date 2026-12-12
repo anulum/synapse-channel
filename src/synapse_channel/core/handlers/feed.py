@@ -31,26 +31,8 @@ from synapse_channel.core.verb_access import feed_ack_access, feed_bind_access
 from synapse_channel.core.verb_registry import VerbSpec
 
 if TYPE_CHECKING:
-    from typing import Protocol
-
-    from synapse_channel.core.feed import FeedLedger
-    from synapse_channel.core.handler_context import HandlerContext
+    from synapse_channel.core.handlers.query_contexts import FeedContext as FeedContext
     from synapse_channel.core.persistence import EventStore
-
-    class FeedContext(HandlerContext, Protocol):
-        """Capabilities consumed by the feed handlers."""
-
-        feed_ledger: FeedLedger
-        """What this hub served each consumer, and the acks its journal holds."""
-
-        @property
-        def stable_delivery_hub_id(self) -> str | None:
-            """Return the operator's configured hub id, or ``None`` for a per-process one."""
-            ...
-
-        def roles_of(self, name: str) -> tuple[str, ...]:
-            """Return the roles ``name`` currently answers to (empty tuple if none)."""
-            ...
 
 
 def _correlation(data: dict[str, Any]) -> dict[str, str]:

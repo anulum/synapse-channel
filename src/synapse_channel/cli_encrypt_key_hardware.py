@@ -22,6 +22,7 @@ import getpass
 import os
 from collections.abc import Callable
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.core.at_rest_pkcs11 import DEFAULT_KEK_LABEL
 from synapse_channel.core.at_rest_tpm2 import DEFAULT_TPM2_TCTI
 
@@ -177,7 +178,7 @@ def _cmd_generate_wrapped_cloud_hsm(args: argparse.Namespace) -> int:
     return 0
 
 
-def _add_cloud_hsm_parser(nested: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def _add_cloud_hsm_parser(nested: _SubParsers) -> None:
     """Register the ``generate-wrapped-cloud-hsm`` subcommand parser."""
     cloud_hsm = nested.add_parser(
         "generate-wrapped-cloud-hsm",
@@ -225,7 +226,7 @@ def _add_cloud_hsm_parser(nested: argparse._SubParsersAction[argparse.ArgumentPa
     cloud_hsm.set_defaults(func=_cmd_generate_wrapped_cloud_hsm)
 
 
-def add_hardware_parsers(nested: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_hardware_parsers(nested: _SubParsers) -> None:
     """Register the hardware-backed ``generate-wrapped-*`` subcommands."""
     pkcs11 = nested.add_parser(
         "generate-wrapped-pkcs11",

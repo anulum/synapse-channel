@@ -21,6 +21,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.core.acl import AclError, Target, evaluate_access, load_acl_policy
 from synapse_channel.core.protocol import loads_document
 
@@ -88,7 +89,7 @@ def _cmd_acl_shadow(args: argparse.Namespace) -> int:
     return 0
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the ``acl`` subparser group."""
     acl = subparsers.add_parser("acl", help="Shadow-mode ACL evaluation (non-blocking).")
     nested = acl.add_subparsers(dest="acl_command", required=True)

@@ -19,6 +19,7 @@ import argparse
 import json
 import sys
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.core.trust_graph import (
     graph_involving,
     render_trust_graph_dot,
@@ -49,7 +50,7 @@ def _cmd_trust_graph(args: argparse.Namespace) -> int:
     return 0
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the ``trust-graph`` subparser."""
     parser = subparsers.add_parser(
         "trust-graph",

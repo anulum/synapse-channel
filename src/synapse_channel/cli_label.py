@@ -27,6 +27,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from synapse_channel.agent_tmux_types import run_tmux_command
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.service_setup import default_synapse_bin
 from synapse_channel.terminal_label import (
     NOT_DECLARED,
@@ -133,7 +134,7 @@ def _cmd_label(args: argparse.Namespace) -> int:
     return 1
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the ``label`` command."""
     label = subparsers.add_parser(
         "label",

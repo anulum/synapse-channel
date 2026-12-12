@@ -31,6 +31,7 @@ import argparse
 from dataclasses import dataclass, field
 
 from synapse_channel.cli_argparse_introspection import parser_long_options, parser_subparsers
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 
 
 @dataclass(frozen=True)
@@ -292,7 +293,7 @@ def _cmd_completions(args: argparse.Namespace) -> int:
     return 0
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the ``completions`` subparser."""
     completions = subparsers.add_parser(
         "completions",

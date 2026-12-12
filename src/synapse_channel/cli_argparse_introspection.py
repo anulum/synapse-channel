@@ -22,6 +22,8 @@ from __future__ import annotations
 import argparse
 from dataclasses import dataclass
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
+
 __all__ = [
     "SubparserEntry",
     "SubparserSnapshot",
@@ -70,7 +72,7 @@ class SubparserSnapshot:
 
 
 def snapshot_subparsers(
-    action: argparse._SubParsersAction[argparse.ArgumentParser],
+    action: _SubParsers,
 ) -> SubparserSnapshot:
     """Record the subcommands ``action`` holds now, for :func:`restore_subparsers`.
 
@@ -87,9 +89,7 @@ def snapshot_subparsers(
     return SubparserSnapshot(frozenset(action.choices), len(action._choices_actions))
 
 
-def restore_subparsers(
-    action: argparse._SubParsersAction[argparse.ArgumentParser], snapshot: SubparserSnapshot
-) -> None:
+def restore_subparsers(action: _SubParsers, snapshot: SubparserSnapshot) -> None:
     """Withdraw every subcommand ``action`` gained after ``snapshot`` was taken.
 
     Names and aliases added since then stop being accepted, and their help

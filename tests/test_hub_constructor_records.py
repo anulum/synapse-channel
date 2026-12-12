@@ -15,6 +15,7 @@ from typing import Unpack, cast
 
 import pytest
 
+from invalid_arguments import invalid_arguments
 from synapse_channel.core import hub_checkpoint as checkpoint_module
 from synapse_channel.core.attachment_serving import AttachmentServingPolicy
 from synapse_channel.core.attachment_store import AttachmentStore
@@ -70,10 +71,14 @@ def test_grouped_and_legacy_sources_cannot_be_combined() -> None:
         SynapseHub(HubConfig(), max_clients=7)
 
 
-def test_invalid_record_and_unknown_legacy_option_are_refused() -> None:
+def test_invalid_record_and_unknown_legacy_option_are_refused(pytestconfig: pytest.Config) -> None:
+    """Reject the wrong record at the earliest active boundary and refuse unknown keys."""
     # Deliberately violate the static API to verify the runtime refusal as well.
-    with pytest.raises(TypeError, match="must be a HubConfig"):
-        SynapseHub(cast(HubConfig, object()))
+    with invalid_arguments(
+        pytestconfig, "core.hub", "config", "core.hub_constructor_options:config"
+    ):
+        with pytest.raises(TypeError, match="must be a HubConfig"):
+            SynapseHub(cast(HubConfig, object()))
     with pytest.raises(TypeError, match="unexpected keyword"):
         options = HubConfig().to_kwargs()
         options["unsupported_option"] = True

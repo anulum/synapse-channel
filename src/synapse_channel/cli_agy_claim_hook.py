@@ -33,6 +33,7 @@ from synapse_channel.cli_claim_hook_common import (
     render_hook_command,
     run_json_claim_hook_command,
 )
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.file_claim_guard import GuardVerdict
 
 AGY_HOOK_NAME = "synapse-claim-guard"
@@ -106,7 +107,7 @@ def _cmd_agy_claim_hook(args: argparse.Namespace) -> int:
     )
 
 
-def add_parser(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parser(subparsers: _SubParsers) -> None:
     """Register the nested ``adapters agy-claim-hook`` command."""
     parser = subparsers.add_parser(
         "agy-claim-hook",

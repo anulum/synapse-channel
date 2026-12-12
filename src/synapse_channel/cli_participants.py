@@ -39,6 +39,7 @@ import json
 import uuid
 from collections.abc import Callable
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.cli_participants_memory import (
     add_memory_arguments,
     wrap_participants,
@@ -274,8 +275,8 @@ def _cmd_ask(args: argparse.Namespace) -> int:
 
 
 def add_parsers(
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
-) -> argparse._SubParsersAction[argparse.ArgumentParser]:
+    subparsers: _SubParsers,
+) -> _SubParsers:
     """Register the ``participant`` command group; return it for further subcommands.
 
     The deliberation subcommands (``exchange``, ``convene``) live in

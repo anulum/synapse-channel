@@ -19,6 +19,7 @@ import sys
 from pathlib import Path
 
 from synapse_channel.cli_model_routing import add_request_arguments, routing_decision_inputs
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.core.entitlement_store import default_entitlement_store
 from synapse_channel.operations.seat_model_apply import (
     ModelApplyContext,
@@ -82,7 +83,7 @@ def _apply(args: argparse.Namespace) -> int:
     return 0 if result.state == "applied" and result.verification != "mismatch" else 3
 
 
-def add_apply_parser(commands: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_apply_parser(commands: _SubParsers) -> None:
     """Register the distinct granted apply verb for an owner-named seat."""
     command = commands.add_parser("apply", help="Apply a granted model choice to an idle seat.")
     add_request_arguments(command)
@@ -123,7 +124,7 @@ def _resolve(args: argparse.Namespace) -> int:
     return 0 if resolved else 2
 
 
-def add_resolve_parser(commands: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_resolve_parser(commands: _SubParsers) -> None:
     """Register explicit operator acknowledgement of one unknown result."""
     command = commands.add_parser(
         "resolve-unknown", help="Record an operator's inspection of an unknown model change."

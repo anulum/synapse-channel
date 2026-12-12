@@ -118,7 +118,7 @@ async def fetch_state_snapshot(
             result.append(snapshot)
         received.set()
 
-    agent: StateAgent | None = None
+    agent: SynapseAgent | StateAgent | None = None
     connection: asyncio.Task[None] | None = None
     readiness: asyncio.Task[bool] | None = None
     response: asyncio.Task[bool] | None = None

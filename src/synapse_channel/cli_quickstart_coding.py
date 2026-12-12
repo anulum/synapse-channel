@@ -14,6 +14,7 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.quickstart_coding import run_quickstart_coding
 
 QuickstartRunner = Callable[..., int]
@@ -47,7 +48,7 @@ def _cmd_quickstart_coding(
         return 2
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the ``synapse quickstart-coding`` command."""
     parser = subparsers.add_parser(
         "quickstart-coding",

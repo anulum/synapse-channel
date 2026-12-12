@@ -21,6 +21,7 @@ import contextlib
 from collections.abc import Callable
 from typing import Any
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.client.agent import SynapseAgent, default_hub_uri
 from synapse_channel.connect_failures import describe_connect_failure
 from synapse_channel.core.payload_crypto import (
@@ -199,7 +200,7 @@ def _add_common(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--response-timeout", type=float, default=3.0, help="Reply timeout.")
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the ``channel`` subparser group."""
     channel = subparsers.add_parser("channel", help="Manage private channel membership.")
     nested = channel.add_subparsers(dest="channel_command", required=True)

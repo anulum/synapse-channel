@@ -15,6 +15,7 @@ import contextlib
 from collections.abc import Mapping
 from typing import Any
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.cli_query_transport import AgentFactory
 from synapse_channel.client.agent import SynapseAgent, default_hub_uri
 from synapse_channel.connect_failures import describe_connect_failure
@@ -228,7 +229,7 @@ def _cmd_resource_bids(args: argparse.Namespace) -> int:
     )
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the ``resource-bids`` subcommand."""
     parser = subparsers.add_parser(
         "resource-bids",

@@ -35,24 +35,7 @@ from synapse_channel.core.spend_wire import (
 from synapse_channel.core.verb_registry import VerbSpec
 
 if TYPE_CHECKING:
-    from typing import Protocol
-
-    from synapse_channel.core.handler_context import HandlerContext
-    from synapse_channel.core.multihub_serving import MultiHubServingPolicy
-    from synapse_channel.core.spend_ledger import SpendLedger
-
-    class SpendContext(HandlerContext, Protocol):
-        """Capabilities consumed by spend handlers and their callees."""
-
-        @property
-        def multihub_serving_policy(self) -> MultiHubServingPolicy | None:
-            """Return the multihub serving policy used by this handler family."""
-            ...
-
-        @property
-        def spend_ledger(self) -> SpendLedger | None:
-            """Return the spend ledger used by this handler family."""
-            ...
+    from synapse_channel.core.handlers.coordination_contexts import SpendContext as SpendContext
 
 
 logger = logging.getLogger("synapse.hub")

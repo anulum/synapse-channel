@@ -17,6 +17,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from synapse_channel.cli_allowance_alerts import add_allowance_alert_command
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.core.allowance_fingerprint import (
     AllowanceFingerprintError,
     create_fingerprint_key,
@@ -88,7 +89,7 @@ def _allowances(args: argparse.Namespace) -> int:
     return 0
 
 
-def add_allowance_commands(commands: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_allowance_commands(commands: _SubParsers) -> None:
     """Register owner-local collection, inspection and notification entry points."""
     add_allowance_alert_command(commands)
     importer = commands.add_parser("import-allowance", help="Record a private collector snapshot.")

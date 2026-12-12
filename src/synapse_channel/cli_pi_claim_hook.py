@@ -21,6 +21,7 @@ from synapse_channel.cli_claim_hook_common import (
     add_claim_hook_arguments,
     normalise_ready_timeout,
 )
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.file_claim_guard import GuardVerdict
 from synapse_channel.pi_claim_guard import (
     MAX_PI_HOOK_BYTES,
@@ -63,7 +64,7 @@ def _cmd_pi_claim_hook(args: argparse.Namespace) -> int:
 
 
 def add_pi_claim_hook_parser(
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
+    subparsers: _SubParsers,
 ) -> None:
     """Register the bounded native pi tool-call claim guard."""
     parser = subparsers.add_parser("pi-claim-hook", help="Guard pi write/edit tool calls.")
@@ -101,7 +102,7 @@ def _cmd_pi_claim_status(args: argparse.Namespace) -> int:
 
 
 def add_pi_claim_status_parser(
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
+    subparsers: _SubParsers,
 ) -> None:
     """Register a read-only claim epoch lookup for the pi launch recipe."""
     parser = subparsers.add_parser("pi-claim-status", help="Show an exact pi claim epoch.")

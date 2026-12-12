@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import cast
 
 import pytest
+from typeguard import TypeCheckError
 
 from synapse_channel.core.clock_skew import ClockSkew
 from synapse_channel.core.journal import EventKind
@@ -186,11 +187,17 @@ def test_resolve_observed_pins_matches_specs_and_refuses_strays() -> None:
         resolve_observed_pins([("east", "sha256:aa"), ("east", "sha256:bb")], specs)
 
 
-async def test_an_unimplemented_observed_fetcher_does_not_fetch() -> None:
+async def test_an_unimplemented_observed_fetcher_does_not_fetch(
+    pytestconfig: pytest.Config,
+) -> None:
     """The protocol stub fetches nothing. A real fetcher supplies the batch."""
 
     fetcher = cast(ObservedFetcher, object())
-    assert await ObservedFetcher.__call__(fetcher, 0) is None
+    if pytestconfig.getoption("typeguard_packages", default=None):
+        with pytest.raises(TypeCheckError, match="return value"):
+            await ObservedFetcher.__call__(fetcher, 0)
+    else:
+        assert await ObservedFetcher.__call__(fetcher, 0) is None
 
 
 async def test_pinned_observed_peer_pulls_a_self_signed_tls_hub(tmp_path: Path) -> None:

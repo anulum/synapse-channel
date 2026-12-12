@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.cli_query_commands import (
     _cmd_approvals,
     _cmd_board,
@@ -64,7 +65,7 @@ def _add_observed_peer_flags(parser: argparse.ArgumentParser) -> None:
     )
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the read-only query subparsers.
 
     ``who``, ``health``, ``state``, ``dead-letters``, ``approvals``, ``board``,

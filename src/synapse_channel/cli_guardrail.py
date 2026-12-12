@@ -18,6 +18,7 @@ from pathlib import Path
 from time import time_ns
 from uuid import uuid4
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.client.agent import default_hub_uri
 from synapse_channel.core.guardrail_record import GuardrailRecordError, parse_guardrail_task
 from synapse_channel.core.secret_files import SecretFileError, read_secret_file
@@ -152,7 +153,7 @@ def _command(args: argparse.Namespace) -> int:
     return 1
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the three owner-local guardrail commands."""
     parent = subparsers.add_parser("guardrail", help="Check or sanitize local text with a policy.")
     commands = parent.add_subparsers(dest="guardrail_command", required=True)

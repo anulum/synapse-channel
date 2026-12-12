@@ -24,6 +24,7 @@ from synapse_channel.cli_arm_install import (
 )
 from synapse_channel.cli_messaging import AgentFactory, _wait
 from synapse_channel.cli_messaging_wait import UNREADABLE_CURSOR_EXIT_CODE
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.client.agent import SynapseAgent, default_hub_uri
 from synapse_channel.core.wake_capability import WAKE_PASSIVE
 from synapse_channel.machine_identity import machine_identity_agent_kwargs
@@ -372,7 +373,7 @@ def _since_seq(value: str) -> int:
     return seq
 
 
-def add_parser(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parser(subparsers: _SubParsers) -> None:
     """Register the persistent ``arm`` subparser."""
     arm = subparsers.add_parser(
         "arm",

@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from synapse_channel.agent_tmux_types import DEFAULT_PANE_PROBE_INTERVAL
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.client.agent import default_hub_uri
 from synapse_channel.seat_hold import hold_seat
 from synapse_channel.seat_waiter import WakeTarget
@@ -31,7 +32,7 @@ USAGE_EXIT_CODE = 2
 """Exit code for a command line without an agent command, or with an unreadable token file."""
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register ``seat-hold``.
 
     Parameters

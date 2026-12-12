@@ -16,6 +16,7 @@ import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
+from invalid_arguments import invalid_arguments
 from synapse_channel.core.aef_canonical import canonical_json
 from synapse_channel.core.approval_batch import (
     BatchDecision,
@@ -215,18 +216,25 @@ def test_shape_refusals_write_nothing(tmp_path: Path) -> None:
     assert notes == []
 
 
-def test_malformed_fields_are_refused_before_a_write(tmp_path: Path) -> None:
+def test_malformed_fields_are_refused_before_a_write(
+    tmp_path: Path, pytestconfig: pytest.Config
+) -> None:
     store = EventStore(tmp_path / "hub.db")
     lookup = {_ONE: _item(_ONE)}
     try:
         flagged = _decide(store, [_ONE], lookup, max_batch_size=cast(int, True))
         tiny = _decide(store, [_ONE], lookup, max_batch_size=0)
-        review = _decide(store, [_ONE], lookup, min_review_seconds=cast(float, "no"))
+        with invalid_arguments(pytestconfig, "core.approval_batch", "min_review_seconds"):
+            review = _decide(store, [_ONE], lookup, min_review_seconds=cast(float, "no"))
         boolean_review = _decide(store, [_ONE], lookup, min_review_seconds=cast(float, True))
         negative = _decide(store, [_ONE], lookup, min_review_seconds=-1.0)
-        clock = _decide(store, [_ONE], lookup, now=cast(float, None))
+        with invalid_arguments(pytestconfig, "core.approval_batch", "now"):
+            clock = _decide(store, [_ONE], lookup, now=cast(float, None))
         digest = _decide(store, ["ZZ"], {})
-        alien = _decide(store, cast(list[str], [1]), {})
+        with invalid_arguments(
+            pytestconfig, "core.approval_batch", "ordered", "ordered", "ordered"
+        ):
+            alien = _decide(store, cast(list[str], [1]), {})
         generation = _decide(store, [_ONE], {_ONE: _item(_ONE, policy_generation=0)})
         flagged_generation = _decide(
             store, [_ONE], {_ONE: _item(_ONE, policy_generation=cast(int, True))}

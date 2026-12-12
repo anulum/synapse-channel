@@ -17,6 +17,7 @@ from typing import Any, cast
 
 import pytest
 
+from invalid_arguments import invalid_arguments
 from synapse_channel.core import protected_write_inspection as inspection
 from synapse_channel.core.protected_write_inspection import (
     inspect_protected_file,
@@ -118,11 +119,14 @@ def test_auxiliary_directory_and_child_absence_proof(tmp_path: Path, planned: bo
         )
 
 
-def test_directory_option_and_incomplete_file_observation_fail_closed(tmp_path: Path) -> None:
+def test_directory_option_and_incomplete_file_observation_fail_closed(
+    tmp_path: Path, pytestconfig: pytest.Config
+) -> None:
     with pytest.raises(ValueError, match="directory inspection option"):
-        inspect_protected_file(
-            -1, "record", root_identity=(0, 0), max_bytes=64, allow_directory=cast(bool, 1)
-        )
+        with invalid_arguments(pytestconfig, "core.protected_write_inspection", "allow_directory"):
+            inspect_protected_file(
+                -1, "record", root_identity=(0, 0), max_bytes=64, allow_directory=cast(bool, 1)
+            )
     (tmp_path / "records").mkdir()
     observed = _inspect(tmp_path, "records/note.md")
     invalid = replace(observed, file_identity=(1, 1), mode=0o600, sha256=None)
@@ -136,12 +140,27 @@ def test_directory_option_and_incomplete_file_observation_fail_closed(tmp_path: 
 
 
 @pytest.mark.parametrize("identity", [(True, 1), (1.0, 1), (-1, 1), (1,), [1, 2], None])
-def test_pinned_identity_requires_exact_integer_pair(identity: object) -> None:
+def test_pinned_identity_requires_exact_integer_pair(
+    identity: object, pytestconfig: pytest.Config
+) -> None:
     """Malformed dynamic caller input must refuse before any descriptor access."""
     with pytest.raises(ValueError, match="pinned root identity"):
-        inspect_protected_file(
-            -1, "record", root_identity=cast(tuple[int, int], identity), max_bytes=64
-        )
+        with invalid_arguments(
+            pytestconfig,
+            "core.protected_write_inspection",
+            *(
+                ("root_identity",)
+                if not (
+                    isinstance(identity, tuple)
+                    and len(identity) == 2
+                    and all(isinstance(v, int) for v in identity)
+                )
+                else ()
+            ),
+        ):
+            inspect_protected_file(
+                -1, "record", root_identity=cast(tuple[int, int], identity), max_bytes=64
+            )
 
 
 def test_primary_before_binding_uses_real_empty_file_and_absent_target(tmp_path: Path) -> None:
@@ -251,9 +270,16 @@ def test_inspection_refuses_unsafe_path(tmp_path: Path, path: str) -> None:
 
 
 @pytest.mark.parametrize("budget", [True, 0, -1, 1.0, 2**53])
-def test_inspection_refuses_invalid_budget(tmp_path: Path, budget: int) -> None:
+def test_inspection_refuses_invalid_budget(
+    tmp_path: Path, budget: int, pytestconfig: pytest.Config
+) -> None:
     with pytest.raises(ValueError, match="budget"):
-        _inspect(tmp_path, budget=budget)
+        with invalid_arguments(
+            pytestconfig,
+            "core.protected_write_inspection",
+            *(("max_bytes",) if isinstance(budget, float) else ()),
+        ):
+            _inspect(tmp_path, budget=budget)
 
 
 @pytest.mark.parametrize(
@@ -298,13 +324,16 @@ def test_unsupported_backend_fails_closed(monkeypatch: pytest.MonkeyPatch) -> No
         inspect_protected_file(0, "record", root_identity=(1, 1), max_bytes=64)
 
 
-def test_inspection_refuses_non_boolean_kernel_requirement(tmp_path: Path) -> None:
+def test_inspection_refuses_non_boolean_kernel_requirement(
+    tmp_path: Path, pytestconfig: pytest.Config
+) -> None:
     """A malformed security option refuses before using an invalid descriptor."""
     with pytest.raises(ValueError, match="directory inspection option"):
-        inspect_protected_file(
-            -1,
-            "record",
-            root_identity=(0, 0),
-            max_bytes=64,
-            require_openat2=cast(bool, 1),
-        )
+        with invalid_arguments(pytestconfig, "core.protected_write_inspection", "require_openat2"):
+            inspect_protected_file(
+                -1,
+                "record",
+                root_identity=(0, 0),
+                max_bytes=64,
+                require_openat2=cast(bool, 1),
+            )

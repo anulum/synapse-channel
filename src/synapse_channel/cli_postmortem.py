@@ -13,6 +13,7 @@ import argparse
 import json
 import sys
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.core.postmortem import (
     postmortem_to_json,
     render_markdown,
@@ -36,7 +37,7 @@ def _cmd_postmortem(args: argparse.Namespace) -> int:
     return 0
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the ``postmortem`` subparser."""
     parser = subparsers.add_parser(
         "postmortem",

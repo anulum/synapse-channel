@@ -1988,11 +1988,11 @@ an installed protected runtime or revocation fencing.
 |---|---:|
 | Package version | 0.99.76 |
 | Public API exports | 70 |
-| Package modules | 1252 |
-| Classes | 1841 |
+| Package modules | 1262 |
+| Classes | 1844 |
 | Wire message types | 139 |
 | CLI subcommands | 377 |
-| Test functions | 17648 |
+| Test functions | 17654 |
 | Benchmark harnesses | 17 |
 | Documentation pages | 108 |
 | GitHub Actions workflows | 34 |

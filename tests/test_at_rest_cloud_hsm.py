@@ -19,6 +19,7 @@ from typing import Any, cast
 
 import pytest
 
+from invalid_arguments import invalid_arguments
 from synapse_channel.core.at_rest_cloud_hsm import (
     CLOUD_HSM_BACKEND,
     DEFAULT_AWS_KMS_ENCRYPTION_CONTEXT,
@@ -487,7 +488,9 @@ def test_aws_kms_encryption_context_binding_expected_check_and_legacy_compat(
     assert len(legacy_client.calls) == calls_before
 
 
-def test_aws_kms_multi_region_failover_and_validation_edges(tmp_path: Path) -> None:
+def test_aws_kms_multi_region_failover_and_validation_edges(
+    tmp_path: Path, pytestconfig: pytest.Config
+) -> None:
     regions: dict[str | None, _RegionFakeKms] = {
         "eu-central-1": _RegionFakeKms("eu-central-1"),
         "eu-west-1": _RegionFakeKms("eu-west-1"),
@@ -578,7 +581,8 @@ def test_aws_kms_multi_region_failover_and_validation_edges(tmp_path: Path) -> N
 
     # Validation edge cases (context caps, control chars, duplicate replicas, malformed entries).
     with pytest.raises(ValueError, match="must be a mapping"):
-        validate_encryption_context(cast(Any, ["not-a-mapping"]))
+        with invalid_arguments(pytestconfig, "core.at_rest_cloud_hsm", "context"):
+            validate_encryption_context(cast(Any, ["not-a-mapping"]))
     with pytest.raises(ValueError, match="at most"):
         validate_encryption_context(
             {f"k{i}": f"v{i}" for i in range(MAX_ENCRYPTION_CONTEXT_ENTRIES + 1)}
@@ -588,7 +592,8 @@ def test_aws_kms_multi_region_failover_and_validation_edges(tmp_path: Path) -> N
     with pytest.raises(ValueError, match="control characters"):
         validate_encryption_context({"k": "bad\nval"})
     with pytest.raises(ValueError, match="AwsKmsReplica instances"):
-        AwsKmsCloudHsmProvider("alias/k", replicas=cast(Any, ["bad"]))
+        with invalid_arguments(pytestconfig, "core.at_rest_cloud_hsm", "replicas", "replicas"):
+            AwsKmsCloudHsmProvider("alias/k", replicas=cast(Any, ["bad"]))
     with pytest.raises(ValueError, match="duplicates primary target"):
         AwsKmsCloudHsmProvider(
             "alias/k",

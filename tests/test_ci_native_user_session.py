@@ -41,7 +41,7 @@ def _run(name: str) -> str:
 
 @pytest.mark.docs_contract
 def test_native_admission_and_probe_precede_every_linux_shard() -> None:
-    """Every matrix member uses the admission action before either shard command."""
+    """Every matrix member uses the admission action before all shard commands."""
     job = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())["jobs"]["test"]
     steps = job["steps"]
     admission = [
@@ -55,7 +55,7 @@ def test_native_admission_and_probe_precede_every_linux_shard() -> None:
         if "bash tools/run_delegated_tests.sh python -m pytest" in step.get("run", "")
     ]
     assert len(admission) == 1
-    assert len(shards) == 2
+    assert len(shards) == 3
     assert admission[0] < min(shards)
     assert "if" not in steps[admission[0]]
     assert all("continue-on-error" not in step for step in _steps())

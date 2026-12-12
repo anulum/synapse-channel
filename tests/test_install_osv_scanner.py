@@ -294,7 +294,14 @@ def test_the_scan_script_passes_every_committed_lock_file_but_semgrep_s(tmp_path
     )
     assert done.returncode == 3
     tracked = subprocess.run(  # fixed test-only Git invocation
-        ["git", "ls-files", "--", ".github/requirements/*.txt", "*package-lock.json"],
+        [
+            "git",
+            "ls-files",
+            "--",
+            ".github/requirements/*.txt",
+            "*package-lock.json",
+            "pylock.toml",
+        ],
         cwd=ROOT,
         check=True,
         capture_output=True,
@@ -303,6 +310,7 @@ def test_the_scan_script_passes_every_committed_lock_file_but_semgrep_s(tmp_path
     ).stdout.split()
     semgrep = ".github/requirements/requirements-semgrep.txt"
     assert semgrep in tracked
+    assert "pylock.toml" in tracked
     expected = ["scan", "source"] + [
         f"--lockfile=requirements.txt:{path}" if path.endswith(".txt") else f"--lockfile={path}"
         for path in tracked

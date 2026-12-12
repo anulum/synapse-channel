@@ -54,6 +54,7 @@ from synapse_channel.cli_opencode_adapter import (
     add_opencode_adapter_parser,
     add_opencode_claim_hook_parser,
 )
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.cli_pi_claim_hook import (
     add_pi_claim_hook_parser,
     add_pi_claim_status_parser,
@@ -313,7 +314,7 @@ def _add_common(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--project", default=None, help="Override the project root.")
 
 
-def _add_installer(group: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def _add_installer(group: _SubParsers) -> None:
     """Register generic installation admission and optional Kimi hook settings."""
     installer = group.add_parser("install", help="Write the claim-aware adapter into each tool.")
     _add_common(installer)
@@ -348,7 +349,7 @@ def _add_installer(group: argparse._SubParsersAction[argparse.ArgumentParser]) -
     installer.set_defaults(func=_cmd_install)
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the ``adapters`` command group."""
     parser = subparsers.add_parser(
         "adapters",

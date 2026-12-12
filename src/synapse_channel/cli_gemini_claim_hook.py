@@ -26,6 +26,7 @@ from synapse_channel.cli_claim_hook_common import (
     render_json_hook_config,
     run_json_claim_hook_command,
 )
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.file_claim_guard import GuardVerdict
 from synapse_channel.gemini_claim_guard import evaluate_hook_event, gemini_denial_payload
 
@@ -84,7 +85,7 @@ def _cmd_gemini_claim_hook(args: argparse.Namespace) -> int:
     )
 
 
-def add_parser(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parser(subparsers: _SubParsers) -> None:
     """Register the nested ``adapters gemini-claim-hook`` command."""
     parser = subparsers.add_parser(
         "gemini-claim-hook",

@@ -12,6 +12,7 @@ from typing import cast
 
 import pytest
 
+from invalid_arguments import invalid_arguments
 from synapse_channel.core.ledger import Blackboard, LedgerTask, ProgressNote
 
 # --- LedgerTask / ProgressNote -----------------------------------------------
@@ -55,7 +56,9 @@ def test_progress_note_as_dict() -> None:
     }
 
 
-def test_publish_from_replaces_contents_but_preserves_board_identity() -> None:
+def test_publish_from_replaces_contents_but_preserves_board_identity(
+    pytestconfig: pytest.Config,
+) -> None:
     board = Blackboard()
     candidate = Blackboard()
     candidate.post_task(task_id="T1", title="candidate", author="A")
@@ -66,7 +69,8 @@ def test_publish_from_replaces_contents_but_preserves_board_identity() -> None:
     assert id(board) == original_identity
     assert board.tasks["T1"].title == "candidate"
     with pytest.raises(TypeError, match="must be a Blackboard"):
-        board.publish_from(cast("Blackboard", object()))
+        with invalid_arguments(pytestconfig, "core.ledger", "candidate"):
+            board.publish_from(cast("Blackboard", object()))
 
 
 # --- post_task ---------------------------------------------------------------

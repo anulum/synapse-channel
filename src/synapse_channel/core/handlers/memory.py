@@ -45,19 +45,9 @@ from synapse_channel.core.verb_access import field_access
 from synapse_channel.core.verb_registry import VerbSpec
 
 if TYPE_CHECKING:
-    from typing import Protocol
-
-    from synapse_channel.core.handler_context import HandlerContext
+    from synapse_channel.core.handlers.query_contexts import MemoryContext as MemoryContext
     from synapse_channel.core.hub_ledger_guard import FindingQuota
     from synapse_channel.core.persistence import EventStore
-
-    class MemoryContext(HandlerContext, Protocol):
-        """Capabilities consumed by memory handlers and their callees."""
-
-        @property
-        def finding_quota(self) -> FindingQuota:
-            """Return the finding quota used by this handler family."""
-            ...
 
 
 logger = logging.getLogger("synapse.memory")

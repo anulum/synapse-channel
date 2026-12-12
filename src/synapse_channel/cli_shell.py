@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 from collections.abc import Callable
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.shell_integration import (
     DEFAULT_PROVIDER_COMMANDS,
     install_shell_hook,
@@ -54,7 +55,7 @@ def _cmd_install_shell_hook(
     return 0
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register shell integration subcommands."""
     hook = subparsers.add_parser(
         "shell-hook",

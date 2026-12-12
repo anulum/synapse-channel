@@ -28,6 +28,7 @@ import os
 import sys
 from pathlib import Path
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.ergonomics import syn_home
 from synapse_channel.participants.auto_action import (
     AutoAction,
@@ -179,7 +180,7 @@ def _add_store_argument(parser: argparse.ArgumentParser) -> None:
     )
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the ``auto-action`` command and its policy subcommands."""
     parser = subparsers.add_parser(
         "auto-action",

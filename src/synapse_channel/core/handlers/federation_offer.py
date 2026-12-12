@@ -44,17 +44,10 @@ from synapse_channel.core.verb_registry import VerbSpec
 
 if TYPE_CHECKING:
     from pathlib import Path
-    from typing import Protocol
 
-    from synapse_channel.core.handler_context import HandlerContext
-
-    class FederationOfferContext(HandlerContext, Protocol):
-        """Capabilities consumed by federation offer handlers and their callees."""
-
-        @property
-        def federation_offer_path(self) -> Path | None:
-            """Return the federation offer path used by this handler family."""
-            ...
+    from synapse_channel.core.handlers.peer_contexts import (
+        FederationOfferContext as FederationOfferContext,
+    )
 
 
 logger = logging.getLogger(__name__)

@@ -20,6 +20,7 @@ import json
 import sys
 from typing import Any
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.client.agent_lifecycle import default_hub_uri
 from synapse_channel.core.feed import FEED_KINDS, FEED_MAX_LIMIT
 from synapse_channel.hub_feed import (
@@ -127,7 +128,7 @@ def _page_limit(text: str) -> int:
     return value
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register ``synapse feed read`` and ``synapse feed ack``."""
     feed = subparsers.add_parser(
         "feed",

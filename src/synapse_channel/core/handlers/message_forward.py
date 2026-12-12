@@ -63,24 +63,9 @@ from synapse_channel.core.protocol import MessageType
 from synapse_channel.core.verb_registry import VerbSpec
 
 if TYPE_CHECKING:
-    from typing import Protocol
-
-    from synapse_channel.core.event_row_recovery import CorruptEventRow
-    from synapse_channel.core.handlers.delivery_modes import DeliveryModesContext
-    from synapse_channel.core.handlers.messaging import MessagingContext
-
-    class MessageForwardContext(MessagingContext, DeliveryModesContext, Protocol):
-        """Capabilities consumed by message forward handlers and their callees."""
-
-        @property
-        def journal_corrupt_rows(self) -> tuple[CorruptEventRow, ...]:
-            """Return the journal corrupt rows used by this handler family."""
-            ...
-
-        @property
-        def multihub_serving_policy(self) -> MultiHubServingPolicy | None:
-            """Return the multihub serving policy used by this handler family."""
-            ...
+    from synapse_channel.core.handlers.messaging_contexts import (
+        MessageForwardContext as MessageForwardContext,
+    )
 
 
 logger = logging.getLogger("synapse.message_forward")

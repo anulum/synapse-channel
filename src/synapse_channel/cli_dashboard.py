@@ -14,6 +14,7 @@ import time
 from pathlib import Path
 
 from synapse_channel.cli_dashboard_access import add_dashboard_access_arguments
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.client.agent import default_hub_uri
 from synapse_channel.dashboard import DashboardServer, start_dashboard_server
 from synapse_channel.dashboard_bearer_file import write_generated_bearer
@@ -408,7 +409,7 @@ def _add_observed_peer_arguments(dashboard: argparse.ArgumentParser) -> None:
     )
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the ``dashboard`` subcommand."""
     dashboard = subparsers.add_parser(
         "dashboard",

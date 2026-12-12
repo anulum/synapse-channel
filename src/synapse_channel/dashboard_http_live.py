@@ -48,27 +48,11 @@ from synapse_channel.dashboard_live_transport import (
 from synapse_channel.dashboard_scope import DashboardScope, parse_scope, scoped_document
 
 if TYPE_CHECKING:
-    from typing import Protocol
-
     from synapse_channel.dashboard import DashboardSnapshot
     from synapse_channel.dashboard_feed_serving import FeedResponse
+    from synapse_channel.dashboard_http_contracts import FrameSender as FrameSender
     from synapse_channel.dashboard_http_pages import ResponseWriter
     from synapse_channel.dashboard_scope_groups import ScopeGroups
-
-    class FrameSender(Protocol):
-        """Encode one existing live-transport frame through the owning stream."""
-
-        def __call__(
-            self,
-            kind: str,
-            *,
-            channel: str | None = None,
-            status: str | None = None,
-            data: object | None = None,
-            detail: str | None = None,
-        ) -> None:
-            """Write and flush one complete NDJSON frame."""
-            ...
 
 
 READER_LEFT_ERRORS: tuple[type[OSError], ...] = (

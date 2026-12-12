@@ -38,40 +38,11 @@ from synapse_channel.core.operation_triggers import (
 )
 
 if TYPE_CHECKING:
-    from typing import Protocol
-
+    from synapse_channel.core.handlers.operation_contexts import (
+        TriggerWatchContext as TriggerWatchContext,
+    )
     from synapse_channel.core.operation_attempt_ledger import AttemptLedger
-    from synapse_channel.core.operation_records import OperationLedger
     from synapse_channel.core.persistence import EventStore
-    from synapse_channel.core.state_transaction import SerializedStateMutationActor
-
-    class TriggerWatchContext(Protocol):
-        """What the watcher reads of the hub."""
-
-        @property
-        def journal(self) -> EventStore | None:
-            """Return the hub's journal, or ``None``."""
-            ...
-
-        @property
-        def operation_records(self) -> OperationLedger:
-            """Return the declared operations, their attempts, stops and levels."""
-            ...
-
-        @property
-        def state_mutations(self) -> SerializedStateMutationActor:
-            """Return the actor whose lock orders every durable mutation."""
-            ...
-
-        @property
-        def stop_bound_seconds(self) -> float:
-            """Return the seconds a stop may stay ``stop requested``."""
-            ...
-
-        @property
-        def ladder_enabled(self) -> bool:
-            """Return whether ``--ladder`` is on; the watcher runs only then."""
-            ...
 
 
 _LOG = logging.getLogger("synapse_channel.core.operation_triggers")

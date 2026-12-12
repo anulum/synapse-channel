@@ -25,6 +25,7 @@ import sys
 from collections.abc import Sequence
 from typing import Any
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.core.aef_countersign import (
     AefCountersignError,
     CountersignReport,
@@ -234,7 +235,7 @@ def add_verify_options(verify: argparse.ArgumentParser) -> None:
     )
 
 
-def add_parsers(actions: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(actions: _SubParsers) -> None:
     """Register ``aef pq-key new`` and ``aef countersign``."""
     pq_key = actions.add_parser("pq-key", help="Manage hybrid post-quantum countersigning keys.")
     pq_actions = pq_key.add_subparsers(dest="pq_key_command", required=True)

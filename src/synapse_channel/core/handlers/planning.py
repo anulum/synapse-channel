@@ -56,46 +56,9 @@ from synapse_channel.core.verb_access import field_access
 from synapse_channel.core.verb_registry import VerbSpec
 
 if TYPE_CHECKING:
-    from typing import Protocol
-
-    from synapse_channel.core.approval_load import ApprovalLoad
-    from synapse_channel.core.handler_context import HandlerContext
-    from synapse_channel.core.operation_records import OperationLedger
-    from synapse_channel.core.role_grants import RoleGrants
-    from synapse_channel.core.verdict_hub import VerdictHubPolicy
-
-    class PlanningContext(HandlerContext, Protocol):
-        """Capabilities consumed by planning handlers and their callees."""
-
-        @property
-        def verdict_policy(self) -> VerdictHubPolicy:
-            """Return this hub's verdict and correction policy."""
-            ...
-
-        @property
-        def operation_records(self) -> OperationLedger:
-            """Return the declared operations, their attempts and the stops."""
-            ...
-
-        @property
-        def role_grants(self) -> RoleGrants | None:
-            """Return the hub's role grants, which tell a person from an automated role."""
-            ...
-
-        @property
-        def blackboard(self) -> Blackboard:
-            """Return the blackboard used by this handler family."""
-            ...
-
-        @property
-        def ladder_enabled(self) -> bool:
-            """Return whether ``--ladder`` refuses an automated approval at A1."""
-            ...
-
-        @property
-        def approval_load(self) -> ApprovalLoad | None:
-            """Return the hub's approval-load state, or ``None`` with no policy declared."""
-            ...
+    from synapse_channel.core.handlers.coordination_contexts import (
+        PlanningContext as PlanningContext,
+    )
 
 
 _JOURNAL_FAILURES = (sqlite3.Error, TypeError, ValueError, OSError)

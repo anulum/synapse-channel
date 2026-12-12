@@ -18,6 +18,7 @@ from synapse_channel.agent_tmux_types import (
     DEFAULT_PANE_PROBE_INTERVAL,
     DEFAULT_SUBMIT_DELAY,
 )
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.cli_waker_relay import add_parser as add_relay_parser
 from synapse_channel.cli_waker_uncertainty import add_parsers as add_uncertainty_parsers
 from synapse_channel.client.agent import default_hub_uri
@@ -140,7 +141,7 @@ def _command_timeout_argument(parser: argparse.ArgumentParser) -> None:
 
 
 def _install_parser(
-    nested: argparse._SubParsersAction[argparse.ArgumentParser],
+    nested: _SubParsers,
 ) -> None:
     """Register the complete installation configuration surface."""
     install = nested.add_parser("install", help="Write one owner-only seat config and user unit.")
@@ -183,7 +184,7 @@ def _install_parser(
     install.set_defaults(func=_cmd_waker)
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the ``synapse waker`` active-execution lifecycle."""
     group = subparsers.add_parser(
         "waker",
@@ -225,7 +226,7 @@ def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser])
 
 def _waker_subcommands(
     group: argparse.ArgumentParser,
-) -> argparse._SubParsersAction[argparse.ArgumentParser]:
+) -> _SubParsers:
     """Build the required lifecycle group and register the bound relay unit."""
     nested = group.add_subparsers(dest="waker_command", required=True)
     add_relay_parser(nested)

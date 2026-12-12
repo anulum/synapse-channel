@@ -23,6 +23,7 @@ from collections.abc import Callable, Coroutine
 from pathlib import Path
 from typing import Any
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.cli_token_set import _write_secret_out
 from synapse_channel.mcp.gate import GateState
 from synapse_channel.mcp.gate_config import (
@@ -105,7 +106,7 @@ def _cmd_new_bearer(args: argparse.Namespace) -> int:
     return 0
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the ``mcp-gate`` command."""
     gate = subparsers.add_parser(
         "mcp-gate",

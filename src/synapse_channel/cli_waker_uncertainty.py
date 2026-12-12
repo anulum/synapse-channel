@@ -21,6 +21,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from synapse_channel import wake_marks
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.wake_uncertainty import DEFAULT_QUESTION_AFTER_SECONDS, unresolved
 
 QUESTIONS_PENDING = 3
@@ -68,7 +69,7 @@ def _resolve(args: argparse.Namespace) -> int:
     return 0
 
 
-def add_parsers(nested: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(nested: _SubParsers) -> None:
     """Register ``uncertain`` and ``resolve`` in the ``waker`` command group.
 
     Parameters

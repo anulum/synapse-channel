@@ -23,6 +23,7 @@ from __future__ import annotations
 import argparse
 import json
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.surface_taxonomy import (
     CLI_TAXONOMY,
     FIRST_USE_MAX_CONCEPTS,
@@ -156,7 +157,7 @@ def _cmd_commands(args: argparse.Namespace) -> int:
     return 0
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the ``commands`` discovery subparser."""
     overview = subparsers.add_parser(
         "commands",

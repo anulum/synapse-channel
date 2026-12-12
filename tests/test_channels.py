@@ -10,6 +10,9 @@ from __future__ import annotations
 
 from typing import cast
 
+import pytest
+
+from invalid_arguments import invalid_arguments
 from synapse_channel.core.channels import MAX_CHANNEL_ID_LENGTH, MAX_CHANNELS, ChannelRegistry
 
 
@@ -48,8 +51,9 @@ def test_create_is_bounded_by_max_channels() -> None:
     assert "full" in full_msg
 
 
-def test_non_finite_max_channels_falls_back_to_the_default() -> None:
-    registry = ChannelRegistry(max_channels=cast(int, float("inf")))
+def test_non_finite_max_channels_falls_back_to_the_default(pytestconfig: pytest.Config) -> None:
+    with invalid_arguments(pytestconfig, "core.channels", "max_channels"):
+        registry = ChannelRegistry(max_channels=cast(int, float("inf")))
 
     assert registry.max_channels == MAX_CHANNELS
 
@@ -237,16 +241,18 @@ def test_channel_history_is_member_visible_and_bounded() -> None:
     assert registry.history_for("ops", "alice", limit=1)[0]["payload"] == "note-3"
 
 
-def test_channel_history_non_finite_bounds_degrade_safely() -> None:
+def test_channel_history_non_finite_bounds_degrade_safely(pytestconfig: pytest.Config) -> None:
     registry = ChannelRegistry()
     registry.create("ops", owner="alice")
-    registry.retain_message(
-        "ops",
-        {"type": "chat", "payload": "note-1", "channel": "ops"},
-        max_messages=cast(int, float("inf")),
-    )
+    with invalid_arguments(pytestconfig, "core.channels", "max_messages"):
+        registry.retain_message(
+            "ops",
+            {"type": "chat", "payload": "note-1", "channel": "ops"},
+            max_messages=cast(int, float("inf")),
+        )
 
-    assert registry.history_for("ops", "alice", limit=cast(int, float("nan"))) == []
+    with invalid_arguments(pytestconfig, "core.channels", "limit"):
+        assert registry.history_for("ops", "alice", limit=cast(int, float("nan"))) == []
 
 
 def test_channel_history_returns_copies() -> None:

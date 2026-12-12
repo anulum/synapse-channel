@@ -25,6 +25,7 @@ from synapse_channel.cli_claim_hook_common import (
     normalise_ready_timeout,
     resolve_synapse_binary,
 )
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.client.agent import default_hub_uri
 from synapse_channel.file_claim_guard import GuardVerdict
 from synapse_channel.opencode_adapter import (
@@ -259,7 +260,7 @@ def _add_render_arguments(parser: argparse.ArgumentParser) -> None:
 
 
 def add_opencode_claim_hook_parser(
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
+    subparsers: _SubParsers,
 ) -> None:
     """Register ``adapters opencode-claim-hook`` for the native plugin."""
     parser = subparsers.add_parser(
@@ -271,7 +272,7 @@ def add_opencode_claim_hook_parser(
 
 
 def add_opencode_adapter_parser(
-    subparsers: argparse._SubParsersAction[argparse.ArgumentParser],
+    subparsers: _SubParsers,
 ) -> None:
     """Register the ``adapters opencode`` lifecycle command group."""
     parser = subparsers.add_parser("opencode", help="Manage the OpenCode integration bridge.")

@@ -20,6 +20,7 @@ from synapse_channel.a2a_interop_trace import (
     write_interop_receipt,
 )
 from synapse_channel.a2a_outbound_response import A2AReceiptWriteError, serialize_a2a_receipt
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.core.secret_files import SecretFileError
 
 
@@ -66,7 +67,7 @@ def _cmd_a2a_interop_trace(args: argparse.Namespace) -> int:
     return 0
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register ``a2a-interop-trace``."""
     cmd = subparsers.add_parser(
         "a2a-interop-trace",

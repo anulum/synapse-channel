@@ -14,6 +14,7 @@ import json
 import sys
 from pathlib import Path
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.wake_adapters import ACCEPTED, WakeTarget
 from synapse_channel.wake_relay_service import relay_bound_wake
 
@@ -34,7 +35,7 @@ def _command(args: argparse.Namespace) -> int:
     return 0 if result.state == ACCEPTED else 1
 
 
-def add_parser(nested: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parser(nested: _SubParsers) -> None:
     """Register an explicit one-message relay with no session discovery fallback."""
     parser = nested.add_parser(
         "relay", help="Relay one journal message using an owner-only native binding."

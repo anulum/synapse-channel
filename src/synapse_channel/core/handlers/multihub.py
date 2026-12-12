@@ -43,18 +43,7 @@ from synapse_channel.core.protocol import MessageType
 from synapse_channel.core.verb_registry import VerbSpec
 
 if TYPE_CHECKING:
-    from typing import Protocol
-
-    from synapse_channel.core.handler_context import HandlerContext
-    from synapse_channel.core.multihub_serving import MultiHubServingPolicy
-
-    class MultihubContext(HandlerContext, Protocol):
-        """Capabilities consumed by multihub handlers and their callees."""
-
-        @property
-        def multihub_serving_policy(self) -> MultiHubServingPolicy | None:
-            """Return the multihub serving policy used by this handler family."""
-            ...
+    from synapse_channel.core.handlers.peer_contexts import MultihubContext as MultihubContext
 
 
 logger = logging.getLogger(__name__)

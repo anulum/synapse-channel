@@ -14,6 +14,7 @@ import argparse
 from synapse_channel.cli_messaging_listen import _cmd_listen
 from synapse_channel.cli_messaging_send import _cmd_send
 from synapse_channel.cli_messaging_wait import _cmd_wait
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.client.agent import default_hub_uri
 from synapse_channel.core.wake_capability import WAKE_PASSIVE
 
@@ -68,7 +69,7 @@ _TARGET = (
 )
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the ``send``, ``wait``, and ``listen`` subparsers."""
     send = subparsers.add_parser("send", help="Send one message and optionally await replies.")
     send.add_argument("--uri", default=default_hub_uri())

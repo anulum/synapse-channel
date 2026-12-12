@@ -24,6 +24,7 @@ import argparse
 import json
 import sys
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.core.event_row_mac import RowMacError, load_row_mac_key
 from synapse_channel.core.journal_export import (
     ExportError,
@@ -80,7 +81,7 @@ def _cmd_to_sqlite(args: argparse.Namespace) -> int:
     return 0
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register ``synapse export`` and its actions."""
     export = subparsers.add_parser(
         "export", help="Export a hub store to portable files and plain SQLite (read-only)."

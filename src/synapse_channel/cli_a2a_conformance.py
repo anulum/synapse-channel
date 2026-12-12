@@ -17,6 +17,7 @@ from synapse_channel.a2a_conformance import (
     conformance_report,
     render_conformance_markdown,
 )
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 
 _STATUS_CHOICES: tuple[ConformanceStatus, ...] = (
     "supported",
@@ -45,7 +46,7 @@ def _status_filter(value: str | None) -> ConformanceStatus | None:
     return value
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the A2A conformance subcommand."""
     parser = subparsers.add_parser(
         "a2a-conformance",

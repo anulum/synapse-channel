@@ -34,6 +34,7 @@ from synapse_channel.cli_claim_hook_common import (
     _run_awaitable,
     run_json_claim_hook_command,
 )
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.client.agent import default_hub_uri
 
 HookEvaluator = Callable[..., Awaitable[GuardVerdict]]
@@ -114,7 +115,7 @@ def _cmd_claude_claim_hook(
     )
 
 
-def add_parser(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parser(subparsers: _SubParsers) -> None:
     """Register the nested ``adapters claude-claim-hook`` command."""
     parser = subparsers.add_parser(
         "claude-claim-hook",

@@ -30,6 +30,7 @@ import sys
 from collections.abc import Callable, Coroutine
 from typing import Any
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.core.multihub_transport import MultiHubFetchError, pinned_connector
 from synapse_channel.core.operator_relay import RELAYABLE_ACTIONS
 from synapse_channel.core.operator_relay_transport import (
@@ -126,7 +127,7 @@ def _cmd_relay(args: argparse.Namespace, *, relayer: Relayer = relay_operator_ac
     return 0 if result.applied else 1
 
 
-def add_relay_parser(group: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_relay_parser(group: _SubParsers) -> None:
     """Register the ``relay`` subcommand under a parent command group.
 
     Composed into ``synapse federation`` by :func:`synapse_channel.cli_federation.add_parsers`,

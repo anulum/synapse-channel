@@ -58,35 +58,9 @@ from synapse_channel.core.verdict_records import CORRECTION_NOTE_KIND, VERDICT_R
 from synapse_channel.core.verdict_staleness import RecordedNote
 
 if TYPE_CHECKING:
-    from typing import Protocol
-
-    from synapse_channel.core.handler_context import HandlerContext
-    from synapse_channel.core.operation_records import OperationLedger
-    from synapse_channel.core.role_grants import RoleGrants
-    from synapse_channel.core.verdict_hub import VerdictHubPolicy
-
-    class VerdictAdmissionContext(HandlerContext, Protocol):
-        """Capabilities the verdict admission helpers consume."""
-
-        @property
-        def verdict_policy(self) -> VerdictHubPolicy:
-            """Return this hub's verdict and correction policy."""
-            ...
-
-        @property
-        def operation_records(self) -> OperationLedger:
-            """Return the declared operations, their attempts and the stops."""
-            ...
-
-        @property
-        def role_grants(self) -> RoleGrants | None:
-            """Return the hub's role grants, which tell a person from an automated role."""
-            ...
-
-        @property
-        def ladder_enabled(self) -> bool:
-            """Return whether ``--ladder`` refuses an automated approval at A1."""
-            ...
+    from synapse_channel.core.handlers.coordination_contexts import (
+        VerdictAdmissionContext as VerdictAdmissionContext,
+    )
 
 
 NO_JOURNAL_REFUSAL = "evidence, verdict and correction records need a durable journal"

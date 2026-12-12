@@ -18,6 +18,7 @@ from synapse_channel.cli_claim_hook_common import (
     render_json_hook_config,
     run_json_claim_hook_command,
 )
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.file_claim_guard import GuardVerdict
 from synapse_channel.grok_claim_guard import denial_payload, evaluate_hook_event
 
@@ -75,7 +76,7 @@ def _cmd_grok_claim_hook(args: argparse.Namespace) -> int:
     )
 
 
-def add_parser(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parser(subparsers: _SubParsers) -> None:
     """Register the nested adapters grok-claim-hook command."""
     parser = subparsers.add_parser(
         "grok-claim-hook",

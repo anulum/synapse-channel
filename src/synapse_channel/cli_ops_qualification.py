@@ -24,6 +24,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.secret_files import SecretFileError, read_secret_file
 from synapse_channel.operations.catalogue import Catalogue
@@ -122,7 +123,7 @@ def _cmd_sign(args: argparse.Namespace) -> int:
     return 0
 
 
-def add_parsers(commands: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(commands: _SubParsers) -> None:
     """Register ``gate`` and ``sign-qualification`` below ``synapse ops``.
 
     Parameters

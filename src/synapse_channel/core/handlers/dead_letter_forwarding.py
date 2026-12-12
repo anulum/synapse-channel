@@ -59,31 +59,10 @@ from synapse_channel.core.protocol import MessageType
 from synapse_channel.core.verb_registry import VerbSpec
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Iterable
-    from typing import Protocol
-
-    from synapse_channel.core.handler_context import HandlerContext
     from synapse_channel.core.handlers.messaging import MessagingContext
-    from synapse_channel.core.multihub_serving import MultiHubServingPolicy
-    from synapse_channel.core.namespace_ownership import NamespaceOwnership
-
-    class DeadLetterForwardingContext(HandlerContext, Protocol):
-        """Capabilities consumed by dead letter forwarding handlers and their callees."""
-
-        @property
-        def multihub_serving_policy(self) -> MultiHubServingPolicy | None:
-            """Return the multihub serving policy used by this handler family."""
-            ...
-
-        @property
-        def namespace_ownership(self) -> NamespaceOwnership | None:
-            """Return the namespace ownership used by this handler family."""
-            ...
-
-        @property
-        def observed_asserting_hubs(self) -> Callable[[str], Iterable[str]] | None:
-            """Return the feed of hub ids observed asserting authority over a namespace."""
-            ...
+    from synapse_channel.core.handlers.messaging_contexts import (
+        DeadLetterForwardingContext as DeadLetterForwardingContext,
+    )
 
 
 logger = logging.getLogger("synapse.messaging")

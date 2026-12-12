@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import math
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.cli_processes_hub import _cmd_hub
 from synapse_channel.cli_processes_security_args import add_hub_admission_arguments
 from synapse_channel.cli_processes_supervisor import _cmd_supervisor
@@ -233,7 +234,7 @@ def _add_hub_journal_args(hub: argparse.ArgumentParser) -> None:
     )
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the ``hub``, ``worker``, ``team``, and ``supervisor`` subparsers."""
     hub = subparsers.add_parser("hub", help="Run the coordination hub.")
     _add_logging_args(hub)

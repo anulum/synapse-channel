@@ -46,21 +46,12 @@ from synapse_channel.core.protocol import MessageType
 from synapse_channel.core.verb_registry import VerbSpec
 
 if TYPE_CHECKING:
-    from typing import Protocol
-
     from synapse_channel.core.acl import Target as AclTarget
-    from synapse_channel.core.handler_context import HandlerContext
+    from synapse_channel.core.handlers.operation_contexts import (
+        LevelLowerContext as LevelLowerContext,
+    )
     from synapse_channel.core.operation_attempt_ledger import AttemptLedger
-    from synapse_channel.core.operation_records import OperationLedger
     from synapse_channel.core.persistence import EventStore
-
-    class LevelLowerContext(HandlerContext, Protocol):
-        """Capabilities the step-down handler consumes beyond the shared ones."""
-
-        @property
-        def operation_records(self) -> OperationLedger:
-            """Return the declared operations, their attempts, stops and levels."""
-            ...
 
 
 REQUEST_LOWER = "lower"

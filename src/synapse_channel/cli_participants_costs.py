@@ -28,6 +28,7 @@ import argparse
 import json
 import sys
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.participants.session_metric_report import (
     render_session_metric_report,
     run_session_metric_report,
@@ -49,7 +50,7 @@ def _cmd_costs(args: argparse.Namespace) -> int:
     return 0
 
 
-def add_parsers(group: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(group: _SubParsers) -> None:
     """Register ``participant costs`` on the ``participant`` command group."""
     costs = group.add_parser(
         "costs",

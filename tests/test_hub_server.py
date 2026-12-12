@@ -14,10 +14,11 @@ import contextlib
 import logging
 import socket
 import ssl
-from typing import Any, cast
+from typing import Any
 
 import pytest
 from websockets.asyncio.client import connect
+from websockets.asyncio.server import Server, serve
 from websockets.exceptions import InvalidStatus
 
 from hub_e2e_helpers import running_hub
@@ -83,28 +84,30 @@ def test_the_running_line_names_the_hub_logger(caplog: pytest.LogCaptureFixture)
     assert "Synapse Hub running on wss://127.0.0.1:9" in caplog.text
 
 
-def test_open_uses_the_owned_limits_for_both_listeners(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_open_uses_the_owned_limits_for_both_listeners(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """A fresh socket and an adopted socket both receive the same limits."""
     seen: list[dict[str, Any]] = []
 
-    def fake_serve(*args: Any, **kwargs: Any) -> str:
-        """Record one listener opening without binding."""
+    def observed_serve(*args: Any, **kwargs: Any) -> Server:
+        """Keep the arguments of the real WebSocket listener."""
         seen.append({"args": args, "kwargs": kwargs})
-        return "listener"
+        return serve(*args, **kwargs)
 
-    monkeypatch.setattr(hub_server_module, "serve", fake_serve)
+    monkeypatch.setattr(hub_server_module, "serve", observed_serve)
     server = _server()
     handler = _handler
-    fresh: Any = server._open("127.0.0.1", 0, None, None, handler, handler, 11, 6.0)
-    assert fresh == "listener"
+    async with server._open("127.0.0.1", 0, None, None, handler, handler, 11, 6.0) as fresh:
+        assert fresh.sockets[0].getsockname()[1] > 0
     adopted = socket.socket()
     adopted.bind(("127.0.0.1", 0))
     try:
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-        adopted_open: Any = server._open(
+        async with server._open(
             "127.0.0.1", 0, context, adopted, handler, handler, 11, 6.0
-        )
-        assert adopted_open == "listener"
+        ) as adopted_open:
+            assert adopted_open.sockets[0].getsockname() == adopted.getsockname()
     finally:
         adopted.close()
     assert seen[0]["args"][:3] == (handler, "127.0.0.1", 0)
@@ -120,50 +123,16 @@ def test_open_uses_the_owned_limits_for_both_listeners(monkeypatch: pytest.Monke
     assert seen[1]["kwargs"]["ssl"] is context
 
 
-class _Socket:
-    """Stand-in for one already bound listening socket."""
-
-    def __init__(self, port: int) -> None:
-        self.port = port
-        self.closed = False
-
-    def getsockname(self) -> tuple[str, int]:
-        """Return the address this stand-in claims."""
-        return ("127.0.0.1", self.port)
-
-    def close(self) -> None:
-        """Record that a failed attempt released this socket."""
-        self.closed = True
-
-
-class _Listener:
-    """Async context whose sockets are the ones ``serve`` records."""
-
-    def __init__(self, port: int) -> None:
-        self.sockets = [_Socket(port)]
-
-    async def __aenter__(self) -> _Listener:
-        """Return the same listener the stack will start."""
-        return self
-
-    async def __aexit__(self, *_exc: object) -> bool:
-        """Leave suppression to the caller."""
-        return False
-
-    async def start_serving(self) -> None:
-        """Accepting is not part of this stand-in."""
-
-
-class _Services:
+class _Services(HubServiceLifetime):
     """The four operations ``serve`` calls, with no real background work."""
 
     def __init__(self) -> None:
         self.checked = False
         self.finished: bool | None = None
 
-    def monitoring(self) -> _Listener:
+    def monitoring(self) -> contextlib.AbstractAsyncContextManager[None]:
         """A context that does not acquire anything."""
-        return _Listener(0)
+        return contextlib.nullcontext()
 
     def start(self, stop: Any) -> None:
         """Request the clean stop the success path waits for."""
@@ -178,17 +147,11 @@ class _Services:
         self.finished = started
 
 
-def _services() -> HubServiceLifetime:
-    """The stand-in, typed as the lifetime ``serve`` already accepts."""
-    return cast(HubServiceLifetime, _Services())
-
-
 async def test_serve_reaches_a_clean_stop_on_a_fresh_socket(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """No adopted sockets, then a stop, then the address is cleared."""
     monkeypatch.setattr(hub_server_module, "shared_port_sockets", lambda _host, _port: None)
-    monkeypatch.setattr(HubServer, "_open", lambda *_args: _Listener(9))
     server = _server()
     services = _Services()
     await server.serve(
@@ -196,7 +159,7 @@ async def test_serve_reaches_a_clean_stop_on_a_fresh_socket(
         0,
         None,
         stop=asyncio.Event(),
-        services=cast(HubServiceLifetime, services),
+        services=services,
         handler=_handler,
         process_request=_handler,
         max_size=10,
@@ -205,14 +168,16 @@ async def test_serve_reaches_a_clean_stop_on_a_fresh_socket(
     assert services.checked
     assert services.finished is True
     assert server.bound_address is None
-    assert server.bind_port == 9
+    assert server.bind_port > 0
 
 
 async def test_serve_adopts_every_shared_socket(monkeypatch: pytest.MonkeyPatch) -> None:
     """Shared-port sockets are all started, and they must share one port."""
-    sockets = [_Socket(9), _Socket(9)]
+    first = socket.socket()
+    first.bind(("127.0.0.1", 0))
+    port = first.getsockname()[1]
+    sockets = [first, first.dup()]
     monkeypatch.setattr(hub_server_module, "shared_port_sockets", lambda _host, _port: sockets)
-    monkeypatch.setattr(HubServer, "_open", lambda *_args: _Listener(9))
     server = _server()
     services = _Services()
     await server.serve(
@@ -220,7 +185,7 @@ async def test_serve_adopts_every_shared_socket(monkeypatch: pytest.MonkeyPatch)
         0,
         None,
         stop=asyncio.Event(),
-        services=cast(HubServiceLifetime, services),
+        services=services,
         handler=_handler,
         process_request=_handler,
         max_size=10,
@@ -228,23 +193,27 @@ async def test_serve_adopts_every_shared_socket(monkeypatch: pytest.MonkeyPatch)
     )
     assert services.checked
     assert server.bound_address is None
-    assert not sockets[0].closed and not sockets[1].closed
+    assert server.bind_port == port
+    assert all(sock.fileno() == -1 for sock in sockets)
 
 
 async def test_a_failed_shared_bind_closes_the_sockets_still_waiting(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A second adopted socket that never opens is closed, and the waiter is woken."""
-    sockets = [_Socket(9), _Socket(8)]
+    sockets = [socket.socket(), socket.socket()]
+    for listener in sockets:
+        listener.bind(("127.0.0.1", 0))
+    original = HubServer._open
     calls = 0
 
-    def opened(*_args: Any) -> _Listener:
+    def opened(*args: Any) -> Server:
         """Open the first listener and refuse the second."""
         nonlocal calls
         calls += 1
         if calls == 2:
             raise RuntimeError("bind refused")
-        return _Listener(9)
+        return original(*args)
 
     monkeypatch.setattr(hub_server_module, "shared_port_sockets", lambda _host, _port: sockets)
     monkeypatch.setattr(HubServer, "_open", opened)
@@ -255,14 +224,14 @@ async def test_a_failed_shared_bind_closes_the_sockets_still_waiting(
             0,
             None,
             stop=asyncio.Event(),
-            services=_services(),
+            services=_Services(),
             handler=_handler,
             process_request=_handler,
             max_size=10,
             close_timeout=5.0,
         )
-    assert sockets[1].closed
-    assert not sockets[0].closed
+    assert sockets[1].fileno() == -1
+    assert sockets[0].fileno() == -1
     assert server._serving.is_set()
     assert server.bound_address is None
 
@@ -272,7 +241,6 @@ async def test_a_failure_after_readiness_leaves_the_waiter_cleared(
 ) -> None:
     """Once the bind is published, a later failure clears readiness again."""
     monkeypatch.setattr(hub_server_module, "shared_port_sockets", lambda _host, _port: None)
-    monkeypatch.setattr(HubServer, "_open", lambda *_args: _Listener(9))
 
     class _Boom(_Services):
         """Start the listener, then fail the background work."""
@@ -288,7 +256,7 @@ async def test_a_failure_after_readiness_leaves_the_waiter_cleared(
             0,
             None,
             stop=asyncio.Event(),
-            services=cast(HubServiceLifetime, _Boom()),
+            services=_Boom(),
             handler=_handler,
             process_request=_handler,
             max_size=10,
@@ -310,40 +278,6 @@ async def test_wait_returns_the_address_and_refuses_an_empty_one() -> None:
     assert await server.wait_until_serving(timeout=0.1) == ("127.0.0.1", 9)
 
 
-class _BoundSocket:
-    """One listening socket with a fixed assigned port."""
-
-    def getsockname(self) -> tuple[str, int]:
-        """Return the address the fake listener claims."""
-        return ("127.0.0.1", 9)
-
-
-class _OpenedListener:
-    """Async context the hub can enter without opening a real socket."""
-
-    sockets = [_BoundSocket()]
-
-    async def __aenter__(self) -> _OpenedListener:
-        """Return the listener the stack will start."""
-        return self
-
-    async def __aexit__(self, *_exc: object) -> bool:
-        """Leave suppression to the caller."""
-        return False
-
-    async def start_serving(self) -> None:
-        """Accepting is not part of this stand-in."""
-
-
-def _listener_module(hub: SynapseHub) -> Any:
-    """The module whose ``serve`` factory opens the listener."""
-    if hasattr(hub, "_server"):
-        return hub_server_module
-    from synapse_channel.core import hub as listener_module
-
-    return listener_module
-
-
 async def test_serve_reads_the_message_size_and_close_timeout_at_open(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -353,12 +287,12 @@ async def test_serve_reads_the_message_size_and_close_timeout_at_open(
     hub.shutdown_close_timeout = 2.5
     seen: list[dict[str, Any]] = []
 
-    def fake_serve(*_args: Any, **kwargs: Any) -> _OpenedListener:
+    def observed_serve(*args: Any, **kwargs: Any) -> Server:
         """Record the limits and return a listener the hub can publish."""
         seen.append(kwargs)
-        return _OpenedListener()
+        return serve(*args, **kwargs)
 
-    monkeypatch.setattr(_listener_module(hub), "serve", fake_serve)
+    monkeypatch.setattr(hub_server_module, "serve", observed_serve)
     async with running_hub(hub):
         assert seen
         assert seen[0]["max_size"] == 123456

@@ -31,8 +31,6 @@ append off the event loop without allowing concurrent reads, maintenance, or a
 second writer to use the DB-API connection at the same time.
 """
 
-from __future__ import annotations
-
 import logging
 import threading
 from collections.abc import Callable, Iterable, Iterator, Mapping
@@ -645,7 +643,7 @@ class EventStore:
         with self._lock:
             self._conn.close()
 
-    def __enter__(self) -> EventStore:
+    def __enter__(self) -> "EventStore":
         """Enter a context manager that closes the store on exit."""
         return self
 

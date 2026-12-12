@@ -50,6 +50,7 @@ from collections.abc import Callable, Coroutine
 from pathlib import Path
 from typing import Any
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.cli_relay import add_relay_parser
 from synapse_channel.core.federation import FederationPeer
 from synapse_channel.core.federation_fetch import (
@@ -392,7 +393,7 @@ def _cmd_rotate(args: argparse.Namespace, *, clock: Clock = time.time) -> int:
     return 0
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the ``federation`` command group."""
     parser = subparsers.add_parser(
         "federation",

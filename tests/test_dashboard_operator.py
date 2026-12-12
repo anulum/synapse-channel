@@ -15,6 +15,9 @@ from typing import Any, cast
 
 import pytest
 
+from invalid_arguments import invalid_arguments
+from synapse_channel.client.agent import SynapseAgent
+from synapse_channel.client.agent_dispatch import invoke_message_callback
 from synapse_channel.core.protocol import MessageType
 from synapse_channel.dashboard_operator import (
     ACCEPTED,
@@ -32,7 +35,7 @@ OnSend = Callable[["_FakeAgent", str, str], Awaitable[None]]
 OnTask = Callable[["_FakeAgent"], Awaitable[None]]
 
 
-class _FakeAgent:
+class _FakeAgent(SynapseAgent):
     """A stand-in client that drives the relay's collect callback on send.
 
     It records every outbound action in :attr:`sent` as
@@ -53,14 +56,11 @@ class _FakeAgent:
         on_send: OnSend | None,
         on_task: OnTask | None,
     ) -> None:
-        self.name = name
+        super().__init__(name, collect, uri=uri, token=token, verbose=verbose)
         self.collect = collect
-        self.callback = collect
-        self.uri = uri
-        self.token = token
         self.running = True
-        self.last_close_code: int | None = 4009 if closed else None
-        self.last_close_reason: str | None = "name conflict" if closed else None
+        self.last_close_code = 4009 if closed else None
+        self.last_close_reason = "name conflict" if closed else ""
         self._ready = ready
         self._on_send = on_send
         self._on_task = on_task
@@ -70,37 +70,61 @@ class _FakeAgent:
         while True:
             await asyncio.sleep(0.02)
 
-    async def wait_until_ready(self, timeout: float) -> bool:
+    async def wait_until_ready(self, timeout: float = 5.0) -> bool:
+        """Expose the admission result selected by the relay test."""
         return self._ready
 
     async def request_who(self, hub: str | None = None) -> None:
         """Answer the acceptance check the way an accepting hub does."""
         del hub
         if self.running and self.last_close_code is None:
-            await self.callback({"type": MessageType.WHO_SNAPSHOT})
+            assert self.callback is not None
+            await invoke_message_callback(self.callback, {"type": MessageType.WHO_SNAPSHOT})
 
     async def send_message(
-        self, message_type: str, *, target: str, payload: str, **extra: Any
+        self,
+        msg_type: str,
+        *,
+        target: str = "all",
+        payload: str = "",
+        sign_identity: bool = False,
+        **extra: Any,
     ) -> None:
-        self.sent.append((message_type, target, payload, extra))
+        """Capture the outbound envelope before the selected reply."""
+        self.sent.append((msg_type, target, payload, extra))
         if self._on_send is not None:
             await self._on_send(self, target, payload)
 
     async def post_task(
-        self, task_id: str, title: str, *, depends_on: tuple[str, ...] | list[str] = ()
+        self,
+        task_id: str,
+        title: str,
+        *,
+        depends_on: tuple[str, ...] | list[str] = (),
+        **options: Any,
     ) -> None:
+        """Record the post task request and invoke its reply callback."""
         self.sent.append(("post_task", task_id, title, {"depends_on": tuple(depends_on)}))
         if self._on_task is not None:
             await self._on_task(self)
 
     async def update_ledger_task(
-        self, task_id: str, *, status: str | None = None, suggested_owner: str | None = None
+        self,
+        task_id: str,
+        *,
+        status: str | None = None,
+        suggested_owner: str | None = None,
+        **options: Any,
     ) -> None:
+        """Record the update ledger task request and invoke its reply callback."""
         self.sent.append(("update_ledger_task", task_id, status or "", {}))
         if self._on_task is not None:
             await self._on_task(self)
 
-    async def post_progress(self, task_id: str, text: str, *, kind: str = "note") -> None:
+    async def post_progress(
+        self, task_id: str, text: str, *, kind: str = "note", idem_key: str | None = None
+    ) -> None:
+        """Record the post progress request and invoke its reply callback."""
         self.sent.append(("post_progress", task_id, text, {"kind": kind}))
         if self._on_task is not None:
             await self._on_task(self)
@@ -438,7 +462,7 @@ class _RetiringAgent(_FakeAgent):
         if self.connects == 1:
             self.last_close_code, self.last_close_reason = 4009, "name conflict"
             return
-        self.last_close_code = self.last_close_reason = None
+        self.last_close_code, self.last_close_reason = None, ""
         await super().connect()
 
 
@@ -639,11 +663,12 @@ def test_rate_limiter_floors_max_calls_at_one(max_calls: int) -> None:
     assert limiter.allow(now=0.0) is False
 
 
-def test_rate_limiter_coerces_non_finite_configuration() -> None:
-    limiter = WriteRateLimiter(
-        max_calls=cast(int, float("inf")),
-        window_seconds=float("nan"),
-    )
+def test_rate_limiter_coerces_non_finite_configuration(pytestconfig: pytest.Config) -> None:
+    with invalid_arguments(pytestconfig, "dashboard_operator", "max_calls"):
+        limiter = WriteRateLimiter(
+            max_calls=cast(int, float("inf")),
+            window_seconds=float("nan"),
+        )
 
     assert limiter.allow(now=0.0) is True
     assert limiter.allow(now=0.0) is False

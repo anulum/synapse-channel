@@ -19,6 +19,7 @@ import argparse
 import json
 from pathlib import Path
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.core.aead_envelope import (
     AEAD_V2_HARD_SEAL_LIMIT,
     AEAD_V2_SOFT_ALERT_LIMIT,
@@ -176,7 +177,7 @@ def _cmd_envelope_unseal(args: argparse.Namespace) -> int:
     return 0
 
 
-def _add_seal_parser(nested: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def _add_seal_parser(nested: _SubParsers) -> None:
     """Register the ``envelope-seal`` subcommand."""
     seal_cmd = nested.add_parser(
         "envelope-seal",
@@ -217,7 +218,7 @@ def _add_seal_parser(nested: argparse._SubParsersAction[argparse.ArgumentParser]
     seal_cmd.set_defaults(func=_cmd_envelope_seal)
 
 
-def _add_unseal_parser(nested: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def _add_unseal_parser(nested: _SubParsers) -> None:
     """Register the ``envelope-unseal`` subcommand."""
     unseal_cmd = nested.add_parser(
         "envelope-unseal",
@@ -246,7 +247,7 @@ def _add_unseal_parser(nested: argparse._SubParsersAction[argparse.ArgumentParse
     unseal_cmd.set_defaults(func=_cmd_envelope_unseal)
 
 
-def add_envelope_parsers(nested: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_envelope_parsers(nested: _SubParsers) -> None:
     """Register the ``envelope-*`` subcommand family under ``synapse encrypt-key``."""
     init_cmd = nested.add_parser(
         "envelope-init",

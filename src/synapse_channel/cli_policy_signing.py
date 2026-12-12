@@ -21,6 +21,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.core.identity_keys import IdentityKeyError, load_signing_key
 from synapse_channel.core.owner_only_output import write_new_owner_only_text
 from synapse_channel.core.policy_engine import PolicyError
@@ -94,7 +95,7 @@ def _cmd_verify(args: argparse.Namespace) -> int:
     return 0
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register ``synapse policy sign`` and ``synapse policy verify``."""
     group = subparsers.add_parser(
         "policy", help="Sign and verify policy files for policy-check (Ed25519)."

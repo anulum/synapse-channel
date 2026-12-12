@@ -51,31 +51,12 @@ from synapse_channel.studio_snapshot import STUDIO_SNAPSHOT_PATH, build_scoped_s
 from synapse_channel.studio_snapshot import build_studio_snapshot as build_studio_snapshot
 
 if TYPE_CHECKING:
-    from typing import Protocol
-
     from synapse_channel.dashboard import DashboardSnapshot
+    from synapse_channel.dashboard_http_contracts import ResponseWriter as ResponseWriter
+    from synapse_channel.dashboard_http_contracts import (
+        TaggedResponseWriter as TaggedResponseWriter,
+    )
     from synapse_channel.dashboard_scope_groups import ScopeGroups
-
-    class ResponseWriter(Protocol):
-        """Write a prepared response through the owner's hardened HTTP boundary."""
-
-        def __call__(self, status: HTTPStatus, body: bytes, *, content_type: str) -> None:
-            """Write one status, body and media type."""
-            ...
-
-    class TaggedResponseWriter(Protocol):
-        """Write a prepared response that may carry extra headers, such as an ``ETag``."""
-
-        def __call__(
-            self,
-            status: HTTPStatus,
-            body: bytes,
-            *,
-            content_type: str,
-            extra_headers: tuple[tuple[str, str], ...] = (),
-        ) -> None:
-            """Write one status, body, media type and any extra headers."""
-            ...
 
 
 @dataclass(frozen=True)

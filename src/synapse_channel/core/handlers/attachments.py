@@ -30,30 +30,7 @@ from synapse_channel.core.verb_access import field_access
 from synapse_channel.core.verb_registry import VerbSpec
 
 if TYPE_CHECKING:
-    from typing import Protocol
-
-    from synapse_channel.core.acl import AclPolicy
-    from synapse_channel.core.attachment_store import AttachmentStore
-    from synapse_channel.core.handler_context import HandlerContext
-    from synapse_channel.core.role_grants import RoleGrants
-
-    class AttachmentsContext(HandlerContext, Protocol):
-        """Capabilities consumed by attachments handlers and their callees."""
-
-        @property
-        def acl_policy(self) -> AclPolicy | None:
-            """Return the acl policy used by this handler family."""
-            ...
-
-        @property
-        def attachment_store(self) -> AttachmentStore | None:
-            """Return the attachment store used by this handler family."""
-            ...
-
-        @property
-        def role_grants(self) -> RoleGrants | None:
-            """Return the role grants used by this handler family."""
-            ...
+    from synapse_channel.core.handlers.peer_contexts import AttachmentsContext as AttachmentsContext
 
 
 _PERMISSIONS = {

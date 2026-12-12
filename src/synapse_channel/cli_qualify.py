@@ -16,6 +16,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.qualification_receipt import verify_receipt
 from synapse_channel.core.signature_suite import SignatureSuiteError, unb64
@@ -86,7 +87,7 @@ def verify_command(args: argparse.Namespace) -> int:
     return 1
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the ``qualify`` command."""
     parser = subparsers.add_parser(
         "qualify",

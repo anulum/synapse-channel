@@ -29,6 +29,7 @@ from typing import Any
 
 from websockets.exceptions import ConnectionClosed
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.client.agent import SynapseAgent, default_hub_uri
 from synapse_channel.connect_failures import NAME_CONFLICT_CLOSE_CODE, describe_connect_failure
 from synapse_channel.core.native_message import (
@@ -278,7 +279,7 @@ def _cmd_native_record(
     return 0
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the ``native-record`` command."""
     parser = subparsers.add_parser(
         "native-record",

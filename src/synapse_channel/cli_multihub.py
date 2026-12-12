@@ -43,6 +43,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.core.multihub_equivocation import MultiHubIntegrityError
 from synapse_channel.core.multihub_fold import ObservedState
 from synapse_channel.core.multihub_follower import EventFetcher, MultiHubFollower, store_fetcher
@@ -192,7 +193,7 @@ def _cmd_recover(args: argparse.Namespace) -> int:
     return 0
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the ``multihub`` command group."""
     parser = subparsers.add_parser(
         "multihub",

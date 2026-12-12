@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import sys
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.core.memory_projection import (
     MemoryRecallInputError,
     memory_recall_to_json,
@@ -51,7 +52,7 @@ def _cmd_memory_recall(args: argparse.Namespace) -> int:
     return 0
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the ``memory-recall`` subparser."""
     parser = subparsers.add_parser(
         "memory-recall",

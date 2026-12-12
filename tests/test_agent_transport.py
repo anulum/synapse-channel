@@ -10,11 +10,12 @@
 from __future__ import annotations
 
 import asyncio
-from typing import Any, cast
+from typing import Any
 
 import pytest
-from websockets.asyncio.client import ClientConnection
+from websockets.asyncio.client import connect
 
+from hub_e2e_helpers import running_hub
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.client.agent_transport import MINIMUM_HEARTBEAT_INTERVAL, AgentTransport
 
@@ -48,30 +49,32 @@ def test_the_heartbeat_interval_is_floored() -> None:
     assert _transport(heartbeat_interval=12.0).heartbeat_interval == 12.0
 
 
-def test_an_attempt_attaches_a_socket_and_then_detaches_it() -> None:
-    transport = _transport(token="secret")
-    socket = cast(ClientConnection, object())
-    transport.start_attempt("seat")
-    assert not transport.welcome_pending
-    transport.attach(socket)
-    assert transport.welcome_pending
-    task: asyncio.Task[None] = cast(asyncio.Task[None], object())
-    transport.bind_heartbeat(task)
-    assert transport.connection is socket
-    assert transport._heartbeat_task is task
-    assert transport.token == "secret"
-    transport.record_close(4008, "policy")
-    transport.close_listener()
-    assert transport.running is False
-    assert transport.connection is None
-    assert not transport.ready_event.is_set()
-    assert transport._connect_active is True
-    transport.release_attempt()
-    assert transport._connect_active is False
-    assert (transport.last_close_code, transport.last_close_reason) == (4008, "policy")
-    assert transport.welcome_pending
-    transport.reset_attempt()
-    assert not transport.welcome_pending
+async def test_an_attempt_attaches_a_socket_and_then_detaches_it() -> None:
+    """Exercise connection ownership on a real loopback WebSocket."""
+    async with running_hub() as (_, uri), connect(uri) as socket:
+        transport = _transport(token="secret")
+        transport.start_attempt("seat")
+        assert not transport.welcome_pending
+        transport.attach(socket)
+        assert transport.welcome_pending
+        task = asyncio.create_task(asyncio.sleep(0))
+        await task
+        transport.bind_heartbeat(task)
+        assert transport.connection is socket
+        assert transport._heartbeat_task is task
+        assert transport.token == "secret"
+        transport.record_close(4008, "policy")
+        transport.close_listener()
+        assert transport.running is False
+        assert transport.connection is None
+        assert not transport.ready_event.is_set()
+        assert transport._connect_active is True
+        transport.release_attempt()
+        assert transport._connect_active is False
+        assert (transport.last_close_code, transport.last_close_reason) == (4008, "policy")
+        assert transport.welcome_pending
+        transport.reset_attempt()
+        assert not transport.welcome_pending
 
 
 def test_a_second_attempt_is_refused_until_the_first_releases() -> None:
@@ -83,19 +86,20 @@ def test_a_second_attempt_is_refused_until_the_first_releases() -> None:
     transport.start_attempt("seat")
 
 
-def test_reset_rearms_the_listener_and_keeps_the_socket() -> None:
-    transport = _transport()
-    socket = cast(ClientConnection, object())
-    transport.attach(socket)
-    transport.running = False
-    transport.ready_event.set()
-    transport.record_close(1000, "bye")
-    transport.reset_attempt()
-    assert transport.running is True
-    assert transport.connection is socket
-    assert not transport.ready_event.is_set()
-    assert transport.last_close_code is None
-    assert transport.last_close_reason == ""
+async def test_reset_rearms_the_listener_and_keeps_the_socket() -> None:
+    """Exercise connection ownership on a real loopback WebSocket."""
+    async with running_hub() as (_, uri), connect(uri) as socket:
+        transport = _transport()
+        transport.attach(socket)
+        transport.running = False
+        transport.ready_event.set()
+        transport.record_close(1000, "bye")
+        transport.reset_attempt()
+        assert transport.running is True
+        assert transport.connection is socket
+        assert not transport.ready_event.is_set()
+        assert transport.last_close_code is None
+        assert transport.last_close_reason == ""
 
 
 def test_the_agent_facade_reads_the_transport_and_keeps_three_setters() -> None:

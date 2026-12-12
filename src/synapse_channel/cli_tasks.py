@@ -30,6 +30,7 @@ import sys
 from collections.abc import Awaitable, Callable
 from typing import Any
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.cli_queries import _query_hub
 from synapse_channel.client.agent import SynapseAgent, default_hub_uri
 from synapse_channel.core.identity_namespace import project_of
@@ -252,7 +253,7 @@ def _add_causal_parent(parser_: argparse.ArgumentParser) -> None:
     )
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the ``task`` subparser and its declare/update/progress subcommands."""
     task = subparsers.add_parser("task", help="Declare and update the shared task plan.")
     task.set_defaults(func=_cmd_task_help)

@@ -45,6 +45,7 @@ dev = [
   "pytest>=9.0.3",
   "pytest-asyncio>=0.23",
   "pytest-cov>=5.0",
+  "typeguard>=4.6,<5",
   # The installed-console-scripts gate builds a real wheel with
   # ``python -m build --wheel --no-isolation`` and force-installs it into a fresh
   # venv, so the build frontend plus the declared setuptools/wheel backend must be
@@ -179,6 +180,26 @@ all = [
 docs = [
   "mkdocs-material>=9.5",
   "mkdocstrings[python]>=0.26",
+]
+
+[dependency-groups]
+dev = [
+  "pytest==9.2.0",
+  "pytest-asyncio==1.4.1.post1",
+  "pytest-cov==7.1.0",
+  "hypothesis==6.170.15",
+  "typeguard==4.6.0",
+  "mypy==2.4.1",
+  "ruff==0.17.4",
+]
+assurance = [
+  { include-group = "dev" },
+  "nbclient==0.11.0",
+  "nbformat==5.11.1",
+  "ipykernel==7.4.0",
+  "pip==26.3",
+  "setuptools==84.2.1",
+  "wheel==0.48.0",
 ]
 
 [project.scripts]

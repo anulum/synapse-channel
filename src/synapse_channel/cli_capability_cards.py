@@ -17,6 +17,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.core.capability_card_signing import (
     DEFAULT_CAPABILITY_CARD_LIFETIME_SECONDS,
     CapabilityCardSigningError,
@@ -178,7 +179,7 @@ def _keygen_fields(
     return key_id, agents, projects, expires_at
 
 
-def add_parsers(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parsers(subparsers: _SubParsers) -> None:
     """Register the ``capability-card`` lifecycle commands."""
     group = subparsers.add_parser(
         "capability-card",
