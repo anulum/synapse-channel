@@ -83,28 +83,13 @@ async def _apply(
     return "verified" if observed == expected else "mismatch"
 
 
-@dataclass(frozen=True, init=False)
+@dataclass(frozen=True)
 class QualifiedSeatModelAdapter:
     """Reuse the allowance-clock reservation handshake with an admitted argv."""
 
     lifecycles: frozenset[Lifecycle]
-    _observer: Callable[[BoundSeat], SeatState | None]
+    observe: Callable[[BoundSeat], SeatState | None]
     argv: Callable[[BoundSeat, SeatState, SeatModel], Sequence[str]]
-
-    def __init__(
-        self,
-        lifecycles: frozenset[Lifecycle],
-        observe: Callable[[BoundSeat], SeatState | None],
-        argv: Callable[[BoundSeat, SeatState, SeatModel], Sequence[str]],
-    ) -> None:
-        """Keep the constructor callback positional while supporting observe(binding=...)."""
-        object.__setattr__(self, "lifecycles", lifecycles)
-        object.__setattr__(self, "_observer", observe)
-        object.__setattr__(self, "argv", argv)
-
-    def observe(self, binding: BoundSeat) -> SeatState | None:
-        """Read the current state through the supplied observer without reserving the seat."""
-        return self._observer(binding)
 
     @asynccontextmanager
     async def reserve(

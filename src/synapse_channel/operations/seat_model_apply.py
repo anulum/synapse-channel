@@ -31,9 +31,16 @@ from synapse_channel.operations.seat_model_policy import (
     resolve_choice,
     validate_opaque_ref,
 )
-from synapse_channel.operations.seat_model_transport import SeatModelTransport, SeatState
+from synapse_channel.operations.seat_model_transport import (
+    QualifiedSeatModelAdapter,
+    SeatModelTransport,
+    SeatState,
+)
 from synapse_channel.participants.routing_recommend import Recommendation, RoutingAccount
 
+# The qualified adapter stores the observer on the instance. Other
+# transports supply a method with the same call signature.
+_Adapter = QualifiedSeatModelAdapter | SeatModelTransport
 DecisionReader = Callable[[datetime], tuple[Recommendation, Mapping[str, RoutingAccount]]]
 _LOG = logging.getLogger(__name__)
 
@@ -91,9 +98,7 @@ def _precheck(
         return ApplyResult("refused", digest if choice is None else choice.digest, refusal.reason)
 
 
-def _ready(
-    adapter: SeatModelTransport | None, binding: BoundSeat
-) -> tuple[SeatModelTransport, SeatState]:
+def _ready(adapter: _Adapter | None, binding: BoundSeat) -> tuple[_Adapter, SeatState]:
     if adapter is None or not adapter.lifecycles:
         raise SeatModelRefusalError("no_transport")
     observed = adapter.observe(binding)
@@ -108,7 +113,7 @@ async def _apply_reserved(
     request: ModelApplyRequest,
     context: ModelApplyContext,
     before: _Approved,
-    adapter: SeatModelTransport,
+    adapter: _Adapter,
     state: SeatState,
 ) -> ApplyResult:
     journal = context.journal

@@ -2012,7 +2012,7 @@ an installed protected runtime or revocation fencing.
 | Package version | 0.99.76 |
 | Public API exports | 70 |
 | Package modules | 1263 |
-| Classes | 1846 |
+| Classes | 1847 |
 | Wire message types | 139 |
 | CLI subcommands | 377 |
 | Test functions | 17760 |

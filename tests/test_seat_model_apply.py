@@ -532,7 +532,10 @@ async def test_qualified_adapter_uses_a_real_process_and_durable_intent(
         lambda _binding: SeatState("between-turns", True, prior),
         command,
     )
-    context = replace(lab.context, transport=adapter)
+    # The callback remains a replaceable field for callers that rebind a seat.
+    rebound = replace(adapter, observe=adapter.observe)
+    assert rebound.observe is adapter.observe
+    context = replace(lab.context, transport=rebound)
     outcome = await apply_to_seat(_REQUEST, context)
     events = lab.events()
     if mode == "refuse-ready":

@@ -24,8 +24,8 @@ preopening by name and do not pin descriptors against concurrent host path repla
 The runtime (``wasmtime``) is a heavy dependency and lives behind the optional ``[wasm]``
 extra; it is imported only inside :func:`_require_wasm`, so importing this module never
 pulls it in. The manifest→config derivation is pure and testable without the extra; only
-:func:`run_sandboxed` needs the runtime. The :class:`WasmRuntime` protocol documents the
-exact runtime surface used so the core depends on a shape, not a package.
+:func:`run_sandboxed` needs the runtime. The :class:`WasmRuntime` protocol describes
+bindings with explicit permission enums. Other versions expose only the shared API.
 """
 
 from __future__ import annotations
@@ -57,7 +57,7 @@ DEFAULT_ENTRYPOINT = "run"
 """The exported function a sandboxed tool is called through by default."""
 
 
-class WasmRuntime(Protocol):
+class _WasmBindings(Protocol):
     """Shared Wasmtime API. Permission enums vary between binding versions."""
 
     Config: Any
@@ -70,6 +70,13 @@ class WasmRuntime(Protocol):
     Trap: Any
     WasmtimeError: Any
     TrapCode: Any
+
+
+class WasmRuntime(_WasmBindings, Protocol):
+    """Wasmtime bindings with explicit directory and file permission enums."""
+
+    DirPerms: Any
+    FilePerms: Any
 
 
 @dataclass(frozen=True)
@@ -99,10 +106,10 @@ def derive_runtime_config(manifest: CapabilityManifest) -> SandboxRuntimeConfig:
     )
 
 
-def _require_wasm(import_module: Callable[[str], Any] = importlib.import_module) -> WasmRuntime:
+def _require_wasm(import_module: Callable[[str], Any] = importlib.import_module) -> _WasmBindings:
     """Return the ``wasmtime`` runtime, or raise a clear install hint when it is absent."""
     try:
-        return cast("WasmRuntime", import_module("wasmtime"))
+        return cast("_WasmBindings", import_module("wasmtime"))
     except ImportError as exc:
         raise RuntimeError(WASM_EXTRA_HINT) from exc
 
@@ -113,7 +120,7 @@ def _trip_epoch(engine: Any) -> None:
     engine.increment_epoch()
 
 
-def _trap_exit(wasm: WasmRuntime, trap: Any) -> str:
+def _trap_exit(wasm: _WasmBindings, trap: Any) -> str:
     """Map a wasmtime trap to a receipt exit token by its trap code."""
     code = getattr(trap, "trap_code", None)
     if code == wasm.TrapCode.OUT_OF_FUEL:
@@ -124,7 +131,7 @@ def _trap_exit(wasm: WasmRuntime, trap: Any) -> str:
 
 
 def _execute(
-    wasm: WasmRuntime, config: SandboxRuntimeConfig, wasm_bytes: bytes, entrypoint: str
+    wasm: _WasmBindings, config: SandboxRuntimeConfig, wasm_bytes: bytes, entrypoint: str
 ) -> tuple[str, bytes, str, int]:
     """Run the tool under the derived limits; return ``(exit, output, reason, fuel_used)``."""
     engine_config = wasm.Config()
@@ -171,7 +178,7 @@ def _execute(
         timer.cancel()
 
 
-def _inspect_module(wasm: WasmRuntime, wasm_bytes: bytes) -> tuple[bool, tuple[str, ...], str]:
+def _inspect_module(wasm: _WasmBindings, wasm_bytes: bytes) -> tuple[bool, tuple[str, ...], str]:
     """Compile a module without instantiating it; return ``(valid, exported funcs, error)``.
 
     Compiling validates the module's structure; it neither instantiates the
@@ -197,7 +204,7 @@ def preflight_sandboxed(
     wasm_bytes: bytes,
     *,
     entrypoint: str = DEFAULT_ENTRYPOINT,
-    runtime: WasmRuntime | None = None,
+    runtime: _WasmBindings | None = None,
 ) -> PreflightReport:
     """Compile and inspect a tool against its manifest without running it.
 
@@ -232,7 +239,7 @@ def run_sandboxed(
     inputs: bytes,
     *,
     entrypoint: str = DEFAULT_ENTRYPOINT,
-    runtime: WasmRuntime | None = None,
+    runtime: _WasmBindings | None = None,
     approved_roots: Sequence[str] = (),
 ) -> RunReceipt:
     """Execute ``wasm_bytes`` under ``manifest``'s grants and return a bounded run receipt.
