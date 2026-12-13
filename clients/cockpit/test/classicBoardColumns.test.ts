@@ -240,3 +240,20 @@ it("renders every card when no usable limit is given", () => {
     expect(host?.querySelector("details")).toBeNull();
   }
 });
+
+it("distinguishes an unavailable declaration from a confirmed ad-hoc lease", () => {
+  document.body.innerHTML = '<div id="leases"></div>';
+  const host = document.getElementById("leases");
+  loadBoardColumns().render(host, {
+    columns: [{
+      id: "claimed",
+      tasks: [
+        { task_id: "unseen", declared: null, claim_status: "claimed" },
+        { task_id: "extra", declared: false, claim_status: "claimed" },
+        { task_id: "joined", declared: true, claim_status: "claimed" },
+      ],
+    }],
+  });
+  const flags = Array.from(host!.querySelectorAll(".syn-board-flag"), (flag) => flag.textContent);
+  expect(flags).toEqual(["declaration unavailable", "ad-hoc claim"]);
+});

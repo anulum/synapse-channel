@@ -184,8 +184,8 @@ def _task_namespace(task: Mapping[str, Any]) -> str:
 
 def _scoped_board(
     board: Mapping[str, Any], scope: DashboardScope
-) -> tuple[dict[str, Any], set[str]]:
-    """Return the board's tasks, ready ids and notes in ``scope``, and the kept task ids."""
+) -> tuple[dict[str, Any], set[str], set[str]]:
+    """Return the scoped board and separate kept and out-of-scope task identifiers."""
     source = _records(board.get("tasks"))
     tasks = [task for task in source if scope.holds(_task_namespace(task))]
     task_ids = {str(task.get("task_id")) for task in tasks}
@@ -210,7 +210,7 @@ def _scoped_board(
         scoped.pop("total_tasks", None)
     elif "total_tasks" in board:
         scoped["total_tasks"] = len(tasks)
-    return scoped, task_ids
+    return scoped, task_ids, outside
 
 
 def _scoped_state(
@@ -245,13 +245,20 @@ def scope_snapshot(snapshot: DashboardSnapshot, scope: DashboardScope) -> Dashbo
     """
     if scope.kind == "all":
         return snapshot
-    board, task_ids = _scoped_board(snapshot.board, scope)
+    board, task_ids, outside = _scoped_board(snapshot.board, scope)
+    state = _scoped_state(snapshot.state, scope, task_ids)
+    # An owner can be in scope while their task is outside it. Only repeat
+    # identifiers already visible on retained claims, never the other project.
+    held = {str(claim.get("task_id")) for claim in state["active_claims"]}
+    board.pop("unloaded_claim_ids", None)
+    if hidden := held & outside:
+        board["unloaded_claim_ids"] = sorted(hidden)
     agents = [name for name in snapshot.online_agents if scope.holds(project_of(name))]
     kept = set(agents)
     return replace(
         snapshot,
         online_agents=agents,
-        state=_scoped_state(snapshot.state, scope, task_ids),
+        state=state,
         board=board,
         agent_roles={name: roles for name, roles in snapshot.agent_roles.items() if name in kept},
         agent_liveness={

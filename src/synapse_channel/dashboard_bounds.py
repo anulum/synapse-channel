@@ -70,6 +70,22 @@ def _bounded_graph(graph: object, kept: set[str]) -> tuple[dict[str, Any], int]:
     )
 
 
+def _closed_claim_ids(document: Mapping[str, Any], tasks: list[dict[str, Any]]) -> list[str]:
+    """Keep only the omitted identifiers already visible on claims in this scope."""
+    state = document.get("state")
+    claims = _records(state.get("active_claims")) if isinstance(state, Mapping) else []
+    closed = {
+        str(row.get("task_id")) for row in tasks if row.get("status") in TERMINAL_LEDGER_STATUSES
+    }
+    return sorted(
+        {
+            task_id
+            for claim in claims
+            if isinstance(task_id := claim.get("task_id"), str) and task_id in closed
+        }
+    )
+
+
 def bound_snapshot(document: Mapping[str, Any], *, closed: bool = False) -> dict[str, Any]:
     """Return the bounded form of a full ``DashboardSnapshot.to_dict()`` document.
 
@@ -92,6 +108,9 @@ def bound_snapshot(document: Mapping[str, Any], *, closed: bool = False) -> dict
     open_tasks = [task for task in tasks if task.get("status") not in TERMINAL_LEDGER_STATUSES]
     sent = tasks if closed else open_tasks
     progress, receipts = _records(board.get("progress")), _records(fleet.get("receipts"))
+    board.pop("omitted_closed_claim_ids", None)
+    if len(sent) < len(tasks):
+        board["omitted_closed_claim_ids"] = _closed_claim_ids(document, tasks)
     board["tasks"] = sent
     board["progress"] = progress[-NEWEST_PROGRESS_NOTES:]
     fleet["receipts"] = receipts[-NEWEST_RECEIPTS:]

@@ -214,16 +214,28 @@ the hub's exact values rather than inventing presentation-only lifecycle states:
 
 The visible columns are Open, Claimed, Working, Input required, Blocked, Closed, and a
 fail-visible Other column for future additive values. Cards retain both raw statuses,
-their source, readiness, unmet dependencies, owner, paths, and lease freshness. A live
-claim without a blackboard row appears as an explicitly labelled ad-hoc claim; the view
-does not fabricate a declaration. A bounded blackboard snapshot carries its truncation
-and total counts so the UI cannot present a partial page as the whole plan. Its complete
+their source, readiness, unmet dependencies, owner, paths, and lease freshness. A bounded
+blackboard snapshot carries its truncation and total counts so the UI can distinguish
+a partial page from the whole plan. Its complete
 ready-id set remains authoritative: dependencies whose task rows were omitted are shown
 as unknown when necessary, never fabricated as proven blockers of a ready task. Studio
 reads the bounded dashboard snapshot, which counts closed tasks without loading them:
 each column reports its full `count` and how many cards were `omitted`, the Closed
 column shows "N not loaded" instead of cards it did not receive, and
 `total_declared_tasks` includes them.
+
+A lease may outlive its task. When the task is closed and omitted, the Closed
+count already includes it. Its lease stays in the claims panel without creating
+another card. The bounded board lists only matching claim IDs in
+`omitted_closed_claim_ids`. A project or group can retain a claim by owner while
+excluding its task. In that case `unloaded_claim_ids` repeats the visible claim
+ID without copying the outside task.
+
+On a card, `declared: true` means a task row was joined. An **ad-hoc claim**
+(`declared: false`) has no declaration on a complete board. If a cap, scope or
+older snapshot prevents verification, Studio shows **declaration unavailable**
+(`declared: null`). The projection counts these cards in `unresolved_claims`
+separately from `ad_hoc_claims`. Both contribute to `total_cards`.
 
 Studio checks the retained graph edge for each omitted prerequisite. Completed
 and cancelled prerequisites stay satisfied even on a card waiting for other

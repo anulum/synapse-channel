@@ -47,7 +47,9 @@ TRUST_BOUNDARY: Final = (
 
 @dataclass(frozen=True)
 class _BoardCard:
-    """One declared task or ad-hoc claim rendered in a board column.
+    """One board card with a joined task, a verified ad-hoc claim or an unresolved lease.
+
+    A null declaration flag means the declaration could not be checked in this view.
 
     Raw board and claim statuses remain separate so contradictory or future
     snapshot values are visible to the operator instead of being flattened away.
@@ -59,7 +61,7 @@ class _BoardCard:
     board_status: str
     claim_status: str
     status_source: str
-    declared: bool
+    declared: bool | None
     ready: bool
     depends_on: tuple[str, ...]
     blocked_by: tuple[str, ...]
@@ -210,6 +212,7 @@ def _card(
     task: Mapping[str, object] | None,
     claim: Mapping[str, object] | None,
     *,
+    declared: bool | None,
     ready_ids: set[str],
     dependencies: _Dependencies,
     snapshot_at: float | None,
@@ -235,7 +238,7 @@ def _card(
         board_status=board_status,
         claim_status=claim_status,
         status_source=source,
-        declared=task is not None,
+        declared=declared,
         ready=ready,
         depends_on=_strings(task_row.get("depends_on")),
         blocked_by=blocked_by,
@@ -315,29 +318,27 @@ def build_board_columns(
     snapshot_at = (
         _float_or_none(now) if now is not None else _float_or_none(state.get("generated_at"))
     )
+    # A closed declaration already contributes to the omitted column. Its
+    # lease remains in the claims feed, without a second card on the board.
+    omitted = board.get("omitted_closed_claim_ids") if closed_omitted else []
+    claim_only = set(claims_by_id).difference(tasks_by_id, _strings(omitted))
+    unresolved = (
+        claim_only
+        if source_truncated or not isinstance(omitted, list)
+        else claim_only.intersection(_strings(board.get("unloaded_claim_ids")))
+    )
     cards = [
         _card(
             task_id,
-            task,
+            tasks_by_id.get(task_id),
             claims_by_id.get(task_id),
+            declared=None if task_id in unresolved else task_id in tasks_by_id,
             ready_ids=ready_ids,
             dependencies=dependencies,
             snapshot_at=snapshot_at,
         )
-        for task_id, task in sorted(tasks_by_id.items())
+        for task_id in sorted(set(tasks_by_id) | claim_only)
     ]
-    ad_hoc_ids = sorted(set(claims_by_id) - set(tasks_by_id))
-    cards.extend(
-        _card(
-            task_id,
-            None,
-            claims_by_id[task_id],
-            ready_ids=ready_ids,
-            dependencies=dependencies,
-            snapshot_at=snapshot_at,
-        )
-        for task_id in ad_hoc_ids
-    )
     columns = _columns(cards, closed_omitted=closed_omitted)
     declared = len(tasks_by_id)
     total_declared = max(
@@ -346,9 +347,10 @@ def build_board_columns(
     )
     return {
         "columns": columns,
-        "total_cards": declared + len(ad_hoc_ids),
+        "total_cards": len(cards),
         "declared_tasks": declared,
-        "ad_hoc_claims": len(ad_hoc_ids),
+        "ad_hoc_claims": len(claim_only) - len(unresolved),
+        "unresolved_claims": len(unresolved),
         "source_truncated": source_truncated,
         "total_declared_tasks": total_declared,
         "trust_boundary": TRUST_BOUNDARY,

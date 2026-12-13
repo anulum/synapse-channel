@@ -320,3 +320,47 @@ def test_studio_cards_keep_exact_edge_evidence_when_closed_rows_are_removed() ->
     assert _cards(partial)["waiting"]["unknown_dependencies"] == ["cancelled", "done", "missing"]
     without_graph = build_board_columns(bounded["board"], {}, closed_omitted=2)
     assert _cards(without_graph)["ready"] == complete["ready"]
+
+
+def test_claims_on_omitted_declarations_are_not_extra_work() -> None:
+    """Bounded and full columns must count every declaration and real ad-hoc lease once."""
+    ledger = Blackboard()
+    for name in ("done", "cancelled", "open"):
+        ledger.post_task(task_id=name, title=name, author="P", now=1.0)
+        if name != "open":
+            ledger.update_task(name, status=name, now=2.0)
+    state = {
+        "active_claims": [
+            {"task_id": name, "owner": "P/owner", "status": "working"}
+            for name in ("done", "cancelled", "open", "extra")
+        ]
+    }
+    document = {"board": ledger.snapshot(), "state": state}
+    bounded = bound_snapshot(document)
+    assert bounded["board"]["omitted_closed_claim_ids"] == ["cancelled", "done"]
+    assert "omitted_closed_claim_ids" not in document["board"]
+    assert "omitted_closed_claim_ids" not in bound_snapshot(document, closed=True)["board"]
+    partial = build_scoped_studio_snapshot(bounded)["tasks"]["columns"]
+    complete = build_scoped_studio_snapshot(document)["tasks"]["columns"]
+    assert [col["count"] for col in _columns(partial)] == [
+        col["count"] for col in _columns(complete)
+    ]
+    assert partial["ad_hoc_claims"] == complete["ad_hoc_claims"] == 1
+    assert partial["unresolved_claims"] == 0
+    assert partial["total_cards"] == 2
+    assert set(_cards(partial)) == {"open", "extra"}
+    assert _cards(partial)["extra"]["declared"] is False
+    assert _cards(partial)["open"]["declared"] is True
+
+    # Older bounded documents do not identify which leases match omitted tasks.
+    legacy = build_board_columns(
+        bounded["board"] | {"omitted_closed_claim_ids": None}, state, closed_omitted=2
+    )
+    assert legacy["ad_hoc_claims"] == 0
+    assert legacy["unresolved_claims"] == 3
+    assert _cards(legacy)["done"]["declared"] is None
+    capped = build_board_columns(ledger.snapshot(task_cap=1), state)
+    assert capped["source_truncated"] is True
+    assert capped["ad_hoc_claims"] == 0
+    assert capped["unresolved_claims"] == 3
+    assert _cards(capped)["extra"]["declared"] is None

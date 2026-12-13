@@ -69,6 +69,7 @@
     );
     const flags = node("div", "syn-board-card__flags");
     if (card.ready === true) flags.appendChild(node("span", "syn-board-flag", "ready"));
+    if (card.declared === null) flags.appendChild(node("span", "syn-board-flag", "declaration unavailable"));
     if (card.declared === false) flags.appendChild(node("span", "syn-board-flag", "ad-hoc claim"));
     if (card.lease_stale === true) flags.appendChild(node("span", "syn-board-flag", "stale lease"));
     if (flags.childElementCount) article.appendChild(flags);

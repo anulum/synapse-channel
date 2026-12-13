@@ -53,7 +53,7 @@ def _column_members(studio: Mapping[str, object]) -> dict[str, list[str]]:
 
 
 async def test_live_hub_tasks_and_claims_reach_studio_columns_and_assets() -> None:
-    """Check real Studio cards against graph edges retained after omitting closed tasks."""
+    """Verify dependencies and live leases stay accurate when Studio hides closed cards."""
     async with running_hub(SynapseHub()) as (_hub, uri):
         planner = await connect_agent("SYNAPSE-CHANNEL/board-columns-planner", uri)
         watcher = await connect_agent("SYNAPSE-CHANNEL/board-columns-watcher", uri)
@@ -80,6 +80,12 @@ async def test_live_hub_tasks_and_claims_reach_studio_columns_and_assets() -> No
                 lambda message: (
                     message.get("type") == "ledger_task_updated"
                     and message.get("task", {}).get("task_id") == "BLOCKED"
+                )
+            )
+            await planner.agent.claim("DONE", paths=["src/done.py"])
+            await watcher.recorder.wait_for(
+                lambda message: (
+                    message.get("type") == "claim_granted" and message.get("task_id") == "DONE"
                 )
             )
             await planner.agent.update_ledger_task("DONE", status="done")
@@ -143,6 +149,7 @@ async def test_live_hub_tasks_and_claims_reach_studio_columns_and_assets() -> No
     studio_status, studio_type, studio_body = studio_response
     assert (studio_status, studio_type) == (200, "application/json")
     studio = json.loads(studio_body)
+    assert {row["task_id"] for row in studio["claims"]["active"]} == {"DONE", "WORKING", "AD-HOC"}
     assert _column_members(studio) == {
         "open": ["READY"],
         "claimed": ["AD-HOC"],
@@ -164,6 +171,8 @@ async def test_live_hub_tasks_and_claims_reach_studio_columns_and_assets() -> No
     assert (closed_column["count"], closed_column["omitted"]) == (1, 1)
     assert (projection["declared_tasks"], projection["total_declared_tasks"]) == (3, 4)
     assert projection["ad_hoc_claims"] == 1
+    assert projection["total_cards"] == 4
+    assert sum(col["count"] for col in projection["columns"]) == 5
     claimed = next(
         row
         for column in projection["columns"]

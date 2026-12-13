@@ -52,6 +52,10 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- Studio counts closed tasks once when their leases remain active. Claims
+  stay visible, and cards distinguish an unavailable declaration from a
+  confirmed ad-hoc claim.
+
 - Studio checks the dependency graph before listing blockers on task cards.
   Completed and cancelled prerequisites stay satisfied when the dashboard
   omits their closed cards.

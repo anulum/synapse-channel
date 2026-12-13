@@ -7,6 +7,7 @@
 // SYNAPSE_CHANNEL — real Chromium Studio board-column acceptance
 
 import { expect, test, type APIRequestContext } from "@playwright/test";
+import { startFleet, startHarness, stop, type Fleet } from "./fleetHarness";
 
 const bearer = process.env["SYNAPSE_COCKPIT_E2E_TOKEN"];
 if (bearer === undefined || bearer === "") {
@@ -237,4 +238,51 @@ test("the command centre keeps its instruments in the first screen and bounds a 
     await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1),
   ).toBe(true);
   expect(pageErrors).toEqual([]);
+});
+
+test("Studio keeps leases visible without duplicating closed tasks", async ({ page, request }) => {
+  test.setTimeout(90_000);
+  const { harness, url } = await startHarness();
+  let fleet: Fleet | undefined;
+  try {
+    fleet = await startFleet();
+    const origin = new URL(url).origin;
+    const id = "HARBOUR-101";
+    expect(fleet.claims).toContain(id);
+    const update = await request.post(origin + "/task/update", {
+      headers: writeHeaders(origin),
+      data: { id, status: "done", note: "Closed before lease release" },
+    });
+    expect(update.status()).toBe(200);
+    await page.setExtraHTTPHeaders(headers);
+    await page.goto(origin + "/studio/command");
+    const board = page.locator("#cc-board-columns");
+    await expect(board.locator(".syn-board-column__omitted")).toHaveText(
+      String(fleet.closed.length + 1) + " not loaded",
+    );
+    await expect(board).not.toContainText(id);
+    await expect(board).not.toContainText("ad-hoc claim");
+    await expect(page.locator("#cc-claims-list")).toContainText("harbour/api");
+  } finally {
+    if (fleet !== undefined) await stop(fleet.started);
+    await stop(harness);
+  }
+});
+
+test("a capped Studio board cannot verify ad-hoc status for unseen tasks", async ({ page }) => {
+  test.setTimeout(90_000);
+  const { harness, url } = await startHarness({ taskCap: 1 });
+  let fleet: Fleet | undefined;
+  try {
+    fleet = await startFleet();
+    await page.setExtraHTTPHeaders(headers);
+    await page.goto(new URL("/studio/command", url).href);
+    const board = page.locator("#cc-board-columns");
+    await expect(board.getByText("declaration unavailable", { exact: true }).first()).toBeVisible();
+    await expect(board).not.toContainText("ad-hoc claim");
+    for (const id of fleet.claims) await expect(board).toContainText(id);
+  } finally {
+    if (fleet !== undefined) await stop(fleet.started);
+    await stop(harness);
+  }
 });

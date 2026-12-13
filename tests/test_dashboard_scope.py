@@ -266,3 +266,23 @@ def test_scope_preserves_outside_dependencies_without_importing_their_tasks() ->
     assert cards[0]["blocked_by"] == ["missing"]
     board.update(total_tasks=1000, truncated=True)
     assert "total_tasks" not in scoped_document(original, alpha)["board"]
+
+
+def test_owner_scope_marks_only_declarations_named_on_visible_claims() -> None:
+    """A retained owner does not make an outside declaration ad hoc or reveal its title."""
+    whole = scope_fleet()
+    whole.board["tasks"][2]["title"] = "Outside task detail"
+    whole.state["active_claims"].append({"task_id": "extra", "owner": "user/worker"})
+    page = scoped_document(whole, DashboardScope("project", "user"))
+    assert page["board"]["tasks"] == []
+    assert page["board"]["unloaded_claim_ids"] == ["B1"]
+    assert "Outside task detail" not in json.dumps(page)
+    assert "unloaded_claim_ids" not in whole.board
+    projection = build_board_columns(page["board"], page["state"])
+    assert projection["ad_hoc_claims"] == projection["unresolved_claims"] == 1
+    columns = projection["columns"]
+    assert isinstance(columns, list)
+    cards = {row["task_id"]: row for column in columns for row in column["tasks"]}
+    assert cards["B1"]["declared"] is None
+    assert cards["B1"]["owner"] == "user/terminal-1"
+    assert cards["extra"]["declared"] is False
