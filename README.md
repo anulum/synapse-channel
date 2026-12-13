@@ -2042,7 +2042,7 @@ an installed protected runtime or revocation fencing.
 | Classes | 1848 |
 | Wire message types | 139 |
 | CLI subcommands | 377 |
-| Test functions | 17876 |
+| Test functions | 17878 |
 | Benchmark harnesses | 17 |
 | Documentation pages | 108 |
 | GitHub Actions workflows | 34 |

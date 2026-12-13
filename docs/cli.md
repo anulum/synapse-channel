@@ -2422,7 +2422,10 @@ environments are read.
 
 A local run also counts each row's process under `accounting`: birth, owner,
 executable path, CPU seconds, memory, swap, GPU memory when `nvidia-smi` lists
-the process, priority and child PIDs. Every value has a status that says
+the process, priority and child PIDs. On Linux and Windows, `tree_pids` starts
+with the bound process and lists at most 64 distinct PIDs in breadth-first
+order. A list of 64 may omit more descendants. Linux retries an entirely
+unreadable process table on the next sample. Every counter has a status that says
 whether it was observed. `memory_guarantee` is always `none`: a resident size
 or a working set is a reading, not a limit. One `nvidia-smi` query serves every
 row of an observation. A row that the accounting budget does not reach says

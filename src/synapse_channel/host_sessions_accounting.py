@@ -283,14 +283,20 @@ def _linux_children() -> dict[int, list[int]]:
             if index >= 4096 or not entry.name.isdecimal():
                 continue
             try:
-                raw = Path(entry.path, "stat").read_text(encoding="utf-8", errors="replace")
-                parent = int(raw[raw.rindex(")") + 2 :].split()[1])
+                # PPID follows the state field. The name may contain spaces,
+                # parentheses or non-UTF-8 bytes. Only split the leading fields.
+                with open(entry.path + "/stat", "rb", buffering=0) as stream:
+                    raw = stream.read(4096)
+                parent = int(raw[raw.rindex(b")") + 2 :].split(None, 2)[1])
             except (OSError, ValueError, IndexError):
                 continue
             children.setdefault(parent, []).append(int(entry.name))
     finally:
         entries.close()
-    _CHILDREN = (now + 0.5, children)
+    # A procfs scan contains at least our own entry under normal conditions.
+    # Retry an entirely unreadable table on the next sample.
+    if children:
+        _CHILDREN = (now + 0.5, children)
     return children
 
 
@@ -300,15 +306,19 @@ def _linux_tree(pid: int) -> list[int]:
     A reused parent id can point back into this set. Those repeats are left
     out, and the walk stops at 64 ids.
     """
-    children = _linux_children()
+    return _bounded_tree(pid, _linux_children())
+
+
+def _bounded_tree(pid: int, children: dict[int, list[int]]) -> list[int]:
+    """Return up to 64 distinct PIDs in breadth-first order, including the root."""
     ordered = [pid]
-    pending = [pid]
-    while pending and len(ordered) < 64:
-        current = pending.pop(0)
+    # The iterator visits appended children after their parent's siblings.
+    for current in ordered:
         for child in children.get(current, []):
             if child not in ordered:
                 ordered.append(child)
-                pending.append(child)
+                if len(ordered) == 64:
+                    return ordered
     return ordered
 
 
@@ -402,15 +412,7 @@ def _windows_tree(pid: int, found: dict[int, tuple[int, str]]) -> list[int]:
     children: dict[int, list[int]] = {}
     for child, (parent, _name) in found.items():
         children.setdefault(parent, []).append(child)
-    ordered = [pid]
-    pending = [pid]
-    while pending and len(ordered) < 64:
-        current = pending.pop(0)
-        for child in children.get(current, []):
-            if child not in ordered:
-                ordered.append(child)
-                pending.append(child)
-    return ordered
+    return _bounded_tree(pid, children)
 
 
 def _windows_snapshot() -> dict[int, tuple[int, str]]:
