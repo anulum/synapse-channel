@@ -18,6 +18,17 @@ execution evidence when carrying a release claim forward.
 
 ## [Unreleased]
 
+## [0.99.77] - 2026-12-13
+
+Synapse Channel 0.99.77 makes the Cockpit clearer about work: it filters work
+in progress, opens the team and task lists from the summary counts, reports
+the source of a board, and keeps live and replayed boards consistent. The hub,
+delivery journal, receipts and OpenCode participant refuse more inconsistent
+or partial inputs. A Claude Code pane is woken while its footer shows the
+thinking mode, and a pane that printed earlier output is read correctly.
+Python 3.12 CI now checks runtime types across the package, and the
+development tools are pinned in dependency groups and `pylock.toml`.
+
 ### Changed
 
 - On tablets and smaller laptops, Cockpit keeps connection status
