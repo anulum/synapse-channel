@@ -261,7 +261,7 @@ async def test_both_executors_wake_on_a_directed_message(
             result, refusal = await asyncio.wait_for(waiting, timeout=20)
         finally:
             await close_agents(sender)
-    assert (result.returncode, refusal) == (0, 0)
+    assert (result.returncode, refusal) == (0, 0), result.stderr
     assert "wake up" in result.stdout
 
 
@@ -275,7 +275,7 @@ async def test_both_executors_time_out_alike(
             monkeypatch.setattr(sys, "stdout", router)
         command = _wait_command(_config(tmp_path, uri), timeout=1, parent_pid=os.getpid())
         result, refusal = await asyncio.to_thread(execute, command)
-    assert (result.returncode, refusal) == (2, 0)
+    assert (result.returncode, refusal) == (2, 0), result.stderr
 
 
 @pytest.mark.parametrize("kind", ["in-process", "child"])
@@ -290,7 +290,7 @@ async def test_both_executors_report_a_dropped_connection_alike(
         waiting = asyncio.create_task(asyncio.to_thread(execute, command))
         await _registered(hub, pane_waiter_name(IDENTITY))
     result, refusal = await asyncio.wait_for(waiting, timeout=20)  # the hub has stopped
-    assert (result.returncode, refusal) == (3, 0)
+    assert (result.returncode, refusal) == (3, 0), result.stderr
 
 
 @pytest.mark.parametrize("kind", ["in-process", "child"])
@@ -308,7 +308,7 @@ async def test_both_executors_refuse_a_live_name_alike(
             result, refusal = await asyncio.to_thread(execute, command)
         finally:
             await close_agents(live)
-    assert (result.returncode, refusal) == (6, 0)
+    assert (result.returncode, refusal) == (6, 0), result.stderr
 
 
 async def test_a_refused_probe_ends_the_in_process_wait_and_its_connection(
@@ -653,7 +653,7 @@ async def test_both_executors_report_a_held_name_with_the_same_line(
         config = _config(tmp_path, uri, first_no_takeover=True)
         command = _wait_command(config, timeout=1, parent_pid=os.getpid())
         result, refusal = await asyncio.to_thread(execute, command)
-    assert (result.returncode, refusal) == (2, 0)
+    assert (result.returncode, refusal) == (2, 0), result.stderr
     assert result.stderr.splitlines().count(registered_line(pane_waiter_name(IDENTITY))) == 1
 
 
