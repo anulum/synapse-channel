@@ -74,9 +74,10 @@ def _claude_live_region(screen: str) -> tuple[str, str | None]:
     """
     rules = list(_COMPOSER_RULE.finditer(screen))
     if not rules:
-        plain = screen.strip().removeprefix("Claude Code\n").strip()
-        plain = plain.removesuffix("\n  ? for shortcuts").strip()
-        return screen, plain[1:].strip() if re.match(r"❯(?:\s|$)", plain) else None
+        # A screen without a box: the prompt is the last line, below any earlier output.
+        plain = screen.strip().removesuffix("? for shortcuts").strip()
+        last = plain.rsplit("\n", 1)[-1].strip()
+        return screen, last[1:].strip() if re.match(r"❯(?:\s|$)", last) else None
     if len(rules) < 2:
         return screen, None
     upper, lower = rules[-2:]

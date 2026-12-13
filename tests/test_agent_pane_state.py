@@ -112,6 +112,8 @@ _AGY_TRUST = "Do you trust the contents of this project?\n> Yes, I trust this fo
     [
         ("codex", "› ", "idle"),
         ("claude", "❯ ", "idle"),
+        ("claude", "earlier output\nClaude Code\n\n❯ ", "idle"),
+        ("claude", "earlier output\nClaude Code\n\n❯ draft", "unknown"),
         ("kimi", "> Ask", "idle"),
         ("grok", "› Type", "idle"),
         ("grok", "  │ ❯" + (" " * 8) + "│", "idle"),

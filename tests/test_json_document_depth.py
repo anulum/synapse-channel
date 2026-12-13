@@ -340,6 +340,7 @@ def test_no_decode_relies_on_recursion_error_as_its_depth_bound() -> None:
 #: ``sys.getrecursionlimit`` bounds the same way on every interpreter.
 INDIRECT_HANDLERS: dict[str, tuple[str, ...]] = {
     "a2a_store.py::_encode_state": (),
+    "a2a_store.py::snapshot_event": (),
     "cli_compliance.py::_cmd_compliance": (
         "core/record_keeping_source.py::_decode",
         "core/event_row_mac_ring.py::parse_row_mac_ring",
