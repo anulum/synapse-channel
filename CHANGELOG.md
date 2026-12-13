@@ -18,6 +18,12 @@ execution evidence when carrying a release claim forward.
 
 ## [Unreleased]
 
+### Fixed
+
+- Stopping the A2A agent runtime aborts a closing client transport whose
+  buffered writes have not drained and shuts down loop asynchronous
+  generators before closing the private event loop.
+
 ## [0.99.77] - 2026-12-13
 
 Synapse Channel 0.99.77 makes the Cockpit clearer about work: it filters work

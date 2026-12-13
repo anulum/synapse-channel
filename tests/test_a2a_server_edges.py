@@ -255,6 +255,108 @@ async def test_stop_joins_client_already_waiting_for_close_reply() -> None:
             await asyncio.to_thread(runtime.stop)
 
 
+async def test_stop_aborts_closing_client_transport_with_unread_buffered_bytes() -> None:
+    """Stopping must abort a closing client transport whose buffered writes cannot drain."""
+    async with running_hub() as (hub, uri):
+        agent = SynapseAgent("A2A-BUFFERED-CLOSE", uri=uri, verbose=False)
+        runtime = SynapseAgentRuntime(agent)
+        try:
+            assert await asyncio.to_thread(runtime.start, ready_timeout=3.0)
+            connection = agent.connection
+            assert connection is not None
+            sock = connection.transport.get_extra_info("socket")
+            assert sock is not None and sock.fileno() >= 0
+            async with asyncio.timeout(3.0):
+                while (server := hub.agent_sockets.get(agent.name)) is None:
+                    await asyncio.sleep(0.01)
+            server.transport.pause_reading()
+            try:
+
+                async def begin_buffered_close() -> None:
+                    """Queue unsent bytes on the client transport and initiate a graceful close."""
+                    chunk = b"\x00" * 65536
+                    for _ in range(512):
+                        connection.transport.write(chunk)
+                        if connection.transport.get_write_buffer_size() > 0:
+                            break
+                    assert connection.transport.get_write_buffer_size() > 0
+                    connection.transport.close()
+                    assert connection.transport.is_closing()
+
+                await asyncio.to_thread(runtime.run, begin_buffered_close())
+                assert sock.fileno() >= 0
+
+                await asyncio.to_thread(runtime.stop)
+                assert sock.fileno() == -1
+                assert runtime.loop.is_closed()
+                assert not runtime._thread.is_alive()
+            finally:
+                server.transport.resume_reading()
+        finally:
+            await asyncio.to_thread(runtime.stop)
+
+
+async def test_stop_closes_unattached_opening_handshake_socket_after_drain_timeout() -> None:
+    """Stopping closes an accepted opening-handshake socket even when drain times out."""
+    accepted = asyncio.Event()
+    peer_closed = asyncio.Event()
+    entered = threading.Event()
+    cancelling = threading.Event()
+    active_handlers: list[asyncio.Task[None]] = []
+
+    async def hold_handshake(
+        reader: asyncio.StreamReader,
+        writer: asyncio.StreamWriter,
+    ) -> None:
+        """Accept TCP without answering HTTP 101 and wait until the client closes."""
+        task = asyncio.current_task()
+        if task is not None:
+            active_handlers.append(task)
+        accepted.set()
+        try:
+            while await reader.read(65536):
+                pass
+            peer_closed.set()
+        finally:
+            writer.close()
+            try:
+                await writer.wait_closed()
+            except OSError:
+                pass
+
+    listener = await asyncio.start_server(hold_handshake, "127.0.0.1", 0)
+    try:
+        port = int(listener.sockets[0].getsockname()[1])
+        agent = SynapseAgent("A2A-OPENING-STALL", uri=f"ws://127.0.0.1:{port}", verbose=False)
+        runtime = SynapseAgentRuntime(agent)
+        try:
+            assert not await asyncio.to_thread(runtime.start, ready_timeout=0.1)
+            await asyncio.wait_for(accepted.wait(), timeout=3.0)
+            assert agent.connection is None
+
+            drain = asyncio.run_coroutine_threadsafe(
+                _stall_drain(entered, cancelling), runtime.loop
+            )
+            assert await asyncio.to_thread(entered.wait, 3.0)
+
+            await asyncio.wait_for(asyncio.to_thread(runtime.stop), timeout=8.0)
+            await asyncio.wait_for(peer_closed.wait(), timeout=3.0)
+            assert cancelling.is_set()
+            assert drain.cancelled()
+            assert runtime.loop.is_closed()
+            assert not runtime._thread.is_alive()
+        finally:
+            await asyncio.to_thread(runtime.stop)
+    finally:
+        listener.close()
+        await listener.wait_closed()
+        for handler in active_handlers:
+            if not handler.done():
+                handler.cancel()
+        if active_handlers:
+            await asyncio.gather(*active_handlers, return_exceptions=True)
+
+
 async def _stall_drain(entered: threading.Event, cancelling: threading.Event) -> None:
     """Hold a private-loop task through its first cancellation."""
     entered.set()

@@ -183,20 +183,22 @@ class SynapseAgentRuntime:
         connection = self.agent.connection
         await self._cancel_pending_tasks()
         await self._settle_transport(connection)
+        await asyncio.get_running_loop().shutdown_asyncgens()
 
     async def _finish_timed_out_drain(self, connection: ClientConnection | None) -> None:
         """Close TCP and give cancelled tasks time to settle before loop shutdown."""
         if connection is None:
             connection = self.agent.connection
+        await asyncio.sleep(0)
         await self._settle_transport(connection)
         await self._cancel_pending_tasks()
+        await asyncio.get_running_loop().shutdown_asyncgens()
 
     @staticmethod
     async def _settle_transport(connection: ClientConnection | None) -> None:
         """Join TCP teardown on the owning loop, aborting an unfinished handshake."""
         if connection is not None:
-            if not connection.transport.is_closing():
-                connection.transport.abort()
+            connection.transport.abort()
             await connection.wait_closed()
 
     @staticmethod
