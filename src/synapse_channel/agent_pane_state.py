@@ -34,8 +34,8 @@ PROVIDER_IDLE_PATTERNS = {
 }
 """Provider-specific idle composer markers; unknown providers fail closed."""
 
-_AGY_RULE = re.compile(r"(?m)^[ \t]*─{20,}[ \t]*$")
-"""A horizontal rule row of the Antigravity CLI screen."""
+_COMPOSER_RULE = re.compile(r"(?m)^[ \t]*─{20,}[ \t]*$")
+"""A horizontal rule row on an Antigravity or Claude CLI screen."""
 
 _AGY_BUSY_FOOTER = re.compile(r"(?im)^[ \t]*esc to cancel\b")
 """The Antigravity CLI footer while a turn runs or a dialog waits for an answer."""
@@ -57,6 +57,43 @@ _CODEX_UPDATE_MODAL_PATTERN = re.compile(
 """Exact Codex update chooser that blocks the interactive composer."""
 
 
+_CLAUDE_FINISHED = re.compile(r"(?m)^✻ \w+ for (?:\d+[hms] )*\d+[hms](?: · done .*)?$")
+_CLAUDE_MODE = re.compile(r"(?m)(·[ \t]+)thinking(?=[ \t]*[│|][ \t]*v\d+\.\d+\.\d+\b)")
+_CLAUDE_CREDIT_TIP = re.compile(
+    r"(?m)^[ \t]*/usage-credits to finish what you[’']re working on\.[ \t]*$"
+)
+_CLAUDE_SPINNER = re.compile(r"(?m)^[ \t]*[·✢✳✶✻✽].*(?:…|\.\.\.)")
+
+
+def _claude_live_region(screen: str) -> tuple[str, str | None]:
+    """Return safety context and composer text, keeping incomplete boxes closed.
+
+    A running turn can show an empty box with a spinner above it. Only a
+    completed turn delimits history. The versioned mode label is inert only
+    below the lower rule. Keep the rest of the footer for modal checks.
+    """
+    rules = list(_COMPOSER_RULE.finditer(screen))
+    if not rules:
+        plain = screen.strip().removeprefix("Claude Code\n").strip()
+        plain = plain.removesuffix("\n  ? for shortcuts").strip()
+        return screen, plain[1:].strip() if re.match(r"❯(?:\s|$)", plain) else None
+    if len(rules) < 2:
+        return screen, None
+    upper, lower = rules[-2:]
+    box = screen[upper.end() : lower.start()].strip()
+    footer = screen[lower.end() :]
+    if not re.match(r"❯(?:\s|$)", box) or "❯" in footer:
+        return screen, None
+    history = screen[: upper.start()]
+    ends = list(_CLAUDE_FINISHED.finditer(history))
+    start = ends[-1].end() if ends else 0
+    # The quota notice uses "working" in a suggestion above the box.
+    context = _CLAUDE_CREDIT_TIP.sub("", history[start:])
+    return context + screen[upper.start() : lower.end()] + _CLAUDE_MODE.sub(r"\1", footer), box[
+        1:
+    ].strip()
+
+
 def _agy_live_region(screen: str) -> str | None:
     """Return the Antigravity CLI's current composer and footer, or None.
 
@@ -67,7 +104,7 @@ def _agy_live_region(screen: str) -> str | None:
     A permission dialog replaces the composer and its busy footer stays; the
     region from the second-last rule then holds the dialog and that footer.
     """
-    rules = list(_AGY_RULE.finditer(screen))
+    rules = list(_COMPOSER_RULE.finditer(screen))
     if not rules:
         return None
     return screen[rules[-2 if len(rules) > 1 else -1].start() :]
@@ -154,6 +191,11 @@ def pane_state(provider: str, screen: str) -> str:
     """
     if provider == "codex" and _CODEX_UPDATE_MODAL_PATTERN.search(screen):
         return "update-required"
+    if provider == "claude":
+        live, composer = _claude_live_region(screen)
+        if _UNSAFE_PANE_PATTERN.search(live) or _CLAUDE_SPINNER.search(live):
+            return "blocked"
+        return "idle" if composer == "" else "unknown"
     if provider == "agy":
         return _agy_pane_state(screen)
     if provider == "grok":
@@ -217,7 +259,7 @@ def _grok_composer_holds_only(screen: str, required_text: str) -> bool:
 def _staged_composer_holds_only(provider: str, screen: str, required_text: str) -> bool:
     """Return whether a pane without its idle marker holds exactly the staged hint.
 
-    Three profiles lose their idle marker once the fixed hint is pasted, so
+    Four profiles lose their idle marker once the fixed hint is pasted, so
     Enter would never be sent and the hint would stay queued. Their pasted
     hint itself is checked instead:
 
@@ -226,6 +268,7 @@ def _staged_composer_holds_only(provider: str, screen: str, required_text: str) 
       typed text is never an idle marker.
     - Grok's idle marker matches only an empty composer, including the boxed
       row the live pane draws. The hint counts only as that row's whole content.
+    - Claude requires the entire live input to match the staged hint.
     - Antigravity CLI's idle marker is an empty composer row. The hint counts
       only as that row's whole content.
 
@@ -238,6 +281,9 @@ def _staged_composer_holds_only(provider: str, screen: str, required_text: str) 
             re.fullmatch(r"\s*(?:BUILD|PLAN)\b[^\n]*\bctrl\+p cmd\s*", screen[match.end() :])
             is not None
         )
+    if provider == "claude":
+        _, composer = _claude_live_region(screen)
+        return composer is not None and bool(composer) and composer.split() == required_text.split()
     if provider == "grok":
         return _grok_composer_holds_only(screen, required_text)
     if provider == "agy":
@@ -284,10 +330,10 @@ def screen_is_safe_for_submit(
         ):
             return True, f"{provider} staged composer verified"
         return False, f"{provider} idle composer marker is absent"
-    # An idle Antigravity or Grok composer is empty, so a staged hint there was
+    # An idle Antigravity, Claude or Grok composer is empty, so a staged hint there was
     # not accepted, even when an earlier turn above it shows the same hint.
     if required_text is not None and (
-        provider in ("agy", "grok") or not _contains_rendered_text(screen, required_text)
+        provider in ("agy", "claude", "grok") or not _contains_rendered_text(screen, required_text)
     ):
         return False, "wake prompt was not accepted by the idle composer"
     return True, f"{provider} idle composer verified"

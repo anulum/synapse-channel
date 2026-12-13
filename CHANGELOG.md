@@ -56,6 +56,10 @@ execution evidence when carrying a release claim forward.
 
 ### Fixed
 
+- Claude Code can receive a managed wake while its footer displays thinking
+  mode. Synapse checks the live input for drafts and verifies the whole
+  routing hint before submitting it.
+
 - Studio counts closed tasks once when their leases remain active. Claims
   stay visible, and cards distinguish an unavailable declaration from a
   confirmed ad-hoc claim.

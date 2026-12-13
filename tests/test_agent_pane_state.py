@@ -686,3 +686,50 @@ def test_compatibility_names_each_readback_and_update_state() -> None:
     )
     assert unmanaged is False
     assert unmanaged_reason == "Codex update checks are not centrally managed for this session"
+
+
+def _claude_box(text: str = "", *, before: str = "", after: str = "") -> str:
+    rule = "─" * 80
+    return (
+        f"{before}\n{rule}\n❯\xa0{text}\n{rule}\n"
+        f"  Opus 5.5 · effort xhigh · thinking │ v2.1.346 │ project\n{after}"
+    )
+
+
+def test_claude_finished_history_and_mode_do_not_block_empty_composer() -> None:
+    history = "1. check permission\nThinking\n✻ Crunched for 1m 25s · done Tuesday"
+    screen = _claude_box(before=history)
+    assert screen_is_safe_for_submit("claude", screen)[0]
+    assert pane_state("claude", screen.replace("│", "|")) == "idle"
+    assert pane_state("claude", "Thinking\n❯ ") == "blocked"
+
+
+@pytest.mark.parametrize(
+    "marker", ["Thinking…", "✻ Crunching…", "Allow this tool?", "1. Yes", "esc to interrupt"]
+)
+def test_claude_live_blockers_override_box_and_staged_text(marker: str) -> None:
+    for screen in (_claude_box(_HINT, before=marker), _claude_box(_HINT, after=marker)):
+        assert pane_state("claude", screen) == "blocked"
+        assert not screen_is_safe_for_submit("claude", screen, required_text=_HINT)[0]
+
+
+def test_claude_requires_exact_live_hint_and_empty_initial_composer() -> None:
+    history = "❯ " + _HINT
+    for draft in ("", "draft", _HINT + "\nextra", "extra " + _HINT):
+        screen = _claude_box(draft, before=history)
+        assert not screen_is_safe_for_submit("claude", screen, required_text=_HINT)[0]
+        assert screen_is_safe_for_submit("claude", screen)[0] == (not draft)
+    staged = _claude_box(_HINT.replace(" Routing", "\n  Routing"))
+    assert screen_is_safe_for_submit("claude", staged, required_text=_HINT)[0]
+    assert not staged_wake_was_consumed("claude", staged, _HINT)
+    assert staged_wake_was_consumed("claude", _claude_box(before=history), _HINT)
+    for partial in ("❯ draft", "❯ \nmore", "─" * 80 + "\n❯ ", _claude_box() + "❯ "):
+        assert not screen_is_safe_for_submit("claude", partial)[0]
+
+
+def test_claude_credit_tip_only_suppresses_the_exact_notice_above_input() -> None:
+    tip = "     /usage-credits to finish what you’re working on."
+    assert pane_state("claude", _claude_box(before=tip)) == "idle"
+    assert pane_state("claude", _claude_box(before=tip + "\nWorking")) == "blocked"
+    assert pane_state("claude", _claude_box(after=tip)) == "blocked"
+    assert pane_state("claude", _claude_box(before=tip + " Allow?")) == "blocked"

@@ -164,7 +164,10 @@ spending a provider turn in every terminal.
 `agent-tmux` must complete both halves of delivery: bracketed paste followed by
 an Enter key after a second safety probe. Current provider composers may render
 their input marker above status/footer rows, so the probe classifies the complete
-visible pane rather than only its last few lines. It still refuses busy, modal,
+visible pane. For Claude Code, the probe checks the composer between the two
+rules and looks for busy or modal indicators back to the last completed turn.
+The thinking mode next to the version in the footer can remain visible while
+idle. A draft, partial box or active spinner prevents a new paste. It still refuses busy, modal,
 unknown, or cross-identity panes and requires the exact fixed routing prompt to
 remain visible, allowing only terminal line wrapping, before Enter is sent.
 It does not equate `tmux send-keys` exit zero with provider consumption. A
