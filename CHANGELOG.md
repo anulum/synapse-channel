@@ -20,6 +20,10 @@ execution evidence when carrying a release claim forward.
 
 ### Changed
 
+- On tablets and smaller laptops, Cockpit keeps connection status
+  beside the counters and puts controls below them so more of the team
+  and task board fits on screen.
+
 - The vendor watch records the Pi 1.10.0 tool discovery change and the
   checks required before adopting the latest CLI releases. Supported
   versions stay the same.

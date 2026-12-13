@@ -66,3 +66,43 @@ for (const width of [1100, 1280, 1440, 1920]) {
     }
   });
 }
+
+for (const locale of ["en", "sk", "de", "es", "fr"]) {
+  test(`short screens keep status, controls and work visible together (${locale})`, async ({ page }, info) => {
+    await page.goto("/cockpit/");
+    await page.getByLabel("Dashboard bearer token").fill(bearer);
+    await page.getByRole("button", { name: "unlock cockpit" }).click();
+    const banner = page.getByRole("banner");
+    await expect(banner.getByText("live", { exact: true })).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    await banner.locator(".hud__locale select").selectOption(locale);
+    for (const width of [641, 720, 721, 768, 900, 901, 999, 1000, 1024, 1100, 1101, 1280, 1440, 1599]) {
+      await page.setViewportSize({ width, height: 720 });
+      const metrics = await banner.evaluate((header) => {
+        const box = header.getBoundingClientRect();
+        const measure = (selector: string) => header.querySelector(selector)!.getBoundingClientRect();
+        const controls = Array.from(header.querySelectorAll("button, input, select"));
+        const status = measure(".hud__kpis");
+        const beacon = measure(".beacon");
+        return {
+          height: Math.ceil(box.height),
+          sameLine: beacon.top >= status.top - 1 && beacon.bottom <= status.bottom + 1,
+          overflow: header.scrollWidth > header.clientWidth + 1,
+          clipped: controls.some((item) => {
+            const rect = item.getBoundingClientRect();
+            return rect.left < box.left - 1 || rect.right > box.right + 1 ||
+              rect.top < box.top - 1 || rect.bottom > box.bottom + 1;
+          }),
+        };
+      });
+      expect.soft(metrics, width + "/" + locale).toEqual({
+        height: expect.any(Number), sameLine: true, overflow: false, clipped: false,
+      });
+      expect.soft(metrics.height, width + "/" + locale).toBeLessThanOrEqual(width >= 1000 ? 122 : 172);
+      await expect(page.locator(".work-overview")).toBeInViewport({ ratio: 1 });
+      if (locale === "sk" && [768, 1100, 1280].includes(width)) {
+        await page.screenshot({ path: info.outputPath("header-" + width + ".png") });
+      }
+    }
+  });
+}

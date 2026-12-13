@@ -33,6 +33,9 @@ onto additional rows when needed and grows to contain them; the deck does not
 widen to the header's intrinsic content width. The production-browser layout
 gate checks panel and header-control bounds at 1100, 1280, 1440 and 1920 pixels
 across all five interface languages and both display densities.
+At 720 pixels high, the layout test also checks that the connection status
+stays beside the counters and the full work summary remains visible at
+selected widths from 641 to 1599 pixels in all five languages.
 
 - **HUD** — mark, the KPIs (agents online / claims held / observed
   transitions per minute / red risk signals, each with a redundant delta —

@@ -336,6 +336,10 @@ button, including when you clicked the status on its row. If a live update
 replaces or removes the first item you opened from **Team and work**, focus
 returns to that region so you can choose the next item.
 
+On tablets and smaller laptops the connection status and last update sit
+beside the counters. The controls use the full width below them, leaving
+more room for the team, work in progress and blockers.
+
 On phones the header starts with the account, **Commands** and **Guide**.
 Swipe the control row to the left or press Tab to reach **Setup**, language
 and filters. The keyboard shortcuts still work when their hints are hidden.

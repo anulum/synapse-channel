@@ -171,3 +171,75 @@ button.board-row__id:focus-visible {
 }
 
 .drawer__item { overflow-wrap: anywhere; }
+
+/* Keep freshness with the counters. The controls get the full second row
+   instead of wrapping around the mark and leaving the clock on its own. */
+@media (min-width: 641px) and (max-width: 1599px) {
+  .hud {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 5px var(--sp-3);
+    padding: 4px var(--sp-3);
+  }
+
+  .hud__spacer { display: none; }
+  .hud > .beacon { grid-area: 1 / 3; }
+  .hud__kpis {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--sp-2);
+    justify-items: center;
+  }
+
+  .hud__kpis .kpi { min-width: 0; max-width: 100%; justify-content: space-between; }
+  .hud__kpis .kpi__label { line-height: 1.2; overflow-wrap: anywhere; }
+  .hud__kpis .kpi__row { flex-wrap: wrap; overflow-wrap: anywhere; }
+  .hud__controls {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .hud__controls .role-badge { flex: 1 1 150px; padding-block: 0; }
+  .hud__controls .hud__scope { flex: 1.35 1 176px; }
+  .hud__controls .hud__focus { flex: 1 1 125px; }
+  .hud__scope-select, .hud__focus-input, .hud__locale select {
+    min-width: 0;
+    width: 100%;
+    max-width: none;
+  }
+  .hud__controls .hud__theme { margin: 0; }
+  .hud__controls .hud__commands,
+  .hud__controls .hud__theme { padding-inline: var(--sp-2); }
+  .hud__scope-select, .hud__focus-input, .hud__theme { min-height: 44px; }
+}
+
+@media (min-width: 641px) and (max-width: 1100px) {
+  .hud__kpis { min-height: 44px; }
+  .hud__controls { gap: 5px; }
+  .hud__controls .hud__commands, .hud__controls .hud__theme { padding-inline: 5px; }
+  .hud__mark { flex-direction: column; gap: 0; }
+  .hud__mark span, .hud__kpis .kpi__label { letter-spacing: 0.06em; }
+}
+
+@media (min-width: 641px) and (max-width: 999px) {
+  .hud__controls {
+    display: grid;
+    grid-template-columns: minmax(145px, 1.2fr) auto minmax(120px, 1fr) auto auto;
+    align-items: center;
+  }
+
+  .hud__controls .hud__scope { grid-column: 1 / 3; }
+}
+
+@media (min-width: 641px) and (max-width: 900px) {
+  .hud > .beacon {
+    display: grid;
+    grid-template-columns: auto auto auto;
+    row-gap: 0;
+  }
+
+  .hud .beacon__stamp { grid-column: 2 / -1; }
+}
