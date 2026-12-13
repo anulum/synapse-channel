@@ -14,38 +14,61 @@ import os
 import shutil
 import subprocess
 import sys
-import time
-from contextlib import ExitStack
 from pathlib import Path
 
 from _platform_caps import PROC_AVAILABLE, requires_proc
 from synapse_channel.host_sessions_accounting import account_process
 
+_FAN_OUT = """
+import subprocess
+import sys
+
+children = [subprocess.Popen(sys.argv[1:], stdin=subprocess.PIPE) for _ in range(64)]
+print(" ".join(str(child.pid) for child in children), flush=True)
+sys.stdin.buffer.read()
+for child in children:
+    assert child.stdin is not None
+    child.stdin.close()
+for child in children:
+    child.wait()
+"""
+
 
 def test_wide_process_tree_includes_root_in_limit() -> None:
-    """A single parent with 64 live children must not overflow the result."""
-    root = os.getpid()
+    """A single parent with 64 live children must not overflow the result.
+
+    The parent is a process of its own: the test runner can have other live
+    children, which would take places in the bounded result.
+    """
     # A native pipe reader keeps the fan-out lightweight where available.
     cat = shutil.which("cat")
     reader = (
         [cat] if cat else [sys.executable, "-I", "-S", "-c", "import sys; sys.stdin.buffer.read()"]
     )
-    with ExitStack() as stack:
-        children = [
-            stack.enter_context(subprocess.Popen(reader, stdin=subprocess.PIPE)) for _ in range(64)
-        ]
-        # Let a snapshot taken by a previous sample expire.
-        time.sleep(0.55)
-        observed = account_process(root)
-        assert all(child.poll() is None for child in children)
-        pids = observed["tree_pids"]
-        assert isinstance(pids, list)
-        supported = PROC_AVAILABLE or sys.platform == "win32"
-        status, count, prefix = ("observed", 64, [root]) if supported else ("unavailable", 0, [])
-        assert observed["status"] == status
-        assert pids[:1] == prefix
-        assert len(pids) == len(set(pids)) == count
-        assert set(pids[1:]).issubset({child.pid for child in children})
+    with subprocess.Popen(
+        [sys.executable, "-I", "-S", "-c", _FAN_OUT, *reader],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        text=True,
+    ) as parent:
+        assert parent.stdout is not None
+        assert parent.stdin is not None
+        try:
+            children = {int(pid) for pid in parent.stdout.readline().split()}
+            assert len(children) == 64
+            observed = account_process(parent.pid)
+            assert parent.poll() is None
+        finally:
+            parent.stdin.close()
+        assert parent.wait(timeout=30) == 0
+    pids = observed["tree_pids"]
+    assert isinstance(pids, list)
+    supported = PROC_AVAILABLE or sys.platform == "win32"
+    status, count, prefix = ("observed", 64, [parent.pid]) if supported else ("unavailable", 0, [])
+    assert observed["status"] == status
+    assert pids[:1] == prefix
+    assert len(pids) == len(set(pids)) == count
+    assert set(pids[1:]).issubset(children)
 
 
 @requires_proc

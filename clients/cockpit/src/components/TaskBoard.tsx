@@ -77,9 +77,13 @@ function TaskRow({ task, onInspect, selected }: TaskRowProps): JSX.Element {
         aria-haspopup={onInspect === undefined ? undefined : "dialog"}>
         <Ident className="board-row__task" value={task.taskId} />
         {task.title !== "" && (
-          <span className="board-row__title" title={task.title}>
-            {task.title}
-          </span>
+          <>
+            {/* A real space, so the visible text is contained in the label, "id title". */}
+            {" "}
+            <span className="board-row__title" title={task.title}>
+              {task.title}
+            </span>
+          </>
         )}
       </Subject>
       <span className="board-row__status">{task.status}</span>
