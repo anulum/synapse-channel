@@ -328,3 +328,51 @@ def test_stop_never_retries_metadata_or_outlives_its_verification_budget(
         (delegated_subtree / "cgroup.freeze").write_text("0")
         delegated_subtree.chmod(original_mode)
         os.close(descriptor)
+
+
+def test_stop_polls_until_transient_post_kill_population_drains(
+    delegated_subtree: Path, managed_process: ManagedProcess
+) -> None:
+    """Stop polls cleanly if the kernel group stays populated after cgroup.kill."""
+    descriptor = os.open(delegated_subtree, os.O_RDONLY | os.O_DIRECTORY)
+    worker = managed_process(subprocess.Popen(["/usr/bin/sleep", "40"], text=True))
+    enrolled: list[int] = []
+    try:
+        (delegated_subtree / "cgroup.procs").write_text(str(worker.pid))
+        before = os.fstat(descriptor)
+        barrier = _EVENTS_READ_BARRIER
+        assert barrier.action is None
+        barrier.reads = 0
+
+        def enroll_transient_after_kill() -> None:
+            """Insert a short-lived process right after cgroup.kill to force one poll sleep."""
+            if barrier.reads == 4 and not enrolled:
+                transient = managed_process(
+                    subprocess.Popen(
+                        [sys.executable, "-c", "import time; time.sleep(0.04)"],
+                        text=True,
+                    )
+                )
+                (delegated_subtree / "cgroup.procs").write_text(str(transient.pid))
+                enrolled.append(transient.pid)
+                limit = time.monotonic() + 0.5
+                while time.monotonic() < limit:
+                    if b"populated 1\n" in (delegated_subtree / "cgroup.events").read_bytes():
+                        break
+                    time.sleep(0.002)
+
+        barrier.action = enroll_transient_after_kill
+        try:
+            observed = stop_protected_writer_subtree(
+                descriptor,
+                expected_identity=(before.st_dev, before.st_ino),
+                timeout_seconds=5,
+            )
+        finally:
+            barrier.action = None
+        assert len(enrolled) == 1
+        assert not observed.populated
+        assert worker.wait(timeout=5) == -9
+        assert not (delegated_subtree / "cgroup.procs").read_text().strip()
+    finally:
+        os.close(descriptor)

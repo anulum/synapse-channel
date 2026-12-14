@@ -506,7 +506,7 @@ async def test_run_git_release_keeps_same_owner_claim_in_other_worktree(tmp_path
         assert "AWAY" in hub.state.claims
 
 
-@pytest.mark.parametrize("fault", ["lost", "invalid-identity"])
+@pytest.mark.parametrize("fault", ["lost", "invalid-identity", "non-mapping-snapshot"])
 async def test_run_git_release_retains_claim_when_snapshot_cannot_authorize_it(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fault: str
 ) -> None:
@@ -519,7 +519,10 @@ async def test_run_git_release_retains_claim_when_snapshot_cannot_authorize_it(
 
     def damage(data: dict[str, Any]) -> None:
         if data.get("type") == "state_snapshot":
-            data["snapshot"]["active_claims"][0]["path_identity"] = {"version": 999}
+            if fault == "non-mapping-snapshot":
+                data["snapshot"] = "malformed"
+            else:
+                data["snapshot"]["active_claims"][0]["path_identity"] = {"version": 999}
 
     async with running_hub() as (hub, upstream):
         assert (
@@ -537,7 +540,7 @@ async def test_run_git_release_retains_claim_when_snapshot_cannot_authorize_it(
             upstream,
             drop_grants=False,
             drop_snapshots=fault == "lost",
-            transform=damage if fault == "invalid-identity" else None,
+            transform=damage if fault != "lost" else None,
         )
         async with claim_proxy(proxy) as uri:
             assert await run_git_release(uri=uri, name="me", trigger="commit") == 0

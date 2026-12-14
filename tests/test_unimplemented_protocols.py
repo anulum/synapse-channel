@@ -27,6 +27,7 @@ from synapse_channel.cli_doctor_federation import (
 from synapse_channel.cli_doctor_federation import (
     _Socket as DoctorSocket,
 )
+from synapse_channel.cli_participants_opencode import ParticipantBuilder
 from synapse_channel.commit import IdentityLike
 from synapse_channel.core.aef_verification import AefReplayIndex
 from synapse_channel.core.dead_letter_forwarding_transport import (
@@ -40,12 +41,14 @@ from synapse_channel.core.federation_fetch import _ExtraInfoTransport as FetchTr
 from synapse_channel.core.federation_fetch import _Socket as FetchSocket
 from synapse_channel.core.fleet_scorecard_metrics import BenchmarkRun
 from synapse_channel.core.http_response import _Readable
+from synapse_channel.core.message_auth_durable import DurableReplayLedger
 from synapse_channel.core.multihub_equivocation import FingerprintableHubEvent
 from synapse_channel.core.tls import _ExtraInfoTransport as TlsTransport
 from synapse_channel.core.tls import _PeerCertificate as TlsCertificate
 from synapse_channel.ergonomics_inbox import InboxIdentity
 from synapse_channel.locks import LockIdentity
 from synapse_channel.reap import ReapIdentity
+from synapse_channel.safe_webhook_transport import _ResponseBody as WebhookResponseBody
 
 
 def _call(member: object, *args: object, **kwargs: object) -> object:
@@ -182,3 +185,53 @@ def test_an_unimplemented_tls_peer_does_not_present_a_certificate() -> None:
 
     assert _call(TlsTransport.get_extra_info, object(), "ssl_object") is None
     assert _call(TlsCertificate.getpeercert, object(), binary_form=True) is None
+
+
+def test_an_unimplemented_durable_replay_ledger_admits_nothing(
+    pytestconfig: pytest.Config,
+) -> None:
+    """The replay-ledger declaration stores nothing. A concrete store supplies decisions."""
+
+    _assert_empty_property(pytestconfig, DurableReplayLedger.replay_floor)
+    with missing_return(pytestconfig):
+        assert (
+            _call(
+                DurableReplayLedger.admit,
+                object(),
+                key_id="k1",
+                sender="A/one",
+                nonce="n1",
+                sequence=1,
+                timestamp=1.0,
+                now=1.0,
+            )
+            is None
+        )
+
+
+def test_an_unimplemented_participant_builder_builds_nothing(
+    pytestconfig: pytest.Config,
+) -> None:
+    """The builder declaration constructs nothing. The registry supplies the factory."""
+
+    with missing_return(pytestconfig):
+        assert (
+            _call(
+                ParticipantBuilder.__call__,
+                object(),
+                "opencode",
+                identity="A/one",
+                model="m1",
+                timeout=1.0,
+            )
+            is None
+        )
+
+
+def test_an_unimplemented_webhook_response_body_reads_nothing(
+    pytestconfig: pytest.Config,
+) -> None:
+    """The body declaration drains nothing. A live HTTP response supplies bytes."""
+
+    with missing_return(pytestconfig):
+        assert _call(WebhookResponseBody.read, object(), 8) is None

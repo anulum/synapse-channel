@@ -12,7 +12,7 @@ import os
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
@@ -245,4 +245,20 @@ def test_atomic_replacement_with_concurrent_http_readers(tmp_path: Path) -> None
         assert json.loads(raw) == second
     finally:
         barrier.abort()
+        server.close()
+
+
+def test_fleet_mirror_route_serves_when_handler_has_no_allowances_reader(
+    tmp_path: Path,
+) -> None:
+    """Fleet mirror authorisation still runs when no allowances reader is attached."""
+    export, grants = tmp_path / "mirror.json", tmp_path / "grants.json"
+    write(export, document())
+    write(grants, {"version": 1, "observers": ["dashboard"]})
+    server = serve(export, grants)
+    try:
+        cast(Any, server.server.RequestHandlerClass).allowances_reader = None
+        assert request(server, None)[0] == 401
+        assert request(server)[0] == 403
+    finally:
         server.close()

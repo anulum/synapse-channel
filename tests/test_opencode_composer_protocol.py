@@ -11,17 +11,22 @@ from __future__ import annotations
 
 import json
 import os
+import shlex
+import shutil
 import subprocess
 import sys
 import time
+import uuid
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 import pytest
 
 from fixtures.opencode.composer import finished_response, native_composer
+from fixtures.tmux_reap import stop_private_tmux_server
 from synapse_channel import opencode_composer
 from synapse_channel.agent_tmux import status
+from synapse_channel.agent_tmux_types import AgentTmuxConfig
 from synapse_channel.core.protocol import MAX_DOCUMENT_DEPTH, JSONDepthError
 from synapse_channel.opencode_composer import (
     EDITOR_ABORT,
@@ -43,7 +48,11 @@ from synapse_channel.opencode_composer_files import (
     write_document,
     write_private_bytes,
 )
-from synapse_channel.opencode_composer_probe import inspect_editor_composer, profile_directory
+from synapse_channel.opencode_composer_probe import (
+    inspect_editor_composer,
+    profile_directory,
+    qualify_startup_composer,
+)
 
 
 def _callback_documents(
@@ -556,3 +565,109 @@ def test_process_record_rejects_partial_or_foreign_rows_and_invalid_parents() ->
     for invalid in ("-", "-1", "١", "9" * 11, "2147483648"):
         with pytest.raises(ComposerError, match="parent process id is invalid"):
             parse_process_stamp(pid, f"{selected} {invalid} {remainder}")
+
+
+def test_unreadable_live_callback_identity_refuses_startup_qualification(
+    tmp_path: Path,
+) -> None:
+    """A live callback whose kernel comm cannot be parsed refuses startup qualification."""
+    tmux = shutil.which("tmux")
+    assert tmux is not None
+    base = (tmux, "-L", "syn-proto-" + uuid.uuid4().hex, "-f", "/dev/null")
+    tmux_wrapper = tmp_path / "tmux-isolated"
+    tmux_wrapper.write_text(
+        "#!/bin/sh\nexec " + shlex.join(base) + ' "$@"\n',
+        encoding="utf-8",
+    )
+    tmux_wrapper.chmod(0o700)
+    launch_nonce = "a" * 32
+    target = "synapse-native-start-" + launch_nonce
+    config = AgentTmuxConfig(
+        "E2E/protocol",
+        "owned-session",
+        tmp_path,
+        tmux_bin=str(tmux_wrapper),
+        registry_dir=tmp_path / "registry",
+        opencode_editor_readback=True,
+    )
+    root = profile_directory(config)
+    root.parent.mkdir(parents=True, exist_ok=True)
+    root.parent.chmod(0o700)
+    root.mkdir(exist_ok=True)
+    root.chmod(0o700)
+    write_document(
+        root,
+        "profile.json",
+        {
+            "protocol": PROTOCOL,
+            "identity": config.identity,
+            "session": config.session,
+            "version": SUPPORTED_VERSION,
+            "launch_nonce": launch_nonce,
+        },
+    )
+    with subprocess.Popen(
+        [
+            sys.executable,
+            "-c",
+            "import ctypes, sys, time; "
+            "ctypes.CDLL('libc.so.6').prctl(15, ctypes.c_char_p(b'\\x00'), 0, 0, 0); "
+            "sys.stdout.write('ok\\n'); sys.stdout.flush(); time.sleep(20)",
+        ],
+        stdout=subprocess.PIPE,
+        text=True,
+    ) as unnamed:
+        try:
+            assert unnamed.stdout is not None and unnamed.stdout.readline().strip() == "ok"
+            subprocess.run(
+                [str(tmux_wrapper), "new-session", "-d", "-s", target, "/bin/sleep", "30"],
+                check=True,
+                timeout=10,
+            )
+            subprocess.run(
+                [str(tmux_wrapper), "set-environment", "-t", target, PROFILE_ENV, str(root)],
+                check=True,
+                timeout=10,
+            )
+            subprocess.run(
+                [str(tmux_wrapper), "set-environment", "-t", target, LAUNCH_ENV, launch_nonce],
+                check=True,
+                timeout=10,
+            )
+
+            def run(
+                args: Sequence[str],
+                *,
+                capture_output: bool = False,
+                text: bool = False,
+                check: bool = False,
+                env: Mapping[str, str] | None = None,
+            ) -> subprocess.CompletedProcess[str]:
+                result = subprocess.run(
+                    args,
+                    capture_output=capture_output,
+                    text=text,
+                    check=check,
+                    env=env,
+                    timeout=10,
+                )
+                if len(args) > 1 and args[1] == "send-keys":
+                    nonce = read_document(root / "request.json")["nonce"]
+                    write_document(
+                        root,
+                        "response.json",
+                        {
+                            "nonce": nonce,
+                            "callback_pid": unnamed.pid,
+                            "callback_start": "Mon Dec 14 00:00:00 2026",
+                        },
+                    )
+                return result
+
+            with pytest.raises(ComposerError, match="native process identity is unavailable"):
+                qualify_startup_composer(config, target, "BUILD ctrl+p cmd\n", runner=run)
+            assert not (root / "binding.json").exists()
+        finally:
+            unnamed.kill()
+            unnamed.wait(timeout=5)
+            stop_private_tmux_server(base)
