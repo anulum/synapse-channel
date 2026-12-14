@@ -65,7 +65,10 @@ needs explicit handling for denial, disconnect and missing replies.
 `stream_seq` orders frames within a stream; `seq` on a journal-backed hub is
 the durable row cursor. Keep both meanings separate when reading live messages
 or a paged durable inbox. The SDK forwards these fields but supplies no stream
-reassembly, deadline or upstream cancellation engine. See [streaming](streaming.md).
+reassembly, deadline or upstream cancellation engine. Bounded reassembly,
+`ttl_seconds` deadline checks, automatic terminal `abort` frames and bounded
+upstream cancellation belong to the Python `StreamProducer`/`StreamConsumer`
+and `agent.stream_reply` profile. See [streaming](streaming.md).
 
 `claim(taskId, paths, pathIdentity?)` also accepts the version-1
 `ClaimScopeIdentity` exported by the package. This is an additive transport

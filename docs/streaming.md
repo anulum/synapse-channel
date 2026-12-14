@@ -33,26 +33,39 @@ A malformed dedicated field is refused without falling back. Old frames whose
 counter was overwritten by a journal cannot be reconstructed by guessing an
 offset. Journal cursors and stream order have separate meanings.
 
-## Bounds are the point
+## Bounds and lifetime enforcement
 
-A stream declares a `StreamBounds` ceiling and may not exceed it:
+A stream declares a `StreamBounds` ceiling and refuses invalid or exceeded budgets:
 
-- `max_chunks` — how many `chunk` frames before the producer must finish;
-- `max_chunk_bytes` — the largest single chunk body (UTF-8 bytes);
-- `max_total_bytes` — the cumulative body size across all chunks;
-- `ttl_seconds` — a declared lifetime, currently not enforced by producer or consumer.
+- `max_chunks` — positive non-boolean integer limit on `chunk` frames;
+- `max_chunk_bytes` — positive non-boolean integer UTF-8 byte ceiling per chunk;
+- `max_total_bytes` — positive non-boolean integer cumulative body size ceiling;
+- `ttl_seconds` — finite positive monotonic lifetime measured from `open`;
+- `cancel_join_seconds` — finite positive bounded wait for upstream cancellation,
+  iterator close and terminal `abort` delivery.
 
-The producer refuses a frame that exceeds its count or byte ceiling. The
-consumer validates parsed frames against its own configured count/byte limits
-and expected sequence; bounds are not carried in the frames or negotiated.
-Neither class enforces a time limit. Applications must add deadline, stalled
-stream and upstream cancellation handling. A refused frame does not stop a
-model generation or spend, and `stream_reply` does not automatically emit an
-abort frame when an iterator, send or bound check fails.
+`StreamBounds` rejects booleans, non-integers on count/byte ceilings, non-positive
+values, `NaN`, and infinities.
+
+`StreamProducer` and `StreamConsumer` measure monotonic elapsed time from `open`
+against `ttl_seconds` (bounds are local to each side and are not carried in wire
+frames or negotiated by the hub). Both refuse post-deadline `chunk` and `done`
+frames. `StreamConsumer.check_deadline()` raises `StreamError` when an open
+stream stalls past `ttl_seconds` without a terminal frame. Terminal `abort`
+frames remain permitted after expiry on both producer and consumer so a late
+abort reason closes the receiver cleanly.
 
 ## Sending and receiving
 
-A worker or agent streams a reply with one call:
+The Python `agent.stream_reply` helper is the qualified end-to-end enforcement
+profile. It accepts either a synchronous `Iterable[str]` or an asynchronous
+`AsyncIterable[str]`, interrupts stalled async pulls at `ttl_seconds`, invokes
+an optional `cancel` hook and closes owned iterators within
+`cancel_join_seconds`, emits a caller-safe terminal `abort` frame after `open`
+on bound overflow, deadline expiry, task cancellation or upstream failure (without
+forwarding raw upstream exception text onto the wire), and reports a
+`StreamOutcome` (`completed`, `aborted`, or `unknown_stop` when upstream teardown
+or abort delivery cannot be confirmed).
 
 <!-- example: illustrates live-hub -->
 ```python
@@ -62,7 +75,7 @@ stream_id = await agent.stream_reply(
 )
 ```
 
-A receiver reassembles the frames it sees:
+A receiver reassembles the frames it sees and checks for stalled streams:
 
 <!-- example: illustrates fragment -->
 ```python
@@ -72,7 +85,8 @@ consumer = StreamConsumer(stream_id)
 for message in received_messages:  # the agent's inbound chat frames
     frame = parse_stream_frame(message)
     if frame is not None and frame.stream_id == stream_id:
-        consumer.accept(frame)  # raises on a bound/order violation
+        consumer.accept(frame)  # raises on a bound, lifetime or order violation
+consumer.check_deadline()  # raises if still open past ttl_seconds
 if consumer.closed and not consumer.aborted:
     use(consumer.text)  # the reassembled body
 ```
@@ -80,14 +94,14 @@ if consumer.closed and not consumer.aborted:
 ## Retention is shallow and explicit
 
 A stream is **transient** coordination, not durable task state. The frames use
-ordinary chat transport. Intermediate chunks can be stored in the chat journal
-and relay log under their
-configured retention. Replaying task state does not automatically reassemble
-a stream body. The application must separately persist its **final reply and
-release receipt**; `stream_reply` does not create them or prove receipt by a
-consumer. A fully non-journalled stream message
-type — ephemeral delivery that never touches the relay log — is a deliberate
-later tranche, called out here so the retention boundary is explicit today.
+ordinary chat transport. Intermediate chunks and terminal `abort` frames can be
+stored in the chat journal and relay log under their configured retention.
+Replaying task state does not automatically reassemble a stream body. The
+application must separately persist its **final reply and release receipt**;
+`stream_reply` does not create them or prove receipt by a consumer. A fully
+non-journalled stream message type — ephemeral delivery that never touches the
+relay log — is a deliberate later tranche, called out here so the retention
+boundary is explicit today.
 
 The lite relay file is an observation surface; reading it does not send frames
 to another hub. An explicit application bridge can decode its full envelopes
@@ -96,14 +110,26 @@ destination hub assigns a new journal `seq`. The human-readable `synapse relay`
 output is not a complete stream-frame export. Multi-hub log observation also
 does not automatically deliver a stream to a recipient or reassemble its body.
 
-## Boundaries
+## Enforcement matrix and boundaries
 
-- The library checks configured count and byte bounds; this is not a hub-wide
-  stream admission limit or a guarantee that every caller uses those helpers.
-- Streams are **transient, not durable task state**, but chunks can persist as
-  chat records. Record final results and release receipts separately.
-- The transport is **the existing WebSocket chat path**, not a new SSE endpoint
-  or an always-on streaming service; it adds no new local-core dependency.
-- Ordering is validated by a configured consumer; transport delivery is not
-  guaranteed. A missing terminal frame leaves the consumer open without an
-  automatic deadline, recovery or cancellation mechanism.
+- **Python SDK (`StreamBounds`, `StreamProducer`, `StreamConsumer`, `agent.stream_reply`):**
+  qualified enforcement profile for count/byte ceilings, monotonic `ttl_seconds`
+  deadlines, stall checks (`check_deadline()`), bounded upstream cancellation
+  (`cancel_join_seconds`), caller-safe automatic `abort` frames, and
+  `StreamOutcome` (`completed`, `aborted`, `unknown_stop`).
+- **Hub transport and journal:** routes and journals chat-carried stream
+  envelopes without negotiating `StreamBounds` or running a hub-side stream
+  timer; waiter and MCP activity notifications treat `done` and `abort` as
+  terminal stream events.
+- **CLI and observation tools (`synapse relay`, multi-hub logs):** inspect
+  recorded envelopes without reassembling streams, enforcing deadlines or
+  cancelling upstream producers.
+- **TypeScript/JavaScript client (`docs/js-client.md`):** preserves and forwards
+  stream metadata only; it supplies no stream reassembly, deadline or upstream
+  cancellation engine.
+- **Task results and release custody:** streams are **transient, not durable task
+  state**, even though chat frames can persist in the journal. Record final
+  results and release receipts separately.
+- **Transport:** streams use **the existing WebSocket chat path**, not a new SSE
+  endpoint or an always-on streaming service; they add no new local-core
+  dependency.
