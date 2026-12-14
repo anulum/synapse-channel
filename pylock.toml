@@ -706,8 +706,8 @@ wheels = [{ url = "https://files.pythonhosted.org/packages/07/25/ee8c38ae72d66b8
 
 [[packages]]
 name = "platformdirs"
-version = "4.14.5"
-wheels = [{ url = "https://files.pythonhosted.org/packages/7c/ae/ecbbbfd0e4343a6a521d49b3c8656fb4643dee2a4f6eaf941cf3280391a8/platformdirs-4.14.5-py3-none-any.whl", upload-time = 2026-11-04T16:54:48Z, size = 35402, hashes = { sha256 = "8e778c6fa421516f4d3369449f8df3b0e1b72c0e0005fe88e3ec772d0a14e750" } }]
+version = "4.14.9"
+wheels = [{ url = "https://files.pythonhosted.org/packages/3b/e7/fc53dfd2f9469cce9be9c58385bdcdb5087e790c135c9dadd4cc8401bb3d/platformdirs-4.14.9-py3-none-any.whl", upload-time = 2026-11-27T20:53:43Z, size = 94272, hashes = { sha256 = "d0d3a23e7ff282cfa94b77f5a22b81030dcb68ba0430f90c74f4bd8d090782ea" } }]
 
 [[packages]]
 name = "pluggy"
