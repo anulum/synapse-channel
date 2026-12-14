@@ -140,3 +140,12 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ steps.tag.outputs.tag }}
         run: gh workflow run mcp-registry.yml --ref main --field release_tag="$RELEASE_TAG"
+      - name: Dispatch the immutable release documentation archive
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ steps.tag.outputs.tag }}
+          RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: >-
+          gh workflow run docs.yml --ref main
+          --field release_tag="$RELEASE_TAG"
+          --field release_sha="$RELEASE_SHA"

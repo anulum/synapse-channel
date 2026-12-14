@@ -183,10 +183,15 @@ def test_publish_and_release_reuse_one_digest_verified_artifact() -> None:
     assert "actions: write" in release
     assert "gh workflow run docker.yml --ref main" in release
     assert "gh workflow run mcp-registry.yml --ref main" in release
+    assert "gh workflow run docs.yml --ref main" in release
     assert '--field release_tag="$RELEASE_TAG"' in release
+    assert '--field release_sha="$RELEASE_SHA"' in release
     assert release.index("action-gh-release@") < release.index("gh workflow run docker.yml")
     assert release.index("gh workflow run docker.yml") < release.index(
         "gh workflow run mcp-registry.yml"
+    )
+    assert release.index("gh workflow run mcp-registry.yml") < release.index(
+        "gh workflow run docs.yml"
     )
 
     # MCP Registry publication is a recovery-safe, tag-bound OIDC workflow.

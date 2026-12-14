@@ -4,7 +4,7 @@
 # © Code 2020–2026 Miroslav Šotek. All rights reserved.
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
-# SYNAPSE CHANNEL — build and deploy the documentation site
+# SYNAPSE CHANNEL — build, archive versioned releases, and deploy the documentation site
 name: docs
 
 on:
@@ -14,23 +14,213 @@ on:
       - "docs/**"
       - "mkdocs.yml"
       - "src/synapse_channel/**"
+      - "tools/docs_release_archive.py"
+      - ".github/requirements/requirements-mike.txt"
       - ".github/workflows/docs.yml"
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Optional immutable vX.Y.Z release tag to archive under /releases/.
+        required: false
+        default: ""
+        type: string
+      release_sha:
+        description: Optional expected commit SHA for release_tag verification.
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
 
-# Serialise Pages deployments: rapid successive pushes used to collide on the
-# deploy-pages step ("Deployment request failed … due to in progress deployment"),
-# failing the run. One docs run deploys at a time; a newer one queues rather than
-# racing. cancel-in-progress is false so an in-flight deployment is never interrupted.
+# Serialise Pages deployments and versioned archive updates under one group:
+# rapid pushes or a release archive update queue rather than colliding on gh-pages
+# or deploy-pages. cancel-in-progress is false so an in-flight publish completes.
 concurrency:
   group: pages
   cancel-in-progress: false
 
 jobs:
-  build:
+  prepare-archive:
+    if: github.event_name == 'workflow_dispatch' && inputs.release_tag != ''
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    outputs:
+      archive_ready: ${{ steps.prepare.outputs.archive_ready }}
+    steps:
+      - name: Harden the runner (egress audit)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+      - name: Fetch current gh-pages archive tip
+        run: git fetch --no-tags origin gh-pages:refs/remotes/origin/gh-pages
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Validate immutable release tag and published GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+          RELEASE_SHA: ${{ inputs.release_sha }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$RELEASE_TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "invalid release tag: $RELEASE_TAG" >&2
+            exit 1
+          fi
+          tag_ref="refs/tags/$RELEASE_TAG"
+          if ! git show-ref --verify --quiet "$tag_ref"; then
+            echo "release tag does not exist: $tag_ref" >&2
+            exit 1
+          fi
+          tag_commit="$(git rev-parse "${tag_ref}^{commit}")"
+          if [[ -n "$RELEASE_SHA" && "$tag_commit" != "$RELEASE_SHA" ]]; then
+            echo "$RELEASE_TAG resolves to $tag_commit, expected $RELEASE_SHA" >&2
+            exit 1
+          fi
+          published_tag="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json tagName,isDraft --jq 'select(.isDraft == false) | .tagName')"
+          if [[ "$published_tag" != "$RELEASE_TAG" ]]; then
+            echo "published non-draft GitHub Release not found for $RELEASE_TAG" >&2
+            exit 1
+          fi
+      - name: Install hash-locked documentation and archive toolchain
+        run: |
+          set -euo pipefail
+          python -m pip install --require-hashes -r .github/requirements/requirements-dev.txt
+          python -m pip install --require-hashes --no-deps -r .github/requirements/requirements-mike.txt
+          python -m pip check
+      - name: Build and verify release documentation archive
+        id: prepare
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          git branch -f gh-pages refs/remotes/origin/gh-pages
+          before_sha="$(git rev-parse gh-pages)"
+          plan_json="$(python tools/docs_release_archive.py plan --archive-repo . --branch gh-pages --tag "$RELEASE_TAG" --json)"
+          action="$(python -c 'import json, sys; print(json.loads(sys.argv[1])["action"])' "$plan_json")"
+          if [[ "$action" == "already_archived" ]]; then
+            echo "archive_ready=already_archived" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          update_latest="$(python -c 'import json, sys; print("true" if json.loads(sys.argv[1])["update_latest"] else "false")' "$plan_json")"
+          set_default="$(python -c 'import json, sys; print("true" if json.loads(sys.argv[1])["set_default"] else "false")' "$plan_json")"
+
+          release_worktree="$RUNNER_TEMP/release-source"
+          derived_config="$RUNNER_TEMP/mkdocs-r13.yml"
+          bundle_dir="$RUNNER_TEMP/archive-bundle"
+          mkdir -p "$bundle_dir"
+
+          git worktree add --detach "$release_worktree" "refs/tags/${RELEASE_TAG}^{commit}"
+          trap 'git worktree remove --force "$release_worktree" >/dev/null 2>&1 || true' EXIT
+
+          python tools/docs_release_archive.py render-config \
+            --source-mkdocs "$release_worktree/mkdocs.yml" \
+            --output "$derived_config"
+
+          git -C "$release_worktree" config user.name "github-actions[bot]"
+          git -C "$release_worktree" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          if [[ "$update_latest" == "true" ]]; then
+            (cd "$release_worktree" && PYTHONPATH="$release_worktree/src" mike deploy \
+              -b gh-pages -F "$derived_config" --deploy-prefix releases \
+              --alias-type redirect --update-aliases "$RELEASE_TAG" latest)
+          else
+            (cd "$release_worktree" && PYTHONPATH="$release_worktree/src" mike deploy \
+              -b gh-pages -F "$derived_config" --deploy-prefix releases \
+              --alias-type redirect "$RELEASE_TAG")
+          fi
+          if [[ "$set_default" == "true" ]]; then
+            (cd "$release_worktree" && PYTHONPATH="$release_worktree/src" mike set-default \
+              -b gh-pages -F "$derived_config" --deploy-prefix releases latest)
+          fi
+
+          after_sha="$(git rev-parse gh-pages)"
+          python tools/docs_release_archive.py verify-transition \
+            --archive-repo . --before "$before_sha" --after "$after_sha" --tag "$RELEASE_TAG"
+          git bundle create "$bundle_dir/archive.bundle" "^${before_sha}" refs/heads/gh-pages
+          python -c 'import json, pathlib, sys; pathlib.Path(sys.argv[1]).write_text(json.dumps({"tag": sys.argv[2], "before_sha": sys.argv[3], "after_sha": sys.argv[4]}, sort_keys=True) + "\n", encoding="utf-8")' \
+            "$bundle_dir/metadata.json" "$RELEASE_TAG" "$before_sha" "$after_sha"
+          echo "archive_ready=true" >> "$GITHUB_OUTPUT"
+      - name: Upload verified release archive bundle
+        if: steps.prepare.outputs.archive_ready == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: release-docs-archive
+          path: ${{ runner.temp }}/archive-bundle
+          if-no-files-found: error
+          retention-days: 7
+
+  write-archive:
+    needs: prepare-archive
+    if: needs.prepare-archive.outputs.archive_ready == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Harden the runner (egress audit)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - name: Check out audited archive verifier from main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Check out gh-pages archive branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: gh-pages
+          path: archive-branch
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Download verified release archive bundle
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: release-docs-archive
+          path: ${{ runner.temp }}/archive-bundle
+      - name: Independently verify and fast-forward gh-pages
+        run: |
+          set -euo pipefail
+          python tools/docs_release_archive.py apply-bundle \
+            --archive-repo archive-branch \
+            --bundle "$RUNNER_TEMP/archive-bundle/archive.bundle" \
+            --metadata "$RUNNER_TEMP/archive-bundle/metadata.json"
+      - name: Push fast-forward archive commit to gh-pages
+        working-directory: archive-branch
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GIT_CONFIG_COUNT: "2"
+          GIT_CONFIG_KEY_0: credential.helper
+          GIT_CONFIG_VALUE_0: ""
+          GIT_CONFIG_KEY_1: credential.helper
+          GIT_CONFIG_VALUE_1: "!gh auth git-credential"
+        run: |
+          set -euo pipefail
+          git push origin HEAD:refs/heads/gh-pages
+
+  build:
+    needs: [prepare-archive, write-archive]
+    if: >-
+      always() && !cancelled() &&
+      (needs.prepare-archive.result == 'skipped' || needs.prepare-archive.result == 'success') &&
+      (needs.write-archive.result == 'skipped' || needs.write-archive.result == 'success')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - name: Harden the runner (egress audit)
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
@@ -39,12 +229,25 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+      - name: Check out gh-pages archive for read-only overlay
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: gh-pages
+          path: archive-branch
+          persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - run: python -m pip install --require-hashes -r .github/requirements/requirements-dev.txt
       - run: python -m pip install -e . --no-deps
       - run: mkdocs build --strict
+      - name: Overlay versioned release archives under /releases/
+        run: |
+          set -euo pipefail
+          python tools/docs_release_archive.py export-overlay \
+            --archive-repo archive-branch \
+            --branch HEAD \
+            --site-dir site
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
         with:
           path: site
