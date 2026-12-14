@@ -262,6 +262,8 @@ SKIP_LEDGER: dict[str, tuple[int, str]] = {
     # not a SHA. Git on Linux and Git 2.56 on MSI identify every non-empty
     # diff-tree patch tried (text, mode, rename, binary). Not an exclusion.
     "tests/test_hub_sqlcipher_e2e.py": (1, "optional-dep-guard"),
+    # One case renames its process through Linux prctl inside a real tmux server.
+    "tests/test_opencode_composer_protocol.py": (1, "platform-guard + optional-dep-guard"),
     "tests/test_identity_keys_secret_floor.py": (1, "platform-guard"),
     # Linux Claude is 2.1.322 and OpenCode is 1.19.5. MSI Claude is 2.1.321
     # and OpenCode is 1.19.5. Neither host has Pi 0.87.1. The exact-version

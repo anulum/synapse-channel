@@ -567,6 +567,10 @@ def test_process_record_rejects_partial_or_foreign_rows_and_invalid_parents() ->
             parse_process_stamp(pid, f"{selected} {invalid} {remainder}")
 
 
+@pytest.mark.skipif(
+    not sys.platform.startswith("linux") or shutil.which("tmux") is None,
+    reason="sets the kernel command name through Linux prctl and needs tmux",
+)
 def test_unreadable_live_callback_identity_refuses_startup_qualification(
     tmp_path: Path,
 ) -> None:
