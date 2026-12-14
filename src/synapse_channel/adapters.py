@@ -8,11 +8,12 @@
 """Cross-agent adapter kits: route an existing coding tool to the hub.
 
 An adapter renders claim conventions for a named coding tool — Claude Code, Codex,
-Kimi Code, Cursor, Aider, Copilot, Windsurf, or Gemini CLI. Writing that file does
-not prove that a host consumes it, enforce edits, or start a receiver. The contract
-describes claiming before edits, configured Git release triggers, and the declared
-identity and hub. Markers delimit its block; dedicated-file mode replaces or
-deletes the whole target, while append mode preserves content outside the block.
+Kimi Code, Grok, Antigravity CLI, Cursor, Aider, Copilot, Windsurf, or Gemini CLI.
+Writing that file does not prove that a host consumes it, enforce edits, or start a
+receiver. The contract describes claiming before edits, configured Git release triggers,
+and the declared identity and hub. Markers delimit its block; dedicated-file mode
+replaces or deletes the whole target, while append mode preserves content outside the
+block.
 
 Detection inspects installation footprints; rendering and install/uninstall
 planning transform strings. :mod:`synapse_channel.cli_adapters` owns target-file
@@ -75,8 +76,9 @@ class AdapterTool:
         (a marked block inside a file the tool also uses).
     comment : str
         Marker comment style: ``"html"`` (``<!-- … -->``), ``"hash"`` (``# …``), or
-        ``"skill"`` (Kimi SKILL.md) / ``"grok-skill"`` (Grok SKILL.md), whose
-        frontmatter schemas intentionally differ.
+        ``"skill"`` (Kimi SKILL.md) / ``"grok-skill"`` (Grok SKILL.md) /
+        ``"agy-skill"`` (Antigravity CLI SKILL.md), whose frontmatter schemas
+        intentionally differ.
     """
 
     key: str
@@ -159,6 +161,26 @@ CATALOGUE: tuple[AdapterTool, ...] = (
         scope=HOME_SCOPE,
         mode=FILE_MODE,
         comment="html",
+    ),
+    AdapterTool(
+        key="agy",
+        label="Antigravity CLI",
+        binaries=("agy",),
+        detect_paths=(".gemini/antigravity-cli",),
+        target=".gemini/config/skills/synapse/SKILL.md",
+        scope=HOME_SCOPE,
+        mode=FILE_MODE,
+        comment="agy-skill",
+    ),
+    AdapterTool(
+        key="agy-project",
+        label="Antigravity CLI (project skill)",
+        binaries=(),
+        detect_paths=(),
+        target=".agents/skills/synapse/SKILL.md",
+        scope=PROJECT_SCOPE,
+        mode=FILE_MODE,
+        comment="agy-skill",
     ),
     AdapterTool(
         key="grok",
@@ -290,6 +312,16 @@ def _contract_body(*, identity: str, hub_uri: str) -> str:
 def render_block(tool: AdapterTool, *, identity: str, hub_uri: str) -> str:
     """Render the marker-wrapped adapter block for ``tool`` in its comment style."""
     body = _contract_body(identity=identity, hub_uri=hub_uri)
+    if tool.comment == "agy-skill":
+        return (
+            "---\n"
+            "name: synapse\n"
+            "description: >-\n"
+            "  Synapse coordination rules — claim before edit, release on commit, reach the hub.\n"
+            "  Use before modifying files or making commitments in a Synapse workspace.\n"
+            "---\n\n"
+            f"<!-- {MARKER_BEGIN} -->\n{body}<!-- {MARKER_END} -->\n"
+        )
     if tool.comment == "grok-skill":
         return (
             "---\n"

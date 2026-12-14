@@ -80,7 +80,7 @@ def test_public_catalog_lists_each_reviewed_host(capsys: pytest.CaptureFixture[s
     )
 
 
-@pytest.mark.parametrize("host", ["gemini-cli", "claude-desktop"])
+@pytest.mark.parametrize("host", ["gemini-cli", "agy", "claude-desktop"])
 def test_unsupported_package_operations_are_explicit(
     host: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -94,6 +94,54 @@ def test_unsupported_package_operations_are_explicit(
         row = json.loads(capsys.readouterr().out)
         assert row["state"] == "unsupported"
         assert action not in row["lifecycle"]
+
+
+def test_agy_catalog_inspect_reports_unsupported_and_reads_observed_version(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Antigravity CLI stays inspect-only in the package catalogue without claiming admission."""
+    capability = host_capability("agy")
+    assert capability.capability == "unsupported"
+    assert capability.verified_version is None
+    assert capability.lifecycle == ("inspect",)
+
+    assert (
+        cli.main(["integrations", "inspect", "agy", "--host-bin", str(tmp_path / "missing")]) == 0
+    )
+    absent = json.loads(capsys.readouterr().out)
+    assert absent["host"] == "agy"
+    assert absent["state"] == "unsupported"
+    assert absent["observed_version"] is None
+    assert absent["version_accepted"] is False
+
+    empty_bin = tmp_path / "empty-bin"
+    empty_bin.mkdir()
+    monkeypatch.setenv("PATH", str(empty_bin))
+    assert cli.main(["integrations", "inspect", "agy"]) == 0
+    absent_default = json.loads(capsys.readouterr().out)
+    assert absent_default["host"] == "agy"
+    assert absent_default["state"] == "unsupported"
+    assert absent_default["observed_version"] is None
+    assert absent_default["version_accepted"] is False
+
+    scripts_dir = sysconfig.get_path("scripts")
+    resolved_synapse = shutil.which("synapse", path=scripts_dir)
+    assert resolved_synapse is not None
+    synapse_bin = Path(resolved_synapse)
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    placed_agy = bin_dir / f"agy{synapse_bin.suffix}"
+    shutil.copy2(synapse_bin, placed_agy)
+    monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ.get('PATH', '')}")
+    assert cli.main(["integrations", "inspect", "agy"]) == 0
+    present = json.loads(capsys.readouterr().out)
+    assert present["host"] == "agy"
+    assert present["state"] == "unsupported"
+    assert isinstance(present["observed_version"], str)
+    assert present["observed_version"].startswith("synapse-channel ")
+    assert present["version_accepted"] is False
 
 
 def test_missing_and_unknown_host_return_clear_error(capsys: pytest.CaptureFixture[str]) -> None:

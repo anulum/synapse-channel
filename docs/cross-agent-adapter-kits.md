@@ -83,6 +83,7 @@ Tools fall into two shapes, and the kit needs both:
    | GitHub Copilot | `~/.github/synapse.md` | Markdown convention file |
    | Windsurf | `./.windsurfrules` | single file |
    | Gemini CLI | `~/.gemini/synapse.md` | Markdown convention file |
+   | Antigravity CLI | `~/.gemini/config/skills/synapse/SKILL.md` (`agy`) or project `.agents/skills/synapse/SKILL.md` (`agy-project`) | Agent Skill (`name` + `description` frontmatter) |
 
    These are this installer's targets, not a universal host-autoload contract.
    Qwen and OpenCode are not entries in this generic installer; consult the
@@ -125,6 +126,8 @@ The command set is read-first and reversible:
 synapse adapters list                       # who is installed and where
 synapse adapters install --identity proj/me # wire every detected tool
 synapse adapters install grok --identity proj/grok # user-level Grok skill
+synapse adapters install agy --identity proj/agy   # user-level Antigravity CLI skill
+synapse adapters install agy-project --identity proj/agy # explicit project skill
 synapse adapters install kimi-project --identity proj/me # explicit project skill
 synapse adapters install kimi --identity proj/me --with-hook # skill + native edit guard
 synapse adapters uninstall cursor           # remove just one
@@ -133,16 +136,27 @@ synapse adapters recover codex              # reconcile a previous interrupted w
 ```
 
 Two write shapes follow each tool's convention: a **dedicated file** with recorded
-ownership (Claude Code, Codex, Gemini CLI, Grok, Kimi Code, Cursor, Copilot) or an
+ownership (Claude Code, Codex, Gemini CLI, Antigravity CLI, Grok, Kimi Code, Cursor, Copilot) or an
 **exact block appended** to a file the tool also uses (Aider `CONVENTIONS.md`,
 Windsurf `.windsurfrules`). A marker alone never grants ownership. An existing
 legacy dedicated adapter can be explicitly adopted; legacy append blocks require
 manual merging before installation because their original outside bytes are unknown.
 `--home`/`--project` override the roots; tool detection is a binary on `PATH` or
 a config directory.
-Grok and Kimi use different Agent Skill frontmatter, derived from the tested
-0.2.93 and 0.23.3 contracts respectively; those are not claims about today's
-installed versions.
+Antigravity CLI (`agy`), Grok and Kimi use different Agent Skill frontmatter:
+Antigravity CLI uses only `name` and `description` (verified against Antigravity
+CLI's built-in skill specification), while Grok and Kimi derive from the tested
+0.2.93 and 0.23.3 contracts respectively; those are not claims about every
+future version.
+
+Antigravity CLI exposes both global (`agy` under
+`~/.gemini/config/skills/synapse/SKILL.md`, detected from `agy` on `PATH` or
+`~/.gemini/antigravity-cli`, never from a plain `~/.gemini` directory) and
+explicit-only workspace (`agy-project` under `.agents/skills/synapse/SKILL.md`)
+skill scopes. Antigravity CLI's built-in customization guide lists workspace
+discovery above global discovery; Synapse itself does not test host skill
+precedence at run time. Using a dedicated skill file leaves any
+operator-managed or symlinked `~/.gemini/GEMINI.md` untouched.
 
 Kimi exposes both official skill scopes. `kimi` installs the detected user-level
 skill under `$KIMI_CODE_HOME/skills/` (default `~/.kimi-code/skills/`);

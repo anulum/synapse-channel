@@ -59,7 +59,7 @@ def test_dedicated_files_require_adoption_and_restore_exact_original(
     assert not list(target.parent.glob(".*.synapse-custody"))
     assert invoke(tmp_path, "install", key, "--adopt-existing") == 0
     installed = target.read_bytes()
-    if tool.comment in {"skill", "grok-skill"}:
+    if tool.comment in {"skill", "grok-skill", "agy-skill"}:
         assert installed.startswith(b"---\nname: synapse\n")
     assert invoke(tmp_path, "install", key) == 0
     assert target.read_bytes() == installed

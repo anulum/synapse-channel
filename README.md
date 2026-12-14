@@ -1763,12 +1763,15 @@ everything else is read-only or advisory.
 
 The shipped [cross-agent adapter kits](docs/cross-agent-adapter-kits.md) expose
 `synapse adapters` to detect installed coding tools and write a thin claim-aware
-adapter into each tool's native config. Kimi Code supports both its user-level
-`kimi` skill (under `$KIMI_CODE_HOME`) and an explicit higher-priority
-`kimi-project` skill; its native claim hook is a separate opt-in. Python-framework
-shims remain a documented thin-client pattern. Adapters carry only "claim before
-edit, release on commit, reach the hub" — Synapse stays persona-neutral and adds
-no new coordination primitive.
+adapter into each tool's native config. Antigravity CLI (`agy`) supports both
+its global `agy` skill (`~/.gemini/config/skills/synapse/SKILL.md`, leaving any
+operator-managed `~/.gemini/GEMINI.md` untouched) and an explicit workspace
+`agy-project` skill (`.agents/skills/synapse/SKILL.md`). Kimi Code supports both
+its user-level `kimi` skill (under `$KIMI_CODE_HOME`) and an explicit
+higher-priority `kimi-project` skill; its native claim hook is a separate
+opt-in. Python-framework shims remain a documented thin-client pattern. Adapters
+carry only "claim before edit, release on commit, reach the hub" — Synapse stays
+persona-neutral and adds no new coordination primitive.
 
 Generic installation refuses existing unowned dedicated files; explicit
 `--adopt-existing` retains their original bytes for uninstall. Recorded custody
@@ -2042,7 +2045,7 @@ an installed protected runtime or revocation fencing.
 | Classes | 1850 |
 | Wire message types | 139 |
 | CLI subcommands | 377 |
-| Test functions | 17932 |
+| Test functions | 17939 |
 | Benchmark harnesses | 17 |
 | Documentation pages | 108 |
 | GitHub Actions workflows | 34 |

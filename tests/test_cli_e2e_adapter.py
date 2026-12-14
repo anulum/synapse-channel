@@ -44,6 +44,49 @@ def test_adapters_list_shows_detected_tools(tmp_path: Path) -> None:
     assert result.ok(), result.output
     assert "claude-code" in result.stdout
     assert "codex" in result.stdout
+    assert "agy" in result.stdout
+    assert "agy-project" in result.stdout
+
+
+def test_adapters_install_and_uninstall_agy_round_trip(tmp_path: Path) -> None:
+    """``adapters install/uninstall agy agy-project`` round-trips Antigravity CLI skills."""
+    home = tmp_path / "home"
+    project = tmp_path / "project"
+    home.mkdir(mode=0o700)
+    project.mkdir(mode=0o700)
+    installed = run_cli(
+        "adapters",
+        "install",
+        "agy",
+        "agy-project",
+        "--home",
+        str(home),
+        "--project",
+        str(project),
+        "--identity",
+        "proj/agy",
+    )
+    assert installed.ok(), installed.output
+    user_skill = home / ".gemini" / "config" / "skills" / "synapse" / "SKILL.md"
+    project_skill = project / ".agents" / "skills" / "synapse" / "SKILL.md"
+    for skill in (user_skill, project_skill):
+        text = skill.read_text(encoding="utf-8")
+        assert text.startswith("---\nname: synapse\ndescription: >-\n")
+        assert "proj/agy" in text
+
+    removed = run_cli(
+        "adapters",
+        "uninstall",
+        "agy",
+        "agy-project",
+        "--home",
+        str(home),
+        "--project",
+        str(project),
+    )
+    assert removed.ok(), removed.output
+    assert not user_skill.exists()
+    assert not project_skill.exists()
 
 
 def test_shell_hook_emits_a_script_per_shell() -> None:

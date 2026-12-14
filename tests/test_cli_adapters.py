@@ -65,6 +65,14 @@ def _kimi_project(project: Path) -> Path:
     return project / ".kimi-code/skills/synapse/SKILL.md"
 
 
+def _agy_user(home: Path) -> Path:
+    return home / ".gemini/config/skills/synapse/SKILL.md"
+
+
+def _agy_project(project: Path) -> Path:
+    return project / ".agents/skills/synapse/SKILL.md"
+
+
 def test_list_reports_all_tools_and_detection(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -72,6 +80,7 @@ def test_list_reports_all_tools_and_detection(
     assert _cmd_list(args, which=_which("claude")) == 0
     out = capsys.readouterr().out
     assert "claude-code" in out and "cursor" in out
+    assert "agy" in out and "agy-project" in out
     assert "yes" in out  # claude detected via the binary
 
 
@@ -140,6 +149,96 @@ def test_install_kimi_user_and_project_skills_is_reversible(
     assert uninstall.func(uninstall) == 0
     assert not _kimi_user(home).exists()
     assert not _kimi_project(project).exists()
+
+
+def test_install_agy_user_and_project_skills_is_reversible(tmp_path: Path) -> None:
+    home = tmp_path / "home"
+    project = tmp_path / "project"
+    gemini_md = home / ".gemini" / "GEMINI.md"
+    gemini_md.parent.mkdir(parents=True)
+    gemini_md.write_text("Operator boot index.\n", encoding="utf-8")
+    install = _args(
+        "install",
+        "agy",
+        "agy-project",
+        "--home",
+        str(home),
+        "--project",
+        str(project),
+        "--identity",
+        "proj/agy",
+        "--uri",
+        "ws://127.0.0.1:8876",
+    )
+    assert _cmd_install(install, which=_which()) == 0
+    for target in (_agy_user(home), _agy_project(project)):
+        text = target.read_text(encoding="utf-8")
+        assert text.startswith("---\nname: synapse\ndescription: >-\n")
+        assert "proj/agy" in text and "ws://127.0.0.1:8876" in text
+        assert text.count(MARKER_BEGIN) == 1
+    assert gemini_md.read_text(encoding="utf-8") == "Operator boot index.\n"
+
+    uninstall = _args(
+        "uninstall",
+        "agy",
+        "agy-project",
+        "--home",
+        str(home),
+        "--project",
+        str(project),
+    )
+    assert uninstall.func(uninstall) == 0
+    assert not _agy_user(home).exists()
+    assert not _agy_project(project).exists()
+    assert gemini_md.read_text(encoding="utf-8") == "Operator boot index.\n"
+
+
+def test_install_agy_dedicated_files_refuse_unowned_without_adoption(tmp_path: Path) -> None:
+    home = tmp_path / "home"
+    project = tmp_path / "project"
+    for key, target in (("agy", _agy_user(home)), ("agy-project", _agy_project(project))):
+        target.parent.mkdir(parents=True, exist_ok=True)
+        original = "Owner custom skill.\n"
+        target.write_text(original, encoding="utf-8")
+        refused = _args("install", key, "--home", str(home), "--project", str(project))
+        assert _cmd_install(refused, which=_which()) == 2
+        assert target.read_text(encoding="utf-8") == original
+
+        adopted = _args(
+            "install",
+            key,
+            "--adopt-existing",
+            "--home",
+            str(home),
+            "--project",
+            str(project),
+            "--identity",
+            "proj/agy",
+        )
+        assert _cmd_install(adopted, which=_which()) == 0
+        installed = target.read_text(encoding="utf-8")
+        assert installed.startswith("---\nname: synapse\ndescription: >-\n")
+        assert "Owner custom skill." not in installed
+
+        uninstall = _args("uninstall", key, "--home", str(home), "--project", str(project))
+        assert uninstall.func(uninstall) == 0
+        assert target.read_text(encoding="utf-8") == original
+
+
+def test_install_auto_detection_keeps_gemini_cli_and_agy_separate(tmp_path: Path) -> None:
+    home = tmp_path / "home"
+    project = tmp_path / "project"
+    (home / ".gemini").mkdir(parents=True)
+    args = _args("install", "--home", str(home), "--project", str(project))
+    assert _cmd_install(args, which=_which()) == 0
+    assert (home / ".gemini" / "synapse.md").is_file()
+    assert not _agy_user(home).exists()
+    assert not _agy_project(project).exists()
+
+    (home / ".gemini" / "antigravity-cli").mkdir()
+    assert _cmd_install(args, which=_which()) == 0
+    assert _agy_user(home).is_file()
+    assert not _agy_project(project).exists()
 
 
 def test_install_kimi_with_hook_writes_config_toml(tmp_path: Path) -> None:

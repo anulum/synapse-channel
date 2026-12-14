@@ -31,6 +31,8 @@ from synapse_channel.adapters import (
 _CLAUDE = tool_for("claude-code")  # html, file, home scope
 _AIDER = tool_for("aider")  # html, append, project scope
 _WINDSURF = tool_for("windsurf")  # hash, append, project scope
+_AGY = tool_for("agy")  # Antigravity CLI skill, file, home scope
+_AGY_PROJECT = tool_for("agy-project")  # Antigravity CLI skill, file, project scope, explicit-only
 _GROK = tool_for("grok")  # Grok skill, file, home scope
 _KIMI = tool_for("kimi")  # skill, file, KIMI_CODE_HOME scope
 _KIMI_PROJECT = tool_for("kimi-project")  # skill, file, project scope, explicit-only
@@ -50,8 +52,21 @@ def test_detect_installed_by_binary_then_by_config_dir(tmp_path: Path) -> None:
     assert detect_installed(_CLAUDE, home=tmp_path, which=lambda _b: None)
     # neither: aider has no config-dir signal and no binary
     assert not detect_installed(_AIDER, home=tmp_path, which=lambda _b: None)
-    # explicit-only project variant is never auto-detected
+    # explicit-only project variants are never auto-detected
     assert not detect_installed(_KIMI_PROJECT, home=tmp_path, which=lambda _b: "/usr/bin/kimi")
+    assert not detect_installed(_AGY_PROJECT, home=tmp_path, which=lambda _b: "/usr/bin/agy")
+
+
+def test_detect_agy_separates_antigravity_cli_from_gemini_cli(tmp_path: Path) -> None:
+    # A plain ~/.gemini directory belongs to Gemini CLI and must not falsely detect agy.
+    (tmp_path / ".gemini").mkdir()
+    assert not detect_installed(_AGY, home=tmp_path, which=lambda _b: None)
+    assert detect_installed(
+        _AGY, home=tmp_path, which=lambda b: "/usr/bin/agy" if b == "agy" else None
+    )
+    (tmp_path / ".gemini" / "antigravity-cli").mkdir()
+    assert detect_installed(_AGY, home=tmp_path, which=lambda _b: None)
+    assert not detect_installed(_AGY_PROJECT, home=tmp_path, which=lambda _b: "/usr/bin/agy")
 
 
 def test_resolve_target_honours_scope(tmp_path: Path) -> None:
@@ -61,6 +76,12 @@ def test_resolve_target_honours_scope(tmp_path: Path) -> None:
     assert resolve_target(_AIDER, home=home, project=project) == project / "CONVENTIONS.md"
     assert resolve_target(_GROK, home=home, project=project) == home / (
         ".grok/skills/synapse/SKILL.md"
+    )
+    assert resolve_target(_AGY, home=home, project=project) == home / (
+        ".gemini/config/skills/synapse/SKILL.md"
+    )
+    assert resolve_target(_AGY_PROJECT, home=home, project=project) == project / (
+        ".agents/skills/synapse/SKILL.md"
     )
     expected_kimi = home / ".kimi-code" / "skills" / "synapse" / "SKILL.md"
     assert resolve_target(_KIMI, home=home, project=project) == expected_kimi
@@ -127,6 +148,21 @@ def test_render_block_grok_skill_uses_verified_kebab_case_schema() -> None:
     assert "disableModelInvocation" not in skill
     assert f"<!-- {MARKER_BEGIN} -->" in skill
     assert "hub/grok" in skill and "ws://h:10" in skill
+
+
+def test_render_block_agy_skill_uses_verified_name_and_description_schema() -> None:
+    assert _AGY.mode == FILE_MODE
+    assert _AGY_PROJECT.mode == FILE_MODE
+    skill = render_block(_AGY, identity="hub/agy", hub_uri="ws://h:11")
+    assert skill.startswith("---\nname: synapse\ndescription: >-\n")
+    assert "when-to-use:" not in skill
+    assert "whenToUse:" not in skill
+    assert "type: prompt" not in skill
+    assert "disableModelInvocation" not in skill
+    assert f"<!-- {MARKER_BEGIN} -->" in skill
+    assert skill.rstrip().endswith(f"<!-- {MARKER_END} -->")
+    assert "hub/agy" in skill and "ws://h:11" in skill and "Claim before edit" in skill
+    assert render_block(_AGY_PROJECT, identity="hub/agy", hub_uri="ws://h:11") == skill
 
 
 def test_contains_block_detects_presence() -> None:

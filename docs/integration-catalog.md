@@ -26,14 +26,18 @@ isolated host journey passes. Nothing marks an unexercised patch accepted.
 | Pi | 0.87.1 | Bound participant: inspect, offline RPC diagnose | 0.86.0 |
 | OpenCode | 1.18.32 | Native adapter: inspect, install, diagnose, uninstall | 1.18.31 |
 | Gemini CLI | None | Inspect only; packaged extension unsupported | None |
+| Antigravity CLI | None | Inspect only; package lifecycle unsupported | None |
 | Claude Desktop | None | Inspect only; package unsupported | None |
 
 Codex's accepted operation is a local stdio MCP server. It does not claim a
 native edit guard, a model-driven tool call, remote MCP or a published plugin.
 Pi's guard needs the exact task, claim epoch and session for each turn; installing
-it globally would block unrelated sessions. Gemini CLI and Claude Desktop have
-no validated Synapse package in this release. `install`, `diagnose` or
-`uninstall` returns an explicit unsupported result for those hosts.
+it globally would block unrelated sessions. Gemini CLI, Antigravity CLI (`agy`)
+and Claude Desktop have no validated Synapse package lifecycle in this release.
+`install`, `diagnose` or `uninstall` returns an explicit unsupported result for
+those hosts (for Antigravity CLI, use the shell hook, pane bridge, headless
+participant, `agy-claim-hook`, and `synapse adapters install agy` /
+`agy-project` convention skills).
 
 Use `--profile-root` to keep a host's settings isolated. The root means
 `CLAUDE_CONFIG_DIR` for Claude Code, `CODEX_HOME` for Codex, the parent of

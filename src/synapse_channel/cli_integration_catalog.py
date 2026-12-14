@@ -40,6 +40,7 @@ def _binary(args: argparse.Namespace, capability: HostCapability) -> Path | None
         "pi": "pi",
         "opencode": "opencode",
         "gemini-cli": "gemini",
+        "agy": "agy",
     }.get(capability.key)
     if name is None:
         return None

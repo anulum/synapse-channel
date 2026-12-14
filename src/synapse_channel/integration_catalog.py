@@ -83,6 +83,16 @@ HOSTS: tuple[HostCapability, ...] = (
         "packaged extension has no accepted exact-version host journey",
     ),
     HostCapability(
+        "agy",
+        "Antigravity CLI",
+        "unsupported",
+        None,
+        None,
+        "none",
+        ("inspect",),
+        "no validated Antigravity CLI package or host lifecycle in this checkout",
+    ),
+    HostCapability(
         "claude-desktop",
         "Claude Desktop",
         "unsupported",
