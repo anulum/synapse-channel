@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import errno
 import os
+from collections.abc import Callable, Coroutine
 from typing import Any, Protocol
 
 from websockets.asyncio.client import ClientConnection, connect
@@ -73,6 +74,22 @@ def _received_close(exc: ConnectionClosedError) -> tuple[int | None, str]:
     code = getattr(received, "code", None)
     reason = str(getattr(received, "reason", "") or "")
     return code, reason
+
+
+async def _consume_frames(
+    transport: AgentTransport,
+    websocket: ClientConnection,
+    dispatch: Callable[[str | bytes], Coroutine[Any, Any, None]],
+) -> None:
+    """Dispatch inbound frames from ``websocket`` and record a hub close before teardown."""
+    try:
+        async for raw in websocket:
+            if not transport.running:
+                break
+            await dispatch(raw)
+    except ConnectionClosedError as exc:
+        transport.record_close(*_received_close(exc))
+        raise
 
 
 class _LifecycleAgent(Protocol):
@@ -259,10 +276,7 @@ class AgentLifecycleMixin:
                 heartbeat = asyncio.create_task(self._heartbeat_loop())
                 self.transport.bind_heartbeat(heartbeat)
 
-                async for raw in websocket:
-                    if not self.running:
-                        break
-                    await self._dispatch(raw)
+                await _consume_frames(self.transport, websocket, self._dispatch)
         except InvalidHandshake:
             if self.verbose:
                 print(

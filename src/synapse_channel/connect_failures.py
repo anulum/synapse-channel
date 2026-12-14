@@ -70,6 +70,13 @@ class _ObservableConnection(Protocol):
         """Ask the hub for its roster as an ordinary sender frame."""
 
 
+def _record_send_close(agent: _ObservableConnection, exc: ConnectionClosed | OSError) -> None:
+    """Record a hub close frame carried by ``exc`` when the client has none yet."""
+    if isinstance(exc, ConnectionClosed) and agent.last_close_code is None and exc.rcvd is not None:
+        agent.last_close_code = exc.rcvd.code
+        agent.last_close_reason = exc.rcvd.reason
+
+
 async def closed_after_ready(
     agent: _ObservableConnection, *, timeout: float = ACCEPTANCE_TIMEOUT_SECONDS
 ) -> bool:
@@ -138,7 +145,8 @@ async def closed_after_ready(
     try:
         try:
             await agent.request_who()
-        except (ConnectionClosed, OSError):
+        except (ConnectionClosed, OSError) as exc:
+            _record_send_close(agent, exc)
             return True
         while loop.time() < deadline:
             if not agent.running or agent.last_close_code is not None:

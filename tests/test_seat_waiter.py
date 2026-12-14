@@ -30,6 +30,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from websockets.asyncio.client import ClientConnection
 
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from synapse_channel import agent_tmux_wait, cli_messaging_wait, seat_waiter
@@ -309,6 +310,38 @@ async def test_both_executors_refuse_a_live_name_alike(
         finally:
             await close_agents(live)
     assert (result.returncode, refusal) == (6, 0), result.stderr
+
+
+async def test_wait_without_takeover_records_name_conflict_before_socket_teardown(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    orig_close = ClientConnection.close
+    orig_ready = SynapseAgent.wait_until_ready
+
+    async def slow_socket_close(self: ClientConnection, code: int = 1000, reason: str = "") -> None:
+        await asyncio.sleep(0.05)
+        await orig_close(self, code, reason)
+
+    async def yield_after_welcome(self: SynapseAgent, timeout: float = 5.0) -> bool:
+        ready = await orig_ready(self, timeout=timeout)
+        await asyncio.sleep(0.01)
+        return ready
+
+    monkeypatch.setattr(ClientConnection, "close", slow_socket_close)
+    monkeypatch.setattr(SynapseAgent, "wait_until_ready", yield_after_welcome)
+    async with running_hub() as (_hub, uri):
+        live = await connect_agent(pane_waiter_name(IDENTITY), uri)
+        try:
+            code = await cli_messaging_wait._wait(
+                uri=uri,
+                name=pane_waiter_name(IDENTITY),
+                for_name=IDENTITY,
+                timeout=10.0,
+                takeover=False,
+            )
+        finally:
+            await close_agents(live)
+    assert code == cli_messaging_wait.WAIT_NAME_LIVE_EXIT_CODE
 
 
 async def test_a_refused_probe_ends_the_in_process_wait_and_its_connection(

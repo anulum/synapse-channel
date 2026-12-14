@@ -12,6 +12,7 @@ import asyncio
 from typing import Any, cast
 
 from websockets.exceptions import ConnectionClosed
+from websockets.frames import Close
 
 from synapse_channel import connect_failures
 from synapse_channel.client.agent_dispatch import MessageCallback
@@ -360,6 +361,25 @@ async def test_closed_after_ready_refuses_when_the_request_cannot_be_sent() -> N
 
         assert await closed_after_ready(conn, timeout=2.0) is True
         assert conn.callback is record
+
+
+async def test_closed_after_ready_records_a_hub_close_frame_from_a_failed_send() -> None:
+    close_error = ConnectionClosed(Close(NAME_CONFLICT_CLOSE_CODE, "name conflict"), None)
+    conn = _FakeConn(send_error=close_error)
+
+    assert await closed_after_ready(conn, timeout=2.0) is True
+    assert (conn.last_close_code, conn.last_close_reason) == (
+        NAME_CONFLICT_CLOSE_CODE,
+        "name conflict",
+    )
+
+    already = _FakeConn(close=CAPACITY_CLOSE_CODE, send_error=close_error)
+    already.last_close_reason = "hub at capacity"
+    assert await closed_after_ready(already, timeout=2.0) is True
+    assert (already.last_close_code, already.last_close_reason) == (
+        CAPACITY_CLOSE_CODE,
+        "hub at capacity",
+    )
 
 
 async def test_closed_after_ready_never_reads_silence_as_acceptance() -> None:
