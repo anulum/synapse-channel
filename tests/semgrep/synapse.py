@@ -81,9 +81,9 @@ def deserialise(data: bytes) -> object:
     return json.loads(data)
 
 
-def load_yaml(text: str) -> Any:
+def load_yaml(text: str, *loader: Any) -> Any:
     # ruleid: synapse-no-unsafe-yaml-load
-    yaml.load(text)
+    yaml.load(text, *loader)
     # ruleid: synapse-no-unsafe-yaml-load
     yaml.load(text, Loader=yaml.Loader)
     # ruleid: synapse-no-unsafe-yaml-load
