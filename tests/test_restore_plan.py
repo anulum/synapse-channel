@@ -18,6 +18,7 @@ from typing import Any
 import pytest
 
 from synapse_channel.restore_plan import (
+    BEFORE_SINCE,
     CAUSE_UNKNOWN,
     CWD_GONE,
     ELSEWHERE,
@@ -233,6 +234,55 @@ def test_only_restricts_the_run_to_the_named_identities() -> None:
     events = _seat(PREV, 10, "boot_cut") + _seat(PREV, 11, "boot_cut", identity="P/b")
     named = Scope(HOST, NOW, PREV, only=frozenset({"P/b"}))
     assert _states(_plan(events, scope=named)) == {"P/b": START}
+
+
+def test_same_boot_events_since_starts_cut_seats_and_skips_earlier_ones() -> None:
+    """A same-boot event cut selects rows that vanished at or after ``since``, bare rows too."""
+    since = "2026-11-21T20:23:00Z"
+
+    def gone(
+        pid: int, identity: str, *, launcher: str = "observed", **end_fields: Any
+    ) -> list[Any]:
+        opened = _start(NOW, pid, identity, launcher=launcher, vendor="agy")
+        return [
+            opened,
+            _native(opened["row_id"]),
+            {
+                "event": "ended_unobserved",
+                "row_id": opened["row_id"],
+                "end_kind": "observed_gone",
+                **end_fields,
+            },
+        ]
+
+    failing = gone(19, "P/failing", ended_at="2026-11-21T20:24:00Z") + [
+        {"event": "observe", "row_id": f"{NOW}:19:7", "restore": {"failures": 2}}
+    ]
+    events = (
+        gone(10, "P/bare-cut", ended_at="2026-11-21T20:24:00Z")
+        + gone(11, "P/ts-only", ts="2026-11-21T20:23:00Z")
+        + _seat(NOW, 12, None, identity="P/open-gone", launcher="observed", vendor="agy")
+        + gone(13, "P/before", ended_at="2026-11-21T14:00:00Z")
+        + gone(14, "P/undated", launcher="seat-hold")
+        + _seat(PREV, 15, "boot_cut", identity="P/prev")
+        + _seat(NOW, 16, "boot_cut", identity="P/boot-cut-now")
+        + _seat(NOW, 17, "exit", identity="P/exited")
+        + failing
+    )
+    scope = Scope(HOST, NOW, NOW, by_default=False, since=since)
+    assert _states(_plan(events, scope=scope)) == {
+        "P/bare-cut": START,
+        "P/ts-only": START,
+        "P/open-gone": START,
+        "P/before": BEFORE_SINCE,
+        "P/undated": BEFORE_SINCE,
+        "P/prev": OTHER_BOOT,
+        "P/boot-cut-now": OTHER_BOOT,
+        "P/exited": ENDED,
+        "P/failing": NEEDS_ATTENTION,
+    }
+    named = Scope(HOST, NOW, NOW, by_default=False, only=frozenset({"P/failing"}), since=since)
+    assert _states(_plan(events, scope=named)) == {"P/failing": START}
 
 
 # --- what holds a candidate back -----------------------------------------------------

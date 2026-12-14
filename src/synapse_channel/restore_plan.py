@@ -23,7 +23,9 @@ For each identity, its last row is judged:
 A row on another host is elsewhere and is never started here. By default the
 rows of the previous boot are read, with this boot's launcher rows that
 vanished; a seat cut in an older boot was most likely left down on purpose
-and needs ``--boot``. A row with no identity is never a candidate: it can be
+and needs ``--boot``. With ``--from-events --since <ts>``, this boot's rows
+whose unobserved end fell at or after ``<ts>`` are read instead, bare sessions
+included. A row with no identity is never a candidate: it can be
 neither fenced nor addressed.
 
 A row that would start is still held back when it cannot come back as the
@@ -77,6 +79,7 @@ ELSEWHERE = "elsewhere"
 ENDED = "ended"
 CAUSE_UNKNOWN = "ended, cause unknown"
 OTHER_BOOT = "cut in another boot"
+BEFORE_SINCE = "ended before --since"
 NEEDS_ATTENTION = "needs attention"
 NO_HANDLE = "no resume handle"
 NEEDS_PROFILE = "needs profile"
@@ -92,7 +95,9 @@ class Scope:
     holds no earlier boot); ``by_default`` says it was chosen as the previous
     boot, so this boot's launcher rows that vanished are read too. ``only``
     restricts the run to the named identities and lets it start their rows
-    that need a name.
+    that need a name. ``since``, when set, marks a same-boot cut from events:
+    rows of ``current_boot`` that vanished at or after it are candidates, bare
+    sessions included.
     """
 
     host: str
@@ -100,6 +105,7 @@ class Scope:
     boot: str | None
     by_default: bool = True
     only: frozenset[str] = frozenset()
+    since: str | None = None
 
 
 @dataclass(frozen=True)
@@ -168,6 +174,28 @@ def end_kind(row: Row, current_boot: str, alive: Callable[[Row], bool]) -> str |
     return None if alive(row) else "observed_gone"
 
 
+def _ended_at(row: Row) -> str | None:
+    """Return when an ended row's end was recorded, if its end carries a timestamp."""
+    if row.end is None:
+        return None
+    stamp = row.end.get("ended_at") or row.end.get("ts")
+    return stamp if isinstance(stamp, str) and stamp else None
+
+
+def _outside_scope(row: Row, scope: Scope, kind: str) -> str | None:
+    """Return why an unobserved end lies outside ``scope``, or ``None`` when in scope."""
+    boot, vanished = row_boot(row), kind == "observed_gone"
+    if scope.since is not None:
+        if boot != scope.current_boot or not vanished:
+            return OTHER_BOOT
+        ended_at = _ended_at(row)
+        if row.end is not None and (ended_at is None or ended_at < scope.since):
+            return BEFORE_SINCE
+        return None
+    this_boot = vanished and scope.by_default and boot == scope.current_boot
+    return OTHER_BOOT if boot != scope.boot and not this_boot else None
+
+
 def judged(row: Row, scope: Scope, kind: str | None) -> str:
     """Return whether the row is a candidate (``START``) or why it is not, by its end."""
     if row.start.get("host") != scope.host:
@@ -176,12 +204,16 @@ def judged(row: Row, scope: Scope, kind: str | None) -> str:
         return LIVE
     if kind in END_KINDS or kind not in UNOBSERVED_END_KINDS:
         return ENDED
-    boot, vanished = row_boot(row), kind == "observed_gone"
-    this_boot = vanished and scope.by_default and boot == scope.current_boot
-    if boot != scope.boot and not this_boot:
-        return OTHER_BOOT
+    outside = _outside_scope(row, scope, kind)
+    if outside is not None:
+        return outside
     named = row.start.get("identity") in scope.only
-    if vanished and row.start.get("launcher") not in LAUNCHERS and not named:
+    if (
+        kind == "observed_gone"
+        and row.start.get("launcher") not in LAUNCHERS
+        and not named
+        and scope.since is None
+    ):
         return CAUSE_UNKNOWN
     if failures(row) >= FAILURES_BEFORE_ATTENTION and not named:
         return NEEDS_ATTENTION

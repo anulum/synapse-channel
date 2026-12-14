@@ -44,7 +44,7 @@ from synapse_channel.session_ledger import (
     boot_id,
     pid_starttime,
 )
-from synapse_channel.session_ledger_collect import Proc
+from synapse_channel.session_ledger_collect import Host, Proc
 
 SID = "11111111-2222-3333-4444-555555555555"
 PREV = "boot-prev"
@@ -747,3 +747,248 @@ def test_after_the_starts_only_the_started_seats_are_placed(
     assert seen["options"]["placement"].adapter == "kitty"
     assert seen["options"]["argvs"] == {}  # this test's process table is empty
     assert "placement: synapse-P_a opened in a tab in Seats-A" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("extra", "expected"),
+    [
+        (["--from-events"], "--from-events requires --since UTC_TS"),
+        (["--since", "2026-11-21T20:23:00Z"], "--since requires --from-events"),
+        (
+            ["--from-events", "--since", "2026-11-21T20:23:00Z", "--boot", PREV],
+            "cannot be combined with --boot",
+        ),
+        (
+            ["--from-events", "--since", "not-a-timestamp"],
+            "is not a valid ISO-8601 timestamp",
+        ),
+        (
+            ["--from-events", "--since", "2026-11-21T20:23:00"],
+            "must include a timezone",
+        ),
+    ],
+)
+def test_from_events_validates_since_and_boot_options(
+    tmp_path: Path,
+    ledger: Path,
+    capsys: pytest.CaptureFixture[str],
+    extra: list[str],
+    expected: str,
+) -> None:
+    """Invalid ``--from-events`` / ``--since`` / ``--boot`` combinations exit 2 before reading."""
+    assert _restore(tmp_path, *extra) == cli_ledger_restore.USAGE_EXIT_CODE
+    assert expected in capsys.readouterr().out
+
+
+def test_from_events_plans_same_boot_cut_and_reopens_live_placed_seats(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A same-boot GUI crash restores cut bare seats and reopens unshown live placed seats."""
+    same_boot = "boot-same"
+    directory = tmp_path / "same-boot-ledger"
+    work = tmp_path / "work"
+    work.mkdir()
+    place_live = {"adapter": "kitty", "os_window": "Seats-A", "tab": 0, "tab_title": "P placed"}
+    place_cut = {"adapter": "kitty", "os_window": "Seats-B", "tab": 1, "tab_title": "P bare"}
+
+    def record(
+        pid: int,
+        identity: str,
+        *,
+        launcher: str = "seat-hold",
+        tmux_name: str | None = None,
+        placement: dict[str, Any] | None = None,
+        ended_at: str | None = None,
+    ) -> str:
+        row = f"{same_boot}:{pid}:7"
+        append_event(
+            {
+                "event": "start",
+                "row_id": row,
+                "identity": identity,
+                "project": "P",
+                "vendor": "claude",
+                "pid": pid,
+                "pid_starttime": 7,
+                "cwd": str(work),
+                "started_at": "2026-11-21T10:00:00Z",
+                "launcher": launcher,
+                "holder": None,
+                "tmux": {"session": tmux_name, "pane": "0.0"} if tmux_name else None,
+                "permission_profile": None,
+                "restore_priority": None,
+            },
+            directory=directory,
+            boot=same_boot,
+        )
+        obs: dict[str, Any] = {"event": "observe", "row_id": row, "native_session_id": SID}
+        if placement is not None:
+            obs["placement"] = placement
+        append_event(obs, directory=directory, boot=same_boot)
+        if ended_at is not None:
+            append_event(
+                {
+                    "event": "ended_unobserved",
+                    "row_id": row,
+                    "end_kind": "observed_gone",
+                    "ended_at": ended_at,
+                },
+                directory=directory,
+                boot=same_boot,
+            )
+        return row
+
+    record(41, "P/placed", tmux_name="synapse-P_placed", placement=place_live)
+    record(42, "P/headless", tmux_name="synapse-P_headless")
+    cut_row = record(
+        43,
+        "P/bare-cut",
+        launcher="observed",
+        placement=place_cut,
+        ended_at="2026-11-21T20:24:00Z",
+    )
+    record(44, "P/old-bare", launcher="observed", ended_at="2026-11-21T14:00:00Z")
+
+    fake_tmux = tmp_path / "tmux-same-boot"
+    fake_tmux.write_text(
+        "#!/bin/sh\n"
+        'case "$1" in\n'
+        "  list-panes)\n"
+        '    printf "synapse-P_placed\\t0.0\\t41\\n"\n'
+        '    printf "synapse-P_headless\\t0.0\\t42\\n"\n'
+        "    exit 0;;\n"
+        "  show-environment)\n"
+        '    case "$3" in\n'
+        '      =synapse-P_placed:) printf "SYN_IDENTITY=P/placed\\nSYN_PROJECT=P\\n";;\n'
+        '      =synapse-P_headless:) printf "SYN_IDENTITY=P/headless\\nSYN_PROJECT=P\\n";;\n'
+        "    esac\n"
+        "    exit 0;;\n"
+        "  show) exit 0;;\n"
+        "  list-clients) exit 0;;\n"
+        "  has-session)\n"
+        '    case "$3" in\n'
+        "      =synapse-P_placed|=synapse-P_headless) exit 0;;\n"
+        "    esac; exit 1;;\n"
+        "esac\nexit 1\n",
+        encoding="utf-8",
+    )
+    fake_tmux.chmod(0o755)
+
+    procs = {
+        41: Proc(41, 1, ("claude", "--resume", SID), 7),
+        42: Proc(42, 1, ("claude", "--resume", SID), 7),
+        900: Proc(900, 1, ("kitty",), 9),
+    }
+    monkeypatch.setattr(cli_ledger_restore, "ledger_dir", lambda: directory)
+    monkeypatch.setattr(cli_ledger_restore, "read_procs", lambda: procs)
+    monkeypatch.setattr(
+        cli_ledger_restore,
+        "_host",
+        lambda args: Host(procs, tmux_bin=args.tmux_bin, home=None, boot=same_boot),
+    )
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    _placement(tmp_path, {"adapter": "kitty"})
+
+    before = _tree(directory)
+    assert (
+        _restore(
+            tmp_path, "--from-events", "--since", "2026-11-21T21:23:00+01:00", tmux=str(fake_tmux)
+        )
+        == 0
+    )
+    assert _tree(directory) == before
+    dry_lines = capsys.readouterr().out.splitlines()
+    assert f"boot {same_boot} (events since 2026-11-21T20:23:00Z)" in dry_lines[0]
+    assert any(line.startswith("P/bare-cut  start  ") for line in dry_lines)
+    assert any(line.startswith("P/old-bare  ended before --since  ") for line in dry_lines)
+    assert any(line.startswith("P/placed  live  ") for line in dry_lines)
+    assert any(line.startswith("P/headless  live  ") for line in dry_lines)
+    assert dry_lines[-2] == "placement: kitty (1 live seat(s) with recorded placement)"
+    assert dry_lines[-1] == "1 to start"
+
+    # A dry run selecting only the headless seat has zero live seats with recorded placement.
+    assert (
+        _restore(
+            tmp_path,
+            "--from-events",
+            "--since",
+            "2026-11-21T20:23:00Z",
+            "--only",
+            "P/headless",
+            tmux=str(fake_tmux),
+        )
+        == 0
+    )
+    headless_lines = capsys.readouterr().out.splitlines()
+    assert headless_lines[-2:] == ["placement: kitty", "0 to start"]
+
+    assert (
+        _restore(
+            tmp_path,
+            "--from-events",
+            "--since",
+            "2026-11-21T20:23:00Z",
+            "--json",
+            tmux=str(fake_tmux),
+        )
+        == 0
+    )
+    document = json.loads(capsys.readouterr().out)
+    assert document["from_events"] is True and document["since"] == "2026-11-21T20:23:00Z"
+
+    seen: dict[str, Any] = {}
+
+    async def fake_execute(entries: Sequence[Entry], run: Run) -> tuple[int, list[Outcome]]:
+        return 0, [Outcome("P/bare-cut", cut_row, "started", 0, "ok", f"{same_boot}:99:8")]
+
+    def fake_open(seats: Sequence[tuple[str, Any]], **options: Any) -> list[str]:
+        seen["seats"], seen["options"] = list(seats), options
+        return [f"placement: {session} opened" for session, _place in seats]
+
+    monkeypatch.setattr(cli_ledger_restore, "execute", fake_execute)
+    monkeypatch.setattr(cli_ledger_restore, "open_seats", fake_open)
+    assert (
+        _restore(
+            tmp_path,
+            "--execute",
+            "--from-events",
+            "--since",
+            "2026-11-21T20:23:00Z",
+            "--uri",
+            "ws://127.0.0.1:9",
+            tmux=str(fake_tmux),
+        )
+        == 0
+    )
+    assert seen["seats"] == [
+        ("synapse-P_bare-cut", place_cut),
+        ("synapse-P_placed", place_live),
+    ]
+    assert 900 in seen["options"]["argvs"]
+    capsys.readouterr()
+
+    # Pure GUI-only crash: zero cut seats to start, yet live placed seats still reopen.
+    seen.clear()
+
+    async def never(entries: Sequence[Entry], run: Run) -> tuple[int, list[Outcome]]:
+        raise AssertionError("zero cut seats should not call execute")
+
+    monkeypatch.setattr(cli_ledger_restore, "execute", never)
+    assert (
+        _restore(
+            tmp_path,
+            "--execute",
+            "--from-events",
+            "--since",
+            "2026-11-21T20:23:00Z",
+            "--only",
+            "P/placed",
+            tmux=str(fake_tmux),
+        )
+        == 0
+    )
+    assert seen["seats"] == [("synapse-P_placed", place_live)]
+    assert 900 in seen["options"]["argvs"]
+    assert "placement: synapse-P_placed opened" in capsys.readouterr().out

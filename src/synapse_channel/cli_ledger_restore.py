@@ -33,6 +33,7 @@ import socket
 import sys
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass
+from datetime import UTC, datetime
 from itertools import chain
 from pathlib import Path
 from typing import Any
@@ -44,7 +45,7 @@ from synapse_channel.core.private_dir import ensure_private_dir
 from synapse_channel.ledger_placement import Placement, load_placement, open_seats, placement_path
 from synapse_channel.restore_grace import HubGrace
 from synapse_channel.restore_pacing import Limits, config_path, describe, load_limits, read_host
-from synapse_channel.restore_plan import START, Entry, Scope, plan, previous_boot
+from synapse_channel.restore_plan import LIVE, START, Entry, Scope, plan, previous_boot
 from synapse_channel.restore_profiles import NO_PROFILES, Profiles, load_profiles, profiles_path
 from synapse_channel.restore_run import (
     Outcome,
@@ -95,6 +96,22 @@ def add_restore_parser(nested: _SubParsers) -> None:
     )
     restore.add_argument(
         "--boot", default=None, help="Read the cut rows of this boot id, not the previous boot's."
+    )
+    restore.add_argument(
+        "--from-events",
+        action="store_true",
+        help=(
+            "Plan a same-boot cut from events since --since "
+            "(and reopen unshown live seats' recorded windows on --execute)."
+        ),
+    )
+    restore.add_argument(
+        "--since",
+        default=None,
+        metavar="UTC_TS",
+        help=(
+            "ISO-8601 timestamp with timezone (for example 2026-11-21T20:23:00Z) for --from-events."
+        ),
     )
     restore.add_argument(
         "--only",
@@ -187,6 +204,35 @@ def tmux_taken(tmux_bin: str, name: str) -> bool:
     return done.returncode == 0
 
 
+def parse_since(raw: str) -> str:
+    """Normalise an ISO-8601 timestamp with an explicit offset to UTC ``YYYY-MM-DDTHH:MM:SSZ``."""
+    try:
+        moment = datetime.fromisoformat(raw.strip())
+    except ValueError as exc:
+        raise ValueError(
+            f"--since {raw!r} is not a valid ISO-8601 timestamp "
+            "(expected UTC, for example 2026-11-21T20:23:00Z)"
+        ) from exc
+    if moment.tzinfo is None:
+        raise ValueError(f"--since {raw!r} must include a timezone (Z or +HH:MM)")
+    return moment.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def resolve_since(*, from_events: bool, since: str | None, boot: str | None) -> str | None:
+    """Validate ``--from-events``, ``--since`` and ``--boot`` together; return UTC ``since``."""
+    if not from_events:
+        if since is not None:
+            raise ValueError("--since requires --from-events")
+        return None
+    if boot is not None:
+        raise ValueError(
+            "--from-events reads this boot's events and cannot be combined with --boot"
+        )
+    if since is None:
+        raise ValueError("--from-events requires --since UTC_TS")
+    return parse_since(since)
+
+
 def build_plan(
     view: View,
     *,
@@ -195,10 +241,16 @@ def build_plan(
     only: list[str],
     taken: Callable[[str], bool],
     profiles: Profiles = NO_PROFILES,
+    since: str | None = None,
 ) -> tuple[list[Entry], Scope]:
     """Return the plan for this view and the scope it was made for, with this host's profiles."""
-    chosen = boot or previous_boot(view.rows.values(), view.boot)
-    scope = Scope(host_name, view.boot, chosen, by_default=boot is None, only=frozenset(only))
+    if since is not None:
+        scope = Scope(
+            host_name, view.boot, view.boot, by_default=False, only=frozenset(only), since=since
+        )
+    else:
+        chosen = boot or previous_boot(view.rows.values(), view.boot)
+        scope = Scope(host_name, view.boot, chosen, by_default=boot is None, only=frozenset(only))
     entries = plan(
         view.rows,
         scope,
@@ -274,6 +326,51 @@ def _entry_line(entry: Entry) -> str:
     return f"{entry.identity}  {entry.state}  {entry.vendor or '-'}  {entry.row_id}{start}{profile}"
 
 
+def _scope_target(scope: Scope) -> str:
+    """Describe which boot and event window the plan reads."""
+    if scope.since is not None:
+        return f"boot {scope.boot or '-'} (events since {scope.since})"
+    which = "the previous boot" if scope.by_default else "the boot named"
+    return f"boot {scope.boot or '-'} ({which})"
+
+
+def _placement_summary(adapter: str, scope: Scope, entries: Sequence[Entry]) -> str:
+    """Describe the host's placement adapter and, for ``--from-events``, live placed seats."""
+    if scope.since is not None:
+        placed = sum(entry.state == LIVE and entry.placement is not None for entry in entries)
+        if placed:
+            return f"{adapter} ({placed} live seat(s) with recorded placement)"
+    return adapter
+
+
+def _open_restored_seats(
+    entries: Sequence[Entry],
+    outcomes: Sequence[Outcome],
+    *,
+    placement: Placement,
+    tmux_bin: str,
+    from_events: bool,
+    report: Callable[[str], None],
+) -> None:
+    """Open windows for started seats and, under ``--from-events``, live placed seats."""
+    started = {outcome.identity for outcome in outcomes if outcome.state == "started"}
+    to_place = [
+        (entry.session, entry.placement)
+        for entry in entries
+        if entry.identity in started
+        or (from_events and entry.state == LIVE and entry.placement is not None)
+    ]
+    argvs = {pid: proc.argv for pid, proc in read_procs().items()} if to_place else {}
+    for line in open_seats(
+        to_place,
+        placement=placement,
+        argvs=argvs,
+        attached=functools.partial(tmux_attached, tmux_bin),
+        tmux_bin=tmux_bin,
+    ):
+        report(line)
+
+
 def _print_plan(
     args: argparse.Namespace,
     scope: Scope,
@@ -282,9 +379,8 @@ def _print_plan(
 ) -> None:
     if args.json:
         return
-    which = "the previous boot" if scope.by_default else "the boot named"
     mode = "executing" if args.execute else "dry run, nothing is written"
-    print(f"synapse ledger restore ({mode}) on {scope.host}: boot {scope.boot or '-'} ({which})")
+    print(f"synapse ledger restore ({mode}) on {scope.host}: {_scope_target(scope)}")
     print(f"headroom: {head['headroom']}")
     for note in head["notes"]:
         print(f"note: {note}")
@@ -298,7 +394,7 @@ def _print_plan(
         if stale is None
         else f"stale token files: {stale}"
     )
-    print(f"placement: {head['placement']}")
+    print(f"placement: {_placement_summary(str(head['placement']), scope, entries)}")
     print(f"{sum(entry.state == START for entry in entries)} to start")
 
 
@@ -311,6 +407,8 @@ def _document(
         "boot": scope.boot,
         "boot_by_default": scope.by_default,
         "current_boot": scope.current_boot,
+        "from_events": scope.since is not None,
+        "since": scope.since,
         **head,
         "entries": [entry.as_dict() for entry in entries],
     }
@@ -321,6 +419,7 @@ def _cmd_restore(args: argparse.Namespace) -> int:
     host_name = socket.gethostname()
     synapse_bin = shutil.which(args.synapse_bin)
     try:
+        since = resolve_since(from_events=args.from_events, since=args.since, boot=args.boot)
         directory = ledger_dir()
         limits, notes = load_limits(config_path(os.environ), host_name)
         profiles = load_profiles(profiles_path(os.environ), host_name)
@@ -340,13 +439,21 @@ def _cmd_restore(args: argparse.Namespace) -> int:
     }
     if not args.execute:
         head["stale_token_files"] = _sweep_token_files(execute=False)
-        return _dry_run(args, directory, host_name, head, profiles)
+        return _dry_run(args, directory, host_name, head, profiles, since=since)
     try:
         ensure_private_dir(directory, parents=True, purpose="session ledger")
         with restore_lock(directory):
             head["stale_token_files"] = _sweep_token_files(execute=True)
             return _execute(
-                args, directory, host_name, head, limits, synapse_bin, profiles, placement
+                args,
+                directory,
+                host_name,
+                head,
+                limits,
+                synapse_bin,
+                profiles,
+                placement,
+                since=since,
             )
     except RestoreBusyError as exc:
         print(f"synapse ledger restore: {exc}; this run stops")
@@ -359,6 +466,8 @@ def _dry_run(
     host_name: str,
     head: Mapping[str, Any],
     profiles: Profiles,
+    *,
+    since: str | None = None,
 ) -> int:
     taken = functools.partial(tmux_taken, args.tmux_bin)
     try:
@@ -367,7 +476,13 @@ def _dry_run(
         print(f"synapse ledger restore: the host could not be read: {exc}")
         return HOST_UNREADABLE_EXIT_CODE
     entries, scope = build_plan(
-        view, host_name=host_name, boot=args.boot, only=args.only, taken=taken, profiles=profiles
+        view,
+        host_name=host_name,
+        boot=args.boot,
+        only=args.only,
+        taken=taken,
+        profiles=profiles,
+        since=since,
     )
     _print_plan(args, scope, entries, head)
     if args.json:
@@ -394,6 +509,8 @@ def _execute(
     synapse_bin: str,
     profiles: Profiles,
     placement: Placement,
+    *,
+    since: str | None = None,
 ) -> int:
     taken = functools.partial(tmux_taken, args.tmux_bin)
 
@@ -407,7 +524,13 @@ def _execute(
         print(f"synapse ledger restore: the host could not be read or recorded: {exc}")
         return HOST_UNREADABLE_EXIT_CODE
     entries, scope = build_plan(
-        view, host_name=host_name, boot=args.boot, only=args.only, taken=taken, profiles=profiles
+        view,
+        host_name=host_name,
+        boot=args.boot,
+        only=args.only,
+        taken=taken,
+        profiles=profiles,
+        since=since,
     )
     _print_plan(args, scope, entries, head)
     from synapse_channel.client.agent import SynapseAgent
@@ -435,15 +558,14 @@ def _execute(
         if any(e.state == START for e in entries)
         else (0, [])
     )
-    started = {outcome.identity for outcome in outcomes if outcome.state == "started"}
-    for line in open_seats(
-        [(entry.session, entry.placement) for entry in entries if entry.identity in started],
+    _open_restored_seats(
+        entries,
+        outcomes,
         placement=placement,
-        argvs={pid: proc.argv for pid, proc in read_procs().items()} if started else {},
-        attached=functools.partial(tmux_attached, args.tmux_bin),
         tmux_bin=args.tmux_bin,
-    ):
-        report(line)
+        from_events=since is not None,
+        report=report,
+    )
     if args.json:
         document = _document(args, scope, entries, head)
         document.update({"outcomes": [asdict(item) for item in outcomes], "exit_code": code})
