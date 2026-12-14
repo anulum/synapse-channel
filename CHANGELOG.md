@@ -23,6 +23,11 @@ execution evidence when carrying a release claim forward.
 - Stopping the A2A agent runtime aborts a closing client transport whose
   buffered writes have not drained and shuts down loop asynchronous
   generators before closing the private event loop.
+- On Windows, a hub that shares one ephemeral port across the addresses of
+  its host name now owns those listeners exclusively. It used to ask for
+  address reuse, which on Windows let another local process listen on the
+  same endpoint, and a taken port ended the start with a permission error
+  instead of a retry on a new port.
 - A hub started with `--attachment-root` on Windows now refuses to start and
   says that attachment storage is unavailable on this platform. It used to
   stop with an unhandled `AttributeError`, because the store relies on

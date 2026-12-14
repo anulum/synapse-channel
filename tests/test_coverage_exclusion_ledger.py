@@ -136,6 +136,8 @@ SKIP_LEDGER: dict[str, tuple[int, str]] = {
     "tests/test_hub_sigkill_durability.py": (1, "platform-guard"),
     # Dual-stack loopback listens skip when this host cannot bind both families.
     "tests/test_hub_bound_address.py": (3, "platform-guard"),
+    # Windows has no per-process descriptor limit that a test could lower.
+    "tests/test_hub_connection_runtime.py": (1, "platform-guard"),
     # The seat holder fences its agent with a parent-death signal, which only Linux has.
     "tests/test_seat_hold.py": (1, "platform-guard"),
     # The restore journeys need Linux (the seat holder's parent-death signal) and tmux.

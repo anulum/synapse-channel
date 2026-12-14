@@ -658,6 +658,7 @@ jobs:
           tests/test_host_sessions_proc.py
           tests/test_host_sessions_tree.py
           tests/test_hub_connection_lifecycle.py
+          tests/test_hub_connection_runtime.py
           tests/test_hub_server.py
           tests/test_identity_keys.py
           tests/test_identity_keys_secret_floor.py

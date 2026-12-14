@@ -34,6 +34,7 @@ import errno
 import logging
 import signal
 import socket
+import sys
 import uuid
 from collections.abc import Awaitable, Callable, Iterable
 from typing import Any
@@ -454,7 +455,12 @@ def _listen(address: _Address, port: int) -> socket.socket:
     try:
         if family == socket.AF_INET6 and hasattr(socket, "IPV6_V6ONLY"):
             listening.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 1)
-        listening.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        if sys.platform == "win32":
+            # Winsock's SO_REUSEADDR lets another socket listen on the same endpoint.
+            # Sole ownership refuses that, and reports a taken port as in use.
+            listening.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        else:
+            listening.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         listening.bind((sockaddr[0], port, *sockaddr[2:]))
         listening.listen(_BACKLOG)
         listening.setblocking(False)

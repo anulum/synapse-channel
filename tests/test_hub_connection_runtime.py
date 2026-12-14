@@ -89,6 +89,23 @@ def test_invalid_ipv6_fields_are_rejected_before_binding(field: int) -> None:
         )
 
 
+def _descriptor_limits() -> tuple[int, int] | None:
+    """Return this process's descriptor limits, or None where the system has none to lower."""
+    if sys.platform == "win32":
+        return None
+    import resource
+
+    return resource.getrlimit(resource.RLIMIT_NOFILE)
+
+
+def _set_descriptor_limits(soft: int, hard: int) -> None:
+    """Set the descriptor limits of a POSIX process."""
+    if sys.platform != "win32":
+        import resource
+
+        resource.setrlimit(resource.RLIMIT_NOFILE, (soft, hard))
+
+
 class BindCompetition:
     """Retain socket objects through failure so garbage collection cannot hide leaks."""
 
@@ -97,10 +114,8 @@ class BindCompetition:
 
     def __init__(self, mode: str) -> None:
         """Keep this child process's initial descriptor limit for restoration."""
-        import resource
-
         self.mode = mode
-        self.limits = resource.getrlimit(resource.RLIMIT_NOFILE)
+        self.limits = _descriptor_limits()
         self.attempts: list[socket.socket] = []
         self.competitors: list[socket.socket] = []
         self.created: list[socket.socket] = []
@@ -118,10 +133,8 @@ class BindCompetition:
         if address[1] == 0:
             if self.competitors:
                 self.competitors[-1].close()
-            if self.mode == "descriptor-limit":
-                import resource
-
-                resource.setrlimit(resource.RLIMIT_NOFILE, (0, self.limits[1]))
+            if self.mode == "descriptor-limit" and self.limits is not None:
+                _set_descriptor_limits(0, self.limits[1])
             return
         if self.mode == "once" and self.competitors:
             return
@@ -134,8 +147,6 @@ class BindCompetition:
 
 def exercise_failure(mode: str) -> None:
     """Check descriptor ownership around a kernel refusal in this child only."""
-    import resource
-
     addresses = [(socket.AF_INET, ("127.0.0.1", 0)), (socket.AF_INET6, ("::1", 0, 0, 0))]
     contest = BindCompetition(mode)
     attempts = contest.attempts
@@ -160,12 +171,43 @@ def exercise_failure(mode: str) -> None:
             assert all(sock.fileno() >= 0 for sock in opened)
         assert all(sock.fileno() == -1 for sock in attempts if not opened or sock not in opened)
     finally:
-        resource.setrlimit(resource.RLIMIT_NOFILE, contest.limits)
+        if contest.limits is not None:
+            _set_descriptor_limits(*contest.limits)
         for listener in contest.competitors + (opened or []):
             listener.close()
 
 
-@pytest.mark.parametrize("failure", ["once", "persistent", "descriptor-limit"])
+async def test_no_other_socket_can_listen_on_a_shared_endpoint() -> None:
+    """A stranger asking to reuse the address still cannot take either endpoint."""
+    opened = hub_connection.bind_resolved_sockets(
+        [(socket.AF_INET, ("127.0.0.1", 0)), (socket.AF_INET6, ("::1", 0, 0, 0))]
+    )
+    assert opened is not None
+    with ExitStack() as stack:
+        for listener in opened:
+            stack.callback(listener.close)
+        for listener in opened:
+            stranger = stack.enter_context(socket.socket(listener.family, socket.SOCK_STREAM))
+            stranger.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            with pytest.raises(OSError):
+                stranger.bind(listener.getsockname())
+                stranger.listen()
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        "once",
+        "persistent",
+        pytest.param(
+            "descriptor-limit",
+            marks=pytest.mark.skipif(
+                sys.platform == "win32",
+                reason="Windows has no per-process descriptor limit to lower",
+            ),
+        ),
+    ],
+)
 def test_failed_attempt_closes_all_listeners(failure: str) -> None:
     """Isolate the audit hook and the file descriptor budget from the test runner."""
     program = (
