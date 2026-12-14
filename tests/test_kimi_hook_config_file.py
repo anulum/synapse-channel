@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 
+from native_access_support import conceal, expose
 from synapse_channel.kimi_hook_config_file import (
     MAX_KIMI_CONFIG_BYTES,
     ConfigSnapshot,
@@ -425,3 +426,16 @@ def test_reinstall_keeps_a_hook_only_crlf_file_unchanged(tmp_path: Path) -> None
     assert updated == b"\r\n".join(updated.splitlines()) + b"\r\n"
     assert uninstall_hook_config(path).outcome == "removed-file"
     assert not path.exists()
+
+
+def test_a_config_another_principal_can_write_is_refused_unchanged(tmp_path: Path) -> None:
+    """Real write access for others, by mode bits or by an NT DACL entry, refuses the read."""
+    path = tmp_path / "config.toml"
+    path.write_bytes(b"# owner\n")
+    expose(path, 0o666)
+    try:
+        with pytest.raises(KimiHookConfigFileError, match="writable by another user|owner-only"):
+            read_config_snapshot(path)
+        assert path.read_bytes() == b"# owner\n"
+    finally:
+        conceal(path, 0o600)
