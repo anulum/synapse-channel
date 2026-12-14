@@ -11,16 +11,38 @@ from __future__ import annotations
 
 import asyncio
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
-from cli_e2e_helpers import git_repo, run_cli
+from cli_e2e_helpers import CliResult, git_repo, run_cli
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from synapse_channel.core.acl import CLAIM, RELEASE, AclPolicy, AclRule
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.persistence import EventStore
 from synapse_channel.core.protocol import MessageType
+
+_SCOPED_CHILD = (
+    "import sys, time\n"
+    "from pathlib import Path\n"
+    "Path(sys.argv[1]).touch()\n"
+    "while not Path(sys.argv[2]).exists():\n"
+    "    time.sleep(0.02)\n"
+)
+
+
+async def _await_condition(
+    predicate: Callable[[], bool],
+    operation: asyncio.Task[CliResult],
+    timeout: float,
+) -> None:
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + timeout
+    while not predicate():
+        assert not operation.done(), operation.result().output
+        assert loop.time() < deadline
+        await asyncio.sleep(0.02)
 
 
 @pytest.mark.parametrize("root_path", ["", " "])
@@ -101,24 +123,46 @@ async def test_scoped_command_repeats_its_authorized_paths_on_renewal(
                 AclRule(RELEASE, "claim", "*"),
             ]
         )
+        started, finish = tmp_path / "started", tmp_path / "finish"
+        environment = {
+            "SYN_HOME": str(tmp_path / "home"),
+            "SYNAPSE_TOKEN": "",
+            "SYNAPSE_TOKEN_FILE": "",
+        }
         async with running_hub(
             SynapseHub(journal=journal, acl_policy=policy, require_acl=True)
         ) as (hub, uri):
-            result = await asyncio.to_thread(
-                run_cli,
-                "lock",
-                "scoped",
-                "--name",
-                "owner",
-                "--paths",
-                requested,
-                "--",
-                sys.executable,
-                "-c",
-                "import time;time.sleep(6.5)",
-                uri=uri,
-                cwd=repo,
+            command = asyncio.create_task(
+                asyncio.to_thread(
+                    run_cli,
+                    "lock",
+                    "scoped",
+                    "--name",
+                    "owner",
+                    "--paths",
+                    requested,
+                    "--",
+                    sys.executable,
+                    "-c",
+                    _SCOPED_CHILD,
+                    str(started),
+                    str(finish),
+                    uri=uri,
+                    cwd=repo,
+                    env=environment,
+                    timeout=50.0,
+                )
             )
+            try:
+                await _await_condition(started.exists, command, 25.0)
+                await _await_condition(
+                    lambda: sum(1 for row in journal.iter_events() if row.kind == "claim") >= 2,
+                    command,
+                    20.0,
+                )
+            finally:
+                finish.touch()
+                result = await asyncio.wait_for(command, 20.0)
             assert result.returncode == 0, result.output
             claims = [row for row in journal.iter_events() if row.kind == "claim"]
             assert len(claims) >= 2
