@@ -284,10 +284,7 @@ strict = true
 python_version = "3.11"
 mypy_path = "src"
 files = ["src/synapse_channel", "tests", "benchmarks", "tools", "examples"]
-# tests/semgrep holds the Semgrep rule cases: deliberately wrong calls that each rule must
-# flag. With PyYAML's stubs installed, as in the group environment, the type checker rejects
-# those calls too, which is their point and not a defect to fix.
-exclude = ["legacy/", "tests/semgrep/"]
+exclude = ["legacy/"]
 warn_unused_configs = true
 warn_return_any = true
 
