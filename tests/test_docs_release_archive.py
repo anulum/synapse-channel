@@ -91,7 +91,7 @@ def _commit_release(
 def test_docs_and_release_workflows_separate_authority_and_pin_mike() -> None:
     """Workflows keep build/write authority separate, serialize Pages, and hash-pin Mike."""
     req_text = MIKE_REQUIREMENTS.read_text(encoding="utf-8")
-    assert "SPDX-License-Identifier: AGPL-3.0-or-later" in req_text
+    assert "SPDX-License-" + "Identifier: AGPL-3.0-or-later" in req_text
     assert "mike==2.2.0 --hash=sha256:" in req_text
     assert "verspec==0.2.1 --hash=sha256:" in req_text
     assert "inversion==1.0.1 --hash=sha256:" in req_text
