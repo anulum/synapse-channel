@@ -26,8 +26,8 @@ inputs:
     required: true
   enforce:
     description: >-
-      Exit non-zero when an enforcement-mode policy has a failing rule. The
-      default gates the job; set "false" for an advisory, report-only run.
+      Exit non-zero when an enforcement-mode policy has a failing rule. Must be
+      "true" or "false"; any other value fails closed.
     required: false
     default: "true"
   merkle-db:
@@ -95,24 +95,70 @@ runs:
         CHECK_MERKLE_DB: ${{ inputs.merkle-db }}
         CHECK_TRUSTED_KEYS: ${{ inputs.trusted-signing-keys }}
       run: |
-        args=(policy-check "$CHECK_TASK" --policy "$CHECK_POLICY" --receipt-json "$CHECK_RECEIPT" --json)
-        if [ "$CHECK_ENFORCE" = "true" ]; then
-          args+=(--enforce)
+        set -euo pipefail
+        if [ -z "$CHECK_TASK" ]; then
+          echo "task must not be empty." >&2
+          exit 2
         fi
+        if [ -z "$CHECK_POLICY" ]; then
+          echo "policy must not be empty." >&2
+          exit 2
+        fi
+        if [ -z "$CHECK_RECEIPT" ]; then
+          echo "receipt-json must not be empty." >&2
+          exit 2
+        fi
+        args=(policy-check "--policy=$CHECK_POLICY" "--receipt-json=$CHECK_RECEIPT" --json)
+        case "$CHECK_ENFORCE" in
+          true) args+=(--enforce) ;;
+          false) ;;
+          *) echo "enforce must be \"true\" or \"false\", got \"$CHECK_ENFORCE\"." >&2; exit 2 ;;
+        esac
         if [ -n "$CHECK_MERKLE_DB" ]; then
-          args+=(--merkle-db "$CHECK_MERKLE_DB")
+          args+=("--merkle-db=$CHECK_MERKLE_DB")
         fi
         while IFS= read -r key; do
-          [ -n "$key" ] && args+=(--trusted-signing-key "$key")
+          key="${key%$'\r'}"
+          if [ -n "$key" ]; then
+            args+=("--trusted-signing-key=$key")
+          fi
         done <<< "$CHECK_TRUSTED_KEYS"
+        args+=(-- "$CHECK_TASK")
         set +e
         report="$(synapse "${args[@]}")"
         status=$?
         set -e
         printf '%s\n' "$report"
+        if [ "$status" -eq 0 ] || [ "$status" -eq 1 ]; then
+          REPORT_JSON="$report" CHECK_STATUS="$status" python -c '
+        import json, os, sys
+        try:
+            data = json.loads(os.environ["REPORT_JSON"])
+        except Exception as exc:
+            print(f"invalid policy-check JSON report: {exc}", file=sys.stderr)
+            sys.exit(2)
+        blocked = data.get("blocked") if isinstance(data, dict) else None
+        overall = data.get("overall") if isinstance(data, dict) else None
+        status = int(os.environ["CHECK_STATUS"])
+        if (
+            not isinstance(data, dict)
+            or data.get("subject") != os.environ["CHECK_TASK"]
+            or overall not in {"pass", "warn", "fail", "not_applicable"}
+            or not isinstance(blocked, bool)
+            or blocked != (status == 1)
+            or (os.environ["CHECK_ENFORCE"] == "false" and blocked)
+        ):
+            print("unexpected policy-check report fields for task or status", file=sys.stderr)
+            sys.exit(2)
+        '
+        fi
+        delimiter="SYNAPSE_POLICY_REPORT_$(python -c 'import secrets; print(secrets.token_hex(16))')"
+        while printf '%s\n' "$report" | grep -Fq -- "$delimiter"; do
+          delimiter="SYNAPSE_POLICY_REPORT_$(python -c 'import secrets; print(secrets.token_hex(16))')"
+        done
         {
-          echo "report<<SYNAPSE_POLICY_REPORT"
+          printf 'report<<%s\n' "$delimiter"
           printf '%s\n' "$report"
-          echo "SYNAPSE_POLICY_REPORT"
+          printf '%s\n' "$delimiter"
         } >> "$GITHUB_OUTPUT"
         exit "$status"
