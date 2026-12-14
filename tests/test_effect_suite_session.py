@@ -19,6 +19,7 @@ import pytest
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.connect_failures import closed_after_ready
 from synapse_channel.core.protocol import MessageType
+from synapse_channel.effect_suite import session as session_module
 from synapse_channel.effect_suite.session import HubSession, SuiteSessionError
 from synapse_channel.effect_suite.workspace import suite_hub
 
@@ -113,3 +114,27 @@ async def test_entering_waits_out_a_retiring_socket_and_refuses_held_or_reserved
         assert "code 4009" in str(reserved_refused.value)
         assert reserved.agent.running is False
         assert sum("sender=System" in r.getMessage() for r in caplog.records) == 1
+
+
+async def test_a_retry_that_runs_out_of_time_still_reports_the_name_conflict(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The first attempt meets the holder; the second one gets no verdict in time."""
+    verdicts = 0
+
+    async def one_verdict(agent: SynapseAgent, *, timeout: float) -> bool:
+        nonlocal verdicts
+        verdicts += 1
+        if verdicts == 1:
+            return await closed_after_ready(agent, timeout=timeout)
+        return True
+
+    async with suite_hub(tmp_path) as hub, HubSession("SUITE/kept", hub.uri):
+        monkeypatch.setattr(session_module, "closed_after_ready", one_verdict)
+        late = HubSession("SUITE/kept", hub.uri, answer_seconds=5.0)
+        with pytest.raises(SuiteSessionError) as refused:
+            await late.__aenter__()
+        assert verdicts == 2
+        assert "code 4009" in str(refused.value)
+        assert "Could not reach hub" not in str(refused.value)
+        assert late.agent.running is False

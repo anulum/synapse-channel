@@ -76,6 +76,7 @@ class HubSession:
         loop = asyncio.get_running_loop()
         deadline = loop.time() + max(float(self.answer_seconds), 0.0)
         error = f"the hub did not welcome {self.name}{self._in_time()}"
+        conflicted = False
         while True:
             self._task = asyncio.create_task(self.agent.connect())
             welcomed = await self.agent.wait_until_ready(timeout=max(deadline - loop.time(), 0.0))
@@ -84,7 +85,9 @@ class HubSession:
             ):
                 return self
             close_code, close_reason = self.agent.last_close_code, self.agent.last_close_reason
-            if welcomed:
+            # A retry that runs out of time records no close. The conflict that
+            # caused the retry stays the reported refusal.
+            if welcomed and (close_code is not None or close_reason or not conflicted):
                 error = describe_connect_failure(
                     self.name, self.agent.uri, close_code=close_code, close_reason=close_reason
                 )
@@ -92,6 +95,7 @@ class HubSession:
             pause = min(0.05, deadline - loop.time())
             if not is_name_conflict_close(close_code, close_reason) or pause <= 0.0:
                 raise SuiteSessionError(error)
+            conflicted = True
             await asyncio.sleep(pause)
             self.frames.clear()
             self._arrived.clear()
