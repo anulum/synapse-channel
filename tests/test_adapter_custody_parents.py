@@ -16,11 +16,13 @@ from pathlib import Path
 
 import pytest
 
+from native_access_support import expose, still_exposed
 from synapse_channel.adapter_custody import manage_adapter
 from synapse_channel.adapter_custody_files import AdapterCustodyError, validate_target
 from synapse_channel.adapter_custody_store import CustodyStore
 from synapse_channel.adapters import render_block, tool_for
 from synapse_channel.cli import main
+from synapse_channel.core.secure_path import SecurePathError
 
 
 def test_missing_root_preview_install_and_list(tmp_path: Path) -> None:
@@ -108,11 +110,15 @@ def test_preview_and_recovery_preserve_uncertain_state(tmp_path: Path, kind: str
     else:
         manage_adapter(tool, root=tmp_path, action="install", block=block)
         if kind == "readable":
-            directory.chmod(0o755)
+            expose(directory, 0o755)
         else:
             (directory / "replacement").symlink_to(tmp_path / "absent")
     for preview in (True, False):
-        with pytest.raises(AdapterCustodyError, match="custody directory|recovery|inspection"):
+        # NT refuses an exposed directory through the DACL check's own secure-path error.
+        with pytest.raises(
+            (AdapterCustodyError, SecurePathError),
+            match="custody directory|recovery|inspection|owner-only",
+        ):
             manage_adapter(tool, root=tmp_path, action="recover", dry_run=preview)
         if kind == "file":
             assert directory.read_bytes() == b"owner"
@@ -120,7 +126,7 @@ def test_preview_and_recovery_preserve_uncertain_state(tmp_path: Path, kind: str
         else:
             assert target.read_bytes() == block.encode()
             if kind == "readable":
-                assert directory.stat().st_mode & 0o777 == 0o755
+                assert still_exposed(directory, 0o755)
             else:
                 assert (directory / "replacement").is_symlink()
 
@@ -129,6 +135,7 @@ def test_preview_and_recovery_preserve_uncertain_state(tmp_path: Path, kind: str
 def test_changes_during_staging_preserve_pending_intent(tmp_path: Path, edit: str) -> None:
     """Interleave ordinary file edits with real publication and inspect recovery."""
     program = """
+import os
 import sys
 from pathlib import Path
 from synapse_channel.adapter_custody import manage_adapter
@@ -141,6 +148,7 @@ tool = tool_for("codex")
 block = render_block(tool, identity="owner/agent", hub_uri="ws://localhost:8876")
 target = home / tool.target
 stage = target.parent / ".synapse.md.synapse-custody" / "replacement"
+refused = []
 def change_file(event, args):
     if event == "os.chmod" and stage.exists():
         if edit == "target":
@@ -148,7 +156,14 @@ def change_file(event, args):
         elif edit == "rewrite":
             stage.write_bytes(b"other")
         else:
-            stage.rename(stage.with_name("original"))
+            try:
+                stage.rename(stage.with_name("original"))
+            except PermissionError:
+                # NT refuses to rename a file that the writer still holds open.
+                if os.name != "nt":
+                    raise
+                refused.append(event)
+                return
             stage.write_bytes(block.encode())
 sys.addaudithook(change_file)
 try:
@@ -156,7 +171,11 @@ try:
 except AdapterCustodyError as error:
     assert "changed" in str(error)
 else:
-    raise AssertionError("overwrote a concurrent change")
+    if not refused:
+        raise AssertionError("overwrote a concurrent change")
+    assert target.read_bytes() == block.encode()
+    assert not stage.exists()
+    sys.exit(3)
 """
     result = subprocess.run(
         [sys.executable, "-c", program, str(tmp_path), edit],
@@ -165,6 +184,10 @@ else:
         timeout=20,
         check=False,
     )
+    if os.name == "nt" and edit == "substitute":
+        # The sharing mode of the open stage keeps another process from replacing it at all.
+        assert result.returncode == 3, result.stderr
+        return
     assert result.returncode == 0, result.stderr
     tool = tool_for("codex")
     target = tmp_path.resolve() / tool.target

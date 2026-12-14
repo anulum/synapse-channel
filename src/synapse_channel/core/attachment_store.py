@@ -44,6 +44,21 @@ class AttachmentError(SynapseError, ValueError):
     code = "attachment"
 
 
+_PLATFORM_NAMES = ("O_NOFOLLOW", "O_DIRECTORY", "getuid")
+
+
+def _require_supported_platform() -> None:
+    """Refuse a platform without the no-follow opens and owner ids the store relies on.
+
+    Raises
+    ------
+    AttachmentError
+        The operating system lacks one of them, as Windows does. Nothing is created.
+    """
+    if not all(hasattr(os, name) for name in _PLATFORM_NAMES):
+        raise AttachmentError("attachment storage is unavailable on this platform")
+
+
 def _private_dir(path: Path) -> None:
     """Create or validate a directory that only its owner can traverse."""
     if path.is_symlink():
@@ -58,6 +73,7 @@ class AttachmentStore:
     """Atomic uploads and reference-aware retention for one private root."""
 
     def __init__(self, root: str | Path, *, clock: Any = time.time) -> None:
+        _require_supported_platform()
         self.root = Path(root).expanduser().absolute()
         _private_dir(self.root)
         self.staging = self.root / "staging"

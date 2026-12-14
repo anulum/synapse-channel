@@ -110,6 +110,17 @@ requires_posix_mode_bits = pytest.mark.skipif(
 )
 """Skip marker for tests that loosen or assert secrets via POSIX mode bits only."""
 
+ATTACHMENT_STORE_AVAILABLE = all(
+    hasattr(os, name) for name in ("O_NOFOLLOW", "O_DIRECTORY", "getuid")
+)
+"""Whether the attachment store's no-follow opens and owner ids exist (not on Windows)."""
+
+requires_attachment_store = pytest.mark.skipif(
+    not ATTACHMENT_STORE_AVAILABLE,
+    reason="the attachment store refuses a platform without no-follow opens and owner ids",
+)
+"""Skip marker for tests that open a real attachment store."""
+
 GETEUID_AVAILABLE = hasattr(os, "geteuid")
 """Whether ``os.geteuid`` exists (POSIX; absent on Windows)."""
 

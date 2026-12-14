@@ -20,11 +20,12 @@ from _platform_caps import PROC_AVAILABLE, requires_proc
 from synapse_channel.host_sessions_accounting import account_process
 
 _FAN_OUT = """
+import os
 import subprocess
 import sys
 
 children = [subprocess.Popen(sys.argv[1:], stdin=subprocess.PIPE) for _ in range(64)]
-print(" ".join(str(child.pid) for child in children), flush=True)
+print(os.getpid(), *(child.pid for child in children), flush=True)
 sys.stdin.buffer.read()
 for child in children:
     assert child.stdin is not None
@@ -38,7 +39,9 @@ def test_wide_process_tree_includes_root_in_limit() -> None:
     """A single parent with 64 live children must not overflow the result.
 
     The parent is a process of its own: the test runner can have other live
-    children, which would take places in the bounded result.
+    children, which would take places in the bounded result. The parent reports
+    its own PID, because a Windows venv ``python.exe`` is a launcher and the
+    counter binds the interpreter that the launcher started.
     """
     # A native pipe reader keeps the fan-out lightweight where available.
     cat = shutil.which("cat")
@@ -54,8 +57,10 @@ def test_wide_process_tree_includes_root_in_limit() -> None:
         assert parent.stdout is not None
         assert parent.stdin is not None
         try:
-            children = {int(pid) for pid in parent.stdout.readline().split()}
+            root, *reported = (int(pid) for pid in parent.stdout.readline().split())
+            children = set(reported)
             assert len(children) == 64
+            assert root == parent.pid or sys.platform == "win32"
             observed = account_process(parent.pid)
             assert parent.poll() is None
         finally:
@@ -64,7 +69,7 @@ def test_wide_process_tree_includes_root_in_limit() -> None:
     pids = observed["tree_pids"]
     assert isinstance(pids, list)
     supported = PROC_AVAILABLE or sys.platform == "win32"
-    status, count, prefix = ("observed", 64, [parent.pid]) if supported else ("unavailable", 0, [])
+    status, count, prefix = ("observed", 64, [root]) if supported else ("unavailable", 0, [])
     assert observed["status"] == status
     assert pids[:1] == prefix
     assert len(pids) == len(set(pids)) == count

@@ -14,6 +14,7 @@ import contextlib
 import logging
 import socket
 import ssl
+import sys
 from typing import Any
 
 import pytest
@@ -176,7 +177,13 @@ async def test_serve_adopts_every_shared_socket(monkeypatch: pytest.MonkeyPatch)
     first = socket.socket()
     first.bind(("127.0.0.1", 0))
     port = first.getsockname()[1]
-    sockets = [first, first.dup()]
+    if sys.platform == "win32":
+        # Winsock refuses a second listen on a duplicate; a second loopback address shares the port.
+        second = socket.socket()
+        second.bind(("127.0.0.2", port))
+    else:
+        second = first.dup()
+    sockets = [first, second]
     monkeypatch.setattr(hub_server_module, "shared_port_sockets", lambda _host, _port: sockets)
     server = _server()
     services = _Services()

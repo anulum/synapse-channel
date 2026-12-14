@@ -1,0 +1,86 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SYNAPSE CHANNEL — real access changes for owner-only tests on POSIX and NT
+"""Open a path to other principals with the platform's own access model.
+
+POSIX mode bits say nothing on NT, where access is decided by the DACL. A test
+that must see a refusal of exposed state therefore changes the mode on POSIX
+and adds an Everyone entry to the real DACL on Windows.
+"""
+
+from __future__ import annotations
+
+import os
+import subprocess
+from pathlib import Path
+
+_EVERYONE = "*S-1-1-0"
+
+
+def _icacls(path: Path, *arguments: str) -> str:
+    done = subprocess.run(
+        ["icacls", str(path), *arguments],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    assert done.returncode == 0, done.stdout + done.stderr
+    return done.stdout
+
+
+def expose(path: Path, mode: int) -> None:
+    """Give other principals the access that ``mode`` gives group and others.
+
+    Parameters
+    ----------
+    path : pathlib.Path
+        An existing file or directory owned by the test.
+    mode : int
+        The POSIX mode to apply. On NT its group and other write bits select
+        modify access for Everyone, and read access otherwise.
+    """
+    if os.name != "nt":
+        path.chmod(mode)
+        return
+    right = "M" if mode & 0o022 else "R"
+    _icacls(path, "/grant", f"{_EVERYONE}:({right})")
+
+
+def conceal(path: Path, mode: int) -> None:
+    """Undo :func:`expose` so the test's temporary tree can be removed.
+
+    Parameters
+    ----------
+    path : pathlib.Path
+        The path given to :func:`expose`.
+    mode : int
+        The owner-only POSIX mode to restore.
+    """
+    if os.name != "nt":
+        path.chmod(mode)
+        return
+    _icacls(path, "/remove", _EVERYONE)
+
+
+def still_exposed(path: Path, mode: int) -> bool:
+    """Report whether the access given by :func:`expose` is still in place.
+
+    Parameters
+    ----------
+    path : pathlib.Path
+        The path given to :func:`expose`.
+    mode : int
+        The POSIX mode that :func:`expose` applied.
+
+    Returns
+    -------
+    bool
+        True while the mode is unchanged, or while the DACL still names Everyone.
+    """
+    if os.name != "nt":
+        return path.stat().st_mode & 0o777 == mode
+    return "SID Found" in _icacls(path, "/findsid", _EVERYONE)

@@ -22,6 +22,7 @@ from websockets.asyncio.client import connect
 from websockets.asyncio.server import ServerConnection, serve
 from websockets.exceptions import ConnectionClosedError
 
+from _platform_caps import requires_attachment_store
 from hub_e2e_helpers import read_json, read_until_type, running_hub, send_json
 from synapse_channel.core.agent_liveness import RecipientLiveness
 from synapse_channel.core.attachment_store import AttachmentStore
@@ -86,6 +87,7 @@ async def test_first_frame_must_bind_before_deadline(secured: bool, idle: bool) 
     assert not hub.unauth_clients and not hub.connected_clients and not hub.online_agents()
 
 
+@requires_attachment_store
 async def test_departure_clears_live_resources_even_with_a_busy_listener(
     tmp_path: Path, caplog: pytest.LogCaptureFixture
 ) -> None:

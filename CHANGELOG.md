@@ -23,6 +23,10 @@ execution evidence when carrying a release claim forward.
 - Stopping the A2A agent runtime aborts a closing client transport whose
   buffered writes have not drained and shuts down loop asynchronous
   generators before closing the private event loop.
+- A hub started with `--attachment-root` on Windows now refuses to start and
+  says that attachment storage is unavailable on this platform. It used to
+  stop with an unhandled `AttributeError`, because the store relies on
+  no-follow opens and POSIX owner ids.
 
 ## [0.99.77] - 2026-12-13
 

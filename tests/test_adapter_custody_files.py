@@ -16,10 +16,12 @@ from pathlib import Path
 
 import pytest
 
+from native_access_support import conceal, expose
 from synapse_channel.adapter_custody import manage_adapter
 from synapse_channel.adapter_custody_files import AdapterCustodyError
 from synapse_channel.adapters import render_block, tool_for
 from synapse_channel.cli import main
+from synapse_channel.core.secure_path import SecurePathError
 
 
 @pytest.fixture(autouse=True)
@@ -107,8 +109,9 @@ def test_exposed_custody_state_is_not_used_for_mutation(tmp_path: Path, entry: s
     manage_adapter(tool, root=tmp_path, action="install", block=block)
     target = tmp_path / tool.target
     state = target.parent / ".synapse.md.synapse-custody" / entry
-    state.chmod(0o644)
-    with pytest.raises(AdapterCustodyError, match="owner-only"):
+    expose(state, 0o644)
+    # NT refuses through the DACL check, which reports its own secure-path error.
+    with pytest.raises((AdapterCustodyError, SecurePathError), match="owner-only"):
         manage_adapter(tool, root=tmp_path, action="uninstall")
     assert target.read_bytes() == block.encode()
 
@@ -174,11 +177,11 @@ def test_replaceable_parent_is_refused_without_touching_owner_content(tmp_path: 
     parent.mkdir()
     target = parent / "synapse.md"
     target.write_bytes(b"owner")
-    parent.chmod(0o777)
+    expose(parent, 0o777)
     try:
         assert (
             main(["adapters", "install", "codex", "--adopt-existing", "--home", str(tmp_path)]) == 2
         )
         assert target.read_bytes() == b"owner"
     finally:
-        parent.chmod(0o700)
+        conceal(parent, 0o700)
