@@ -19,6 +19,11 @@ from collections.abc import Awaitable, Callable
 from typing import Any
 
 from synapse_channel.client.agent import SynapseAgent
+from synapse_channel.connect_failures import (
+    closed_after_ready,
+    describe_connect_failure,
+    is_name_conflict_close,
+)
 from synapse_channel.core.errors import SynapseError
 
 ANSWER_SECONDS = 30.0
@@ -67,12 +72,30 @@ class HubSession:
         self._arrived.set()
 
     async def __aenter__(self) -> HubSession:
-        """Connect; refuse when the hub does not welcome this identity in time."""
-        self._task = asyncio.create_task(self.agent.connect())
-        if await self.agent.wait_until_ready(timeout=self.answer_seconds):
-            return self
-        await self.__aexit__(None, None, None)
-        raise SuiteSessionError(f"the hub did not welcome {self.name}{self._in_time()}")
+        """Connect; retry a retiring same-name socket, refuse any other failure in time."""
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + max(float(self.answer_seconds), 0.0)
+        error = f"the hub did not welcome {self.name}{self._in_time()}"
+        while True:
+            self._task = asyncio.create_task(self.agent.connect())
+            welcomed = await self.agent.wait_until_ready(timeout=max(deadline - loop.time(), 0.0))
+            if welcomed and not await closed_after_ready(
+                self.agent, timeout=max(deadline - loop.time(), 0.0)
+            ):
+                return self
+            close_code, close_reason = self.agent.last_close_code, self.agent.last_close_reason
+            if welcomed:
+                error = describe_connect_failure(
+                    self.name, self.agent.uri, close_code=close_code, close_reason=close_reason
+                )
+            await self.__aexit__(None, None, None)
+            pause = min(0.05, deadline - loop.time())
+            if not is_name_conflict_close(close_code, close_reason) or pause <= 0.0:
+                raise SuiteSessionError(error)
+            await asyncio.sleep(pause)
+            self.frames.clear()
+            self._arrived.clear()
+            self.agent = SynapseAgent(self.name, self._collect, uri=self.agent.uri, verbose=False)
 
     async def __aexit__(self, *_exc: object) -> None:
         """Stop the connection task started when the session was entered."""

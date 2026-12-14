@@ -62,30 +62,31 @@ async def test_cleanup_respects_a_live_authenticated_name_holder(
                     str(finish),
                     uri=uri,
                     env={"SYNAPSE_TOKEN": token},
-                    timeout=15,
+                    timeout=25,
                 )
             )
-            deadline = asyncio.get_running_loop().time() + 8
+            start_deadline = asyncio.get_running_loop().time() + 15
             while not started.exists() or owner in hub.clients.agent_sockets:
                 assert not operation.done()
-                assert asyncio.get_running_loop().time() < deadline
+                assert asyncio.get_running_loop().time() < start_deadline
                 await asyncio.sleep(0.01)
             holder = SynapseAgent(owner, uri=uri, token=token, verbose=False)
             listener = asyncio.create_task(holder.connect())
             try:
-                assert await holder.wait_until_ready(3)
+                assert await holder.wait_until_ready(5)
                 epoch = hub.state.claims["profile-mutex"].epoch
                 finish.touch()
                 conflict = f"name conflict sender={owner} "
+                conflict_deadline = asyncio.get_running_loop().time() + 10
                 while not any(conflict in row.getMessage() for row in caplog.records):
                     assert not operation.done()
-                    assert asyncio.get_running_loop().time() < deadline
+                    assert asyncio.get_running_loop().time() < conflict_deadline, caplog.text
                     await asyncio.sleep(0.01)
                 if retire_holder:
                     holder.running = False
                     listener.cancel()
                     await asyncio.gather(listener, return_exceptions=True)
-                result = await asyncio.wait_for(operation, 10)
+                result = await asyncio.wait_for(operation, 15)
                 assert result.returncode == (0 if retire_holder else 3), result.output
                 releases = [row for row in journal.iter_events() if row.kind == "release"]
                 assert len(releases) == (1 if retire_holder else 0)

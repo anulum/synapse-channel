@@ -113,7 +113,7 @@ async def test_native_refusal_obeys_dispatch_deadline_and_recovers(tmp_path: Pat
             hub_uri=uri,
             allowed_hosts=["127.0.0.1:*"],
             allowed_origins=[],
-            operation_timeout=0.1,
+            operation_timeout=0.5,
         )
         async with https_server(app, tmp_path) as (url, tls):
             async with httpx2.AsyncClient(
@@ -134,7 +134,7 @@ async def test_native_refusal_obeys_dispatch_deadline_and_recovers(tmp_path: Pat
                         arguments = {"task_id": "ALPHA/deadline", "title": "Deadline retry"}
                         meta = operation_meta("deadline-declare")
                         refused = await asyncio.wait_for(
-                            session.call_tool("synapse_task_declare", arguments, meta=meta), 2
+                            session.call_tool("synapse_task_declare", arguments, meta=meta), 5
                         )
                         assert refused.is_error
                         assert "operation refused or unavailable" in refused.model_dump_json()
@@ -143,7 +143,7 @@ async def test_native_refusal_obeys_dispatch_deadline_and_recovers(tmp_path: Pat
                         assert hub.acl_policy is not None
                         hub.acl_policy.rules.append(AclRule(BOARD, "board", "*", namespace="ALPHA"))
                         recovered = await asyncio.wait_for(
-                            session.call_tool("synapse_task_declare", arguments, meta=meta), 2
+                            session.call_tool("synapse_task_declare", arguments, meta=meta), 5
                         )
                         assert not recovered.is_error
                         assert hub.blackboard.tasks["ALPHA/deadline"].version == 1

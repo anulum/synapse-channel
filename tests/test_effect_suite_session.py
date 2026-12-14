@@ -9,10 +9,15 @@
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
+import logging
 from pathlib import Path
 
 import pytest
 
+from synapse_channel.client.agent import SynapseAgent
+from synapse_channel.connect_failures import closed_after_ready
 from synapse_channel.core.protocol import MessageType
 from synapse_channel.effect_suite.session import HubSession, SuiteSessionError
 from synapse_channel.effect_suite.workspace import suite_hub
@@ -59,3 +64,52 @@ async def test_waits_take_only_later_frames_and_end_by_their_deadline(tmp_path: 
             assert str(fewer.value) == (
                 "SUITE/waiter did not receive 2 of the claim grants within 0.3 seconds"
             )
+
+
+async def test_entering_waits_out_a_retiring_socket_and_refuses_held_or_reserved_names(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Retry a retiring same-name socket; refuse a persistent holder or reserved identity."""
+    async with suite_hub(tmp_path) as hub:
+        holder = SynapseAgent("SUITE/retiring", uri=hub.uri, verbose=False)
+        connection = asyncio.create_task(holder.connect())
+        assert await holder.wait_until_ready(timeout=5.0)
+        assert not await closed_after_ready(holder, timeout=5.0)
+
+        async def retire() -> None:
+            try:
+                await asyncio.sleep(0.12)
+            finally:
+                holder.running = False
+                connection.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await connection
+
+        retirer = asyncio.create_task(retire())
+        try:
+            async with HubSession("SUITE/retiring", hub.uri, answer_seconds=5.0) as session:
+                granted = await session.after(
+                    lambda: session.agent.claim("suite-retire", note="test"),
+                    lambda frame: frame.get("type") == MessageType.CLAIM_GRANTED,
+                    what="a claim grant",
+                )
+            assert granted["task_id"] == "suite-retire"
+        finally:
+            await retirer
+
+        async with HubSession("SUITE/held", hub.uri):
+            occupied = HubSession("SUITE/held", hub.uri, answer_seconds=0.15)
+            with pytest.raises(SuiteSessionError) as held_refused:
+                await occupied.__aenter__()
+            assert "code 4009" in str(held_refused.value)
+            assert occupied.agent.running is False
+
+        caplog.set_level(logging.WARNING, logger="synapse.hub")
+        caplog.clear()
+        reserved = HubSession("System", hub.uri, answer_seconds=5.0)
+        with pytest.raises(SuiteSessionError) as reserved_refused:
+            await reserved.__aenter__()
+        assert "reserved" in str(reserved_refused.value)
+        assert "code 4009" in str(reserved_refused.value)
+        assert reserved.agent.running is False
+        assert sum("sender=System" in r.getMessage() for r in caplog.records) == 1

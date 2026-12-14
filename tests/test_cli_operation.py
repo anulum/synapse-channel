@@ -244,20 +244,27 @@ class _FakeAgent:
         reply: dict[str, Any] | None,
         ready: bool,
         close_code: int | None = None,
+        close_reason: str | None = None,
+        wait_delay: float = 0.0,
     ) -> None:
         self.callback = callback
         self.reply = reply
         self.ready = ready
         self.running = True
         self.last_close_code = close_code
-        self.last_close_reason = "" if close_code is None else "name in use"
+        self.last_close_reason = (
+            "" if close_code is None else ("name in use" if close_reason is None else close_reason)
+        )
+        self.wait_delay = wait_delay
+        self.sent: list[str] = []
 
     async def connect(self) -> None:
         """Stay connected until the command cancels this task, as it always does."""
         await asyncio.Event().wait()
 
     async def wait_until_ready(self, timeout: float) -> bool:
-        del timeout
+        if self.wait_delay:
+            await asyncio.sleep(min(self.wait_delay, max(timeout, 0.0)))
         return self.ready
 
     async def request_who(self, hub: str | None = None) -> None:
@@ -267,6 +274,7 @@ class _FakeAgent:
             await self.callback({"type": MessageType.WHO_SNAPSHOT})
 
     async def send_message(self, _msg_type: str, **fields: Any) -> None:
+        self.sent.append(_msg_type)
         if self.reply is not None:
             frame = dict(self.reply)
             if frame.get("type") == MessageType.OPERATION_RECORD_RESULT:
@@ -324,6 +332,108 @@ async def test_a_hub_that_closes_after_its_welcome_gets_no_record(
         "[P/worker] name already online from another session. Reconnect with a unique"
         " --name (code 4009) (hub said: name in use).\n"
     )
+
+
+async def test_retiring_name_conflicts_retry_before_send_while_permanent_refusals_do_not(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Retry only transient live-name conflicts within budget, preserving 4009 diagnostics."""
+    accepted = {"type": MessageType.OPERATION_RECORD_RESULT, "status": "accepted", "seq": 9}
+    fields = {"record": "outcome", "task_id": "T", "operation_id": "op"}
+
+    def scripted(specs: list[dict[str, Any]], attempts: list[_FakeAgent]) -> Any:
+        queue = list(specs)
+
+        def factory(_name: str, callback: Any, **_kwargs: Any) -> _FakeAgent:
+            spec = queue.pop(0) if len(queue) > 1 else queue[0]
+            agent = _FakeAgent(callback, **spec)
+            attempts.append(agent)
+            return agent
+
+        return factory
+
+    transient: list[_FakeAgent] = []
+    code = await command.publish_operation_record(
+        uri="ws://hub",
+        actor="P/worker",
+        fields=fields,
+        token=None,
+        ready_timeout=0.5,
+        result_timeout=0.1,
+        json_output=False,
+        agent_factory=scripted(
+            [
+                {
+                    "reply": accepted,
+                    "ready": True,
+                    "close_code": 4009,
+                    "close_reason": "name conflict",
+                },
+                {"reply": accepted, "ready": True},
+            ],
+            transient,
+        ),
+    )
+    assert code == command.EXIT_ACCEPTED
+    assert len(transient) == 2
+    assert transient[0].sent == []
+    assert transient[1].sent == [MessageType.OPERATION_RECORD]
+    capsys.readouterr()
+
+    reserved: list[_FakeAgent] = []
+    code = await command.publish_operation_record(
+        uri="ws://hub",
+        actor="System",
+        fields=fields,
+        token=None,
+        ready_timeout=0.5,
+        result_timeout=0.1,
+        json_output=False,
+        agent_factory=scripted(
+            [
+                {
+                    "reply": accepted,
+                    "ready": True,
+                    "close_code": 4009,
+                    "close_reason": "reserved identity",
+                }
+            ],
+            reserved,
+        ),
+    )
+    reserved_out = capsys.readouterr().out
+    assert code == command.EXIT_NO_VERDICT
+    assert len(reserved) == 1
+    assert reserved[0].sent == []
+    assert "reserved" in reserved_out and "code 4009" in reserved_out
+
+    expired: list[_FakeAgent] = []
+    code = await command.publish_operation_record(
+        uri="ws://hub",
+        actor="P/worker",
+        fields=fields,
+        token=None,
+        ready_timeout=0.5,
+        result_timeout=0.1,
+        json_output=False,
+        agent_factory=scripted(
+            [
+                {
+                    "reply": accepted,
+                    "ready": True,
+                    "close_code": 4009,
+                    "close_reason": "name conflict",
+                },
+                {"reply": None, "ready": False, "wait_delay": 0.6},
+            ],
+            expired,
+        ),
+    )
+    expired_out = capsys.readouterr().out
+    assert code == command.EXIT_NO_VERDICT
+    assert len(expired) == 2
+    assert "code 4009" in expired_out
+    assert "Could not reach hub" not in expired_out
 
 
 def _intent_document(**changes: Any) -> dict[str, Any]:

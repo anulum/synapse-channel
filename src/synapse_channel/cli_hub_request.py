@@ -23,7 +23,11 @@ from typing import Any
 
 from synapse_channel.cli_messaging_types import AgentFactory
 from synapse_channel.client.agent import SynapseAgent
-from synapse_channel.connect_failures import closed_after_ready, describe_connect_failure
+from synapse_channel.connect_failures import (
+    closed_after_ready,
+    describe_connect_failure,
+    is_name_conflict_close,
+)
 from synapse_channel.core.protocol import MessageType
 
 
@@ -55,11 +59,21 @@ async def _first(replies: list[dict[str, Any]], *, timeout: float) -> dict[str, 
     return None
 
 
-def _failure(agent: Any, actor: str, uri: str) -> str:
-    """Return why the connection as ``actor`` to ``uri`` failed."""
-    return describe_connect_failure(
-        actor, uri, close_code=agent.last_close_code, close_reason=agent.last_close_reason
-    )
+def _updated_failure(previous: str, actor: str, uri: str, agent: Any) -> str:
+    """Return ``agent``'s connection failure when recorded, otherwise ``previous``."""
+    if agent.last_close_code is not None or agent.last_close_reason:
+        return describe_connect_failure(
+            actor, uri, close_code=agent.last_close_code, close_reason=agent.last_close_reason
+        )
+    return previous
+
+
+async def _stop(agent: Any, connection: asyncio.Task[Any]) -> None:
+    """Stop ``agent`` and join its background ``connection`` task."""
+    agent.running = False
+    connection.cancel()
+    with contextlib.suppress(asyncio.CancelledError):
+        await connection
 
 
 async def ask_hub(
@@ -97,17 +111,25 @@ async def ask_hub(
         if data.get("type") == MessageType.ERROR or answers(data):
             replies.append(data)
 
-    agent = agent_factory(actor, collect, uri=uri, verbose=False, token=token)
-    connection = asyncio.create_task(agent.connect())
-    try:
-        if not await agent.wait_until_ready(timeout=ready_timeout) or await closed_after_ready(
-            agent, timeout=ready_timeout
-        ):
-            return HubReply(None, _failure(agent, actor, uri))
-        await agent.send_message(message_type, target="System", **fields)
-        return HubReply(await _first(replies, timeout=result_timeout))
-    finally:
-        agent.running = False
-        connection.cancel()
-        with contextlib.suppress(asyncio.CancelledError):
-            await connection
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + max(float(ready_timeout), 0.0)
+    failure = describe_connect_failure(actor, uri)
+    while True:
+        replies.clear()
+        agent = agent_factory(actor, collect, uri=uri, verbose=False, token=token)
+        connection = asyncio.create_task(agent.connect())
+        try:
+            welcomed = await agent.wait_until_ready(timeout=max(deadline - loop.time(), 0.0))
+            if welcomed and not await closed_after_ready(
+                agent, timeout=max(deadline - loop.time(), 0.0)
+            ):
+                await agent.send_message(message_type, target="System", **fields)
+                return HubReply(await _first(replies, timeout=result_timeout))
+            close_code, close_reason = agent.last_close_code, agent.last_close_reason
+            failure = _updated_failure(failure, actor, uri, agent)
+        finally:
+            await _stop(agent, connection)
+        pause = min(0.05, deadline - loop.time())
+        if not is_name_conflict_close(close_code, close_reason) or pause <= 0.0:
+            return HubReply(None, failure)
+        await asyncio.sleep(pause)

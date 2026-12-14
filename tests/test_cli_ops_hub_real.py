@@ -17,6 +17,7 @@ hub opens. The command runs in a worker thread while the hub serves.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 from collections.abc import AsyncIterator
 from pathlib import Path
@@ -24,7 +25,10 @@ from typing import Any
 
 import pytest
 
+import synapse_channel.cli_ops_hub as hub_path
 from synapse_channel.cli import main
+from synapse_channel.client.agent import SynapseAgent
+from synapse_channel.connect_failures import closed_after_ready
 from synapse_channel.core.approvals import APPROVAL_NOTE_KIND, format_approval_note
 from synapse_channel.core.protocol import MessageType
 from synapse_channel.core.verdict_records import (
@@ -37,6 +41,7 @@ from synapse_channel.core.verdict_records import (
 )
 from synapse_channel.effect_suite.session import HubSession
 from synapse_channel.effect_suite.workspace import PROJECT, SuiteHub, suite_hub
+from synapse_channel.operations.runner import execute as run_operation
 from test_cli_ops_hub import DEADLINE, _command
 from test_operations_runner import World
 
@@ -177,3 +182,75 @@ async def test_a_program_replaced_after_approval_is_refused_before_the_hub(
     status = await _cli(world, hub, epoch, "--intent-sha256", digest)
     assert status == 2 and "refused" in capsys.readouterr().err
     assert world.invocations() == []
+
+
+async def _hold_identity_briefly(
+    uri: str, name: str, *, hold_seconds: float = 0.12
+) -> asyncio.Task[None]:
+    """Register ``name`` on the hub and return a task that retires it after ``hold_seconds``."""
+    for _ in range(20):
+        holder = SynapseAgent(name, uri=uri, verbose=False)
+        connection = asyncio.create_task(holder.connect())
+        if await holder.wait_until_ready(timeout=5.0) and not await closed_after_ready(
+            holder, timeout=5.0
+        ):
+            break
+        holder.running = False
+        connection.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await connection
+        await asyncio.sleep(0.02)
+    else:
+        raise AssertionError(f"could not register retiring holder {name}")
+
+    async def retire() -> None:
+        try:
+            await asyncio.sleep(hold_seconds)
+        finally:
+            holder.running = False
+            connection.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await connection
+
+    return asyncio.create_task(retire())
+
+
+@pytest.mark.parametrize("phase", ["attempt", "outcome"])
+async def test_an_approved_run_waits_out_a_retiring_executor_session(
+    world: World,
+    hub: SuiteHub,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+    phase: str,
+) -> None:
+    """An approved run waits out a retiring same-name socket before attempt or outcome."""
+    epoch, digest = await _declared(world, hub, capsys)
+    await _approve(hub, digest)
+    retirers: list[asyncio.Task[None]] = []
+    loop = asyncio.get_running_loop()
+    if phase == "attempt":
+        retirers.append(await _hold_identity_briefly(hub.uri, EXECUTOR))
+    else:
+
+        def execute_then_hold(*args: Any, **kwargs: Any) -> Any:
+            result = run_operation(*args, **kwargs)
+            retirers.append(
+                asyncio.run_coroutine_threadsafe(
+                    _hold_identity_briefly(hub.uri, EXECUTOR), loop
+                ).result(timeout=5.0)
+            )
+            return result
+
+        monkeypatch.setattr(hub_path, "execute", execute_then_hold)
+    try:
+        status = await _cli(world, hub, epoch, "--intent-sha256", digest)
+    finally:
+        if retirers:
+            await asyncio.gather(*retirers)
+    report = _line(capsys)
+    assert status == 0, json.dumps(report, sort_keys=True)
+    assert (report["attempt"]["answer"], report["outcome_published"]["status"]) == (
+        "approved_fresh",
+        "accepted",
+    )
+    assert world.invocations() == ["setting set mode strict"]
