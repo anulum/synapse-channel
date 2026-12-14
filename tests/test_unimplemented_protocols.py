@@ -192,7 +192,10 @@ def test_an_unimplemented_durable_replay_ledger_admits_nothing(
 ) -> None:
     """The replay-ledger declaration stores nothing. A concrete store supplies decisions."""
 
-    _assert_empty_property(pytestconfig, DurableReplayLedger.replay_floor)
+    # The floor may be absent, so its empty body satisfies the declaration under runtime checks.
+    floor = cast(property, DurableReplayLedger.replay_floor).fget
+    assert floor is not None
+    assert cast(Callable[[object], object], floor)(object()) is None
     with missing_return(pytestconfig):
         assert (
             _call(
