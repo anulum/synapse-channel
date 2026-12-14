@@ -17,7 +17,7 @@ from typing import Any
 
 import pytest
 
-from hub_e2e_helpers import running_hub
+from hub_e2e_helpers import connect_agent, running_hub
 from synapse_channel import cli_mailbox_drain as drain
 from synapse_channel.cli import build_parser, main
 from synapse_channel.cli_mailbox_handover import (
@@ -391,4 +391,72 @@ async def test_execute_drains_a_dormant_presence_holder_under_its_project(tmp_pa
     ]
     assert {mark.payload["identity"]: mark.payload["source"] for mark in marks} == {
         "P-presence": "closed"
+    }
+
+
+async def test_zero_dormancy_drains_just_ended_sessions_while_sparing_live_ones(
+    tmp_path: Path,
+) -> None:
+    """``--dormant-after-days 0 --live`` drains sessions that ended moments ago, not live seats."""
+    db = tmp_path / "hub.db"
+    with EventStore(db) as seed:
+        seed.append(
+            EventKind.CHAT,
+            {"sender": "P/just-ended", "target": "X/z", "payload": "bye"},
+            ts=LATER - 5.0,
+        )
+        seed.append(
+            EventKind.CHAT,
+            {"sender": "X/z", "target": "P/just-ended", "payload": "late-mail"},
+            ts=LATER - 4.0,
+        )
+        seed.append(
+            EventKind.CHAT,
+            {"sender": "P/still-live", "target": "X/z", "payload": "working"},
+            ts=LATER - 5.0,
+        )
+        seed.append(
+            EventKind.CHAT,
+            {"sender": "X/z", "target": "P/still-live", "payload": "active-mail"},
+            ts=LATER - 4.0,
+        )
+    store = EventStore(db)
+    try:
+        hub = SynapseHub(journal=store, mailbox_custodians={"P": "P/boss"})
+        async with running_hub(hub) as (_hub, uri):
+            live_seat = await connect_agent("P/still-live", uri)
+            try:
+                default_args = _args(db, "--name", "P/boss", "--close", "--live", "--uri", uri)
+                default_code, default_lines = await asyncio.to_thread(_run, default_args)
+                assert (default_code, default_lines) == (
+                    EXIT_APPLIED,
+                    ["no orphaned mailboxes in project P"],
+                )
+                zero_args = _args(
+                    db,
+                    "--name",
+                    "P/boss",
+                    "--close",
+                    "--live",
+                    "--dormant-after-days",
+                    "0",
+                    "--execute",
+                    "--uri",
+                    uri,
+                    "--json",
+                )
+                code, lines = await asyncio.to_thread(_run, zero_args)
+            finally:
+                await live_seat.close()
+        marks = store.read_since(0, kinds=(EventKind.MAILBOX_WATERMARK,))
+    finally:
+        store.close()
+    document = json.loads(lines[0])
+    assert code == EXIT_APPLIED
+    assert document["dormant_after_days"] == 0.0
+    assert [(item["identity"], item["status"]) for item in document["mailboxes"]] == [
+        ("P/just-ended", "drained")
+    ]
+    assert {mark.payload["identity"]: mark.payload["source"] for mark in marks} == {
+        "P/just-ended": "closed"
     }

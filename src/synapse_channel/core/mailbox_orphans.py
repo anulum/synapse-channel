@@ -31,6 +31,7 @@ that name's watermark when it is higher, as the hub's projection does.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 
@@ -306,8 +307,9 @@ def orphaned_mailboxes(
     now : float
         The reference wall-clock time.
     dormant_after_days : float
-        A name counts as dormant after this many days without activity; a name
-        that never acted is dormant. Must be positive.
+        A name counts as dormant after this many days without activity; ``0``
+        includes every inactive name immediately, and a name that never acted
+        is always dormant. Must be non-negative and finite.
     active : Iterable[str], optional
         Names connected now (from a live roster); a sidecar counts for its owner.
         These are never orphaned, whatever the journal says.
@@ -319,10 +321,14 @@ def orphaned_mailboxes(
     list[MailboxStanding]
         Orphans, most pending mail first, then by name.
     """
-    if not dormant_after_days > 0:
-        raise ValueError("dormant_after_days must be positive")
+    if (
+        isinstance(dormant_after_days, bool)
+        or not math.isfinite(dormant_after_days)
+        or dormant_after_days < 0
+    ):
+        raise ValueError("dormant_after_days must be non-negative and finite")
     live = {_activity_owner(name) for name in active}
-    threshold = dormant_after_days * _DAY
+    threshold = 0.0 if dormant_after_days == 0 else dormant_after_days * _DAY
     orphans = []
     for standing in standings:
         if standing.pending == 0 or standing.identity in live:

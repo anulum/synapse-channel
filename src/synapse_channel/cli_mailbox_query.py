@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import math
 import sys
 from collections.abc import Callable, Coroutine
 from pathlib import Path
@@ -47,7 +48,7 @@ _MAX_PAYLOAD_BYTES = 64 * 1024**3
 
 
 def positive_days(text: str) -> float:
-    """Parse a positive, finite number of days for ``--dormant-after-days``."""
+    """Parse a positive, finite number of days."""
     try:
         value = float(text)
     except ValueError as exc:
@@ -55,6 +56,17 @@ def positive_days(text: str) -> float:
     if not value > 0 or value == float("inf"):
         raise argparse.ArgumentTypeError("the number of days must be positive and finite")
     return value
+
+
+def non_negative_days(text: str) -> float:
+    """Parse a non-negative, finite number of days for ``--dormant-after-days``."""
+    try:
+        value = float(text)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(f"{text!r} is not a number of days") from exc
+    if not math.isfinite(value) or value < 0:
+        raise argparse.ArgumentTypeError("the number of days must be non-negative and finite")
+    return 0.0 if value == 0 else value
 
 
 def read_mailbox_standings(
@@ -188,9 +200,12 @@ def add_query_arguments(
     parser.add_argument("db", help="Path to the hub event store (the hub's --db).")
     parser.add_argument(
         "--dormant-after-days",
-        type=positive_days,
+        type=non_negative_days,
         default=DEFAULT_DORMANT_DAYS,
-        help=f"Days without activity before a name counts (default {DEFAULT_DORMANT_DAYS:g}).",
+        help=(
+            "Days without activity before a name counts; 0 includes inactive names "
+            f"immediately (default {DEFAULT_DORMANT_DAYS:g})."
+        ),
     )
     parser.add_argument(
         "--active",

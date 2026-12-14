@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
 from pathlib import Path
 from typing import Any
@@ -24,7 +25,7 @@ import pytest
 from synapse_channel.cli import build_parser
 from synapse_channel.cli_doctor_mailbox import DoctorRoster
 from synapse_channel.cli_mailbox import DEFAULT_LIMIT, _cmd_orphans
-from synapse_channel.cli_mailbox_query import positive_days
+from synapse_channel.cli_mailbox_query import non_negative_days, positive_days
 from synapse_channel.core.event_row_mac import load_or_create_row_mac_key, row_mac_key_path
 from synapse_channel.core.journal import EventKind
 from synapse_channel.core.mailbox_orphans import (
@@ -181,10 +182,49 @@ def test_orphans_are_quiet_names_with_pending_mail() -> None:
     }
 
 
-@pytest.mark.parametrize("days", [0, -1.0, float("nan")])
-def test_the_dormancy_period_must_be_positive(days: float) -> None:
-    with pytest.raises(ValueError, match="positive"):
+@pytest.mark.parametrize(
+    "days",
+    [-1.0, -0.001, float("nan"), float("inf"), float("-inf"), True, False],
+)
+def test_the_dormancy_period_must_be_non_negative_and_finite(days: float) -> None:
+    with pytest.raises(ValueError, match="non-negative and finite"):
         orphaned_mailboxes([], now=NOW, dormant_after_days=days)
+
+
+def test_zero_dormancy_includes_just_ended_names_while_skipping_active_ones(
+    tmp_path: Path,
+) -> None:
+    """Zero dormancy selects every inactive mailbox with pending mail, never live or clean ones."""
+    events = [
+        _chat(1, NOW, "P/just-left", "X/z"),
+        _chat(2, NOW, "X/z", "P/just-left"),
+        _chat(3, NOW + 1.0, "P/skewed", "X/z"),
+        _chat(4, NOW + 1.0, "X/z", "P/skewed"),
+        _chat(5, NOW, "X/z", "P/never"),
+        _chat(6, NOW, "X/z", "P/online"),
+        _chat(7, NOW, "P/clean", "X/z"),
+    ]
+    standings = mailbox_standings(events)
+    default_orphans = orphaned_mailboxes(
+        standings, now=NOW, dormant_after_days=7, active=["P/online-rx"], project="P"
+    )
+    assert [item.identity for item in default_orphans] == ["P/never"]
+    for zero in (0, -0.0):
+        immediate = orphaned_mailboxes(
+            standings, now=NOW, dormant_after_days=zero, active=["P/online-rx"], project="P"
+        )
+        assert [item.identity for item in immediate] == ["P/just-left", "P/never", "P/skewed"]
+
+    db = _store(tmp_path)
+    code, lines = _orphans(db, "--active", "P/here", now=4.0)
+    assert (code, lines) == (0, ["no orphaned mailboxes (quiet for 7 days or more)"])
+    for flag_value in ("0", "-0"):
+        code, lines = _orphans(
+            db, "--dormant-after-days", flag_value, "--active", "P/here", now=4.0
+        )
+        assert code == 0
+        assert [line.split()[1] for line in lines[:-1]] == ["P/gone", "X/z"]
+        assert lines[-1] == "3 pending messages in 2 orphaned mailboxes (quiet for 0 days or more)"
 
 
 def _store(tmp_path: Path) -> Path:
@@ -294,6 +334,16 @@ def test_the_day_option_refuses_what_is_not_a_positive_number(text: str) -> None
     with pytest.raises(argparse.ArgumentTypeError):
         positive_days(text)
     assert positive_days("1.5") == 1.5
+
+
+@pytest.mark.parametrize("text", ["-2", "-0.1", "inf", "-inf", "nan", "seven"])
+def test_non_negative_days_accepts_zero_and_refuses_negative_or_non_finite(text: str) -> None:
+    with pytest.raises(argparse.ArgumentTypeError):
+        non_negative_days(text)
+    assert non_negative_days("0") == 0.0
+    zero = non_negative_days("-0")
+    assert zero == 0.0 and math.copysign(1.0, zero) == 1.0
+    assert non_negative_days("1.5") == 1.5
 
 
 def test_live_names_are_active_and_the_probe_is_not_counted(
