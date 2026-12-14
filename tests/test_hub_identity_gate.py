@@ -24,7 +24,7 @@ from synapse_channel.core.hub_identity_gate import (
     HubIdentityGate,
 )
 from synapse_channel.core.identity_binding import DEFAULT_IDENTITY_REPLAY_CAPACITY
-from synapse_channel.core.identity_pins import IdentityPinStore
+from synapse_channel.core.identity_pins import IdentityPin, IdentityPinStore
 from synapse_channel.core.message_auth import (
     DEFAULT_MESSAGE_AUTH_WINDOW_SECONDS,
     EventSignatureKey,
@@ -605,3 +605,35 @@ async def test_a_literal_backslash_renders_apart_from_an_escape(
     assert rendered["k\\x20z"] != rendered["k z"]
     assert rendered["a\\b"] == r"a\\b"
     assert rendered["\\" * 40] == "\\" * 64 + "..."  # doubled, then bounded
+
+
+async def test_corrupt_pinned_public_key_fails_closed_as_unknown_key() -> None:
+    """An undecodable base64 public key returned by a pin store is refused as unknown_key."""
+
+    class _CorruptPinStore(IdentityPinStore):
+        def pinned(self, name: str) -> IdentityPin | None:
+            if name == "PROJ/alice":
+                return IdentityPin(
+                    key_id="k-alice",
+                    public_key="%%%not-valid-base64%%%",
+                    pinned_at=_NOW,
+                )
+            return super().pinned(name)
+
+    alice_key = Ed25519PrivateKey.generate()
+    gate, sent = _gate(
+        require_identity_binding=False,
+        pin_store=_CorruptPinStore(),
+        clock=lambda: _NOW,
+    )
+    frame = _tofu_registration(
+        alice_key,
+        sender="PROJ/alice",
+        key_id="k-alice",
+        nonce="corrupt-pin-1",
+        signed_at=_NOW,
+        include_public_key=False,
+    )
+
+    assert await gate.verify_identity("PROJ/alice", frame, _FakeWebSocket()) is False
+    assert sent[-1]["verification_result"] == "unknown_key"

@@ -2178,3 +2178,14 @@ def test_grok_staged_wake_does_not_settle_unobserved_on_non_idle_screens(tmp_pat
         assert rec["last_pane_state"] == expected_state
         assert rec["last_wake_step"] == "probe-staged"
         assert rec["last_wake_outcome"] == "queued"
+
+
+def test_failed_pane_capture_rejects_submit_safety(tmp_path: Path) -> None:
+    """When tmux cannot capture the pane, submit safety fails closed with the capture detail."""
+    config = _config(tmp_path, agent_command=("codex",))
+    runner = RecordingRunner([_result(["tmux", "capture-pane"], code=1, stderr="can't find pane")])
+
+    safe, detail = _pane_is_safe_for_submit(config, "codex", runner=runner)
+
+    assert safe is False
+    assert "pane capture failed" in detail

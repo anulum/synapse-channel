@@ -674,3 +674,25 @@ def test_fixture_is_a_complete_ten_vector_conformance_set() -> None:
 def test_fixture_receipts_remain_json_mappings() -> None:
     for vector in _VECTORS.values():
         assert isinstance(cast(Mapping[str, object], vector["receipt"]), Mapping)
+
+
+def test_non_canonical_base64url_padding_bits_in_receipt_signature_are_refused() -> None:
+    """A 64-byte signature with non-zero trailing base64url padding bits must be refused."""
+    receipt = _sign(_receipt("v01-valid-lease-grant"))
+    value = cast(str, receipt["signature"]["value"])
+    alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+    assert len(value) == 88 and value.endswith("==")
+    mutated = value[:85] + alphabet[alphabet.index(value[85]) ^ 1] + value[86:]
+    assert mutated != value
+    assert base64.b64decode(mutated, altchars=b"-_", validate=True) == base64.b64decode(
+        value, altchars=b"-_", validate=True
+    )
+    receipt["signature"]["value"] = mutated
+
+    verdict = verify_aef_receipt(
+        receipt,
+        trust_store=_trust_store(),
+        now_ms=_VECTORS["v01-valid-lease-grant"]["now_ms"],
+    )
+
+    assert verdict.verdict is AefVerdictCode.INVALID_SIGNATURE

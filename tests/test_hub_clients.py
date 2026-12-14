@@ -830,3 +830,18 @@ async def test_hub_close_socket_wrapper_delegates_to_the_registry() -> None:
 
     await SynapseHub._close_socket(_Socket(), code=4000, reason="test close")
     assert calls == [(4000, "test close")]
+
+
+def test_blank_quota_principal_is_ignored_and_leaves_fallback_intact() -> None:
+    """Whitespace-only quota principals are never stored and do not block a real binding."""
+    registry = _registry()
+    socket = _Socket()
+
+    registry.set_quota_principal(socket, "")
+    registry.set_quota_principal(socket, "   ")
+
+    assert registry.socket_quota_principals == {}
+    assert registry.quota_principal(socket, fallback_agent="A") == "legacy-agent:A"
+
+    registry.set_quota_principal(socket, "open-host:127.0.0.1")
+    assert registry.quota_principal(socket, fallback_agent="A") == "open-host:127.0.0.1"

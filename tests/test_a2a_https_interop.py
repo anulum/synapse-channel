@@ -10,15 +10,18 @@
 from __future__ import annotations
 
 import datetime
+import json
 import threading
 from pathlib import Path
 
+import pytest
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.x509.oid import NameOID
 
 from a2a_server_helpers import RecordingAgent, _default_bridge, free_port
+from synapse_channel import cli
 from synapse_channel.a2a_client import A2AOutboundClient
 from synapse_channel.a2a_http import A2AHTTPServer, make_a2a_http_server
 from synapse_channel.a2a_interop_trace import RECEIPT_SCHEMA, run_local_interop_trace
@@ -201,3 +204,74 @@ def test_outbound_client_accepts_explicit_ca_and_local_tls_drill(tmp_path: Path)
     assert not thread.is_alive()
     assert any("trusted-ca" in body for _target, body in bridge.agent.messages)
     assert any("local-drill" in body for _target, body in bridge.agent.messages)
+
+
+def test_cli_a2a_client_enforces_and_honours_default_https_trust(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The public CLI uses default HTTPS verification unless explicitly overridden."""
+    certfile, keyfile = _write_server_tls_pair(tmp_path)
+    other_dir = tmp_path / "untrusted"
+    other_dir.mkdir()
+    other_ca, _ = _write_server_tls_pair(other_dir)
+    bridge = A2ABridge(
+        agent=RecordingAgent(),
+        agent_card=_default_bridge().agent_card,
+        target="WORKER",
+        store=A2ATaskStore(),
+    )
+    server, port, thread = _serve_https(bridge, certfile, keyfile)
+    endpoint = f"https://127.0.0.1:{port}"
+    out = tmp_path / "default-https-receipt.json"
+    try:
+        monkeypatch.setenv("SSL_CERT_FILE", str(other_ca))
+        rejected_code = cli.main(
+            [
+                "a2a-client",
+                "--endpoint-url",
+                endpoint,
+                "--message",
+                "untrusted-default-https",
+                "--output",
+                str(out),
+                "--timeout",
+                "5",
+            ]
+        )
+        rejected = capsys.readouterr()
+        assert rejected_code == 1
+        assert rejected.out == ""
+        assert "a2a-client:" in rejected.err
+        assert not out.exists()
+        assert bridge.agent.messages == []
+
+        monkeypatch.setenv("SSL_CERT_FILE", str(certfile))
+        accepted_code = cli.main(
+            [
+                "a2a-client",
+                "--endpoint-url",
+                endpoint,
+                "--message",
+                "system-trust-https",
+                "--output",
+                str(out),
+                "--timeout",
+                "5",
+            ]
+        )
+        accepted = capsys.readouterr()
+        assert accepted_code == 0
+        assert "wrote outbound receipt:" in accepted.out
+        assert accepted.err == ""
+        receipt = json.loads(out.read_text(encoding="utf-8"))
+        assert receipt["scheme"] == "https"
+        assert receipt["task_id"] == receipt["task"]["id"]
+        assert receipt["message_text"] == "system-trust-https"
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+    assert not thread.is_alive()
+    assert any("system-trust-https" in body for _target, body in bridge.agent.messages)

@@ -353,3 +353,20 @@ def test_grok_refusal_text_names_the_verification_flag() -> None:
 
 def test_gemini_refusal_text_names_the_verification_flag() -> None:
     assert "GEMINI_SCHEMA_VERIFIED" in cli_participants._GEMINI_REFUSAL
+
+
+def test_opencode_turns_respect_the_schema_verification_gate(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert cli_participants.refusal_for("opencode") is None
+    assert cli_participants.refusal_for("opencode-api") is None
+
+    monkeypatch.setattr(cli_participants, "OPENCODE_SCHEMA_VERIFIED", False)
+
+    for provider in ("opencode", "opencode-api"):
+        refusal = cli_participants.refusal_for(provider)
+        assert refusal is not None
+        assert "OPENCODE_SCHEMA_VERIFIED=False" in refusal
+        assert _cmd_ask(_ask_args(provider=provider)) == 2
+        assert "opencode turns are disabled" in capsys.readouterr().out

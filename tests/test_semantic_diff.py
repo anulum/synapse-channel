@@ -602,6 +602,53 @@ def test_git_process_exit_race_does_not_trigger_stale_group_kill(
     assert signals == [signal.SIGTERM]
 
 
+def test_git_process_exit_race_during_sigkill_returns_cleanly(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    process = _FakeGitProcess(
+        returncode=None,
+        wait_results=[subprocess.TimeoutExpired("git", 0.5)],
+    )
+    signals: list[int] = []
+
+    def signal_group(_pid: int, sent: int) -> None:
+        signals.append(sent)
+        if sent == signal.SIGKILL:
+            process.returncode = -9
+            raise ProcessLookupError
+
+    monkeypatch.setattr(os, "killpg", signal_group)
+
+    semantic_diff._terminate_git_process(process, posix=True)
+
+    assert signals == [signal.SIGTERM, signal.SIGKILL]
+
+
+def test_pipe_drain_records_duplicate_reader_error_label_only_once() -> None:
+    class _BrokenStream(io.BytesIO):
+        def read(self, size: int | None = -1) -> bytes:
+            del size
+            raise OSError("broken pipe")
+
+    output = bytearray()
+    overflow = threading.Event()
+    reader_errors = ["stdout"]
+
+    semantic_diff._drain_git_pipe(
+        _BrokenStream(),
+        output,
+        limit=16,
+        label="stdout",
+        overflow=overflow,
+        overflow_labels=[],
+        reader_errors=reader_errors,
+        overflow_lock=threading.Lock(),
+    )
+
+    assert reader_errors == ["stdout"]
+    assert overflow.is_set() is True
+
+
 def test_windows_style_git_termination_escalates_and_fails_closed() -> None:
     gentle = _FakeGitProcess(returncode=None, wait_results=[0])
     semantic_diff._terminate_git_process(gentle, posix=False)

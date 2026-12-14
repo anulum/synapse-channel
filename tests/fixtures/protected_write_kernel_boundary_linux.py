@@ -9,12 +9,14 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import subprocess
 import sys
 import threading
 import time
+from dataclasses import replace
 from pathlib import Path
 from typing import cast
 
@@ -23,11 +25,13 @@ import pytest
 from fixtures.capable_bwrap import capable_bwrap
 from fixtures.protected_write_subtree_linux import delegated_subtree as delegated_subtree
 from invalid_arguments import invalid_arguments
+from synapse_channel.core.protected_write_cgroup_controls import capture_protected_cgroup_controls
 from synapse_channel.core.protected_write_kernel_boundary import (
     ProtectedWriterKernelPolicy,
     capture_protected_writer_kernel_evidence,
     verify_protected_writer_kernel_boundary,
 )
+from synapse_channel.core.protected_write_mounts import parse_protected_writer_mounts
 
 
 def test_live_kernel_capture_refuses_shared_uid_writer(tmp_path: Path) -> None:
@@ -333,3 +337,70 @@ def test_kernel_policy_refuses_malformed_namespace_enrollment(
                 )
     finally:
         os.close(descriptor)
+
+
+def test_kernel_boundary_accepts_qualified_writer_evidence_and_checks_controls_and_mounts(
+    tmp_path: Path, delegated_subtree: Path
+) -> None:
+    """Matching writer evidence succeeds only when cgroup controls and mounts also verify."""
+    root_fd = os.open(tmp_path, os.O_RDONLY | os.O_DIRECTORY | os.O_CLOEXEC)
+    cgroup_fd = os.open("/sys/fs/cgroup", os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    delegated_fd = os.open(delegated_subtree, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        base = capture_protected_writer_kernel_evidence({"memory": root_fd})
+        root_controls = capture_protected_cgroup_controls(cgroup_fd)
+        delegated_controls = capture_protected_cgroup_controls(delegated_fd)
+        raw_mounts = (
+            b"1 1 0:1 / / ro - tmpfs root ro\n"
+            b"2 1 0:2 / /data rw,nosuid,nodev,noexec - tmpfs data rw\n"
+        )
+        mounts = parse_protected_writer_mounts(raw_mounts)
+        mountinfo_digest = hashlib.sha256(raw_mounts).hexdigest()
+        shared_uid = os.geteuid()
+        writer_uid = shared_uid + 1 if shared_uid + 1 != 1000 else 1002
+        writer_gid = max(1, os.getegid())
+        writer_ns = (base.mount_namespace[0], base.mount_namespace[1] + 1)
+        qualified_subtree = replace(base.process_subtree, owner_uid=0, controls=root_controls)
+        qualified_evidence = replace(
+            base,
+            uids=(writer_uid,) * 4,
+            gids=(writer_gid,) * 4,
+            groups=(),
+            capabilities=(0, 0, 0, 0, 0),
+            no_new_privs=1,
+            seccomp=2,
+            mount_namespace=writer_ns,
+            mountinfo_sha256=mountinfo_digest,
+            mounts=mounts,
+            process_subtree=qualified_subtree,
+        )
+        policy = ProtectedWriterKernelPolicy(
+            writer_uid=writer_uid,
+            writer_gid=writer_gid,
+            shared_uid=shared_uid,
+            host_mount_namespace=base.mount_namespace,
+            writer_mount_namespace=writer_ns,
+            mountinfo_sha256=mountinfo_digest,
+            roots=base.roots,
+            writable_mount_targets=frozenset({"/data"}),
+            writer_subtree_identity=(
+                qualified_subtree.device,
+                qualified_subtree.inode,
+            ),
+        )
+        assert verify_protected_writer_kernel_boundary(qualified_evidence, policy) is True
+
+        delegated_evidence = replace(
+            qualified_evidence,
+            process_subtree=replace(qualified_subtree, controls=delegated_controls),
+        )
+        with pytest.raises(ValueError, match="agent-accessible"):
+            verify_protected_writer_kernel_boundary(delegated_evidence, policy)
+
+        strict_ro_policy = replace(policy, writable_mount_targets=frozenset())
+        with pytest.raises(ValueError, match="writable mounts differ"):
+            verify_protected_writer_kernel_boundary(qualified_evidence, strict_ro_policy)
+    finally:
+        os.close(delegated_fd)
+        os.close(cgroup_fd)
+        os.close(root_fd)

@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import base64
+import logging
 
 import pytest
 from cryptography.exceptions import InvalidSignature
@@ -699,3 +700,66 @@ def test_event_signature_enforces_key_projects_without_required_project() -> Non
             frame, trust_bundle=trust, now=100.0, required_sender=sender
         )
         assert result is expected
+
+
+def test_partial_clock_step_back_within_window_admits_frame_without_resetting_floor_warning(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """In-window frames still pass while wall time stays behind the high-water mark."""
+    key = MessageAuthKey(key_id="k1", secret=b"s" * 32, senders=frozenset({"A/one"}))
+    replay = MessageReplayCache(window_seconds=30.0, max_entries=16)
+
+    def _signed(nonce: str, sequence: int, timestamp: float) -> dict[str, object]:
+        return sign_frame(
+            build_envelope("A/one", "chat", payload="hi", now=timestamp),
+            key=key,
+            nonce=nonce,
+            sequence=sequence,
+            timestamp=timestamp,
+        )
+
+    assert (
+        verify_frame(
+            _signed("n1", 1, 1000.0),
+            keys={key.key_id: key},
+            replay_cache=replay,
+            now=1000.0,
+            required_sender="A/one",
+        )
+        is VerificationResult.OK
+    )
+
+    with caplog.at_level(logging.WARNING):
+        assert (
+            verify_frame(
+                _signed("n2", 2, 968.0),
+                keys={key.key_id: key},
+                replay_cache=replay,
+                now=995.0,
+                required_sender="A/one",
+            )
+            is VerificationResult.EXPIRED
+        )
+        assert (
+            verify_frame(
+                _signed("n3", 3, 995.0),
+                keys={key.key_id: key},
+                replay_cache=replay,
+                now=995.0,
+                required_sender="A/one",
+            )
+            is VerificationResult.OK
+        )
+        assert (
+            verify_frame(
+                _signed("n4", 4, 969.0),
+                keys={key.key_id: key},
+                replay_cache=replay,
+                now=995.0,
+                required_sender="A/one",
+            )
+            is VerificationResult.EXPIRED
+        )
+
+    floor_warnings = [record for record in caplog.records if "replay floor" in record.getMessage()]
+    assert len(floor_warnings) == 1
