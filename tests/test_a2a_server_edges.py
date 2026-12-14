@@ -274,12 +274,12 @@ async def test_stop_aborts_closing_client_transport_with_unread_buffered_bytes()
 
                 async def begin_buffered_close() -> None:
                     """Queue unsent bytes on the client transport and initiate a graceful close."""
+                    # Queue far more than any loopback socket buffer holds. A few
+                    # leftover bytes drain on macOS before the stop is observed.
                     chunk = b"\x00" * 65536
                     for _ in range(512):
                         connection.transport.write(chunk)
-                        if connection.transport.get_write_buffer_size() > 0:
-                            break
-                    assert connection.transport.get_write_buffer_size() > 0
+                    assert connection.transport.get_write_buffer_size() >= 16 * 1024 * 1024
                     connection.transport.close()
                     assert connection.transport.is_closing()
 
