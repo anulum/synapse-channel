@@ -7,12 +7,14 @@
 # SYNAPSE CHANNEL — Dependabot configuration
 version: 2
 
+# Version updates arrive once a month (owner, 2026-12-15): the group environment sets the
+# tool versions, so weekly proposals above it only cost reviews. Security updates do not
+# follow this schedule; Dependabot opens them as soon as an advisory applies.
 updates:
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
-      interval: "weekly"
-      day: "monday"
+      interval: "monthly"
     # Minor/patch are grouped into one PR to keep noise down; major bumps stay
     # separate so they get individual review and migration.
     open-pull-requests-limit: 10
@@ -28,8 +30,7 @@ updates:
   - package-ecosystem: "pip"
     directory: "/"
     schedule:
-      interval: "weekly"
-      day: "monday"
+      interval: "monthly"
     open-pull-requests-limit: 10
     groups:
       python-minor-patch:
@@ -43,8 +44,7 @@ updates:
   - package-ecosystem: "npm"
     directory: "/clients/cockpit"
     schedule:
-      interval: "weekly"
-      day: "monday"
+      interval: "monthly"
     open-pull-requests-limit: 10
     groups:
       cockpit-minor-patch:
@@ -58,8 +58,7 @@ updates:
   - package-ecosystem: "pip"
     directory: "/integrations/github-app"
     schedule:
-      interval: "weekly"
-      day: "monday"
+      interval: "monthly"
     open-pull-requests-limit: 10
     ignore:
       # Held below 10.2: 10.2.0 adds lazy-importer, whose package metadata names no
@@ -79,8 +78,7 @@ updates:
   - package-ecosystem: "docker"
     directory: "/"
     schedule:
-      interval: "weekly"
-      day: "monday"
+      interval: "monthly"
     open-pull-requests-limit: 10
     labels:
       - "dependencies"
