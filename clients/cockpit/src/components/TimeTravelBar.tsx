@@ -7,7 +7,15 @@
 // SYNAPSE_CHANNEL — explicit live, historical, and comparison mode boundary
 
 import type { JSX } from "react";
+import { useCockpitI18n } from "../context/CockpitI18n";
+import type { MessageKey } from "../lib/i18n";
 import type { ReplayState } from "../lib/workspace";
+
+const MODE_KEYS: Readonly<Record<ReplayState["mode"], MessageKey>> = {
+  live: "replay.mode.live",
+  history: "replay.mode.history",
+  compare: "replay.mode.compare",
+};
 
 interface TimeTravelBarProps {
   readonly mode: ReplayState["mode"];
@@ -17,9 +25,10 @@ interface TimeTravelBarProps {
 
 /** Keep live and reconstructed evidence visually and semantically distinct. */
 export function TimeTravelBar({ mode, label, onModeChange }: TimeTravelBarProps): JSX.Element {
+  const { t } = useCockpitI18n();
   return (
     <div className={`timetravel timetravel--${mode}`}>
-      <div className="timetravel__modes" role="group" aria-label="Fleet evidence time mode">
+      <div className="timetravel__modes" role="group" aria-label={t("replay.modesAria")}>
         {(["live", "history", "compare"] as const).map((candidate) => (
           <button
             key={candidate}
@@ -28,7 +37,7 @@ export function TimeTravelBar({ mode, label, onModeChange }: TimeTravelBarProps)
             aria-pressed={mode === candidate}
             onClick={() => onModeChange(candidate)}
           >
-            {candidate}
+            {t(MODE_KEYS[candidate])}
           </button>
         ))}
       </div>

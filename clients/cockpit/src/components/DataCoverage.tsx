@@ -12,10 +12,13 @@ import { useCockpitI18n } from "../context/CockpitI18n";
 import type { EventCoverage } from "../lib/eventCoverage";
 import { formatCockpitTime, type CockpitLocale } from "../lib/i18n";
 
-function sourceLabel(source: EventCoverage["source"]): string {
-  if (source === "hub") return "hub event log";
-  if (source === "derived") return "observed transitions";
-  return "event source connecting";
+function sourceLabel(
+  source: EventCoverage["source"],
+  t: ReturnType<typeof useCockpitI18n>["t"],
+): string {
+  if (source === "hub") return t("coverage.sourceHub");
+  if (source === "derived") return t("coverage.sourceDerived");
+  return t("coverage.sourceConnecting");
 }
 
 function timeLabel(minTs: number, maxTs: number, locale: CockpitLocale): string {
@@ -23,17 +26,17 @@ function timeLabel(minTs: number, maxTs: number, locale: CockpitLocale): string 
 }
 
 export function DataCoverage({ coverage }: { readonly coverage: EventCoverage }): JSX.Element {
-  const { locale } = useCockpitI18n();
+  const { locale, t } = useCockpitI18n();
   const hasRange =
     coverage.minSeq !== null &&
     coverage.maxSeq !== null &&
     coverage.minTs !== null &&
     coverage.maxTs !== null;
   return (
-    <aside className="event-coverage" aria-label="Event data coverage">
-      <strong className="event-coverage__source">{sourceLabel(coverage.source)}</strong>
+    <aside className="event-coverage" aria-label={t("coverage.aria")}>
+      <strong className="event-coverage__source">{sourceLabel(coverage.source, t)}</strong>
       <span>
-        {coverage.retained} retained / {coverage.capacity} client cap
+        {t("coverage.retainedCap", { retained: coverage.retained, capacity: coverage.capacity })}
       </span>
       {hasRange && (
         <>
@@ -50,7 +53,7 @@ export function DataCoverage({ coverage }: { readonly coverage: EventCoverage })
             : "event-coverage__limit"
         }
       >
-        {coverage.atCapacity ? "retained window at cap" : "bounded client window"}
+        {coverage.atCapacity ? t("coverage.atCap") : t("coverage.bounded")}
       </span>
     </aside>
   );

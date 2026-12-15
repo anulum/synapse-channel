@@ -12,10 +12,17 @@ import { useEffect, useRef } from "react";
 import type { AgentDetail, TaskDetail } from "../lib/detail";
 import { COLOUR_OF } from "../lib/events";
 import { useCockpitI18n } from "../context/CockpitI18n";
-import { formatCockpitTime, type CockpitLocale } from "../lib/i18n";
+import { formatCockpitTime, type CockpitLocale, type MessageKey } from "../lib/i18n";
 import { TaskDependencies } from "./TaskDependencies";
 import { Ident } from "./Ident";
 import type { CockpitEvent, SeatState } from "../types";
+
+const SEAT_KEYS: Readonly<Record<SeatState, MessageKey>> = {
+  listening: "roster.seat.listening",
+  "active, not listening": "roster.seat.activeNotListening",
+  silent: "roster.seat.silent",
+  observed: "roster.seat.observed",
+};
 
 /** A seat fact's tone: listening reads well, an observed peer's seat is neither, the rest warn. */
 function seatFactClass(seat: SeatState | undefined): string {
@@ -34,9 +41,9 @@ function EventList({
   readonly events: readonly CockpitEvent[];
   readonly more: number;
 }): JSX.Element {
-  const { locale } = useCockpitI18n();
+  const { locale, t } = useCockpitI18n();
   if (events.length === 0) {
-    return <p className="panel__placeholder">Nothing from it in the observed window.</p>;
+    return <p className="panel__placeholder">{t("drawer.emptyEvents")}</p>;
   }
   return (
     <ul className="drawer__events">
@@ -53,7 +60,7 @@ function EventList({
           </span>
         </li>
       ))}
-      {more > 0 && <li className="drawer__event drawer__event--more">{`+${more} more in the window`}</li>}
+      {more > 0 && <li className="drawer__event drawer__event--more">{t("drawer.moreEvents", { count: more })}</li>}
     </ul>
   );
 }
@@ -132,13 +139,13 @@ export function DetailDrawer({ agent, task, onClose, onFilterLog, onTrace }: Det
         className="drawer"
         role="dialog"
         aria-modal="true"
-        aria-label={agent !== undefined ? `Agent ${subject}` : `Task ${subject}`}
+        aria-label={agent !== undefined ? t("drawer.agentAria", { name: subject }) : t("drawer.taskAria", { id: subject })}
         onClick={(click) => click.stopPropagation()}
       >
         <div className="drawer__head">
           <Ident className="drawer__title" value={subject} focusable />
-          <button type="button" className="panel__clear" onClick={onClose} aria-label="Close the drawer">
-            close
+          <button type="button" className="panel__clear" onClick={onClose} aria-label={t("drawer.closeAria")}>
+            {t("drawer.close")}
           </button>
         </div>
 
@@ -146,34 +153,34 @@ export function DetailDrawer({ agent, task, onClose, onFilterLog, onTrace }: Det
           <div className="drawer__body">
             <div className="drawer__facts">
               <span className={seatFactClass(agent.entry?.seat)}>
-                {agent.entry === null ? "not in roster" : agent.entry.seat}
+                {agent.entry === null ? t("drawer.notInRoster") : t(SEAT_KEYS[agent.entry.seat])}
               </span>
               {agent.entry?.deaf != null && (
                 <span className="drawer__fact drawer__fact--warn">
                   {agent.entry.deaf.lastReactionAt === null
-                    ? "deaf · no reaction seen"
-                    : `deaf · last reaction ${timeOf(agent.entry.deaf.lastReactionAt, locale)}`}
+                    ? t("drawer.deafNoReaction")
+                    : t("drawer.deafLastReaction", { time: timeOf(agent.entry.deaf.lastReactionAt, locale) })}
                 </span>
               )}
               {agent.entry !== null &&
                 agent.entry.roles.map((role) => (
-                  <span key={role} className="drawer__fact">{`role: ${role}`}</span>
+                  <span key={role} className="drawer__fact">{t("drawer.role", { role })}</span>
                 ))}
               {agent.entry !== null && agent.entry.inConflict && (
-                <span className="drawer__fact drawer__fact--crit">in conflict</span>
+                <span className="drawer__fact drawer__fact--crit">{t("drawer.inConflict")}</span>
               )}
             </div>
 
-            <span className="drawer__section">claims held · {agent.claims.length}</span>
+            <span className="drawer__section">{t("drawer.claimsHeld", { count: agent.claims.length })}</span>
             {agent.claims.length === 0 ? (
-              <p className="panel__placeholder">Holds nothing right now.</p>
+              <p className="panel__placeholder">{t("drawer.holdsNothing")}</p>
             ) : (
               <ul className="drawer__list">
                 {agent.claims.map((view) => (
                   <li key={view.claim.task_id} className="drawer__item">
                     <span className="drawer__item-id">{view.claim.task_id}</span>
                     <span className="drawer__item-note">
-                      {view.claim.stale ? "stale" : view.urgency}
+                      {view.claim.stale ? t("claims.staleTag") : view.urgency}
                       {view.claim.paths.length > 0 ? ` · ${view.claim.paths.join(", ")}` : ""}
                     </span>
                   </li>
@@ -184,19 +191,24 @@ export function DetailDrawer({ agent, task, onClose, onFilterLog, onTrace }: Det
             {agent.deadLetters.length > 0 && (
               <>
                 <span className="drawer__section drawer__section--crit">
-                  unread mailbox · {agent.deadLetters.reduce((sum, letter) => sum + letter.count, 0)}
+                  {t("drawer.unreadMailbox", { count: agent.deadLetters.reduce((sum, letter) => sum + letter.count, 0) })}
                 </span>
                 <ul className="drawer__list">
                   {agent.deadLetters.map((letter) => (
                     <li key={letter.target} className="drawer__item">
-                      <span className="drawer__item-note">{`${letter.count} unread · last from ${letter.lastSender === "" ? "—" : letter.lastSender}`}</span>
+                      <span className="drawer__item-note">
+                        {t("drawer.unreadFrom", {
+                          count: letter.count,
+                          sender: letter.lastSender === "" ? "—" : letter.lastSender,
+                        })}
+                      </span>
                     </li>
                   ))}
                 </ul>
               </>
             )}
 
-            <span className="drawer__section">recent activity</span>
+            <span className="drawer__section">{t("drawer.recentActivity")}</span>
             <EventList events={agent.recentEvents} more={agent.moreEvents} />
           </div>
         )}
@@ -214,13 +226,13 @@ export function DetailDrawer({ agent, task, onClose, onFilterLog, onTrace }: Det
                 }`}
               >
                 {task.task === null
-                  ? "not on the board"
+                  ? t("drawer.notOnBoard")
                   : task.task.bucket === task.task.status
                     ? task.task.bucket
                     : `${task.task.bucket} · ${task.task.status}`}
               </span>
               {task.claim !== null && (
-                <span className="drawer__fact">{`held by ${task.claim.claim.owner}`}</span>
+                <span className="drawer__fact">{t("drawer.heldBy", { owner: task.claim.claim.owner })}</span>
               )}
             </div>
             {task.task !== null && task.task.title !== "" && (
@@ -240,11 +252,11 @@ export function DetailDrawer({ agent, task, onClose, onFilterLog, onTrace }: Det
 
         <div className="drawer__actions">
           <button type="button" className="log-controls__toggle" onClick={() => onFilterLog(subject)}>
-            filter log
+            {t("drawer.filterLog")}
           </button>
           {task !== undefined && onTrace !== undefined && (
             <button type="button" className="log-controls__toggle" onClick={() => onTrace(subject)}>
-              trace causality
+              {t("drawer.traceCausality")}
             </button>
           )}
         </div>

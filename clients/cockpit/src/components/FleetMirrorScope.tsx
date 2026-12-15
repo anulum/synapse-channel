@@ -172,7 +172,7 @@ export function FleetBoardPanel({ state }: { readonly state: MirrorState }): JSX
   const mirror = state.mirror;
   const rows = mirror === null ? [] : mirrorBoard(mirror);
   return (
-    <section className="panel" aria-label="Task board">
+    <section className="panel" aria-label={t("board.aria")}>
       <div className="panel__head">
         <span>{t("mirror.boardTitle")}</span>
         <FleetTag mirror={mirror} />
@@ -214,7 +214,7 @@ export function FleetClaimsPanel({ state }: { readonly state: MirrorState }): JS
   const mirror = state.mirror;
   const groups = mirror === null ? [] : mirrorClaimGroups(mirror);
   return (
-    <section className="panel" aria-label="File-scope claims">
+    <section className="panel" aria-label={t("claims.aria")}>
       <div className="panel__head">
         <span>{t("mirror.claimsTitle")}</span>
         <FleetTag mirror={mirror} />

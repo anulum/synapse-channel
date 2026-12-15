@@ -70,48 +70,52 @@ interface ReliabilityPanelProps {
 }
 
 function ReliabilityPanelView({ state }: ReliabilityPanelProps): JSX.Element {
+  const { t } = useCockpitI18n();
   const report = state.data;
   const owners = report === null ? [] : orderOwners(report.owners);
   const findings = report?.findings ?? [];
   const shown = findings.slice(0, FINDINGS_SHOWN);
   const overflow = findings.length - shown.length;
+  const subtitle =
+    report === null || report.note === ""
+      ? t("reliability.defaultNote")
+      : report.note === "audit signals, not scores"
+        ? t("reliability.auditSignalsNote")
+        : report.note;
 
   return (
-    <section className="panel" aria-label="Reliability evidence">
+    <section className="panel" aria-label={t("reliability.aria")}>
       <div className="panel__head">
-        <span>Reliability</span>
+        <span>{t("reliability.title")}</span>
         <ScopeTag scoped={false} />
         {report !== null && <span className="panel__count">{findings.length}</span>}
-        <span className="panel__sub">{report?.note !== "" && report !== null ? report.note : "evidence"}</span>
+        <span className="panel__sub">{subtitle}</span>
       </div>
       <div className="panel__body" tabIndex={0}>
         {state.status === "absent" ? (
-          <p className="panel__placeholder">
-            This hub's dashboard does not serve reliability evidence yet
-            (no /reliability.json). The panel activates as soon as it does.
-          </p>
+          <p className="panel__placeholder">{t("reliability.absent")}</p>
         ) : state.status === "error" && report === null ? (
-          <p className="panel__placeholder">{`Reliability feed failed: ${state.error ?? "unknown"}`}</p>
+          <p className="panel__placeholder">{t("reliability.failed", { error: state.error ?? "unknown" })}</p>
         ) : report === null ? (
-          <p className="panel__placeholder">Waiting for the hub.</p>
+          <p className="panel__placeholder">{t("board.waitingHub")}</p>
         ) : (
           <>
             {owners.length > 0 && (
               <table className="evidence-owners">
                 <thead>
                   <tr>
-                    <th scope="col">agent</th>
-                    <th scope="col" title="stale claims recorded">
-                      stale
+                    <th scope="col">{t("reliability.col.agent")}</th>
+                    <th scope="col" title={t("reliability.col.staleTitle")}>
+                      {t("reliability.col.stale")}
                     </th>
-                    <th scope="col" title="conflict pairs recorded">
-                      confl
+                    <th scope="col" title={t("reliability.col.conflTitle")}>
+                      {t("reliability.col.confl")}
                     </th>
-                    <th scope="col" title="declared failed checks recorded">
-                      failed
+                    <th scope="col" title={t("reliability.col.failedTitle")}>
+                      {t("reliability.col.failed")}
                     </th>
-                    <th scope="col" title="broken handoff candidates recorded">
-                      handoff
+                    <th scope="col" title={t("reliability.col.handoffTitle")}>
+                      {t("reliability.col.handoff")}
                     </th>
                   </tr>
                 </thead>
@@ -131,7 +135,7 @@ function ReliabilityPanelView({ state }: ReliabilityPanelProps): JSX.Element {
               </table>
             )}
             {findings.length === 0 ? (
-              <p className="panel__placeholder">No reliability findings recorded.</p>
+              <p className="panel__placeholder">{t("reliability.empty")}</p>
             ) : (
               <ul className="evidence">
                 {shown.map((finding, index) => (
@@ -140,7 +144,7 @@ function ReliabilityPanelView({ state }: ReliabilityPanelProps): JSX.Element {
                   <FindingRow key={`${finding.seq}:${finding.kind}:${index}`} finding={finding} />
                 ))}
                 {overflow > 0 && (
-                  <li className="evidence-row evidence-row--more">{`+${overflow} more recorded`}</li>
+                  <li className="evidence-row evidence-row--more">{t("reliability.more", { count: overflow })}</li>
                 )}
               </ul>
             )}

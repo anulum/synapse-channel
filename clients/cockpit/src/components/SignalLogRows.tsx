@@ -62,7 +62,7 @@ export function SignalLogRows({
   onSelectEvent,
   selection = null,
 }: SignalLogRowsProps): JSX.Element {
-  const { locale } = useCockpitI18n();
+  const { locale, t } = useCockpitI18n();
   const [expandedSeq, setExpandedSeq] = useState<number | null>(null);
   const [verdicts, setVerdicts] = useState<ReadonlyMap<number, string>>(new Map());
 
@@ -91,12 +91,12 @@ export function SignalLogRows({
     <table className="log">
       <thead>
         <tr>
-          <th scope="col"><span className="visually-hidden">raw event</span></th>
-          <th scope="col">time</th>
-          <th scope="col">lane</th>
-          <th scope="col">kind</th>
-          <th scope="col">actor</th>
-          <th scope="col">event</th>
+          <th scope="col"><span className="visually-hidden">{t("log.col.raw")}</span></th>
+          <th scope="col">{t("log.col.time")}</th>
+          <th scope="col">{t("log.col.lane")}</th>
+          <th scope="col">{t("log.col.kind")}</th>
+          <th scope="col">{t("log.col.actor")}</th>
+          <th scope="col">{t("log.col.event")}</th>
         </tr>
       </thead>
       <tbody>

@@ -34,16 +34,25 @@ interface ReplayWorkbenchProps {
   readonly onSelectTask: (taskId: string) => void;
 }
 
-function stampOf(state: FleetStateAt, locale: CockpitLocale): string {
-  if (state.asOfTs === 0) return "timestamp unavailable";
+function stampOf(
+  state: FleetStateAt,
+  locale: CockpitLocale,
+  t: ReturnType<typeof useCockpitI18n>["t"],
+): string {
+  if (state.asOfTs === 0) return t("replay.timestampUnavailable");
   return formatCockpitShortDateTime(state.asOfTs, locale, true);
 }
 
-function slotLabel(name: "A" | "B", slot: ReplaySlot | null, locale: CockpitLocale): string {
-  if (slot === null) return `${name} not selected`;
-  if (slot.note !== null) return `${name} unavailable: ${slot.note}`;
-  if (slot.state === null) return `${name} seq ${slot.seq} reconstructing`;
-  return `${name} seq ${slot.state.asOfSeq} · ${stampOf(slot.state, locale)}`;
+function slotLabel(
+  name: "A" | "B",
+  slot: ReplaySlot | null,
+  locale: CockpitLocale,
+  t: ReturnType<typeof useCockpitI18n>["t"],
+): string {
+  if (slot === null) return t("replay.slotUnselected", { name });
+  if (slot.note !== null) return t("replay.slotUnavailable", { name, note: slot.note });
+  if (slot.state === null) return t("replay.slotReconstructing", { name, seq: slot.seq });
+  return t("replay.slotReady", { name, seq: slot.state.asOfSeq, stamp: stampOf(slot.state, locale, t) });
 }
 
 function maximumSequence(
@@ -76,7 +85,7 @@ export function ReplayWorkbench({
   onSelectEvent,
   onSelectTask,
 }: ReplayWorkbenchProps): JSX.Element {
-  const { locale } = useCockpitI18n();
+  const { locale, t } = useCockpitI18n();
   const maximum = maximumSequence(replay, slotA, slotB, events);
   const diff = useMemo(
     () =>
@@ -103,13 +112,13 @@ export function ReplayWorkbench({
   };
 
   const modeLabel = replay.mode === "live"
-    ? "LIVE · claims, board and roster use the current snapshot"
+    ? t("replay.liveLabel")
     : replay.mode === "history"
-      ? `HISTORY · ${slotLabel("B", slotB, locale)} · claims and board reconstruct B; roster stays live`
-      : `COMPARE · ${slotLabel("A", slotA, locale)} → ${slotLabel("B", slotB, locale)} · boards show B; roster stays live`;
+      ? t("replay.historyLabel", { slotB: slotLabel("B", slotB, locale, t) })
+      : t("replay.compareLabel", { slotA: slotLabel("A", slotA, locale, t), slotB: slotLabel("B", slotB, locale, t) });
 
   return (
-    <section className={`replay replay--${replay.mode}`} aria-label="Fleet replay workbench">
+    <section className={`replay replay--${replay.mode}`} aria-label={t("replay.aria")}>
       <TimeTravelBar mode={replay.mode} label={modeLabel} onModeChange={changeMode} />
       {replay.mode !== "live" && (
         <div className="replay__body">
@@ -117,7 +126,7 @@ export function ReplayWorkbench({
           <div className="replay__positions">
             {replay.mode === "compare" && (
               <label className="replay__position">
-                <span>A sequence</span>
+                <span>{t("replay.seqA")}</span>
                 <input
                   type="number"
                   min={0}
@@ -132,7 +141,7 @@ export function ReplayWorkbench({
                   min={0}
                   max={maximum}
                   value={replay.a}
-                  aria-label="Comparison sequence A"
+                  aria-label={t("replay.seqAAria")}
                   onChange={(event) =>
                     onReplayReplace({ mode: "compare", a: boundedSequence(event.target.value), b: replay.b })
                   }
@@ -140,7 +149,7 @@ export function ReplayWorkbench({
               </label>
             )}
             <label className="replay__position">
-              <span>{replay.mode === "compare" ? "B sequence" : "Historical sequence"}</span>
+              <span>{replay.mode === "compare" ? t("replay.seqB") : t("replay.seqHistory")}</span>
               <input
                 type="number"
                 min={0}
@@ -156,7 +165,7 @@ export function ReplayWorkbench({
                 min={0}
                 max={maximum}
                 value={replay.mode === "compare" ? replay.b : replay.at}
-                aria-label={replay.mode === "compare" ? "Comparison sequence B" : "Historical sequence"}
+                aria-label={replay.mode === "compare" ? t("replay.seqBAria") : t("replay.seqHistory")}
                 onChange={(event) => {
                   const seq = boundedSequence(event.target.value);
                   onReplayReplace(replay.mode === "compare" ? { mode: "compare", a: replay.a, b: seq } : { mode: "history", at: seq });
@@ -174,7 +183,7 @@ export function ReplayWorkbench({
                 )
               }
             >
-              latest
+              {t("replay.latest")}
             </button>
           </div>
           {slotB?.note !== null && slotB?.note !== undefined && (
@@ -184,15 +193,15 @@ export function ReplayWorkbench({
             <p className="replay__notice" role="alert">{slotA.note}</p>
           )}
           {replay.mode === "compare" && diff !== null && (
-            <div className="replay__diff" aria-label={`Replay changes from sequence ${diff.fromSeq} to ${diff.toSeq}`}>
+            <div className="replay__diff" aria-label={t("replay.diffAria", { from: diff.fromSeq, to: diff.toSeq })}>
               <div className="replay__summary">
-                <span>+{diff.added} added</span>
-                <span>−{diff.removed} removed</span>
-                <span>~{diff.changed} changed</span>
-                <span>{diff.evidenced}/{diff.deltas.length} transition events retained</span>
+                <span>{t("replay.added", { count: diff.added })}</span>
+                <span>{t("replay.removed", { count: diff.removed })}</span>
+                <span>{t("replay.changed", { count: diff.changed })}</span>
+                <span>{t("replay.evidenced", { evidenced: diff.evidenced, total: diff.deltas.length })}</span>
               </div>
               {diff.deltas.length === 0 ? (
-                <p className="replay__empty">No claim or task evidence changed between A and B.</p>
+                <p className="replay__empty">{t("replay.emptyDiff")}</p>
               ) : (
                 <ul className="replay__deltas">
                   {diff.deltas.map((delta) => (
@@ -203,10 +212,10 @@ export function ReplayWorkbench({
                       </button>
                       <span className="replay-delta__summary">{delta.summary}</span>
                       {delta.eventSeq === null ? (
-                        <span className="replay-delta__missing">transition event outside retained window</span>
+                        <span className="replay-delta__missing">{t("replay.outsideWindow")}</span>
                       ) : (
                         <button type="button" className="replay-delta__event" onClick={() => onSelectEvent(delta.eventSeq as number)}>
-                          exact event #{delta.eventSeq}
+                          {t("replay.exactEvent", { seq: delta.eventSeq })}
                         </button>
                       )}
                     </li>

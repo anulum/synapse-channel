@@ -67,7 +67,7 @@ function RiskRailView({
   approvals = [],
   selection = null,
 }: RiskRailProps): JSX.Element {
-  const { locale } = useCockpitI18n();
+  const { locale, t } = useCockpitI18n();
   const signals = risk === null ? [] : orderSignals(risk.signals);
   const safeWork = risk?.safe_next_work ?? [];
   const safeShown = safeWork.slice(0, SAFE_WORK_SHOWN);
@@ -78,9 +78,9 @@ function RiskRailView({
   const listedAnomalies = (anomalyReport?.data?.anomalyCount ?? 0) - dangling.underGates;
 
   return (
-    <section className="panel" aria-label="Risk rail">
+    <section className="panel" aria-label={t("risk.aria")}>
       <div className="panel__head">
-        <span>Risk rail</span>
+        <span>{t("risk.title")}</span>
         <ScopeTag snapshot />
         {risk !== null && (
           <span className={`risk-verdict risk-verdict--${risk.level}`}>
@@ -90,9 +90,9 @@ function RiskRailView({
       </div>
       <div className="panel__body" tabIndex={0}>
         {risk === null ? (
-          <p className="panel__placeholder">Waiting for the hub.</p>
+          <p className="panel__placeholder">{t("board.waitingHub")}</p>
         ) : signals.length === 0 ? (
-          <p className="panel__placeholder">No risk signals recorded.</p>
+          <p className="panel__placeholder">{t("risk.empty")}</p>
         ) : (
           <ul className="risk-list">
             {signals.map((signal, index) => (
@@ -118,9 +118,9 @@ function RiskRailView({
           <div className="risk-heuristics">
             <span
               className="risk-safe__head"
-              title="The hub recorded messages for these targets, and no reader has picked them up."
+              title={t("risk.deadLettersTitle")}
             >
-              dead letters · nobody listening
+              {t("risk.deadLettersHead")}
             </span>
             <ul className="risk-list">
               {deadLetters.map((letter) => (
@@ -138,11 +138,14 @@ function RiskRailView({
                   </span>
                   <span className="risk-row__body">
                     <span className="risk-row__subject">
-                      <span className="risk-row__category">{`${letter.count} unread`}</span>
+                      <span className="risk-row__category">{t("risk.unreadCount", { count: letter.count })}</span>
                       <Ident value={letter.target} />
                     </span>
                     <span className="risk-row__detail">
-                      {`last from ${letter.lastSender === "" ? "—" : letter.lastSender} at ${deadLetterTime(letter.lastTs, locale)}`}
+                      {t("risk.lastFrom", {
+                        sender: letter.lastSender === "" ? "—" : letter.lastSender,
+                        time: deadLetterTime(letter.lastTs, locale),
+                      })}
                     </span>
                   </span>
                 </li>
@@ -152,15 +155,15 @@ function RiskRailView({
         )}
         {anomalyReport?.data != null && listedAnomalies > 0 && (
           <div className="risk-heuristics">
-            <span className="risk-safe__head" title="The hub's own causal-graph anomaly report.">
-              hub health anomalies · {listedAnomalies}
+            <span className="risk-safe__head" title={t("risk.anomaliesTitle")}>
+              {t("risk.anomaliesHead", { count: listedAnomalies })}
             </span>
             {dangling.underGates > 0 && (
               <span
                 className="risk-safe__note"
-                title="Unfinished prerequisites the hub's report also counts; each is shown once, under pending gates."
+                title={t("risk.underGatesTitle")}
               >
-                {dangling.underGates} under pending gates
+                {t("risk.underGates", { count: dangling.underGates })}
               </span>
             )}
             <ul className="risk-list">
@@ -192,9 +195,9 @@ function RiskRailView({
           <div className="risk-heuristics">
             <span
               className="risk-safe__head"
-              title="Counts only from the currently retained local event log; no remote telemetry or work content."
+              title={t("risk.fleetHealthTitle")}
             >
-              local fleet health · {anomalyReport.data.fleetHealth.level}
+              {t("risk.fleetHealthHead", { level: anomalyReport.data.fleetHealth.level })}
             </span>
             <ul className="risk-list">
               <li
@@ -223,9 +226,9 @@ function RiskRailView({
           <div className="risk-heuristics">
             <span
               className="risk-safe__head"
-              title="Tasks standing behind unmet dependencies — the pending decision queue, read-only."
+              title={t("risk.pendingGatesTitle")}
             >
-              pending gates · {waits.data.waitCount}
+              {t("risk.pendingGatesHead", { count: waits.data.waitCount })}
             </span>
             <ul className="risk-list">
               {waits.data.waits.slice(0, 8).map((wait) => (
@@ -253,7 +256,7 @@ function RiskRailView({
               {waits.data.waits.length > 8 && (
                 <li className="risk-row risk-row--amber">
                   <span className="risk-row__body">
-                    <span className="risk-row__detail">{`+${waits.data.waits.length - 8} more gates`}</span>
+                    <span className="risk-row__detail">{t("risk.moreGates", { count: waits.data.waits.length - 8 })}</span>
                   </span>
                 </li>
               )}
@@ -264,9 +267,9 @@ function RiskRailView({
           <div className="risk-heuristics">
             <span
               className="risk-safe__head"
-              title="The hub's two-person relay quorum: the first operator requested; a second, different operator must approve before anything applies."
+              title={t("risk.approvalsTitle")}
             >
-              pending approvals · awaiting a second operator
+              {t("risk.approvalsHead")}
             </span>
             <ul className="risk-list">
               {approvals.map((approval, index) => (
@@ -300,9 +303,9 @@ function RiskRailView({
           <div className="risk-heuristics">
             <span
               className="risk-safe__head"
-              title="Computed client-side from the observed event window only; not the hub's verdict."
+              title={t("risk.heuristicsTitle")}
             >
-              repetition heuristics · observed window
+              {t("risk.heuristicsHead")}
             </span>
             <ul className="risk-list">
               {anomalies.map((flag) => (
@@ -329,7 +332,7 @@ function RiskRailView({
         )}
         {safeWork.length > 0 && (
           <div className="risk-safe">
-            <span className="risk-safe__head">Safe next work</span>
+            <span className="risk-safe__head">{t("risk.safeWorkHead")}</span>
             <ul className="risk-safe__list">
               {safeShown.map((item) => (
                 <li key={item} className="risk-safe__item">
@@ -337,7 +340,7 @@ function RiskRailView({
                 </li>
               ))}
               {safeOverflow > 0 && (
-                <li className="risk-safe__item risk-safe__item--more">{`+${safeOverflow} more`}</li>
+                <li className="risk-safe__item risk-safe__item--more">{t("roster.morePaths", { count: safeOverflow })}</li>
               )}
             </ul>
           </div>

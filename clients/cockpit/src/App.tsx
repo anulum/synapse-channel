@@ -278,7 +278,7 @@ export function App(): JSX.Element {
                 inspectTask={overlays.inspectTask}
               />
             )}
-            <PanelBoundary name="Activity spine">
+            <PanelBoundary name={t("spine.aria")}>
               <ActivitySpine
                 key={feeds.provenance === "hub" ? "hub" : "derived"}
                 source={feeds.spineSource}
@@ -291,7 +291,7 @@ export function App(): JSX.Element {
         )}
         {!observed && (
           <>
-            <PanelBoundary name="Federation">
+            <PanelBoundary name={t("federation.label")}>
               <FederationRow
                 state={feeds.federation}
                 hubVersion={feeds.snap.snapshot?.hub_version ?? ""}
@@ -339,9 +339,9 @@ export function App(): JSX.Element {
                   ) : (
                     observedPanel(t("host.title"), t("host.title"))
                   )}
-                </PanelBoundary> : <PanelBoundary name="Fleet roster">
+                </PanelBoundary> : <PanelBoundary name={t("roster.title")}>
                 {fleetScope ? (
-                  <FleetFeedPanel label="Fleet roster" title={t("host.roster")} />
+                  <FleetFeedPanel label={t("roster.aria")} title={t("host.roster")} />
                 ) : (
                   <FleetRoster
                     roster={view.roster}
@@ -355,18 +355,18 @@ export function App(): JSX.Element {
               </div>
             </div>
             <div className="seg seg--reliability">
-              <PanelBoundary name="Reliability">
+              <PanelBoundary name={t("reliability.title")}>
                 {!observed ? (
                   <ReliabilityPanel state={feeds.reliability} />
                 ) : (
-                  observedPanel("Reliability evidence", "Reliability")
+                  observedPanel(t("reliability.aria"), t("reliability.title"))
                 )}
               </PanelBoundary>
             </div>
           </div>
           <div className="deck__stack">
             <div className="seg seg--claims">
-              <PanelBoundary name="Claims">
+              <PanelBoundary name={t("claims.title")}>
                 {fleetScope ? (
                   <FleetClaimsPanel state={mirror} />
                 ) : (
@@ -452,7 +452,7 @@ export function App(): JSX.Element {
             </div>
           </div>
           <div className="seg seg--board">
-            <PanelBoundary name="Board">
+            <PanelBoundary name={t("board.title")}>
               {fleetScope ? (
                 <FleetBoardPanel state={mirror} />
               ) : (
@@ -478,9 +478,9 @@ export function App(): JSX.Element {
           </div>
           <div className="deck__stack deck__stack--rail">
             <div className="seg seg--signals">
-              <PanelBoundary name="Risk rail">
+              <PanelBoundary name={t("risk.title")}>
                 {fleetScope ? (
-                  <FleetFeedPanel label="Risk rail" title="Risk" />
+                  <FleetFeedPanel label={t("risk.aria")} title={t("risk.title")} />
                 ) : (
                 <RiskRail
                   risk={feeds.snap.snapshot?.risk ?? null}
@@ -495,11 +495,11 @@ export function App(): JSX.Element {
               </PanelBoundary>
             </div>
             <div className="seg seg--signals">
-              <PanelBoundary name="Findings">
+              <PanelBoundary name={t("findings.title")}>
                 {!observed ? (
                   <FindingsStream state={feeds.findings} />
                 ) : (
-                  observedPanel("Findings stream", "Findings")
+                  observedPanel(t("findings.aria"), t("findings.title"))
                 )}
               </PanelBoundary>
             </div>

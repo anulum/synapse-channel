@@ -7,6 +7,7 @@
 // SYNAPSE CHANNEL — built cockpit panel containment acceptance
 
 import { expect, test } from "@playwright/test";
+import { formatMessage, type CockpitLocale } from "../src/lib/i18n";
 
 const bearer = process.env["SYNAPSE_COCKPIT_E2E_TOKEN"];
 if (!bearer) throw new Error("SYNAPSE_COCKPIT_E2E_TOKEN is required");
@@ -47,8 +48,9 @@ for (const width of [1100, 1280, 1440, 1920]) {
                 : [];
             });
           })).toEqual([]);
-          for (const name of ["Risk rail", "Findings stream", "Task board", "Fleet roster"]) {
-            await expect(page.getByRole("region", { name, exact: true })).toBeVisible();
+          const locale = language.toLowerCase() as CockpitLocale;
+          for (const key of ["risk.aria", "findings.aria", "board.aria", "roster.aria"] as const) {
+            await expect(page.getByRole("region", { name: formatMessage(locale, key), exact: true })).toBeVisible();
           }
           if (language === "EN" && density === 0) {
             const screenshot = test.info().outputPath("contained-deck.png");

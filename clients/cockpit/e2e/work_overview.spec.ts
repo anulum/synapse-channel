@@ -7,6 +7,7 @@
 // SYNAPSE CHANNEL — opening a real team's work on the packaged dashboard
 
 import { expect, test } from "@playwright/test";
+import { formatMessage } from "../src/lib/i18n";
 import { startFleet, startHarness, stop, type Fleet } from "./fleetHarness";
 
 const bearer = process.env["SYNAPSE_COCKPIT_E2E_TOKEN"];
@@ -60,10 +61,10 @@ test("the opening view leads from real work and blockers to the matching details
     }
     for (const id of ["HARBOUR-101", "HARBOUR-102"]) {
       await page.locator(".work-overview").getByRole("button", { name: new RegExp(id) }).click();
-      await expect(page.getByRole("dialog", { name: "Task " + id })).toBeVisible();
-      await page.getByRole("button", { name: "Close the drawer" }).click();
+      await expect(page.getByRole("dialog", { name: formatMessage("sk", "drawer.taskAria", { id }) })).toBeVisible();
+      await page.getByRole("button", { name: formatMessage("sk", "drawer.closeAria") }).click();
     }
-    await page.getByRole("button", { name: "board", exact: true }).click();
+    await page.getByRole("button", { name: formatMessage("sk", "mobile.board"), exact: true }).click();
     const toolbar = page.locator(".board-controls");
     const working = toolbar.getByRole("button", { name: "V práci 3", exact: true });
     await working.click();
@@ -71,7 +72,7 @@ test("the opening view leads from real work and blockers to the matching details
     await expect(page.locator(".board-row__status")).toHaveText(Array(3).fill("in_progress"));
     const overview = page.locator(".work-overview");
     const search = toolbar.getByRole("textbox");
-    const blockers = toolbar.getByRole("button", { name: "blocked 3", exact: true });
+    const blockers = toolbar.getByRole("button", { name: `${formatMessage("sk", "board.group.blocked")} 3`, exact: true });
     for (const width of [390, 768, 1280]) {
       await page.setViewportSize({ width, height: 720 });
       await search.fill("no-such-card");

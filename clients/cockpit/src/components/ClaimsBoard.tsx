@@ -7,6 +7,7 @@
 // SYNAPSE_CHANNEL — the claims board: who holds which file scope, and how safely
 
 import type { JSX } from "react";
+import { useCockpitI18n } from "../context/CockpitI18n";
 import { formatCountdown, type BranchConflictView, type ClaimView } from "../lib/claims";
 import { claimMatchesSelection } from "../lib/selection";
 import { Ident } from "./Ident";
@@ -25,6 +26,7 @@ interface ConflictBannerProps {
 }
 
 function ConflictBanner({ conflicts }: ConflictBannerProps): JSX.Element {
+  const { t } = useCockpitI18n();
   return (
     <div className="conflict-banner" role="alert">
       <span className="conflict-banner__glyph" aria-hidden="true">
@@ -33,8 +35,8 @@ function ConflictBanner({ conflicts }: ConflictBannerProps): JSX.Element {
       <div className="conflict-banner__body">
         <span className="conflict-banner__head">
           {conflicts.length === 1
-            ? "1 branch conflict"
-            : `${conflicts.length} branch conflicts`}
+            ? t("claims.conflictOne")
+            : t("claims.conflictMany", { count: conflicts.length })}
         </span>
         <ul className="conflict-banner__list">
           {conflicts.map((conflict, index) => (
@@ -57,6 +59,7 @@ interface ClaimRowProps {
 }
 
 function ClaimRow({ view, selected }: ClaimRowProps): JSX.Element {
+  const { t } = useCockpitI18n();
   const { claim } = view;
   const countdown = formatCountdown(view.secondsToExpiry);
   const overdue = view.secondsToExpiry !== null && view.secondsToExpiry < 0;
@@ -75,11 +78,11 @@ function ClaimRow({ view, selected }: ClaimRowProps): JSX.Element {
       </span>
       <span className="claim-row__meta">
         {claim.git !== null && (
-          <span className="claim-row__branch" title={`branch ${claim.git.branch} on ${claim.git.base}`}>
+          <span className="claim-row__branch" title={t("claims.branchTitle", { branch: claim.git.branch, base: claim.git.base })}>
             {claim.git.branch} → {claim.git.base}
           </span>
         )}
-        {claim.stale && <span className="claim-row__tag claim-row__tag--stale">stale</span>}
+        {claim.stale && <span className="claim-row__tag claim-row__tag--stale">{t("claims.staleTag")}</span>}
         <span className={`claim-row__lease${overdue ? " claim-row__lease--overdue" : ""}`}>
           {countdown}
         </span>
@@ -117,23 +120,24 @@ export function ClaimsBoard({
   lens = "",
   selection = null,
 }: ClaimsBoardProps): JSX.Element {
+  const { t } = useCockpitI18n();
   const staleCount = claims.filter((view) => view.claim.stale).length;
 
   return (
-    <section className="panel" aria-label="File-scope claims">
+    <section className="panel" aria-label={t("claims.aria")}>
       <div className="panel__head">
-        <span>Claims</span>
+        <span>{t("claims.title")}</span>
         <ScopeTag snapshot replayed />
         <span className="panel__count">{claims.length}</span>
-        {lens !== "" && <span className="panel__sub panel__sub--warn">{`lens: ${lens}`}</span>}
-        {staleCount > 0 && <span className="panel__sub panel__sub--warn">{staleCount} stale</span>}
+        {lens !== "" && <span className="panel__sub panel__sub--warn">{t("board.lens", { lens })}</span>}
+        {staleCount > 0 && <span className="panel__sub panel__sub--warn">{t("claims.staleCount", { count: staleCount })}</span>}
       </div>
       <div className="panel__body" tabIndex={0}>
         {conflicts.length > 0 && <ConflictBanner conflicts={conflicts} />}
         {!connected ? (
-          <p className="panel__placeholder">Waiting for the hub.</p>
+          <p className="panel__placeholder">{t("board.waitingHub")}</p>
         ) : claims.length === 0 ? (
-          <p className="panel__placeholder">No file scopes are held right now.</p>
+          <p className="panel__placeholder">{t("claims.empty")}</p>
         ) : (
           <ul className="claims">
             {claims.map((view) => (

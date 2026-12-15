@@ -24,7 +24,16 @@ import {
   type BoardQuery,
 } from "../lib/boardFilter";
 import { useCockpitI18n } from "../context/CockpitI18n";
+import type { MessageKey } from "../lib/i18n";
 import { ScopeTag } from "./ScopeTag";
+
+const GROUP_LABEL_KEYS: Readonly<Record<(typeof BOARD_GROUPS)[number], MessageKey>> = {
+  blocked: "board.group.blocked",
+  in_progress: "overview.working",
+  ready: "board.group.ready",
+  open: "board.group.open",
+  done: "board.group.done",
+};
 
 /** Glyph per bucket — redundant with colour and order, never colour alone. */
 const BUCKET_GLYPH: Record<BoardBucket, string> = {
@@ -44,8 +53,11 @@ function chipClass(chip: DependencyChip): string {
   return "dep-chip dep-chip--waiting";
 }
 
-function chipTitle(chip: DependencyChip): string {
-  if (chip.missing) return `${chip.taskId} is not on the board`;
+function chipTitle(
+  chip: DependencyChip,
+  t: ReturnType<typeof useCockpitI18n>["t"],
+): string {
+  if (chip.missing) return t("board.depMissingTitle", { id: chip.taskId });
   return `${chip.taskId}: ${chip.status}`;
 }
 
@@ -90,7 +102,7 @@ function TaskRow({ task, onInspect, selected }: TaskRowProps): JSX.Element {
       {(task.dependsOn.length > 0 || (task.bucket === "done" && task.unblocks.length > 0)) && (
         <span className="board-row__edges">
           {task.dependsOn.map((chip) => (
-            <span key={chip.taskId} className={chipClass(chip)} title={chip.status === "not_loaded" ? chip.taskId + " · " + t("board.notLoaded") : chipTitle(chip)}>
+            <span key={chip.taskId} className={chipClass(chip)} title={chip.status === "not_loaded" ? chip.taskId + " · " + t("board.notLoaded") : chipTitle(chip, t)}>
               <span aria-hidden="true">{chip.missing ? "✕" : chip.satisfied ? "✓" : unknownDependency(chip) ? "?" : "…"}</span>
               <Ident value={chip.taskId} />
             </span>
@@ -172,41 +184,41 @@ function TaskBoardView({
     truncation.totalTasks >= Math.ceil(taskCap * 0.9);
 
   return (
-    <section className="panel" aria-label="Task board">
+    <section className="panel" aria-label={t("board.aria")}>
       <div className="panel__head">
-        <span>Board</span>
+        <span>{t("board.title")}</span>
         <ScopeTag snapshot replayed />
         <span
           className="panel__count"
-          title={capped ? "The hub capped this reply; the full board is larger." : undefined}
+          title={capped ? t("board.cappedTitle") : undefined}
         >
-          {capped && lens === "" && truncation.totalTasks !== null ? `${tasks.length} of ${truncation.totalTasks}` : tasks.length}
+          {capped && lens === "" && truncation.totalTasks !== null ? t("board.countOf", { shown: tasks.length, total: truncation.totalTasks }) : tasks.length}
         </span>
-        {lens !== "" && <span className="panel__sub panel__sub--warn">{`lens: ${lens}`}</span>}
+        {lens !== "" && <span className="panel__sub panel__sub--warn">{t("board.lens", { lens })}</span>}
         {constrained && (
-          <span className="panel__sub">{`${shown.length} of ${tasks.length} shown`}</span>
+          <span className="panel__sub">{t("board.shownOf", { shown: shown.length, total: tasks.length })}</span>
         )}
-        {blocked > 0 && <span className="panel__sub panel__sub--warn">{blocked} blocked</span>}
+        {blocked > 0 && <span className="panel__sub panel__sub--warn">{t("board.blockedCount", { count: blocked })}</span>}
         {nearCap && truncation?.totalTasks != null && (
           <span
             className="panel__sub panel__sub--warn"
-            title="The full board is within a tenth of the hub's applied task cap; new declarations will start trimming the served page."
+            title={t("board.nearCapTitle")}
           >
-            {`near cap · ${truncation.totalTasks}/${taskCap}`}
+            {t("board.nearCap", { total: truncation.totalTasks, cap: taskCap })}
           </span>
         )}
         {taskCap !== null && !nearCap && (
-          <span className="panel__sub" title="The hub serves this board under an active task cap.">
-            {`cap ${taskCap}`}
+          <span className="panel__sub" title={t("board.capTitle")}>
+            {t("board.cap", { cap: taskCap })}
           </span>
         )}
-        {capped && <span className="panel__sub">capped reply</span>}
+        {capped && <span className="panel__sub">{t("board.cappedReply")}</span>}
         {truncation !== undefined && truncation.closedOmitted > 0 && (
           <span
             className="panel__sub"
-            title="Closed tasks are counted but not loaded: the snapshot carries open work in full."
+            title={t("board.closedOmittedTitle")}
           >
-            {`${truncation.closedOmitted} closed not loaded`}
+            {t("board.closedOmitted", { count: truncation.closedOmitted })}
           </span>
         )}
       </div>
@@ -215,8 +227,8 @@ function TaskBoardView({
           className="log-controls__search"
           value={query.text}
           onChange={(change) => setQuery({ ...query, text: change.target.value })}
-          placeholder="find a task (id, title)"
-          aria-label="Find a task by id or title"
+          placeholder={t("board.searchPlaceholder")}
+          aria-label={t("board.searchAria")}
         />
         {BOARD_GROUPS.map((bucket) => (
           <button
@@ -228,7 +240,7 @@ function TaskBoardView({
             onClick={() => setQuery(toggleBucket(query, bucket))}
             aria-pressed={query.buckets?.includes(bucket) === true}
           >
-            {`${bucket === "in_progress" ? t("overview.working") : bucket} ${counts[bucket]}`}
+            {`${t(GROUP_LABEL_KEYS[bucket])} ${counts[bucket]}`}
           </button>
         ))}
         {constrained && (
@@ -236,9 +248,9 @@ function TaskBoardView({
             type="button"
             className="panel__clear"
             onClick={() => setQuery(OPEN_BOARD_QUERY)}
-            title="Clear the board query"
+            title={t("board.resetTitle")}
           >
-            reset
+            {t("board.reset")}
           </button>
         )}
         <button
@@ -256,18 +268,18 @@ function TaskBoardView({
             anchor.click();
             URL.revokeObjectURL(url);
           }}
-          title="Download the shown board as a Markdown report (scope stated inside)"
+          title={t("board.reportTitle")}
         >
-          report
+          {t("board.report")}
         </button>
       </div>
       <div ref={body} className="panel__body" tabIndex={0}>
         {!connected ? (
-          <p className="panel__placeholder">Waiting for the hub.</p>
+          <p className="panel__placeholder">{t("board.waitingHub")}</p>
         ) : tasks.length === 0 ? (
-          <p className="panel__placeholder">{lens === "" ? "The board is empty — no tasks declared." : t("board.noFocusTasks")}</p>
+          <p className="panel__placeholder">{lens === "" ? t("board.empty") : t("board.noFocusTasks")}</p>
         ) : shown.length === 0 ? (
-          <p className="panel__placeholder">No task matches the query.</p>
+          <p className="panel__placeholder">{t("board.noMatch")}</p>
         ) : (
           <ul className="board">
             {active.map((task) => (
@@ -287,7 +299,7 @@ function TaskBoardView({
               />
             ))}
             {doneOverflow > 0 && (
-              <li className="board-row board-row--more">{`+${doneOverflow} more done`}</li>
+              <li className="board-row board-row--more">{t("board.moreDone", { count: doneOverflow })}</li>
             )}
           </ul>
         )}

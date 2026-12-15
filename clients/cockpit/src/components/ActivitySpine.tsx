@@ -10,8 +10,15 @@ import type { JSX } from "react";
 
 import { useCockpitI18n } from "../context/CockpitI18n";
 import { useActivitySpine } from "../hooks/useActivitySpine";
-import { formatCockpitTime, type CockpitLocale } from "../lib/i18n";
+import { formatCockpitTime, type CockpitLocale, type MessageKey } from "../lib/i18n";
 import { LANES } from "../lib/events";
+
+const LANE_LABEL_KEYS: Readonly<Record<(typeof LANES)[number], MessageKey>> = {
+  presence: "spine.lane.presence",
+  claims: "spine.lane.claims",
+  task: "spine.lane.task",
+  risk: "spine.lane.risk",
+};
 import type { TimeWindow } from "../lib/brush";
 import type { CockpitSelection } from "../lib/workspace";
 import type { CockpitEvent, EventSource } from "../types";
@@ -35,27 +42,27 @@ function timeOf(ts: number, locale: CockpitLocale): string {
 
 /** The DOM peer for the canvas instrument; rendering and input live elsewhere. */
 export function ActivitySpine(props: SpineProps): JSX.Element {
-  const { locale } = useCockpitI18n();
+  const { locale, t } = useCockpitI18n();
   const { canvasRef, canvas, hover } = useActivitySpine(props);
   return (
-    <section className="spine" aria-label="Fleet activity spine">
+    <section className="spine" aria-label={t("spine.aria")}>
       <canvas
         ref={canvasRef}
         className="spine__canvas"
         tabIndex={0}
-        aria-label="Activity spine. Drag or use the arrow keys to brush a time window that filters the signal log; brackets resize it, Escape clears it. The signal log table is the accessible reading of the same events."
+        aria-label={t("spine.canvasAria")}
       />
       <div className="spine__lanes" aria-hidden="true">
         {LANES.map((lane) => (
-          <div key={lane} className="spine__lane-label">{lane}</div>
+          <div key={lane} className="spine__lane-label">{t(LANE_LABEL_KEYS[lane])}</div>
         ))}
       </div>
       <div className="spine__legend" aria-hidden="true">
-        <span className="spine-key spine-key--info">claim · finding</span>
-        <span className="spine-key spine-key--healthy">release · done</span>
-        <span className="spine-key spine-key--warn">lease expiry</span>
-        <span className="spine-key spine-key--dim">chatter</span>
-        <span className="spine-key spine-key--critical">conflict</span>
+        <span className="spine-key spine-key--info">{t("spine.key.info")}</span>
+        <span className="spine-key spine-key--healthy">{t("spine.key.healthy")}</span>
+        <span className="spine-key spine-key--warn">{t("spine.key.warn")}</span>
+        <span className="spine-key spine-key--dim">{t("spine.key.dim")}</span>
+        <span className="spine-key spine-key--critical">{t("spine.key.critical")}</span>
       </div>
       {hover !== null && (
         <div

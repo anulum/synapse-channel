@@ -9,6 +9,7 @@
 import type { JSX } from "react";
 import { memo, useRef } from "react";
 
+import { useCockpitI18n } from "../context/CockpitI18n";
 import { windowEdgeLabel, type TimeWindow } from "../lib/brush";
 import { buildLogExport, exportFilename } from "../lib/exportLog";
 import { HISTORY_WINDOW_SIZE } from "../lib/history";
@@ -106,6 +107,7 @@ function SignalLogView({
   selection = null,
   onSelectEvent,
 }: SignalLogProps): JSX.Element {
+  const { t } = useCockpitI18n();
   const filePicker = useRef<HTMLInputElement | null>(null);
   const workspace = useSignalLogWorkspace({ events, window, query, provenance });
   const {
@@ -126,21 +128,21 @@ function SignalLogView({
   } = workspace;
 
   return (
-    <section className="panel" aria-label="Signal log">
+    <section className="panel" aria-label={t("log.aria")}>
       <div className="panel__head">
-        <span>Signal log</span>
+        <span>{t("log.title")}</span>
         <ScopeTag />
         <span className="panel__count">{shown.length}</span>
         {postMortem !== null ? (
           <span className="panel__sub">
-            {postMortem.data.provenance === "hub" ? "hub event log · file" : "observed transitions · file"}
+            {postMortem.data.provenance === "hub" ? t("log.fileHub") : t("log.fileDerived")}
           </span>
         ) : window === null ? (
-          <span className="panel__sub">{provenance === "hub" ? "hub event log" : "observed transitions"}</span>
+          <span className="panel__sub">{provenance === "hub" ? t("coverage.sourceHub") : t("coverage.sourceDerived")}</span>
         ) : (
           <span className="panel__sub panel__sub--brush">
             {`${windowEdgeLabel(window.fromTs)}–${windowEdgeLabel(window.toTs)} · ${actors.length} actor${actors.length === 1 ? "" : "s"}`}
-            <button type="button" className="panel__clear" onClick={() => onClearWindow?.()}>clear</button>
+            <button type="button" className="panel__clear" onClick={() => onClearWindow?.()}>{t("hud.clear")}</button>
           </span>
         )}
       </div>
@@ -150,24 +152,24 @@ function SignalLogView({
           className="log-controls__search"
           value={query.text}
           onChange={(change) => onQueryChange?.({ ...query, text: change.target.value })}
-          placeholder="search events (actor, task, text)"
-          aria-label="Search events by actor, task, or text"
+          placeholder={t("log.searchPlaceholder")}
+          aria-label={t("log.searchAria")}
         />
         <button
           type="button"
           className="log-controls__toggle"
           onClick={() => onQueryChange?.({ ...query, order: query.order === "newest" ? "oldest" : "newest" })}
-          title="Toggle render order"
+          title={t("log.orderTitle")}
         >
-          {query.order === "newest" ? "newest ↓" : "oldest ↑"}
+          {query.order === "newest" ? t("log.newest") : t("log.oldest")}
         </button>
         <button
           type="button"
           className="log-controls__toggle"
           onClick={() => onQueryChange?.({ ...query, view: query.view === "flat" ? "compact" : "flat" })}
-          title="Flat = one row per event; compact = one row per task with its lifecycle"
+          title={t("log.viewTitle")}
         >
-          {query.view}
+          {query.view === "flat" ? t("log.flat") : t("log.compact")}
         </button>
         {!historyOn && postMortem === null && (
           <button
@@ -175,9 +177,9 @@ function SignalLogView({
             className={`log-controls__toggle${paused ? " log-controls__toggle--paused" : ""}`}
             onClick={workspace.togglePause}
             aria-pressed={paused}
-            title="Freeze the view while the feed keeps recording"
+            title={t("log.pauseTitle")}
           >
-            {paused ? `paused · ${newerCount} new` : "pause"}
+            {paused ? t("log.pausedNew", { count: newerCount }) : t("log.pause")}
           </button>
         )}
         {postMortem === null && (
@@ -189,11 +191,11 @@ function SignalLogView({
             disabled={provenance !== "hub"}
             title={
               provenance === "hub"
-                ? "Scrub any window of the hub's durable log"
-                : "History needs the hub-attested event feed (--feeds-db)"
+                ? t("log.historyTitleHub")
+                : t("log.historyTitleDerived")
             }
           >
-            {historyOn ? "live" : "history"}
+            {historyOn ? t("log.live") : t("log.history")}
           </button>
         )}
         <button
@@ -201,16 +203,16 @@ function SignalLogView({
           className="log-controls__toggle"
           onClick={() => downloadShown(shown, shownProvenance, query, window)}
           disabled={shown.length === 0}
-          title="Download the shown events as JSON (provenance and query stated in the document)"
+          title={t("log.exportTitle")}
         >
-          export
+          {t("log.export")}
         </button>
         <input
           ref={filePicker}
           type="file"
           accept="application/json,.json"
           className="log-controls__file"
-          aria-label="Open a cockpit export for post-mortem review"
+          aria-label={t("log.fileAria")}
           onChange={(change) => {
             const file = change.target.files?.[0];
             change.target.value = "";
@@ -222,13 +224,13 @@ function SignalLogView({
           className={`log-controls__toggle${postMortem !== null ? " log-controls__toggle--paused" : ""}`}
           onClick={() => postMortem !== null ? workspace.closePostMortem() : filePicker.current?.click()}
           aria-pressed={postMortem !== null}
-          title="Open a downloaded cockpit export and review it offline — no hub needed"
+          title={t("log.openTitle")}
         >
-          {postMortem !== null ? "close file" : "open"}
+          {postMortem !== null ? t("log.closeFile") : t("log.open")}
         </button>
         {isConstrained(query) && (
-          <button type="button" className="panel__clear" onClick={() => onQueryChange?.(OPEN_QUERY)} title="Clear the query">
-            reset
+          <button type="button" className="panel__clear" onClick={() => onQueryChange?.(OPEN_QUERY)} title={t("log.resetTitle")}>
+            {t("board.reset")}
           </button>
         )}
       </div>
@@ -303,10 +305,10 @@ function SignalLogView({
         {shown.length === 0 ? (
           <p className="panel__placeholder panel__placeholder--padded">
             {isConstrained(query)
-              ? "No events match the query."
+              ? t("log.noMatch")
               : window === null
-                ? "No coordination events observed yet. The spine baseline stays flat until the fleet moves."
-                : "No observed events inside the brushed window."}
+                ? t("log.empty")
+                : t("log.emptyWindow")}
           </p>
         ) : (
           <SignalLogRows

@@ -12,6 +12,7 @@ import { memo } from "react";
 import { Ident } from "./Ident";
 
 import { useCockpitI18n } from "../context/CockpitI18n";
+import type { MessageKey } from "../lib/i18n";
 import { rosterInspectName, rosterName, rosterProject, type RosterEntry, type RowStatus } from "../lib/roster";
 import type { SeatState } from "../types";
 import { identityMatchesSelection } from "../lib/selection";
@@ -26,23 +27,25 @@ const STATUS_GLYPH: Record<RowStatus, string> = {
   idle: "·",
 };
 
-/** Short status word for the row's accessible label and tooltip. */
-/** What the hub's "deaf" means, as `synapse who` and the glossary say it. */
-const DEAF_TITLE =
-  "The hub would warn a sender: no live waiter, and no reaction within its window.";
-
 /** What each seat state says, and what it does not. */
-const SEAT_TITLE: Record<Exclude<SeatState, "listening">, string> = {
-  "active, not listening": "Working by the record (a held claim, or a claim or note in the last 15 minutes) with no socket receiving its messages.",
-  silent: "Nothing recent in the record and no socket receiving its messages.",
-  observed: "Named in the observed hub's log: whether a socket receives its messages is not known from here.",
+const SEAT_LABEL_KEYS: Readonly<Record<SeatState, MessageKey>> = {
+  listening: "roster.seat.listening",
+  "active, not listening": "roster.seat.activeNotListening",
+  silent: "roster.seat.silent",
+  observed: "roster.seat.observed",
 };
 
-const STATUS_WORD: Record<RowStatus, string> = {
-  conflict: "branch conflict",
-  stale: "stale lease",
-  holding: "holding claims",
-  idle: "idle",
+const SEAT_TITLE_KEYS: Readonly<Record<Exclude<SeatState, "listening">, MessageKey>> = {
+  "active, not listening": "roster.seatTitle.activeNotListening",
+  silent: "roster.seatTitle.silent",
+  observed: "roster.seatTitle.observed",
+};
+
+const STATUS_WORD_KEYS: Readonly<Record<RowStatus, MessageKey>> = {
+  conflict: "roster.status.conflict",
+  stale: "roster.status.stale",
+  holding: "roster.status.holding",
+  idle: "roster.status.idle",
 };
 
 /** How many held paths a row shows before collapsing the tail into a count. */
@@ -61,19 +64,20 @@ function RosterIdentity({ agent }: { readonly agent: string }): JSX.Element {
 
 /** The row's claim count, roles, seat state and the hub's deaf judgement. */
 function RosterMeta({ entry }: { readonly entry: RosterEntry }): JSX.Element {
+  const { plural, t } = useCockpitI18n();
   const claimCount = entry.activeClaims.length + entry.staleClaims.length;
   return (
     <span className="roster-row__meta">
       {claimCount > 0 ? (
-        <span className="roster-row__count">{`${claimCount} claim${claimCount === 1 ? "" : "s"}`}</span>
+        <span className="roster-row__count">{plural("fleet.detail.claims", claimCount)}</span>
       ) : (
-        <span className="roster-row__count roster-row__count--none">no claims</span>
+        <span className="roster-row__count roster-row__count--none">{t("roster.noClaims")}</span>
       )}
       {entry.roles.map((role) => (
         <span
           key={role}
           className="roster-row__tag roster-row__tag--role"
-          title={`answers to the role '${role}'`}
+          title={t("roster.roleTitle", { role })}
         >
           {role}
         </span>
@@ -81,14 +85,14 @@ function RosterMeta({ entry }: { readonly entry: RosterEntry }): JSX.Element {
       {entry.seat !== "listening" && (
         <span
           className={`roster-row__tag${entry.seat === "active, not listening" ? " roster-row__tag--warn" : ""}`}
-          title={SEAT_TITLE[entry.seat]}
+          title={t(SEAT_TITLE_KEYS[entry.seat])}
         >
-          {entry.seat}
+          {t(SEAT_LABEL_KEYS[entry.seat])}
         </span>
       )}
       {entry.deaf !== null && (
-        <span className="roster-row__tag roster-row__tag--warn" title={DEAF_TITLE}>
-          deaf
+        <span className="roster-row__tag roster-row__tag--warn" title={t("roster.deafTitle")}>
+          {t("roster.deaf")}
         </span>
       )}
     </span>
@@ -97,6 +101,7 @@ function RosterMeta({ entry }: { readonly entry: RosterEntry }): JSX.Element {
 
 /** The paths the identity holds, the first few by name and the rest as a count. */
 function RosterPaths({ paths }: { readonly paths: readonly string[] }): JSX.Element | null {
+  const { t } = useCockpitI18n();
   if (paths.length === 0) return null;
   const shown = paths.slice(0, PATHS_SHOWN);
   const overflow = paths.length - shown.length;
@@ -107,7 +112,7 @@ function RosterPaths({ paths }: { readonly paths: readonly string[] }): JSX.Elem
           {path}
         </li>
       ))}
-      {overflow > 0 && <li className="roster-row__path roster-row__path--more">{`+${overflow} more`}</li>}
+      {overflow > 0 && <li className="roster-row__path roster-row__path--more">{t("roster.morePaths", { count: overflow })}</li>}
     </ul>
   );
 }
@@ -120,12 +125,13 @@ interface RosterRowProps {
 }
 
 function RosterRow({ entry, onInspect, selected }: RosterRowProps): JSX.Element {
+  const { t } = useCockpitI18n();
   const identity = <RosterIdentity agent={entry.agent} />;
   return (
     <li
       className={`roster-row roster-row--${entry.status}${entry.seat === "listening" ? "" : " roster-row--not-listening"}${onInspect !== undefined ? " roster-row--link" : ""}${selected ? " context-match" : ""}`}
       aria-current={selected ? "true" : undefined}
-      title={`${entry.agent} — ${STATUS_WORD[entry.status]} · ${entry.seat}`}
+      title={`${entry.agent} — ${t(STATUS_WORD_KEYS[entry.status])} · ${t(SEAT_LABEL_KEYS[entry.seat])}`}
     >
       <span className="roster-row__glyph" aria-hidden="true">
         {STATUS_GLYPH[entry.status]}
@@ -168,12 +174,12 @@ function FleetRosterView({
   const live = roster.filter((entry) => entry.seat === "listening").length;
 
   return (
-    <section className="panel" aria-label="Fleet roster">
+    <section className="panel" aria-label={t("roster.aria")}>
       <div className="panel__head">
-        <span>Fleet roster</span>
+        <span>{t("roster.title")}</span>
         <ScopeTag snapshot />
         <span className="panel__count">{live}</span>
-        {waiters > 0 && <span className="panel__sub">{`${waiters} waiting`}</span>}
+        {waiters > 0 && <span className="panel__sub">{t("roster.waiting", { count: waiters })}</span>}
         {presenceHolders > 0 && (
           <span className="panel__sub" title={t("roster.presenceTitle")}>
             {t("roster.presenceHolders", { count: presenceHolders })}
@@ -182,7 +188,7 @@ function FleetRosterView({
       </div>
       <div className="panel__body" tabIndex={0}>
         {roster.length === 0 ? (
-          <p className="panel__placeholder">No agents present. Waiting for the hub.</p>
+          <p className="panel__placeholder">{t("roster.empty")}</p>
         ) : (
           <ul className="roster">
             {roster.map((entry) => (

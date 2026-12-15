@@ -27,10 +27,13 @@ const VERIFIED_AT_SOURCE = "verified-at-source";
 /** Lifecycles of a finding that no longer stands as current. */
 const CLOSED_LIFECYCLES = new Set(["superseded", "retracted"]);
 
-function freshnessTitle(freshness: string): string {
+function freshnessTitle(
+  freshness: string,
+  t: ReturnType<typeof useCockpitI18n>["t"],
+): string {
   return freshness === VERIFIED_AT_SOURCE
-    ? "The producer re-checked the reference at its source in this session."
-    : "Not re-checked at its source in this session.";
+    ? t("findings.verifiedTitle")
+    : t("findings.unverifiedTitle");
 }
 
 interface FindingsStreamProps {
@@ -38,33 +41,36 @@ interface FindingsStreamProps {
   readonly state: FindingsState;
 }
 
-function placeholderOf(state: FindingsState): string | null {
+function placeholderOf(
+  state: FindingsState,
+  t: ReturnType<typeof useCockpitI18n>["t"],
+): string | null {
   if (state.status === "absent") {
-    return "Findings are not served: start the dashboard with --feeds-db.";
+    return t("findings.absent");
   }
   if (state.data === null) {
     return state.status === "error"
-      ? `Findings could not be read: ${state.error ?? "unknown error"}`
-      : "Waiting for the hub.";
+      ? t("findings.failed", { error: state.error ?? "unknown error" })
+      : t("board.waitingHub");
   }
-  return state.data.findings.length === 0 ? "No findings recorded." : null;
+  return state.data.findings.length === 0 ? t("findings.empty") : null;
 }
 
 function FindingsStreamView({ state }: FindingsStreamProps): JSX.Element {
-  const { locale } = useCockpitI18n();
+  const { locale, t } = useCockpitI18n();
   const rows = state.data?.findings ?? [];
   const total = state.data?.total ?? rows.length;
-  const placeholder = placeholderOf(state);
+  const placeholder = placeholderOf(state, t);
   return (
-    <section className="panel" aria-label="Findings stream">
+    <section className="panel" aria-label={t("findings.aria")}>
       <div className="panel__head">
-        <span>Findings</span>
+        <span>{t("findings.title")}</span>
         <ScopeTag />
         <span
           className="panel__count"
-          title={total > rows.length ? "The newest findings; older ones stay in the log." : undefined}
+          title={total > rows.length ? t("findings.newestTitle") : undefined}
         >
-          {total > rows.length ? `${rows.length} of ${total}` : rows.length}
+          {total > rows.length ? t("board.countOf", { shown: rows.length, total }) : rows.length}
         </span>
       </div>
       <div className="panel__body" tabIndex={0}>
@@ -84,7 +90,7 @@ function FindingsStreamView({ state }: FindingsStreamProps): JSX.Element {
                   {row.project !== "" && <Ident className="finding-row__task" value={row.project} />}
                   {row.subkind !== "" && <span className="finding-row__axis">{row.subkind}</span>}
                   {row.claimStatus !== "" && (
-                    <span className="finding-row__axis" title="Claim status">
+                    <span className="finding-row__axis" title={t("findings.claimStatusTitle")}>
                       {row.claimStatus}
                     </span>
                   )}
@@ -95,7 +101,7 @@ function FindingsStreamView({ state }: FindingsStreamProps): JSX.Element {
                           ? "finding-row__axis finding-row__axis--verified"
                           : "finding-row__axis"
                       }
-                      title={freshnessTitle(row.freshness)}
+                      title={freshnessTitle(row.freshness, t)}
                     >
                       {row.freshness}
                     </span>
@@ -110,7 +116,7 @@ function FindingsStreamView({ state }: FindingsStreamProps): JSX.Element {
                       ? "finding-row__text finding-row__text--closed"
                       : "finding-row__text"
                   }
-                  title={row.evidenceRef === "" ? undefined : `Evidence: ${row.evidenceRef}`}
+                  title={row.evidenceRef === "" ? undefined : t("findings.evidenceTitle", { ref: row.evidenceRef })}
                 >
                   {row.statement}
                 </span>

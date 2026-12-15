@@ -11,10 +11,23 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { ActivitySpine } from "../src/components/ActivitySpine";
 import { AttentionQueue } from "../src/components/AttentionQueue";
+import { ClaimsBoard } from "../src/components/ClaimsBoard";
+import { DataCoverage } from "../src/components/DataCoverage";
+import { DetailDrawer } from "../src/components/DetailDrawer";
+import { FederationRow } from "../src/components/FederationRow";
+import { FindingsStream } from "../src/components/FindingsStream";
+import { FleetRoster } from "../src/components/FleetRoster";
+import { MobileNav } from "../src/components/MobileNav";
 import { Palette } from "../src/components/Palette";
+import { ReliabilityPanel } from "../src/components/ReliabilityPanel";
+import { ReplayWorkbench } from "../src/components/ReplayWorkbench";
+import { RiskRail } from "../src/components/RiskRail";
 import { RoleBadge } from "../src/components/RoleBadge";
 import { SelectionBar } from "../src/components/SelectionBar";
+import { SignalLog } from "../src/components/SignalLog";
+import { TaskBoard } from "../src/components/TaskBoard";
 import { ToastStack } from "../src/components/ToastStack";
 import { CockpitI18nProvider, useCockpitI18n } from "../src/context/CockpitI18n";
 import { UNAVAILABLE_DASHBOARD_ACCESS } from "../src/lib/access";
@@ -163,6 +176,7 @@ describe("cockpit localisation", () => {
       ["hud.openSetup", "hud.setup"],
       ["hud.switchDark", "hud.dark"],
       ["hud.switchLight", "hud.light"],
+      ["drawer.closeAria", "drawer.close"],
     ] as const;
     for (const locale of ["en", "sk", "de", "es", "fr"] as const) {
       for (const [name, visible] of pairs) {
@@ -218,5 +232,123 @@ describe("cockpit localisation", () => {
     expect(screen.getByRole("dialog", { name: "Paleta príkazov" })).toBeTruthy();
     expect(screen.getByText("žiadny zodpovedajúci príkaz")).toBeTruthy();
     expect(screen.getByText("+1 ďalších")).toBeTruthy();
+  });
+
+  it("localises live deck panels, board filters, empty states, roster, and detail drawer under ?lang=sk", () => {
+    history.replaceState(null, "", "/cockpit/?lang=sk");
+    render(
+      <CockpitI18nProvider>
+        <MobileNav active="board" onSelect={() => {}} />
+        <ActivitySpine />
+        <FederationRow state={{ status: "absent", data: null, error: null, fetchedAt: null }} hubVersion="0.99.77" />
+        <ReplayWorkbench
+          replay={{ mode: "live" }}
+          slotA={null}
+          slotB={null}
+          events={[]}
+          onReplayChange={() => {}}
+          onReplayReplace={() => {}}
+          onSelectEvent={() => {}}
+          onSelectTask={() => {}}
+        />
+        <FleetRoster roster={[]} waiters={0} />
+        <FleetRoster
+          roster={[
+            {
+              agent: "harbour/api",
+              status: "holding",
+              seat: "active, not listening",
+              deaf: { lastReactionAt: null },
+              activeClaims: [{ task_id: "HARBOUR-101", owner: "harbour/api", lease_expires_at: null, paths: [], stale: false, git: null }],
+              staleClaims: [],
+              paths: ["a.py", "b.py", "c.py", "d.py"],
+              inConflict: false,
+              roles: ["reviewer"],
+            },
+            {
+              agent: "harbour/idle",
+              status: "idle",
+              seat: "silent",
+              deaf: null,
+              activeClaims: [],
+              staleClaims: [],
+              paths: [],
+              inConflict: false,
+              roles: [],
+            },
+          ]}
+          waiters={2}
+        />
+        <ClaimsBoard claims={[]} conflicts={[]} connected />
+        <TaskBoard
+          connected
+          tasks={[
+            { taskId: "HARBOUR-102", title: "Show progress", status: "blocked", bucket: "blocked", dependsOn: [], unblocks: [] },
+            { taskId: "HARBOUR-101", title: "Rate limit", status: "in_progress", bucket: "open", dependsOn: [], unblocks: [] },
+          ]}
+          truncation={{ totalTasks: 4, truncated: false, taskCap: null, closedOmitted: 2, blocked: 1 }}
+        />
+        <TaskBoard connected tasks={[]} />
+        <ReliabilityPanel
+          state={{
+            status: "live",
+            data: { asOf: null, generatedFromSeq: 0, note: "audit signals, not scores", owners: [], findings: [] },
+            error: null,
+            fetchedAt: 0,
+          }}
+        />
+        <RiskRail risk={{ level: "green", signals: [], safe_next_work: [] }} />
+        <FindingsStream state={{ status: "live", data: { findings: [], total: 0 }, error: null, fetchedAt: 0 }} />
+        <DataCoverage
+          coverage={{ source: "hub", retained: 12, capacity: 250, minSeq: 1, maxSeq: 12, minTs: 100, maxTs: 200, atCapacity: false }}
+        />
+        <SignalLog events={[]} provenance="hub" />
+        <DetailDrawer
+          task={{
+            taskId: "HARBOUR-101",
+            task: null,
+            claim: null,
+            dependents: [],
+            recentEvents: [],
+            moreEvents: 0,
+            asOfSeq: null,
+          }}
+          onClose={() => {}}
+          onFilterLog={() => {}}
+        />
+      </CockpitI18nProvider>,
+    );
+    expect(screen.getByRole("button", { name: "nástenka" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "nároky" })).toBeTruthy();
+    expect(screen.getByText("prítomnosť")).toBeTruthy();
+    expect(screen.getByText("nárok · zistenie")).toBeTruthy();
+    expect(screen.getByText("plocha federácie sa neposkytuje (/federation.json)")).toBeTruthy();
+    expect(screen.getByText("ŽIVÉ · nároky, nástenka a zostava používajú aktuálnu snímku")).toBeTruthy();
+    expect(screen.getByText("Nie sú prítomní žiadni agenti. Čaká sa na hub.")).toBeTruthy();
+    expect(screen.getByText("čakajúci: 2")).toBeTruthy();
+    expect(screen.getByText("bez claimov")).toBeTruthy();
+    expect(screen.getByText("aktívny, nepočúva")).toBeTruthy();
+    expect(screen.getByText("bez odozvy")).toBeTruthy();
+    expect(screen.getByText("+1 ďalších")).toBeTruthy();
+    expect(screen.getByText("Momentálne nie sú držané žiadne súborové rozsahy.")).toBeTruthy();
+    expect(screen.getAllByRole("region", { name: "Nástenka úloh" })).toHaveLength(2);
+    expect(screen.getAllByPlaceholderText("nájsť úlohu (id, názov)")).toHaveLength(2);
+    expect(screen.getByRole("button", { name: "blokované 1" })).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "pripravené 0" })).toHaveLength(2);
+    expect(screen.getAllByRole("button", { name: "otvorené 0" })).toHaveLength(2);
+    expect(screen.getAllByRole("button", { name: "hotové 0" })).toHaveLength(2);
+    expect(screen.getAllByRole("button", { name: "prehľad" })).toHaveLength(2);
+    expect(screen.getByText("uzavreté nenačítané: 2")).toBeTruthy();
+    expect(screen.getByText("Nástenka je prázdna — nie sú deklarované žiadne úlohy.")).toBeTruthy();
+    expect(screen.getByText("auditné signály, nie skóre")).toBeTruthy();
+    expect(screen.getByText("Neboli zaznamenané žiadne zistenia spoľahlivosti.")).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Pás rizík" })).toBeTruthy();
+    expect(screen.getByText("Neboli zaznamenané žiadne rizikové signály.")).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Prúd zistení" })).toBeTruthy();
+    expect(screen.getByText("Neboli zaznamenané žiadne zistenia.")).toBeTruthy();
+    expect(screen.getByText("12 zachovaných / 250 limit klienta")).toBeTruthy();
+    expect(screen.getByPlaceholderText("hľadať udalosti (aktér, úloha, text)")).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Úloha HARBOUR-101" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Zavrieť panel" }).textContent).toBe("zavrieť");
   });
 });

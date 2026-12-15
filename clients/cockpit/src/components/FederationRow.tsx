@@ -9,6 +9,7 @@
 import type { JSX } from "react";
 import { memo } from "react";
 
+import { useCockpitI18n } from "../context/CockpitI18n";
 import { contestedNamespaces, type FederationState } from "../lib/federation";
 
 /** Dot class per peering lifecycle state (active / revoked / expired). */
@@ -27,25 +28,26 @@ interface FederationRowProps {
 }
 
 function FederationRowView({ state, hubVersion = "", configEpoch = "" }: FederationRowProps): JSX.Element {
+  const { t } = useCockpitI18n();
   const posture = state.data;
 
   if (state.status === "absent" || (posture === null && state.status !== "error")) {
     return (
-      <div className="fed-row fed-row--quiet" role="region" aria-label="Federation posture">
-        <span className="fed-row__label">federation</span>
+      <div className="fed-row fed-row--quiet" role="region" aria-label={t("federation.aria")}>
+        <span className="fed-row__label">{t("federation.label")}</span>
       {(hubVersion !== "" || configEpoch !== "") && (
         <span
           className="fed-row__epoch"
-          title="Hub version and configuration-posture fingerprint — together the pin a cockpit checks against drift"
+          title={t("federation.epochTitle")}
         >
           {hubVersion !== "" ? `v${hubVersion}` : ""}
-          {configEpoch !== "" ? ` · epoch ${configEpoch.slice(0, 8)}` : ""}
+          {configEpoch !== "" ? t("federation.epoch", { epoch: configEpoch.slice(0, 8) }) : ""}
         </span>
       )}
         <span className="fed-row__note">
           {state.status === "absent"
-            ? "posture surface not served (/federation.json)"
-            : "waiting for the hub"}
+            ? t("federation.notServed")
+            : t("federation.waiting")}
         </span>
       </div>
     );
@@ -53,9 +55,9 @@ function FederationRowView({ state, hubVersion = "", configEpoch = "" }: Federat
 
   if (posture === null) {
     return (
-      <div className="fed-row fed-row--quiet" role="region" aria-label="Federation posture">
-        <span className="fed-row__label">federation</span>
-        <span className="fed-row__note">{`feed failed: ${state.error ?? "unknown"}`}</span>
+      <div className="fed-row fed-row--quiet" role="region" aria-label={t("federation.aria")}>
+        <span className="fed-row__label">{t("federation.label")}</span>
+        <span className="fed-row__note">{t("federation.failed", { error: state.error ?? "unknown" })}</span>
       </div>
     );
   }
@@ -65,11 +67,11 @@ function FederationRowView({ state, hubVersion = "", configEpoch = "" }: Federat
   return (
     <div
       className={`fed-row${contested.length > 0 ? " fed-row--partitioned" : ""}`}
-      aria-label="Federation posture"
+      aria-label={t("federation.aria")}
       role={contested.length > 0 ? "alert" : "region"}
     >
       <span className="fed-row__label" title={posture.note === "" ? undefined : posture.note}>
-        federation
+        {t("federation.label")}
       </span>
       {posture.hubId !== "" && (
         <span className="fed-row__hub" title={`hub ${posture.hubId}`}>
@@ -78,7 +80,7 @@ function FederationRowView({ state, hubVersion = "", configEpoch = "" }: Federat
       )}
       {posture.domain !== "" && <span className="fed-row__domain">{posture.domain}</span>}
       {posture.peerings.length === 0 ? (
-        <span className="fed-row__note">no peerings imported</span>
+        <span className="fed-row__note">{t("federation.noPeerings")}</span>
       ) : (
         <span className="fed-row__peers">
           {posture.peerings.map((peering) => (
@@ -102,11 +104,11 @@ function FederationRowView({ state, hubVersion = "", configEpoch = "" }: Federat
       )}
       {contested.length > 0 && (
         <span className="fed-row__contested">
-          ▲ partitioned:{" "}
-          {contested
-            .map((entry) => `${entry.namespace} (${entry.contesting.join(" vs ")})`)
-            .join(", ")}
-          {" — claims there are refused until the split heals"}
+          {t("federation.partitioned", {
+            details: contested
+              .map((entry) => `${entry.namespace} (${entry.contesting.join(" vs ")})`)
+              .join(", "),
+          })}
         </span>
       )}
     </div>
