@@ -228,6 +228,52 @@ def test_post_compact_records_the_summary_digest_as_the_next_segment(tmp_path: P
         "--summary-sha256",
         digest,
     ]
+    argv, options = launcher.calls[1]
+    assert argv[2:7] == [
+        "reconcile-summary",
+        "--summary-file",
+        "-",
+        "--transcript-id",
+        "b7721bfd",
+    ]
+    assert options["input"] == "the summary"
+    assert len(launcher.calls) == 2
+
+
+@pytest.mark.parametrize(
+    ("event", "extra"),
+    [
+        ({"prompt": "áno, pokračuj", "session_id": "s-1"}, ["--session-id", "s-1"]),
+        ({"prompt": "what changed?", "session_id": "bad id"}, []),
+    ],
+)
+def test_user_prompt_submit_records_the_input_and_returns_its_id_as_context(
+    tmp_path: Path, event: dict[str, Any], extra: list[str]
+) -> None:
+    launcher = _Launcher(0, "continuity: intake IN-1 recorded\n")
+    text = hook.reply(_target(tmp_path), "user-prompt-submit", event, launcher=launcher)
+    assert json.loads(text) == {
+        "hookSpecificOutput": {
+            "hookEventName": "UserPromptSubmit",
+            "additionalContext": "continuity: intake IN-1 recorded",
+        }
+    }
+    argv, options = launcher.calls[0]
+    assert argv[2 : 5 + len(extra)] == ["intake-record", "--prompt-file", "-", *extra]
+    assert argv[5 + len(extra)] == "--seat"
+    assert options["input"] == event["prompt"]
+
+
+def test_user_prompt_submit_never_rejects_a_prompt(tmp_path: Path) -> None:
+    failed = hook.reply(
+        _target(tmp_path), "user-prompt-submit", {"prompt": "x"}, launcher=_Launcher(1, "", "boom")
+    )
+    context = json.loads(failed)["hookSpecificOutput"]["additionalContext"]
+    assert context == "CONTINUITY CHECKER FAILED (exit 1; never blocks): boom"
+    assert "decision" not in json.loads(failed)
+    launcher = _Launcher(0)
+    assert hook.reply(_target(tmp_path), "user-prompt-submit", {}, launcher=launcher) == ""
+    assert launcher.calls == []
 
 
 @pytest.mark.parametrize("event", [{"compact_summary": "s"}, {"session_id": "b7721bfd"}])
@@ -261,7 +307,13 @@ def test_only_a_json_object_is_an_event(text: str, expected: dict[str, Any]) -> 
 
 def test_the_settings_fragment_runs_the_adapter_for_all_four_events() -> None:
     fragment = hook.hook_settings("/bin/synapse", ["adapters", "claude-continuity-hook"])
-    assert list(fragment["hooks"]) == ["SessionStart", "Stop", "PreCompact", "PostCompact"]
+    assert list(fragment["hooks"]) == [
+        "UserPromptSubmit",
+        "SessionStart",
+        "Stop",
+        "PreCompact",
+        "PostCompact",
+    ]
     assert fragment["hooks"]["Stop"][0]["hooks"][0] == {
         "type": "command",
         "command": "/bin/synapse",

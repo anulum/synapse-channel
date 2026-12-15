@@ -125,7 +125,13 @@ def test_print_config_renders_absolute_paths_for_all_four_events(tmp_path: Path)
     ]
     assert stop["args"][-4:] == ["--hub-db", str(tmp_path / "hub.db"), "--event", "stop"]
     assert "12" in stop["args"]
-    assert list(fragment["hooks"]) == ["SessionStart", "Stop", "PreCompact", "PostCompact"]
+    assert list(fragment["hooks"]) == [
+        "UserPromptSubmit",
+        "SessionStart",
+        "Stop",
+        "PreCompact",
+        "PostCompact",
+    ]
 
 
 @pytest.mark.parametrize(

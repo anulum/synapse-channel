@@ -20,7 +20,11 @@ each decision as JSON:
   and turns a failed or timed-out checker into a visible warning.
 * ``pre-compact`` appends a dated entry to the session log before the compaction
   and prints the briefing as instructions for the summary. It never blocks.
-* ``post-compact`` records the summary's SHA-256 as the next segment line.
+* ``post-compact`` records the summary's SHA-256 as the next segment line and
+  reconciles the summary's open-work items with the ledger.
+* ``user-prompt-submit`` records each input in the seat's intake register; an
+  approval-like one comes back as context telling the seat to cite it in the ledger,
+  and the Stop check then blocks until it does. It never rejects a prompt.
 
 The seat's newest session log is the newest ``<vendor>-<id>_*.md`` file in the
 configured folder, because each session starts its own log.
@@ -40,8 +44,9 @@ from typing import Any, Final
 from synapse_channel.core import process_launch
 from synapse_channel.core.protocol import loads_document
 
-EVENTS: Final = ("session-start", "stop", "pre-compact", "post-compact")
+EVENTS: Final = ("user-prompt-submit", "session-start", "stop", "pre-compact", "post-compact")
 HOOK_EVENT_NAMES: Final = {
+    "user-prompt-submit": "UserPromptSubmit",
     "session-start": "SessionStart",
     "stop": "Stop",
     "pre-compact": "PreCompact",
@@ -272,8 +277,26 @@ def pre_compact(
     )
 
 
+def user_prompt_submit(
+    target: ContinuityTarget, event: Mapping[str, Any], launcher: Launcher
+) -> str:
+    """Return the UserPromptSubmit reply: the intake id as context; never a rejection."""
+    prompt = event.get("prompt")
+    if not isinstance(prompt, str):
+        return ""
+    command = ["intake-record", "--prompt-file", "-"]
+    session = _session_id(event)
+    if session is not None:
+        command += ["--session-id", session]
+    result = run_checker(target, command, session_log(target), stdin_text=prompt, launcher=launcher)
+    text = result.stdout.strip() if result.status == 0 else _failure(result)
+    return json.dumps(
+        {"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": text}}
+    )
+
+
 def post_compact(target: ContinuityTarget, event: Mapping[str, Any], launcher: Launcher) -> str:
-    """Record the summary's digest as the next segment line; the reply is always empty."""
+    """Record the summary's segment line and reconcile it with the ledger; reply nothing."""
     session = _session_id(event)
     summary = event.get("compact_summary")
     if session is None or not isinstance(summary, str):
@@ -288,7 +311,10 @@ def post_compact(target: ContinuityTarget, event: Mapping[str, Any], launcher: L
         "--summary-sha256",
         digest,
     ]
-    run_checker(target, command, session_log(target), launcher=launcher)
+    log = session_log(target)
+    run_checker(target, command, log, launcher=launcher)
+    reconcile = ["reconcile-summary", "--summary-file", "-", "--transcript-id", session]
+    run_checker(target, reconcile, log, stdin_text=summary, launcher=launcher)
     return ""
 
 
@@ -329,6 +355,8 @@ def reply(
     str
         JSON, plain summary instructions, or nothing.
     """
+    if event_name == "user-prompt-submit":
+        return user_prompt_submit(target, event, launcher)
     if event_name == "session-start":
         return session_start(target, event, launcher)
     if event_name == "stop":
