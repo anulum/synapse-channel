@@ -1,0 +1,6239 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Local-first multi-agent coordination bus">
+      
+      
+        <meta name="author" content="Miroslav Šotek">
+      
+      
+        <link rel="canonical" href="https://anulum.github.io/synapse-channel/releases/v0.99.78/multi-hub-sync/">
+      
+      
+        <link rel="prev" href="../federated-trust-model/">
+      
+      
+        <link rel="next" href="../managed-github-app/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+    
+    
+      
+        <title>Multi-hub sync (CRDT) research - SYNAPSE CHANNEL</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Inter:300,300i,400,400i,700,700i%7CJetBrains+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Inter";--md-code-font:"JetBrains Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/_mkdocstrings.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="deep-purple" data-md-color-accent="amber">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#multi-hub-sync-crdt-research" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="SYNAPSE CHANNEL" class="md-header__button md-logo" aria-label="SYNAPSE CHANNEL" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            SYNAPSE CHANNEL
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Multi-hub sync (CRDT) research
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="deep-purple" data-md-color-accent="amber"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="deep-purple" data-md-color-accent="amber"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/anulum/synapse-channel" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    anulum/synapse-channel
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href=".." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../why-synapse/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Why SYNAPSE
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../mission-critical/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Mission-critical workflows
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../ecosystem/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Group and project map
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../terminal-label/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Terminal label
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../wake-relay/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Wake relay
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../execution-outcomes/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Execution outcomes
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../integrator-contract/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Integrator contract
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../effect-suite/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Effect-safety suite
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../operations/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Operations catalogue
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../contract-conflicts/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Contract conflicts
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../narrow-waist-contracts/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Narrow-waist contracts
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../installation/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Installation
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../build-identity/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Build identity
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../machine-readable-setup/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Machine-readable setup
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../quickstart/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Quick start
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../tutorial/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Tutorial
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../use-cases/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Use cases
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../comparison/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  How it compares
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../integration-demos/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Integration demos
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../interop/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Official-client interop lane
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../go-client/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Go client
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../js-client/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  TypeScript/JavaScript client
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../cross-agent-adapter-kits/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Cross-agent adapter kits
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../opencode/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  OpenCode bridge
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../pi/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  pi participant
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../vendor-watch/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Vendor compatibility watch
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../vendor-discovery/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Vendor and provider discovery
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../provider_matrix/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Model provider matrix
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../provider_pricing/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Provider pricing and budgets
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../claim-guard-hooks/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Provider file-edit claim hooks
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../continuity-hooks/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Claude Code continuity hooks
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../coordination-model/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Coordination model
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../coordination-spec/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Coordination specification
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../formal-verification/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Formal verification
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../invariant-conformance/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Invariant conformance
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../guarantee-register/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Guarantee register
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../agent-air-traffic-control/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Agent Air Traffic Control
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../protocol/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Wire protocol
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../delivery-journal-recovery/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Delivery journal recovery
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../delivery-matrix/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Delivery matrix
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../coverage/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Checking the coverage figure
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../coverage-debt/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Files below 100 % coverage
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../attachments/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Scoped attachments
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../api-stability/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  API and wire stability
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../migration-1.0/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Migration to 1.0
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../streaming/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Bounded streaming responses
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../workflows/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Declarative workflows
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../cockpit/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Cockpit user guide
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../attention/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Local attention queue
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../review-feedback/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Review feedback to the author
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../verdicts/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Verdicts and corrections
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../studio/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Studio
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../cli/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  CLI reference
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../participant-memory/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Participant memory recall
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../entitlements/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Local account and quota ledger
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../public-surface/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Public surface and stability
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../mcp/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  MCP server
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../mcp-http/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  HTTP MCP
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../mcp-gate/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  MCP bearer gate
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../mcp-registry/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Signed MCP registry
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../grok-remote/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Remote Grok connector
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../git-claims/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Git-native claims
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../policy-engine/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Policy engine
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../agent-trust-graph/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Agent trust graph
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../paranoid-mode/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Paranoid mode
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../team-secure/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Team-secure mode
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../secure-mode/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Secure mode
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../at-rest-encryption/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  At-rest encryption
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../end-to-end-encrypted-channels/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Encrypted channels
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../private-channels/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Private channels
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../differential-privacy-blackboard/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Differential privacy blackboard
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../signed-events-mtls/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Signed events and mTLS
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../aef-verification/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Verifying AEF evidence offline
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../crypto-agility/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Crypto agility
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../export/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Exporting the journal
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../per-message-authentication/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Per-message authentication
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../identity-and-acl/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Identity and ACL
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../signed-capability-cards/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Signed capability cards
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../sandboxed-tools-and-marketplace/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Sandboxed tools and marketplace
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../wasm-sandbox-getting-started/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  WASM sandbox getting started
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../sandbox-threat-model/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  WASM sandbox threat model
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../federated-trust-model/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Federated trust model
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    <li class="md-tabs__item md-tabs__item--active">
+      <a href="./" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Multi-hub sync (CRDT) research
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../managed-github-app/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Managed GitHub App
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../recipes/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Recipes
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../guardrails/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Local guardrails
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../examples/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Examples
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../deployment/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Deployment
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../observability/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Observability
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../compliance/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Retained-log observations
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../reputation/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Advisory agent ranking
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../a2a-validation-receipts/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  A2A validation receipts
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../a2a-deployment-threat-model/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  A2A deployment threat model
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../a2a-conformance/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  A2A conformance matrix
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../protocol-conformance-tests/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Protocol conformance tests
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../benchmarks/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Benchmarks
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../api/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  API reference
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../troubleshooting/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Troubleshooting
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../faq/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  FAQ
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../glossary/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Glossary
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../changelog/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Changelog
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../commercial/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Commercial use
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="SYNAPSE CHANNEL" class="md-nav__button md-logo" aria-label="SYNAPSE CHANNEL" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    SYNAPSE CHANNEL
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/anulum/synapse-channel" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    anulum/synapse-channel
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../why-synapse/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Why SYNAPSE
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mission-critical/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Mission-critical workflows
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ecosystem/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Group and project map
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../terminal-label/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Terminal label
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wake-relay/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Wake relay
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../execution-outcomes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Execution outcomes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../integrator-contract/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Integrator contract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../effect-suite/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Effect-safety suite
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../operations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operations catalogue
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../contract-conflicts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contract conflicts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../narrow-waist-contracts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Narrow-waist contracts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../installation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../build-identity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Build identity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../machine-readable-setup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Machine-readable setup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quick start
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorial/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../use-cases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Use cases
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../comparison/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How it compares
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../integration-demos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Integration demos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../interop/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Official-client interop lane
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../go-client/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Go client
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../js-client/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TypeScript/JavaScript client
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cross-agent-adapter-kits/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cross-agent adapter kits
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../opencode/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    OpenCode bridge
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../pi/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    pi participant
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../vendor-watch/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vendor compatibility watch
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../vendor-discovery/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vendor and provider discovery
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../provider_matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Model provider matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../provider_pricing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Provider pricing and budgets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../claim-guard-hooks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Provider file-edit claim hooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../continuity-hooks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Claude Code continuity hooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../coordination-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Coordination model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../coordination-spec/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Coordination specification
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../formal-verification/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Formal verification
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../invariant-conformance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Invariant conformance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guarantee-register/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guarantee register
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../agent-air-traffic-control/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent Air Traffic Control
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../protocol/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Wire protocol
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../delivery-journal-recovery/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Delivery journal recovery
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../delivery-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Delivery matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../coverage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Checking the coverage figure
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../coverage-debt/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Files below 100 % coverage
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../attachments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Scoped attachments
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api-stability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API and wire stability
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../migration-1.0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migration to 1.0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../streaming/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bounded streaming responses
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../workflows/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Declarative workflows
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cockpit/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cockpit user guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../attention/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Local attention queue
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../review-feedback/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Review feedback to the author
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../verdicts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Verdicts and corrections
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../studio/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Studio
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../participant-memory/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Participant memory recall
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../entitlements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Local account and quota ledger
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../public-surface/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Public surface and stability
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mcp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MCP server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mcp-http/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP MCP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mcp-gate/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MCP bearer gate
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mcp-registry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Signed MCP registry
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../grok-remote/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Remote Grok connector
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../git-claims/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Git-native claims
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../policy-engine/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Policy engine
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../agent-trust-graph/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent trust graph
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../paranoid-mode/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Paranoid mode
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../team-secure/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Team-secure mode
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../secure-mode/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Secure mode
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../at-rest-encryption/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    At-rest encryption
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../end-to-end-encrypted-channels/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Encrypted channels
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../private-channels/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Private channels
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../differential-privacy-blackboard/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Differential privacy blackboard
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../signed-events-mtls/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Signed events and mTLS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../aef-verification/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Verifying AEF evidence offline
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../crypto-agility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Crypto agility
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../export/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Exporting the journal
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../per-message-authentication/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Per-message authentication
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../identity-and-acl/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Identity and ACL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../signed-capability-cards/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Signed capability cards
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sandboxed-tools-and-marketplace/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sandboxed tools and marketplace
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wasm-sandbox-getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    WASM sandbox getting started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sandbox-threat-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    WASM sandbox threat model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../federated-trust-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Federated trust model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multi-hub sync (CRDT) research
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multi-hub sync (CRDT) research
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#runtime-status" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Runtime status
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Runtime status">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#content-identity-quarantine-and-recovery" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Content identity, quarantine, and recovery
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#observing-a-peer-a-two-hub-walkthrough" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Observing a peer — a two-hub walkthrough
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Observing a peer — a two-hub walkthrough">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#1-run-two-hubs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Run two hubs
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2-coordinate-on-each" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Coordinate on each
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#3-observe-the-peer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Observe the peer
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#4-follow-a-peer-over-the-network" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Follow a peer over the network
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#4a-add-observed-peers-to-operator-surfaces" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4a. Add observed peers to operator surfaces
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#5-trace-causality-across-the-hubs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Trace causality across the hubs
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#where-this-stops" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where this stops
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#state-split-by-what-merges" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        State, split by what merges
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#claims-without-a-merge" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Claims without a merge
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#messages-across-hubs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Messages across hubs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sync-transport" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sync transport
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#local-first-guarantee" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Local-first guarantee
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#boundaries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Boundaries
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#private-attachment-reads" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Private attachment reads
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../managed-github-app/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Managed GitHub App
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../recipes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Recipes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guardrails/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Local guardrails
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Examples
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../deployment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Deployment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../observability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Observability
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../compliance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Retained-log observations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reputation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Advisory agent ranking
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../a2a-validation-receipts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A2A validation receipts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../a2a-deployment-threat-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A2A deployment threat model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../a2a-conformance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A2A conformance matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../protocol-conformance-tests/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Protocol conformance tests
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../benchmarks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Benchmarks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../faq/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FAQ
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../glossary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Glossary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../commercial/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commercial use
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#runtime-status" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Runtime status
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Runtime status">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#content-identity-quarantine-and-recovery" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Content identity, quarantine, and recovery
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#observing-a-peer-a-two-hub-walkthrough" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Observing a peer — a two-hub walkthrough
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Observing a peer — a two-hub walkthrough">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#1-run-two-hubs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        1. Run two hubs
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#2-coordinate-on-each" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        2. Coordinate on each
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#3-observe-the-peer" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        3. Observe the peer
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#4-follow-a-peer-over-the-network" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4. Follow a peer over the network
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#4a-add-observed-peers-to-operator-surfaces" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        4a. Add observed peers to operator surfaces
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#5-trace-causality-across-the-hubs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        5. Trace causality across the hubs
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#where-this-stops" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Where this stops
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#state-split-by-what-merges" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        State, split by what merges
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#claims-without-a-merge" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Claims without a merge
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#messages-across-hubs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Messages across hubs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#sync-transport" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sync transport
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#local-first-guarantee" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Local-first guarantee
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#boundaries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Boundaries
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#private-attachment-reads" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Private attachment reads
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<!--
+SPDX-License-Identifier: AGPL-3.0-or-later
+Commercial license available
+© Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+© Code 2020–2026 Miroslav Šotek. All rights reserved.
+ORCID: 0009-0009-3560-0851
+Contact: www.anulum.li | protoscience@anulum.li
+-->
+
+<h1 id="multi-hub-sync-crdt-research">Multi-hub sync (CRDT) research<a class="headerlink" href="#multi-hub-sync-crdt-research" title="Permanent link">&para;</a></h1>
+<p>Synapse today is single-hub authoritative: one hub owns presence, claims, the
+board, and the durable event log, and every agent talks to it. This research lane
+asks whether several hubs — across hosts or domains — could synchronise their
+coordination state while keeping the two invariants that make Synapse worth using:
+<strong>claim safety</strong> (authoritative hubs do not grant overlapping live file scopes)
+and <strong>local-first</strong> (a hub stays correct and usable offline for the work it owns).</p>
+<p>The honest answer drives the whole design: most coordination state can be merged
+conflict-free, but <strong>claims cannot</strong> — granting a lease is mutual exclusion, the
+exact opposite of a conflict-free merge. So the design splits state by what is
+actually CRDT-suitable and routes claims through ownership, not gossip.</p>
+<h2 id="runtime-status">Runtime status<a class="headerlink" href="#runtime-status" title="Permanent link">&para;</a></h2>
+<p>What exists is single-hub plus operator-managed peering, not state sync:</p>
+<ul>
+<li>One <strong><code>SynapseHub</code></strong> is the authoritative source of truth; the durable SQLite
+  event log is replayed on restart so a single hub already survives crashes.</li>
+<li>Multi-host deployments can use <strong>mutual TLS peer trust bundles</strong> (see <a href="../signed-events-mtls/">signed
+  events and mTLS</a>) to authenticate peer hubs, and the
+  <a href="../federated-trust-model/">federated trust model</a> scopes which domain owns which
+  project namespaces.</li>
+<li>The <strong>relay log</strong> and <strong><code>synapse ingest</code></strong> export the event stream read-side,
+  which is the seam a downstream consumer (or a peer) could replay.</li>
+</ul>
+<p>The opt-in multi-hub primitives route a claim to its owning hub and detect a known ownership
+partition at runtime from the peers observed asserting a namespace. The hub populates that
+feed itself: <code>synapse hub --multihub-watch PEER=URI</code> (repeatable, requiring
+<code>--namespace-owner</code>) runs a standing follower (<code>core/multihub_watch.py</code>) that polls each
+named peer on a bounded interval and folds the observed claims into the assertions the
+ownership gate consumes. A peer's claim stops asserting once that peer's own journal reaches
+the claim's lease, so a lapsed claim does not hold a namespace partitioned. A peer that journals nothing
+after its lease has passed keeps asserting until it does; a silent or unreachable peer is
+resolved by the operator re-establishing ownership. Naming a peer is the operator confirmation for the always-on
+outbound connection — nothing is auto-discovered — and a failed poll keeps the last
+successful observation, so an outage never lets a contested namespace silently resume
+granting. A non-UTF-8 wire frame, or an event carrying an empty <code>kind</code>, lone UTF-16
+surrogates, or non-finite numbers, fails only that poll closed — leaving the peer's
+cursor unadvanced and the last successful observation intact — while the standing watch
+keeps polling and does not quarantine the peer unless equivocation is proven. When the hub has a durable journal, entering or changing a contested
+namespace appends <code>multihub_partition</code> at FULL durability; a successful,
+non-empty history refresh from every persisted contestant that proves the namespace
+uncontested appends <code>multihub_heal</code>. An empty or failed refresh is not healing evidence. An
+unresolved partition is restored into the refusing assertion feed after restart,
+and an entirely failed poll cannot manufacture a heal. Both events project through
+the universal-receipt view as <code>federation</code> evidence without changing coordination
+replay. An operator can still wire the feed by hand (<code>asserting_owners</code> over a
+follower's view) in library deployments. The
+honest-peer read-side merge layer, the cross-host event-log pull that lets one hub <em>observe</em> another over
+a real connection, the <strong>serving-side</strong> gate that lets a hub refuse to serve its log to an
+untrusted peer from the live connection, the <strong>claim-forwarding</strong> path that routes a claim to
+its owning hub and relays the verdict, and <strong>runtime partition detection</strong> that refuses a
+contested namespace, have shipped:</p>
+<ul>
+<li><code>core/multihub_merge.py</code> — the content-bound event-log union: it tags each event with
+  its authoring hub, binds <code>(hub_id, seq)</code> to a canonical fingerprint of the complete
+  event, merges honest append-only logs into a grow-only set, replays them in the
+  deterministic <code>(ts, hub_id, seq)</code> order, and reports the per-hub resume cursor.
+  Exact duplicates collapse; different content at one identity raises a typed
+  equivocation error and no arrival-order or timestamp winner is selected.</li>
+<li><code>core/multihub_fold.py</code> — folds that merged order into the observed mergeable view: the
+  board (verified causal heads, then display-only last-write-wins among unresolved heads),
+  the grow-only progress ledger, and the
+  <strong>observed claim</strong> view — the latest claim each peer reports, tagged with its hub, marked
+  advisory, cleared on release or once the granting hub's own journal reaches the claim's
+  <code>lease_expires_at</code>, and <strong>never granted</strong>. Only the granting hub's clock counts.
+  The follower compares integer expiries exactly, including renewals beyond
+  the precision or range of floating-point timestamps. It can observe a lapse
+  before the granting hub's release event arrives. A claim is observed by its public
+  fields only: a hub serves, and a follower keeps, the public view of each claim,
+  task update, checkpoint and handoff event
+  (<code>core/multihub_public_view.py</code>), so the credential-derived quota principal and the
+  forwarding peer stay in the owner's own journal. The board contract is explicitly
+  non-authoritative: JSON exposes its policy, complete event fingerprint, and each
+  displayed task's winning <code>(timestamp, hub_id, seq)</code> provenance. Task writes may name
+  one content-bound parent. The fold verifies the parent event identity, complete-event
+  fingerprint, and task id before removing that proven ancestor from the candidate heads;
+  a unique causal head wins even when its clock is behind. It emits a payload-free
+  unresolved conflict when remaining heads have different task-record fingerprints.
+  Missing, malformed, or mismatched parents suppress nothing. The conflict proves
+  disagreement, not concurrency: absent edges and NTP/clock-skew metadata are not vector
+  clocks or causal proof.
+  Partition detection uses a stricter sibling fold keyed by <code>(hub_id, task_id)</code>, so a
+  release from one hub cannot erase another hub's equal-named task from the authority
+  signal even though the general display view remains last-writer-wins by task id.</li>
+<li><code>core/multihub_follower.py</code> — a read-only <code>MultiHubFollower</code> that tracks a per-peer
+  <code>seq</code> cursor, fetches a peer's events past it through an injected transport
+  (<code>store_fetcher</code> reads a peer <code>EventStore</code> over its <code>read_since</code> seam), folds the union,
+  and returns the observed view. Network fetchers also expose the peer's latest
+  wire-version negotiation and welcome-frame clock skew, so a follower can report
+  whether timestamp-ordered evidence is being read across materially skewed hubs.
+  Observe-only by construction: it grants no claim and, losing a peer, simply stops
+  advancing that peer's cursor — the fail-closed posture. The complete fetched batch is
+  validated before publication: an equivocation freezes the prior view and cursor,
+  quarantines the peer, and, when a journal is configured, records bounded digest-only
+  evidence. Quarantine survives restart and only an explicit operator recovery naming a
+  new log generation or accepted checkpoint clears it. Gaps and unseen rollback sequences
+  also fail before publication. It is exposed to operators as <code>synapse multihub observe</code>
+  (the walkthrough below).</li>
+<li><code>core/multihub_wire.py</code>, <code>core/handlers/multihub.py</code>, and <code>core/multihub_transport.py</code> —
+  the cross-host pull: a request/snapshot message pair on the hub server lets a peer ask for
+  the events past a cursor, and <code>network_fetcher</code> drops a network reader into the same
+  follower in place of <code>store_fetcher</code>. <code>core/multihub_federation.py</code> gates the pull
+  through the optional library authoriser (federation policy composed with peer
+  verification). <code>network_fetcher</code> defaults to no pull-side authoriser; the CLI
+  <code>synapse multihub follow</code> selects an endpoint and optional token/server pin,
+  rather than installing that library policy automatically.</li>
+<li><code>core/multihub_serving.py</code> — the serving-side mirror of that gate. A hub configured with a
+  <code>MultiHubServingPolicy</code> reads the certificate the peer presents on the <strong>live</strong> mutual-TLS
+  connection, or accepts the explicitly configured registration-identity alternative,
+  and runs <code>authorise_multihub_peer</code>. The optional library pull-side policy uses
+  the same composition. A peer without its configured grant or valid identity proof is
+  answered with an empty snapshot — the same shape as "no new events", without
+  disclosing log contents. Connection/handshake metadata remains a separate
+  surface. A hub with no policy refuses every peer — the gate is fail-closed by
+  default.</li>
+</ul>
+<p>The production CLI loads that policy through <code>--multihub-serving-policy FILE</code>.
+The strict version-one JSON names one audited federation store, one client CA,
+and exact sender/domain/namespace/signing-key grants. Relative paths resolve
+beside the policy; unsafe, symlinked, duplicate, unknown, or inconsistent input
+refuses startup. Native TLS requests a client certificate for multi-hub frames
+while ordinary local clients may still connect without one; the multi-hub gate
+then denies a missing, revoked, wrongly pinned, or out-of-scope identity.</p>
+<p>A grant may also name an <code>identity_key_id</code>. That peer then proves its sender
+without a client certificate:</p>
+<ul>
+<li>The hub must run with <code>--identity-trust FILE --require-identity-binding</code>.</li>
+<li>That bundle must hold the key, unrevoked, bound to the grant's <code>sender</code>.
+  Otherwise the hub refuses to start, because the grant could never be met.</li>
+<li>The peer signs its first frame with that key: <code>synapse hub
+  --peer-identity-key</code>, or a Fleet follower's <code>identity</code> key.</li>
+<li>The hub records the key a registration was verified under against the bundle,
+  never a trust-on-first-use key. The identity key then stands in for the
+  certificate. The serving policy still evaluates the configured peering,
+  namespace and credential grants. This registration proof does not establish
+  an Ed25519 signature on every request or returned journal event.</li>
+<li>A signature survives a TLS-terminating proxy, where a client certificate does
+  not. The grant proves the peer for log pulls and for forwarded claims,
+  messages, operator relays and dead-letter forwards alike.</li>
+<li>A grant without <code>identity_key_id</code> still requires the live certificate, and its
+  peering still needs a certificate pin.
+The policy, federation store, and client-CA file must each be owned by the
+effective hub service user and use mode <code>0400</code> or <code>0600</code>. Core captures all
+three through full-component no-follow descriptor reads; OpenSSL receives the
+captured CA bytes and never reopens the configured path.</li>
+</ul>
+<p>An admitted log pull reads the selected hub's complete retained journal window,
+not a per-project projection. The grant's namespace is an admission check,
+not an event filter. Share a journal only with a peer entitled to that data;
+private-channel membership does not turn this export into tenant isolation.
+Attachment bytes have their separate recipient grant below.</p>
+<h3 id="content-identity-quarantine-and-recovery">Content identity, quarantine, and recovery<a class="headerlink" href="#content-identity-quarantine-and-recovery" title="Permanent link">&para;</a></h3>
+<p>The honest-peer convergence contract requires one immutable value for every
+<code>(hub_id, seq)</code>. Core fingerprints the authoring hub, sequence, exact timestamp,
+event kind, and recursively type-tagged payload. Mapping insertion order does not
+change the digest; payload type changes do. Wall-clock time remains display metadata
+and never resolves a collision.</p>
+<p>If an authenticated, pinned, or signed peer presents a second fingerprint for an
+accepted identity, authentication does not excuse the conflict. The follower validates
+the whole candidate batch before replacing its event union, cursor, protocol metadata,
+or clock-skew metadata. It then refuses the batch, retains the prior observed state,
+and blocks subsequent automatic polls for that peer. A durable watcher appends one
+<code>multihub_equivocation</code> record with the peer, sequence, both SHA-256 fingerprints,
+local detection time, and observer identity; it never stores the event payload. These
+rows and explicit recoveries project through <code>universal-receipts</code> as <code>federation</code>
+evidence.</p>
+<p>Recovery is a ceremony, not a reconnect. The operator must identify who accepted the
+recovery, provide a reason (stored only as a digest), and name the log generation or
+checkpoint the operator accepted. Core commits <code>multihub_equivocation_recovery</code> before
+discarding that peer's old observed history and cursor. The next poll begins from zero
+after that recorded ceremony; the current wire does not independently attest the
+generation label. A stronger signed hash chain with previous-event digests and checkpoint
+verification remains future work; this containment detects collisions and cursor-shape
+violations but does not claim Byzantine consensus.</p>
+<p>For the built-in durable watcher, stop the local hub and run:</p>
+<div class="highlight"><pre><span></span><code>synapse<span class="w"> </span>multihub<span class="w"> </span>recover<span class="w"> </span>--journal<span class="w"> </span>./hub.db<span class="w"> </span>--peer-id<span class="w"> </span>west<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--operator<span class="w"> </span>incident-commander<span class="w"> </span>--reason<span class="w"> </span><span class="s2">"checkpoint verified"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--new-log-generation<span class="w"> </span>west-generation-2
+</code></pre></div>
+<p>Restart only after that command succeeds. It refuses an unknown or already recovered
+peer and cannot silently clear a live process's in-memory quarantine.
+Recovering one peer leaves other peers' quarantines in place. If the command
+reports a journal error, check the journal and the recorded recovery events
+before retrying. A second invocation for an already recovered peer exits
+with code 2 without appending another recovery.</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">"version"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"federation_store"</span><span class="p">:</span><span class="w"> </span><span class="s2">"federation.json"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"client_ca_file"</span><span class="p">:</span><span class="w"> </span><span class="s2">"client-ca.pem"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"grants"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">    </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"sender"</span><span class="p">:</span><span class="w"> </span><span class="s2">"syn-west"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"domain_id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"west.example"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"namespace"</span><span class="p">:</span><span class="w"> </span><span class="s2">"PROJECT"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"signing_key_id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"PROJECT:hub:2026-07"</span>
+<span class="w">    </span><span class="p">},</span>
+<span class="w">    </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"sender"</span><span class="p">:</span><span class="w"> </span><span class="s2">"fleet-behind-proxy"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"domain_id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"fleet.example"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"namespace"</span><span class="p">:</span><span class="w"> </span><span class="s2">"PROJECT"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"signing_key_id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"PROJECT:fleet:2026-09"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"identity_key_id"</span><span class="p">:</span><span class="w"> </span><span class="s2">"fleet-behind-proxy-2026-09"</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">  </span><span class="p">]</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>Outbound secure routes share one paired owner-only identity configured by
+<code>--multihub-client-certfile</code> and <code>--multihub-client-keyfile</code>. Every such watch,
+claim, or relay route must also carry its named SHA-256 server pin. Claim and
+relay maps stay independent, and the relay connector is also used for the
+content-free dead-letter escalation pointer. Captured client material is loaded
+at process startup; rotate it by restarting the Core hub.
+Use <code>--require-relay-reason</code> to make every governed action explain itself and
+<code>--require-two-person-relay</code> to hold it for a distinct trust-domain principal;
+these policies apply equally to direct and routed relays. On a journal-backed
+hub, a validated inbound pending audit restores only the first-principal quorum
+after restart. A later terminal audit removes it, and malformed or contradictory
+evidence restores no quorum. Keyed pending, applied, and completed-quorum no-op
+verdicts exact-replay only after the current peer certificate, relay scope, and
+namespace ownership are authorised again.</p>
+<ul>
+<li><code>core/multihub_watch.py</code> — the hub's own standing follower: polls each operator-named
+  peer over that same pull, folds the observed claims with the gate's namespace
+  derivation, and holds the per-namespace asserting-hub view partition detection
+  consumes. Opt-in via <code>--multihub-watch</code>; fail-closed for authority (a failed poll
+  keeps the last successful observation; a non-UTF-8 frame or an event with an empty
+  <code>kind</code>, lone surrogates, or non-finite numbers fails only that poll closed with the
+  cursor unadvanced while the watch keeps polling and without quarantining the peer
+  unless equivocation is proven).</li>
+<li><code>observed_peers.py</code> — the operator-surface adapter for the same read-only pull:
+  <code>synapse who</code>, <code>synapse status</code>, <code>synapse state</code>, and <code>synapse dashboard</code> accept
+  repeatable <code>--observed-peer HUB=URI</code> flags, fold each peer locally, and render
+  the result as <code>observed@HUB</code> advisory state without changing the local hub. When
+  the peer advertises a usable welcome timestamp, the row and JSON payload include
+  local-minus-peer clock skew alongside cursor lag.</li>
+</ul>
+<h2 id="observing-a-peer-a-two-hub-walkthrough">Observing a peer — a two-hub walkthrough<a class="headerlink" href="#observing-a-peer-a-two-hub-walkthrough" title="Permanent link">&para;</a></h2>
+<p>The read-side layer above lets one operator <em>observe</em> another hub's coordination with no
+cross-hub service running. On a single machine — or any shared filesystem — run two hubs
+with separate event stores, do some work on each, and read the other's state.</p>
+<h3 id="1-run-two-hubs">1. Run two hubs<a class="headerlink" href="#1-run-two-hubs" title="Permanent link">&para;</a></h3>
+<p>Each hub owns its own durable event store (<code>--db</code>):</p>
+<div class="highlight"><pre><span></span><code>synapse<span class="w"> </span>hub<span class="w"> </span>--port<span class="w"> </span><span class="m">8876</span><span class="w"> </span>--db<span class="w"> </span>./east.db<span class="w"> </span><span class="p">&amp;</span>
+synapse<span class="w"> </span>hub<span class="w"> </span>--port<span class="w"> </span><span class="m">8877</span><span class="w"> </span>--db<span class="w"> </span>./west.db<span class="w"> </span><span class="p">&amp;</span>
+</code></pre></div>
+<h3 id="2-coordinate-on-each">2. Coordinate on each<a class="headerlink" href="#2-coordinate-on-each" title="Permanent link">&para;</a></h3>
+<p>Declare a task on each hub, and claim a file scope on one:</p>
+<div class="highlight"><pre><span></span><code>synapse<span class="w"> </span>task<span class="w"> </span><span class="nb">declare</span><span class="w"> </span>build<span class="w"> </span>--title<span class="w"> </span><span class="s2">"Build the wheel"</span><span class="w"> </span>--uri<span class="w"> </span>ws://localhost:8876
+synapse<span class="w"> </span>git-claim<span class="w"> </span>build<span class="w"> </span>--paths<span class="w"> </span>src/<span class="w"> </span>--uri<span class="w"> </span>ws://localhost:8876
+
+synapse<span class="w"> </span>task<span class="w"> </span><span class="nb">declare</span><span class="w"> </span>docs<span class="w"> </span>--title<span class="w"> </span><span class="s2">"Write the docs"</span><span class="w"> </span>--uri<span class="w"> </span>ws://localhost:8877
+</code></pre></div>
+<h3 id="3-observe-the-peer">3. Observe the peer<a class="headerlink" href="#3-observe-the-peer" title="Permanent link">&para;</a></h3>
+<p>East's operator reads west's coordination, read-only, straight from its event store:</p>
+<div class="highlight"><pre><span></span><code>synapse<span class="w"> </span>multihub<span class="w"> </span>observe<span class="w"> </span>--peer-db<span class="w"> </span>./west.db<span class="w"> </span>--peer-id<span class="w"> </span>west
+</code></pre></div>
+<div class="highlight"><pre><span></span><code>observing peer 'west' — 1 tasks, 0 progress notes, 0 observed claims
+board (verified causal heads; display LWW among unresolved heads — non-authoritative):
+  [open] docs — Write the docs [display source west#1 @ 1]
+</code></pre></div>
+<p>And west's operator observes east — including east's claim, which appears as an
+<em>observed</em> claim, never granted locally:</p>
+<div class="highlight"><pre><span></span><code>synapse<span class="w"> </span>multihub<span class="w"> </span>observe<span class="w"> </span>--peer-db<span class="w"> </span>./east.db<span class="w"> </span>--peer-id<span class="w"> </span>east
+</code></pre></div>
+<div class="highlight"><pre><span></span><code>observing peer 'east' — 1 tasks, 0 progress notes, 1 observed claims
+board (verified causal heads; display LWW among unresolved heads — non-authoritative):
+  [open] build — Build the wheel [display source east#1 @ 1]
+observed claims (advisory — not granted):
+  build -&gt; &lt;agent&gt; @ east
+</code></pre></div>
+<p><code>observe</code> reads the peer's event store through the same <code>read_since</code> seam the follower
+uses — SQLite WAL lets it read alongside the live peer hub — and prints the folded state.
+It grants nothing: a peer's claim is advisory here, and a real claim is still made on the
+owning hub. Add <code>--json</code> for a machine-readable <code>ObservedState</code>. The JSON retains the
+existing <code>board</code> records and adds <code>board_policy</code> plus per-task <code>board_provenance</code>, including
+the complete <code>event_fingerprint</code> needed by <code>task declare|update --causal-parent</code>. Consumers
+must not use the display winner as authoritative task truth. A <code>causal: true</code> provenance
+means a verified parent chain selected a unique head, not that the observed board grants
+local authority.</p>
+<p>If two hubs publish different updates to the same parent, both updates
+remain visible as contenders. The parent cannot win even if its clock ran
+ahead. A subsequent update on one hub can resolve the conflict by citing
+the other update as its causal parent. Its local sequence already covers
+the first update. If explicit references create a cycle, the fold discards
+those references for that task and keeps the per-hub sequence order.</p>
+<p>Malformed parent metadata is privately refused before a local task write or
+retry-key result is committed. Authored validation reasons are preserved;
+unexpected parser faults return fixed text. A corrected request can reuse the
+same key. Invalid observed parent metadata remains <code>invalid</code> provenance and
+never suppresses a contender; the typed refusal keeps <code>ValueError</code> compatibility.</p>
+<h3 id="4-follow-a-peer-over-the-network">4. Follow a peer over the network<a class="headerlink" href="#4-follow-a-peer-over-the-network" title="Permanent link">&para;</a></h3>
+<p>When the peer is on another host with no shared filesystem, <code>follow</code> pulls its event log
+over a real connection instead of reading a file. It asks the peer for the events past a
+cursor and folds the same observed view:</p>
+<div class="highlight"><pre><span></span><code>synapse<span class="w"> </span>multihub<span class="w"> </span>follow<span class="w"> </span>--peer-uri<span class="w"> </span>wss://west.example:8876/<span class="w"> </span>--peer-id<span class="w"> </span>west
+</code></pre></div>
+<div class="highlight"><pre><span></span><code>observing peer 'west' — 1 tasks, 0 progress notes, 0 observed claims
+board (verified causal heads; display LWW among unresolved heads — non-authoritative):
+  [open] docs — Write the docs [display source west#1 @ 1]
+</code></pre></div>
+<p><code>follow</code> is the network counterpart of <code>observe</code>: it drops a network fetcher into the same
+follower, so it grants nothing either and a peer's claim stays advisory. Pass <code>--token</code> for
+a secured peer hub, <code>--limit</code> to bound the batch, and <code>--json</code> for the machine-readable
+<code>ObservedState</code>. The peer's serving policy independently admits the requesting
+connection or returns an empty refused view. A token or server pin alone does
+not satisfy a configured client-certificate/registration grant. The bare CLI
+does not provision those credentials or install the library pull-side
+<code>peer_authoriser</code>; configure a compatible Core/Fleet or library peer profile.
+When a library authoriser is supplied, its denial stops the fetch before connecting.</p>
+<p>For a <code>wss://</code> peer whose certificate is self-signed or private-CA, pass
+<code>--pin sha256:&lt;hex&gt;</code> to trust the peer by its live certificate pin instead of a
+CA chain — the same pin recorded in the peer's federation bundle and printed by
+<code>synapse federation fetch</code>:</p>
+<div class="highlight"><pre><span></span><code>synapse<span class="w"> </span>multihub<span class="w"> </span>follow<span class="w"> </span>--peer-uri<span class="w"> </span>wss://west.example:8876/<span class="w"> </span>--peer-id<span class="w"> </span>west<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--pin<span class="w"> </span>sha256:9b1f63a2c8d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0
+</code></pre></div>
+<p>The pin is compared against the certificate presented on the TLS socket before
+any snapshot frame is decoded; a mismatch, a missing certificate, or a plaintext
+<code>ws://</code> URI fails the pull closed and the follower's cursor stays unadvanced.
+The library counterpart is
+<code>synapse_channel.core.multihub_transport.pinned_connector</code>.</p>
+<p>On connect, the network fetcher also reads the peer hub's advertised
+<code>welcome.protocol_version</code>. A mismatch does not fail the pull: the fetcher logs an
+operator-visible warning, records the negotiated lowest-common wire version for
+the <code>MultiHubFollower</code>, and keeps optional features gated to that effective
+version. Peers that omit the field are treated as legacy wire version <code>1</code>.</p>
+<h3 id="4a-add-observed-peers-to-operator-surfaces">4a. Add observed peers to operator surfaces<a class="headerlink" href="#4a-add-observed-peers-to-operator-surfaces" title="Permanent link">&para;</a></h3>
+<p>The day-to-day operator surfaces can show the same advisory peer state without
+switching to the dedicated <code>multihub</code> command:</p>
+<div class="highlight"><pre><span></span><code>synapse<span class="w"> </span>who<span class="w"> </span>--observed-peer<span class="w"> </span><span class="nv">west</span><span class="o">=</span>wss://west.example:8876/
+synapse<span class="w"> </span>status<span class="w"> </span>--json<span class="w"> </span>--observed-peer<span class="w"> </span><span class="nv">west</span><span class="o">=</span>wss://west.example:8876/
+synapse<span class="w"> </span>state<span class="w"> </span>--observed-peer<span class="w"> </span><span class="nv">west</span><span class="o">=</span>wss://west.example:8876/
+synapse<span class="w"> </span>dashboard<span class="w"> </span>--observed-peer<span class="w"> </span><span class="nv">west</span><span class="o">=</span>wss://west.example:8876/
+</code></pre></div>
+<p>Each command fetches the peer with the multi-hub log request path, folds the
+events locally, and labels output <code>observed@west</code>. A peer outage renders an
+unreachable peer row; it does not make the local hub unhealthy and does not
+grant, revoke, or route a local claim. Use <code>--observed-token</code> for secured peers
+and <code>--observed-timeout</code> to bound each pull. For a self-signed <code>wss://</code> peer, add
+<code>--observed-pin HUB=sha256:&lt;hex&gt;</code> (repeatable) — the same pull-side certificate
+pin as <code>multihub follow --pin</code>; a pin naming a hub that <code>--observed-peer</code> does
+not fetch is refused, so a typo cannot silently leave the real peer unpinned. When the peer's welcome frame
+carries a finite timestamp, <code>who</code> rows include <code>skew=+/-Ns</code>, <code>status</code> includes
+the largest observed absolute skew, and JSON outputs carry
+<code>clock_skew_seconds</code>.</p>
+<h3 id="5-trace-causality-across-the-hubs">5. Trace causality across the hubs<a class="headerlink" href="#5-trace-causality-across-the-hubs" title="Permanent link">&para;</a></h3>
+<p>With both logs at hand, <code>synapse causality causes ./east.db west:9 --peer west=./west.db</code>
+answers the causality queries over the <em>merged</em> logs: events keep their global identity
+<code>hub:seq</code>, the recorded relations (lifecycle, dependency, contention) are derived over the
+deterministic merged order, and an edge whose endpoints two different hubs authored is
+tagged <code>federation</code> with the underlying relation as its basis — so a release on one hub
+that satisfied a <code>depends_on</code> claimed on another renders as <code>federation:dependency</code>. The
+same honesty boundary as the fold applies: cross-hub precedence is ordered by event
+timestamps across the hubs' clocks (there is no shared sequence), so a federation edge is
+clock-ordered evidence, and the query observes and grants nothing. See
+<a href="../cli/">the CLI guide</a> for a worked cross-hub example.</p>
+<p>For encrypted journals, supply one owner-only key file with <code>--db-key-file</code>.
+The primary and all peers must use the same SQLCipher key. A rejected key
+stops the whole query before it prints any results.</p>
+<p>If the operator has measured peer skew from <code>synapse doctor --federation-peer</code>
+or an observed-peer pull, pass it into the offline causality report:</p>
+<div class="highlight"><pre><span></span><code>synapse<span class="w"> </span>causality<span class="w"> </span>causes<span class="w"> </span>./east.db<span class="w"> </span>west:9<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--peer<span class="w"> </span><span class="nv">west</span><span class="o">=</span>./west.db<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--clock-skew<span class="w"> </span><span class="nv">west</span><span class="o">=</span>-6.4<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--skew-warn-seconds<span class="w"> </span><span class="m">5</span>
+</code></pre></div>
+<p>The report then adds a clock-skew warning when the absolute skew exceeds the
+threshold; <code>--json</code> carries the same warning in <code>clock_skew</code>, and <code>--dot</code> emits
+it as a Graphviz comment. The warning does not change the graph. It tells the
+operator that cross-hub ordering is timestamp evidence outside the configured
+clock-agreement bound.</p>
+<h3 id="where-this-stops">Where this stops<a class="headerlink" href="#where-this-stops" title="Permanent link">&para;</a></h3>
+<p>The cross-host event-log pull above now ships, so a hub can <em>observe</em> another over a real
+connection. Serving admission is enforced independently; a configured library
+pull-side authoriser adds its own pre-connect check (<code>MultiHubServingPolicy</code>, see
+<a href="#boundaries">Boundaries</a>). Opt-in claim forwarding also ships: a hub configured with
+<code>--namespace-owner</code> and <code>--claim-peer HUB_ID=URI</code> routes a remote-owned claim to that
+namespace's owning hub and relays the owner's verdict. A claimant that holds the live lease
+and repeats its claim through the peer renews the lease on the owner, as a direct repeat does;
+a supervised renewal (<code>renew_epoch</code>) still needs a direct connection to the owning hub.
+Cross-hub messaging ships as well:
+with <code>--message-peer HUB_ID=URI</code> agents address seats on a peer as <code>PROJECT/seat@HUB_ID</code> (see
+<a href="#messages-across-hubs">Messages across hubs</a>). What remains outside this design is
+automatic peer discovery, global consensus, and a merge that could turn observed peer state
+into local claim authority.</p>
+<h2 id="state-split-by-what-merges">State, split by what merges<a class="headerlink" href="#state-split-by-what-merges" title="Permanent link">&para;</a></h2>
+<p>Coordination state is not one thing; each kind has a different merge story.</p>
+<ul>
+<li><strong>Durable event log</strong> — append-only and the natural sync unit. Each hub's events
+  carry a hub id and a per-hub monotonic sequence, so the union of two logs is a
+  grow-only set keyed by <code>(hub_id, seq)</code>. Replaying the union in
+  <code>(timestamp, hub_id, seq)</code> order is deterministic, but that total order is not a
+  vector clock and does not establish cross-hub causality. The grow-only union is
+  the one piece that is genuinely CRDT-shaped.</li>
+<li><strong>Presence</strong> — last-writer-wins per agent, keyed by hub id; an agent is present
+  on the hub it connected to, and a peer view is advisory.</li>
+<li><strong>Progress notes and the board plan</strong> — notes are grow-only. The observed board
+  verifies optional content-bound, same-task parent references and removes proven
+  ancestors. It uses whole-record LWW ordered by <code>(timestamp, hub_id, seq)</code> only
+  among the remaining unresolved heads, with visible winner provenance. It is
+  useful for a convergent operator view but is not authoritative task state;
+  unrelated or incompletely linked heads remain unresolved and are not called
+  concurrent. Their fallback LWW display selection remains non-causal. A
+  clock-ahead older ancestor cannot override its verified causal descendant.</li>
+<li><strong>Capability cards</strong> — LWW per agent id, mergeable.</li>
+<li><strong>Claims</strong> — <strong>not mergeable.</strong> A claim is a lease that must be unique per file
+  scope; two hubs independently granting the same scope is precisely the collision
+  the claim exists to prevent. Claims need ownership or consensus, never a merge.</li>
+</ul>
+<h2 id="claims-without-a-merge">Claims without a merge<a class="headerlink" href="#claims-without-a-merge" title="Permanent link">&para;</a></h2>
+<p>Because claims are mutual exclusion, the design routes them by <strong>namespace
+ownership</strong>, reusing the domain model the federated trust model already defines:</p>
+<ul>
+<li>Operators configure exactly <strong>one authoritative hub</strong> per project namespace
+  in a consistent ownership map. Within that profile, claims are granted only
+  by the configured owner; observed peer claims cannot become a local grant.</li>
+<li>A peer hub does not grant claims for a namespace it does not own; it can read the
+  owning hub's claim state (advisory, eventually consistent) but routes a real
+  claim request to the owner.</li>
+<li>Cross-namespace work that needs scopes from two owners is a coordinated, explicit
+  hand-off between owners, not a silent merge.</li>
+<li>When the assertion feed detects two hubs claiming a namespace, the configured
+  ownership gate <strong>refuses new grants</strong> until the conflict is resolved. It cannot
+  detect a misconfigured peer that has never been observed.</li>
+</ul>
+<p>The configured owner grants within its uncontested namespaces without a network
+round-trip. A persisted contested namespace remains refused through an outage.
+The <em>observed</em> view of other namespaces is eventually consistent; there is no
+global consensus or fencing of independent external processes.</p>
+<p>The resolution behind this rule ships in <code>core/namespace_ownership.py</code>: a
+<code>NamespaceOwnership</code> map records the single owning hub per namespace and resolves a
+namespace to <em>local</em> (grant here), <em>remote</em> (a named peer owns it), <em>ungoverned</em>, or
+<em>partitioned</em>, the last two failing closed. A hub configured with such a map enforces
+it on the grant path — a claim whose namespace (derived from the agent identity, as the
+ACL derives it) the hub does not own is refused with a <code>claim_denied</code> naming the owning
+hub, so the caller knows where to route it; a hub with no map grants every namespace, as
+a single hub does today. The networked half now ships too, opt-in: a hub configured with
+<code>claim_peers</code> (a route to each owning hub) forwards a remote-owned claim from the
+origin half (<code>core/multihub_claim_forwarding.py</code>) over a connection through
+<code>core/multihub_claim_transport.py</code>, the owner grants it on the serving side
+(<code>core/handlers/multihub_claim.py</code>), and the verdict is relayed to the claimant — a grant
+carrying the owner's authentic lease. An unreachable owner falls back to the refusal that
+names the owner, fail-closed. Runtime partition detection ships too, opt-in: a hub wired with
+an <code>observed_asserting_hubs</code> feed resolves a namespace a peer is observed contesting to
+<em>partitioned</em> and refuses the claim, even on its own local grant path; <code>asserting_owners</code>
+builds that feed from a follower's observed claims. What is <strong>not</strong> yet built is the hub
+auto-discovering peers: the hub populates the feed only from the operator-named standing
+follower configured by repeatable <code>--multihub-watch PEER=URI</code> flags.</p>
+<h2 id="messages-across-hubs">Messages across hubs<a class="headerlink" href="#messages-across-hubs" title="Permanent link">&para;</a></h2>
+<p>Messages are not state, so they need no merge. They are forwarded directly to the hub
+that hosts the recipient. An agent addresses a seat on a peer as <code>PROJECT/seat@HUB_ID</code>.
+The origin hub forwards a chat, a version-three delivery intent or a roster request over a
+per-forward connection (<code>core/message_forward_transport.py</code>) to the peer named by
+<code>synapse hub --message-peer HUB_ID=URI</code>. The receiving hub
+(<code>core/handlers/message_forward.py</code>) serves it under the same <code>MultiHubServingPolicy</code>
+that gates claim forwarding and event-log serving. The peer must hold a grant and present
+its configured certificate or registration-identity proof, and the target's project namespace must be listed in the
+peer's federation peering.</p>
+<ul>
+<li><strong>Bounded outage recovery.</strong> On a journal-backed hub, chat is written to a persistent outbox
+  (<code>core/message_forward_ledger.py</code>) before its first attempt and retried with backoff
+  until the peer answers or the forward expires (<code>--message-forward-ttl</code>, default 24 hours).
+  A hub without a journal uses an in-memory ledger. Expiry, storage failure and
+  loss of the selected store remain boundaries; this is not unlimited delivery.</li>
+<li><strong>Retained-answer deduplication.</strong> A retry carries the same <code>forward_id</code>, and the receiving
+  hub replays its retained record of <code>(origin_hub, forward_id)</code>. This does not
+  establish exactly-once external effects across every crash or store loss.</li>
+<li><strong>Bound origin attribution.</strong> A forwarded sender appears as <code>seat@ORIGIN_HUB</code>, with the origin
+  taken from the authenticated connection. Local seats may not use <code>@</code> names. A forwarded
+  requester never gains active task control (<code>interrupt</code> or <code>steer</code>).</li>
+<li><strong>The sender learns what happened.</strong> A requested receipt reports <code>pending</code>,
+  <code>accepted</code>, <code>duplicate</code>, <code>refused</code> or <code>expired</code>. A settlement reaches an offline
+  sender on its next registration.</li>
+</ul>
+<p>On a running origin hub, an initial attempt and overlapping retry sweeps share
+one exchange for the same durable forward. Other forwards remain independent.
+Cancellation releases that exchange's transient ownership; a later retry keeps
+the same <code>forward_id</code>. Expiry remains final even if an already running peer
+exchange answers later.</p>
+<p>Terminal sender notifications also share one owner. A successful local send
+marks the notification complete; an unavailable sender leaves it pending for
+registration, including after an origin restart. This prevents duplicate
+healthy projections; it does not turn an interrupted or uncertain send into an
+exactly-once guarantee. Transport failures and peer error frames produce fixed
+diagnostics for the sender, the receipt and the forward ledger, never raw
+exceptions or peer connection details. The cause goes to the origin hub's own
+log as a warning on the <code>synapse.message_forward</code> logger, written as a quoted
+literal so a peer cannot add lines to the log and cut to 400 characters. The
+peer URI appears as <code>scheme://host:port/path</code>, without its userinfo or query,
+and the connect token is masked.
+The existing health and metrics backlog counts include pending entries whose
+exchange is currently running; transient ownership adds no durable outbox state.</p>
+<p><code>synapse who --hub HUB_ID</code> shows a peer's roster as far as the peer lets this hub see it.
+Forwarding is one hop between configured peers, with no relay chain, cross-hub broadcast
+or discovery. The wire contract is in the
+<a href="../protocol/#cross-hub-message-forwarding-wire-version-5">protocol reference</a>.</p>
+<h2 id="sync-transport">Sync transport<a class="headerlink" href="#sync-transport" title="Permanent link">&para;</a></h2>
+<p>Sync rides the existing seams rather than inventing a new protocol surface: a peer
+replays another hub's event log from a cursor (the <code>ingest</code>/relay seam),
+authenticated by the mTLS peer trust bundle, and folds the mergeable state in.
+Because an honest append-only log is the CRDT-shaped unit, "sync" is mostly "replay
+the peer's log since my cursor, verify its content bindings, and apply the folds";
+conflicting identities fail closed instead of merging, and only namespace-ownership
+changes need an explicit, operator-confirmed step.</p>
+<p>A peer serves its log through the public view (<code>core/multihub_public_view.py</code>, version
+<code>public-v3</code>), and a follower applies the same view to everything it fetches. The view
+denies by default, by kind. A kind with a named follower consumer is served with only the
+fields its consumers read, the operation records lose their request keys, and
+<code>ledger_task</code> is served unchanged. Every other kind keeps its sequence, time and kind, and
+arrives as the stub <code>{"_withheld": "public-v3"}</code>, so the log stays contiguous while
+principals, session identifiers and token identifiers stay in the owner's own journal. A
+new kind is withheld until it is listed with its consumer.</p>
+<table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>Fields served</th>
+<th>View</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>claim</code>, <code>task_update</code>, <code>checkpoint</code>, <code>handoff</code></td>
+<td>the public claim snapshot (<code>TaskClaim.as_dict</code>)</td>
+<td>public-v2</td>
+</tr>
+<tr>
+<td><code>release</code></td>
+<td>the public claim snapshot and <code>via</code></td>
+<td>public-v2</td>
+</tr>
+<tr>
+<td><code>ledger_progress</code></td>
+<td><code>author</code>, <code>kind</code>, <code>posted_at</code>, <code>task_id</code>, <code>text</code></td>
+<td>public-v2</td>
+</tr>
+<tr>
+<td><code>entitlement_advert</code></td>
+<td><code>advert</code>, <code>advertiser</code>, <code>advertiser_key_id</code>, <code>hub_id</code></td>
+<td>public-v2</td>
+</tr>
+<tr>
+<td><code>multihub_partition</code></td>
+<td><code>contesting_hubs</code>, <code>local_hub_id</code>, <code>namespace</code>, <code>outcome</code>, <code>owner_hub_id</code>, <code>transition</code></td>
+<td>public-v2</td>
+</tr>
+<tr>
+<td><code>multihub_heal</code></td>
+<td><code>local_hub_id</code>, <code>namespace</code>, <code>observation_refreshed</code>, <code>outcome</code>, <code>owner_hub_id</code>, <code>previous_contesting_hubs</code></td>
+<td>public-v2</td>
+</tr>
+<tr>
+<td><code>delivery_receipt_immediate</code></td>
+<td><code>delivered</code>, <code>message_seq</code>, and <code>dead_lettered</code></td>
+<td>public-v2; <code>dead_lettered</code> from public-v3</td>
+</tr>
+<tr>
+<td><code>delivery_receipt_deferred</code>, <code>delivery_receipt_expired</code>, <code>delivery_receipt_requested</code></td>
+<td><code>delivered</code>, <code>message_seq</code></td>
+<td>public-v2</td>
+</tr>
+<tr>
+<td>the operation records (<code>operation_declared</code> and the seven others a follower reads)</td>
+<td>every field except <code>request_key</code></td>
+<td>public-v2</td>
+</tr>
+<tr>
+<td><code>ledger_task</code></td>
+<td>every field</td>
+<td>public-v2</td>
+</tr>
+<tr>
+<td>every other kind</td>
+<td>none: the stub <code>{"_withheld": "&lt;view&gt;"}</code></td>
+<td>public-v2</td>
+</tr>
+</tbody>
+</table>
+<p><code>dead_lettered</code> is the one field <code>public-v3</code> adds, for the dead-letter count of a
+mirror's fleet health. It adds one bit to an undelivered receipt: that the message was
+directed. The receipt's target, recipients and reason stay in the owner's journal.</p>
+<p>Every released view stays available, frozen, by version: <code>public_event_view(event,
+version=...)</code> for each of <code>PUBLIC_VIEW_VERSIONS</code>. Upgrading followers before owners
+covers a view that withholds more; it does not cover a view that grows. A follower that
+predates <code>public-v3</code> applies its own view and reads a <code>public-v3</code> owner exactly as it read a
+<code>public-v2</code> owner, without the new field. A follower that keeps rows durably, and stored a
+row under <code>public-v2</code>, must compare a row it reads again under <code>public-v2</code>, because the
+<code>public-v3</code> row carries the new field.</p>
+<p>To commit a log as a follower sees it, <code>run_root(path, view=public_event_view)</code> (exported from
+<code>synapse_channel.federation_api</code>) projects each event before hashing it and streams the store, so
+the root over the public view is built in bounded memory and equals <code>build_root</code> over the
+projected events. The view must return each event with its own sequence number; a view that
+changes one is refused with <code>ValueError</code>.</p>
+<h2 id="local-first-guarantee">Local-first guarantee<a class="headerlink" href="#local-first-guarantee" title="Permanent link">&para;</a></h2>
+<p>An uncontested namespace assigned to the local hub can operate without a peer
+round-trip. A persisted contested namespace keeps refusing new grants during
+an outage until the required healing evidence arrives; offline operation does
+not bypass that safeguard. Sync adds an <em>observed</em> view of
+peer namespaces and a merged history; it never makes a hub depend on a peer to do
+its own work within that configured authority. Static ownership maps and
+observed assertions are not global consensus, and cannot detect a peer never
+successfully observed. Claims do not fence arbitrary external writes.</p>
+<h2 id="boundaries">Boundaries<a class="headerlink" href="#boundaries" title="Permanent link">&para;</a></h2>
+<p>The read-side (merge, fold, follower), the cross-host event-log pull (<code>observe</code> and
+<code>follow</code>), the optional library pull authoriser and independent serving gate
+(<code>MultiHubServingPolicy</code> validates its configured connection proof), the
+namespace-ownership resolution with its local grant-path enforcement
+(<code>NamespaceOwnership</code>), the cross-hub claim forwarding that routes a remote-owned claim to its
+owning hub and relays the verdict (<code>claim_peers</code> + <code>forward_claim</code> +
+<code>handle_multihub_claim_request</code>), and runtime partition detection that refuses a contested
+namespace when fed observed assertions (<code>observed_asserting_hubs</code> + <code>asserting_owners</code>) are
+implemented — and so is the hub feeding those assertions itself from a standing follower of
+its own (<code>core/multihub_watch.py</code>, opt-in via <code>--multihub-watch</code>). The design stays
+deliberately conservative.</p>
+<ul>
+<li><strong>Claims are not a CRDT.</strong> Mutual exclusion is not conflict-free; the design uses
+  single-owner-per-namespace, not claim merging, and fails closed on an ownership
+  partition. The ownership resolution, the local refusal of an unowned namespace, the
+  forwarding of a remote-owned claim to its owner, refusing a contested namespace on
+  observed assertions, the hub's own standing follower feeding those assertions
+  (<code>--multihub-watch</code>), and durable partition/heal transition evidence all ship.</li>
+<li><strong>The merge assumes honest append-only history, not Byzantine consensus.</strong> Exact
+  duplicates are idempotent. A reused <code>(hub_id, seq)</code> with different timestamp, kind,
+  or payload is durable equivocation evidence: the candidate view and cursor stay
+  unpublished and the peer is quarantined. mTLS, pins, and frame signatures authenticate
+  the presenter but do not choose a winning history.</li>
+<li><strong>The observed board is not authoritative.</strong> A valid task parent is a bounded
+  causal assertion: it is accepted only when the named complete event is present,
+  content-bound, and for the same task. That edge can suppress its proven ancestor;
+  it cannot grant a claim. Remaining heads still use deterministic LWW only for
+  display. Missing edges do not prove concurrency, and synchronized clocks,
+  including NTP, do not establish a parent relation. Local board truth, claim
+  authority, and the fail-closed namespace ownership resolver do not consume this
+  display choice.</li>
+<li>It does <strong>not</strong> add a new always-on wire surface casually — the pull is a request/snapshot
+  message pair on the existing hub server, reusing the event log, <code>read_since</code> seam, and
+  mTLS peer bundles; it adds no always-on cross-hub service to the local core.</li>
+<li>Local operation remains conditional on uncontested configured authority;
+  known partitions deliberately prevent new grants until qualified recovery.</li>
+<li>It does <strong>not</strong> introduce a global consensus cluster. There is no single global
+  leader; authority is partitioned by namespace, each hub local-authoritative for
+  its own.</li>
+<li>It makes <strong>no multi-host claim-safety guarantee for two default/unconfigured hubs</strong>:
+  the cross-host pull is observe-only. Multi-host mutual exclusion requires an explicit,
+  consistent namespace-owner map plus the standing watch; the durable transition events
+  evidence that posture but do not replace it with consensus.</li>
+</ul>
+<h2 id="private-attachment-reads">Private attachment reads<a class="headerlink" href="#private-attachment-reads" title="Permanent link">&para;</a></h2>
+<p>An event-log peering never grants attachment access. With wire version six, a
+source operator can separately grant an exact recipient hub, scope, digest and
+expiry through <code>--attachment-recipient-policy</code>. The source composes that grant
+with the peer serving policy on every metadata and chunk request, including
+retries. It reloads the owner-only file on each request; removal or invalidation
+stops subsequent reads. Content and references remain under source authority.
+See <a href="../attachments/#recipient-granted-cross-hub-reads-wire-version-6">recipient-granted reads</a>.
+Python peer consumers use <code>request_attachment</code> with a verified source TLS context
+and expected source hub id. The TypeScript seat client retains its version-four
+local attachment API; it has no peer federation transport.</p>
+<p>A Git claim timeout is an <strong>unknown outcome</strong> (exit <code>3</code>), not proof of denial. Use <code>--confirm-only</code> with the original identity and scope to verify an exact live lease without replaying a mutation. <a href="../git-claims/#claim-outcomes-and-recovery">Claim recovery</a>.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      &copy; 1998–2026 Miroslav Šotek &middot; <a href='https://www.anulum.li'>anulum.li</a>
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["content.code.copy", "navigation.instant", "navigation.tabs", "navigation.top", "navigation.tracking", "search.highlight", "search.suggest", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

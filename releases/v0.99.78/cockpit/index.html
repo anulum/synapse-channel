@@ -1,0 +1,7118 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Local-first multi-agent coordination bus">
+      
+      
+        <meta name="author" content="Miroslav Šotek">
+      
+      
+        <link rel="canonical" href="https://anulum.github.io/synapse-channel/releases/v0.99.78/cockpit/">
+      
+      
+        <link rel="prev" href="../workflows/">
+      
+      
+        <link rel="next" href="../attention/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+    
+    
+      
+        <title>Cockpit user guide - SYNAPSE CHANNEL</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Inter:300,300i,400,400i,700,700i%7CJetBrains+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Inter";--md-code-font:"JetBrains Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/_mkdocstrings.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="deep-purple" data-md-color-accent="amber">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#cockpit-user-guide" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="SYNAPSE CHANNEL" class="md-header__button md-logo" aria-label="SYNAPSE CHANNEL" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            SYNAPSE CHANNEL
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Cockpit user guide
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="deep-purple" data-md-color-accent="amber"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="deep-purple" data-md-color-accent="amber"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/anulum/synapse-channel" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    anulum/synapse-channel
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href=".." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../why-synapse/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Why SYNAPSE
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../mission-critical/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Mission-critical workflows
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../ecosystem/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Group and project map
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../terminal-label/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Terminal label
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../wake-relay/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Wake relay
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../execution-outcomes/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Execution outcomes
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../integrator-contract/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Integrator contract
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../effect-suite/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Effect-safety suite
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../operations/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Operations catalogue
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../contract-conflicts/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Contract conflicts
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../narrow-waist-contracts/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Narrow-waist contracts
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../installation/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Installation
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../build-identity/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Build identity
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../machine-readable-setup/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Machine-readable setup
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../quickstart/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Quick start
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../tutorial/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Tutorial
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../use-cases/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Use cases
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../comparison/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  How it compares
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../integration-demos/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Integration demos
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../interop/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Official-client interop lane
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../go-client/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Go client
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../js-client/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  TypeScript/JavaScript client
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../cross-agent-adapter-kits/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Cross-agent adapter kits
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../opencode/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  OpenCode bridge
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../pi/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  pi participant
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../vendor-watch/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Vendor compatibility watch
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../vendor-discovery/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Vendor and provider discovery
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../provider_matrix/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Model provider matrix
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../provider_pricing/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Provider pricing and budgets
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../claim-guard-hooks/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Provider file-edit claim hooks
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../continuity-hooks/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Claude Code continuity hooks
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../coordination-model/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Coordination model
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../coordination-spec/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Coordination specification
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../formal-verification/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Formal verification
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../invariant-conformance/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Invariant conformance
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../guarantee-register/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Guarantee register
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../agent-air-traffic-control/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Agent Air Traffic Control
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../protocol/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Wire protocol
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../delivery-journal-recovery/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Delivery journal recovery
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../delivery-matrix/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Delivery matrix
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../coverage/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Checking the coverage figure
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../coverage-debt/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Files below 100 % coverage
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../attachments/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Scoped attachments
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../api-stability/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  API and wire stability
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../migration-1.0/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Migration to 1.0
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../streaming/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Bounded streaming responses
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../workflows/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Declarative workflows
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    <li class="md-tabs__item md-tabs__item--active">
+      <a href="./" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Cockpit user guide
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../attention/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Local attention queue
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../review-feedback/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Review feedback to the author
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../verdicts/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Verdicts and corrections
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../studio/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Studio
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../cli/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  CLI reference
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../participant-memory/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Participant memory recall
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../entitlements/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Local account and quota ledger
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../public-surface/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Public surface and stability
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../mcp/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  MCP server
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../mcp-http/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  HTTP MCP
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../mcp-gate/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  MCP bearer gate
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../mcp-registry/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Signed MCP registry
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../grok-remote/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Remote Grok connector
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../git-claims/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Git-native claims
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../policy-engine/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Policy engine
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../agent-trust-graph/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Agent trust graph
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../paranoid-mode/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Paranoid mode
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../team-secure/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Team-secure mode
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../secure-mode/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Secure mode
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../at-rest-encryption/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  At-rest encryption
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../end-to-end-encrypted-channels/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Encrypted channels
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../private-channels/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Private channels
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../differential-privacy-blackboard/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Differential privacy blackboard
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../signed-events-mtls/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Signed events and mTLS
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../aef-verification/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Verifying AEF evidence offline
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../crypto-agility/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Crypto agility
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../export/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Exporting the journal
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../per-message-authentication/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Per-message authentication
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../identity-and-acl/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Identity and ACL
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../signed-capability-cards/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Signed capability cards
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../sandboxed-tools-and-marketplace/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Sandboxed tools and marketplace
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../wasm-sandbox-getting-started/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  WASM sandbox getting started
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../sandbox-threat-model/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  WASM sandbox threat model
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../federated-trust-model/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Federated trust model
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../multi-hub-sync/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Multi-hub sync (CRDT) research
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../managed-github-app/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Managed GitHub App
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../recipes/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Recipes
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../guardrails/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Local guardrails
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../examples/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Examples
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../deployment/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Deployment
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../observability/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Observability
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../compliance/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Retained-log observations
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../reputation/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Advisory agent ranking
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../a2a-validation-receipts/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  A2A validation receipts
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../a2a-deployment-threat-model/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  A2A deployment threat model
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../a2a-conformance/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  A2A conformance matrix
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../protocol-conformance-tests/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Protocol conformance tests
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../benchmarks/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Benchmarks
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../api/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  API reference
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../troubleshooting/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Troubleshooting
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../faq/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  FAQ
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../glossary/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Glossary
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../changelog/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Changelog
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../commercial/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Commercial use
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="SYNAPSE CHANNEL" class="md-nav__button md-logo" aria-label="SYNAPSE CHANNEL" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    SYNAPSE CHANNEL
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/anulum/synapse-channel" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    anulum/synapse-channel
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../why-synapse/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Why SYNAPSE
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mission-critical/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Mission-critical workflows
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ecosystem/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Group and project map
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../terminal-label/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Terminal label
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wake-relay/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Wake relay
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../execution-outcomes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Execution outcomes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../integrator-contract/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Integrator contract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../effect-suite/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Effect-safety suite
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../operations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operations catalogue
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../contract-conflicts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contract conflicts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../narrow-waist-contracts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Narrow-waist contracts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../installation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../build-identity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Build identity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../machine-readable-setup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Machine-readable setup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quick start
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorial/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../use-cases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Use cases
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../comparison/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How it compares
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../integration-demos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Integration demos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../interop/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Official-client interop lane
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../go-client/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Go client
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../js-client/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TypeScript/JavaScript client
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cross-agent-adapter-kits/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cross-agent adapter kits
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../opencode/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    OpenCode bridge
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../pi/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    pi participant
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../vendor-watch/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vendor compatibility watch
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../vendor-discovery/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vendor and provider discovery
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../provider_matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Model provider matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../provider_pricing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Provider pricing and budgets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../claim-guard-hooks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Provider file-edit claim hooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../continuity-hooks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Claude Code continuity hooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../coordination-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Coordination model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../coordination-spec/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Coordination specification
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../formal-verification/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Formal verification
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../invariant-conformance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Invariant conformance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guarantee-register/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guarantee register
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../agent-air-traffic-control/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent Air Traffic Control
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../protocol/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Wire protocol
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../delivery-journal-recovery/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Delivery journal recovery
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../delivery-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Delivery matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../coverage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Checking the coverage figure
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../coverage-debt/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Files below 100 % coverage
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../attachments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Scoped attachments
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api-stability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API and wire stability
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../migration-1.0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migration to 1.0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../streaming/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bounded streaming responses
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../workflows/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Declarative workflows
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cockpit user guide
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cockpit user guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#open-the-cockpit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Open the cockpit
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#private-usage-allowances" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Private usage allowances
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#start-the-cockpit-from-a-source-checkout" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Start the cockpit from a source checkout
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cockpit-client-architecture" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cockpit client architecture
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#unlock-a-protected-dashboard" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Unlock a protected dashboard
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#open-team-and-work-details" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Open team and work details
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Open team and work details">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#find-work-in-progress" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Find work in progress
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#inspect-a-blocked-task" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Inspect a blocked task
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#export-the-task-board" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Export the task board
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#read-the-hud" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Read the HUD
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Read the HUD">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#counter-glossary" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Counter glossary
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#seat-states" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Seat states
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#change-language-and-use-the-in-product-guide" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Change language and use the in-product guide
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#prepare-a-local-setup-without-browser-side-mutation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Prepare a local setup without browser-side mutation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#apply-a-setup-plan-from-the-cockpit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Apply a setup plan from the cockpit
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#use-the-activity-spine" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Use the activity spine
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#follow-shared-selection-and-filters" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Follow shared selection and filters
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#narrow-the-cockpit-to-one-project" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Narrow the cockpit to one project
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Narrow the cockpit to one project">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#look-at-an-observed-peer-hub" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Look at an observed peer hub
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#look-at-the-fleet-mirror" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Look at the Fleet mirror
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#inspect-fleet-communication" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Inspect fleet communication
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#triage-the-attention-queue" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Triage the attention queue
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#work-with-claims-and-tasks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Work with claims and tasks
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#filter-group-and-export-the-signal-log" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Filter, group, and export the signal log
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#use-time-travel-safely" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Use time travel safely
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#build-a-guided-incident-record" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Build a guided incident record
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#read-metrics-audit-and-causality" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Read metrics, audit, and causality
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#send-governed-actions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Send governed actions
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#phone-and-installed-app-use" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Phone and installed-app use
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Troubleshooting
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Troubleshooting">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-cockpit-says-waiting-for-the-hub" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The cockpit says “Waiting for the hub”
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#optional-panels-say-the-feed-is-not-served" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Optional panels say the feed is not served
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-unlock-screen-returns-after-loading" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The unlock screen returns after loading
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#write-controls-are-absent" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Write controls are absent
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-page-is-stale" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The page is stale
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#security-boundaries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Security boundaries
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../attention/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Local attention queue
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../review-feedback/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Review feedback to the author
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../verdicts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Verdicts and corrections
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../studio/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Studio
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../participant-memory/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Participant memory recall
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../entitlements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Local account and quota ledger
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../public-surface/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Public surface and stability
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mcp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MCP server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mcp-http/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP MCP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mcp-gate/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MCP bearer gate
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mcp-registry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Signed MCP registry
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../grok-remote/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Remote Grok connector
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../git-claims/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Git-native claims
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../policy-engine/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Policy engine
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../agent-trust-graph/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent trust graph
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../paranoid-mode/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Paranoid mode
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../team-secure/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Team-secure mode
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../secure-mode/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Secure mode
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../at-rest-encryption/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    At-rest encryption
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../end-to-end-encrypted-channels/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Encrypted channels
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../private-channels/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Private channels
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../differential-privacy-blackboard/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Differential privacy blackboard
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../signed-events-mtls/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Signed events and mTLS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../aef-verification/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Verifying AEF evidence offline
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../crypto-agility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Crypto agility
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../export/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Exporting the journal
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../per-message-authentication/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Per-message authentication
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../identity-and-acl/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Identity and ACL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../signed-capability-cards/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Signed capability cards
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sandboxed-tools-and-marketplace/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sandboxed tools and marketplace
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wasm-sandbox-getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    WASM sandbox getting started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sandbox-threat-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    WASM sandbox threat model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../federated-trust-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Federated trust model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../multi-hub-sync/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multi-hub sync (CRDT) research
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../managed-github-app/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Managed GitHub App
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../recipes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Recipes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guardrails/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Local guardrails
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Examples
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../deployment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Deployment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../observability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Observability
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../compliance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Retained-log observations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reputation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Advisory agent ranking
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../a2a-validation-receipts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A2A validation receipts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../a2a-deployment-threat-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A2A deployment threat model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../a2a-conformance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A2A conformance matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../protocol-conformance-tests/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Protocol conformance tests
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../benchmarks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Benchmarks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../faq/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FAQ
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../glossary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Glossary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../commercial/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commercial use
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#open-the-cockpit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Open the cockpit
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#private-usage-allowances" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Private usage allowances
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#start-the-cockpit-from-a-source-checkout" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Start the cockpit from a source checkout
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cockpit-client-architecture" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cockpit client architecture
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#unlock-a-protected-dashboard" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Unlock a protected dashboard
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#open-team-and-work-details" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Open team and work details
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Open team and work details">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#find-work-in-progress" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Find work in progress
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#inspect-a-blocked-task" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Inspect a blocked task
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#export-the-task-board" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Export the task board
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#read-the-hud" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Read the HUD
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Read the HUD">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#counter-glossary" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Counter glossary
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#seat-states" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Seat states
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#change-language-and-use-the-in-product-guide" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Change language and use the in-product guide
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#prepare-a-local-setup-without-browser-side-mutation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Prepare a local setup without browser-side mutation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#apply-a-setup-plan-from-the-cockpit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Apply a setup plan from the cockpit
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#use-the-activity-spine" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Use the activity spine
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#follow-shared-selection-and-filters" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Follow shared selection and filters
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#narrow-the-cockpit-to-one-project" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Narrow the cockpit to one project
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Narrow the cockpit to one project">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#look-at-an-observed-peer-hub" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Look at an observed peer hub
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#look-at-the-fleet-mirror" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Look at the Fleet mirror
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#inspect-fleet-communication" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Inspect fleet communication
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#triage-the-attention-queue" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Triage the attention queue
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#work-with-claims-and-tasks" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Work with claims and tasks
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#filter-group-and-export-the-signal-log" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Filter, group, and export the signal log
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#use-time-travel-safely" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Use time travel safely
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#build-a-guided-incident-record" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Build a guided incident record
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#read-metrics-audit-and-causality" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Read metrics, audit, and causality
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#send-governed-actions" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Send governed actions
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#phone-and-installed-app-use" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Phone and installed-app use
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#troubleshooting" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Troubleshooting
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Troubleshooting">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-cockpit-says-waiting-for-the-hub" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The cockpit says “Waiting for the hub”
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#optional-panels-say-the-feed-is-not-served" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Optional panels say the feed is not served
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-unlock-screen-returns-after-loading" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The unlock screen returns after loading
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#write-controls-are-absent" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Write controls are absent
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#the-page-is-stale" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The page is stale
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#security-boundaries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Security boundaries
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<!--
+SPDX-License-Identifier: AGPL-3.0-or-later
+Commercial license available
+© Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+© Code 2020–2026 Miroslav Šotek. All rights reserved.
+ORCID: 0009-0009-3560-0851
+Contact: www.anulum.li | protoscience@anulum.li
+-->
+
+<h1 id="cockpit-user-guide">Cockpit user guide<a class="headerlink" href="#cockpit-user-guide" title="Permanent link">&para;</a></h1>
+<p>The React cockpit is SYNAPSE CHANNEL's dense, read-mostly operator interface.
+It combines live fleet state, the durable event tail, communication views,
+claims, tasks, risk, audit evidence, and causality in one local-first page.
+Operator controls are absent unless the dashboard is explicitly armed and the
+browser principal has the matching capability.</p>
+<p>The cockpit is experimental in the current pre-1.0 line. Pin the package
+version when you depend on a specific layout or browser contract.</p>
+<p>The Python dashboard observer accepts decompressed hub messages up to 8 MiB.
+This finite receive bound allows a growing task board to pass the WebSocket
+library's former 1 MiB default while matching the cockpit live-frame ceiling.
+A larger response closes the connection with code <code>1009</code>; split or reduce the
+requested data before retrying. If the retained event log advances while roster,
+claims, and board remain unavailable, check the dashboard's client version and
+receive diagnostics. Unavailable snapshot counts do not prove an empty fleet.</p>
+<h2 id="open-the-cockpit">Open the cockpit<a class="headerlink" href="#open-the-cockpit" title="Permanent link">&para;</a></h2>
+<p>The package carries a build of the cockpit, and the cockpit is the dashboard's
+front door. Start a hub first (the <a href="../quickstart/">quick start</a> covers the hub
+and participants), then the dashboard:</p>
+<div class="highlight"><pre><span></span><code>synapse<span class="w"> </span>dashboard<span class="w"> </span>--port<span class="w"> </span><span class="m">8765</span>
+<span class="c1"># front door (cockpit): http://127.0.0.1:8765/</span>
+<span class="c1"># capabilities JSON: http://127.0.0.1:8765/capabilities.json</span>
+<span class="c1"># not served without --feeds-db: reliability, events, metrics, state-at, merkle-proof, health-anomalies, causality, findings, sessions, waits, operator-actions, receipts, postmortem, operations</span>
+<span class="c1"># not served without --federation-store: federation</span>
+<span class="c1"># not served without --attention-store: attention</span>
+<span class="c1"># not served without --scope-groups: group scopes</span>
+<span class="c1"># dashboard bearer: ~/.local/state/synapse/dashboard/bearer.token (written for this start; a restart writes a new one)</span>
+</code></pre></div>
+<p>Open <code>http://127.0.0.1:8765/</code>. The browser is sent on to <code>/cockpit/</code>, keeping
+any query such as <code>?lang=sk</code>, where the unlock screen asks for the bearer. Read
+it from the file the start names: the start writes a generated bearer there,
+owner-only, and never prints it. The directory is <code>$XDG_STATE_HOME/synapse/dashboard/</code>
+(<code>~/.local/state/...</code> without it); the start refuses when that directory is a
+link or open to other users. With <code>--dashboard-token</code> the bearer is the one you
+gave; with <code>--dashboard-access-file</code> the start names the policy, whose token
+files hold the bearers.</p>
+<p>The start also names each optional surface it does not serve, with the flag
+that turns it on. <code>/capabilities.json</code> says the same to a client, behind the
+same bearer: every optional surface with its path, its flag, and whether this
+start serves it. The setup assistant (<strong>setup</strong> in the HUD) shows that list
+under "What this dashboard serves". A surface asked for without its store
+answers <code>404</code> with <code>&lt;name&gt; feed not configured; start the dashboard with &lt;flag&gt;</code>;
+the list and that answer come from one table, so they agree.</p>
+<h2 id="private-usage-allowances">Private usage allowances<a class="headerlink" href="#private-usage-allowances" title="Permanent link">&para;</a></h2>
+<p>An operator or admin can open <strong>Usage allowances</strong> beside the fleet roster.
+The panel reads the dashboard owner's local entitlement ledger. It shows
+effective remaining quota per account and bucket over <strong>7 days</strong> or <strong>30 days</strong>,
+marks verified resets, and orders the current bars by account lapse. Expand
+<strong>Observation data</strong> below a chart to read its observations in a table.
+All displayed times are UTC.</p>
+<p>Quota and sign-in evidence expire after ten minutes. An elapsed quota reset
+also makes the current value unknown. Unknown and stale values have no current
+meter; an observed zero remains <code>0%</code>. Suspended or lapsed accounts are unavailable.
+Between the 30-second polls, the panel checks account deadlines every second
+using the report time and elapsed browser time. At the first check on or
+after lapse, the account loses its current meters. Historical points remain
+visible. For quota and sign-in freshness, the panel uses the greater of the
+reported age and the age derived from the observation timestamp. A recent
+sign-in can still be visible after plan expiry. Reported limits are advisory and cannot
+guarantee that a request will succeed.</p>
+<p>The <strong>Seat sign-ins</strong> matrix shows only account bindings verified from local
+collector evidence. It identifies the host, seat, provider and observation age.
+A stale binding is marked stale; equal-time contradictory bindings are unknown.
+Collector labels, credential references and account fingerprints are omitted.</p>
+<p>The endpoint is <code>GET /allowances.json?days=7</code> or <code>?days=30</code> (default 30).
+It requires an operator or admin bearer with read capability and a loopback
+dashboard bind. Viewer and open-read access do not grant this private read.
+The panel is absent in observed-peer views. Credential changes discard its
+previous payload immediately. Missing ledgers return an empty account list;
+unreadable or oversized evidence returns a bounded unavailable response.</p>
+<p>By default the server reads
+<code>$XDG_STATE_HOME/synapse-channel/entitlements/ledger.sqlite3</code>
+(<code>~/.local/state/synapse-channel/entitlements/ledger.sqlite3</code> otherwise).
+Select another owner-local ledger with <code>synapse dashboard --allowances-store PATH</code>.
+The dashboard reads it without creating or modifying a ledger.</p>
+<p>If the panel is empty, use the message to choose the next step.</p>
+<ul>
+<li><strong>No accounts</strong>. Have the owner check the ledger selected at startup and
+  the account bindings. A missing file and a ledger without allowance
+  accounts produce the same result.</li>
+<li><strong>No usable readings</strong>. A collector can report an unknown value.
+  For an active bound account, the owner can
+  <a href="../entitlements/#import-subscription-allowance-observations">import a collector reading</a>
+  into the same ledger with <code>synapse entitlements import-allowance</code>.</li>
+<li><strong>No measurements in the selected period</strong>. Switch from 7 to 30 days
+  to look for older readings. Historical readings do not restore a current
+  meter.</li>
+<li><strong>No verified sign-ins</strong>. Sign-in status is unknown. Check that the
+  collector reported a verified binding for the relevant host and seat.</li>
+</ul>
+<h2 id="start-the-cockpit-from-a-source-checkout">Start the cockpit from a source checkout<a class="headerlink" href="#start-the-cockpit-from-a-source-checkout" title="Permanent link">&para;</a></h2>
+<p>A development build of the client replaces the packaged one with
+<code>--cockpit-dist</code>. In a second terminal, build the static cockpit:</p>
+<div class="highlight"><pre><span></span><code><span class="nb">cd</span><span class="w"> </span>clients/cockpit
+npm<span class="w"> </span>ci
+npm<span class="w"> </span>run<span class="w"> </span>build
+<span class="nb">cd</span><span class="w"> </span>../..
+</code></pre></div>
+<p>Then start the loopback dashboard and point it at the build:</p>
+<div class="highlight"><pre><span></span><code>synapse<span class="w"> </span>dashboard<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--port<span class="w"> </span><span class="m">8765</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--cockpit-dist<span class="w"> </span>clients/cockpit/dist
+</code></pre></div>
+<p>Open <code>http://127.0.0.1:8765/</code>, which opens this build.</p>
+<p>Add the durable hub database when you want the event log, reliability,
+metrics, audit, causality, sessions, waits, findings, and time-travel feeds:</p>
+<div class="highlight"><pre><span></span><code>synapse<span class="w"> </span>dashboard<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--port<span class="w"> </span><span class="m">8765</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--cockpit-dist<span class="w"> </span>clients/cockpit/dist<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--feeds-db<span class="w"> </span>./hub.db
+</code></pre></div>
+<p>The dashboard remains useful without <code>--feeds-db</code>. Optional panels say that
+their feed is not configured; they do not turn missing evidence into a zero.
+Use <code>--feeds-db-key-file</code> when the selected hub store is encrypted.</p>
+<p>Configured durable feeds return HTTP 503 with
+<code>dashboard feed unavailable; check server diagnostics</code> when their store or
+response cannot be read or encoded. The browser receives no internal path,
+SQLite error or parser traceback. Check the dashboard server logs and restore
+the selected store; failed responses are not cached, so the next request can
+observe recovery without restarting the dashboard. A missing feed configuration
+still returns 404 naming its enabling flag, and malformed queries retain 400.
+The events, receipts and operator-actions channels in <code>/live.ndjson</code> use the
+same fixed failure detail instead of presenting unavailable evidence as empty.</p>
+<p>Whole-log reliability and causal-health reports are intentionally progressive:
+the exact event tail and lightweight operational feeds start first, then the
+two expensive reports run one at a time and refresh on a two-minute cadence.
+The dashboard server also shares concurrent identical report builds across
+browser tabs and isolates whole-log projection CPU from interactive requests.
+State-at responses use a short, bounded cache by exact query, so repeated tabs
+do not reconstruct the same moment independently. These controls change only
+when evidence is computed, never the evidence or its durable sequence.</p>
+<p>The causal-health response also carries a <strong>local fleet health</strong> summary for the
+risk rail. It reports counts for retained-log claim contention, leases expired
+by the log's final timestamp, receipt-proven dead letters and later recoveries,
+and escalation events. Messages without a requested receipt appear only once
+their target crosses the durable escalation threshold; the report does not
+invent per-message evidence. It is deliberately content-minimized: it contains
+no agent identity, task id, path, message, note, or raw payload. Its sequence
+range and retained-event count state the evidence boundary. It is computed on
+demand from the selected local store, is not persisted as a second report, and
+performs no network or telemetry operation.</p>
+<p>Current dashboards carry the four high-frequency cockpit channels over one
+authenticated, versioned NDJSON connection at <code>/live.ndjson</code>: the fleet
+snapshot, durable events, universal receipts, and governed operator actions.
+Lower-frequency reports retain their deliberately slower independent cadence.
+An older dashboard that answers 404 activates the legacy polling path. A
+transient disconnect first receives bounded reconnect backoff; only an outage
+longer than six seconds starts polling fallback. When the stream returns, its
+snapshot and durable cursor bootstrap replace the fallback without discarding
+the last known presentation. Unchanged snapshots travel as small freshness
+heartbeats instead of retransmitting the complete fleet document.</p>
+<p>Each HTTP stream still obtains its hub snapshot through the configured
+dashboard participant identity. Reconnects and access changes can overlap at
+the HTTP layer, so the server serializes that short-lived hub fetch per
+dashboard instance. It keeps one stable roster identity and respects the hub's
+single-owner name invariant without dropping either browser stream.</p>
+<h2 id="cockpit-client-architecture">Cockpit client architecture<a class="headerlink" href="#cockpit-client-architecture" title="Permanent link">&para;</a></h2>
+<p>The browser shell has explicit responsibility boundaries. <code>App.tsx</code> performs
+only the top-level access, workspace, feed, and panel composition. Stateful
+behaviour that used to share that root component has its own lifecycle owner:</p>
+<ul>
+<li><code>useCockpitReplay</code> owns delayed state-at requests, stale-response rejection,
+  replay slots, and live/history switching;</li>
+<li><code>useCockpitPreferences</code> owns the focus lens, density, theme, and the
+  shareable signal-log hash, including their existing storage boundaries;</li>
+<li><code>useCockpitOverlays</code> owns command and guide entry, setup and detail overlays,
+  trace requests, focus restoration, and fail-closed capability downgrades;</li>
+<li><code>useCockpitToasts</code> compares only consecutive live fleet facts, deduplicates
+  transition notices, and clears timers when the shell locks or unmounts;</li>
+<li><code>useCockpitViewModel</code> derives the immutable panel projections. Replay can
+  replace claims and tasks, but the roster and other non-journalled evidence
+  remain live;</li>
+<li><code>useCockpitFeeds</code> owns only the authenticated multiplexed transport, its
+  bounded compatibility polling path, and the live event-source lifecycle;</li>
+<li><code>useCockpitAuxiliaryFeeds</code> owns the slower reliability, federation, metrics,
+  sessions, waits, and anomaly report stores. Its idempotent start signal and
+  bounded timers keep whole-log reports behind exact history without allowing
+  a hung history endpoint to starve them;</li>
+<li><code>cockpitLiveFrames</code> projects untrusted channel envelopes into snapshot,
+  event, receipt, and operator-action states without React side effects, while
+  <code>cockpitKpis</code> owns headline values, deltas, and the local freshness stamp.</li>
+<li><code>SignalLog</code> composes only the log controls and workspace strips;
+  <code>useSignalLogWorkspace</code> owns live-view freezing, history scrub/pin/compare,
+  and validated post-mortem file lifecycle; <code>SignalLogRows</code> owns the bounded
+  flat and compact evidence views, raw payload expansion, exact navigation,
+  and client-side Merkle-verification verdicts.</li>
+<li><code>ActivitySpine</code> composes the accessible canvas peer, lane labels, legend,
+  and tooltip; <code>useActivitySpine</code> owns live-source, animation, theme/resize,
+  hover, pointer-drag, and keyboard-brush lifecycle; <code>activitySpineCanvas</code>
+  performs the pure 75-second pixel projection and retained-event cutoff.</li>
+<li><code>InspectorTabs</code> owns only accessible tab chrome; <code>useInspectorNavigation</code>
+  owns roving focus and task-to-causality trace hops; <code>InspectorPanel</code> owns
+  lazy panel routing, per-panel evidence defaults, and selection fallbacks.</li>
+<li><code>communicationEvidence</code> normalises retained chat and receipt evidence;
+  <code>communicationModel</code> derives metadata-only nodes, routes, and project traffic;
+  <code>conversationDetail</code> admits body text only for an explicitly selected pair;
+  <code>communicationLayout</code> owns deterministic web geometry and matrix bounds. The
+  stable <code>communications</code> facade keeps existing consumers independent of these
+  internal owners.</li>
+<li><code>snapshotParser</code> owns defensive narrowing and safe defaults for untrusted
+  fleet documents; <code>snapshotStore</code> owns authenticated polling, last-good-state
+  retention, freshness transitions, subscriptions, timers, and abort cleanup.
+  The stable <code>snapshot</code> facade preserves the existing feed and parser imports.</li>
+<li><code>eventTailParser</code> defensively narrows the untrusted durable cursor document;
+  <code>eventProjection</code> maps stored facts onto cockpit lanes without changing hub
+  sequences or timestamps; <code>eventsTailSource</code> owns authenticated bootstrap,
+  compatibility backfill, incremental polling, provenance, timers, and abort
+  cleanup. The stable <code>eventsTail</code> facade preserves parser, projection, source,
+  and type imports used by history and live-frame consumers.</li>
+<li><code>auditFeedParser</code> strictly validates complete receipt and governed-action
+  cursor pages for both HTTP and multiplexed live-frame consumers;
+  <code>auditFeedStore</code> owns authenticated cursor advancement, retained last-good
+  evidence, absence reset, sequence de-duplication, subscriptions, timers, and
+  abort cleanup. The stable <code>auditFeeds</code> facade preserves existing component,
+  projection, evidence, and feed-hook imports.</li>
+<li><code>incidentDraftStore</code> owns strict schema-v1 parsing and fail-closed browser
+  persistence; <code>incidentEvidence</code> owns typed evidence identity and bounded
+  draft mutations; <code>incidentExport</code> owns the explicitly non-authoritative
+  outward document and filename; immutable limits and types live in
+  <code>incidentWorkspaceTypes</code>. The stable <code>incidentWorkspace</code> facade preserves the
+  guided workspace component contract.</li>
+<li><code>operatorActionValidation</code> owns strict governed-outcome decoding, dependency
+  normalisation, and task-form admission; <code>operatorActionTransport</code> owns
+  authenticated POST payloads and authority-preserving HTTP/result mapping;
+  immutable input and result types live in <code>operatorActionTypes</code>. The stable
+  <code>operatorActions</code> facade preserves task, response, and palette consumers.</li>
+</ul>
+<p>Each owner has a dedicated behavioural hook or projection test. The wired
+<code>App</code> and feed tests still exercise authentication, real endpoint adapters,
+URL restoration, multiplexed history, polling recovery, replay, incident
+evidence, command entry, and capability removal through public surfaces. This
+separation is architectural: it must not change exact wire values,
+browser-principal enforcement, startup ordering, or the evidence boundary
+between retained live state and reconstruction.</p>
+<p>The inspector also defines the cockpit's JavaScript delivery boundary. The
+default signal log and attention queue ship in the entry chunk because they are
+the immediate operator surfaces. Fleet, topology, metrics, audit, operations,
+incident, and causality are separate feature chunks requested only when their
+tab becomes active. A localised live status occupies the existing tabpanel while a deferred
+chunk loads; the surrounding panel error boundary remains responsible for a
+failed import. This is behavioural code splitting, not a warning override: the
+recorded comparison measured an entry of 468.48 kB minified / 137.26 kB gzip
+against 530.11 kB / 151.60 kB gzip before that change, without raising the
+configured chunk-size threshold. These are historical build measurements;
+measure the exact production artifact before claiming its current size.</p>
+<p>Tab focus and panel data routing are separate contracts. Arrow keys, Home, and
+End update the controlled tab and move focus without importing panel code;
+task trace hops update the shared selection and causality prefill. The panel
+router then adapts honest absent/connecting defaults and preserves the same
+lazy production chunks.</p>
+<h2 id="unlock-a-protected-dashboard">Unlock a protected dashboard<a class="headerlink" href="#unlock-a-protected-dashboard" title="Permanent link">&para;</a></h2>
+<p>Every dashboard live/page read requires a bearer, including read-only loopback
+operation. The CLI generates and prints one when no token or principal policy
+is supplied. The validated React shell is the static exception: it loads before
+authentication and displays an unlock screen; its feeds remain protected.</p>
+<p>Paste the bearer into that screen. The cockpit keeps it in the current tab's
+session storage. It does not put the bearer in the URL, local storage, logs,
+cached application shell, or rendered page.</p>
+<p>For a shared workstation or several operator identities, prefer an owner-only
+<code>--dashboard-access-file</code>. It maps separate token files to viewer, operator,
+and admin presentation roles. See
+<a href="../cli/#dashboard-browser-principals">Dashboard browser principals</a> for the
+policy schema and file-mode requirements.</p>
+<div class="admonition warning">
+<p class="admonition-title">Warning</p>
+<p>Do not paste a bearer into a URL, chat message, command argument recorded
+by shell history, screenshot, or documentation. Prefer token files with
+owner-only permissions.</p>
+</div>
+<h2 id="open-team-and-work-details">Open team and work details<a class="headerlink" href="#open-team-and-work-details" title="Permanent link">&para;</a></h2>
+<p><strong>Team and work</strong> sits beside the activity timeline on a wide screen and
+above it on a phone. Select the team count to open the roster. Select
+<strong>In progress</strong> or <strong>Blocked</strong> to show that group on the board. This clears
+the board search and replaces any selected status filters. The project and
+focus lens stay in place. On a phone the matching panel opens automatically.
+Use <strong>reset</strong> on the board to see all groups again.</p>
+<p>Select the name or task ID below a count to open its detail drawer.
+The first item follows the same order as the roster or task board.</p>
+<p>Use Tab to select a task, then Enter or Space to open it. The button's
+accessible name includes its full ID and title. From <strong>Close</strong>, press
+Shift+Tab to focus the identifier and copy it. Escape returns to the task
+button, including when you clicked the status on its row. If a live update
+replaces or removes the first item you opened from <strong>Team and work</strong>, focus
+returns to that region so you can choose the next item.</p>
+<p>On tablets and smaller laptops the connection status and last update sit
+beside the counters. The controls use the full width below them, leaving
+more room for the team, work in progress and blockers.</p>
+<p>On phones the header starts with the account, <strong>Commands</strong> and <strong>Guide</strong>.
+Swipe the control row to the left or press Tab to reach <strong>Setup</strong>, language
+and filters. The keyboard shortcuts still work when their hints are hidden.</p>
+<ul>
+<li><strong>Team</strong> counts roster entries in the selected scope, including owners of
+  lingering claims. Use <strong>Agents online</strong> for live presence.</li>
+<li><strong>In progress</strong> counts tasks explicitly marked <code>in_progress</code>.</li>
+<li><strong>Blocked</strong> includes explicitly blocked tasks and open tasks waiting for
+  a prerequisite. A task with several unmet prerequisites counts once.</li>
+</ul>
+<p>The focus filter narrows the task counts in the summary and board header.
+The team still covers the selected scope. A board search or bucket filter
+changes the rows shown and leaves both blocker counts intact. <strong>Shown tasks
+only</strong> marks a focused or capped board. A stale or missing snapshot hides the
+summary counts until a current reading arrives. A capped snapshot counts
+blockers on the served page. The whole hub's task total is not a total for
+one person or project. <strong>Capped reply</strong> remains visible even when that
+scope's full size is unknown.
+The summary is absent in historical replay and the Fleet mirror.</p>
+<h3 id="find-work-in-progress">Find work in progress<a class="headerlink" href="#find-work-in-progress" title="Permanent link">&para;</a></h3>
+<p>Select <strong>In progress</strong> on the task board to see every loaded task counted
+as in progress in <strong>Team and work</strong>. Select <strong>blocked</strong> as well to include
+both groups. <strong>open</strong> covers the remaining open rows outside the ready,
+blocked and in-progress groups. Search by task ID or title within the
+selection. <strong>reset</strong> clears the search and all selected groups together.</p>
+<p>Group counts follow the current identity focus and the loaded board before
+search. In history and comparison they follow position B. The report puts
+started work under <code>in_progress</code> and includes each matching task once.</p>
+<h3 id="inspect-a-blocked-task">Inspect a blocked task<a class="headerlink" href="#inspect-a-blocked-task" title="Permanent link">&para;</a></h3>
+<p>Choose a task on the board or focus its name and press Enter. The drawer
+lists its prerequisites with their recorded statuses and counts the unmet
+ones. A prerequisite absent from a complete board counts as missing and
+unmet. Both completion and cancellation satisfy a prerequisite.</p>
+<p>A hub cap or project selection can hide a prerequisite. The graph marks
+such edges with <code>from_status=not_loaded</code> and <code>missing=false</code>. The hub's ready
+list proves that all prerequisites of a ready task are satisfied, even
+when the exact terminal status is unavailable. Otherwise <strong>?</strong> means the
+individual edge is unknown. The drawer separates confirmed unmet and
+unknown counts. An open task with unresolved prerequisites can still be
+blocked, but the attention queue and report do not name an unseen task as
+a confirmed cause. Select the whole hub to check cross-project links.</p>
+<p><strong>Dependent tasks</strong> shows the state of each direct dependent and its own
+unmet count. A task can still be blocked after one prerequisite is met,
+even with no unmet prerequisites if it was explicitly marked blocked.
+When a dependent is outside the loaded board, only its ID and <strong>Not loaded</strong>
+are shown. Press Escape to return to the task.</p>
+<h3 id="export-the-task-board">Export the task board<a class="headerlink" href="#export-the-task-board" title="Permanent link">&para;</a></h3>
+<p>Select <strong>report</strong> to download <code>board-report.md</code>. The file contains every
+matching loaded task, including collapsed rows. The header identifies the
+snapshot scope and feed status, or the actual whole-hub sequence during
+replay. In a comparison, the board shows position B. Reports from an
+observed hub carry the advisory label and peer name.</p>
+<p>The header notes any identity focus, local query, cap, closed tasks
+omitted by the server and collapsed rows included in the file. Each row
+preserves its recorded status. A task that still gates another task is
+listed as a prerequisite even when it is already in progress.</p>
+<h2 id="read-the-hud">Read the HUD<a class="headerlink" href="#read-the-hud" title="Permanent link">&para;</a></h2>
+<p>The top strip answers whether the page is current before it shows detail:</p>
+<ul>
+<li><strong>live / stale</strong> and the timestamp state when data last arrived;</li>
+<li>the current transport posture: <strong>stream</strong>, <strong>reconnecting</strong>, <strong>gap
+  detected</strong>, or <strong>poll fallback</strong>, and <strong>observed · polled</strong> in a peer scope,
+  which polls the observed hub's snapshot by design;</li>
+<li>headline fleet counters with deltas;</li>
+<li>the current browser role and capability posture;</li>
+<li>an identity focus lens that narrows claims and tasks;</li>
+<li>a scope selector that narrows the cockpit to one project (see
+  <a href="#narrow-the-cockpit-to-one-project">Narrow the cockpit to one project</a>);</li>
+<li>compact/cozy density and dark/light theme controls;</li>
+<li>the command palette, contextual guide, local setup assistant, and
+  interface-language controls.</li>
+</ul>
+<p>Click a headline counter to filter the signal log to its underlying event
+kinds. Clear the focus lens before concluding that a board or claim list is
+complete.</p>
+<p>Press <code>Ctrl+K</code> or <code>Command+K</code> to open the command palette. Viewer principals
+receive navigation and inspection commands only. Operator and admin principals
+receive the governed write commands currently enabled by the server.</p>
+<h3 id="counter-glossary">Counter glossary<a class="headerlink" href="#counter-glossary" title="Permanent link">&para;</a></h3>
+<p>Every counter below is computed once, on the hub's whole board, in the
+snapshot's <code>headline</code> block (<code>/snapshot.json</code>, <code>/studio.json</code>, the live
+stream, the classic page and the Go client all carry it). No surface counts
+again, so one name shows one number everywhere. The HUD shows <strong>agents
+online</strong> (<code>agents_live</code>), <strong>claims held</strong> (<code>claims_active</code>) and <strong>red risk
+signals</strong> (<code>risk_signals_red</code>); the task board's head shows <code>tasks_blocked</code>;
+Studio's header shows ready/blocked, active/stale and all/red risk signals.
+<strong>obs / min</strong> is not a fleet counter: it is the event rate this browser
+received in the last minute.</p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Definition</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>agents_live</code></td>
+<td>identities connected now, not counting waiter sidecars or presence holders</td>
+</tr>
+<tr>
+<td><code>waiters_missing</code></td>
+<td>live identities with no waiter sidecar</td>
+</tr>
+<tr>
+<td><code>claims_active</code></td>
+<td>claims whose lease expires after the snapshot's time</td>
+</tr>
+<tr>
+<td><code>claims_stale</code></td>
+<td>claims whose lease expired at or before it and that the hub still lists</td>
+</tr>
+<tr>
+<td><code>tasks_open</code></td>
+<td>tasks whose status is not <code>done</code> or <code>cancelled</code></td>
+</tr>
+<tr>
+<td><code>tasks_in_progress</code></td>
+<td>tasks whose status is <code>in_progress</code></td>
+</tr>
+<tr>
+<td><code>tasks_ready</code></td>
+<td>the hub's ready list: status <code>open</code> and every prerequisite closed</td>
+</tr>
+<tr>
+<td><code>tasks_blocked</code></td>
+<td>open tasks that cannot start: <code>tasks_blocked_marked</code> plus <code>tasks_blocked_waiting</code></td>
+</tr>
+<tr>
+<td><code>tasks_blocked_marked</code></td>
+<td>open tasks whose status is <code>blocked</code></td>
+</tr>
+<tr>
+<td><code>tasks_blocked_waiting</code></td>
+<td>tasks whose status is <code>open</code> and whose prerequisite is not closed or is not on the board (a task in progress has started and is not counted)</td>
+</tr>
+<tr>
+<td><code>tasks_closed</code></td>
+<td>tasks whose status is <code>done</code> or <code>cancelled</code>, counted even when the bounded board does not send them</td>
+</tr>
+<tr>
+<td><code>risk_signals</code></td>
+<td>every risk signal, amber and red</td>
+</tr>
+<tr>
+<td><code>risk_signals_red</code></td>
+<td>red signals: an unsafe condition such as a stale lease or a branch conflict</td>
+</tr>
+<tr>
+<td><code>risk_signals_amber</code></td>
+<td>amber signals: impeded progress</td>
+</tr>
+<tr>
+<td><code>branch_conflicts</code></td>
+<td>pairs of live git-scoped claims on different branches towards one base whose paths overlap</td>
+</tr>
+<tr>
+<td><code>peers_reachable</code>, <code>peers_total</code></td>
+<td>observed peer hubs that answered, and that are configured</td>
+</tr>
+<tr>
+<td><code>seats_listening</code></td>
+<td>seats a socket receives messages for now: the identity itself or its waiter sidecar</td>
+</tr>
+<tr>
+<td><code>seats_active_not_listening</code></td>
+<td>seats with no such socket whose record shows work: a held claim at any age, or a claim stamped or a note authored in the last 900 seconds</td>
+</tr>
+<tr>
+<td><code>seats_silent</code></td>
+<td>seats with neither: the owner of a listed claim whose lease has run out and whose stamp is older than the window</td>
+</tr>
+<tr>
+<td><code>seats_deaf</code></td>
+<td>seats the hub judges deaf: connected under their own name, with no live waiter and no reaction within the hub's window (90 seconds by default), so a directed message to them draws a warning to its sender</td>
+</tr>
+<tr>
+<td><code>presence_holders</code></td>
+<td>connections that declared the wake capability <code>passive</code> and are not waiter sidecars (<code>synapse listen</code>, a <code>synapse-presence@</code> unit): they receive and never act, so they are neither agents nor seats; the roster's header counts them and no row names them</td>
+</tr>
+</tbody>
+</table>
+<p>A closed task (<code>done</code> or <code>cancelled</code>) sits in the board's "done" bucket. The
+in-product guide carries the same definitions under "Headline counters".</p>
+<h3 id="seat-states">Seat states<a class="headerlink" href="#seat-states" title="Permanent link">&para;</a></h3>
+<p>The roster, the agent drawer, Studio's agents panel and the classic page show
+each seat's state from the snapshot's seat projection (<code>fleet.seats</code>), and
+never call a seat offline. <strong>listening</strong> says messages arrive, not that the
+seat will answer: the hub keeps no proof of a reaction in the snapshot.
+<strong>active, not listening</strong> is a seat at work by the durable record with nothing
+receiving its messages, for example one that claims through a short connection
+and listens through a waiter that has stopped. <strong>silent</strong> is a seat with
+neither: in practice the owner of a listed claim whose lease has run out and
+whose stamp is older than the window. The seats are the connected identities (a
+waiter stands for its owner), the owners of listed claims and the authors of
+notes inside the window; a note older than the window names no seat. In a peer
+scope every seat is <strong>observed</strong>: the peer's log names it, and nothing here can
+show whether a socket receives its messages, so no other state is claimed and
+the headline's seat counters count none of them.
+<code>last_seen</code> is not used: the hub stamps it on keepalive heartbeats, so it
+proves a socket, not work.</p>
+<p>A socket is not a reaction. The hub keeps its own proof: a seat is proven live
+when a waiter of its own was seen within 20 seconds, or when the seat itself
+connected or sent anything other than a keepalive within the hub's reaction
+window (90 seconds by default). A connected seat with neither is <strong>deaf</strong>, the word <code>synapse who</code>
+prints, and the hub warns anyone who sends it a directed message. The roster
+tags such a seat "deaf", the agent drawer says when it last reacted on the hub's
+clock, and Studio's agents panel and the classic page add the CLI's mark (for
+example "deaf ~5h"). A seat the hub does not judge (one that is not connected
+under its own name, or a hub that tracks no reactions) carries no mark: none is
+invented. Presence daemons are seats: on the live hub they declare the same
+wake capability as a working agent and no role, so the hub has no fact that
+tells them apart, and they read deaf as the hub sees them. The window is 900 seconds, measured on the hub's
+snapshot clock.</p>
+<h2 id="change-language-and-use-the-in-product-guide">Change language and use the in-product guide<a class="headerlink" href="#change-language-and-use-the-in-product-guide" title="Permanent link">&para;</a></h2>
+<p>The cockpit ships English, Slovak, German, Spanish, and French catalogues in the application
+bundle. It does not download translations at runtime. The initial language
+comes from the first valid source in this order:</p>
+<ol>
+<li>the explicit <code>lang</code> URL parameter;</li>
+<li>the operator's saved <code>cockpit-locale</code> preference;</li>
+<li>the first supported browser language;</li>
+<li>English.</li>
+</ol>
+<p>Choose <strong>EN</strong>, <strong>SK</strong>, <strong>DE</strong>, <strong>ES</strong>, or <strong>FR</strong> in the HUD. The choice updates <code>lang</code> without
+removing the active panel, selection, replay, or communication filters, so a
+shared URL reopens the same workspace in the chosen language. The HTML <code>lang</code>
+attribute changes with it for assistive technology. A missing future catalogue
+entry falls back to English, and catalogue-parity tests stop incomplete
+releases.</p>
+<p>Press <code>?</code> or choose <strong>guide</strong> in the HUD to open the local guide. Its first
+topic explains the currently active inspector panel; the remaining topics
+cover evidence limits, governed actions, shortcuts, accessibility, and common
+access or freshness failures. Search runs only over text already loaded in the
+browser. It sends no query or usage telemetry. <code>Escape</code>, the close control, or
+the shaded veil closes the guide, and focus returns to its HUD trigger.</p>
+<p>Translation applies only to explanatory interface copy. SYNAPSE identities,
+project and task IDs, event kinds, wire fields, capability names, hashes,
+sequence numbers, CLI flags, paths, URLs, and protocol outcome tokens remain
+literal evidence. For example, <code>accepted</code>, <code>delivered</code>, <code>undelivered</code>,
+<code>rejected</code>, <code>rate-limited</code>, <code>unreachable</code>, <code>stream</code>, <code>poll fallback</code>, and <code>gap
+detected</code> retain their exact spelling in Slovak, German, Spanish, and French modes.</p>
+<p>The same boundary covers the complete fleet communication workbench and the
+primary shell surfaces (command palette, operator task forms, toast alerts,
+active selection bar, role badge, panel error fallbacks, and attention queue).
+Counted fleet summaries select grammatical forms with native
+<code>Intl.PluralRules</code> (including Slovak one/few/other forms), and timestamps format
+under the active cockpit locale rather than the ambient browser locale. Identity
+strings, project names, message bodies, sequence numbers, delivery and
+semantic-response statuses, and server-authored outcome detail are not
+translated. A locale change therefore improves navigation and explanation
+without rewriting the evidence being inspected or the values sent back to the
+hub.</p>
+<p>Keyboard and WCAG 2.2 AA accessibility features are built into the shell: a
+focusable skip link jumps directly to <code>#cockpit-main</code>; the command palette
+dialog declares <code>aria-modal="true"</code>, traps <code>Tab</code> / <code>Shift+Tab</code> inside the modal,
+and restores focus on close; critical transition toasts sort ahead of warnings
+and info, announce assertively through <code>role="alert"</code>, and stay sticky until
+explicitly dismissed (while warning and ok toasts auto-dismiss after 8 s in a
+polite <code>role="status"</code> region); all text and severity-text tokens maintain at
+least <code>4.5:1</code> contrast across every surface in both dark and light themes; type
+sizes scale in <code>rem</code>; and <code>@media (forced-colors: active)</code> maps palette tokens
+to CSS system colours.</p>
+<h2 id="prepare-a-local-setup-without-browser-side-mutation">Prepare a local setup without browser-side mutation<a class="headerlink" href="#prepare-a-local-setup-without-browser-side-mutation" title="Permanent link">&para;</a></h2>
+<p>Choose <strong>setup</strong> in the HUD, or open it from the in-product guide. The
+assistant is read-only unless the dashboard serves setup to your login (see
+<a href="#apply-a-setup-plan-from-the-cockpit">Apply a setup plan from the cockpit</a>).
+It does not execute a shell, start or change a service, create a token, inspect
+the host filesystem, or enable a network bind.</p>
+<p>The assistant has four steps:</p>
+<ol>
+<li><strong>Preflight</strong> classifies only evidence the loaded browser can prove as
+   installed, configured, absent, or unverifiable. It does not infer package or
+   service-manager state from a working page.</li>
+<li><strong>Profile</strong> fixes the hub and dashboard host to <code>127.0.0.1</code>, validates two
+   different non-privileged ports, and optionally adds inert durable-evidence
+   or protected-access placeholders.</li>
+<li><strong>Commands</strong> previews one hub command and one dashboard command. Copying
+   requires an explicit click and remains disabled for a command that fails the
+   local safety gate.</li>
+<li><strong>Verify</strong> separates current hub snapshot evidence, dashboard access,
+   loopback origin, live transport, and optional feed availability.</li>
+</ol>
+<p>The assistant accepts no bearer, key, credential, or real secret-path input.
+Its default previews contain neither inline secret flags nor secret-bearing
+paths. When you opt into durable evidence or protected dashboard access, the
+preview uses the literal placeholders <code>&lt;HUB_DB_PATH&gt;</code> and
+<code>&lt;OWNER_ONLY_ACCESS_POLICY_PATH&gt;</code>; replace them only in your terminal. Setup
+state stays in React memory and does not enter the URL, logs, telemetry, local
+storage, or session-storage preferences.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>A copied preview is still only a plan. Review each placeholder and file
+permission in the terminal before running it.</p>
+</div>
+<h2 id="apply-a-setup-plan-from-the-cockpit">Apply a setup plan from the cockpit<a class="headerlink" href="#apply-a-setup-plan-from-the-cockpit" title="Permanent link">&para;</a></h2>
+<p>When the dashboard serves setup (<code>synapse dashboard --operator --setup-apply
+--setup-receipts DIR</code>, see <a href="../cli/">the command line</a>) and your login holds
+<code>setup_plan</code> and <code>setup_apply</code> (only an access file's admins do), the assistant
+adds an <strong>Apply</strong> step before <strong>Verify</strong>. Its header then says it applies only what you
+confirm. A peer scope never offers the step.</p>
+<ol>
+<li><strong>Preview the plan.</strong> The dashboard plans the profile its preflight names
+   with the command line's own planner. The step lists each planned change,
+   its disruption and whether it can be undone, and says "the hub (process N)
+   is restarted" for a restart. A plan with a change the dashboard cannot make
+   here offers no confirmation.</li>
+<li><strong>Confirm and apply.</strong> Nothing is sent until you tick the confirmation. The
+   dashboard then applies the plan once, through the command line's executor,
+   and answers with its receipt.</li>
+<li><strong>Read the receipt back.</strong> The step reads the apply's receipt from the
+   dashboard's receipt chain (<code>/setup/receipts.json</code>) before it says anything:</li>
+<li><strong>applied</strong> only when the chain holds an <code>applied</code> receipt whose every
+     change is <code>satisfied</code> afterwards;</li>
+<li><strong>nothing changed</strong> when the host already held the profile;</li>
+<li><strong>refused</strong> for a refusal, with the chain's own receipt and reason;</li>
+<li><strong>unknown</strong> otherwise, including when the apply got no answer and the
+     chain shows nothing.</li>
+</ol>
+<p>A plan applies once. Confirming the same plan again is refused by the
+dashboard (<code>plan_replayed</code>) and shown as refused; preview a new plan instead.
+Leaving the step forgets the plan, and the dashboard lets it expire.</p>
+<h2 id="use-the-activity-spine">Use the activity spine<a class="headerlink" href="#use-the-activity-spine" title="Permanent link">&para;</a></h2>
+<p>The spine plots discrete retained events in presence, claims, task, and risk
+lanes. It is not a smoothed activity estimate.</p>
+<ul>
+<li>Drag across the spine to select a time window.</li>
+<li>Use the keyboard on the spine to adjust the window.</li>
+<li>Clear the window from the inspector when you want the full retained tail.</li>
+<li>Hover or focus an event mark to inspect its identity and timestamp.</li>
+</ul>
+<p>The selected window filters the signal log and fleet communication views.</p>
+<p>The canvas has two explicit internal boundaries. Its lifecycle owner converts
+source events and operator input into immutable frame state; the renderer owns
+pixels only and returns the still-retained events after the 75-second cutoff.
+Theme or canvas-size changes redraw immediately even under reduced motion, while
+the signal-log table remains the accessible textual peer for every impulse.</p>
+<p>Above those two views, the event-coverage strip states the source, retained
+count, 250-event client cap, and available sequence/time range. “Retained
+window at cap” means only that the client window reached its bound; it does not
+claim that the server log is complete or that a specific event was dropped.</p>
+<h2 id="follow-shared-selection-and-filters">Follow shared selection and filters<a class="headerlink" href="#follow-shared-selection-and-filters" title="Permanent link">&para;</a></h2>
+<p>The context bar directly below the HUD shows the active investigation state.
+It can contain a shared selection, the identity focus lens, and a brushed time
+window. Remove one chip to widen only that dimension, or use <strong>clear all</strong> to
+return to the unfiltered retained view in one step. Each chip is named by what
+it shows, then by what pressing it does (<code>focus api: clear the focus filter</code>).</p>
+<p>The shared selection supports agents, projects, tasks, directed routes, and
+durable hub-event sequences. It follows the same entity across the activity
+spine, fleet views, signal log, roster, claims, task board, and risk rail where
+that surface has direct retained evidence. A panel that cannot prove a match
+does not manufacture one. Event-sequence selection is therefore available only
+for hub-attested events, not client-derived display rows.</p>
+<p>Safe selection state is encoded in bounded query fields: <code>agent</code>, <code>project</code>,
+<code>task</code>, a route pair in <code>from</code> and <code>to</code>, or <code>event</code>. Copying the address,
+reloading it, or using browser Back and Forward restores that selection. The
+focus lens and time-window chips remain distinct filters, so clearing a shared
+selection does not silently discard either filter.</p>
+<h2 id="narrow-the-cockpit-to-one-project">Narrow the cockpit to one project<a class="headerlink" href="#narrow-the-cockpit-to-one-project" title="Permanent link">&para;</a></h2>
+<p>The <strong>scope</strong> selector in the HUD narrows the cockpit to one project's part of
+the fleet. It offers the whole hub, the work and names without a project
+(<strong>no project</strong>), and each namespace the snapshot reports. Each choice shows
+the hub's task and agent counts for it, closed tasks included, so a choice
+never reads as a bare zero. Choosing a scope writes <code>scope=project:&lt;namespace&gt;</code>
+or <code>scope=none</code> to the address; the whole hub leaves no <code>scope</code> field. Reloading
+the page, copying the address, and browser Back and Forward restore the scope.
+A dashboard started with <code>--scope-groups FILE</code> (see the
+<a href="../cli/">CLI reference</a>) lists its declared groups under <strong>Declared groups</strong>,
+each with its counts. Choosing one writes <code>scope=group:&lt;name&gt;</code>, and the cockpit
+shows the records of every namespace the group names.</p>
+<p>While a scope is active, the selector is marked, and the cockpit asks the
+dashboard for the scope on the snapshot, the live stream and the five feeds
+that take it: events, receipts, findings, waits and attention. Each panel's
+header then states what the panel shows:</p>
+<ul>
+<li><code>scope: project:&lt;namespace&gt;</code> on a panel whose data the scope narrows: the
+  signal log, claims, findings, topology, fleet roster, task board, risk rail,
+  attention queue and fleet views;</li>
+<li><code>scope: whole hub</code> on a panel whose feed the scope does not narrow:
+  reliability, metrics, causality and host sessions;</li>
+<li><code>scope: whole hub</code> on claims, task board and topology while time travel shows
+  a past state, because the reconstruction is not narrowed; the replay
+  workbench says the same;</li>
+<li>the audit panel narrows its receipts and keeps operator actions whole, and
+  its tag's title says so.</li>
+</ul>
+<p>A scope is not the shared selection's <code>project</code> field. A selection highlights
+one project's records among all of them; a scope asks the dashboard for that
+project's records only. A scope is a lens, not an access boundary: it grants
+nothing and hides nothing the hub sends this principal. The rules that place
+each record in a scope are in the <a href="../cli/">CLI reference</a>.</p>
+<h3 id="look-at-an-observed-peer-hub">Look at an observed peer hub<a class="headerlink" href="#look-at-an-observed-peer-hub" title="Permanent link">&para;</a></h3>
+<p>A dashboard started with <code>--observed-peer HUB=URI</code> lists each observed hub in
+the selector, after the namespaces, under <strong>Observed hubs (advisory)</strong>.
+Choosing one, <code>scope=peer:&lt;HUB&gt;</code>, shows that hub's folded state alone: its
+board, its claims and the claim owners it saw. Nothing of this hub enters the
+view, and the view grants nothing:</p>
+<ul>
+<li>a band under the HUD says the deck is advisory and observed from that hub,
+  whether the last pull reached it, its cursor and lag, and that writes are off;</li>
+<li>the claims, board, topology, roster and risk rail say
+  <code>advisory · observed from &lt;HUB&gt;</code>;</li>
+<li>the panels this hub's feeds fill (signal log, findings, attention, fleet
+  views, metrics, audit, causality, reliability, host sessions) say
+  <code>not observed</code> and show why instead of this hub's rows; the cockpit pulls
+  none of them in a peer scope, nor the live stream, and polls the peer's
+  snapshot alone;</li>
+<li>every write control is absent, whatever role this principal holds; this is
+  the scope's view, not an access change, so no access notice appears;</li>
+<li>time travel and the federation row are hidden, because both read this hub.</li>
+</ul>
+<p>A hub this dashboard does not observe, and one whose last pull failed, show no
+row and say why. Choosing any other scope restores this hub's view and its
+feeds.</p>
+<h3 id="look-at-the-fleet-mirror">Look at the Fleet mirror<a class="headerlink" href="#look-at-the-fleet-mirror" title="Permanent link">&para;</a></h3>
+<p>A dashboard started with <code>--fleet-observed-file EXPORT</code> and
+<code>--fleet-observed-access-file GRANTS</code> serves Fleet's version-1 export to the
+principals on the observer list. The cockpit reads
+<code>/fleet-observed-access.json</code> on login and on each access revision; on a <code>200</code>
+that says <code>observe</code>, the selector offers <strong>Fleet mirror (advisory)</strong> under
+<strong>Fleet</strong>. Any other answer offers nothing and says nothing, because a dashboard
+without the mirror is the usual case. No second credential is asked: the
+cockpit reads the mirror with the login's own bearer.</p>
+<p>Choosing it, <code>scope=fleet</code>, shows Fleet's export alone, read every 10 seconds;
+the cockpit reads no other feed of this hub and no live stream:</p>
+<ul>
+<li>a band under the HUD says <code>advisory · Fleet mirror &lt;source&gt; · exported &lt;age&gt;
+  ago · not this hub's state · writes off</code>, marks an export older than 5 minutes
+  <code>stale</code>, says how many rows did not read and were left out, and opens the
+  health of each hub Fleet drains: cursor, events, failures, last success,
+  caught up, and the drain limit it hit;</li>
+<li>the board lists Fleet's tasks with their status, who claims each and the hub
+  that holds the claim (<code>claim hub</code>), a <code>conflict</code> badge with its evidence, and
+  the row's origin; the claims group the claimed tasks by that hub; both say
+  <code>advisory · Fleet mirror &lt;source&gt;</code>;</li>
+<li>every other panel (roster, host sessions, reliability, signal log, findings,
+  attention, fleet views, topology, metrics, audit, operations, incident,
+  causality, risk) says <code>not observed</code> and why: the export carries no agents,
+  events or messages;</li>
+<li>every write control is absent, time travel and the federation row are hidden,
+  and the HUD shows no key figures of this hub.</li>
+</ul>
+<p>An answer of <code>409</code> says the export's version is not supported; <code>503</code> says the
+mirror is unavailable and keeps the last good read, marked stale. A <code>403</code> (the
+grant was removed, or it changed between the read and the answer) withdraws the
+scope: the cockpit returns to the whole hub and says the grant ended. A <code>404</code>
+returns to the whole hub too.</p>
+<h2 id="inspect-fleet-communication">Inspect fleet communication<a class="headerlink" href="#inspect-fleet-communication" title="Permanent link">&para;</a></h2>
+<p>Open the <strong>fleet</strong> inspector tab and choose one of five views:</p>
+<ul>
+<li><strong>web</strong> groups identities by project and shows directed traffic;</li>
+<li><strong>matrix</strong> uses sender rows and recipient columns for exact route volume;</li>
+<li><strong>projects</strong> summarises inbound traffic, outbound traffic, identities, and
+  claims by project;</li>
+<li><strong>timeline</strong> separates retained message/receipt, claim, waiter, and task
+  events into time-aligned lanes;</li>
+<li><strong>flow</strong> aggregates retained message traffic from source projects to target
+  projects and reports current claim ownership or contention beside it.</li>
+</ul>
+<p>The web emphasises a small set of priority routes for quick selection. The
+matrix remains the precise long-tail view. Select a node, project, link, or
+matrix cell to open its evidence detail.</p>
+<p>Use <strong>identity or project</strong> and <strong>delivery health</strong> above the visual to narrow
+web, matrix, and project projections without changing the retained evidence
+window. Text matching is case-insensitive and the result counter states both
+visible and total route counts. The health choices distinguish delivered,
+deferred, failed, and unknown receipt posture; unknown does not mean failed.
+Filters pause in timeline and flow because those modes include claim, waiter,
+task, and exact-event evidence that is not a communication edge. A selected
+route remains pinned in its detail pane when a new filter hides it, and the
+pane states that condition instead of silently changing the selection.</p>
+<p>The communication query is bounded and encoded as <code>comm</code>; non-default health
+is encoded as <code>delivery</code>. Both fields exist only while the fleet inspector is
+active, survive reload and browser history, and are safe to share with the
+rest of the workspace URL. They never contain message bodies or credentials.</p>
+<p>Every timeline mark is a durable event sequence. Its table peer exposes the
+same lane, sequence, time, actor/project, and label, and selecting either form
+updates the shared event selection. The project-flow lines are retained message
+aggregates, not inferred delivery paths. Each row links to the newest exact
+message sequence supporting that aggregate; delivery still comes only from the
+separate receipt evidence. Both modes obey the brushed time window and state
+when the visual is bounded or contains no eligible retained evidence.</p>
+<p>On first contact, current dashboards return the bounded recent event window and
+its exact cursor inside the authenticated live stream, so essential timeline
+evidence does not wait behind the heavier audit feeds. The cockpit retains its
+legacy two-request polling bootstrap for older dashboard servers and follows
+the same durable sequence contract in both transport modes.</p>
+<p>The active inspector panel, fleet mode, and shared selection live in bounded
+URL query fields. Copy the address to reopen that workspace; browser Back and
+Forward restore earlier panel and selection changes. Signal-log filters remain
+in the URL hash, so workspace navigation and log queries can be shared together.</p>
+<p>The live transport envelope has its own connection id and strictly increasing
+frame sequence. A missing or out-of-order frame is shown as <strong>gap detected</strong>;
+the client reconnects and requests a fresh bounded history instead of treating
+the held view as complete. <strong>Poll fallback</strong> is not a failure label: it means
+the same authenticated HTTP feeds are preserving compatibility with an older
+server or a sustained stream outage. The freshness beacon remains the source
+for whether the currently displayed snapshot is live or stale.</p>
+<p>A selected link shows retained pairwise messages with delivery outcomes.
+Selecting one message opens an exact three-stage evidence chain: the durable
+chat sequence, its sequence-correlated transport receipt (or an explicit
+unknown state), and semantic responses whose <code>response_to_seq</code> names that
+exact message. Exact-event buttons jump back to the retained event rather than
+matching by actor, body, or timestamp. “No response retained” is deliberately
+not presented as proof that the recipient did not act.</p>
+<p>When the dashboard is armed and the principal has message capability, the
+detail can send attributed operator commentary about a selected message.
+Commentary is not recipient acknowledgement or task-ownership evidence, and it
+does not alter transport acknowledgement state.</p>
+<h2 id="triage-the-attention-queue">Triage the attention queue<a class="headerlink" href="#triage-the-attention-queue" title="Permanent link">&para;</a></h2>
+<p>Open <strong>attention</strong> for one live, read-only queue of branch conflicts, unread
+dead letters, failed or deferred routes, stale claims, missing waiters, blocked
+tasks, pending relay approvals, and coordination waits. Filter the queue by
+critical, warning or information evidence, then open the exact agent, task, or route named by
+a row.</p>
+<p>With <code>--feeds-db</code>, the queue also reads the newest 200 declared operations from
+<code>/operations.json</code>, every 30 seconds, and adds two kinds of row:</p>
+<ul>
+<li><strong>operation refused:</strong> one per operation whose state is <code>refused: &lt;answer&gt;</code>.
+  The row names the hub's answer exactly, such as <code>refused: not_approved</code>.</li>
+<li><strong>operation silent:</strong> one per operation whose state is <code>attempt open, silent</code>.
+  The row says that an open attempt ends only by its report, an observed effect
+  or a seal, and never calls it ended.</li>
+</ul>
+<p>A verified operation, or one in any other state, gives no row. <strong>open
+operation</strong> opens the operations tab on that operation's chain. An operation
+older than the newest 200 is not looked at here; the operations tab pages back
+to it.</p>
+<p>With <code>synapse dashboard --attention-store /path/to/queue.sqlite3</code>, the same
+panel also shows owner-local approval, delivery, recovery and quota alerts
+from <a href="../attention/"><code>synapse attention</code></a>. Their snooze and resolution state is
+shared with the CLI. A missing observer, absent feed or failed feed is shown
+explicitly; none is interpreted as a quiet queue. The browser reads a
+bearer-gated, bounded projection and never receives task bodies or account
+labels from this feed. Use the CLI to change the local alert state.</p>
+<p>The order is deterministic, not an opaque score: critical rows precede warning
+rows, evidence kinds have a documented fixed rank, older available timestamps
+come first within a kind, and stable ids break ties. A row navigates to evidence;
+it does not acknowledge a peer, grant authority, approve a relay, or mutate hub
+state.</p>
+<h2 id="work-with-claims-and-tasks">Work with claims and tasks<a class="headerlink" href="#work-with-claims-and-tasks" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Click a roster identity to open its claims, paths, unread dead-letter facts,
+  and recent events. Its tag states the seat: none when listening,
+  "active, not listening" or "silent" otherwise (see "Seat states"). The
+  button is named by what the row shows, then the whole identity
+  (<code>api harbour: inspect agent harbour/api</code>), so speech input can name it by
+  the words on screen.</li>
+<li>Click a task card to inspect its owner, dependencies, readiness, claims, and
+  history.</li>
+<li>Use drawer actions to filter the log or trace task causality.</li>
+<li>Treat branch conflicts as advisory evidence derived from declared claims;
+  the dashboard does not run Git to refine them.</li>
+<li>Check board truncation text before treating visible task rows as the whole
+  plan. The snapshot carries open work in full and counts closed tasks without
+  loading them, so the board states "N closed not loaded"; the exact counts by
+  status are in the snapshot's <code>bounds</code> block. <code>/snapshot.json?closed=1</code>
+  returns the closed tasks as well.</li>
+<li>Narrow the fleet to one project with a scope (<code>?scope=project:&lt;namespace&gt;</code>,
+  <code>?scope=group:&lt;name&gt;</code> for a group the dashboard declares, or
+  <code>?scope=none</code> for work and names without a project, on <code>/snapshot.json</code>,
+  <code>/studio.json</code> and the live stream). A scope is a lens, not an access
+  boundary: it grants nothing and hides nothing the hub sends this principal.
+  Its rules and its <code>scope</code> block are in the <a href="../cli/">CLI reference</a>. The
+  event, receipt, finding, wait and attention feeds take the same scope and
+  keep its rows; every other feed says that it was not scoped. The HUD's
+  scope selector sets it for the whole cockpit (see
+  <a href="#narrow-the-cockpit-to-one-project">Narrow the cockpit to one project</a>).</li>
+</ul>
+<p>The risk rail separates server-provided risk, dead letters, local fleet-health
+counts, waits, pending approvals, and client-side repetition heuristics. The
+fleet-health row is a retained-log summary, not an identity score; a heuristic
+is labelled as such and is not an authorisation decision.</p>
+<h2 id="filter-group-and-export-the-signal-log">Filter, group, and export the signal log<a class="headerlink" href="#filter-group-and-export-the-signal-log" title="Permanent link">&para;</a></h2>
+<p>The signal log supports text search, event-kind filters, newest/oldest order,
+task grouping, pause, raw event detail, and export of the visible evidence.
+Its filter query lives in the URL hash, so you can copy a filtered-log address.
+The exported JSON states its query, provenance, time window, and count.</p>
+<p>Each row keeps the hub's sequence and time, and names its lane, kind and actor.
+The actor and the line are the hub's own words for the event: <code>/events.json</code>
+carries an <code>actor</code> and a <code>summary</code> for every kind the journal names, read from
+the fields each event's writer records. The actor shows "—" where the record
+names none, as for a release, whose record holds only the task id. The lane is
+the cockpit's. A claim, a task update and a release ride the claims lane. A
+recorded finding rides the task lane, with the author the hub attested. An
+operator relay rides the task lane, with its operator and its status. A relay
+the operator-actions feed reads as refused rides the risk lane instead: one
+with no recorded status that was neither applied nor left pending. A kind of
+event the cockpit has no lane for is shown as chat on the presence lane, with
+the hub's words. Without them, as from an older dashboard or an imported
+export, the cockpit words the kinds it knows itself and shows any other kind
+by its name.</p>
+<p>These capabilities cross explicit implementation boundaries without crossing
+their evidence boundary. Workspace state selects live, history, or imported
+evidence; the row renderer receives the already-filtered immutable set and owns
+only its bounded presentation and per-row proof verdicts. Closing history or
+unmounting the log cancels a pending debounced scrub, so a stale request cannot
+revive a workspace the operator already left.</p>
+<p>When the durable state-at feed is available, history mode can reconstruct one
+selected sequence and comparison mode can pin two sequences, A and B. An
+imported cockpit export is labelled as a post-mortem so it cannot pose as live
+data.</p>
+<h2 id="use-time-travel-safely">Use time travel safely<a class="headerlink" href="#use-time-travel-safely" title="Permanent link">&para;</a></h2>
+<p>The replay workbench reconstructs claims and the task board at a selected
+durable sequence. Choose <strong>history</strong> for one B position or <strong>compare</strong> for an
+A-to-B evidence delta. The current replay state is encoded in the URL as
+<code>replay=history&amp;at=…</code> or <code>replay=compare&amp;a=…&amp;b=…</code>, so reload, Back, Forward,
+and a copied workspace address preserve the investigation.</p>
+<p>History and comparison use the ready list recorded at each position.
+An explicit block counts even without a prerequisite. Only open tasks
+become blocked by unmet prerequisites. Work already in progress stays in
+progress. Completed and cancelled tasks satisfy their own dependency edges.
+A missing prerequisite stays unsatisfied.</p>
+<p>While replay is armed:</p>
+<ul>
+<li>claims and task-board cards show reconstructed B state;</li>
+<li>task drawers show retained journal events through B, including B itself.
+  Later events and locally inferred transitions are excluded from both the
+  list and the remaining count. An empty list says nothing about events
+  outside the retained window. <strong>Filter log</strong> opens the live signal log;</li>
+<li>agent drawers follow the live roster, including current claims and messages;</li>
+<li>the activity spine, signal log, topology, and roster remain live;</li>
+<li>presence remains live because presence is not reconstructed from the journal;</li>
+<li>a prominent <strong>HISTORY</strong> or <strong>COMPARE</strong> label states the exact position and
+  makes the live/historical boundary explicit;</li>
+<li>dragging a sequence control replaces the current browser-history entry,
+  while entering or leaving replay creates a navigable history step;</li>
+<li>the comparison list counts added, removed, and changed claim/task evidence;</li>
+<li>an <strong>exact event</strong> hop appears only when a matching durable transition event
+  is inside the retained A-to-B window. Otherwise the row says that the
+  transition event is outside the retained window.</li>
+</ul>
+<p>Use <strong>live</strong> before acting on current fleet state. If the state-at endpoint is
+not configured, the workbench states that reconstruction is unavailable; it
+does not silently substitute the current snapshot.</p>
+<h2 id="build-a-guided-incident-record">Build a guided incident record<a class="headerlink" href="#build-a-guided-incident-record" title="Permanent link">&para;</a></h2>
+<p>Open <strong>incident</strong> to turn the current investigation into a bounded local draft.
+The three-step workspace separates the observable scope, explicitly selected
+evidence, and operator notes:</p>
+<ol>
+<li><strong>scope</strong> names the observed problem and keeps the working hypothesis
+   visibly provisional;</li>
+<li><strong>evidence</strong> adds only the current typed selection: an exact event sequence,
+   task id, directed route, agent, or project;</li>
+<li><strong>notes</strong> records local commentary and exports a self-describing JSON
+   document after the scope and evidence gates are satisfied.</li>
+</ol>
+<p>The cockpit never fills the evidence cart from similar text, actors, times, or
+task names. Each item records the replay mode and sequence position active when
+the operator added it. Opening an item returns to its owning cockpit surface:
+events to the signal log, tasks to causality, and routes, agents, or projects to
+the fleet inspector.</p>
+<p>The draft is autosaved in browser local storage under the authenticated
+dashboard principal. It is not shared with another browser principal and it is
+not sent to the hub. The selected incident step is URL-addressable as
+<code>panel=incident&amp;incident=scope|evidence|notes</code>; Back and Forward restore it
+without putting draft text in the URL.</p>
+<p>The JSON export states <code>local-operator-draft</code> provenance and explicitly says
+that it is not a hub receipt or signed audit bundle. It contains exact typed
+references and replay context, not embedded Merkle proofs or inferred event
+relationships. Use the audit drawer and proof surfaces separately when a
+signed or cryptographically committed record is required. Starting a new
+incident requires an explicit confirmation and replaces only that principal's
+local draft.</p>
+<h2 id="read-metrics-audit-and-causality">Read metrics, audit, and causality<a class="headerlink" href="#read-metrics-audit-and-causality" title="Permanent link">&para;</a></h2>
+<p>The roster's separately granted <strong>Host sessions</strong> view is Linux metadata
+observation through <code>/host-sessions.json</code>. It is distinct from the
+cost/turn/token feed <code>/sessions.json</code>. An operator/admin role alone does not
+grant disclosure; configure the owner-only host-observation policy described in
+<a href="https://github.com/anulum/synapse-channel/blob/main/clients/cockpit/README.md#local-host-session-observation">the client guide</a>.
+PID/start-time and tmux assertions do not prove provider responsiveness or
+authorise a process action. This view does not report per-process CPU, RAM,
+swap or GPU usage, and adds no stop, restart or remote-compute control. Those
+counters appear only in a local <code>synapse pid-monitor</code> run, for the user's own
+processes.</p>
+<ul>
+<li><strong>metrics</strong> reports event-log counts and bounded trailing windows. It is not
+  the hub process-metrics endpoint.</li>
+<li><strong>audit</strong> keeps universal receipts and operator actions as separate feeds so
+  a requested action cannot masquerade as a completed receipt. Select a row to
+  open its evidence drawer. The drawer marks action/receipt evidence as paired
+  only when both records share the same exact durable event sequence and the
+  receipt is the dashboard's operator-relay receipt; actor, task, or timestamp
+  similarity is never used as an inferred join. Partial evidence remains
+  visibly partial and any event hop opens that exact retained sequence.</li>
+<li><strong>operations</strong> lists the governed operations the hub journalled, from
+  <code>/operations.json</code> (it needs <code>--feeds-db</code>), grouped by state, newest
+  declaration first, one page of 50 at a time. Choose one to read its chain
+  link by link: A, the declared intent with its digest checked; B, each approval
+  note on that digest; C, each of the hub's answers and each seal; D, each
+  executor's report and each observer's reading. Every link shows its journal
+  sequence, its time, its sender and the fields its row holds, and nothing
+  else. <strong>open evidence</strong> fetches that row's inclusion proof and recomputes the
+  root in the browser. The state words and the hub's answer names, such as
+  <code>refused: not_approved</code> or <code>outcome reported, unknown</code>, are the operation
+  report's own and stay untranslated in every language. A state the cockpit
+  does not know is shown as the hub gave it and marked. An executor's report is
+  never shown as a success, an attempt past its deadline is never shown as
+  ended, a field the row does not hold reads "not recorded", and custody reads
+  as the feed states it. A scope narrows the list; one chosen chain is shown
+  whole, and the tab says so. The chosen operation is part of the address
+  (<code>?panel=operations&amp;operation=&lt;id&gt;</code>), so a link opens that chain, and Back and
+  Forward return to it.</li>
+<li><strong>The approval view.</strong> For an operation that awaits approval, the chain
+  shows the intent the declaration kept, field by field in canonical order, as
+  the dashboard encoded it. Beside it are the digest the declaration recorded
+  and the digest the dashboard recomputed. When they are equal, the view shows
+  the requester's own words in a box marked as not checked, and the two
+  <code>synapse approvals decide</code> commands for that digest (approve, reject), each
+  with a copy button. The commands carry a placeholder approver and never a
+  token. When the login holds <code>task_update</code>, the view also offers <strong>Decide
+  here</strong>: the person's reason (at most 4096 bytes, refused rather than
+  trimmed), approve or reject, and a confirmation that names the digest. The
+  dashboard records the note under the login's relay identity, after its own
+  checks (<code>POST /approval/decide</code> in the CLI reference), and the view shows
+  what it answered: "Recorded" with the dashboard's words, or why nothing was
+  recorded. After a recorded decision the chain is read again, so the new
+  approval link and the new state show as the store holds them. The view never
+  says that the operation may now run. When the digests differ, the view says
+  that the intent must not be approved, and it offers neither the commands nor
+  the decision. The hub judges an approval when an attempt is asked, and only
+  an approver of the declarer's project who is not the declarer counts.</li>
+<li><strong>causality</strong> traces recorded causes or effects from an event sequence or task.
+  A task hop from the log opens this panel with the task already selected.</li>
+<li><strong>topology</strong> joins identities and held tasks and adds imported federation
+  posture when configured.</li>
+</ul>
+<p>The <strong>Findings</strong> panel lists the findings agents recorded with the hub, newest
+first, from <code>/findings.json</code>, so it needs <code>--feeds-db</code>; without it the panel
+says the feed is not served. Each row shows the hub-attested author and
+project, the subkind, the claim status and the freshness. Only a freshness of
+<code>verified-at-source</code> (in green) means the producer re-checked the reference at
+its source in that session; a retracted or superseded finding is struck
+through and labelled. The count reads "N of M" when older findings stay in the
+log.</p>
+<p>Each optional feed reports connecting, live, stale last-good, absent, or failed
+state independently.</p>
+<h2 id="send-governed-actions">Send governed actions<a class="headerlink" href="#send-governed-actions" title="Permanent link">&para;</a></h2>
+<p>Add <code>--operator</code> to arm browser writes. For several browser principals, use the
+owner-only access policy described in the CLI reference:</p>
+<div class="highlight"><pre><span></span><code>synapse<span class="w"> </span>dashboard<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--port<span class="w"> </span><span class="m">8765</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--cockpit-dist<span class="w"> </span>clients/cockpit/dist<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--feeds-db<span class="w"> </span>./hub.db<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--operator<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--dashboard-access-file<span class="w"> </span>~/.config/synapse/dashboard-access.json
+</code></pre></div>
+<p>Use the compatibility <code>--dashboard-token</code> and <code>--operator-name</code> pair only when
+a single principal is sufficient and you can supply the token without recording
+the secret in shell history.</p>
+<p>Armed routes can send a message, declare a task, and update a task. Every
+request still passes browser capability checks, HTTP validation, rate limits,
+the hub ACL, task validation, and durable audit. Read the returned outcome:
+<code>delivered</code>, <code>undelivered</code>, <code>accepted</code>, <code>denied</code>, <code>rejected</code>, <code>rate-limited</code>,
+and <code>unreachable</code> have different meanings. HTTP success alone is not proof of
+delivery.</p>
+<h2 id="phone-and-installed-app-use">Phone and installed-app use<a class="headerlink" href="#phone-and-installed-app-use" title="Permanent link">&para;</a></h2>
+<p>Under 640 pixels the deck becomes a segmented view: signals, claims, board,
+roster, and reliability. The activity spine stays visible. The built cockpit
+also ships an installable PWA shell.</p>
+<p>Service workers require a
+<a href="https://developer.mozilla.org/en-US/docs/Web/API/ServiceWorkerContainer/register">secure browser context</a>.
+Use trusted HTTPS for a phone reaching the tailnet endpoint, through an
+operator-configured gateway and admitted dashboard host. Plain HTTP on a remote
+Tailscale IP does not supply this browser requirement. The HTTP loopback
+exception applies to a browser on that same host.</p>
+<p>The service worker caches only token-free application assets. Authorised
+requests and JSON feeds bypass the cache, so an offline phone shows stale or
+unavailable state instead of old fleet data presented as current.</p>
+<p>Mobile operating systems suspend background tabs. The installed cockpit is an
+operator view, not a permanent waiter or push receiver.</p>
+<h2 id="troubleshooting">Troubleshooting<a class="headerlink" href="#troubleshooting" title="Permanent link">&para;</a></h2>
+<h3 id="the-cockpit-says-waiting-for-the-hub">The cockpit says “Waiting for the hub”<a class="headerlink" href="#the-cockpit-says-waiting-for-the-hub" title="Permanent link">&para;</a></h3>
+<p>Check the hub URI passed to <code>synapse dashboard</code>, then run:</p>
+<div class="highlight"><pre><span></span><code>synapse<span class="w"> </span>health
+synapse<span class="w"> </span>who
+</code></pre></div>
+<p>The static shell can load while the dashboard cannot reach the hub.</p>
+<h3 id="optional-panels-say-the-feed-is-not-served">Optional panels say the feed is not served<a class="headerlink" href="#optional-panels-say-the-feed-is-not-served" title="Permanent link">&para;</a></h3>
+<p>Restart the dashboard with <code>--feeds-db</code> pointing at the hub event store. Use
+the matching <code>--feeds-db-key-file</code> for an encrypted store.</p>
+<h3 id="the-unlock-screen-returns-after-loading">The unlock screen returns after loading<a class="headerlink" href="#the-unlock-screen-returns-after-loading" title="Permanent link">&para;</a></h3>
+<p>The bearer was refused or the principal policy changed. Obtain the current
+bearer from the local operator through a secure channel. A <code>401</code> deliberately
+clears the live presentation and session credential.</p>
+<h3 id="write-controls-are-absent">Write controls are absent<a class="headerlink" href="#write-controls-are-absent" title="Permanent link">&para;</a></h3>
+<p>Both conditions must hold: the dashboard runs with <code>--operator</code>, and the
+authenticated principal has the exact write capability. A role label alone
+does not grant authority.</p>
+<h3 id="the-page-is-stale">The page is stale<a class="headerlink" href="#the-page-is-stale" title="Permanent link">&para;</a></h3>
+<p>Keep the stale state visible while checking the dashboard process, hub health,
+and network path. Do not infer current fleet safety from last-good rows.</p>
+<h2 id="security-boundaries">Security boundaries<a class="headerlink" href="#security-boundaries" title="Permanent link">&para;</a></h2>
+<ul>
+<li>Loopback is the default bind.</li>
+<li>Non-loopback exposure requires <code>--allow-non-loopback</code>, deliberate host
+  admission, authentication, and trusted network controls.</li>
+<li>The cockpit performs no direct database write.</li>
+<li>Incident drafts stay in principal-scoped browser storage until the operator
+  exports or explicitly replaces them; they are not hub records.</li>
+<li>Browser mutations go through the dashboard relay and then the hub's normal
+  validation, ACL, and audit path.</li>
+<li>Observed peer state is advisory and cannot grant local claim authority.</li>
+<li>The page loads no remote font, script, style, catalogue, or telemetry service.</li>
+</ul>
+<p>For deployment details, read <a href="../deployment/">Deployment</a>,
+<a href="../identity-and-acl/">Identity and ACL</a>, and
+<a href="../at-rest-encryption/">At-rest encryption</a>.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      &copy; 1998–2026 Miroslav Šotek &middot; <a href='https://www.anulum.li'>anulum.li</a>
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["content.code.copy", "navigation.instant", "navigation.tabs", "navigation.top", "navigation.tracking", "search.highlight", "search.suggest", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

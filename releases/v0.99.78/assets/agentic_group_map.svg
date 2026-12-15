@@ -1,0 +1,86 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Commercial license available -->
+<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
+<!-- ORCID: 0009-0009-3560-0851 -->
+<!-- Contact: www.anulum.li | protoscience@anulum.li -->
+<!-- SYNAPSE CHANNEL — group schematic of Agentic Coordination, Assurance and Continuity Systems -->
+
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1470" viewBox="0 0 1200 1470" role="img" aria-labelledby="title desc">
+<title id="title">Which projects connect?</title><desc id="desc">Read each arrow from the caller or dependent package to its counterpart.</desc>
+<rect x="0" y="0" width="1200" height="1470" rx="0" fill="#f2f6fb" stroke="none"/>
+<rect x="0" y="0" width="1200" height="168" rx="0" fill="#112c45" stroke="none"/>
+<rect x="40" y="33" width="48" height="5" rx="2" fill="#65e6d4" stroke="none"/>
+<text x="104" y="42" font-family="DejaVu Sans Mono,sans-serif" font-size="22" font-weight="700" fill="#65e6d4" text-anchor="start" data-limit="920">ACAACS   /   10   /   INTERFACE MAP</text>
+<text x="40" y="99" font-family="DejaVu Sans,sans-serif" font-size="43" font-weight="700" fill="#ffffff" text-anchor="start" data-limit="995">Which projects connect?</text>
+<text x="42" y="141" font-family="DejaVu Sans,sans-serif" font-size="23" font-weight="400" fill="#d5e6f4" text-anchor="start" data-limit="1020">Read each arrow from the caller or dependent package to its counterpart.</text>
+<path d="M1080 45 L1080 123" fill="none" stroke="#658ca4" stroke-width="3" /><rect x="1072" y="51" width="16" height="16" rx="8" fill="#65e6d4" stroke="none"/>
+<path d="M1108 45 L1108 123" fill="none" stroke="#658ca4" stroke-width="3" /><rect x="1100" y="90" width="16" height="16" rx="8" fill="#65e6d4" stroke="none"/>
+<path d="M1136 45 L1136 123" fill="none" stroke="#658ca4" stroke-width="3" /><rect x="1128" y="68" width="16" height="16" rx="8" fill="#65e6d4" stroke="none"/>
+<text x="40" y="228" font-family="DejaVu Sans,sans-serif" font-size="25" font-weight="700" fill="#112c45" text-anchor="start" data-limit="1120">Package dependencies   /   solid arrows</text>
+<rect x="40" y="254" width="440" height="64" rx="8" fill="#e5f1ff" stroke="none"/>
+<text x="55" y="294" font-family="DejaVu Sans,sans-serif" font-size="21" font-weight="700" fill="#165b96" text-anchor="start" data-limit="391">SYNAPSE-CHANNEL-FLEET</text>
+<text x="456" y="295" font-family="DejaVu Sans,sans-serif" font-size="22" font-weight="700" fill="#70429b" text-anchor="middle" data-limit="26">◆</text>
+<rect x="720" y="254" width="440" height="64" rx="8" fill="#e5f1ff" stroke="none"/>
+<text x="735" y="294" font-family="DejaVu Sans,sans-serif" font-size="21" font-weight="700" fill="#165b96" text-anchor="start" data-limit="391">SYNAPSE-CHANNEL</text>
+<text x="1136" y="295" font-family="DejaVu Sans,sans-serif" font-size="22" font-weight="700" fill="#70429b" text-anchor="middle" data-limit="26">◆</text>
+<text x="600" y="276" font-family="DejaVu Sans,sans-serif" font-size="20" font-weight="700" fill="#41586d" text-anchor="middle" data-limit="222">Exact version</text>
+<path d="M494 298 L706 298" fill="none" stroke="#41586d" stroke-width="3" /><path fill="#41586d" transform="translate(706 298) rotate(0)" d="M0 0L-15 -8V8Z"/><rect x="40" y="336" width="440" height="64" rx="8" fill="#e5f1ff" stroke="none"/>
+<text x="55" y="376" font-family="DejaVu Sans,sans-serif" font-size="21" font-weight="700" fill="#165b96" text-anchor="start" data-limit="391">SYNAPSE-POLICY-CHECK-ACTION</text>
+<rect x="720" y="336" width="440" height="64" rx="8" fill="#e5f1ff" stroke="none"/>
+<text x="735" y="376" font-family="DejaVu Sans,sans-serif" font-size="21" font-weight="700" fill="#165b96" text-anchor="start" data-limit="391">SYNAPSE-CHANNEL</text>
+<text x="1136" y="377" font-family="DejaVu Sans,sans-serif" font-size="22" font-weight="700" fill="#70429b" text-anchor="middle" data-limit="26">◆</text>
+<text x="600" y="358" font-family="DejaVu Sans,sans-serif" font-size="20" font-weight="700" fill="#41586d" text-anchor="middle" data-limit="222">Exact version</text>
+<path d="M494 380 L706 380" fill="none" stroke="#41586d" stroke-width="3" /><path fill="#41586d" transform="translate(706 380) rotate(0)" d="M0 0L-15 -8V8Z"/><rect x="40" y="418" width="440" height="64" rx="8" fill="#dcf5ef" stroke="none"/>
+<text x="55" y="458" font-family="DejaVu Sans,sans-serif" font-size="21" font-weight="700" fill="#007263" text-anchor="start" data-limit="391">DIRECTOR-CLASS-AI</text>
+<text x="456" y="459" font-family="DejaVu Sans,sans-serif" font-size="22" font-weight="700" fill="#70429b" text-anchor="middle" data-limit="26">◆</text>
+<rect x="720" y="418" width="440" height="64" rx="8" fill="#dcf5ef" stroke="none"/>
+<text x="735" y="458" font-family="DejaVu Sans,sans-serif" font-size="21" font-weight="700" fill="#007263" text-anchor="start" data-limit="391">DIRECTOR-AI</text>
+<text x="1136" y="459" font-family="DejaVu Sans,sans-serif" font-size="22" font-weight="700" fill="#70429b" text-anchor="middle" data-limit="26">◆</text>
+<text x="600" y="440" font-family="DejaVu Sans,sans-serif" font-size="20" font-weight="700" fill="#41586d" text-anchor="middle" data-limit="222">Optional extra</text>
+<path d="M494 462 L706 462" fill="none" stroke="#41586d" stroke-width="3" /><path fill="#41586d" transform="translate(706 462) rotate(0)" d="M0 0L-15 -8V8Z"/><rect x="40" y="500" width="440" height="64" rx="8" fill="#dcf5ef" stroke="none"/>
+<text x="55" y="540" font-family="DejaVu Sans,sans-serif" font-size="21" font-weight="700" fill="#007263" text-anchor="start" data-limit="391">DIRECTOR-AI-CLOUD</text>
+<rect x="720" y="500" width="440" height="64" rx="8" fill="#dcf5ef" stroke="none"/>
+<text x="735" y="540" font-family="DejaVu Sans,sans-serif" font-size="21" font-weight="700" fill="#007263" text-anchor="start" data-limit="391">DIRECTOR-AI</text>
+<text x="1136" y="541" font-family="DejaVu Sans,sans-serif" font-size="22" font-weight="700" fill="#70429b" text-anchor="middle" data-limit="26">◆</text>
+<text x="600" y="522" font-family="DejaVu Sans,sans-serif" font-size="20" font-weight="700" fill="#41586d" text-anchor="middle" data-limit="222">Optional extra</text>
+<path d="M494 544 L706 544" fill="none" stroke="#41586d" stroke-width="3" /><path fill="#41586d" transform="translate(706 544) rotate(0)" d="M0 0L-15 -8V8Z"/><text x="40" y="626" font-family="DejaVu Sans,sans-serif" font-size="25" font-weight="700" fill="#112c45" text-anchor="start" data-limit="1120">Configured interfaces   /   dashed arrows</text>
+<rect x="40" y="652" width="440" height="64" rx="8" fill="#e5f1ff" stroke="none"/>
+<text x="55" y="692" font-family="DejaVu Sans,sans-serif" font-size="21" font-weight="700" fill="#165b96" text-anchor="start" data-limit="391">SYNAPSE-CHANNEL</text>
+<text x="456" y="693" font-family="DejaVu Sans,sans-serif" font-size="22" font-weight="700" fill="#70429b" text-anchor="middle" data-limit="26">◆</text>
+<rect x="720" y="652" width="440" height="64" rx="8" fill="#fff0d9" stroke="none"/>
+<text x="735" y="692" font-family="DejaVu Sans,sans-serif" font-size="21" font-weight="700" fill="#98531a" text-anchor="start" data-limit="391">REMANENTIA</text>
+<text x="1136" y="693" font-family="DejaVu Sans,sans-serif" font-size="22" font-weight="700" fill="#70429b" text-anchor="middle" data-limit="26">◆</text>
+<text x="600" y="674" font-family="DejaVu Sans,sans-serif" font-size="20" font-weight="700" fill="#41586d" text-anchor="middle" data-limit="222">Recall / events</text>
+<path d="M494 696 L706 696" fill="none" stroke="#41586d" stroke-width="3" stroke-dasharray="10 7" /><path fill="#41586d" transform="translate(706 696) rotate(0)" d="M0 0L-15 -8V8Z"/><path fill="#41586d" transform="translate(494 696) rotate(180)" d="M0 0L-15 -8V8Z"/><rect x="40" y="734" width="440" height="64" rx="8" fill="#dcf5ef" stroke="none"/>
+<text x="55" y="774" font-family="DejaVu Sans,sans-serif" font-size="21" font-weight="700" fill="#007263" text-anchor="start" data-limit="391">DIRECTOR-AI</text>
+<text x="456" y="775" font-family="DejaVu Sans,sans-serif" font-size="22" font-weight="700" fill="#70429b" text-anchor="middle" data-limit="26">◆</text>
+<rect x="720" y="734" width="440" height="64" rx="8" fill="#fff0d9" stroke="none"/>
+<text x="735" y="774" font-family="DejaVu Sans,sans-serif" font-size="21" font-weight="700" fill="#98531a" text-anchor="start" data-limit="391">REMANENTIA</text>
+<text x="1136" y="775" font-family="DejaVu Sans,sans-serif" font-size="22" font-weight="700" fill="#70429b" text-anchor="middle" data-limit="26">◆</text>
+<text x="600" y="756" font-family="DejaVu Sans,sans-serif" font-size="20" font-weight="700" fill="#41586d" text-anchor="middle" data-limit="222">Grounding</text>
+<path d="M494 778 L706 778" fill="none" stroke="#41586d" stroke-width="3" stroke-dasharray="10 7" /><path fill="#41586d" transform="translate(706 778) rotate(0)" d="M0 0L-15 -8V8Z"/><path fill="#41586d" transform="translate(494 778) rotate(180)" d="M0 0L-15 -8V8Z"/><rect x="40" y="816" width="440" height="64" rx="8" fill="#dcf5ef" stroke="none"/>
+<text x="55" y="856" font-family="DejaVu Sans,sans-serif" font-size="21" font-weight="700" fill="#007263" text-anchor="start" data-limit="391">DIRECTOR-CLASS-AI</text>
+<text x="456" y="857" font-family="DejaVu Sans,sans-serif" font-size="22" font-weight="700" fill="#70429b" text-anchor="middle" data-limit="26">◆</text>
+<rect x="720" y="816" width="440" height="64" rx="8" fill="#fff0d9" stroke="none"/>
+<text x="735" y="856" font-family="DejaVu Sans,sans-serif" font-size="21" font-weight="700" fill="#98531a" text-anchor="start" data-limit="391">REMANENTIA</text>
+<text x="1136" y="857" font-family="DejaVu Sans,sans-serif" font-size="22" font-weight="700" fill="#70429b" text-anchor="middle" data-limit="26">◆</text>
+<text x="600" y="838" font-family="DejaVu Sans,sans-serif" font-size="20" font-weight="700" fill="#41586d" text-anchor="middle" data-limit="222">MCP tools</text>
+<path d="M494 860 L706 860" fill="none" stroke="#41586d" stroke-width="3" stroke-dasharray="10 7" /><path fill="#41586d" transform="translate(706 860) rotate(0)" d="M0 0L-15 -8V8Z"/><text x="40" y="942" font-family="DejaVu Sans,sans-serif" font-size="25" font-weight="700" fill="#112c45" text-anchor="start" data-limit="1120">Other roles   /   no required package edge shown</text>
+<rect x="40" y="970" width="440" height="64" rx="8" fill="#e5f1ff" stroke="none"/>
+<text x="55" y="1010" font-family="DejaVu Sans,sans-serif" font-size="21" font-weight="700" fill="#165b96" text-anchor="start" data-limit="391">ORDINANTIA</text>
+<text x="506" y="1011" font-family="DejaVu Sans,sans-serif" font-size="23" font-weight="400" fill="#41586d" text-anchor="start" data-limit="650">Local planning through the optional synapse work CLI</text>
+<rect x="40" y="1048" width="440" height="64" rx="8" fill="#dcf5ef" stroke="none"/>
+<text x="55" y="1088" font-family="DejaVu Sans,sans-serif" font-size="21" font-weight="700" fill="#007263" text-anchor="start" data-limit="391">RIGOR-FOUNDRY</text>
+<text x="506" y="1089" font-family="DejaVu Sans,sans-serif" font-size="23" font-weight="400" fill="#41586d" text-anchor="start" data-limit="650">Audit evidence for a host to verify</text>
+<rect x="40" y="1126" width="440" height="64" rx="8" fill="#fff0d9" stroke="none"/>
+<text x="55" y="1166" font-family="DejaVu Sans,sans-serif" font-size="21" font-weight="700" fill="#98531a" text-anchor="start" data-limit="391">REMANENTIA-PORTAL</text>
+<text x="506" y="1167" font-family="DejaVu Sans,sans-serif" font-size="23" font-weight="400" fill="#41586d" text-anchor="start" data-limit="650">Catalogue and entitlements for marked products</text>
+<rect x="40" y="1204" width="440" height="64" rx="8" fill="#e8edf4" stroke="none"/>
+<text x="55" y="1244" font-family="DejaVu Sans,sans-serif" font-size="21" font-weight="700" fill="#54647a" text-anchor="start" data-limit="391">HushLine</text>
+<text x="506" y="1245" font-family="DejaVu Sans,sans-serif" font-size="23" font-weight="400" fill="#41586d" text-anchor="start" data-limit="650">Filters command output for the caller</text>
+<rect x="40" y="1282" width="440" height="64" rx="8" fill="#f2e9ff" stroke="none"/>
+<text x="55" y="1322" font-family="DejaVu Sans,sans-serif" font-size="21" font-weight="700" fill="#70429b" text-anchor="start" data-limit="391">IURISPRUDENTIA</text>
+<text x="506" y="1323" font-family="DejaVu Sans,sans-serif" font-size="23" font-weight="400" fill="#41586d" text-anchor="start" data-limit="650">Proposed referral for legal interpretation</text>
+<path d="M40 1394 L1160 1394" fill="none" stroke="#ceddea" stroke-width="3" /><text x="40" y="1439" font-family="DejaVu Sans,sans-serif" font-size="22" font-weight="700" fill="#41586d" text-anchor="start" data-limit="1118">◆   Portal product listing only. Each interface needs its own compatibility tests.</text>
+</svg>
