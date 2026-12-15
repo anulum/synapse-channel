@@ -18,6 +18,18 @@ execution evidence when carrying a release claim forward.
 
 ## [Unreleased]
 
+## [0.99.78] - 2026-12-15
+
+Synapse Channel 0.99.78 helps a seat keep its work across a compaction and
+see requests that got no answer. A Claude Code seat can run a continuity
+checker from its lifecycle hooks. A directed message can ask for a reply,
+and `synapse attention` raises it when none comes; a directed message that
+no recipient received can also be written as a file. Streams end at an
+enforced lifetime, a ledger restore works inside one boot, Antigravity CLI
+joins the adapter kit, and the Cockpit's live deck is translated in all
+five locales. Clients report a hub's name conflict as a conflict, and the
+hub owns its shared port on Windows.
+
 ### Added
 
 - `synapse send --expect-ack` marks a directed message as a request that
@@ -49,6 +61,32 @@ execution evidence when carrying a release claim forward.
   to context. `--print-config` prints a mergeable
   settings fragment and writes no Claude configuration; see
   `docs/continuity-hooks.md`.
+- Streams have enforced lifetimes. `StreamBounds` validates its count and byte
+  ceilings as integers and its durations as finite and positive. A producer
+  and a consumer stop at the `ttl_seconds` deadline on a monotonic clock, and a
+  terminal abort is still delivered after it. `stream_reply` interrupts or
+  tears down the sync or async source it owns within `cancel_join_seconds`,
+  sends an abort frame that is safe to show the caller, and reports an
+  explicit stream outcome. See `docs/streaming.md`.
+- `synapse ledger restore --from-events --since UTC_TS` plans a restore inside
+  the current boot, for a display-server crash that closes terminal windows
+  while tmux sessions survive. Rows of this boot whose unobserved end fell at
+  or after the timestamp become restore candidates; earlier or undated ends
+  are held back. With `--execute`, surviving live seats that carry a recorded
+  placement are reopened too. The option refuses a missing pair, a timestamp
+  without a zone, and use together with `--boot`.
+- The cross-agent adapter kit installs a Synapse skill for Antigravity CLI:
+  `agy` (`~/.gemini/config/skills/synapse/SKILL.md`, detected from `agy` on
+  `PATH` or `~/.gemini/antigravity-cli`, never from a plain `~/.gemini`
+  folder) and the explicit-only `agy-project`
+  (`.agents/skills/synapse/SKILL.md`). The integration catalogue lists `agy`
+  as inspect-only: `synapse integrations inspect agy` reports the observed
+  version, and `install`, `diagnose` and `uninstall` exit 2.
+- The cockpit's live deck, task board filters, empty states, fleet roster,
+  activity spine, federation bar, replay workbench, time-travel bar,
+  reliability panel, risk rail, findings stream, data coverage strip, signal
+  log and detail drawer are translated in all five locales. English text is
+  unchanged.
 
 ### Fixed
 
@@ -64,6 +102,26 @@ execution evidence when carrying a release claim forward.
   says that attachment storage is unavailable on this platform. It used to
   stop with an unhandled `AttributeError`, because the store relies on
   no-follow opens and POSIX owner ids.
+- `synapse mailbox` orphan queries and drains accept `--dormant-after-days 0`,
+  so pending directed mail of a session that has just disconnected can be
+  listed or drained at once. Negative, non-finite and boolean values are
+  still refused.
+- A one-shot hub request and an effect-suite session no longer fail when
+  they reconnect under the same name before the hub has retired the previous
+  socket. They retry that transient name conflict (close 4009) inside the
+  readiness budget, before any request frame is sent, and never take over a
+  live session. If the retries run out, the 4009 refusal is reported, not
+  "Could not reach hub".
+- A client reports a hub's refusal that follows the welcome frame with its
+  real close code. A live-name conflict used to be misread as an unreachable
+  hub (exit 1 in place of exit 6) when the close arrived while the socket
+  was still closing.
+- The composite GitHub Action passes the task label after `--`, so a label
+  that starts with a dash stays a label. It refuses empty `task`, `policy`
+  and `receipt` inputs and any `enforce` value other than `true` or `false`,
+  binds each option as `--flag=value`, checks that the command's output is
+  the JSON report for the requested task before writing outputs, and uses a
+  random output delimiter.
 
 ## [0.99.77] - 2026-12-13
 
