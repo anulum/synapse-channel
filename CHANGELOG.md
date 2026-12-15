@@ -627,6 +627,12 @@ children through the audited launcher.
   scan. Semgrep 1.188.0 is hash-locked in its own environment
   (`.github/requirements/requirements-semgrep.txt`), and
   `tools/run_semgrep.sh` runs both steps.
+- `synapse send --undelivered-dir DIR` (or `SYNAPSE_UNDELIVERED_DIR`) also
+  writes a directed message that no recipient received (none online, none
+  live, no completed write) as a file record under `DIR/<recipient group>/`.
+  It is created exclusively with a SHA-256 sidecar, so a recipient that reads
+  files still sees it. The exit status stays 1; other refusals write nothing,
+  and encrypted text is withheld. Off unless configured.
 - `synapse adapters claude-continuity-hook` runs an external continuity
   checker (contract `continuity-enforcement/1`: exit 0 nothing due, 1 due,
   2 the checker failed) from Claude Code's `UserPromptSubmit`,

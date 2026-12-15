@@ -2006,6 +2006,16 @@ neither delivery nor refusal. Without a requested receipt, exit `0` for a
 broadcast/channel means local submission, not recipient delivery or model
 acknowledgement.
 
+`--undelivered-dir DIR` (or `SYNAPSE_UNDELIVERED_DIR`) also writes a directed
+message that no recipient received as a file. That covers a hub refusal for no
+online recipient, no live recipient, or no completed write. The file is
+`DIR/<recipient group>/NOTE_<UTC>_<sender>_to_<recipient>_undelivered_<id>.md`,
+created exclusively, with a `.sha256` sidecar. A recipient that reads files then
+finds the message without a live connection. The exit status stays `1`, because
+a file record is not a delivery. A refusal for any other reason writes nothing.
+An encrypted message's text is withheld from the record. Without the option and
+the variable, nothing is written.
+
 For selected sensitive bodies, `synapse send --encrypt-key-file` replaces the
 plain payload with an AES-256-GCM envelope whose authenticated data binds the
 visible sender, target, channel, task id, and recipient set. The hub routes the

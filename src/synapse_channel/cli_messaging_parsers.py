@@ -76,8 +76,29 @@ def _message_limit(value: str) -> int:
     return int(value)
 
 
-def add_parsers(subparsers: _SubParsers) -> None:
-    """Register the ``send``, ``wait``, and ``listen`` subparsers."""
+def _add_send_encryption_arguments(send: argparse.ArgumentParser) -> None:
+    """Register the ``send`` options that encrypt the payload before it leaves."""
+    send.add_argument(
+        "--encrypt-key-file",
+        default=None,
+        help="Encrypt the message payload with this 32-byte local key file before sending.",
+    )
+    send.add_argument(
+        "--encrypt-key-id",
+        default="",
+        help="Visible key id to carry in the encrypted payload envelope.",
+    )
+    send.add_argument(
+        "--encrypt-recipient",
+        dest="encrypt_recipients",
+        action="append",
+        default=None,
+        help="Recipient identity bound into encrypted payload AAD; repeatable.",
+    )
+
+
+def _add_send_parser(subparsers: _SubParsers) -> None:
+    """Register the ``send`` subparser."""
     send = subparsers.add_parser("send", help="Send one message and optionally await replies.")
     send.add_argument("--uri", default=default_hub_uri())
     send.add_argument(
@@ -109,34 +130,32 @@ def add_parsers(subparsers: _SubParsers) -> None:
         ),
     )
     send.add_argument(
+        "--undelivered-dir",
+        default=None,
+        help=(
+            "Also write a directed message that no recipient received (none online, none "
+            "live, no completed write) as a file under this folder; default: "
+            "$SYNAPSE_UNDELIVERED_DIR, else off. Encrypted text is withheld."
+        ),
+    )
+    send.add_argument(
         "--receipt-timeout",
         type=float,
         default=2.0,
         help="Bound send and receipt together: finite seconds greater than 0, at most 300.",
     )
-    send.add_argument(
-        "--encrypt-key-file",
-        default=None,
-        help="Encrypt the message payload with this 32-byte local key file before sending.",
-    )
-    send.add_argument(
-        "--encrypt-key-id",
-        default="",
-        help="Visible key id to carry in the encrypted payload envelope.",
-    )
-    send.add_argument(
-        "--encrypt-recipient",
-        dest="encrypt_recipients",
-        action="append",
-        default=None,
-        help="Recipient identity bound into encrypted payload AAD; repeatable.",
-    )
+    _add_send_encryption_arguments(send)
     send.add_argument("--token", default=None, help="Shared-secret token for a secured hub.")
     send.add_argument(
         "--ready-timeout", type=float, default=5.0, help="Seconds to await hub readiness."
     )
     send.add_argument("message")
     send.set_defaults(func=_cmd_send)
+
+
+def add_parsers(subparsers: _SubParsers) -> None:
+    """Register the ``send``, ``wait``, and ``listen`` subparsers."""
+    _add_send_parser(subparsers)
 
     wait = subparsers.add_parser(
         "wait", help="Block until a message addressed to you arrives, then exit (a wake trigger)."

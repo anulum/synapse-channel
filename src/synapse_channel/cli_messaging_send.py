@@ -15,6 +15,10 @@ import contextlib
 import math
 import os
 import uuid
+from collections.abc import Callable
+from datetime import UTC, datetime
+from functools import partial
+from pathlib import Path
 from typing import Any
 
 from websockets.exceptions import ConnectionClosed
@@ -31,12 +35,18 @@ from synapse_channel.core.payload_crypto import (
     PAYLOAD_PLACEHOLDER,
     PayloadContext,
     PayloadCryptoError,
+    PayloadEnvelope,
     encrypt_payload,
     load_payload_key,
     payload_key_fingerprint,
 )
 from synapse_channel.core.protocol import SENDER_HUB, MessageType
 from synapse_channel.terminal_text import terminal_chat_line, terminal_text
+from synapse_channel.undelivered_records import (
+    UNDELIVERED_DIR_ENV,
+    UNDELIVERED_REASONS,
+    write_undelivered_record,
+)
 from synapse_channel.waiter_identity import waiter_owner
 
 
@@ -84,6 +94,121 @@ def _unknown_write_result(agent: SynapseAgent, target: str, client_msg_id: str) 
     return 3
 
 
+RefusalHook = Callable[[dict[str, Any], str, str], None]
+"""Called with a negative receipt, the sender name and the client message id."""
+
+
+def _record_undelivered(
+    folder: str | None,
+    receipt: dict[str, Any],
+    sender: str,
+    client_msg_id: str,
+    *,
+    target: str,
+    message: str,
+    channel: str,
+    encrypted: bool,
+) -> None:
+    """Write the file record of a directed message no recipient received, when configured."""
+    reason = str(receipt.get("reason") or "")
+    if not folder or channel or not is_directed_target(target) or reason not in UNDELIVERED_REASONS:
+        return
+    try:
+        path = write_undelivered_record(
+            Path(folder),
+            sender=sender,
+            target=target,
+            message=message,
+            client_msg_id=client_msg_id,
+            reason=reason,
+            at=datetime.now(UTC),
+            encrypted=encrypted,
+        )
+    except OSError as exc:
+        print(terminal_text(f"undelivered record not written: {exc}"))
+        return
+    print(terminal_text(f"undelivered: recorded for {target} in {path}"))
+
+
+def undelivered_hook(
+    folder: str | None, *, target: str, message: str, channel: str, encrypted: bool
+) -> RefusalHook | None:
+    """Return the refusal hook that records undelivered messages, or None when not configured.
+
+    Parameters
+    ----------
+    folder : str or None
+        The records folder (``--undelivered-dir`` or ``SYNAPSE_UNDELIVERED_DIR``).
+    target, message, channel : str
+        The send's recipient, text and channel.
+    encrypted : bool
+        Whether the message is sent encrypted; its text is then withheld.
+
+    Returns
+    -------
+    callable or None
+        A hook for :func:`_send`, or ``None`` when no folder is configured.
+    """
+    if not folder:
+        return None
+    return partial(
+        _record_undelivered,
+        folder,
+        target=target,
+        message=message,
+        channel=channel,
+        encrypted=encrypted,
+    )
+
+
+def _encrypted_envelope(
+    message: str,
+    *,
+    key_file: str,
+    key_id: str,
+    recipients: list[str] | None,
+    sender: str,
+    target: str,
+    channel: str,
+) -> PayloadEnvelope:
+    """Return the encrypted envelope of one chat message.
+
+    Raises
+    ------
+    OSError, PayloadCryptoError, RuntimeError
+        When the key cannot be loaded or used.
+    """
+    key = load_payload_key(key_file)
+    return encrypt_payload(
+        message,
+        key,
+        key_id=key_id or f"payload:{payload_key_fingerprint(key)}",
+        recipients=recipients or ([] if target == "all" else [target]),
+        context=PayloadContext(
+            message_type=MessageType.CHAT, sender=sender, target=target, channel=channel
+        ),
+    )
+
+
+def _chat_extras(
+    client_msg_id: str,
+    target: str,
+    channel: str,
+    priority: bool,
+    require_recipient: bool,
+) -> tuple[dict[str, Any], bool]:
+    """Return the chat frame's extra fields and whether a delivery receipt is requested."""
+    extra: dict[str, Any] = {"client_msg_id": client_msg_id}
+    if priority:
+        extra["priority"] = True
+    request_receipt = require_recipient or (not channel and is_directed_target(target))
+    if request_receipt:
+        extra["receipt_requested"] = True
+    if channel:
+        extra["channel"] = channel
+    return extra, request_receipt
+
+
 async def _send(
     *,
     uri: str,
@@ -101,6 +226,7 @@ async def _send(
     agent_factory: AgentFactory = SynapseAgent,
     token: str | None = None,
     ready_timeout: float = 5.0,
+    on_refusal: RefusalHook | None = None,
 ) -> int:
     """Send one chat message and optionally print replies for a window.
 
@@ -133,6 +259,10 @@ async def _send(
         Shared-secret token for a secured hub.
     ready_timeout : float, optional
         Seconds to wait for the hub connection readiness event.
+    on_refusal : callable or None, optional
+        Called with a negative receipt; :func:`undelivered_hook` builds the one that
+        writes a file record (see :mod:`synapse_channel.undelivered_records`). The
+        exit status stays ``1``: a file record is not a delivery.
 
     Returns
     -------
@@ -187,36 +317,25 @@ async def _send(
                 )
             )
             return 1
-        extra: dict[str, Any] = {"client_msg_id": client_msg_id}
-        if priority:
-            extra["priority"] = True
-        request_receipt = require_recipient or (not channel and is_directed_target(target))
-        if request_receipt:
-            extra["receipt_requested"] = True
-        if channel:
-            extra["channel"] = channel
+        extra, request_receipt = _chat_extras(
+            client_msg_id, target, channel, priority, require_recipient
+        )
         outbound_payload = message
         if encrypt_key_file:
             try:
-                key = load_payload_key(encrypt_key_file)
-                recipients = encrypt_recipients or ([] if target == "all" else [target])
-                key_id = encrypt_key_id or f"payload:{payload_key_fingerprint(key)}"
-                extra["encrypted"] = encrypt_payload(
+                extra["encrypted"] = _encrypted_envelope(
                     message,
-                    key,
-                    key_id=key_id,
-                    recipients=recipients,
-                    context=PayloadContext(
-                        message_type=MessageType.CHAT,
-                        sender=sender_name,
-                        target=target,
-                        channel=channel,
-                    ),
+                    key_file=encrypt_key_file,
+                    key_id=encrypt_key_id,
+                    recipients=encrypt_recipients,
+                    sender=sender_name,
+                    target=target,
+                    channel=channel,
                 )
-                outbound_payload = PAYLOAD_PLACEHOLDER
             except (OSError, PayloadCryptoError, RuntimeError) as exc:
                 print(f"encryption failed: {exc}")
                 return 1
+            outbound_payload = PAYLOAD_PLACEHOLDER
         deadline = asyncio.get_running_loop().time() + receipt_timeout
         receipt = None
         try:
@@ -244,6 +363,8 @@ async def _send(
             if require_recipient or not receipt["delivered"]:
                 print(terminal_text(receipt.get("payload") or "delivery receipt received"))
             if not receipt["delivered"]:
+                if on_refusal is not None:
+                    on_refusal(receipt, sender_name, client_msg_id)
                 return 1
         if wait_seconds > 0:
             await asyncio.sleep(wait_seconds)
@@ -299,5 +420,12 @@ def _cmd_send(args: argparse.Namespace) -> int:
             encrypt_recipients=getattr(args, "encrypt_recipients", None),
             token=args.token,
             ready_timeout=args.ready_timeout,
+            on_refusal=undelivered_hook(
+                getattr(args, "undelivered_dir", None) or os.environ.get(UNDELIVERED_DIR_ENV),
+                target=args.target,
+                message=args.message,
+                channel=getattr(args, "channel", ""),
+                encrypted=bool(getattr(args, "encrypt_key_file", None)),
+            ),
         )
     )
