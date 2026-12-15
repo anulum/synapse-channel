@@ -27,6 +27,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TextIO
 
+from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.continuity_hook import (
     DEFAULT_CHECKER_TIMEOUT,
     EVENTS,
@@ -188,7 +189,7 @@ def _cmd_claude_continuity_hook(args: argparse.Namespace) -> int:
     return run_hook(args, stdin=sys.stdin, stdout=sys.stdout)
 
 
-def add_parser(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+def add_parser(subparsers: _SubParsers) -> None:
     """Register the nested ``adapters claude-continuity-hook`` command."""
     parser = subparsers.add_parser(
         "claude-continuity-hook",
