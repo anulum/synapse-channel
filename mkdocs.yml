@@ -96,6 +96,7 @@ nav:
   - Model provider matrix: provider_matrix.md
   - Provider pricing and budgets: provider_pricing.md
   - Provider file-edit claim hooks: claim-guard-hooks.md
+  - Claude Code continuity hooks: continuity-hooks.md
   - Coordination model: coordination-model.md
   - Coordination specification: coordination-spec.md
   - Formal verification: formal-verification.md

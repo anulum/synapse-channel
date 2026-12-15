@@ -627,6 +627,17 @@ children through the audited launcher.
   scan. Semgrep 1.188.0 is hash-locked in its own environment
   (`.github/requirements/requirements-semgrep.txt`), and
   `tools/run_semgrep.sh` runs both steps.
+- `synapse adapters claude-continuity-hook` runs an external continuity
+  checker (contract `continuity-enforcement/1`: exit 0 nothing due, 1 due,
+  2 the checker failed) from Claude Code's `SessionStart`, `Stop`,
+  `PreCompact` and `PostCompact` hooks. Claude Code reads a command hook's
+  exit 2 as a block, so the adapter always exits 0 and replies in JSON. `Stop`
+  blocks only when something is due and never twice in a row. A failed or
+  timed-out checker becomes a warning. `PreCompact` logs the boundary before
+  the compaction and never blocks, and `PostCompact` records the summary's
+  SHA-256 as the next segment line. `--print-config` prints a mergeable
+  settings fragment and writes no Claude configuration; see
+  `docs/continuity-hooks.md`.
 - Python lock audits pass through `tools/pip_audit_gate.py`, which accepts an
   advisory only under an entry in `.github/pip-audit-exceptions.json`. An entry
   covers one advisory of one pinned package in one lock, for at most thirty

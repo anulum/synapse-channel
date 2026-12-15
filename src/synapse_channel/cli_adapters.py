@@ -44,6 +44,9 @@ from synapse_channel.adapters import (
 )
 from synapse_channel.cli_agy_claim_hook import add_parser as add_agy_claim_hook_parser
 from synapse_channel.cli_claude_claim_hook import add_parser as add_claude_claim_hook_parser
+from synapse_channel.cli_claude_continuity_hook import (
+    add_parser as add_claude_continuity_hook_parser,
+)
 from synapse_channel.cli_claude_plugin import add_parser as add_claude_plugin_parser
 from synapse_channel.cli_codex_claim_hook import add_parser as add_codex_claim_hook_parser
 from synapse_channel.cli_gemini_claim_hook import add_parser as add_gemini_claim_hook_parser
@@ -358,6 +361,7 @@ def add_parsers(subparsers: _SubParsers) -> None:
 
     add_agy_claim_hook_parser(group)
     add_claude_claim_hook_parser(group)
+    add_claude_continuity_hook_parser(group)
     add_claude_plugin_parser(group)
     add_codex_claim_hook_parser(group)
     add_gemini_claim_hook_parser(group)

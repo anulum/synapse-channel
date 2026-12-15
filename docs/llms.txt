@@ -35,6 +35,7 @@
 - [Model provider matrix](https://anulum.github.io/synapse-channel/provider_matrix/): The historical local Ollama probe reported on 2026-09-19 UTC listed eight models and returned OK.
 - [Provider pricing and budgets](https://anulum.github.io/synapse-channel/provider_pricing/): Quote validity is limited to seven days from observation.
 - [Provider file-edit claim hooks](https://anulum.github.io/synapse-channel/claim-guard-hooks/): Synapse can stop a supported native mutation call before it runs unless the configured identity owns the required live claim.
+- [Claude Code continuity hooks](https://anulum.github.io/synapse-channel/continuity-hooks/): synapse adapters claude-continuity-hook runs an external continuity checker from Claude Code's lifecycle hooks and turns its verdict into hook replies.
 - [Coordination model](https://anulum.github.io/synapse-channel/coordination-model/): The hub composes a handful of independent mechanisms into one coordination plane.
 - [Coordination specification](https://anulum.github.io/synapse-channel/coordination-spec/): This document is the normative specification of the SYNAPSE CHANNEL coordination core.
 - [Formal verification](https://anulum.github.io/synapse-channel/formal-verification/): Some of Core's coordination invariants are proved in Lean 4.
