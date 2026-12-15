@@ -49,6 +49,18 @@ time-bounded recovery item. Snoozes hide the alert until their deadline;
 source changes cancel the snooze. An absent entitlement-ledger observation is stale, while a
 fresh observation clears that stale alert. `--stale-hours` sets its threshold.
 
+A directed message sent with `synapse send --expect-ack` asks for a reply.
+The queue tracks it from its chat event and positive delivery receipt until one
+of the receipt's live recipients sends a directed chat back to the sender. Names
+are compared by the seat they speak for, so `<seat>-tx` and waiter sidecars count
+as the seat. A request still unanswered after `--ack-minutes` (30 by default)
+becomes an `unacked_request` warning to escalate to the recipient's group
+manager. After `--ack-escalate-hours` (2 by default) it turns critical, to
+escalate to the CEO. A late reply resolves it. A request that was never delivered
+raises nothing here; its failed delivery is already an alert. Like every other
+reason, it is advisory: the queue sends no reminder and escalates nothing
+itself. A fleet watchdog reads `synapse attention list --json` and does that.
+
 Run `sync` regularly to keep the observer current. `list` reports the last
 successful source observations and defaults to a five-minute freshness limit;
 `--observer-seconds` changes that limit. If no sync has run, or one stops,

@@ -22,6 +22,7 @@ __all__ = [
     "legacy_project_scoped_terminal_sidecar",
     "pane_waiter_name",
     "presence_holders",
+    "seat_owner",
     "split_roster",
     "waiter_name",
     "waiter_owner",
@@ -36,6 +37,21 @@ def is_waiter(name: str) -> bool:
 def waiter_owner(name: str) -> str:
     """Return the identity a waiter wakes; leave a non-waiter unchanged."""
     return _core_waiter_owner(name)
+
+
+SEND_SIDECAR_SUFFIX = "-tx"
+"""Suffix of the send-only sidecar a seat uses for one-shot sends."""
+
+
+def seat_owner(name: str) -> str:
+    """Return the seat a name speaks for: ``<seat>-tx`` and waiter sidecars map to the seat.
+
+    A seat that sends through ``<seat>-tx`` and waits through ``<seat>-rx`` acts under its
+    own name. Any other name is returned unchanged, as :func:`waiter_owner` leaves it.
+    """
+    if name.endswith(SEND_SIDECAR_SUFFIX) and len(name) > len(SEND_SIDECAR_SUFFIX):
+        return name[: -len(SEND_SIDECAR_SUFFIX)]
+    return waiter_owner(name)
 
 
 def waiter_name(owner: str) -> str:

@@ -196,6 +196,7 @@ def _chat_extras(
     channel: str,
     priority: bool,
     require_recipient: bool,
+    expect_ack: bool,
 ) -> tuple[dict[str, Any], bool]:
     """Return the chat frame's extra fields and whether a delivery receipt is requested."""
     extra: dict[str, Any] = {"client_msg_id": client_msg_id}
@@ -206,6 +207,8 @@ def _chat_extras(
         extra["receipt_requested"] = True
     if channel:
         extra["channel"] = channel
+    if expect_ack:
+        extra["ack_requested"] = True
     return extra, request_receipt
 
 
@@ -227,6 +230,7 @@ async def _send(
     token: str | None = None,
     ready_timeout: float = 5.0,
     on_refusal: RefusalHook | None = None,
+    expect_ack: bool = False,
 ) -> int:
     """Send one chat message and optionally print replies for a window.
 
@@ -263,6 +267,8 @@ async def _send(
         Called with a negative receipt; :func:`undelivered_hook` builds the one that
         writes a file record (see :mod:`synapse_channel.undelivered_records`). The
         exit status stays ``1``: a file record is not a delivery.
+    expect_ack : bool, optional
+        Mark a directed message as a request that needs a reply (``ack_requested``).
 
     Returns
     -------
@@ -318,7 +324,7 @@ async def _send(
             )
             return 1
         extra, request_receipt = _chat_extras(
-            client_msg_id, target, channel, priority, require_recipient
+            client_msg_id, target, channel, priority, require_recipient, expect_ack
         )
         outbound_payload = message
         if encrypt_key_file:
@@ -404,6 +410,11 @@ def ephemeral_send_name() -> str:
 
 def _cmd_send(args: argparse.Namespace) -> int:
     """Dispatch the ``send`` subcommand."""
+    expect_ack = bool(getattr(args, "expect_ack", False))
+    channel = str(getattr(args, "channel", "") or "")
+    if expect_ack and (channel or not is_directed_target(args.target)):
+        print("--expect-ack needs a directed target: a reply is owed by one seat, not a room")
+        return 1
     return asyncio.run(
         _send(
             uri=args.uri,
@@ -427,5 +438,6 @@ def _cmd_send(args: argparse.Namespace) -> int:
                 channel=getattr(args, "channel", ""),
                 encrypted=bool(getattr(args, "encrypt_key_file", None)),
             ),
+            expect_ack=expect_ack,
         )
     )

@@ -11,6 +11,7 @@ import { createEndpointFeed, type FeedState } from "./feed";
 export const STORED_ATTENTION_KINDS = [
   "operation_contradiction",
   "failed_delivery",
+  "unacked_request",
   "approval",
   "review_feedback",
   "approval_fast_decision",

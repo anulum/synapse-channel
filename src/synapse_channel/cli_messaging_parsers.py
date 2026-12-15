@@ -130,6 +130,11 @@ def _add_send_parser(subparsers: _SubParsers) -> None:
         ),
     )
     send.add_argument(
+        "--expect-ack",
+        action="store_true",
+        help="Mark a directed message as a request that needs a reply (see synapse attention).",
+    )
+    send.add_argument(
         "--undelivered-dir",
         default=None,
         help=(

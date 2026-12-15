@@ -2006,6 +2006,12 @@ neither delivery nor refusal. Without a requested receipt, exit `0` for a
 broadcast/channel means local submission, not recipient delivery or model
 acknowledgement.
 
+`--expect-ack` marks a directed message as a request that needs a reply
+(`ack_requested` in the chat frame). A broadcast or channel send with it exits
+`1`, because no single seat owes the reply. `synapse attention` raises
+`unacked_request` when no recipient replies within its ack window; see
+[attention](attention.md).
+
 `--undelivered-dir DIR` (or `SYNAPSE_UNDELIVERED_DIR`) also writes a directed
 message that no recipient received as a file. That covers a hub refusal for no
 online recipient, no live recipient, or no completed write. The file is

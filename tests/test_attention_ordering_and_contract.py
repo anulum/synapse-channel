@@ -46,7 +46,8 @@ def test_python_and_cockpit_stored_attention_kinds_match_exactly() -> None:
     assert match is not None
     ts_kinds = tuple(re.findall(r'"([a-z0-9_]+)"', match.group(1)))
     assert ts_kinds == STORED_ATTENTION_KINDS
-    assert len(STORED_ATTENTION_KINDS) == 9
+    assert len(STORED_ATTENTION_KINDS) == 10
+    assert "unacked_request" in STORED_ATTENTION_KINDS
 
 
 def test_severity_first_ordering_prevents_alphabetical_starvation_of_critical_alerts(

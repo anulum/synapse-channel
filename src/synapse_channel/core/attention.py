@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import hashlib
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from datetime import datetime
 from types import MappingProxyType
 from typing import Final
@@ -22,6 +22,12 @@ from synapse_channel.core.approvals import (
     STATE_REQUESTED,
     ApprovalReport,
     parse_approval_note,
+)
+from synapse_channel.core.attention_acks import (
+    DEFAULT_ACK_ESCALATE_SECONDS,
+    DEFAULT_ACK_SECONDS,
+    UNACKED_KIND,
+    AckTracker,
 )
 from synapse_channel.core.entitlement_view import entitlement_view
 from synapse_channel.core.entitlements import parse_time
@@ -79,6 +85,7 @@ MAX_ATTENTION_FIELD_LENGTH: Final = 256
 STORED_ATTENTION_KINDS: Final[tuple[str, ...]] = (
     "operation_contradiction",
     "failed_delivery",
+    UNACKED_KIND,
     "approval",
     "review_feedback",
     "approval_fast_decision",
@@ -108,6 +115,7 @@ def bound_attention_text(text: str, *, limit: int = MAX_ATTENTION_FIELD_LENGTH) 
 ATTENTION_EVENT_KINDS = frozenset(
     {
         EventKind.LEDGER_PROGRESS,
+        EventKind.CHAT,
         EventKind.DELIVERY_RECEIPT_IMMEDIATE,
         EventKind.DELIVERY_RECEIPT_DEFERRED,
         EventKind.DELIVERY_RECEIPT_EXPIRED,
@@ -293,8 +301,30 @@ def _operation_contradiction_evidence(
     )
 
 
+def _dead_letter_evidence(event: StoredEvent) -> AttentionEvidence | None:
+    target = event.payload.get("target")
+    if not isinstance(target, str) or not target or not _valid_utf8_subject(target):
+        return None
+    return AttentionEvidence(
+        key=_bounded_subject_key("dead-letter", target),
+        kind="failed_delivery",
+        subject=target,
+        severity="critical",
+        state="open",
+        action="Inspect the dead-letter queue and recover the target",
+        source_revision=str(event.seq),
+        observed_at=event.ts,
+        expires_at=None,
+    )
+
+
 def project_hub_attention(
-    events: Iterable[StoredEvent], *, now: float, approval_ttl_seconds: float = 86400.0
+    events: Iterable[StoredEvent],
+    *,
+    now: float,
+    approval_ttl_seconds: float = 86400.0,
+    ack_seconds: float = DEFAULT_ACK_SECONDS,
+    ack_escalate_seconds: float = DEFAULT_ACK_ESCALATE_SECONDS,
 ) -> tuple[AttentionEvidence, ...]:
     """Fold durable approval, delivery and operation events into attention evidence.
 
@@ -309,6 +339,8 @@ def project_hub_attention(
         Wall time used only to label overdue requests; never to decide them.
     approval_ttl_seconds : float
         Time after which an undecided request is marked overdue.
+    ack_seconds, ack_escalate_seconds : float
+        Reply windows of :mod:`synapse_channel.core.attention_acks`.
 
     Returns
     -------
@@ -318,17 +350,19 @@ def project_hub_attention(
     Raises
     ------
     ValueError
-        If the review deadline is not positive.
+        If the review deadline or a reply window is not positive.
     """
     if approval_ttl_seconds <= 0:
         raise ValueError("approval review deadline must be positive")
     latest: dict[str, AttentionEvidence] = {}
     ledger = AttemptLedger(None)
     load_flags = ApprovalLoadFlags()
+    acks = AckTracker()
     for event in events:
         load_flags.observe(event)
+        acks.observe(event)
         candidate: AttentionEvidence | None = None
-        if event.kind == EventKind.APPROVAL_LOAD_ADMITTED:
+        if event.kind in {EventKind.APPROVAL_LOAD_ADMITTED, EventKind.CHAT}:
             continue
         if event.kind == EventKind.LEDGER_PROGRESS:
             candidate = _approval_evidence(event, now, approval_ttl_seconds)
@@ -339,19 +373,7 @@ def project_hub_attention(
         }:
             candidate = _delivery_evidence(event)
         elif event.kind == EventKind.DEAD_LETTER_ESCALATION:
-            target = event.payload.get("target")
-            if isinstance(target, str) and target and _valid_utf8_subject(target):
-                candidate = AttentionEvidence(
-                    key=_bounded_subject_key("dead-letter", target),
-                    kind="failed_delivery",
-                    subject=target,
-                    severity="critical",
-                    state="open",
-                    action="Inspect the dead-letter queue and recover the target",
-                    source_revision=str(event.seq),
-                    observed_at=event.ts,
-                    expires_at=None,
-                )
+            candidate = _dead_letter_evidence(event)
         else:
             candidate = _operation_contradiction_evidence(ledger, event)
         if candidate is not None:
@@ -360,6 +382,10 @@ def project_hub_attention(
         if _valid_utf8_subject(flag.subject):
             evidence = _approval_load_evidence(flag)
             latest[evidence.key] = evidence
+    for found in acks.findings(
+        now=now, ack_seconds=ack_seconds, escalate_seconds=ack_escalate_seconds
+    ):
+        latest[found.key] = AttentionEvidence(kind=UNACKED_KIND, expires_at=None, **asdict(found))
     return tuple(latest[key] for key in sorted(latest))
 
 

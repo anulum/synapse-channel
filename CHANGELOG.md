@@ -627,6 +627,14 @@ children through the audited launcher.
   scan. Semgrep 1.188.0 is hash-locked in its own environment
   (`.github/requirements/requirements-semgrep.txt`), and
   `tools/run_semgrep.sh` runs both steps.
+- `synapse send --expect-ack` marks a directed message as a request that
+  needs a reply. `synapse attention` raises a new `unacked_request` reason
+  when none of the message's live recipients writes back to the sender
+  within `--ack-minutes` (30): a warning to escalate to the recipient's group
+  manager, then critical after `--ack-escalate-hours` (2), to escalate to the
+  CEO. A late reply resolves it, and the reason is advisory. The cockpit
+  ranks and shows the new reason; Python and the cockpit share the stored
+  kinds.
 - `synapse send --undelivered-dir DIR` (or `SYNAPSE_UNDELIVERED_DIR`) also
   writes a directed message that no recipient received (none online, none
   live, no completed write) as a file record under `DIR/<recipient group>/`.

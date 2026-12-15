@@ -53,6 +53,15 @@ def _bounded_positive(value: float, name: str) -> float:
     return value
 
 
+def _hub_windows(args: argparse.Namespace) -> dict[str, float]:
+    """Return the hub projection's review and reply windows, in seconds."""
+    return {
+        "approval_ttl_seconds": _bounded_positive(args.approval_hours, "approval deadline") * 3600,
+        "ack_seconds": _bounded_positive(args.ack_minutes / 60, "ack window") * 3600,
+        "ack_escalate_seconds": _bounded_positive(args.ack_escalate_hours, "ack escalation") * 3600,
+    }
+
+
 def _notify(path: Path, *, now: float, maximum: int) -> int:
     """Send a generic preview and acknowledge only the revisions it represented."""
     if not 1 <= maximum <= 50:
@@ -89,7 +98,7 @@ def _sync(args: argparse.Namespace) -> int:
     db_path = Path(args.db).expanduser()
     if not db_path.is_file():
         raise AttentionStoreError(f"missing hub event store: {db_path}")
-    approval_seconds = _bounded_positive(args.approval_hours, "approval deadline") * 3600
+    windows = _hub_windows(args)
     stale_seconds = _bounded_positive(args.stale_hours, "stale-data age") * 3600
     if args.review_store:
         if not args.reviewer_seat:
@@ -109,11 +118,7 @@ def _sync(args: argparse.Namespace) -> int:
     hub = EventLogReader(db_path, key_file=args.db_key_file)
     try:
         hub_events = tuple(hub.iter_events(kinds=ATTENTION_EVENT_KINDS))
-        hub_evidence = project_hub_attention(
-            hub_events,
-            now=now,
-            approval_ttl_seconds=approval_seconds,
-        )
+        hub_evidence = project_hub_attention(hub_events, now=now, **windows)
         review_approvals = build_approval_report(hub_events) if args.review_store else None
     finally:
         hub.close()
@@ -230,6 +235,18 @@ def add_parsers(subparsers: _SubParsers) -> None:
     sync.add_argument("--reviewer-seat", default=None, help="Exact independent reviewer identity.")
     sync.add_argument("--approval-hours", type=float, default=24.0)
     sync.add_argument("--stale-hours", type=float, default=24.0)
+    sync.add_argument(
+        "--ack-minutes",
+        type=float,
+        default=30.0,
+        help="Minutes a recipient has to reply to a message sent with --expect-ack.",
+    )
+    sync.add_argument(
+        "--ack-escalate-hours",
+        type=float,
+        default=2.0,
+        help="Age at which an unanswered --expect-ack message turns critical.",
+    )
     sync.add_argument("--desktop", action="store_true", help="Send generic local desktop previews.")
     sync.add_argument("--desktop-max", type=int, default=10)
     sync.add_argument("--store", default=None, help="Owner-local queue SQLite path.")

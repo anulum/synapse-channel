@@ -47,10 +47,9 @@ from synapse_channel.core.role_mailbox import (
     mailbox_role,
     role_mailbox_key,
 )
-from synapse_channel.core.waiter_identity import waiter_owner
+from synapse_channel.core.waiter_identity import seat_owner, waiter_owner
 
 _GLOB_MARKERS = frozenset("*?[")
-_SEND_SIDECAR_SUFFIX = "-tx"
 _DAY = 86_400.0
 
 
@@ -177,24 +176,13 @@ class _Snapshot:
         return tuple(sorted(held))
 
 
-def _activity_owner(name: str) -> str:
-    """Return the name whose activity ``name`` shows.
-
-    A seat that sends through ``<seat>-tx`` and waits through ``<seat>-rx`` is
-    active under its own name. A release sidecar stays itself, as for liveness.
-    """
-    if name.endswith(_SEND_SIDECAR_SUFFIX) and len(name) > len(_SEND_SIDECAR_SUFFIX):
-        return name[: -len(_SEND_SIDECAR_SUFFIX)]
-    return waiter_owner(name)
-
-
 def _collect(events: Iterable[StoredEvent]) -> _Snapshot:
     """Read chats, watermarks and per-name activity from journal events."""
     snapshot = _Snapshot()
     for event in events:
         sender = str(event.payload.get("sender") or "").strip()
         if sender:
-            snapshot.touch(_activity_owner(sender), event.ts)
+            snapshot.touch(seat_owner(sender), event.ts)
         if event.kind == EventKind.CHAT:
             snapshot.add_chat(event)
         elif event.kind == EventKind.MAILBOX_WATERMARK:
@@ -327,7 +315,7 @@ def orphaned_mailboxes(
         or dormant_after_days < 0
     ):
         raise ValueError("dormant_after_days must be non-negative and finite")
-    live = {_activity_owner(name) for name in active}
+    live = {seat_owner(name) for name in active}
     threshold = 0.0 if dormant_after_days == 0 else dormant_after_days * _DAY
     orphans = []
     for standing in standings:

@@ -34,6 +34,7 @@ export type AttentionKind =
   | "approval_fast_decision"
   | "approval_batch_oversized"
   | "failed_delivery"
+  | "unacked_request"
   | "delivery_recovery"
   | "stale_data"
   | "quota_reset";
@@ -86,9 +87,10 @@ const KIND_RANK: Record<AttentionKind, number> = {
   approval_fast_decision: 14,
   approval_batch_oversized: 15,
   failed_delivery: 16,
-  delivery_recovery: 17,
-  stale_data: 18,
-  quota_reset: 19,
+  unacked_request: 17,
+  delivery_recovery: 18,
+  stale_data: 19,
+  quota_reset: 20,
 };
 
 /** The state the operation report gives an attempt open past its deadline. */
@@ -285,6 +287,8 @@ function mapStoredKind(kind: StoredAttentionKind): AttentionKind {
       return "operation_contradiction";
     case "failed_delivery":
       return "failed_delivery";
+    case "unacked_request":
+      return "unacked_request";
     case "approval":
       return "approval_request";
     case "review_feedback":
@@ -312,6 +316,7 @@ function mapStoredAction(kind: StoredAttentionKind, subject: string): AttentionA
       return taskAction(subject);
     case "review_feedback":
     case "failed_delivery":
+    case "unacked_request":
     case "recovery":
     case "stale_data":
     case "quota_reset":

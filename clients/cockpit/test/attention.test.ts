@@ -359,7 +359,7 @@ describe("mergeStoredAttention", () => {
     expect(mergeStoredAttention(merged, null)).toEqual(merged);
   });
 
-  it("maps all 9 stored kinds without quota_reset fallback and routes actions safely", () => {
+  it("maps all 10 stored kinds without quota_reset fallback and routes actions safely", () => {
     const merged = mergeStoredAttention([], {
       state: "active",
       remaining: 0,
@@ -369,6 +369,7 @@ describe("mergeStoredAttention", () => {
         { key: "k-fast", kind: "approval_fast_decision", subject: "T-fast", severity: "warning", state: "open", action: "Audit speed", observedAt: 10, expiresAt: null },
         { key: "k-rev", kind: "review_feedback", subject: "review-feedback:deadbeef", severity: "warning", state: "open", action: "Bind review", observedAt: 10, expiresAt: null },
         { key: "k-fail", kind: "failed_delivery", subject: "42", severity: "critical", state: "open", action: "Inspect delivery", observedAt: 10, expiresAt: null },
+        { key: "k-unacked", kind: "unacked_request", subject: "77", severity: "warning", state: "open", action: "Escalate", observedAt: 10, expiresAt: null },
         { key: "k-contra", kind: "operation_contradiction", subject: "op-9", severity: "critical", state: "open", action: "Inspect chain", observedAt: 10, expiresAt: null },
         { key: "k-contra-empty", kind: "operation_contradiction", subject: "", severity: "critical", state: "open", action: "Inspect chain", observedAt: 11, expiresAt: null },
       ],
@@ -380,6 +381,7 @@ describe("mergeStoredAttention", () => {
       ["review_feedback", "warning", null],
       ["approval_fast_decision", "warning", { kind: "task", id: "T-fast" }],
       ["approval_batch_oversized", "warning", { kind: "task", id: "T-batch" }],
+      ["unacked_request", "warning", null],
     ]);
   });
 });
