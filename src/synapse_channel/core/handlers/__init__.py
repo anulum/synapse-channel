@@ -16,6 +16,7 @@ extension execution participates in registration.
 
 from __future__ import annotations
 
+from synapse_channel.core.handlers import messaging, service
 from synapse_channel.core.handlers.attachment_peer import VERB_SPECS as ATTACHMENT_PEER_VERBS
 from synapse_channel.core.handlers.attachments import VERB_SPECS as ATTACHMENTS_VERBS
 from synapse_channel.core.handlers.channels import VERB_SPECS as CHANNELS_VERBS
@@ -36,7 +37,6 @@ from synapse_channel.core.handlers.leasing import VERB_SPECS as LEASING_VERBS
 from synapse_channel.core.handlers.mailbox_handover import VERB_SPECS as MAILBOX_HANDOVER_VERBS
 from synapse_channel.core.handlers.memory import VERB_SPECS as MEMORY_VERBS
 from synapse_channel.core.handlers.message_forward import VERB_SPECS as MESSAGE_FORWARD_VERBS
-from synapse_channel.core.handlers.messaging import VERB_SPECS as MESSAGING_VERBS
 from synapse_channel.core.handlers.multihub import VERB_SPECS as MULTIHUB_VERBS
 from synapse_channel.core.handlers.multihub_claim import VERB_SPECS as MULTIHUB_CLAIM_VERBS
 from synapse_channel.core.handlers.native_message import VERB_SPECS as NATIVE_MESSAGE_VERBS
@@ -66,13 +66,14 @@ VERBS = build_registry(
         OPERATION_RECORD_VERBS,
         MEMORY_VERBS,
         MESSAGE_FORWARD_VERBS,
-        MESSAGING_VERBS,
+        messaging.VERB_SPECS,
         MULTIHUB_VERBS,
         MULTIHUB_CLAIM_VERBS,
         NATIVE_MESSAGE_VERBS,
         OFFERINGS_VERBS,
         OPERATOR_RELAY_VERBS,
         PLANNING_VERBS,
+        service.VERB_SPECS,
         SNAPSHOTS_VERBS,
         SPEND_VERBS,
     )
@@ -82,4 +83,4 @@ VERBS = build_registry(
 DISPATCH: dict[str, Handler] = {request: spec.handler for request, spec in VERBS.items()}
 """Concrete hub routing, preserving every maintained request alias."""
 
-__all__ = ["DISPATCH", "Handler", "VERBS"]
+__all__ = ["DISPATCH", "Handler", "VERBS", "service"]

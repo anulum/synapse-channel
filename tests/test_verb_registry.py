@@ -96,6 +96,10 @@ _FROZEN_DISPATCH = {
     "state_request": "snapshots.handle_state_request",
     "task_update": "leasing.handle_task_update",
     "wait_request": "leasing.handle_wait_request",
+    "service.register": "service.handle_service",
+    "service.reply": "service.handle_service",
+    "service.call": "service.handle_service",
+    "service.summary": "service.handle_service",
     "who_request": "snapshots.handle_who_request",
 }
 

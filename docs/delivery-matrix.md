@@ -77,6 +77,18 @@ provider hooks and the staged Git gate stop an edit itself.
 | `attachment_begin`, `attachment_chunk`, `attachment_commit`, `attachment_abort`, `attachment_ref`, `attachment_gc`, `attachment_peer_request` | at-least-once | the content digest, the `upload_id` and each chunk's `offset` | signed-frame skew budget (INV-CK-2) | fsynced in the attachment store |
 | `multihub_claim_request`, `multihub_message_forward`, `dead_letter_forwarding` | at-least-once | the owning hub applies its own `claim` or `chat` rule; a forward carries its forward id | each hub's own clock (INV-MH-1) | the origin's forward outbox is FULL; dead-letter forwarding records are FULL |
 | `who_request`, `state_request`, `board_request`, `history_request`, `resume_request`, `manifest_request`, `channel_list_request`, `channel_history_request`, `multihub_log_request`, `federation_offer_request`, `attachment_info`, `attachment_read` | read | none needed | none | nothing written |
+| `service.register`, `service.call`, `service.reply`, `service.summary` | ephemeral | service owns idempotency | local monotonic deadline | no payload journal |
+
+Service frames require a prebound session and a valid session signature in both
+signing profiles. With ACL enforcement, each verb requires `message` on the
+`endpoint` matching the verb, for example `service.call`. Registering a prefix
+also requires an operator grant and matching public key. Only the active owner
+may reply or publish. Reader grants bind the topic, namespace, name and key.
+The hub forwards the verified key source. It does not attest summary content.
+Each forward carries a prefix-scoped connection tag for detecting reconnects.
+The tag grants no permissions.
+A write count cannot establish durable delivery. On disconnect, register again
+and reconcile outstanding work with the service before retrying a mutation.
 
 Signing does not change these rows. With `--require-message-auth` a signed
 frame must also fall inside the INV-CK-2 skew window. With

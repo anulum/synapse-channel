@@ -27,6 +27,7 @@ import logging
 import ssl
 from collections.abc import Callable, Coroutine, Iterable, Mapping
 from contextlib import AbstractAsyncContextManager
+from functools import cached_property
 from pathlib import Path
 from typing import Any, Unpack
 
@@ -47,7 +48,7 @@ from synapse_channel.core.atomic_operations import (
     OperationRecord,
 )
 from synapse_channel.core.deadlock import prune_waits
-from synapse_channel.core.handlers import DISPATCH
+from synapse_channel.core.handlers import DISPATCH, service
 from synapse_channel.core.hub_atomic_operations import HubAtomicOperations
 from synapse_channel.core.hub_component_callbacks import HubComponentCallbacks
 from synapse_channel.core.hub_components import HubComponents
@@ -650,6 +651,11 @@ class SynapseHub(HubConfigView):
         """Read the cache from its ledger owner without retaining another alias."""
         return self._operations.ledger.idempotency
 
+    @cached_property
+    def services(self) -> service.ServiceRouter:
+        """Create an empty transport registry on the first service request."""
+        return service.ServiceRouter(self)
+
     @property
     def identity_pin_path(self) -> Path | None:
         """Return the identity-pin file this hub keeps, read from its pin store."""
@@ -1095,13 +1101,19 @@ class SynapseHub(HubConfigView):
         target = str(data.get("target") or "all")
         msg_type = str(data.get("type") or MessageType.CHAT).strip().lower()
         payload = str(data.get("payload") or "")
-        if not await self._frame_gate.admit(websocket, self.clients.bound_agent(websocket), data):
+        bound = self.clients.bound_agent(websocket)
+        if msg_type in service.RPC and not await self.services.preflight(
+            websocket, bound, sender, raw_message
+        ):
+            return
+        if not await self._frame_gate.admit(websocket, bound, data, force=msg_type in service.RPC):
             return
         resolved = await self._register_frame(sender, msg_type, data, websocket)
         if resolved is None:
             return
         sender = resolved
-        self._log_frame(sender, target, msg_type, payload, data)
+        if msg_type not in service.RPC:
+            self._log_frame(sender, target, msg_type, payload, data)
         await self._gate_frame(sender, msg_type, data, websocket)
 
     def _sender_registration_ports(self) -> SenderRegistrationPorts:
@@ -1380,7 +1392,7 @@ class SynapseHub(HubConfigView):
         websocket: Any,
     ) -> bool:
         """Apply the local ACL, except to a cross-domain frame the federation scope allowed."""
-        if crossing:
+        if crossing and msg_type not in service.RPC:
             return True
         return await self._authorise_acl(sender, msg_type, data, websocket)
 
@@ -1503,7 +1515,11 @@ class SynapseHub(HubConfigView):
         response = getattr(websocket, "response", None)
         if response is not None and response.status_code != 101:
             return
-        await self._connection.handler(websocket)
+        try:
+            await self._connection.handler(websocket)
+        finally:
+            if "services" in vars(self):
+                self.services.disconnect(websocket)
 
     def _install_signal_handlers(
         self, loop: asyncio.AbstractEventLoop, stop: asyncio.Event

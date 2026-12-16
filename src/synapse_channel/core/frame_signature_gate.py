@@ -242,11 +242,13 @@ class FrameSignatureGate:
         )
         return GateOutcome(verdict, result.value)
 
-    async def admit(self, websocket: Any, bound: str | None, frame: dict[str, Any]) -> bool:
+    async def admit(
+        self, websocket: Any, bound: str | None, frame: dict[str, Any], *, force: bool = False
+    ) -> bool:
         """Check a registered connection's frame before anything else runs on it.
 
         A connection that is not yet bound, or a hub that does not require
-        signed frames, passes: registration is proven by the identity gate.
+        signed frames unless force is set, passes: registration is proven by the identity gate.
         The frame is checked exactly as received. A refusal sends an error
         naming the reason; a closing refusal also closes the connection.
 
@@ -255,7 +257,7 @@ class FrameSignatureGate:
         bool
             Whether the frame may proceed.
         """
-        if bound is None or not self._enabled():
+        if bound is None or (not force and not self._enabled()):
             return True
         outcome = self.check(websocket, bound, frame)
         if outcome.verdict is GateVerdict.ADMIT:
