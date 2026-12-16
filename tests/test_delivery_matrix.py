@@ -30,7 +30,7 @@ def _rows() -> list[tuple[list[str], str]]:
         cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
         if len(cells) < 5 or not cells[0].startswith("`"):
             continue
-        rows.append((re.findall(r"`([a-z_]+)`", cells[0]), cells[1]))
+        rows.append((re.findall(r"`([a-z_]+(?:[.][a-z_]+)*)`", cells[0]), cells[1]))
     return rows
 
 
@@ -44,7 +44,9 @@ def test_each_rows_delivery_class_matches_the_registry() -> None:
     for types, delivery in _rows():
         for name in types:
             spec = VERBS[name]
-            if delivery == "read":
+            if delivery == "ephemeral":
+                assert name.startswith("service.") and not spec.mutates and not spec.event_kinds
+            elif delivery == "read":
                 assert not spec.mutates, name
             elif delivery == "apply-once with `idem_key`":
                 assert spec.mutates and spec.replay_protected, name
