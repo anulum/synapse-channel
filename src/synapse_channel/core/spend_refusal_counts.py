@@ -55,9 +55,9 @@ class UnrecordedRefusals:
 
     Parameters
     ----------
-    interval : float, optional
+    interval : float, default=LOG_INTERVAL_SECONDS
         The shortest time, in seconds, between two log lines for one reason.
-    clock : Callable[[], float], optional
+    clock : Callable[[], float], default=time.monotonic
         A monotonic clock; injectable for tests.
     """
 

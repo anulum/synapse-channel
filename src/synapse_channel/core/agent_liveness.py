@@ -120,7 +120,7 @@ class RecipientLiveness:
 
     Parameters
     ----------
-    window_seconds : float
+    window_seconds : float, default=DEFAULT_RECIPIENT_LIVENESS_WINDOW
         How long after its last reaction an agent stays judged live. Clamped to a
         non-negative value; a window of ``0`` makes every agent stale the instant
         after it reacts, which is only useful in tests.

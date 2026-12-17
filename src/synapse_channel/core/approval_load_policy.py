@@ -93,7 +93,7 @@ class ApprovalLoadRule:
         Decision time below which a decision is flagged; non-negative and finite.
     max_batch : int
         Requests per batch above which the batch is flagged; at least 1.
-    reserved_rate : int
+    reserved_rate : int, default=0
         Places kept for an authorised emergency request; 0 when the rule has none.
     """
 
@@ -126,7 +126,7 @@ class ApprovalLoadPolicy:
         Rules for ``<project>/<role>`` addresses.
     approvers : Mapping[str, ApprovalLoadRule]
         Rules for ``<project>/<name>`` identities.
-    reserve_roles : tuple[str, ...]
+    reserve_roles : tuple[str, ...], default=()
         Roles allowed to send an emergency request, sorted. Empty when none.
     """
 
@@ -297,7 +297,7 @@ def load_approval_load_policy(path: str | Path) -> ApprovalLoadPolicy:
 
     Parameters
     ----------
-    path : str or pathlib.Path
+    path : str | Path
         The policy file; ``~`` is expanded.
 
     Returns

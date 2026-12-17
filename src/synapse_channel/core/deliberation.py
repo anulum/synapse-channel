@@ -87,7 +87,7 @@ class GateCheck:
         The gate identifier, e.g. ``"G1_secret"`` or ``"G7_seal"``.
     status : str
         The outcome: ``pass``, ``fail``, ``degraded``, or ``n/a``.
-    evidence : str
+    evidence : str, default=""
         A reference to the evidence — a digest, run id, claim id, or receipt id.
         Never renamed provenance; empty when the gate is ``n/a``.
     """
@@ -113,11 +113,11 @@ class Finding:
         One of :data:`SEVERITIES`.
     summary : str
         A one-line statement of the finding.
-    location : str
+    location : str, default=""
         Where it lives, conventionally ``path:line`` (empty when not localised).
-    evidence : str
+    evidence : str, default=""
         A reference to the supporting evidence — a digest, run id, or file ref.
-    disposition : str
+    disposition : str, default="open"
         One of :data:`DISPOSITIONS`; ``open`` until reviewed against the
         production surface (missing evidence never passes as reviewed).
     """
@@ -225,13 +225,13 @@ class ExportPackage:
         One of :data:`LICENSE_TAGS`; governs where the package may flow.
     retention_class : str
         One of :data:`RETENTION_CLASSES`.
-    train_eligible : bool
+    train_eligible : bool, default=False
         Whether a Director training corpus may include this package. Defaults to
         ``False`` and stays so until a Director policy and a passing redaction
         exist.
-    source : str
+    source : str, default=""
         Provenance — a monorepo path and/or an upstream receipt id.
-    redaction_status : str
+    redaction_status : str, default="none"
         ``pass``, ``fail``, or ``none``; a non-``pass`` status forces
         ``train_eligible`` to ``False`` at construction.
     """

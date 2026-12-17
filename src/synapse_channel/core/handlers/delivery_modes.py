@@ -277,7 +277,7 @@ class DeliveryAdmission:
     ----------
     status : dict[str, Any]
         The ``delivery_status`` frame for the requester.
-    expire_now : bool
+    expire_now : bool, default=False
         Whether the deadline passed during admission, so due deliveries should be expired
         right after the status is sent.
     """

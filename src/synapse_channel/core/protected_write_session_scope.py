@@ -19,7 +19,7 @@ _VERBS = frozenset({"prepare", "admit", "begin", "settle", "revoke", "status", "
 class ProtectedSessionScope:
     """Describe one exact session scope without holding a credential.
 
-    Parameters
+    Attributes
     ----------
     session_id, principal, target : str
         Exact session, requesting principal and destination authority names.
@@ -31,11 +31,11 @@ class ProtectedSessionScope:
         Transaction to which requests are confined.
     proposal_sha256 : str
         Lowercase SHA-256 digest of the proposal admitted for that transaction.
-    verbs : frozenset of str
+    verbs : frozenset[str]
         Explicit nonempty subset of the seven protected operation names.
     expires_at : float
         Finite expiry in wall-clock seconds.
-    writer_incarnation : str or None, optional
+    writer_incarnation : str | None, default=field(default=None, kw_only=True)
         Exact writer process incarnation, supplied by keyword. A writer
         transition must additionally bind this value during authentication.
 

@@ -67,18 +67,18 @@ class FederationPeer:
     ----------
     domain_id : str
         Stable id of the remote domain; every federated statement is attributable to it.
-    namespaces : frozenset[str]
+    namespaces : frozenset[str], default=frozenset()
         Local project namespaces the remote domain may address (deny-by-default).
-    certificate_pins : frozenset[str]
+    certificate_pins : frozenset[str], default=frozenset()
         Accepted remote-hub certificate SHA-256 pins (``sha256:<hex>``).
-    signing_key_ids : frozenset[str]
+    signing_key_ids : frozenset[str], default=frozenset()
         Accepted Ed25519 event-signing key ids for the remote domain.
-    scope_grants : tuple[ScopeGrant, ...]
+    scope_grants : tuple[ScopeGrant, ...], default=()
         The bounded local scope a remote subject maps to — specific verbs over specific
         namespaces. Empty means read nothing; a remote subject inherits no local default.
-    expires_at : float or None
+    expires_at : float | None, default=None
         UNIX epoch time when the peering expires; ``None`` never expires by time.
-    revoked : bool
+    revoked : bool, default=False
         When ``True`` the whole peering is refused.
     """
 
@@ -111,7 +111,7 @@ class FederationDecision:
         The issuing domain the decision is attributed to.
     reason : str
         :data:`AUTHORISED`, or a :class:`FederationDenyReason` value.
-    scope : tuple[ScopeGrant, ...]
+    scope : tuple[ScopeGrant, ...], default=field(default_factory=tuple)
         The bounded local scope granted when allowed; empty on a deny.
     """
 
@@ -265,7 +265,7 @@ def resolve_domain(
 
     Returns
     -------
-    str or None
+    str | None
         The single peered ``domain_id`` that accepts both the key id and the pin; ``None``
         when no peering accepts both (a local or unpeered frame) or when more than one does
         (a misconfiguration, refused deny-closed rather than guessed).
@@ -455,7 +455,7 @@ def _placement(target: Target, actor_namespace: str) -> tuple[str, bool] | None:
 
     Returns
     -------
-    tuple[str, bool] or None
+    tuple[str, bool] | None
         Where the target lies, and whether a grant on an enclosing namespace covers it;
         ``None`` when no grant can.
     """

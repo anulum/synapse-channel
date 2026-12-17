@@ -63,7 +63,7 @@ class HubConnection:
     capabilities : CapabilityRegistry
         The per-agent capability advertisements, cleared for an agent when its
         socket disconnects.
-    authenticator : TokenAuthenticator or None
+    authenticator : TokenAuthenticator | None
         When set, the hub is secured: a socket is welcomed only after its first
         frame authenticates, and an unauthenticated-burst ceiling applies. ``None``
         leaves the hub open, so a socket is welcomed on connect, but it must still
@@ -72,15 +72,15 @@ class HubConnection:
         Seconds to wait for a name-binding first frame before closing an idle
         socket (already clamped by the hub). Secured hubs also require the first
         frame to authenticate; open hubs only require registration.
-    rate_limiter : RateLimiter or None
+    rate_limiter : RateLimiter | None
         The per-agent frame limiter, whose bucket for an agent is forgotten when the
         agent disconnects; ``None`` when rate limiting is disabled.
     handle_message : Callable[[str | bytes, Any], Awaitable[None]]
         The hub's frame router (``hub.handle_message``); the first authenticated
         frame and every subsequent frame are pumped through it.
-    send_json : Callable[[Any, dict], Awaitable[None]]
+    send_json : Callable[[Any, dict[str, Any]], Awaitable[None]]
         The hub's per-socket send (``hub.send_json``), used to deliver the welcome.
-    system : Callable[..., dict]
+    system : Callable[..., dict[str, Any]]
         The hub's system-message factory (``hub.system``), used to stamp the
         welcome with the hub id.
     online_agents : Callable[[], list[str]]
@@ -95,7 +95,7 @@ class HubConnection:
         The hub's recipient-liveness pruning (``hub._recipient_liveness.forget``),
         used to drop a departing agent's last-reaction record so the store stays
         bounded to currently connected identities.
-    abort_uploads : Callable[[str], None] or None
+    abort_uploads : Callable[[str], None] | None, default=None
         Discard private staging for this exact socket incarnation at teardown.
     """
 
@@ -339,7 +339,7 @@ def shared_port_sockets(host: str, port: int) -> list[socket.socket] | None:
 
     Returns
     -------
-    list of socket.socket or None
+    list[socket.socket] | None
         Listening sockets that share one port, or ``None`` when the server
         should bind ``host`` and ``port`` itself. A name that resolves once,
         and any fixed port, take that path.
@@ -368,13 +368,13 @@ def bind_resolved_sockets(resolved: Iterable[_Address]) -> list[socket.socket] |
 
     Parameters
     ----------
-    resolved : iterable of (int, tuple)
+    resolved : Iterable[_Address]
         Family and numeric socket address pairs from passive stream lookups.
         The supplied port is replaced. IPv6 scope is part of the address.
 
     Returns
     -------
-    list of socket.socket or None
+    list[socket.socket] | None
         One nonblocking listener per distinct endpoint, in input order.
         The caller owns the sockets. Fewer than two distinct addresses
         return None so the caller can use its ordinary single bind.

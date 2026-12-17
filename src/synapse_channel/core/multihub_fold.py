@@ -271,17 +271,17 @@ class ObservedState:
 
     Attributes
     ----------
-    board : Mapping[str, Mapping[str, Any]]
+    board : Mapping[str, Mapping[str, Any]], default=field(default_factory=dict)
         Task id to its displayed record (a unique verified causal head when present,
         otherwise last-write-wins among unresolved heads). Non-authoritative.
-    board_provenance : Mapping[str, ObservedBoardProvenance]
+    board_provenance : Mapping[str, ObservedBoardProvenance], default=field(default_factory=dict)
         Task id to the event identity and order key that selected the displayed record.
-    progress : tuple[Mapping[str, Any], ...]
+    progress : tuple[Mapping[str, Any], ...], default=()
         The progress ledger, grow-only and in merged order.
-    observed_claims : Mapping[str, ObservedClaim]
+    observed_claims : Mapping[str, ObservedClaim], default=field(default_factory=dict)
         Task id to the latest observed claim; a released task has none. Advisory only —
         this view never grants a claim.
-    board_conflicts : Mapping[str, ObservedBoardConflict]
+    board_conflicts : Mapping[str, ObservedBoardConflict], default=field(default_factory=dict)
         Task id to unresolved, payload-free cross-hub snapshot divergence. These
         records do not infer concurrency from missing edges or select authority.
     """

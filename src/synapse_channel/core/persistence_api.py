@@ -20,13 +20,13 @@ def inherit_documentation(method: Callable[..., object] | str) -> Callable[[F], 
 
     Parameters
     ----------
-    method : callable or str
+    method : Callable[..., object] | str
         Documented owning method, or the retained facade-only documentation.
         No call or signature mutation is performed.
 
     Returns
     -------
-    callable
+    Callable[[F], F]
         Decorator copying only the docstring; names, module, signature and
         annotations of the facade method remain its own.
     """

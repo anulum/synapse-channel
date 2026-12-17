@@ -91,15 +91,15 @@ async def forward_dead_letter(
     local_id : str
         The identity stamped as the frame sender, so the peer's serving policy authorises this
         origin as the forwarding peer. It must match a grant the peer holds, or the peer drops it.
-    token : str or None, optional
+    token : str | None, default=None
         An authentication token carried on the frame where a secured hub gates the first frame.
         ``None`` (the default) sends no token, for an open hub.
-    timeout : float, optional
+    timeout : float, default=DEFAULT_FORWARD_TIMEOUT
         Seconds the forward waits to connect and send before failing closed.
-    connector : _Connector, optional
+    connector : _Connector, default=_default_connector
         Opens the peer connection; injected for testing. Defaults to a real websocket client.
 
-    signer : PeerRegistrationSigner or None, optional
+    signer : PeerRegistrationSigner | None, default=None
         Signs the frame with this hub's identity key, so a peer that requires identity
         binding admits it without a client certificate. ``None`` sends it unsigned.
 

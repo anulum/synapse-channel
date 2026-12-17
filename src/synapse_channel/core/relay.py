@@ -54,7 +54,7 @@ def append_jsonl(path: str | Path, payload: dict[str, Any]) -> None:
 
     Parameters
     ----------
-    path : str or pathlib.Path
+    path : str | Path
         Destination log file. Missing parent directories are created.
     payload : dict[str, Any]
         The object to serialise; written compactly with ASCII escaping.
@@ -81,7 +81,7 @@ def read_jsonl_since(path: str | Path, offset: int) -> tuple[list[dict[str, Any]
 
     Parameters
     ----------
-    path : str or pathlib.Path
+    path : str | Path
         NDJSON log to read.
     offset : int
         Byte position returned by a previous call (``0`` to read from the start).
@@ -154,7 +154,7 @@ def load_offset(path: str | Path) -> int:
 
     Parameters
     ----------
-    path : str or pathlib.Path
+    path : str | Path
         File holding a single integer cursor value.
 
     Returns
@@ -176,7 +176,7 @@ def save_offset(path: str | Path, offset: int) -> None:
 
     Parameters
     ----------
-    path : str or pathlib.Path
+    path : str | Path
         Destination cursor file.
     offset : int
         Cursor value to store; negative values are clamped to ``0``.
@@ -198,7 +198,7 @@ def _atomic_write_text(path: Path, text: str) -> None:
 
     Parameters
     ----------
-    path : pathlib.Path
+    path : Path
         Destination file to replace; parent directories are created.
     text : str
         The full contents to write.
@@ -228,7 +228,7 @@ def trim_jsonl_tail(path: str | Path, max_lines: int) -> int:
 
     Parameters
     ----------
-    path : str or pathlib.Path
+    path : str | Path
         NDJSON log to trim.
     max_lines : int
         Maximum number of trailing lines to keep. Values ``<= 0`` are a no-op.

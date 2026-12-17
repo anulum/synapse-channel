@@ -36,7 +36,7 @@ def read_operation_keys(
 
     Returns
     -------
-    tuple of str
+    tuple[str, ...]
         Every matching key in binary order, or an empty tuple. No response,
         event or intent payload is decoded or returned.
 

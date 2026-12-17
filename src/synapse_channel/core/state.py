@@ -130,7 +130,7 @@ def _ownership_anchor(
 
     Parameters
     ----------
-    existing : TaskClaim or None
+    existing : TaskClaim | None
         The claim the task held before this grant, if any.
     agent, worktree, paths, path_identity
         The new grant's owner and exact scope.
@@ -156,17 +156,17 @@ class SynapseState:
 
     Parameters
     ----------
-    default_ttl_seconds : float, optional
+    default_ttl_seconds : float, default=3600.0
         Lease duration applied to a claim when the caller does not request an
         explicit TTL. Clamped into
         ``[MINIMUM_TTL_SECONDS, MAXIMUM_TTL_SECONDS]``. Defaults to ``3600.0``.
-    max_claims_per_agent : int, optional
+    max_claims_per_agent : int, default=MAX_CLAIMS_PER_AGENT
         Most live claims one agent may hold. Clamped up to ``1``. Defaults to
         :data:`MAX_CLAIMS_PER_AGENT`.
-    max_offers_per_agent : int, optional
+    max_offers_per_agent : int, default=MAX_OFFERS_PER_AGENT
         Most live resource offers one agent may register. Clamped up to ``1``.
         Defaults to :data:`MAX_OFFERS_PER_AGENT`.
-    max_paths_per_claim : int, optional
+    max_paths_per_claim : int, default=MAX_DECLARED_PATHS
         Most distinct paths a single claim may declare before its scope is
         widened to the whole worktree. Clamped up to ``1``. Defaults to
         :data:`~synapse_channel.core.scoping.MAX_DECLARED_PATHS`.
@@ -344,7 +344,7 @@ class SynapseState:
         ----------
         claim : TaskClaim
             Native claim snapshot, decoded and custody-checked by replay.
-        legacy_handoff : bool
+        legacy_handoff : bool, default=False
             The actual journal kind is HANDOFF without a trusted notification.
             Ordinary claims never acquire inferred handoff semantics.
         """
@@ -410,7 +410,7 @@ class SynapseState:
         ----------
         agent : str
             Name of the agent reporting liveness.
-        now : float or None, optional
+        now : float | None, default=None
             Override for the current wall-clock time, in seconds. When ``None``
             the system clock is used. Primarily a testing seam.
         """
@@ -450,32 +450,32 @@ class SynapseState:
             Name of the agent attempting the claim.
         task_id : str
             Identifier of the task; surrounding whitespace is stripped.
-        note : str, optional
+        note : str, default=""
             Human-readable context stored with the claim.
-        ttl_seconds : float or None, optional
+        ttl_seconds : float | None, default=None
             Requested lease duration, clamped into
             ``[MINIMUM_TTL_SECONDS, MAXIMUM_TTL_SECONDS]``. A non-finite request
             falls back to ``default_ttl_seconds``. ``None`` uses
             ``default_ttl_seconds``.
-        now : float or None, optional
+        now : float | None, default=None
             Override for the current wall-clock time, in seconds.
-        worktree : str, optional
+        worktree : str, default=DEFAULT_WORKTREE
             Worktree label; different worktree identities do not contend.
-        paths : tuple[str, ...] or list[str], optional
+        paths : tuple[str, ...] | list[str], default=()
             Declared file/directory paths; empty claims the whole worktree.
-        path_identity : ClaimScopeIdentity or None, optional
+        path_identity : ClaimScopeIdentity | None, default=None
             Client-derived filesystem-canonical identity aligned one-to-one with
             ``paths``.  Malformed alignment is refused rather than ignored.
-        git : GitContext or None, optional
+        git : GitContext | None, default=None
             Branch context to attach to the claim; ``None`` leaves it unset. A
             renewal replaces it with the supplied value, so a git-aware client
             keeps the branch current by passing it on every claim.
-        quota_principal : str or None, optional
+        quota_principal : str | None, default=None
             Stable server-derived identity bucket charged for the claim. ``None``
             preserves the direct-call compatibility behaviour by using ``agent``.
-        require_unclaimed : bool, optional
+        require_unclaimed : bool, default=False
             Refuse an existing lease even for the same owner when starting a supervised command.
-        via_peer : str, optional
+        via_peer : str, default=""
             The peer hub that forwarded this claim, when the owning hub grants a forwarded
             claim; empty for a claim made on this hub. Every grant or renewal records the
             value it is given, so a claimant that later renews directly becomes local.
@@ -744,7 +744,7 @@ class SynapseState:
             Worktree of that claim.
         paths : tuple[str, ...]
             Normalised paths of that claim.
-        path_identity : ClaimScopeIdentity or None
+        path_identity : ClaimScopeIdentity | None
             Filesystem identity of the scope, when the claimant declared one.
 
         Returns
@@ -791,12 +791,12 @@ class SynapseState:
             Worktree label of the incoming claim.
         paths : tuple[str, ...]
             Normalised declared paths of the incoming claim.
-        path_identity : ClaimScopeIdentity or None
+        path_identity : ClaimScopeIdentity | None
             Optional canonical identity aligned with ``paths``.
 
         Returns
         -------
-        tuple[str, str] or None
+        tuple[str, str] | None
             ``(other_task_id, other_owner)`` of the first conflicting claim, or
             ``None`` when the scope is free.
         """
@@ -837,19 +837,19 @@ class SynapseState:
             Name of the agent issuing the update; must own the claim.
         task_id : str
             Identifier of the task to update.
-        status : str or None, optional
+        status : str | None, default=None
             New lifecycle status, applied only when truthy and the transition is
             legal.
-        note : str or None, optional
+        note : str | None, default=None
             Replacement note; stripped before storage.
-        data_ref : str or None, optional
+        data_ref : str | None, default=None
             Replacement artefact reference; stripped before storage.
-        epoch : int or None, optional
+        epoch : int | None, default=None
             Expected lease generation; when given and stale, the update is refused.
-        expected_version : int or None, optional
+        expected_version : int | None, default=None
             Expected field version; when given and mismatched, the update is
             refused so a stale writer cannot clobber a newer value.
-        now : float or None, optional
+        now : float | None, default=None
             Override for the current wall-clock time, in seconds.
 
         Returns
@@ -910,9 +910,9 @@ class SynapseState:
             Identifier of the owned task; whitespace is stripped.
         checkpoint : str
             Opaque resume token to store.
-        epoch : int or None, optional
+        epoch : int | None, default=None
             Expected lease generation; a stale epoch is refused.
-        now : float or None, optional
+        now : float | None, default=None
             Override for the current wall-clock time, in seconds.
 
         Returns
@@ -954,9 +954,9 @@ class SynapseState:
             Name of the agent releasing the claim; must be the owner.
         task_id : str
             Identifier of the task; surrounding whitespace is stripped.
-        now : float or None, optional
+        now : float | None, default=None
             Override for the current wall-clock time, in seconds.
-        epoch : int or None, optional
+        epoch : int | None, default=None
             Expected lease generation; when given and stale, the release is refused
             so an agent cannot drop a lease that has since been superseded.
 
@@ -1061,12 +1061,12 @@ class SynapseState:
             Identifier of the task to hand off; whitespace is stripped.
         to_agent : str
             The agent to receive the task; whitespace is stripped.
-        note : str or None, optional
+        note : str | None, default=None
             Replacement note for the moved claim; the existing note is kept when
             ``None``.
-        epoch : int or None, optional
+        epoch : int | None, default=None
             Expected lease generation; a stale epoch is refused.
-        now : float or None, optional
+        now : float | None, default=None
             Override for the current wall-clock time, in seconds.
 
         Returns
@@ -1177,16 +1177,16 @@ class SynapseState:
             Resource category, e.g. ``llm`` or ``compute``.
         name : str
             Concrete resource identifier.
-        capacity : int, optional
+        capacity : int, default=1
             Concurrent-consumer capacity, clamped up to ``1``.
-        meta : dict[str, Any] or None, optional
+        meta : dict[str, Any] | None, default=None
             Descriptive metadata; ``None`` becomes an empty mapping.
-        now : float or None, optional
+        now : float | None, default=None
             Override for the current wall-clock time, in seconds.
 
         Returns
         -------
-        str or None
+        str | None
             The registry key ``"{agent}:{kind}:{name}"`` of the stored offer, or
             ``None`` when the agent is at its offer quota and this is a new offer.
         """
@@ -1206,7 +1206,7 @@ class SynapseState:
 
         Parameters
         ----------
-        kind : str or None, optional
+        kind : str | None, default=None
             When given, only offers of this category are returned.
 
         Returns
@@ -1224,7 +1224,7 @@ class SynapseState:
 
         Parameters
         ----------
-        now : float or None, optional
+        now : float | None, default=None
             Override for the current wall-clock time, in seconds.
 
         Returns

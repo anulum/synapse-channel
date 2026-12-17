@@ -249,7 +249,7 @@ def load_or_create_row_mac_key(
 
     Parameters
     ----------
-    path : str or pathlib.Path
+    path : str | Path
         The key file (owner-only).
     current_max_seq : int
         The log's highest sequence; a new key covers only rows after it.

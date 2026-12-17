@@ -95,7 +95,7 @@ class TokenSessions:
     ----------
     authenticator : TokenSetAuthenticator
         The hub's token set; its entries, clock and closing policy are used.
-    audit : TokenAudit or None
+    audit : TokenAudit | None
         Journal writer; ``None`` records nothing.
     close : Callable[[Any, str], Coroutine[Any, Any, None]]
         Closes one socket with :data:`EXPIRY_CLOSE_CODE` and the given reason.
@@ -253,14 +253,14 @@ def token_sessions_for(
 
     Parameters
     ----------
-    authenticator : TokenAuthenticator or None
+    authenticator : TokenAuthenticator | None
         The hub's connect authenticator.
-    audit : TokenAudit or None
+    audit : TokenAudit | None
         The hub's token audit, if it has a journal.
 
     Returns
     -------
-    TokenSessions or None
+    TokenSessions | None
         A tracker when the journal records outliving sessions or the hub
         closes them; otherwise ``None``.
     """

@@ -112,7 +112,7 @@ def _stamp_chat_times(data: dict[str, Any], *, now: float | None = None) -> floa
     ----------
     data : dict[str, Any]
         Inbound chat frame (mutated in place).
-    now : float or None, optional
+    now : float | None, default=None
         Hub wall-clock override for tests; ``None`` uses :func:`time.time`.
 
     Returns
@@ -138,13 +138,13 @@ class ChatRouting:
 
     Attributes
     ----------
-    refusal : str
+    refusal : str, default=""
         Human-readable reason the chat was refused before it was accepted; empty when it
         was accepted.
-    delivery : DeliveryLiveness or None
+    delivery : DeliveryLiveness | None, default=None
         The live-recipient verdict for an accepted chat; ``None`` for a refusal, a channel
         chat, or a chat forwarded to a peer hub.
-    directed : bool
+    directed : bool, default=False
         Whether the accepted chat named one recipient rather than an audience.
     """
 
@@ -299,10 +299,10 @@ async def route_chat(
         The chat frame; stamped in place.
     websocket : Any
         The connection the chat arrived on; refusals and receipts are sent there.
-    report_refusal : bool, optional
+    report_refusal : bool, default=True
         Send a refusal to ``websocket`` as an ``error`` frame (the agent path). A peer
         forward passes ``False`` and relays :attr:`ChatRouting.refusal` in its own result.
-    dedupe_retries : bool, optional
+    dedupe_retries : bool, default=True
         Answer a retried chat (same sender and ``client_msg_id``) from
         :class:`~synapse_channel.core.chat_dedupe.ChatDedupe` instead of routing it again
         (the agent path). A peer forward passes ``False``: its ``forward_id`` ledger

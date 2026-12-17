@@ -60,19 +60,19 @@ _HEX64 = re.compile(r"[0-9a-f]{64}")
 class DeclaredMigration:
     """One migration of a store, declared by the schema it starts from and produces.
 
-    Parameters
+    Attributes
     ----------
     identity : str
         Plain token recorded in ``schema_migrations``, such as ``app-tasks-2``.
     base_schema_sha256 : str
         Schema digest of the layout the migration starts from.
-    statements : tuple of str
+    statements : tuple[str, ...]
         Statements applied in order inside the migration's transaction.
     schema_sha256 : str
         Schema digest of the layout it produces, bookkeeping tables included.
     user_version : int
         Layout version set by the migration.
-    step : callable, optional
+    step : Callable[[sqlite3.Connection], None] | None, default=None
         Data step run with the connection after the statements, inside the same
         transaction; raising refuses the migration and rolls everything back.
 
@@ -147,7 +147,7 @@ def create_layout(
     ----------
     connection : sqlite3.Connection
         The store owner's connection, outside any transaction.
-    statements : sequence of str
+    statements : Sequence[str]
         The layout's statements, applied in order.
     user_version : int
         The layout version to set; positive.
@@ -217,7 +217,7 @@ def apply_declared_migration(
 
     Returns
     -------
-    str
+    Literal["applied", "already_applied"]
         ``applied`` when this call migrated the store, ``already_applied`` when
         the identity was already recorded.
 

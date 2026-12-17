@@ -124,13 +124,13 @@ class AllowanceHistoryPoint:
         Immutable source observation identifier.
     bucket : str
         Account-local quota bucket.
-    observed_at : datetime.datetime
+    observed_at : datetime
         Source observation time.
-    remaining_percent : decimal.Decimal
+    remaining_percent : Decimal
         Conservative headroom after this observation.
-    resets_at : datetime.datetime or None
+    resets_at : datetime | None
         Reported next reset, when known.
-    reset_reason : str or None
+    reset_reason : str | None
         Verified journalled reset applied to this observation.
     """
 
@@ -174,11 +174,11 @@ def fold_allowance_history(
     ----------
     readings : Sequence[AllowanceReading]
         Immutable journal observations in insertion order.
-    as_of : datetime.datetime
+    as_of : datetime
         Offset-aware evaluation time.
     account : AllowanceAccount
         Current account binding and reset schedule.
-    history_since : datetime.datetime or None, optional
+    history_since : datetime | None, default=None
         Offset-aware lower bound for retained effective points. None retains
         no points, preserving the ordinary routing projection's memory cost.
         Earlier observations still participate in the conservative fold.

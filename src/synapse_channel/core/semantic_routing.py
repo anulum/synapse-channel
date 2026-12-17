@@ -82,7 +82,7 @@ JsonMap = Mapping[str, Any]
 class RoutingCandidate:
     """One advisory candidate agent for a board task.
 
-    Parameters
+    Attributes
     ----------
     agent : str
         Candidate agent identity.
@@ -92,11 +92,11 @@ class RoutingCandidate:
         Stable reason codes behind the score.
     task_classes, skills : tuple[str, ...]
         Advertised routing metadata from the candidate's capability card.
-    contracts : int
+    contracts : int, default=0
         Number of declarative contracts attached to the card.
     description, model : str
         Human-readable card details retained for inspection.
-    observed_evidence : tuple[dict[str, object], ...]
+    observed_evidence : tuple[dict[str, object], ...], default=()
         Provenance snippets for observed capability matches.
     """
 
@@ -131,7 +131,7 @@ class RoutingCandidate:
 class RoutingRecommendation:
     """Advisory routing recommendation for one board task.
 
-    Parameters
+    Attributes
     ----------
     task_id : str
         Board task id that was scored.
@@ -139,9 +139,9 @@ class RoutingRecommendation:
         Text used for deterministic local scoring.
     candidates : tuple[RoutingCandidate, ...]
         Ranked candidate agents.
-    fallback_reason : str
+    fallback_reason : str, default=""
         Human-readable explanation when no candidate is recommended.
-    task : dict[str, Any]
+    task : dict[str, Any] | None, default=None
         Detached task snapshot used by the scorer.
     """
 
@@ -259,14 +259,14 @@ def find_task(board: JsonMap, task_id: str) -> dict[str, Any] | None:
 
     Parameters
     ----------
-    board : Mapping[str, Any]
+    board : JsonMap
         Blackboard snapshot containing a ``tasks`` list.
     task_id : str
         Task identifier to locate.
 
     Returns
     -------
-    dict[str, Any] or None
+    dict[str, Any] | None
         The matching task snapshot, or ``None`` when absent/malformed.
     """
     tasks = board.get("tasks", [])
@@ -291,17 +291,17 @@ def recommend_agents_for_task(
 
     Parameters
     ----------
-    task : Mapping[str, Any]
+    task : JsonMap
         Board task snapshot.
     directory : CapabilityDirectory
         Capability directory built from live manifest and resource snapshots.
-    limit : int, optional
+    limit : int, default=5
         Maximum number of candidates to return. Values below one are clamped to
         one. Defaults to ``5``.
-    include_zero : bool, optional
+    include_zero : bool, default=False
         Include agent cards that have no matching local signal. Defaults to
         ``False``.
-    observations : ObservedCapabilityIndex or None, optional
+    observations : ObservedCapabilityIndex | None, default=None
         Optional observed release-receipt evidence from a durable event store.
 
     Returns

@@ -77,14 +77,14 @@ class Trigger:
         the scope an actor named.
     target : str
         The level the step down goes to.
-    lowers : tuple of (str, str, int)
+    lowers : tuple[tuple[str, str, int], ...]
         Each scope to lower, with its current level and epoch, narrowest first.
-    shown_by : int
+    shown_by : int, default=0
         The journal sequence of the record that shows the trigger; 0 when the
         hub's own tick saw it.
-    by : str
+    by : str, default=""
         The actor that asked for it, or empty for the hub's own triggers.
-    subject : Mapping[str, Any]
+    subject : Mapping[str, Any], default=field(default_factory=dict)
         ``operation_id`` or ``stop_seq``, so that a restart writes no trigger twice.
     """
 
@@ -120,11 +120,11 @@ def scopes_for_trigger(
     ----------
     cause : str
         One of :data:`CAUSES`.
-    containing : tuple of str
+    containing : tuple[str, ...]
         Every scope that contains the operation, the narrowest first.
     operation_id : str
         The operation the trigger is about.
-    declarer : str or None
+    declarer : str | None
         The operation's declarer; ``None`` when the hub has no declaration.
     """
     if cause == CAUSE_DEADLINE_UNVERIFIED:

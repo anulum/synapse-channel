@@ -96,7 +96,7 @@ class ClaimForwarding:
 
     Parameters
     ----------
-    claim_peers : dict[str, ClaimForwardPeer] or None
+    claim_peers : dict[str, ClaimForwardPeer] | None
         How to reach each owning hub to forward a claim it owns, keyed by owning hub
         id; ``None`` forwards nothing and leaves the caller to refuse fail-closed.
     claim_forwarder : ClaimForwarder
@@ -106,10 +106,10 @@ class ClaimForwarding:
     hub_id : str
         This hub's stable id, stamped as the forwarding hub's local id on a forwarded
         claim.
-    send_json : Callable[[Any, dict], Awaitable[None]]
+    send_json : Callable[[Any, dict[str, Any]], Awaitable[None]]
         The hub's per-socket send (``hub.send_json``), used to relay the verdict or
         timeout refusal to the claimant.
-    system : Callable[..., dict]
+    system : Callable[..., dict[str, Any]]
         The hub's system-message factory (``hub.system``), used to stamp each reply
         with the hub id.
     """

@@ -64,13 +64,13 @@ class SandboxManifestError(SynapseError, ValueError):
 class FilesystemGrant:
     """A preopened filesystem capability: the guest path a tool may reach, read or write.
 
-    Parameters
+    Attributes
     ----------
     host_path : str
         Real path on the host the runtime preopens for the tool.
     guest_path : str
         Virtual path the tool sees; it never sees the host root, only this subtree.
-    write : bool
+    write : bool, default=False
         Whether the grant permits writes; read is always implied.
     """
 
@@ -113,20 +113,20 @@ DEFAULT_RESOURCE_GRANT = ResourceGrant(
 class CapabilityManifest:
     """The full set of capabilities granted to one sandboxed tool, deny-by-default.
 
-    Parameters
+    Attributes
     ----------
     tool_id : str
         Stable identifier of the tool the manifest authorises.
     content_digest : str
         ``sha256:<hex>`` digest of the tool's ``.wasm`` module; binds the manifest to one
         exact module, so a swapped module no longer matches.
-    filesystem : tuple of FilesystemGrant
+    filesystem : tuple[FilesystemGrant, ...], default=()
         Preopened filesystem capabilities; empty means no filesystem access.
-    network : tuple of NetworkGrant
+    network : tuple[NetworkGrant, ...], default=()
         Network capabilities; empty means no network access.
-    resources : ResourceGrant
+    resources : ResourceGrant, default=DEFAULT_RESOURCE_GRANT
         The memory, fuel, and wall-clock budget.
-    namespace : str
+    namespace : str, default=""
         Project namespace the grants are scoped to; blank matches any namespace.
     """
 
@@ -160,15 +160,15 @@ class CapabilityManifest:
 class SandboxRequest:
     """What a single sandboxed run actually asks to use.
 
-    Parameters
+    Attributes
     ----------
     tool_id : str
         The tool being run.
     content_digest : str
         Digest of the ``.wasm`` actually presented; checked against the manifest.
-    filesystem : tuple of (str, bool)
+    filesystem : tuple[tuple[str, bool], ...], default=()
         Requested ``(guest_path, write)`` accesses.
-    network : tuple of (str, int)
+    network : tuple[tuple[str, int], ...], default=()
         Requested ``(host, port)`` accesses.
     memory_bytes, fuel, wall_clock_ms : int
         Requested resource budget; each must fit within the manifest's grant.

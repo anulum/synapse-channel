@@ -94,7 +94,7 @@ class CausalNode:
         Declared dependency task ids carried by a ledger declaration.
     text : str
         Best-effort human-readable summary of the event.
-    path_identity : ClaimScopeIdentity or None
+    path_identity : ClaimScopeIdentity | None, default=None
         Additive canonical identity aligned with ``paths`` when recorded.
     """
 
@@ -175,7 +175,7 @@ class CausalQuery:
         One of :data:`DIRECTIONS`.
     present : bool
         Whether ``seq`` names a coordination event in the graph.
-    node : CausalNode or None
+    node : CausalNode | None
         The queried node, or ``None`` when ``seq`` is not a coordination event.
     direct : tuple[CausalLink, ...]
         Immediate one-hop neighbours (causes upstream, effects downstream).
@@ -272,13 +272,13 @@ def run_causality(
 
     Parameters
     ----------
-    db_path : str or pathlib.Path
+    db_path : str | Path
         Path to a hub event-store database.
     direction : str
         One of :data:`DIRECTIONS`.
     seq : int
         Event sequence to query.
-    max_nodes : int or None, optional
+    max_nodes : int | None, default=DEFAULT_MAX_GRAPH_NODES
         Fail-closed ceiling on coordination events folded into the graph;
         exceeding it raises instead of exhausting memory. ``None`` or ``0``
         lifts the ceiling. Defaults to :data:`DEFAULT_MAX_GRAPH_NODES`.

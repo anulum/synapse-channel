@@ -135,7 +135,7 @@ class OtelSpanRecord:
         the recorded cost is ``float``.
     links : tuple[SpanLinkRecord, ...]
         Causal links to the spans of enabling events in other tasks.
-    status : str
+    status : str, default=SPAN_STATUS_UNSET
         ``ERROR`` when the event (or, for a root, the task's final recorded
         status) is the lifecycle failure terminal; ``UNSET`` otherwise.
     """
@@ -165,25 +165,25 @@ class OtelProjection:
     skipped_events : int
         Coordination events that carried no task id — they belong to no trace
         and are counted rather than silently dropped.
-    service_name : str
+    service_name : str, default=SERVICE_NAME
         The ``service.name`` resource value the spans carry.
-    filtered_out_tasks : int
+    filtered_out_tasks : int, default=0
         Tasks present in the log but excluded by a ``task_filter``; ``0`` when
         no filter narrowed the projection.
-    schema_url : str
+    schema_url : str, default=""
         OpenTelemetry schema of the attribute names; set only when the
         projection was correlated, otherwise empty.
-    uncorrelated_events : int
+    uncorrelated_events : int, default=0
         Usage notes, claim denials and operation records that match no task
         the log records with coordination events; ``0`` when correlation was
         not requested.
-    filtered_out_events : int
+    filtered_out_events : int, default=0
         Correlation records of tasks a ``task_filter`` excluded; ``0`` without
         a filter or without correlation.
-    correlation_contract : str
+    correlation_contract : str, default=""
         Name of the correlation contract the correlated spans follow; empty
         when the projection was not correlated.
-    unreadable_events : int
+    unreadable_events : int, default=0
         Usage notes and operation rows the contract could not read; ``0``
         when correlation was not requested.
     """
@@ -230,18 +230,18 @@ def build_otel_projection(
     ----------
     events : Sequence[StoredEvent]
         Loaded events, in any order.
-    service_name : str, optional
+    service_name : str, default=SERVICE_NAME
         The ``service.name`` resource value to stamp on the spans; defaults to
         :data:`SERVICE_NAME`. Several hubs exporting into one observability
         tenant distinguish themselves here.
-    task_filter : Sequence[str] or None, optional
+    task_filter : Sequence[str] | None, default=None
         Project only the named tasks' traces. A named task absent from the log
         is refused with :class:`ValueError` rather than silently exporting
         nothing for it. Links pointing at excluded tasks are kept — the ids
         are deterministic, so they resolve against any export that carried the
         other task — and the excluded tasks are counted, never silently
         truncated.
-    correlate : bool, optional
+    correlate : bool, default=False
         Also place recorded model usage, claim denials and operation records
         into their task traces (correlation contract v1, see
         :mod:`synapse_channel.core.causality_otel_correlation`) and stamp the
@@ -334,18 +334,18 @@ def run_otel_projection(
 
     Parameters
     ----------
-    db_path : str or pathlib.Path
+    db_path : str | Path
         Path to a hub event-store database.
-    max_nodes : int or None, optional
+    max_nodes : int | None, default=DEFAULT_MAX_GRAPH_NODES
         Fail-closed ceiling on coordination events; ``None`` or ``0`` lifts it.
-    service_name : str, optional
+    service_name : str, default=SERVICE_NAME
         The ``service.name`` resource value to stamp on the spans.
-    task_filter : Sequence[str] or None, optional
+    task_filter : Sequence[str] | None, default=None
         Project only the named tasks' traces; a task the log does not record
         is refused. See :func:`build_otel_projection`.
-    key_file : str or pathlib.Path or None, optional
+    key_file : str | Path | None, default=None
         Owner-only SQLCipher key for an encrypted event store.
-    correlate : bool, optional
+    correlate : bool, default=False
         Also read usage notes, claim denials and operation records and place
         them into their task traces. They count toward ``max_nodes`` like
         coordination events.

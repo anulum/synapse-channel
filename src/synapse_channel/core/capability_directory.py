@@ -37,7 +37,7 @@ JsonMap = Mapping[str, Any]
 class CapabilityDirectoryEntry:
     """One discoverable agent capability or resource offer.
 
-    Parameters
+    Attributes
     ----------
     id : str
         Stable directory identifier.
@@ -47,23 +47,23 @@ class CapabilityDirectoryEntry:
         Advertising agent identity.
     label : str
         Human-readable entry label.
-    description : str, optional
+    description : str, default=""
         Free-form capability description.
-    task_classes : tuple[str, ...], optional
+    task_classes : tuple[str, ...], default=()
         Task classes advertised by an agent entry.
-    skills : tuple[str, ...], optional
+    skills : tuple[str, ...], default=()
         Skill tags advertised by an agent entry.
-    model : str, optional
+    model : str, default=""
         Backing model label for an agent entry.
-    contracts : int, optional
+    contracts : int, default=0
         Number of formal capability contracts attached to an agent entry.
     resource_kind, resource_name : str, optional
         Resource category and concrete name for resource entries.
-    capacity : int, optional
+    capacity : int, default=0
         Offered resource capacity.
-    meta : dict[str, Any], optional
+    meta : dict[str, Any], default=field(default_factory=dict)
         Detached metadata copied from the source card or resource offer.
-    verification : dict[str, Any], optional
+    verification : dict[str, Any], default=field(default_factory=dict)
         Explicit signed-card diagnostic for agent entries. It remains advisory.
     """
 
@@ -108,11 +108,11 @@ class CapabilityDirectoryEntry:
 class CapabilityDirectory:
     """Read-only collection of discoverable capability and resource entries.
 
-    Parameters
+    Attributes
     ----------
     entries : tuple[CapabilityDirectoryEntry, ...]
         Directory entries in deterministic display order.
-    trust_boundary : str, optional
+    trust_boundary : str, default=DISCOVERY_TRUST_BOUNDARY
         Plain-language boundary that explains what directory entries do not
         authorize.
     """
@@ -217,9 +217,9 @@ def build_capability_directory(
 
     Parameters
     ----------
-    manifest : Iterable[Mapping[str, Any]]
+    manifest : Iterable[JsonMap]
         Capability cards from the hub manifest snapshot.
-    resources : Iterable[Mapping[str, Any]], optional
+    resources : Iterable[JsonMap], default=()
         Resource offers from the hub state snapshot.
 
     Returns

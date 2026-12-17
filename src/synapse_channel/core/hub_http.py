@@ -131,7 +131,7 @@ def http_request_response(
 
     Returns
     -------
-    Response or None
+    Response | None
         A refusal or enabled probe response; None admits the normal upgrade.
     """
     from synapse_channel.core.hub_handshake import (

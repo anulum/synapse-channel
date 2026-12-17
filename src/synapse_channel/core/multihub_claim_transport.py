@@ -91,14 +91,14 @@ class ClaimForwardPeer:
     ----------
     uri : str
         The owning hub's websocket URI (``ws://`` or, with TLS, ``wss://``).
-    token : str, PeerTokenFile or None
+    token : PeerToken, default=None
         An authentication token carried on the forwarded request where the owner gates the
         first frame; ``None`` for an open or mutual-TLS-only owner. A token file is read
         again at each forward.
-    connector : Connector or None
+    connector : Connector | None, default=field(default=None, repr=False, compare=False)
         Pinned, optionally client-authenticated connection factory.  ``None``
         keeps the default system-CA transport.
-    signer : PeerRegistrationSigner or None
+    signer : PeerRegistrationSigner | None, default=field(default=None, repr=False, compare=False)
         Signs forwarded requests with this hub's identity key; ``None`` sends them unsigned.
     """
 
@@ -131,11 +131,11 @@ def parse_claim_peers(
     values : list[str]
         Raw flag values, each ``HUB_ID=URI`` — the owning hub id and its
         ``ws://`` / ``wss://`` URI.
-    token : str, PeerTokenFile or None, optional
+    token : PeerToken, default=None
         Authentication token applied to every route's forwarded requests, for
         owners that gate the first frame; a token file is read at each forward.
         ``None`` leaves each route unauthenticated (an open or mutual-TLS-only owner).
-    pins : Mapping[str, str] or None, optional
+    pins : Mapping[str, str] | None, default=None
         Certificate pin per owning hub id.
     client_certificate_file, client_key_file : str or None, optional
         Paired owner-only identity.  When configured every route must also be
@@ -256,15 +256,15 @@ async def forward_claim(
     local_id : str
         The identity stamped as the request sender, so the owner addresses the result back and
         its serving policy authorises this hub as the forwarding peer.
-    token : str, PeerTokenFile or None, optional
+    token : PeerToken, default=None
         An authentication token carried on the request frame, where a secured hub gates the
         first frame; a token file is read now, so a replaced file is used by this forward.
         ``None`` (the default) sends no token, for an open hub.
-    timeout : float, optional
+    timeout : float, default=DEFAULT_FORWARD_TIMEOUT
         Seconds the forward waits for the result before failing closed.
-    connector : _Connector, optional
+    connector : _Connector, default=_default_connector
         Opens the owner connection; injected for testing. Defaults to a real websocket client.
-    signer : PeerRegistrationSigner or None
+    signer : PeerRegistrationSigner | None, default=None
         Signs the frame with this hub's identity key, so a peer that requires identity
         binding admits it without a client certificate (for example behind a
         TLS-terminating proxy). ``None`` sends it unsigned.

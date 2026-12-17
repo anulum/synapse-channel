@@ -60,9 +60,9 @@ class RateLimiter:
         ----------
         agent : str
             Name of the agent whose bucket is charged.
-        now : float or None, optional
+        now : float | None, default=None
             Override for the current wall-clock time, in seconds.
-        cost : float, optional
+        cost : float, default=1.0
             Tokens this action costs. Defaults to ``1.0``.
 
         Returns

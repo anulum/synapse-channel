@@ -315,7 +315,7 @@ class SpendLedger:
 
     Parameters
     ----------
-    path : str or Path
+    path : str | Path
         The ledger file. Its directory must already be owner-only; the file is
         created owner-only.
     owner_hub_id : str

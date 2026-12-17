@@ -37,7 +37,7 @@ class TokenAuthenticator:
 
     Parameters
     ----------
-    tokens : Mapping[str, Iterable[str]] or Iterable[str]
+    tokens : Mapping[str, Iterable[str]] | Iterable[str]
         Either a mapping of ``token -> permitted agent names`` (an empty name
         set permits any agent), or a plain iterable of tokens that each permit
         any agent. Empty-string tokens are dropped.
@@ -111,7 +111,7 @@ class TokenAuthenticator:
 
         Returns
         -------
-        tuple[bool, str, str or None]
+        tuple[bool, str, str | None]
             Authentication verdict, human-readable reason, and the stable quota
             principal on success. Refusals always carry ``None``.
         """

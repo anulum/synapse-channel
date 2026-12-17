@@ -623,7 +623,7 @@ class SynapseHub(HubConfigView):
 
         Parameters
         ----------
-        config : HubConfig or None, optional
+        config : HubConfig | None, default=None
             The grouped configuration; ``None`` builds the same hub as a bare
             ``SynapseHub()``. The base hub receives the record directly.
             Embedding subclasses receive the original keyword options to
@@ -1082,9 +1082,9 @@ class SynapseHub(HubConfigView):
 
         Parameters
         ----------
-        raw_message : str or bytes
+        raw_message : str | bytes
             Raw frame received from the client socket.
-        websocket : object
+        websocket : Any
             Original socket whose identity and quotas govern the frame.
         """
         data = await read_frame(
@@ -1570,7 +1570,7 @@ class SynapseHub(HubConfigView):
 
         Parameters
         ----------
-        timeout : float, optional
+        timeout : float, default=3.0
             Maximum seconds to wait for the socket bind.
 
         Returns

@@ -49,7 +49,7 @@ _TOKENS_PER_PRICE_UNIT = 1000.0
 class ModelPrice:
     """Local price for one model, quoted per 1000 tokens.
 
-    Parameters
+    Attributes
     ----------
     input_per_1k : float
         Cost of 1000 prompt/input tokens, in the report's currency unit.
@@ -98,7 +98,7 @@ class UsageRecord:
         Input/prompt tokens consumed.
     output_tokens : int
         Output/completion tokens produced.
-    recorded_cost : float or None
+    recorded_cost : float | None
         Cost supplied by the recorder, or ``None`` when only tokens were given.
     seq : int
         Durable event-log sequence the record was observed at.
@@ -129,7 +129,7 @@ class UsageRecord:
 
         Parameters
         ----------
-        pricing : collections.abc.Mapping[str, ModelPrice] or None
+        pricing : Mapping[str, ModelPrice] | None
             Local per-model price table, or ``None`` to use recorded cost only.
 
         Returns
@@ -261,7 +261,7 @@ def format_usage_note(
     ----------
     model : str
         Model identifier; must be non-empty and contain no spaces.
-    calls : int, optional
+    calls : int, default=1
         Number of model calls represented, by default 1.
     input_tokens, output_tokens : int, optional
         Token split for the record, by default 0.
@@ -310,7 +310,7 @@ def parse_usage_note(text: str) -> dict[str, Any] | None:
 
     Returns
     -------
-    dict[str, Any] or None
+    dict[str, Any] | None
         Parsed fields (``model``, ``calls``, ``input_tokens``,
         ``output_tokens``, and optional ``cost``), or ``None`` when the body is
         not a usage note or omits a usable model.
@@ -349,11 +349,11 @@ def run_accounting_report(
 
     Parameters
     ----------
-    db_path : str or pathlib.Path
+    db_path : str | Path
         Path to a hub event-store database.
-    pricing : collections.abc.Mapping[str, ModelPrice] or None, optional
+    pricing : Mapping[str, ModelPrice] | None, default=None
         Local per-model price table for cost estimation.
-    budgets : collections.abc.Mapping[str, float] or None, optional
+    budgets : Mapping[str, float] | None, default=None
         Local per-agent spend ceilings for budget evidence.
 
     Returns
@@ -388,11 +388,11 @@ def build_accounting_report(
 
     Parameters
     ----------
-    events : collections.abc.Sequence[StoredEvent]
+    events : Sequence[StoredEvent]
         Durable events read from a hub event store.
-    pricing : collections.abc.Mapping[str, ModelPrice] or None, optional
+    pricing : Mapping[str, ModelPrice] | None, default=None
         Local per-model price table for cost estimation.
-    budgets : collections.abc.Mapping[str, float] or None, optional
+    budgets : Mapping[str, float] | None, default=None
         Local per-agent spend ceilings for budget evidence.
 
     Returns

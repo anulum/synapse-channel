@@ -149,12 +149,12 @@ def configure_logging(
 
     Parameters
     ----------
-    log_format : str, optional
+    log_format : str, default=DEFAULT_LOG_FORMAT
         ``"text"`` (human-readable) or ``"json"`` (one JSON object per line); an
         unrecognised value falls back to text.
-    level : str, optional
+    level : str, default=DEFAULT_LOG_LEVEL
         A standard logging level name. Defaults to :data:`DEFAULT_LOG_LEVEL`.
-    stream : IO[str] or None, optional
+    stream : IO[str] | None, default=None
         Destination stream; ``None`` uses ``sys.stderr`` (the handler default).
 
     Returns

@@ -143,7 +143,7 @@ class ApprovalFact:
     gate_reasons : tuple[str, ...]
         Why the verdict gate would refuse this approval now; empty when it
         passes.
-    kind : str, optional
+    kind : str, default="automated"
         ``person`` or ``automated``, as the hub fixed it when it admitted the
         note; an approval admitted before kinds were recorded is
         ``automated``.
@@ -164,16 +164,16 @@ class OperationFact:
     ----------
     task_id, declarer : str
         The task it was declared on and the identity that declared it.
-    intent_sha256 : str or None
+    intent_sha256 : str | None
         The digest of its intent, or ``None`` for a declaration without one.
-    deadline : int or None
+    deadline : int | None
         The intent's deadline in UNIX seconds, or ``None`` without an intent.
     declared_at : float
         The hub's wall-clock time of the declaration.
-    effect : str or None, optional
+    effect : str | None, default=None
         The declared effect, such as ``git_publication``; ``None`` when the
         declaration row does not hold one.
-    assurance : str or None, optional
+    assurance : str | None, default=None
         The intent's ``required_assurance``; ``None`` without an intent.
     """
 
@@ -192,14 +192,14 @@ class AttemptFacts:
 
     Attributes
     ----------
-    claim_refusal : str or None
+    claim_refusal : str | None
         ``not_claim_holder`` or ``stale_epoch`` when the requester's claim on
         the task fails, else ``None``.
-    operation : OperationFact or None
+    operation : OperationFact | None
         The declared operation, or ``None`` when the id is not declared.
     gate_enabled : bool
         Whether the hub's verdict gate is on.
-    approval : ApprovalFact or None
+    approval : ApprovalFact | None
         The current approval of the named digest, or ``None``.
     closed : bool
         Whether an independent verification has verified the operation.
@@ -211,16 +211,16 @@ class AttemptFacts:
         Whether an ended attempt has no independent observation since.
     now : float
         The hub's wall-clock reading used for every time comparison.
-    stopped_by : tuple of (str, int) or None, optional
+    stopped_by : tuple[str, int] | None, default=None
         The narrowest stopped scope that contains the operation and its stop's
         journal sequence, or ``None`` when no such scope is stopped.
-    stop_line : tuple of (str, int) or None, optional
+    stop_line : tuple[str, int] | None, default=None
         The scope and journal sequence of the latest stop or resume of any
         scope that contains the operation, or ``None`` when there is none.
-    level_line : tuple of (str, int) or None, optional
+    level_line : tuple[str, int] | None, default=None
         The scope and journal sequence of the latest level record of any scope
         that contains the operation, or ``None`` when there is none.
-    ladder_floor : str or None, optional
+    ladder_floor : str | None, default=None
         Under ``--ladder on``, the narrowest scope containing the operation
         that stands at ``A1``, or ``None`` when the ladder is off or every
         containing scope stands at ``A2`` or above.

@@ -182,7 +182,7 @@ def assess_causal_health(
     ----------
     events : Sequence[StoredEvent]
         Loaded events, in any order.
-    stale_after : float, optional
+    stale_after : float, default=DEFAULT_STALE_AFTER
         Seconds of log-relative silence after which an unreleased claim is
         flagged stale. Defaults to :data:`DEFAULT_STALE_AFTER`.
 
@@ -295,13 +295,13 @@ def run_causal_health(
 
     Parameters
     ----------
-    db_path : str or pathlib.Path
+    db_path : str | Path
         Path to a hub event-store database.
-    max_nodes : int or None, optional
+    max_nodes : int | None, default=DEFAULT_MAX_GRAPH_NODES
         Fail-closed ceiling on coordination events; ``None`` or ``0`` lifts it.
-    stale_after : float, optional
+    stale_after : float, default=DEFAULT_STALE_AFTER
         Staleness threshold in seconds.
-    since : float or None, optional
+    since : float | None, default=None
         When set, only events with ``ts >= since`` are assessed — the focus
         control for a large log, mirroring the trust graph's ``--since``.
         Honest scope: a task whose entire recorded lifecycle predates the

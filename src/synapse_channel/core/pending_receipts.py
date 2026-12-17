@@ -55,7 +55,7 @@ class ReceiptEntry:
         The original per-hub message id the sender saw on the chat and immediate
         receipt. The deferred receipt uses it to link the later acknowledgement to
         the same logical message, while ``seq`` remains the durable resume cursor.
-    client_msg_id : str
+    client_msg_id : str, default=""
         Optional sender-chosen dedupe identity echoed across retries and receipts.
     """
 
@@ -70,7 +70,7 @@ class PendingReceipts:
 
     Parameters
     ----------
-    max_entries : int
+    max_entries : int, default=DEFAULT_PENDING_RECEIPTS
         Distinct sequence numbers retained (floored at ``1``); remembering one
         beyond the bound evicts the oldest still-pending entry, so a flood of
         receipt-requested messages to blackholed targets cannot grow the hub.
@@ -113,12 +113,12 @@ class PendingReceipts:
             The name, project, or role it was addressed to.
         message_id : int
             Original per-hub message id stamped on the chat.
-        client_msg_id : str, optional
+        client_msg_id : str, default=""
             Sender-chosen dedupe identity retained for a deferred receipt.
 
         Returns
         -------
-        tuple[int, ReceiptEntry] or None
+        tuple[int, ReceiptEntry] | None
             The evicted pending receipt, if the bounded store had to drop one.
         """
         self._entries.pop(seq, None)
@@ -152,7 +152,7 @@ class PendingReceipts:
 
         Parameters
         ----------
-        entries : iterable of tuple[int, ReceiptEntry]
+        entries : Iterable[tuple[int, ReceiptEntry]]
             Sequence-number/entry pairs reconstructed from the receipt ledger.
             They are fed through :meth:`remember`, so the live bound is enforced
             exactly as it is for newly observed pending receipts.
@@ -179,7 +179,7 @@ class PendingReceipts:
 
         Returns
         -------
-        ReceiptEntry or None
+        ReceiptEntry | None
             The awaiting sender and target, or ``None`` when nothing is pending.
         """
         return self._entries.get(seq)
@@ -198,7 +198,7 @@ class PendingReceipts:
 
         Returns
         -------
-        ReceiptEntry or None
+        ReceiptEntry | None
             The claimed sender and target, or ``None`` when nothing was pending.
         """
         return self._entries.pop(seq, None)

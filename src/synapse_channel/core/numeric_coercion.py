@@ -77,7 +77,7 @@ def safe_int(
     ----------
     value : Any
         The field to coerce.
-    default : int or None, optional
+    default : int | None, default=None
         Returned when ``value`` cannot be coerced. Defaults to ``None``.
     min_value, max_value : int or None, optional
         Inclusive clamp bounds applied to a coerced value. ``None`` disables the bound.
@@ -86,7 +86,7 @@ def safe_int(
 
     Returns
     -------
-    int or None
+    int | None
         The coerced, clamped value, or ``default``.
     """
     if not allow_bool and isinstance(value, bool):
@@ -133,16 +133,16 @@ def safe_float(
     ----------
     value : Any
         The field to coerce.
-    default : float or None, optional
+    default : float | None, default=None
         Returned when ``value`` cannot be coerced (or is non-finite under ``finite``).
-    finite : bool, optional
+    finite : bool, default=True
         Reject a coerced ``inf``/``nan`` to ``default``. Defaults to ``True``.
-    allow_bool : bool, optional
+    allow_bool : bool, default=True
         Whether booleans follow Python's float coercion. Defaults to ``True``.
 
     Returns
     -------
-    float or None
+    float | None
         The coerced value, or ``default``.
     """
     if not allow_bool and isinstance(value, bool):
@@ -174,7 +174,7 @@ def optional_int_field(data: dict[str, Any], key: str) -> int | None:
 
     Returns
     -------
-    int or None
+    int | None
         The integer value, or ``None`` when the field is absent, not numeric,
         or a non-finite float.
     """

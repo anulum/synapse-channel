@@ -80,7 +80,7 @@ def live_peer_certificate_der(websocket: Any) -> bytes | None:
 
     Returns
     -------
-    bytes or None
+    bytes | None
         The peer's DER certificate bytes, or ``None`` when none is available.
     """
     transport = getattr(websocket, "transport", None)
@@ -107,7 +107,7 @@ class MultiHubServingGrant:
         This authorises entry to the retained log export, not per-event filtering.
     signing_key_id : str
         The peer's event-signing key id, which both bundles must accept.
-    identity_key_id : str or None
+    identity_key_id : str | None, default=None
         Opt-in alternative to the client certificate. When set, a connection whose
         registration the hub verified against its identity trust bundle under exactly this
         key id, for this grant's sender, is proven without a certificate. A
@@ -137,17 +137,17 @@ class MultiHubServingPolicy:
         Returns the current POSIX wall-clock time, equivalent to ``time.time()``;
         sampled per request so epoch-based peering expiry and revocation are
         re-evaluated on every pull.
-    cert_source : PeerCertificateSource
+    cert_source : PeerCertificateSource, default=field(default=live_peer_certificate_der)
         Reads the peer's live certificate. Defaults to :func:`live_peer_certificate_der`;
         injected in tests to exercise the decision without a real handshake.
-    identity_source : PeerIdentitySource
+    identity_source : PeerIdentitySource, default=field(default=no_peer_identity)
         Reads the connection's operator-verified registration. Defaults to
         :func:`no_peer_identity`; the hub injects its own record, so a policy used outside
         a hub never treats a connection as identity-proven.
-    signature_ok : bool
+    signature_ok : bool, default=True
         Forwarded to :func:`authorise_multihub_peer`. Defaults to ``True``; the
         connection-establishment gate does not independently verify event signatures.
-    acl_ok : bool
+    acl_ok : bool, default=True
         Forwarded to :func:`authorise_multihub_peer`. Defaults to ``True``.
     """
 

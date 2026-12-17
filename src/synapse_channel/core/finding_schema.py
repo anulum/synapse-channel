@@ -153,7 +153,7 @@ def default_freshness(
     ----------
     checked_this_session : bool
         Whether the producer re-checked the reference at source this session.
-    evidence_ref : str or None
+    evidence_ref : str | None
         The supporting reference, if any.
     source_ref : str
         The re-check reference recorded on ``verified_at_source``.

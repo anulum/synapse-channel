@@ -65,11 +65,11 @@ class OwnershipDecision:
         Which of the four cases the namespace resolves to for the resolving hub.
     namespace : str
         The namespace that was resolved.
-    owner_hub_id : str or None
+    owner_hub_id : str | None, default=None
         The authoritative owner's hub id when one is established — the resolving hub for
         :data:`~OwnershipOutcome.LOCAL`, the named peer for :data:`~OwnershipOutcome.REMOTE`.
         ``None`` when ungoverned or partitioned, where no single owner holds.
-    contesting : tuple[str, ...]
+    contesting : tuple[str, ...], default=field(default_factory=tuple)
         On :data:`~OwnershipOutcome.PARTITIONED`, the hub ids contesting ownership beyond the
         configured owner, sorted; empty otherwise.
     """
@@ -128,7 +128,7 @@ class NamespaceOwnership:
         ----------
         namespace : str
             The namespace a claim concerns.
-        asserting_hubs : Iterable[str], optional
+        asserting_hubs : Iterable[str], default=()
             Hub ids observed acting as the namespace's owner at runtime (for example peers seen
             granting claims in it). The resolving hub's own id is ignored. Any other id beyond
             the configured owner contests ownership.

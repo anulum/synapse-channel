@@ -177,7 +177,7 @@ def normalize_paths(paths: Iterable[str], max_declared_paths: int | None = None)
     ----------
     paths : Iterable[str]
         Raw declared paths.
-    max_declared_paths : int or None, optional
+    max_declared_paths : int | None, default=None
         Most distinct paths to keep before the scope is widened to the whole
         worktree. Clamped up to ``1``. ``None`` (the default) uses
         :data:`MAX_DECLARED_PATHS`.

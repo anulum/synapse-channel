@@ -31,7 +31,7 @@ def decode_operation(row: tuple[object, ...]) -> StoredOperation:
 
     Parameters
     ----------
-    row : tuple
+    row : tuple[object, ...]
         The ordered seven columns from the operations table.
 
     Returns

@@ -88,10 +88,10 @@ class TrustGraphEdge:
         Event timestamp.
     detail : str
         Short human-readable description carried from the source record.
-    tasks : tuple[str, ...]
+    tasks : tuple[str, ...], default=()
         Every task id the edge involves, so task filtering also reaches
         agent-to-agent conflict edges.
-    evidence : dict[str, Any]
+    evidence : dict[str, Any], default=field(default_factory=dict)
         Stable machine-readable evidence fields from the source layer.
     """
 
@@ -123,7 +123,7 @@ def build_trust_graph(events: list[StoredEvent], *, as_of: float | None = None) 
     ----------
     events : list[StoredEvent]
         Durable events read from an :class:`EventStore`.
-    as_of : float or None, optional
+    as_of : float | None, default=None
         Timestamp used by the reliability layer to decide whether live claims
         and handoffs are stale; the latest event timestamp when omitted.
 
@@ -231,11 +231,11 @@ def run_trust_graph(
 
     Parameters
     ----------
-    db_path : str or pathlib.Path
+    db_path : str | Path
         Path to a hub event-store database.
-    as_of : float or None, optional
+    as_of : float | None, default=None
         Timestamp for stale lease checks.
-    key_file : str or pathlib.Path or None, optional
+    key_file : str | Path | None, default=None
         Owner-only SQLCipher key for an encrypted event store.
 
     Raises
@@ -266,12 +266,12 @@ def graph_involving(
 
     Parameters
     ----------
-    agent : str or None, optional
+    agent : str | None, default=None
         Keep edges with this agent as an endpoint.
-    task : str or None, optional
+    task : str | None, default=None
         Keep edges involving this task — as an endpoint or, for a conflict
         pair, as either conflicting task.
-    since : float or None, optional
+    since : float | None, default=None
         Keep edges whose event timestamp is at or after this value: the
         operator's decay window, so aged-out evidence stops dominating a
         review without being deleted from the log.

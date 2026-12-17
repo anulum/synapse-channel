@@ -267,11 +267,11 @@ def bind_receipt_to_local_store(
     ----------
     receipt : Mapping[str, object]
         Base verified release receipt without post-journaling verification fields.
-    db_path : str or pathlib.Path
+    db_path : str | Path
         Existing local SQLite event store.
     recorder : str
         Identity recorded as the local binder.
-    key_file : str or pathlib.Path or None, optional
+    key_file : str | Path | None, default=None
         Optional SQLCipher key file for an encrypted event store.
 
     Returns

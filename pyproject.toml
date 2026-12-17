@@ -267,6 +267,8 @@ convention = "numpy"
 [tool.pydoclint]
 style = "numpy"
 skip-checking-short-docstrings = true
+# Defaulted arguments are documented as "type, default=value", and checked.
+check-arg-defaults = true
 
 [tool.ruff.lint.per-file-ignores]
 # Tests favour descriptive function names over docstrings on every case.

@@ -111,7 +111,7 @@ def current_peer_token(token: PeerToken) -> str | None:
 
     Returns
     -------
-    str or None
+    str | None
         The fixed value, the file's current value, or ``None``.
 
     Raises

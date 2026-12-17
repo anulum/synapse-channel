@@ -48,12 +48,12 @@ def claim_set_digests(members: Sequence[Mapping[str, object]]) -> tuple[list[str
 
     Parameters
     ----------
-    members : sequence of mapping
+    members : Sequence[Mapping[str, object]]
         Normalised task, paths, worktree and namespace fields per parsed member.
 
     Returns
     -------
-    tuple of list of str and str
+    tuple[list[str], str]
         The sorted member digests and an order-independent scope digest.
     """
     digests = sorted(_canonical_digest(member) for member in members)
@@ -67,7 +67,7 @@ def allow_reason(value: object, choices: frozenset[str]) -> str:
     ----------
     value : object
         Candidate code from a durable event.
-    choices : frozenset of str
+    choices : frozenset[str]
         Closed code vocabulary specific to this event kind.
 
     Returns
@@ -115,12 +115,12 @@ def claim_set_receipt_fields(payload: Mapping[str, object]) -> dict[str, object]
 
     Parameters
     ----------
-    payload : mapping
+    payload : Mapping[str, object]
         Current or historical durable claim-set denial.
 
     Returns
     -------
-    dict
+    dict[str, object]
         The allowlisted fields, with no caller-facing refusal text.
     """
     result: dict[str, object] = {

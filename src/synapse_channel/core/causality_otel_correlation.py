@@ -111,7 +111,7 @@ def correlation_spans(
         Task ids whose traces the projection contains.
     service_name : str
         The ``service.name`` value stamped on every span.
-    recorded_task_ids : Collection[str] or None, optional
+    recorded_task_ids : Collection[str] | None, default=None
         Every task the log records with coordination events, including tasks a
         filter excluded; defaults to ``task_ids``.
 

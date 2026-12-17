@@ -48,7 +48,7 @@ def registration_digest(intake_doc: Mapping[str, Any]) -> str:
 
     Parameters
     ----------
-    intake_doc : mapping
+    intake_doc : Mapping[str, Any]
         The intake document a caller presents. It must be a JSON object the
         canonical encoder accepts.
 
@@ -73,14 +73,14 @@ def spine_from_frame(
     ----------
     task_id : str
         Ledger task the refusal names.
-    frame : mapping
+    frame : Mapping[str, Any]
         The declared fields. Absent spine fields leave that part unstated.
     current_item, current_digest : str, optional
         The pair already stored. Empty means the task has no spine yet.
 
     Returns
     -------
-    tuple
+    tuple[PlanSpine | None, str | None]
         ``(spine, None)`` when the write should store ``spine``,
         ``(None, None)`` when the stored pair stays as it is, or
         ``(None, reason)`` when the write is refused.
@@ -120,7 +120,7 @@ def bind_plan_spine(
 
     Returns
     -------
-    tuple
+    tuple[PlanSpine | None, str | None]
         ``(spine, None)`` to store ``spine``, ``(None, None)`` to leave the
         stored pair untouched, or ``(None, reason)`` to refuse the write.
     """

@@ -104,7 +104,7 @@ class OutboxEntry:
         Current lifecycle state.
     result : dict[str, Any]
         The peer's encoded answer once settled, or the last error detail while pending.
-    notify_sender : bool
+    notify_sender : bool, default=False
         Whether the sender asked for a receipt and so is told the settled outcome.
     """
 
@@ -205,7 +205,7 @@ class MessageForwardLedger:
 
     Parameters
     ----------
-    connection : SQLite or SQLCipher connection
+    connection : _ForwardConnection
         The connection to create the tables on; shared with the event store when durable.
     lock : Any
         The re-entrant lock guarding ``connection``; shared with the event store when
@@ -310,7 +310,7 @@ class MessageForwardLedger:
             Current wall-clock time.
         expires_at : float
             Wall-clock time after which retries stop.
-        notify_sender : bool, optional
+        notify_sender : bool, default=False
             Tell the sender the settled outcome (it asked for a receipt).
 
         Returns
@@ -360,7 +360,7 @@ class MessageForwardLedger:
 
         Returns
         -------
-        OutboxEntry or None
+        OutboxEntry | None
             The entry.
         """
         with self._lock:
@@ -379,7 +379,7 @@ class MessageForwardLedger:
         ----------
         now : float
             Current wall-clock time.
-        limit : int, optional
+        limit : int, default=64
             Maximum entries returned, oldest attempt first.
 
         Returns
@@ -414,7 +414,7 @@ class MessageForwardLedger:
 
         Returns
         -------
-        OutboxEntry or None
+        OutboxEntry | None
             The entry as now stored (unchanged when it had already settled), or ``None`` when
             it does not exist.
         """
@@ -443,7 +443,7 @@ class MessageForwardLedger:
 
         Returns
         -------
-        OutboxEntry or None
+        OutboxEntry | None
             The entry as now stored; an entry that had already settled keeps its first
             settlement. ``None`` when it does not exist.
 
@@ -617,7 +617,7 @@ class MessageForwardLedger:
 
         Returns
         -------
-        InboundRecord or None
+        InboundRecord | None
             The stored digest and answer.
         """
         with self._lock:
@@ -688,7 +688,7 @@ class MessageForwardLedger:
 
         Returns
         -------
-        RemoteDelivery or None
+        RemoteDelivery | None
             The route.
         """
         with self._lock:

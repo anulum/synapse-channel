@@ -37,7 +37,7 @@ class RelayMirror:
 
     Parameters
     ----------
-    log_path : pathlib.Path or None
+    log_path : Path | None
         Destination NDJSON file. When ``None`` the mirror is a no-op — the hub was
         constructed without a relay log, so there is nothing to write.
     max_lines : int
@@ -105,7 +105,7 @@ def confidentiality_of(message: dict[str, Any]) -> str:
 
     Parameters
     ----------
-    message : dict
+    message : dict[str, Any]
         The envelope about to be written to the lite relay log.
 
     Returns

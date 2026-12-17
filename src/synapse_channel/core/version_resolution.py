@@ -80,12 +80,12 @@ class OddOneOut:
     remainder : str
         The rendered version range every *other* comparable consumer
         accepts once this declaration is set aside.
-    suggested_pin : str or None
+    suggested_pin : str | None, default=None
         A concrete version inside the remainder that some remaining
         consumer already names in an inclusive bound — evidence-based,
         never invented; ``None`` when no declared version falls inside
         the remainder. Whether an index publishes it is not checked.
-    pin_source : str or None
+    pin_source : str | None, default=None
         The repository whose declaration names the suggested version.
     """
 
@@ -185,7 +185,7 @@ def run_resolution_advice(root: str | Path) -> tuple[ResolutionAdvice, ...]:
 
     Parameters
     ----------
-    root : str or pathlib.Path
+    root : str | Path
         Directory whose child repositories are scanned, exactly as
         ``synapse cross-repo`` scans them.
 

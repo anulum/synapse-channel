@@ -47,13 +47,13 @@ class ProgressLifetime:
     ----------
     started_at : float
         Monotonic instant this lifetime began.
-    steps : dict[str, int]
+    steps : dict[str, int], default=field(default_factory=dict)
         Highest accepted step for each task in this lifetime.
-    last_at : dict[str, float]
+    last_at : dict[str, float], default=field(default_factory=dict)
         Instant of the last accepted beat.
-    seeded : set[str]
+    seeded : set[str], default=field(default_factory=set)
         Tasks whose first beat of this lifetime has been accepted.
-    stalled : set[str]
+    stalled : set[str], default=field(default_factory=set)
         Tasks currently in a stall transition that has already been journaled.
     """
 
@@ -69,7 +69,7 @@ def resolve_on_stall(value: str | None) -> str:
 
     Parameters
     ----------
-    value : str or None
+    value : str | None
         The claim's ``on_stall``, or ``None`` when it was omitted.
 
     Returns
@@ -150,9 +150,9 @@ def judge_stall(
         Claim being judged.
     now : float
         Instant of the judgement.
-    ttl : int or None
+    ttl : int | None
         Progress TTL in seconds. ``None`` means the claim is never judged.
-    on_stall : str or None
+    on_stall : str | None
         The claim's choice. ``None`` uses the default.
 
     Returns
@@ -186,7 +186,7 @@ def apply_beat(store: Any, book: ProgressLifetime, task_id: str, step: int, now:
 
     Parameters
     ----------
-    store : EventStore
+    store : Any
         Journal that receives transition rows only.
     book : ProgressLifetime
         The open lifetime.
@@ -226,7 +226,7 @@ def apply_sweep(
 
     Parameters
     ----------
-    store : EventStore
+    store : Any
         Journal that receives the stall row.
     book : ProgressLifetime
         The open lifetime.
@@ -234,9 +234,9 @@ def apply_sweep(
         Claim being judged.
     now : float
         Instant of the judgement.
-    ttl : int or None
+    ttl : int | None
         Progress TTL. ``None`` leaves the claim unjudged.
-    on_stall : str or None
+    on_stall : str | None
         The claim's choice.
     owner : str
         Agent that holds the claim. A notify stall leaves the claim held.
@@ -282,7 +282,7 @@ def load_lifetime(path: Path, *, started_at: float) -> ProgressLifetime:
 
     Parameters
     ----------
-    path : pathlib.Path
+    path : Path
         Owner-only sidecar. It is not the event journal.
     started_at : float
         Instant used when the file does not exist yet.
@@ -314,7 +314,7 @@ def save_lifetime(path: Path, book: ProgressLifetime) -> None:
 
     Parameters
     ----------
-    path : pathlib.Path
+    path : Path
         Destination sidecar.
     book : ProgressLifetime
         Lifetime to store.

@@ -139,21 +139,21 @@ def ensure_private_dir(
 
     Parameters
     ----------
-    path : str or pathlib.Path
+    path : str | Path
         The private directory to materialise.
-    parents : bool, optional
+    parents : bool, default=False
         Create missing ancestors owner-only first, each one ``0700`` whatever
         the umask; an ancestor that already exists is not changed. The strict
         floor still applies only to the leaf — the predictable clobber target —
         with ancestors trusted under the caller's root, as :mod:`secret_files`
         trusts parent traversal.
-    purpose : str, optional
+    purpose : str, default="private directory"
         Human name for the directory, placed in every error (e.g. ``"machine
         identity directory"``).
 
     Returns
     -------
-    pathlib.Path
+    Path
         The validated directory.
 
     Raises

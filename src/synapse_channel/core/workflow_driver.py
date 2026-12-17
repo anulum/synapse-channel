@@ -100,10 +100,10 @@ class WorkflowState:
         Not-started task ids whose dependency edges are all satisfied.
     blocked : tuple[str, ...]
         Not-started task ids still waiting on a dependency that may yet be met.
-    evidence_blocked : tuple[str, ...]
+    evidence_blocked : tuple[str, ...], default=()
         Not-started task ids whose dependencies are satisfied but whose declared
         evidence predicates are missing or mismatched.
-    skipped : tuple[str, ...]
+    skipped : tuple[str, ...], default=()
         Not-started task ids with a conditional edge that can never be met (the
         dependency reached a terminal status other than the one required) — a branch
         not taken. The driver retires these by cancelling them on the board.
@@ -150,7 +150,7 @@ def derive_state(
     status : Mapping[str, str]
         Board-reported status keyed by task id; unreported tasks are assumed
         :data:`DEFAULT_STATUS`.
-    evidence : EvidenceSnapshot or None, optional
+    evidence : EvidenceSnapshot | None, default=None
         Evidence values keyed by task id, then predicate name. A task declaring
         ``evidence_requirements`` is held in ``evidence_blocked`` until all values
         match.
@@ -252,7 +252,7 @@ def plan_assignments(
         Available agents mapped to the task classes each advertises.
     max_in_flight : int
         Most tasks allowed in progress at once; clamped up to ``0``.
-    evidence : EvidenceSnapshot or None, optional
+    evidence : EvidenceSnapshot | None, default=None
         Evidence values used to hold proof-carrying tasks until their declared
         predicates match.
 

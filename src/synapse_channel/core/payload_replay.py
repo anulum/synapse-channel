@@ -91,7 +91,7 @@ class OpenedPayload:
         The decrypted text.
     version : int
         Envelope version.
-    message_id : str or None
+    message_id : str | None
         Authenticated message id (version 2).
     replay_protected : bool
         ``True`` only when the ledger admitted this envelope for the first time.
@@ -111,13 +111,13 @@ def default_payload_replay_ledger(receiver: str, *, base: Path | None = None) ->
     receiver : str
         The listener's name. Each receiver keeps its own ledger, so two local
         listeners that both receive one envelope do not refuse each other.
-    base : pathlib.Path or None, optional
+    base : Path | None, default=None
         Data-home override. ``None`` reads ``$XDG_DATA_HOME`` and falls back to
         ``~/.local/share``.
 
     Returns
     -------
-    pathlib.Path
+    Path
         ``<data-home>/synapse/payload-replay/<sha256(receiver)[:16]>.db``.
     """
     if base is None:
@@ -132,13 +132,13 @@ class PayloadReplayGuard:
 
     Parameters
     ----------
-    path : str or pathlib.Path
+    path : str | Path
         Ledger file. Missing parent directories are created owner-only.
-    window_seconds : float, optional
+    window_seconds : float, default=DEFAULT_PAYLOAD_REPLAY_WINDOW_SECONDS
         Replay window; see :data:`DEFAULT_PAYLOAD_REPLAY_WINDOW_SECONDS`.
-    max_entries : int, optional
+    max_entries : int, default=DEFAULT_PAYLOAD_REPLAY_CAPACITY
         Ledger capacity; see :data:`DEFAULT_PAYLOAD_REPLAY_CAPACITY`.
-    future_skew_seconds : float, optional
+    future_skew_seconds : float, default=DEFAULT_PAYLOAD_FUTURE_SKEW_SECONDS
         Allowed sender-clock lead; see :data:`DEFAULT_PAYLOAD_FUTURE_SKEW_SECONDS`.
     """
 
@@ -243,18 +243,18 @@ def open_payload(
 
     Parameters
     ----------
-    envelope : collections.abc.Mapping[str, object]
+    envelope : Mapping[str, object]
         Version 1 or version 2 envelope.
     key : bytes
         Raw 32-byte payload key.
     context : PayloadContext
         Visible route metadata from the received hub frame.
-    replay_guard : PayloadReplayGuard or None
+    replay_guard : PayloadReplayGuard | None
         The receiver's ledger; ``None`` decrypts without replay protection.
-    require_replay_protection : bool, optional
+    require_replay_protection : bool, default=False
         Refuse a version 1 envelope, which cannot be checked, instead of
         opening it with ``replay_protected=False``.
-    now : float or None, optional
+    now : float | None, default=None
         Receiver wall clock; ``None`` reads it.
 
     Returns

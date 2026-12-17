@@ -198,7 +198,7 @@ class FederatedQuery:
         One of :data:`~synapse_channel.core.causality.DIRECTIONS`.
     present : bool
         Whether ``ref`` names a coordination event in the merged graph.
-    node : FederatedNode or None
+    node : FederatedNode | None
         The queried node, or ``None`` when absent.
     direct : tuple[FederatedLink, ...]
         Immediate one-hop neighbours (causes upstream, effects downstream).
@@ -210,7 +210,7 @@ class FederatedQuery:
         back through ``ref``. Empty for ``causes`` and ``effects``.
     hubs : tuple[str, ...]
         The hub ids whose logs were merged, sorted.
-    edges : tuple[FederatedEdge, ...]
+    edges : tuple[FederatedEdge, ...], default=()
         Every merged-graph edge both of whose endpoints belong to the answer
         (the queried node, its direct neighbours, the transitive closure, and
         the unsupported descendants) — the induced subgraph a faithful
@@ -341,17 +341,17 @@ def run_federated_causality(
 
     Parameters
     ----------
-    db_paths : Mapping[str, str or pathlib.Path]
+    db_paths : Mapping[str, str | Path]
         Each hub's event-store database path, keyed by its hub id.
     direction : str
         One of :data:`~synapse_channel.core.causality.DIRECTIONS`.
     ref : HubEventRef
         The queried event's global identity.
-    max_nodes : int or None, optional
+    max_nodes : int | None, default=DEFAULT_MAX_GRAPH_NODES
         Fail-closed ceiling on coordination events folded across all logs;
         ``None`` or ``0`` lifts it. Defaults to
         :data:`~synapse_channel.core.causality.DEFAULT_MAX_GRAPH_NODES`.
-    key_files : Mapping[str, str or pathlib.Path or None] or None, optional
+    key_files : Mapping[str, str | Path | None] | None, default=None
         Optional per-hub SQLCipher key paths keyed by hub id. Hubs omitted
         from the mapping open as plain SQLite stores.
 

@@ -227,30 +227,30 @@ def network_fetcher(
         The peer hub's websocket URI (``ws://`` or, with TLS, ``wss://``).
     local_id : str
         The identity stamped as the request sender, so the peer addresses the snapshot back.
-    token : str, PeerTokenFile or None, optional
+    token : PeerToken, default=None
         An authentication token carried on the request frame, where a secured hub gates the
         first frame; a token file is read at each fetch, so a replaced file is used by the
         next poll. ``None`` (the default) sends no token, for an open hub.
-    limit : int or None, optional
+    limit : int | None, default=None
         Maximum events per fetch. ``None`` (the default) leaves the batch uncapped; a cap lets
         the follower walk a large backlog forward one bounded batch per poll.
-    timeout : float, optional
+    timeout : float, default=DEFAULT_FETCH_TIMEOUT
         Seconds a fetch waits for the snapshot before failing closed.
-    authoriser : MultiHubAuthoriser or None, optional
+    authoriser : MultiHubAuthoriser | None, default=None
         A deny-by-default gate consulted before each fetch connects (see
         :func:`~synapse_channel.core.multihub_federation.peer_authoriser`). When supplied and the
         peer is not authorised, the fetch fails closed without connecting and the follower's
         cursor is left unadvanced. ``None`` (the default) does not gate the pull, for an open or
         already-trusted peer.
-    connector : _Connector, optional
+    connector : _Connector, default=_default_connector
         Opens the peer connection; injected for testing. Defaults to a real websocket client.
-    protocol_warning_sink : Callable[[ProtocolNegotiation], None] or None, optional
+    protocol_warning_sink : Callable[[ProtocolNegotiation], None] | None, default=None
         Observer called when the peer advertises an older, newer, or absent wire
         version. The fetch still proceeds at the lowest common compatibility level.
-    clock : Callable[[], float], optional
+    clock : Callable[[], float], default=time.time
         Wall-clock source used to measure local-minus-peer skew from the peer
         welcome timestamp. Injected by tests; defaults to :func:`time.time`.
-    signer : PeerRegistrationSigner or None
+    signer : PeerRegistrationSigner | None, default=None
         Signs the frame with this hub's identity key, so a peer that requires identity
         binding admits it without a client certificate (for example behind a
         TLS-terminating proxy). ``None`` sends it unsigned.

@@ -83,13 +83,13 @@ class MessageForwardPeer:
     ----------
     uri : str
         The peer hub's websocket URI (``ws://`` or, with TLS, ``wss://``).
-    token : str, PeerTokenFile or None
+    token : PeerToken, default=None
         Connect token for a peer that gates the first frame, a token file being read at each
         forward; ``None`` for an open or mutual-TLS-only peer.
-    connector : Connector or None
+    connector : Connector | None, default=field(default=None, repr=False, compare=False)
         Pinned, optionally client-authenticated connection factory; ``None`` keeps the
         default system-CA transport.
-    signer : PeerRegistrationSigner or None
+    signer : PeerRegistrationSigner | None, default=field(default=None, repr=False, compare=False)
         Signs forwarded messages with this hub's identity key; ``None`` sends them unsigned.
     """
 
@@ -114,9 +114,9 @@ def parse_message_peers(
     ----------
     values : list[str]
         Raw ``--message-peer`` values, each ``HUB_ID=URI``.
-    token : str, PeerTokenFile or None, optional
+    token : PeerToken, default=None
         Connect token applied to every peer; a token file is read at each forward.
-    pins : Mapping[str, str] or None, optional
+    pins : Mapping[str, str] | None, default=None
         ``sha256:`` certificate pin per peer hub id.
     client_certificate_file, client_key_file : str or None, optional
         Paired owner-only client identity presented to peers for mutual TLS. When set, every
@@ -227,7 +227,7 @@ async def forward_message(
     local_id : str
         This hub's id, registered as the frame sender so the peer's serving policy can
         authorise it and address the result back.
-    timeout : float, optional
+    timeout : float, default=DEFAULT_FORWARD_TIMEOUT
         Seconds to wait for the result.
 
     Returns

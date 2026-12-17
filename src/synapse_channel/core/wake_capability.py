@@ -31,7 +31,7 @@ def normalize_wake_capability(value: object, *, default: str = WAKE_UNKNOWN) -> 
     ----------
     value : object
         Raw capability declared by a client heartbeat.
-    default : str, optional
+    default : str, default=WAKE_UNKNOWN
         Capability returned when ``value`` is absent, blank, or unknown. Unknown
         defaults themselves fall back to :data:`WAKE_UNKNOWN`.
 

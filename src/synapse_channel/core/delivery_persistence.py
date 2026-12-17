@@ -106,7 +106,7 @@ class StoredDelivery:
 
     Attributes
     ----------
-    receiving_hub : str or None
+    receiving_hub : str | None
         Journal owner, distinct from immutable request origin. ``None`` means
         legacy forwarded history requires explicit offline binding.
     storage_profile : int
@@ -255,7 +255,7 @@ class DeliveryPersistence:
             Stable receiver established from the original deployment's custody.
         recovery_ref : str
             Credential-free reference to the operator's verified backup and identity.
-        retry_authority_refusals : bool, optional
+        retry_authority_refusals : bool, default=False
             Release only historical ``unauthorised_requester`` quarantine during
             initial binding. The default retains all quarantine.
 
@@ -513,9 +513,9 @@ class DeliveryPersistence:
             Admitted mode selected from the recipient's live capabilities.
         quality : DeliveryQuality
             Native or emulated implementation of the selected mode.
-        offer : Mapping
+        offer : Mapping[str, Any]
             Stable recipient notification, committed before publishing.
-        receiving_hub : str or None, optional
+        receiving_hub : str | None, default=None
             Server-selected journal owner. Local calls may omit it and use their
             immutable origin; forwarded calls must supply it explicitly.
 

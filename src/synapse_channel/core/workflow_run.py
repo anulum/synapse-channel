@@ -63,10 +63,10 @@ class BoardSnapshot:
         The owner currently advised for each task id; absent or ``""`` means none.
         Used to make assignment idempotent — a task already advising the chosen
         agent is not re-assigned.
-    evidence : EvidenceSnapshot
+    evidence : EvidenceSnapshot, default=field(default_factory=dict)
         Evidence values keyed by task id, then predicate. A task with declared
         evidence requirements is not assigned until these values match.
-    guardrails : EvidenceSnapshot
+    guardrails : EvidenceSnapshot, default=field(default_factory=dict)
         The latest durable guardrail summaries sent by the hub, keyed by task id.
     """
 
@@ -114,11 +114,11 @@ class RunResult:
         Every ``(task_id, agent)`` the loop wrote, in order, across all polls.
     cancellations : tuple[str, ...]
         Every task id the loop retired (a conditional branch not taken), in order.
-    state : WorkflowState or None
+    state : WorkflowState | None
         The phase buckets derived from the final completed board reading, or
         ``None`` when the deadline passed before any reading completed — the board
         was never observed, so no state is invented.
-    interrupted : tuple[str, ...]
+    interrupted : tuple[str, ...], default=()
         Gateway operations still in flight when the budget ran out, in order:
         ``post_tasks``, ``read_board``, ``assign:<task_id>:<agent>`` or
         ``cancel:<task_id>``. Their effect on the board is unknown; an interrupted

@@ -58,11 +58,11 @@ class ArchiveReportOptions:
         Event-store path the report summarises.
     generated_at : float
         Wall-clock timestamp, in seconds, recorded in the report header.
-    max_items : int, optional
+    max_items : int, default=200
         Maximum number of rows shown in bounded sections. Values below ``1`` are
         clamped to ``1`` so an operator never receives an apparently empty report
         from a non-empty store.
-    compaction_completed : bool, optional
+    compaction_completed : bool, default=True
         Whether removal completed. ``False`` labels a pre-delete recovery archive
         as planned so an interrupted command never overstates deletion.
     """
@@ -354,7 +354,7 @@ def write_archive_report(path: str | Path, html_text: str) -> None:
 
     Parameters
     ----------
-    path : str or pathlib.Path
+    path : str | Path
         Destination HTML file. Parent directories are created.
     html_text : str
         Complete report body to write.

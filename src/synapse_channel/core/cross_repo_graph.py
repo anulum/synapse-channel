@@ -92,7 +92,7 @@ class CrossRepoEdge:
         ``dependency``, ``shared_owner``, or ``version_conflict``.
     detail : str
         Human-readable line naming the connecting evidence.
-    evidence : dict[str, Any]
+    evidence : dict[str, Any], default=field(default_factory=dict)
         Machine-readable fields: the dependency name, ecosystem, manifest,
         and declared constraint for a dependency edge; the shared handles
         for an owner edge; both sides' constraints and manifests for a
@@ -154,7 +154,7 @@ def scan_repositories(root: Path) -> tuple[RepoManifest, ...]:
 
     Parameters
     ----------
-    root : pathlib.Path
+    root : Path
         A directory of repository checkouts (each immediate subdirectory
         holding a recognised manifest, CODEOWNERS, or ``.git`` qualifies).
 
@@ -346,7 +346,7 @@ def join_claims(
         The scanned dependency graph.
     events : list[StoredEvent]
         Durable events read from an :class:`EventStore`.
-    focus : str or None, optional
+    focus : str | None, default=None
         With a focus repository, keep only claims in the focus itself and in
         repositories connected to it by a dependency edge, labelled by their
         relation. Without one, keep every claim whose ``worktree`` is a
@@ -401,13 +401,13 @@ def run_cross_repo_graph(
 
     Parameters
     ----------
-    root : str or pathlib.Path
+    root : str | Path
         Directory of repository checkouts to scan.
-    db_path : str or pathlib.Path or None, optional
+    db_path : str | Path | None, default=None
         Hub event store used to join live claims.
-    focus : str or None, optional
+    focus : str | None, default=None
         Focus repository for claim-relation scoring.
-    key_file : str or pathlib.Path or None, optional
+    key_file : str | Path | None, default=None
         Owner-only SQLCipher key for an encrypted event store.
 
     Raises

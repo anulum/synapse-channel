@@ -50,7 +50,7 @@ _MODES = frozenset({ADVISORY, ENFORCEMENT})
 class PolicyDecision:
     """One deterministic, serialisable policy decision.
 
-    Parameters
+    Attributes
     ----------
     rule : str
         Rule family that produced the decision.
@@ -60,9 +60,9 @@ class PolicyDecision:
         Task id (or other subject) the decision is about.
     reason : str
         Human-readable explanation of the decision.
-    evidence : tuple[str, ...]
+    evidence : tuple[str, ...], default=()
         Evidence references the decision relied on.
-    next_action : str
+    next_action : str, default=""
         Concrete action that would move a ``warn``/``fail`` toward ``pass``.
     """
 
@@ -124,7 +124,7 @@ def load_policy(path: str | Path) -> PolicyConfig:
 
     Parameters
     ----------
-    path : str or pathlib.Path
+    path : str | Path
         Policy file path, ``.json`` or ``.toml``; both are read with the standard
         library.
 

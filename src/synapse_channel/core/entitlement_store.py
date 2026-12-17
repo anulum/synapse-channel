@@ -210,7 +210,7 @@ def append_event(path: Path, event: Mapping[str, object]) -> bool:
 
     Parameters
     ----------
-    path : pathlib.Path
+    path : Path
         Owner-local SQLite ledger path under its private directory.
     event : Mapping[str, object]
         Validated domain event with ``event_id`` and ``recorded_at`` fields.

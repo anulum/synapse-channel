@@ -107,10 +107,10 @@ class ReplayResult:
     finding_counts_by_actor : dict[str, int]
         Count of replayed durable findings per hub-attested actor, used to seed
         live per-agent finding quotas after a restart.
-    corrupt_rows : tuple[CorruptEventRow, ...]
+    corrupt_rows : tuple[CorruptEventRow, ...], default=()
         Quarantined rows skipped during reconstruction. Any member means the
         projected state is incomplete and must not admit further mutations.
-    relay_approvals : RelayApprovalLedger
+    relay_approvals : RelayApprovalLedger, default=field(default_factory=RelayApprovalLedger)
         Validated pending two-person relay approvals reconstructed from inbound
         audit transitions. Terminal audits remove their matching pending key.
     """
@@ -298,31 +298,31 @@ def replay(
 
     Parameters
     ----------
-    store : EventStore
+    store : ReadableEventLog
         The event log to read.
-    default_ttl_seconds : float, optional
+    default_ttl_seconds : float, default=3600.0
         TTL seeded into the reconstructed :class:`SynapseState`.
-    max_progress : int, optional
+    max_progress : int, default=DEFAULT_MAX_PROGRESS
         Progress-note bound seeded into the reconstructed :class:`Blackboard`.
-    max_progress_per_author : int, optional
+    max_progress_per_author : int, default=DEFAULT_MAX_PROGRESS_PER_AUTHOR
         Per-author progress-note bound seeded into the reconstructed blackboard.
-    max_progress_per_task : int, optional
+    max_progress_per_task : int, default=DEFAULT_MAX_PROGRESS_PER_TASK
         Per-task progress-note bound seeded into the reconstructed blackboard.
-    max_claims_per_agent : int, optional
+    max_claims_per_agent : int, default=MAX_CLAIMS_PER_AGENT
         Per-agent claim quota seeded into the reconstructed :class:`SynapseState`.
-    max_offers_per_agent : int, optional
+    max_offers_per_agent : int, default=MAX_OFFERS_PER_AGENT
         Per-agent offer quota seeded into the reconstructed :class:`SynapseState`.
-    max_paths_per_claim : int, optional
+    max_paths_per_claim : int, default=MAX_DECLARED_PATHS
         Per-claim declared-path cap seeded into the reconstructed
         :class:`SynapseState`.
-    now : float or None, optional
+    now : float | None, default=None
         Wall-clock time used to expire stale leases/offers after replay; the
         system clock is used when ``None``.
 
-    up_to_seq : int or None, optional
+    up_to_seq : int | None, default=None
         Replay only events with ``seq <= up_to_seq``; ``None`` replays the whole
         log. Bounds the reconstruction to a point in time for a state-at-seq view.
-    event_kinds : iterable of str or None, optional
+    event_kinds : Iterable[str] | None, default=None
         Ask the event store to decode only these kinds. ``None`` preserves full
         restart replay. Read-side projections may use a proven subset when they
         do not expose chat, idempotency, or memory counters.

@@ -88,15 +88,15 @@ class ApprovalAddressing:
 
     Attributes
     ----------
-    approver : str
+    approver : str, default=""
         The ``<project>/<name>`` identity the request is addressed to, or ``""``.
-    approver_role : str
+    approver_role : str, default=""
         The ``<project>/<role>`` role the request is addressed to, or ``""``.
-    batch : str
+    batch : str, default=""
         The 64-hex batch identifier the application built, or ``""``.
-    summary : str
+    summary : str, default=""
         The 64-hex digest of the evidence summary shown to the approver, or ``""``.
-    urgency : str
+    urgency : str, default=""
         ``emergency`` when the request asks for the reserve, or ``""``.
     """
 
@@ -144,7 +144,7 @@ class ApprovalEvent:
         Durable event-log sequence the event was observed at.
     ts : float
         Event timestamp.
-    addressing : ApprovalAddressing
+    addressing : ApprovalAddressing, default=ApprovalAddressing()
         The request's optional addressing tokens; empty when it names none.
     """
 
@@ -238,17 +238,17 @@ def format_approval_note(
         Identifier of the gated thing; must be non-empty and contain no whitespace.
     state : str
         One of :data:`APPROVAL_STATES`.
-    reason : str, optional
+    reason : str, default=""
         Free-text reason; collapsed to a single line and omitted when empty.
-    approver : str, optional
+    approver : str, default=""
         ``<project>/<name>`` identity a request is addressed to.
-    approver_role : str, optional
+    approver_role : str, default=""
         ``<project>/<role>`` role a request is addressed to.
-    batch : str, optional
+    batch : str, default=""
         64-hex batch identifier built by the requesting application.
-    summary : str, optional
+    summary : str, default=""
         64-hex digest of the evidence summary shown to the approver; never its text.
-    urgency : str, optional
+    urgency : str, default=""
         ``emergency`` when the request asks for the reserve. Any other value is malformed.
 
     Returns
@@ -301,7 +301,7 @@ def parse_approval_note(text: str) -> dict[str, str] | None:
 
     Returns
     -------
-    dict[str, str] or None
+    dict[str, str] | None
         Parsed fields (``subject``, ``state``, ``reason``), or ``None`` when the
         body is not a valid approval note.
     """
@@ -374,7 +374,7 @@ def approval_addressing_problem(addressing: ApprovalAddressing) -> str | None:
 
     Returns
     -------
-    str or None
+    str | None
         A one-line reason naming the first malformed token, or ``None``.
     """
     for key, value in (
@@ -401,9 +401,9 @@ def run_approval_report(
 
     Parameters
     ----------
-    db_path : str or pathlib.Path
+    db_path : str | Path
         Path to a hub event-store database.
-    key_file : str or pathlib.Path or None, optional
+    key_file : str | Path | None, default=None
         Owner-only SQLCipher key for an encrypted event store.
 
     Returns
@@ -433,7 +433,7 @@ def build_approval_report(events: Sequence[StoredEvent]) -> ApprovalReport:
 
     Parameters
     ----------
-    events : collections.abc.Sequence[StoredEvent]
+    events : Sequence[StoredEvent]
         Durable events read from a hub event store.
 
     Returns

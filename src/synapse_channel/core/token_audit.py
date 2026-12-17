@@ -116,7 +116,7 @@ class TokenAudit:
     ----------
     journal : EventStore
         The hub's durable event store.
-    clock : Callable[[], float], optional
+    clock : Callable[[], float], default=time.time
         Source of the current POSIX time for refusal windows.
     """
 
@@ -173,13 +173,13 @@ class TokenAudit:
 
         Parameters
         ----------
-        token_id : str or None
+        token_id : str | None
             The matched entry, or ``None`` for a token that matched nothing.
         code : str
             The stable reason code of the refusal.
         agent : str
             The seat the token was judged for.
-        connection : str or None, optional
+        connection : str | None, default=None
             The socket name when that is a release sidecar rather than the seat.
         """
         now = self._clock()
@@ -259,14 +259,14 @@ def token_audit_for(
 
     Parameters
     ----------
-    authenticator : TokenAuthenticator or None
+    authenticator : TokenAuthenticator | None
         The hub's connect authenticator.
-    journal : EventStore or None
+    journal : EventStore | None
         The hub's durable event store.
 
     Returns
     -------
-    TokenAudit or None
+    TokenAudit | None
         The attached audit, already holding the set in force; ``None`` for a
         hub without a token set or without a journal. It observes the set
         deferred: the rows of a later change are written by the set's check.
@@ -353,16 +353,16 @@ def metrics_token_audit_for(
 
     Parameters
     ----------
-    token_set : TokenAuthenticator or None
+    token_set : TokenAuthenticator | None
         The authenticator the metrics bearer follows; only a
         :class:`~synapse_channel.core.token_set.TokenSetAuthenticator` has a set to
         audit.
-    journal : EventStore or None
+    journal : EventStore | None
         The hub's durable event store.
 
     Returns
     -------
-    MetricsTokenAudit or None
+    MetricsTokenAudit | None
         The attached audit, already holding the set in force; ``None`` for a hub
         without a metrics token set or without a journal. It observes the set
         deferred, as the connect-token audit does.

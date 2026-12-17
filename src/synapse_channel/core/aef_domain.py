@@ -48,7 +48,7 @@ class AefDomainError(SynapseError, ValueError):
 class AefDomain:
     """Parsed canonical AEF signature domain.
 
-    Parameters
+    Attributes
     ----------
     purpose:
         Lowercase ASCII token. Hyphens may separate non-empty alphanumeric

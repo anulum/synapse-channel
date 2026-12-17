@@ -36,9 +36,9 @@ class GitContext:
     ----------
     branch : str
         The branch the claiming agent is working on.
-    base : str
+    base : str, default="main"
         The branch the work will merge back into. Defaults to ``main``.
-    auto_release_on : str
+    auto_release_on : str, default="merge"
         When a client-side git hook should release the claim: ``manual`` (never
         automatically), ``commit``, or ``merge``. Defaults to ``merge``.
     """
@@ -98,44 +98,44 @@ class TaskClaim:
         Wall-clock time, in seconds, when the claim was last (re)acquired.
     lease_expires_at : float
         Wall-clock time, in seconds, after which the claim auto-expires.
-    quota_principal : str
+    quota_principal : str, default=""
         Internal stable bucket charged for this claim. It is intentionally absent
         from public snapshots and wire grants; durable journal writers use
         :meth:`as_persisted_dict` so restarts cannot reset a principal's budget.
-    status : str
+    status : str, default=TaskStatus.CLAIMED
         Exact claim lifecycle marker: ``claimed``, ``working``,
         ``input_required``, ``done``, or ``failed``.
-    data_ref : str
+    data_ref : str, default=""
         Optional pointer to produced artefacts (e.g. a memory key or file path).
-    worktree : str
+    worktree : str, default=DEFAULT_WORKTREE
         Worktree label the work happens in; claims in different worktrees never
         contend for files.
-    paths : tuple[str, ...]
+    paths : tuple[str, ...], default=()
         Declared file/directory paths the claim intends to touch; empty means the
         whole worktree.
-    path_identity : ClaimScopeIdentity or None
+    path_identity : ClaimScopeIdentity | None, default=None
         Optional client-derived canonical identity aligned with ``paths``.  The
         hub compares it but never resolves paths or reads the filesystem.
-    epoch : int
+    epoch : int, default=0
         Strictly-increasing lease generation. A mutation carrying a stale epoch is
         rejected, so a paused/expired agent cannot act on a superseded claim.
-    version : int
+    version : int, default=0
         Optimistic-concurrency counter bumped on every field update, used for
         compare-and-swap so a stale update is rejected. Reset on (re)claim.
-    checkpoint : str
+    checkpoint : str, default=""
         Opaque resume token the owner saves so the work can continue from where
         it stopped. It survives lease expiry: a later claimant of the same task
         inherits the last checkpoint instead of restarting.
-    ownership_epoch : int
+    ownership_epoch : int, default=0
         Anchor of uninterrupted ownership with identical scope. Zero uses the
         current epoch for historical claims. Release, expiry, handoff and scope
         change start a new anchor; ordinary same-owner renewal retains it.
-    git : GitContext or None
+    git : GitContext | None, default=None
         The branch context the claim is scoped to, set by a git-aware client;
         ``None`` for a plain claim, which a narrowed sidecar treats as manual.
         The hub runs no git. It reads ``auto_release_on`` only to refuse a
         sidecar release on a shared-token or no-token hub.
-    via_peer : str
+    via_peer : str, default=""
         The peer hub that forwarded this claim, set by the owning hub when it grants
         a forwarded claim; empty for a claim made on this hub. The claimant of a
         forwarded claim is connected to that peer, never to this hub, so the claim's
@@ -241,11 +241,11 @@ class ResourceOffer:
         ``memory``.
     name : str
         Concrete resource identifier, e.g. a model name or device handle.
-    capacity : int
+    capacity : int, default=1
         How many concurrent consumers the offer can serve (minimum 1).
-    meta : dict[str, Any]
+    meta : dict[str, Any], default=field(default_factory=dict)
         Arbitrary descriptive metadata about the offer.
-    offered_at : float
+    offered_at : float, default=field(default_factory=time.time)
         Wall-clock time, in seconds, when the offer was last refreshed.
     """
 

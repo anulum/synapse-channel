@@ -51,7 +51,7 @@ def presence_holder_project(name: str) -> str | None:
 
     Returns
     -------
-    str or None
+    str | None
         The project prefix before ``-presence``, or ``None`` when ``name`` is
         not a bare project presence-holder name.
     """
@@ -105,7 +105,7 @@ def mailbox_role(key: str) -> str | None:
 
     Returns
     -------
-    str or None
+    str | None
         The ``<project>/<role>`` part of a nonblank role key, else ``None``.
     """
     cleaned = key.strip()

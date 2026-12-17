@@ -122,7 +122,7 @@ def read_protocol_version(value: object) -> int | None:
 
     Returns
     -------
-    int or None
+    int | None
         The version when ``value`` is a non-boolean integer, else ``None``.
     """
     if isinstance(value, bool) or not isinstance(value, int):
@@ -140,12 +140,12 @@ def negotiate_protocol_version(
 
     Parameters
     ----------
-    peer_version : int or None
+    peer_version : int | None
         Peer wire version read from the handshake. ``None`` means the peer did not
         advertise a usable version, as older hubs did.
-    local_version : int, optional
+    local_version : int, default=WIRE_PROTOCOL_VERSION
         Local wire version. Defaults to :data:`WIRE_PROTOCOL_VERSION`.
-    fallback_version : int, optional
+    fallback_version : int, default=1
         Compatibility version assumed for peers that omit the field. Defaults to
         ``1``, the pre-advertisement wire.
 
@@ -346,9 +346,9 @@ def loads_bounded(raw: str | bytes, max_depth: int = MAX_JSON_DEPTH) -> Any:
 
     Parameters
     ----------
-    raw : str or bytes
+    raw : str | bytes
         The raw frame received from a socket.
-    max_depth : int, optional
+    max_depth : int, default=MAX_JSON_DEPTH
         Deepest array/object nesting accepted. Defaults to :data:`MAX_JSON_DEPTH`.
 
     Returns
@@ -441,9 +441,9 @@ def loads_document(
 
     Parameters
     ----------
-    raw : str, bytes or bytearray
+    raw : str | bytes | bytearray
         The JSON text or its encoded bytes.
-    max_depth : int, optional
+    max_depth : int, default=MAX_DOCUMENT_DEPTH
         Deepest array/object nesting accepted. Defaults to :data:`MAX_DOCUMENT_DEPTH`.
     **options : Any
         Keyword arguments passed to :func:`json.loads` unchanged, for example
@@ -698,11 +698,11 @@ def build_envelope(
         Name of the sending agent.
     msg_type : str
         One of the :class:`MessageType` constants.
-    target : str, optional
+    target : str, default="all"
         Recipient agent name, or ``"all"`` for a broadcast. Defaults to ``"all"``.
-    payload : str, optional
+    payload : str, default=""
         Free-form text body of the message.
-    now : float or None, optional
+    now : float | None, default=None
         Override timestamp, in seconds. ``None`` uses the system clock.
     **extra : Any
         Additional protocol fields (e.g. ``task_id``, ``limit``) merged into
@@ -741,12 +741,12 @@ def system_message(
         Human-readable body of the system message.
     hub_id : str
         Identifier of the emitting hub, stamped into the envelope.
-    msg_type : str, optional
+    msg_type : str, default=MessageType.SYSTEM
         One of the hub-side :class:`MessageType` constants. Defaults to
         :attr:`MessageType.SYSTEM`.
-    target : str, optional
+    target : str, default="all"
         Recipient agent name, or ``"all"`` for a broadcast. Defaults to ``"all"``.
-    now : float or None, optional
+    now : float | None, default=None
         Override timestamp, in seconds. ``None`` uses the system clock.
     **extra : Any
         Additional fields (e.g. ``task_id``, ``online_agents``, ``snapshot``)
@@ -778,12 +778,12 @@ def target_parts(target: str | None) -> tuple[str, ...]:
 
     Parameters
     ----------
-    target : str or None
+    target : str | None
         The recipient field of a message.
 
     Returns
     -------
-    tuple of str
+    tuple[str, ...]
         ``("all",)`` for a broadcast; otherwise every comma part with its
         surrounding whitespace removed, blank parts left out, in order.
     """
@@ -814,7 +814,7 @@ def is_recipient(target: str, name: str, roles: Iterable[str] = ()) -> bool:
         agent in the ``quantum`` project) or ``"quantum/worker-*"``.
     name : str
         The reader's own agent name, e.g. ``"quantum/worker-build"``.
-    roles : Iterable[str], optional
+    roles : Iterable[str], default=()
         Additional full ``<project>/<role>`` names this identity answers to. Empty
         by default, which preserves plain name/project matching.
 
@@ -898,7 +898,7 @@ def is_directed(target: str, name: str, roles: Iterable[str] = ()) -> bool:
         The recipient field.
     name : str
         The reader's own agent name.
-    roles : Iterable[str], optional
+    roles : Iterable[str], default=()
         Additional full ``<project>/<role>`` names this identity answers to. A directed
         target that matches one of them wakes the holder. Empty by default.
 
@@ -996,11 +996,11 @@ def wakes(
     directed_only : bool
         When ``True``, suppress routine broadcasts (wake only on a directed, priority,
         or priority-sender message).
-    sender : str, optional
+    sender : str, default=""
         The message's sender, matched against :data:`PRIORITY_SENDERS`.
-    priority : bool, optional
+    priority : bool, default=False
         Whether the message carries an explicit priority flag.
-    roles : Iterable[str], optional
+    roles : Iterable[str], default=()
         Full ``<project>/<role>`` names this waiter answers to; a directed message to
         one of them wakes it. Empty by default.
 

@@ -32,15 +32,15 @@ class WindowForecast:
         ``insufficient_data``, ``quiet``, ``depleting`` or ``depleted``.
     sample_size : int
         Number of usable balance samples in this revision.
-    observation_age_seconds : float or None
+    observation_age_seconds : float | None
         Age of the newest sample at projection time.
     confidence : str
         ``none``, ``low`` or ``moderate``; never an authorisation signal.
-    remaining : str or None
+    remaining : str | None
         Last observed balance as a decimal string, when known.
-    rate_per_second : str or None
+    rate_per_second : str | None
         Non-negative observed depletion rate in window units per second.
-    estimated_exhaustion_at : str or None
+    estimated_exhaustion_at : str | None
         UTC ISO timestamp if an estimate is supported by the samples.
     reason : str
         Explicit explanation for the forecast state.
@@ -81,7 +81,7 @@ def forecast_window(
         Complete validated ledger event stream in insertion order.
     window_id : str
         Quota window whose current revision is forecast.
-    as_of : datetime.datetime
+    as_of : datetime
         Offset-aware evaluation time.
 
     Returns

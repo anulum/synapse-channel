@@ -76,7 +76,7 @@ class AtRestSurface:
     ----------
     role : str
         Storage role, for example ``sqlite-event-store`` or ``relay-log``.
-    path : pathlib.Path
+    path : Path
         Concrete file path for that role.
     """
 
@@ -191,9 +191,9 @@ class AtRestCipher:
 
         Parameters
         ----------
-        path : str or pathlib.Path
+        path : str | Path
             Key-file path holding exactly :data:`KEY_BYTES` raw bytes.
-        counter : MessageCounter or None, optional
+        counter : MessageCounter | None, default=None
             The message counter enforcing the AES-GCM per-key limit; pass a
             :class:`~synapse_channel.core.at_rest_counter.PersistentMessageCounter` to hold the
             key's cumulative count across restarts. Defaults to per-process in-memory counting.
@@ -218,11 +218,11 @@ class AtRestCipher:
 
         Parameters
         ----------
-        path : str or pathlib.Path
+        path : str | Path
             Wrapped-key file written by :func:`generate_wrapped_key_file`.
         passphrase : str
             The passphrase whose scrypt-derived key-encryption key unwraps the data key.
-        counter : MessageCounter or None, optional
+        counter : MessageCounter | None, default=None
             The message counter enforcing the AES-GCM per-key limit; pass a
             :class:`~synapse_channel.core.at_rest_counter.PersistentMessageCounter` to hold the
             key's cumulative count across restarts. Defaults to per-process in-memory counting.
@@ -328,7 +328,7 @@ def sqlite_sidecar_surfaces(path: str | Path) -> tuple[AtRestSurface, ...]:
 
     Parameters
     ----------
-    path : str or pathlib.Path
+    path : str | Path
         Main SQLite event-store path configured through ``synapse hub --db``.
 
     Returns
@@ -371,16 +371,16 @@ def full_profile_surfaces(
 
     Parameters
     ----------
-    sqlite_event_stores : iterable of str or pathlib.Path, optional
+    sqlite_event_stores : Iterable[str | Path], default=()
         ``synapse hub --db`` SQLite event-store files. Each contributes its
         main file, ``-wal`` sidecar, and ``-shm`` sidecar.
-    relay_logs : iterable of str or pathlib.Path, optional
+    relay_logs : Iterable[str | Path], default=()
         Relay NDJSON logs mirrored by hub or relay workflows.
-    a2a_state_files : iterable of str or pathlib.Path, optional
+    a2a_state_files : Iterable[str | Path], default=()
         Persisted Agent2Agent bridge task/push-configuration files.
-    cursor_files : iterable of str or pathlib.Path, optional
+    cursor_files : Iterable[str | Path], default=()
         Byte or sequence cursor files used by relay and ingest consumers.
-    archive_outputs : iterable of str or pathlib.Path, optional
+    archive_outputs : Iterable[str | Path], default=()
         Static archive/postmortem/report outputs that may embed coordination
         evidence.
 
@@ -408,9 +408,9 @@ def inspect_profile(
 
     Parameters
     ----------
-    surfaces : iterable of AtRestSurface
+    surfaces : Iterable[AtRestSurface]
         Profile surfaces to inspect.
-    cipher : AtRestCipher or None, optional
+    cipher : AtRestCipher | None, default=None
         Cipher used to verify encrypted files are decryptable. When omitted,
         encrypted files are identified by header only.
 

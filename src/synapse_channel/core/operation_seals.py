@@ -64,7 +64,7 @@ class SealRecord:
         The object the marker ref held when read back.
     observation : str
         The read-back answer of the seal: ``landed`` or ``landed_earlier``.
-    stop_seq : int or None
+    stop_seq : int | None, default=None
         The journal sequence of the stop this seal was made for, or ``None``.
     """
 

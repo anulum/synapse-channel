@@ -75,7 +75,7 @@ class HubFederationGate:
 
     Parameters
     ----------
-    bundle : FederationBundle or None
+    bundle : FederationBundle | None
         The hub's federation policy. ``None`` disables the gate: every frame is
         :attr:`FrameDisposition.LOCAL` and nothing else is evaluated.
     cert_source : PeerCertificateSource
@@ -87,10 +87,10 @@ class HubFederationGate:
     signed_event_trust : bool
         Whether the hub holds an Ed25519 event-signature trust bundle; without one no
         signature can have been verified, so no cross-domain frame is authorised.
-    system : Callable[..., dict]
+    system : Callable[..., dict[str, Any]]
         The hub's system-message factory (``hub.system``), used to stamp the denial
         error returned to a refused sender.
-    send_json : Callable[[Any, dict], Awaitable[None]]
+    send_json : Callable[[Any, dict[str, Any]], Awaitable[None]]
         Sends one message to a single socket (``hub.send_json``); used for the
         denial error.
     """

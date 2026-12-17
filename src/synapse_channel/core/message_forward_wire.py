@@ -96,7 +96,7 @@ class MessageForwardWireError(SynapseError, ValueError):
 class MessageForwardRequest:
     """One message a hub forwards to the peer hub hosting its target.
 
-    Parameters
+    Attributes
     ----------
     forward_id : str
         Origin-unique idempotency key; a repeated id is answered ``duplicate``.
@@ -104,9 +104,9 @@ class MessageForwardRequest:
         What the body carries.
     sender_seat : str
         The sender's seat name as authenticated on the origin hub (never hub-qualified).
-    target_seat : str
+    target_seat : str, default=""
         The receiving hub's local seat for ``chat`` and ``delivery_request``; empty otherwise.
-    body : Mapping[str, Any]
+    body : Mapping[str, Any], default=field(default_factory=dict)
         Kind-specific JSON object, at most :data:`MAX_BODY_BYTES` as compact JSON.
     """
 
@@ -121,7 +121,7 @@ class MessageForwardRequest:
 class MessageForwardResult:
     """The receiving hub's answer to one forward.
 
-    Parameters
+    Attributes
     ----------
     forward_id : str
         The forward id this answers.
@@ -129,11 +129,11 @@ class MessageForwardResult:
         ``accepted`` (acted on now), ``duplicate`` (acted on earlier) or ``refused``.
     answering_hub : str
         The id of the hub that answered.
-    reason_code : str
+    reason_code : str, default=""
         Stable lower-case refusal code; empty unless ``refused``.
-    detail : str
+    detail : str, default=""
         Human-readable detail; may be empty.
-    result : Mapping[str, Any]
+    result : Mapping[str, Any], default=field(default_factory=dict)
         Kind-specific JSON object (receipt verdict, delivery status, roster).
     """
 

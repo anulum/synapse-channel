@@ -30,7 +30,7 @@ class ProtectedInstallArtifact:
         Permission and special mode bits at capture, without the file-type bits.
     sha256 : str
         Lowercase raw-byte digest matching the independent operator pin.
-    content : bytes
+    content : bytes, default=field(repr=False)
         Immutable captured bytes, omitted from the representation. Callers must
         keep private content out of diagnostics and public evidence.
     """

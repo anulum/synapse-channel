@@ -135,10 +135,10 @@ class MerkleCheckpointStore:
 
     Parameters
     ----------
-    path : pathlib.Path
+    path : Path
         Database file. It MUST live outside the event log it attests (a tail
         truncation must not be able to erase the checkpoint with the log).
-    clock : Callable, optional
+    clock : Any, default=time.time
         Wall-clock source; injectable for deterministic tests.
     """
 
@@ -276,7 +276,7 @@ class LiveCheckpoint:
 
         Parameters
         ----------
-        wait : bool, optional
+        wait : bool, default=True
             When ``True`` (default), wait up to ``busy_timeout`` for brief
             readers via ``PRAGMA wal_checkpoint(FULL)``. When ``False``, run a
             non-blocking ``PASSIVE`` checkpoint and defer cleanly if a reader

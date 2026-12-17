@@ -47,7 +47,7 @@ class ProtectedWriteProposalError(SynapseError, ValueError):
 class ProtectedWriteProposalLimits:
     """Explicit parser budgets; not an enrollment or authority credential.
 
-    Parameters
+    Attributes
     ----------
     json_limits:
         Raw JSON representation budgets.
@@ -75,7 +75,7 @@ class ProtectedWriteProposalLimits:
 class ParsedProtectedWriteProposal:
     """Immutable representation evidence, never an execution capability.
 
-    Parameters
+    Attributes
     ----------
     canonical_bytes:
         Canonical ASCII proposal bytes without a newline or domain wrapper.

@@ -124,9 +124,9 @@ class ClaimApplication:
     task_id : str
         The claimed task id as parsed from the request body (stripped); always present so
         a denial can still address the right task.
-    claim : TaskClaim or None
+    claim : TaskClaim | None
         The granted lease on success, or ``None`` when the claim was refused.
-    reason_code : str
+    reason_code : str, default=""
         Stable machine-readable denial category, empty on success.
     """
 
@@ -310,19 +310,19 @@ def apply_claim(
 
     Parameters
     ----------
-    hub : LeasingContext
+    hub : _ClaimMutationHub
         The hub whose state and journal the claim is applied to.
     claimant : str
         The agent the lease is granted under — the direct sender, or the original claimant
         on whose behalf another hub forwards the request.
-    body : dict[str, Any]
+    body : Mapping[str, Any]
         The claim body: ``task_id`` (or ``payload``), and the optional ``note``,
         ``ttl_seconds``, ``worktree``, ``paths``, additive ``path_identity``, and
         ``git`` scope.
-    quota_principal : str or None, optional
+    quota_principal : str | None, default=None
         Stable server-derived bucket charged for the claim. ``None`` preserves
         compatibility for direct internal callers by falling back to ``claimant``.
-    via_peer : str, optional
+    via_peer : str, default=""
         The peer hub that forwarded the claim, recorded on the lease and journalled with
         it so the claim's liveness here follows that peer's connection; empty for a
         direct claim.

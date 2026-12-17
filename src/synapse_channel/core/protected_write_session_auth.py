@@ -44,11 +44,11 @@ class ProtectedSessionEnrollment(ProtectedSessionScope):
     per incarnation remain deployment requirements; constructing this value
     alone does not satisfy them.
 
-    Parameters
+    Attributes
     ----------
-    key : MessageAuthKey
+    key : MessageAuthKey, default=field(repr=False)
         Actual operator-held credential for exactly the enrolled principal.
-    revoked : bool, optional
+    revoked : bool, default=False
         Whether the current server-side enrollment has been withdrawn.
 
     See Also

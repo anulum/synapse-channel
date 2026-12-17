@@ -392,15 +392,15 @@ def read_secret_file(
 
     Parameters
     ----------
-    file_path : str or pathlib.Path
+    file_path : str | Path
         File holding exactly one secret value.
     flag : str
         CLI flag being resolved (e.g. ``--metrics-token-file``), named in every
         error so the operator knows which input to fix.
-    require_single_link : bool, optional
+    require_single_link : bool, default=False
         Reject a final inode with any other hardlink. Executable policy loaders
         enable this so a repository path cannot alias an outside policy file.
-    limit : int, optional
+    limit : int, default=DEFAULT_SECRET_FILE_LIMIT
         Maximum accepted bytes. Defaults to the ordinary secret-file ceiling;
         structured owner-only policy callers may select a larger bounded cap.
 
@@ -432,7 +432,7 @@ def read_secret_lines(file_path: str | Path, *, flag: str) -> tuple[str, ...]:
 
     Parameters
     ----------
-    file_path : str or pathlib.Path
+    file_path : str | Path
         File holding one entry per line. Blank lines and lines starting with
         ``#`` are ignored, so a rotation file can carry dated annotations.
     flag : str
@@ -440,7 +440,7 @@ def read_secret_lines(file_path: str | Path, *, flag: str) -> tuple[str, ...]:
 
     Returns
     -------
-    tuple of str
+    tuple[str, ...]
         The entries in file order.
 
     Raises

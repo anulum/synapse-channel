@@ -54,7 +54,7 @@ class SeededHubState:
     ----------
     state : SynapseState
         The lease/claim/offer registry, replayed or fresh.
-    chat_history : list[dict]
+    chat_history : list[dict[str, Any]]
         Retained chat messages, trimmed to the history bound (empty when fresh).
     blackboard : Blackboard
         The shared progress board, replayed or fresh.
@@ -62,16 +62,16 @@ class SeededHubState:
         The per-hub message-id high-water mark to resume from (``0`` when fresh).
     finding_counts : Mapping[str, int]
         Per-actor durable-finding counts to resume the quota from (empty when fresh).
-    idempotency_seed : tuple[tuple[str, dict], ...]
+    idempotency_seed : tuple[tuple[str, dict[str, Any]] | OperationRecord, ...]
         Applied-mutation responses (oldest first) to reseed the at-most-once cache
         (empty when fresh).
     pending_receipts : tuple[tuple[int, ReceiptEntry], ...]
         Unsettled deferred-delivery receipts reconstructed from the receipt
         ledger, oldest first, ready to seed the live bounded pending store.
-    corrupt_rows : tuple[CorruptEventRow, ...]
+    corrupt_rows : tuple[CorruptEventRow, ...], default=()
         Quarantined journal rows. A non-empty tuple means replayed state is
         incomplete and the live hub must refuse every mutation.
-    relay_approvals : RelayApprovalLedger
+    relay_approvals : RelayApprovalLedger, default=field(default_factory=RelayApprovalLedger)
         Validated pending two-person relay approvals reconstructed from inbound
         durable audit transitions.
     """
@@ -105,7 +105,7 @@ def seed_hub_state(
 
     Parameters
     ----------
-    journal : EventStore or None
+    journal : EventStore | None
         When given, the durable log is replayed and the hub resumes from it; when
         ``None`` an empty registry, history, and blackboard are built.
     default_ttl_seconds : float

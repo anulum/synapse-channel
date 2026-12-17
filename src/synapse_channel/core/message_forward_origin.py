@@ -477,7 +477,7 @@ async def message_forward_retry_loop(
     ----------
     hub : ForwardOriginContext
         The origin hub.
-    interval : float, optional
+    interval : float, default=RETRY_SWEEP_INTERVAL_SECONDS
         Seconds between sweeps.
     """
     while True:
@@ -526,7 +526,7 @@ def forward_receipt_frame(
         The origin hub.
     entry : OutboxEntry
         The forward's current outbox state.
-    chat : dict[str, Any] or None, optional
+    chat : dict[str, Any] | None, default=None
         The original chat frame when available; supplies ``message_seq``.
 
     Returns

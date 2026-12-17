@@ -95,12 +95,12 @@ class ApprovalOutcome:
         The action/namespace/task the verdict concerns.
     requester : str
         The operator who first requested this action (the pending request's originator).
-    approver : str
+    approver : str, default=""
         On :attr:`ApprovalStatus.APPROVED`, the second, different operator who approved it;
         empty otherwise.
-    requester_principal : str
+    requester_principal : str, default=""
         Opaque verified principal that recorded the pending request.
-    approver_principal : str
+    approver_principal : str, default=""
         Opaque verified principal that completed the quorum; empty otherwise.
     """
 
@@ -134,7 +134,7 @@ class RelayApprovalPublicationParts:
 
     Attributes
     ----------
-    pending : tuple of (RelayApprovalKey, PendingRelayApproval)
+    pending : tuple[tuple[RelayApprovalKey, PendingRelayApproval], ...]
         Pending records in insertion order, oldest first, so capacity eviction
         after publication continues to drop the oldest entry. Capacity stays
         on the live ledger and is deliberately excluded from these parts.
@@ -177,7 +177,7 @@ class RelayApprovalLedger:
 
         Returns
         -------
-        list of dict
+        list[dict[str, str]]
             One ``{"action", "namespace", "task_id", "requester"}`` record per
             pending relay, oldest first.
         """

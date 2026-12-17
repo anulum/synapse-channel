@@ -38,7 +38,7 @@ class ReplayContext:
         Chat facts and latest responses ordered by their most recent event.
     finding_counts_by_actor, relay_approvals : dict, RelayApprovalLedger
         Retained provenance counters and validated relay approval transitions.
-    corrupt_rows : list of CorruptEventRow
+    corrupt_rows : list[CorruptEventRow]
         Safe markers that keep incomplete reconstruction observable.
     message_seq, epoch_seq : int
         Greatest retained chat message and claim epoch identifiers.
@@ -65,11 +65,11 @@ class ReplayPorts:
         Existing persisted-snapshot decoders, looked up at their call sites.
     protected_task_held, protected_scope_held : callable
         Existing task and complete claim-scope custody predicates.
-    scope_checked_kinds : frozenset of str
+    scope_checked_kinds : frozenset[str]
         Claim mutations that must also check protected scopes.
-    protected_restorers : mapping of str to callable
+    protected_restorers : Mapping[str, Callable[[StoredEvent], None]]
         Explicitly supported protected-history reconstruction callbacks.
-    unsupported : callable
+    unsupported : Callable[[str], UnsupportedProtectedWriteHistoryError]
         Existing typed refusal constructor for unsupported or conflicting custody.
     """
 
@@ -196,12 +196,12 @@ def event_appliers(kinds: type[EventKind]) -> dict[str, ReplayApplier]:
 
     Parameters
     ----------
-    kinds : type of EventKind
+    kinds : type[EventKind]
         The owner's canonical tags, including claim snapshot aliases.
 
     Returns
     -------
-    dict of str to callable
+    dict[str, ReplayApplier]
         Ordinary supported event appliers. Unknown ordinary kinds are omitted;
         protected kinds use explicitly enrolled restorers before this registry.
     """

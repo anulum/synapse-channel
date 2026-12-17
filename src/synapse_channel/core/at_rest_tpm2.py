@@ -212,15 +212,15 @@ def generate_wrapped_key_file_tpm2(path: str | Path, *, tcti: str = DEFAULT_TPM2
 
     Parameters
     ----------
-    path : str or pathlib.Path
+    path : str | Path
         Destination wrapped-key file; refused when it already exists.
-    tcti : str, optional
+    tcti : str, default=DEFAULT_TPM2_TCTI
         TPM transmission interface (for example ``device:/dev/tpmrm0`` for hardware, or
         ``swtpm:host=127.0.0.1,port=2321`` for a software TPM in tests).
 
     Returns
     -------
-    pathlib.Path
+    Path
         The written wrapped-key file path.
 
     Raises
@@ -245,9 +245,9 @@ def cipher_from_wrapped_key_file_tpm2(
 
     Parameters
     ----------
-    path : str or pathlib.Path
+    path : str | Path
         Wrapped-key file written by :func:`generate_wrapped_key_file_tpm2`.
-    tcti : str, optional
+    tcti : str, default=DEFAULT_TPM2_TCTI
         TPM transmission interface to reach the same device that wrote the file.
 
     Returns

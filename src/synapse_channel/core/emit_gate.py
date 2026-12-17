@@ -68,7 +68,7 @@ class Decision:
     ----------
     verdict : str
         One of :data:`ACCEPT`, :data:`FLOOR`, or :data:`REJECT`.
-    finding : Finding or None
+    finding : Finding | None
         The admitted record — the original on accept, the lowered record on
         floor, ``None`` on reject.
     reasons : tuple[str, ...]

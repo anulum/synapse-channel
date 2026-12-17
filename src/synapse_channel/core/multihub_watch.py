@@ -155,21 +155,21 @@ class MultiHubWatch:
         Peer hub id to websocket URI; every peer here was named explicitly by the operator.
     local_id : str
         The identity stamped on each poll's request frame.
-    token : str, PeerTokenFile or None, optional
+    token : PeerToken, default=None
         Authentication token for secured peers, a token file being read at each poll;
         ``None`` sends no token.
-    interval : float, optional
+    interval : float, default=DEFAULT_WATCH_INTERVAL
         Seconds between poll rounds, clamped to at least :data:`MIN_WATCH_INTERVAL`.
-    namespace_of : Callable[[str], str], optional
+    namespace_of : Callable[[str], str], default=project_of
         Maps an observed claim owner to its namespace; defaults to the same
         :func:`~synapse_channel.core.acl_enforcement.project_of` derivation the ownership
         gate uses, so the watch and the gate can never disagree about a claim's namespace.
-    follower : MultiHubFollower or None, optional
+    follower : MultiHubFollower | None, default=None
         The cursored fold; a fresh one when ``None``. Injected in tests.
-    fetcher_factory : FetcherFactory, optional
+    fetcher_factory : FetcherFactory, default=network_fetcher
         Builds the per-peer transport; defaults to the real network fetcher. Injected in
         tests to script peers without sockets.
-    pins : Mapping[str, str] or None, optional
+    pins : Mapping[str, str] | None, default=None
         Per-peer ``sha256:<hex>`` certificate pins (see
         :func:`parse_watch_pins`). A pinned peer's ``wss://`` connection is
         trusted by live certificate pin instead of CA chain; a mismatch fails
@@ -390,9 +390,9 @@ class MultiHubWatch:
 
         Parameters
         ----------
-        sleeper : Sleeper, optional
+        sleeper : Sleeper, default=asyncio.sleep
             The delay primitive; injected in tests so rounds run without real time.
-        rounds : int or None, optional
+        rounds : int | None, default=None
             Stop after this many rounds; ``None`` (the production default) runs until the
             surrounding task is cancelled.
         """

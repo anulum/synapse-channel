@@ -48,7 +48,7 @@ class HubEvent:
         Event timestamp, the primary key of the deterministic replay order.
     kind : str
         Event kind (a :class:`synapse_channel.core.journal.EventKind` value).
-    payload : Mapping[str, Any]
+    payload : Mapping[str, Any], default=field(default_factory=dict)
         The event body.
     """
 

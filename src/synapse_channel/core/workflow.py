@@ -97,7 +97,7 @@ class StepDependency:
     ----------
     step : str
         The step id this edge waits on.
-    on : str
+    on : str, default=ANY_TERMINAL
         The terminal status that satisfies the edge: ``"done"`` or ``"cancelled"``,
         or :data:`ANY_TERMINAL` (``""``) when any terminal status will do.
     """
@@ -116,19 +116,19 @@ class WorkflowStep:
         Workflow-unique identifier for the step.
     title : str
         Short human-readable name of the work.
-    task_class : str
+    task_class : str, default=""
         Routing hint: the capability class a driver routes the task to. Advisory
         and carried through compilation; the blackboard itself does not store it.
-    description : str
+    description : str, default=""
         Optional longer description or acceptance notes.
-    depends_on : tuple[StepDependency, ...]
+    depends_on : tuple[StepDependency, ...], default=()
         The edges that must be satisfied before this step is ready, each optionally
         conditioned on the dependency's terminal outcome.
-    for_each : tuple[str, ...]
+    for_each : tuple[str, ...], default=()
         Fan-out items. When non-empty, the step expands at compile time into one
         parallel task per item; a dependency on this step then expands to a join over
         all of them. Empty for an ordinary single-task step.
-    requires : tuple[tuple[str, str], ...]
+    requires : tuple[tuple[str, str], ...], default=()
         Evidence predicates the driver must see for this step before it is ready.
         Each pair is ``(predicate, expected_value)`` and is checked against an
         evidence snapshot keyed by compiled task id.
@@ -187,12 +187,12 @@ class CompiledTask:
         Namespaced board task ids this task waits on.
     task_class : str
         Routing hint carried from the step for a driver to route on.
-    conditions : tuple[tuple[str, str], ...]
+    conditions : tuple[tuple[str, str], ...], default=()
         ``(namespaced_dep_id, required_terminal_status)`` pairs for the conditional
         edges only. An edge absent here is unconditional — any terminal status of
         the dependency satisfies it. Carried as driver metadata; the board never
         sees the condition, only the plain ``depends_on`` edge.
-    evidence_requirements : tuple[tuple[str, str], ...]
+    evidence_requirements : tuple[tuple[str, str], ...], default=()
         ``(predicate, expected_value)`` pairs the driver must find for this task in
         an evidence snapshot before routing it. Carried as driver metadata; the
         board receives only the task declaration.

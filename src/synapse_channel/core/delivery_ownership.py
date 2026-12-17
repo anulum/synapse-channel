@@ -129,9 +129,9 @@ def bind_legacy_receiving_hub(
     ----------
     connection : Any
         Owning event store's locked SQLite or SQLCipher connection.
-    insert_event : Callable
+    insert_event : Callable[[float, str, str], int]
         Owning store's authenticated event-row writer, used in this transaction.
-    verify_authentication : Callable
+    verify_authentication : Callable[[], None]
         Owning store's row-key and complete row-authentication verification.
     hub_id : str
         Stable receiving identity established from external custody evidence.

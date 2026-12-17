@@ -146,9 +146,9 @@ class DispatchPlan:
     ----------
     assignments : tuple[DispatchAssignment, ...]
         Planned nudges, ordered by task id.
-    skipped : dict[str, tuple[str, ...]]
+    skipped : dict[str, tuple[str, ...]], default=field(default_factory=dict)
         Per ready task that was not assigned, the reasons why.
-    trust_boundary : str
+    trust_boundary : str, default=DISPATCH_TRUST_BOUNDARY
         Advisory boundary text consumers must render with the plan.
     """
 
@@ -269,11 +269,11 @@ def plan_dispatches(
         Per-identity wake capability tokens from the who snapshot.
     project : str
         The dispatcher's exact project scope.
-    now : float or None, optional
+    now : float | None, default=None
         Wall-clock override for deterministic tests.
-    suggestion_ttl : float, optional
+    suggestion_ttl : float, default=DEFAULT_SUGGESTION_TTL_SECONDS
         Seconds after which an un-claimed suggestion is re-opened.
-    capacity : int, optional
+    capacity : int, default=1
         Maximum active claims per seat; a seat receives at most
         ``capacity - active_claims`` assignments this pass.
 

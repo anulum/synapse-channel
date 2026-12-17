@@ -187,7 +187,7 @@ def apply_secure_hub_profile(args: argparse.Namespace) -> SecureHubReport | None
 
     Returns
     -------
-    SecureHubReport or None
+    SecureHubReport | None
         Consolidated report when the preset is enabled; ``None`` when it is off so
         the caller's existing per-profile flow runs unchanged.
 

@@ -162,7 +162,7 @@ def newest_for_sender(
 
     Parameters
     ----------
-    entries : tuple of MessageAuthKeyEntry
+    entries : tuple[MessageAuthKeyEntry, ...]
         The set in force, in file order.
     sender : str
         The sender whose keys are compared.
@@ -171,7 +171,7 @@ def newest_for_sender(
 
     Returns
     -------
-    MessageAuthKeyEntry or None
+    MessageAuthKeyEntry | None
         The valid key naming ``sender`` with the latest ``not_before``; of equal
         values, the one later in the file. ``None`` when there is none.
     """
@@ -200,7 +200,7 @@ class MessageAuthKeyWatch:
     ----------
     keys : MessageAuthKeySet
         The set the hub verifies signed frames against.
-    audit : MessageAuthKeyAudit or None
+    audit : MessageAuthKeyAudit | None
         Journal writer; ``None`` records nothing.
     """
 
@@ -307,16 +307,16 @@ def message_auth_key_watch_for(
 
     Parameters
     ----------
-    keys : Mapping, list or None
+    keys : Mapping[str, MessageAuthKey] | list[MessageAuthKey] | None
         The hub's per-message keys; only a
         :class:`~synapse_channel.core.message_auth_key_set.MessageAuthKeySet`
         has files to watch.
-    journal : EventStore or None
+    journal : EventStore | None
         The hub's durable event store.
 
     Returns
     -------
-    MessageAuthKeyWatch or None
+    MessageAuthKeyWatch | None
         The watch, already observing the set; ``None`` for static keys. The
         rows of the set in force at start are written before it is returned,
         before the hub serves.

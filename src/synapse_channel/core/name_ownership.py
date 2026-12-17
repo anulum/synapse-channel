@@ -73,7 +73,7 @@ class NameOwnership:
         Monotonic time source shared with the hub, read when a holder goes
         offline and when a lease's lapse is evaluated. Injected so expiry is
         deterministic under test.
-    offline_ttl : float, optional
+    offline_ttl : float, default=DEFAULT_LEASE_OFFLINE_TTL
         Seconds a lease survives after its holder disconnects. While the
         holder is connected the lease never lapses. ``0`` collapses the lease
         to the connection's lifetime — ownership protection only while online.

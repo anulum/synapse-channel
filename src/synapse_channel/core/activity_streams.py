@@ -73,7 +73,7 @@ def stream_activity(
 
     Returns
     -------
-    StreamActivity or None
+    StreamActivity | None
         Fingerprint and terminal/progress metadata for an eligible stream.
     """
     sender = payload.get("sender")

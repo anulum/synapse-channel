@@ -60,7 +60,7 @@ def unbound_identity_problem(
 
     Returns
     -------
-    str or None
+    str | None
         The problem sentence, or ``None`` when identity is bound or the hub is a
         single-owner loopback hub.
     """

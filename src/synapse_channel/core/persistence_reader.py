@@ -189,9 +189,9 @@ class EventLogReader:
 
         Parameters
         ----------
-        kinds : collections.abc.Iterable of str or None
+        kinds : Iterable[str] | None, default=None
             Optional event-kind filter, applied inside SQLite.
-        after_seq : int
+        after_seq : int, default=0
             Exclusive sequence floor.
 
         Yields

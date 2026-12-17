@@ -89,7 +89,7 @@ class AefChainReport:
         The lowest and highest seq among the authentic receipts.
     receipts : int
         Authentic receipts taking part, duplicates counted once.
-    issues : tuple of AefChainIssue
+    issues : tuple[AefChainIssue, ...]
         Every finding, informational ones included, in seq order.
     """
 
@@ -120,12 +120,12 @@ def verify_aef_chain(
 
     Parameters
     ----------
-    entries : iterable of (receipt, verification)
+    entries : Iterable[tuple[Mapping[str, object], AefVerification]]
         Each receipt of the export with its per-receipt verdict.
 
     Returns
     -------
-    list of AefChainReport
+    list[AefChainReport]
         One report per log that has an authentic receipt, in ``log_id`` order.
     """
     logs: dict[str, list[tuple[int, str, str]]] = defaultdict(list)

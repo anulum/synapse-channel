@@ -42,7 +42,7 @@ class TeamSecureHubReport:
     ----------
     enforced : tuple[str, ...]
         Runtime settings the profile required or normalised before startup.
-    recommended : tuple[str, ...]
+    recommended : tuple[str, ...], default=()
         Hardening steps that strengthen the profile but are not mandatory for a
         loopback multi-seat fleet (so the switch stays usable without TLS or a
         full ACL policy).
@@ -70,7 +70,7 @@ def apply_team_secure_hub_profile(args: argparse.Namespace) -> TeamSecureHubRepo
 
     Returns
     -------
-    TeamSecureHubReport or None
+    TeamSecureHubReport | None
         Report for operator output when the profile is enabled; ``None`` when
         the switch is off.
 

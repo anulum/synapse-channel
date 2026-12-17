@@ -102,14 +102,14 @@ class EventMaintenance:
         ----------
         path : str
             Database path owned by the store; ``":memory:"`` has no WAL to sync.
-        wait : bool, optional
+        wait : bool, default=True
             When ``True`` (default), run ``PRAGMA wal_checkpoint(FULL)`` which
             waits up to ``busy_timeout`` for brief readers. When ``False``, run
             non-blocking ``PRAGMA wal_checkpoint(PASSIVE)`` for periodic loops.
 
         Returns
         -------
-        int or None
+        int | None
             Highest committed event sequence durably present in the main
             database file, or ``None`` if an active reader prevented all WAL
             frames from being checkpointed.

@@ -191,7 +191,7 @@ def create_owner_only_file(path: str | Path) -> bool:
 
     Parameters
     ----------
-    path : str or Path
+    path : str | Path
         The file to create inside an owner-only directory.
 
     Returns
@@ -293,13 +293,13 @@ def assert_owner_only_descriptor(
     ----------
     descriptor : int
         Open file descriptor owned by the caller.
-    path : str or Path
+    path : str | Path
         Display path used in failure messages.
     purpose : str
         Short label naming the caller's security context.
-    directory : bool, optional
+    directory : bool, default=False
         When ``True``, require a directory descriptor instead of a regular file.
-    require_single_link : bool, optional
+    require_single_link : bool, default=False
         When ``True`` on a regular file, refuse hard-link counts other than 1.
 
     Raises
@@ -445,7 +445,7 @@ def _windows_open_nofollow(target: Path, *, directory: bool) -> int:
 
     Parameters
     ----------
-    target : pathlib.Path
+    target : Path
         Leaf to open.
     directory : bool
         Accepted so callers keep one signature. A directory is still rejected.

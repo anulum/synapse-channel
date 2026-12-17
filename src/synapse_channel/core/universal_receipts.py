@@ -245,7 +245,7 @@ def universal_receipt_from_event(event: StoredEvent) -> UniversalReceipt | None:
 
     Returns
     -------
-    UniversalReceipt or None
+    UniversalReceipt | None
         Receipt projection, or ``None`` when the event is not receipt-bearing.
     """
     if event.kind in DELIVERY_RECEIPT_EVENT_KINDS:

@@ -245,7 +245,7 @@ class AttemptView:
     unreconciled : bool
         An ended attempt has no independent observation since its end, or an
         earlier attempt's recomputed ``applied`` marker shows its effect landed.
-    applied : bool, optional
+    applied : bool, default=False
         An earlier attempt's kept read-back recomputed to ``applied``.
     """
 
@@ -410,7 +410,7 @@ class AttemptLedger:
 
     Parameters
     ----------
-    store : EventStore or None
+    store : EventStore | None
         The hub journal; ``None`` starts an empty ledger.
     """
 
@@ -677,7 +677,7 @@ class AttemptLedger:
 
         Returns
         -------
-        tuple
+        tuple[str, tuple[str, int] | None]
             The lowest level among the scopes that contain the operation, and
             the scope and sequence of the latest level record of any of them,
             or ``None`` when none has a record.
@@ -945,7 +945,7 @@ class AttemptLedger:
 
         Returns
         -------
-        tuple
+        tuple[tuple[str, int] | None, tuple[str, int] | None]
             The narrowest stopped scope containing it with its stop's sequence,
             or ``None``; and the scope and sequence of the latest stop or resume
             of any scope containing it, or ``None``.

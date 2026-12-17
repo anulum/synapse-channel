@@ -77,7 +77,7 @@ class FleetScorecard:
         Existing advisory overlap analysis.
     reliability : ReliabilityReport
         Existing evidence-only reliability findings.
-    benchmark_runs : tuple[BenchmarkRun, ...] or None
+    benchmark_runs : tuple[BenchmarkRun, ...] | None
         Optional complete benchmark history. ``None`` means the operator did
         not supply a trend store; an empty tuple means the supplied store had
         no runs.
@@ -115,7 +115,7 @@ def build_fleet_scorecard(
         Advisory overlapping-claim analysis.
     reliability : ReliabilityReport
         Evidence-only reliability report.
-    benchmark_runs : tuple[BenchmarkRun, ...] or None, optional
+    benchmark_runs : tuple[BenchmarkRun, ...] | None, default=None
         Optional benchmark history.
 
     Returns
@@ -159,20 +159,20 @@ def run_fleet_scorecard(
 
     Parameters
     ----------
-    db_path : str or pathlib.Path
+    db_path : str | Path
         Hub event-store database read by every durable report.
-    benchmark_runs : tuple[BenchmarkRun, ...] or None, optional
+    benchmark_runs : tuple[BenchmarkRun, ...] | None, default=None
         Optional benchmark history loaded by the feature-layer caller.
-    pricing : collections.abc.Mapping[str, ModelPrice] or None, optional
+    pricing : Mapping[str, ModelPrice] | None, default=None
         Local pricing table for the existing accounting projection.
-    budgets : collections.abc.Mapping[str, float] or None, optional
+    budgets : Mapping[str, float] | None, default=None
         Local per-agent budget evidence.
-    max_nodes : int or None, optional
+    max_nodes : int | None, default=DEFAULT_MAX_GRAPH_NODES
         Fail-closed causality and contention graph ceiling. ``None`` or ``0``
         lifts it, matching the existing causality commands.
-    service_name : str, optional
+    service_name : str, default=SERVICE_NAME
         OpenTelemetry ``service.name`` stamped on causality spans.
-    key_file : str or pathlib.Path or None, optional
+    key_file : str | Path | None, default=None
         Owner-only SQLCipher key for an encrypted event store.
 
     Returns

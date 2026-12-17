@@ -45,7 +45,7 @@ def retained_listener_options() -> RetainedListenerOptions:
 
     Returns
     -------
-    dict
+    RetainedListenerOptions
         On Python 3.13 and later, disable asyncio's automatic socket pathname
         removal. Older runtimes already leave the pathname to its owner and
         do not accept that keyword. This configures cleanup, never peer authority.

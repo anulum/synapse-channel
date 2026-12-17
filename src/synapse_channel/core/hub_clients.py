@@ -171,7 +171,7 @@ class HubClientRegistry:
 
         Returns
         -------
-        tuple
+        tuple[Any, ...]
             The sockets, in the connection table's order.
         """
         if not self._secured:
@@ -216,7 +216,7 @@ class HubClientRegistry:
 
         Returns
         -------
-        object or None
+        Any | None
             The previously bound socket, or ``None`` when the name was offline.
         """
         websocket = self.agent_sockets.pop(name, None)
@@ -400,9 +400,9 @@ class HubClientRegistry:
             Whether the claimant opted into ownership leasing (the
             registration frame's ``lease`` field). Without it no lease is
             minted, preserving classic semantics for pre-lease clients.
-        send_json : callable
+        send_json : Callable[[Any, dict[str, Any]], Awaitable[None]]
             Coroutine used to deliver the grant frame.
-        system : callable
+        system : Callable[..., dict[str, Any]]
             Factory for the grant frame payload.
         """
         self.ownership.mark_online(sender)
@@ -442,24 +442,24 @@ class HubClientRegistry:
             The socket claiming it.
         takeover : bool
             Whether the claim may evict a current holder of ``sender``.
-        send_json : callable
+        send_json : Callable[[Any, dict[str, Any]], Awaitable[None]]
             Coroutine used to deliver the refusal system message on a name
             conflict or a denied name switch, and the lease-grant frame.
-        system : callable
+        system : Callable[..., dict[str, Any]]
             Factory for those system message payloads.
-        lease_requested : bool, optional
+        lease_requested : bool, default=False
             Whether the claimant asks for an ownership lease on the name it
             binds (the registration frame's ``lease`` field). Opt-in: absent,
             the name keeps today's first-come semantics, so a pre-lease client
             is never locked out of its own re-arm.
-        owner_lease : str, optional
+        owner_lease : str, default=""
             The lease token the claimant presents for ``sender``. Required —
             and verified — whenever the name holds a live lease, whether its
             owner is currently connected or not.
 
         Returns
         -------
-        str or None
+        str | None
             The resolved name, or ``None`` when the claim was refused and the
             socket closed.
 
@@ -629,7 +629,7 @@ class HubClientRegistry:
 
         Parameters
         ----------
-        websocket : object
+        websocket : Any
             Transport with an asynchronous close method and an optional wait_closed method.
         code : int
             WebSocket close status sent to the peer.

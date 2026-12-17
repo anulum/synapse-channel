@@ -75,7 +75,7 @@ class ObservedCapabilityInputError(SynapseError, ValueError):
 class ObservedCapabilityEvidence:
     """One positive release-receipt signal tied to a prior board task.
 
-    Parameters
+    Attributes
     ----------
     agent : str
         Agent identity that authored the positive release receipt.
@@ -90,7 +90,7 @@ class ObservedCapabilityEvidence:
         receipt evidence.
     detail : str
         Original receipt note text.
-    source : str, optional
+    source : str, default="release_receipt"
         Evidence source label. Defaults to ``"release_receipt"``.
     """
 
@@ -247,9 +247,9 @@ def read_observed_capability_index(
 
     Parameters
     ----------
-    db_path : str or pathlib.Path
+    db_path : str | Path
         Path to a hub event-store database.
-    key_file : str or pathlib.Path or None, optional
+    key_file : str | Path | None, default=None
         Owner-only SQLCipher key for an encrypted event store.
 
     Returns

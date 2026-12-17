@@ -40,11 +40,11 @@ class FederationProxyVerdict:
 
     Attributes
     ----------
-    status : {"pass", "fail"}
+    status : FederationPathStatus
         Whether the path preserves the certificate-pinning trust boundary.
     detail : str
         Operator-facing finding text.
-    remedy : str
+    remedy : str, default=""
         Operator-facing remediation text for failures.
     """
 
@@ -114,7 +114,7 @@ def normalise_federation_path_mode(raw: str) -> FederationPathMode | None:
 
     Returns
     -------
-    FederationPathMode or None
+    FederationPathMode | None
         Supported mode, or ``None`` when the value is unknown.
     """
     candidate = raw.strip().lower().replace("_", "-")

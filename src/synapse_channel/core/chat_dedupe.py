@@ -94,10 +94,10 @@ class ChatDedupeVerdict:
 
     Attributes
     ----------
-    outcome : {"new", "duplicate", "conflict"}
+    outcome : Literal["new", "duplicate", "conflict"]
         ``new`` routes normally; ``duplicate`` answers with ``original``; ``conflict``
         refuses.
-    original : dict or None
+    original : dict[str, Any] | None, default=None
         For a duplicate, the identifying fields of the frame accepted the first time
         (``msg_id`` and, when present, ``seq``, ``channel``, ``forward_id``).
     """
@@ -118,9 +118,9 @@ class ChatDedupe:
 
     Parameters
     ----------
-    capacity : int, optional
+    capacity : int, default=DEFAULT_CHAT_DEDUPE_CAPACITY
         Most pairs remembered; the oldest is forgotten first.
-    window_seconds : float, optional
+    window_seconds : float, default=DEFAULT_CHAT_DEDUPE_WINDOW
         Age after which a remembered chat no longer answers a retry.
     """
 

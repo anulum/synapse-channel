@@ -366,7 +366,7 @@ def constraint_intervals(constraint: str, ecosystem: str) -> tuple[VersionInterv
 
     Returns
     -------
-    tuple[VersionInterval, ...] or None
+    tuple[VersionInterval, ...] | None
         The alternatives a matching version may fall in, or ``None`` when
         the constraint (or the ecosystem) is outside the bounded model.
     """

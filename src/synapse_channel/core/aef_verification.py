@@ -58,7 +58,7 @@ _ACTIONS = {
 class AefTrustedKey:
     """One Ed25519 verification key and its receipt-policy constraints.
 
-    Parameters
+    Attributes
     ----------
     public_key:
         Raw 32-byte Ed25519 public key.

@@ -17,7 +17,7 @@ def create_row_mac_index(connection: Any) -> None:
 
     Parameters
     ----------
-    connection : connection
+    connection : Any
         The owner's existing DB-API connection. This additive index makes
         read-only authentication-enrollment probes independent of journal size.
     """
@@ -31,7 +31,7 @@ def create_delivery_replay_index(connection: Any) -> None:
 
     Parameters
     ----------
-    connection : connection
+    connection : Any
         The owner's existing DB-API connection. The partial predicate matches
         :func:`~synapse_channel.core.delivery_replay.verify_delivery_replay`
         literally so SQLite uses this index instead of scanning ``events``.
@@ -52,7 +52,7 @@ def create_receipt_backfill_index(connection: Any) -> None:
 
     Parameters
     ----------
-    connection : connection
+    connection : Any
         The owner's existing DB-API connection. The partial predicate matches
         :meth:`~synapse_channel.core.persistence_receipts.ReceiptTable.backfill`
         literally so SQLite uses this index instead of scanning ``events``.
@@ -72,7 +72,7 @@ def create_event_schema(connection: Any) -> None:
 
     Parameters
     ----------
-    connection : connection
+    connection : Any
         The owner's existing SQLite or SQLCipher DB-API connection.
     """
     connection.execute(
@@ -89,7 +89,7 @@ def create_operation_schema(connection: Any) -> None:
 
     Parameters
     ----------
-    connection : connection
+    connection : Any
         The owner's DB-API connection; no commit is performed here.
     """
     connection.execute(
@@ -116,7 +116,7 @@ def create_receipt_schema(connection: Any) -> None:
 
     Parameters
     ----------
-    connection : connection
+    connection : Any
         The owner's DB-API connection; backfill and commit remain with the owner.
     """
     connection.execute(
@@ -156,7 +156,7 @@ def create_aef_schema(connection: Any) -> None:
 
     Parameters
     ----------
-    connection : connection
+    connection : Any
         The owner's DB-API connection; enrollment and commit remain with the owner.
     """
     connection.execute(

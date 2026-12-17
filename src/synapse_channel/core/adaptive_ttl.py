@@ -112,24 +112,24 @@ def run_ttl_advice(
 
     Parameters
     ----------
-    db_path : str or pathlib.Path
+    db_path : str | Path
         Path to a hub event-store database.
-    as_of : float or None, optional
+    as_of : float | None, default=None
         Timestamp used to count stale live claims. The latest event timestamp is
         used when omitted.
-    current_default_seconds : float, optional
+    current_default_seconds : float, default=DEFAULT_CURRENT_TTL_SECONDS
         Current operator default TTL. Low-sample advice preserves this value.
-    min_samples : int, optional
+    min_samples : int, default=DEFAULT_MIN_SAMPLES
         Minimum completed samples needed before recommending a new default.
-    min_owner_samples : int, optional
+    min_owner_samples : int, default=DEFAULT_MIN_OWNER_SAMPLES
         Minimum completed samples needed for owner-specific advice.
-    min_ttl_seconds : float, optional
+    min_ttl_seconds : float, default=DEFAULT_MIN_TTL_SECONDS
         Lower clamp for advice.
-    max_ttl_seconds : float, optional
+    max_ttl_seconds : float, default=DEFAULT_MAX_TTL_SECONDS
         Upper clamp for advice.
-    safety_multiplier : float, optional
+    safety_multiplier : float, default=DEFAULT_SAFETY_MULTIPLIER
         Multiplier applied to observed p90 durations.
-    key_file : str or pathlib.Path or None, optional
+    key_file : str | Path | None, default=None
         Owner-only SQLCipher key for an encrypted event store.
 
     Returns

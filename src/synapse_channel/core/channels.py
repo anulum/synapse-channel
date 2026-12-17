@@ -54,7 +54,7 @@ def is_channel_chat(frame: Mapping[str, Any]) -> bool:
 class Channel:
     """One private channel: an owner, a label, and an explicit member set.
 
-    Parameters
+    Attributes
     ----------
     channel_id : str
         Stable, inspectable channel identifier carried in protocol payloads.
@@ -62,12 +62,12 @@ class Channel:
         Agent name that created the channel; always a member.
     label : str
         Human-readable display label.
-    members : set[str]
+    members : set[str], default=field(default_factory=set)
         Agent names currently joined to the channel.
-    invites : set[str]
+    invites : set[str], default=field(default_factory=set)
         Agent names the owner has invited but who have not yet joined. An invite
         is consumed when the invitee joins, so it grants exactly one join.
-    history : list[dict[str, Any]]
+    history : list[dict[str, Any]], default=field(default_factory=list)
         Bounded live chat history visible only to current members.
     """
 
@@ -112,7 +112,7 @@ class ChannelRegistry:
             Requested channel id; trimmed, length-bounded, and grammar-checked.
         owner : str
             Creating agent name, added as the first member.
-        label : str, optional
+        label : str, default=""
             Display label; defaults to the channel id.
 
         Returns
@@ -279,7 +279,7 @@ class ChannelRegistry:
             Channel id to read.
         member : str
             Requesting agent name; must be a current member.
-        limit : int or None, optional
+        limit : int | None, default=None
             Maximum number of most-recent messages to return. ``None`` returns
             the whole retained window.
 

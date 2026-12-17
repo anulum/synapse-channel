@@ -193,7 +193,7 @@ def signed_message_types(coverage: MessageAuthCoverage | str) -> frozenset[str]:
 
     Parameters
     ----------
-    coverage : MessageAuthCoverage or str
+    coverage : MessageAuthCoverage | str
         ``full`` (the default) or ``legacy``.
 
     Returns
@@ -250,17 +250,17 @@ class SignedEventVerificationResult(MemberText, StrEnum):
 class MessageAuthKey:
     """One HMAC key used to sign and verify Synapse frames.
 
-    Parameters
+    Attributes
     ----------
     key_id : str
         Public key identifier carried as ``auth.kid``.
     secret : bytes
         Shared secret used as the HMAC-SHA256 key.
-    senders : frozenset[str], optional
+    senders : frozenset[str], default=frozenset()
         Sender names allowed to use this key. An empty set rejects every sender.
-    revoked : bool, optional
+    revoked : bool, default=False
         When ``True``, frames naming this key id fail with ``revoked_key``.
-    not_after : float or None, optional
+    not_after : float | None, default=None
         POSIX time from which frames naming this key id fail with ``expired``.
         ``None`` means the key does not expire; keys given on the command line
         never do. A rotating key set gives its entries an end.
@@ -277,21 +277,21 @@ class MessageAuthKey:
 class EventSignatureKey:
     """One Ed25519 verification key accepted for signed coordination events.
 
-    Parameters
+    Attributes
     ----------
     key_id : str
         Public trust-bundle key identifier carried as ``signature.key_id``.
     public_key : bytes
         Raw Ed25519 public key bytes.
-    senders : frozenset[str], optional
+    senders : frozenset[str], default=frozenset()
         Sender names allowed to use this key. An empty set rejects every sender.
-    projects : frozenset[str], optional
+    projects : frozenset[str], default=frozenset()
         Project names allowed for this key. An empty set rejects every project
         when a required project is supplied.
-    expires_at : float or None, optional
+    expires_at : float | None, default=None
         Wall-clock timestamp after which events using this key verify as
         ``expired``. ``None`` means no key-level expiry.
-    revoked : bool, optional
+    revoked : bool, default=False
         When ``True``, events naming this key id fail with ``revoked_key``.
     """
 
@@ -321,13 +321,13 @@ class EventSignatureKey:
             Public trust-bundle key identifier.
         private_key : Ed25519PrivateKey
             Private key whose public half is exported.
-        senders : frozenset[str], optional
+        senders : frozenset[str], default=frozenset()
             Sender names allowed to use this key.
-        projects : frozenset[str], optional
+        projects : frozenset[str], default=frozenset()
             Project names allowed for this key.
-        expires_at : float or None, optional
+        expires_at : float | None, default=None
             Key-level expiry timestamp.
-        revoked : bool, optional
+        revoked : bool, default=False
             Whether the key is revoked.
 
         Returns
@@ -371,7 +371,7 @@ class EventSignatureKey:
 class EventSignatureTrustBundle:
     """Operator-managed signed-event trust bundle.
 
-    Parameters
+    Attributes
     ----------
     keys : Mapping[str, EventSignatureKey]
         Accepted Ed25519 verification keys by key id.
@@ -411,14 +411,14 @@ class MessageReplayCache:
         Timestamp age retained for replay detection.
     max_entries : int
         Maximum nonce/sequence records retained after timestamp eviction.
-    future_skew_seconds : float, optional
+    future_skew_seconds : float, default=DEFAULT_MESSAGE_AUTH_FUTURE_SKEW_SECONDS
         Future clock-skew allowance applied by verification (not by eviction).
-    durable : DurableReplayLedger or None, optional
+    durable : DurableReplayLedger | None, default=None
         Optional durable nonce ledger, normally the SQLite-backed
         :class:`DurableMessageAuthReplayStore`. When set, admissions are decided
         durably first so a process restart does not reopen a captured nonce
         inside the timestamp window.
-    sequence_floor_mode : SequenceFloorMode, optional
+    sequence_floor_mode : SequenceFloorMode | str, default=SequenceFloorMode.OFF
         How sequence floors are enforced. Default ``off`` preserves present
         semantics where signed ``sequence`` is authenticated metadata only and
         is not a monotonic replay identity. ``compat`` and ``strict`` require
@@ -520,7 +520,7 @@ class MessageReplayCache:
 
         Returns
         -------
-        VerificationResult or None
+        VerificationResult | None
             ``None`` when admitted; otherwise ``expired``, ``replayed`` or
             ``sequence_mismatch``.
         """
@@ -757,7 +757,7 @@ def next_message_auth_sequence(previous: int, *, now_ns: int | None = None) -> i
     ----------
     previous : int
         The last sequence this client signed (``0`` before the first frame).
-    now_ns : int or None, optional
+    now_ns : int | None, default=None
         Wall clock in nanoseconds; ``None`` reads :func:`time.time_ns`.
 
     Returns
@@ -789,7 +789,7 @@ def sign_frame(
         Client-generated nonce.
     sequence : int
         Positive per-client sequence number.
-    timestamp : float or None, optional
+    timestamp : float | None, default=None
         Wall-clock timestamp. ``None`` uses :func:`time.time`.
 
     Returns
@@ -833,7 +833,7 @@ def sign_event_frame(
         Client-generated replay nonce.
     sequence : int
         Positive sequence number for this signing key and sender.
-    signed_at : float or None, optional
+    signed_at : float | None, default=None
         Wall-clock timestamp. ``None`` uses :func:`time.time`.
 
     Returns
@@ -969,7 +969,7 @@ def verify_event_signature(
     required_sender : str
         Hub-resolved sender name expected to match ``frame.sender`` and the key
         sender binding.
-    required_project : str, optional
+    required_project : str, default=""
         Explicit project namespace expected to match ``frame.project`` and
         ``key.projects``. When empty, namespace-qualified senders derive scope
         from ``project_of(required_sender)`` (allowing omitted ``frame.project``)

@@ -80,7 +80,7 @@ async def handle_feed_query(
         ``feed-read`` grant for every requested kind.
     data : dict[str, Any]
         The ``history_request`` frame holding ``feed_query``.
-    websocket : object
+    websocket : Any
         Requesting transport; the page is never broadcast.
 
     Notes
@@ -183,7 +183,7 @@ async def handle_feed_ack(
         Connection identity already admitted with ``feed-read`` on ``feed:ack``.
     data : dict[str, Any]
         The ``feed_ack`` frame.
-    websocket : object
+    websocket : Any
         Requesting transport; the reply is never broadcast.
     """
     result: dict[str, Any] = {"version": 1, "recorded": False}
@@ -255,7 +255,7 @@ async def handle_feed_bind(
         Connection identity already admitted with ``feed-read`` on the proof's kind.
     data : dict[str, Any]
         The ``feed_bind`` frame.
-    websocket : object
+    websocket : Any
         Requesting transport; the reply is never broadcast.
     """
     result: dict[str, Any] = {"version": 1, "bound": False}

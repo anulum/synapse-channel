@@ -212,7 +212,7 @@ def public_event_view(event: StoredEvent, *, version: str = PUBLIC_VIEW_VERSION)
     ----------
     event : StoredEvent
         One event read from a hub's journal, raw or already viewed.
-    version : str, optional
+    version : str, default=PUBLIC_VIEW_VERSION
         The released view to apply, one of :data:`PUBLIC_VIEW_VERSIONS`; the current one
         by default. A follower that stored a row under an older view compares a row it
         reads again under that view.

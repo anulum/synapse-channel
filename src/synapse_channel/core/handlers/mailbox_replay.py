@@ -89,7 +89,7 @@ async def send_frames(hub: MessagingContext, websocket: Any, frames: list[dict[s
         Hub that owns the socket's broadcaster.
     websocket : Any
         The reconnecting socket.
-    frames : list of dict
+    frames : list[dict[str, Any]]
         Frames already marked for replay. An empty list writes nothing.
     """
     if not frames:

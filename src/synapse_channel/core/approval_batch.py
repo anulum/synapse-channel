@@ -88,9 +88,9 @@ class BatchDecision:
         Why the batch was refused, or ``""`` when it was granted.
     batch_id : str
         The 64-hex name of a granted batch, or ``""``.
-    subjects : tuple of str
+    subjects : tuple[str, ...]
         The ordered digests that were journalled, or empty.
-    review_elapsed : float or None
+    review_elapsed : float | None
         Seconds from the latest request to the decision, or ``None`` when refused.
     review_fast : bool
         Whether that one elapsed time is inside the minimum review.
@@ -236,9 +236,9 @@ def decide_homogeneous_batch(
         The hub journal. A grant is one transaction of approval notes.
     approver : str
         The person who decided.
-    ordered : sequence of str
+    ordered : Sequence[str]
         Item digests in the signed order.
-    lookup : mapping
+    lookup : Mapping[str, OpenApproval]
         Open approvals keyed by subject digest.
     signature, public_key : bytes
         The Ed25519 signature and raw public key over the ordered digests.

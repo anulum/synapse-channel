@@ -116,17 +116,17 @@ def assemble_protected_write_dispatch(
         Current enrolled scope for preparation, admission and recovery.
     replay_policy : ProtectedAdmissionReplayPolicy
         Matching retained policy and independently enrolled recovery verifier.
-    current_enrollments : callable
+    current_enrollments : Callable[[], Mapping[str, ProtectedSessionEnrollment]]
         Actor-ordered current session registry shared with authenticated ingress.
-    writer : tuple of str
+    writer : tuple[str, str]
         Exact enrolled writer principal and incarnation.
-    operator_principals : frozenset of str
+    operator_principals : frozenset[str]
         Principals allowed to revoke reservations.
-    recovery_principals : frozenset of str
+    recovery_principals : frozenset[str]
         Principals permitted to request separately admitted recovery.
-    clock : callable
+    clock : Callable[[], float]
         Trusted clock shared with ingress and enrollment control.
-    sign_response : callable
+    sign_response : Callable[[dict[str, object]], Mapping[str, object]]
         I/O-free authority signer shared by all concrete handlers.
 
     Returns

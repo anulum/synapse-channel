@@ -183,7 +183,7 @@ class RunningRoot:
 
         Parameters
         ----------
-        through_seq : int or None, optional
+        through_seq : int | None, default=None
             The inclusive sequence ceiling the *caller* filtered the stream by,
             recorded on the commitment; ``None`` records a whole-log commit.
 
@@ -208,7 +208,7 @@ def build_root(events: Sequence[StoredEvent], *, through_seq: int | None = None)
     ----------
     events : Sequence[StoredEvent]
         Loaded events, in any order.
-    through_seq : int or None, optional
+    through_seq : int | None, default=None
         Inclusive sequence ceiling; events after it are excluded. ``None`` commits
         the whole log.
 
@@ -237,12 +237,12 @@ def build_proof(
         Loaded events, in any order.
     seq : int
         Sequence of the event to prove.
-    through_seq : int or None, optional
+    through_seq : int | None, default=None
         Inclusive sequence ceiling for the tree the proof is against.
 
     Returns
     -------
-    InclusionProof or None
+    InclusionProof | None
         The audit path, or ``None`` when no committed event has that sequence.
     """
     selected = _selected_events(events, through_seq)
@@ -324,13 +324,13 @@ def run_root(
 
     Parameters
     ----------
-    db_path : str or pathlib.Path
+    db_path : str | Path
         Path to a hub event-store database.
-    through_seq : int or None, optional
+    through_seq : int | None, default=None
         Inclusive sequence ceiling.
-    key_file : str or pathlib.Path or None, optional
+    key_file : str | Path | None, default=None
         Key of an encrypted store.
-    view : callable or None, optional
+    view : Callable[[StoredEvent], StoredEvent] | None, default=None
         Projection applied to each event before it is hashed, for example
         ``synapse_channel.core.multihub_public_view.public_event_view``. The
         root then equals :func:`build_root` over the projected events. The view

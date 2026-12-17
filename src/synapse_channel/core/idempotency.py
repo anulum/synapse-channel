@@ -34,7 +34,7 @@ class IdempotencyCache:
 
     Parameters
     ----------
-    max_keys : int, optional
+    max_keys : int, default=DEFAULT_MAX_KEYS
         Maximum number of keys retained; the least-recently-used key is evicted
         once the limit is exceeded. Clamped up to ``1``. Defaults to
         :data:`DEFAULT_MAX_KEYS`.
@@ -62,7 +62,7 @@ class IdempotencyCache:
 
         Returns
         -------
-        dict[str, Any] or None
+        dict[str, Any] | None
             The cached response, or ``None`` when the key is unknown.
         """
         if key not in self._store:

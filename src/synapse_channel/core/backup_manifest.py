@@ -108,15 +108,15 @@ def create_backup(database: Path, destination: Path) -> Path:
 
     Parameters
     ----------
-    database : pathlib.Path
+    database : Path
         The hub event-store file to snapshot.
-    destination : pathlib.Path
+    destination : Path
         Directory that receives ``hub.sqlite3`` and ``manifest.json``. It is
         created owner-only when missing.
 
     Returns
     -------
-    pathlib.Path
+    Path
         The written manifest.
 
     Raises
@@ -180,7 +180,7 @@ def verify_backup(manifest_path: Path) -> None:
 
     Parameters
     ----------
-    manifest_path : pathlib.Path
+    manifest_path : Path
         The manifest written by :func:`create_backup`. Files are read from the
         same directory, and a name may not leave that directory.
 

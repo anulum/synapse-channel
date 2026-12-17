@@ -105,7 +105,7 @@ def verify_protected_openat2_path(
         Nonempty relative path without empty, dot, parent or NUL components.
     parent_descriptor : int
         Retained parent whose device and inode must match kernel resolution.
-    object_descriptor : int or None
+    object_descriptor : int | None
         Retained leaf to compare, or None to require an actually absent leaf.
 
     Raises

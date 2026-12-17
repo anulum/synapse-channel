@@ -54,7 +54,7 @@ MCP_EXECUTABLE_SNAPSHOT_LIMIT = 256 * 1024 * 1024
 class McpExecutableEvidence:
     """Observed identity of one executable admitted for MCP launch.
 
-    Parameters
+    Attributes
     ----------
     server : str
         Configured MCP server name.

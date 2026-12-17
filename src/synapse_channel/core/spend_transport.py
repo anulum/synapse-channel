@@ -97,13 +97,13 @@ async def request_spend(
         The owner hub's websocket URI.
     local_id : str
         This hub's id. The owner authorises it and scopes every reservation to it.
-    token : str or None
+    token : str | None, default=None
         A connect token for a secured owner hub.
-    timeout : float
+    timeout : float, default=DEFAULT_SPEND_TIMEOUT
         Seconds to wait for the answer.
-    connector : callable
+    connector : Connector, default=_default_connector
         Opens the connection; a pinned mutual-TLS connector for a certificate grant.
-    signer : PeerRegistrationSigner or None
+    signer : PeerRegistrationSigner | None, default=None
         Signs the frame for an identity-key grant.
 
     Returns

@@ -72,7 +72,7 @@ class StreamOutcome:
     ----------
     stream_id : str
         Stable identifier shared by every emitted frame of the stream.
-    status : {"completed", "aborted", "unknown_stop"}
+    status : StreamStatus
         ``"completed"`` when ``done`` was sent and owned iterator close
         finished within ``cancel_join_seconds``; ``"aborted"`` when the stream
         stopped early, owned upstream cancellation and iterator close finished
@@ -90,7 +90,7 @@ class StreamOutcome:
     upstream_stopped : bool
         Whether owned upstream cancellation and iterator close finished within
         ``cancel_join_seconds`` without raising or timing out.
-    abort_reason : str
+    abort_reason : str, default=""
         Caller-safe terminal abort reason token, or ``""`` when not aborted.
     """
 
@@ -121,9 +121,9 @@ class StreamError(SynapseError, ValueError):
         ----------
         message : str
             Human-readable refusal detail.
-        reason_code : str, optional
+        reason_code : str, default="stream_error"
             Stable machine-readable reason code suitable for terminal abort frames.
-        outcome : StreamOutcome or None, optional
+        outcome : StreamOutcome | None, default=None
             Recorded terminal outcome when raised by an outbound stream driver.
         """
         super().__init__(message)
@@ -167,18 +167,18 @@ def _read_clock(clock: Callable[[], float]) -> float:
 class StreamBounds:
     """Validated count, byte, lifetime and teardown join ceilings for one stream.
 
-    Parameters
+    Attributes
     ----------
-    max_chunks : int
+    max_chunks : int, default=256
         Positive integer maximum number of ``chunk`` frames before finishing.
-    max_chunk_bytes : int
+    max_chunk_bytes : int, default=16384
         Positive integer maximum UTF-8 byte length of a single chunk body.
-    max_total_bytes : int
+    max_total_bytes : int, default=1048576
         Positive integer maximum cumulative UTF-8 byte length across chunks.
-    ttl_seconds : float
+    ttl_seconds : float, default=300.0
         Finite positive monotonic lifetime enforced from ``open`` by
         :class:`StreamProducer`, :class:`StreamConsumer` and outbound drivers.
-    cancel_join_seconds : float
+    cancel_join_seconds : float, default=1.0
         Finite positive bounded wait for owned upstream cancellation, iterator
         close and best-effort terminal ``abort`` delivery.
     """
@@ -212,7 +212,7 @@ class StreamFrame:
         Zero-based frame sequence number; the ``open`` frame is ``0``.
     frame_type : str
         One of ``open``, ``chunk``, ``done``, or ``abort``.
-    text : str
+    text : str, default=""
         Chunk body for a ``chunk`` frame, an abort reason for ``abort``, else "".
     """
 
@@ -258,7 +258,7 @@ def parse_stream_frame(payload: dict[str, Any]) -> StreamFrame | None:
 
     Returns
     -------
-    StreamFrame or None
+    StreamFrame | None
         The parsed frame, or ``None`` when the payload is not a well-formed stream
         frame (wrong marker, unknown type, missing id, failed sequence conversion
         or negative sequence). ``stream_seq`` takes precedence and must be a

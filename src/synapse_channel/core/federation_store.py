@@ -224,12 +224,12 @@ def load_store(path: str | Path) -> dict[str, FederationRecord]:
 
     Parameters
     ----------
-    path : str or pathlib.Path
+    path : str | Path
         The federation store file, as written by :func:`save_store`.
 
     Returns
     -------
-    dict of str to FederationRecord
+    dict[str, FederationRecord]
         The stored peerings keyed by ``peer.domain_id``; empty when the file
         does not exist.
 
@@ -312,7 +312,7 @@ def bundle_from_store(path: str | Path) -> FederationBundle:
 
     Parameters
     ----------
-    path : str or pathlib.Path
+    path : str | Path
         The federation store file, as written by :func:`save_store`.
 
     Returns

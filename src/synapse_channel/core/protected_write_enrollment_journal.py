@@ -74,13 +74,13 @@ def key_fingerprint(secret: bytes) -> str:
 class ProtectedEnrollmentRecord(ProtectedSessionScope):
     """Retain validated session scope and credential identity without secret bytes.
 
-    Parameters
+    Attributes
     ----------
     key_id : str
         Exact operator-provisioned key name retained for this session.
     key_fingerprint : str
         Domain-separated lowercase SHA-256 fingerprint of that key's bytes.
-    revoked : bool, optional
+    revoked : bool, default=False
         Whether a retained revocation has withdrawn the issued session.
 
     See Also
@@ -162,7 +162,7 @@ def enrollment_issue_payload(enrollment: ProtectedSessionEnrollment) -> dict[str
 
     Returns
     -------
-    dict of str to object
+    dict[str, object]
         Secret-free metadata with the key fingerprint and sorted verb set.
 
     Raises

@@ -38,7 +38,7 @@ class ProtectedWriteJsonError(SynapseError, ValueError):
 class ProtectedWriteJsonLimits:
     """Explicit enrollment limits for one raw protected-write document.
 
-    Parameters
+    Attributes
     ----------
     max_wire_bytes:
         Maximum UTF-8 document length, including whitespace.

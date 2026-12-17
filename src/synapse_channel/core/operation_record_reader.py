@@ -150,7 +150,7 @@ class OperationRecordSnapshot:
 
     Attributes
     ----------
-    contradicted_seq : int or None
+    contradicted_seq : int | None
         Journal sequence of the first opposing marker or executor-claim
         contradiction (``confirmed_done`` vs. ``sealed``, ``not_started`` vs.
         ``applied``, or opposing matched marker blobs), or ``None`` when none
@@ -552,7 +552,7 @@ class OperationRecordReader:
 
     Parameters
     ----------
-    task_id : str or None, optional
+    task_id : str | None, default=None
         When given, the reader projects only rows belonging to ``task_id``
         (plus global scope-level stop and resume rows). When ``None``, the
         reader partitions task-scoped rows into one bucket per ``task_id`` and
@@ -621,7 +621,7 @@ class OperationRecordReader:
 
         Parameters
         ----------
-        task_id : str or None, optional
+        task_id : str | None, default=None
             Required on an unfiltered reader. On a filtered reader, defaults to
             the reader's task and raises :class:`ValueError` if a different
             task is requested.

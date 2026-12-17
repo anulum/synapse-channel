@@ -100,16 +100,16 @@ def allowance_dashboard_report(path: Path, *, as_of: datetime, days: int = 30) -
 
     Parameters
     ----------
-    path : pathlib.Path
+    path : Path
         Owner-local entitlement ledger, opened read-only.
-    as_of : datetime.datetime
+    as_of : datetime
         Offset-aware observation time.
-    days : int, optional
+    days : int, default=30
         Requested history window, exactly 7 or 30 days.
 
     Returns
     -------
-    dict
+    dict[str, object]
         Versioned accounts and effective quota points. Missing, expired or
         stale quota observations have no current numeric remaining value.
         Sign-in identity is emitted only for one fresh verified account.

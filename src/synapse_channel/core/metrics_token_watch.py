@@ -100,18 +100,18 @@ def newest_valid(
 
     Parameters
     ----------
-    entries : tuple of TokenEntry
+    entries : tuple[TokenEntry, ...]
         The set in force, in file order.
     now : float
         The instant on the validity clock.
-    policy_refusal : callable, optional
+    policy_refusal : PolicyRefusal | None, default=None
         The set's token policy, such as
         :meth:`~synapse_channel.core.token_set.TokenSetAuthenticator.policy_refusal`;
         an entry it refuses is not valid. ``None`` applies no policy.
 
     Returns
     -------
-    TokenEntry or None
+    TokenEntry | None
         The valid entry with the latest ``not_before``; of equal values, the one
         later in the file.
     """
@@ -132,7 +132,7 @@ class MetricsTokenWatch:
     token_set : TokenSetAuthenticator
         The set the metrics bearer follows. The watch observes the outcome of
         every authentication against it.
-    audit : MetricsTokenAudit or None
+    audit : MetricsTokenAudit | None
         Journal writer; ``None`` records nothing.
     """
 
@@ -220,16 +220,16 @@ def metrics_token_watch_for(
 
     Parameters
     ----------
-    token_set : TokenAuthenticator or None
+    token_set : TokenAuthenticator | None
         The authenticator the metrics bearer follows; only a
         :class:`~synapse_channel.core.token_set.TokenSetAuthenticator` has a file
         to watch.
-    journal : EventStore or None
+    journal : EventStore | None
         The hub's durable event store.
 
     Returns
     -------
-    MetricsTokenWatch or None
+    MetricsTokenWatch | None
         The watch, already observing the set; ``None`` for a hub without a
         metrics token set.
     """

@@ -135,7 +135,7 @@ def load_identity_trust_bundle(
 
     Parameters
     ----------
-    path : str or pathlib.Path
+    path : str | Path
         JSON file holding ``{"keys": [{"key_id", "public_key" (base64 raw Ed25519),
         "senders": [audit-subject, ...], "projects"?: [...], "expires_at"?: float,
         "revoked"?: bool}, ...]}``. ``~`` is expanded.

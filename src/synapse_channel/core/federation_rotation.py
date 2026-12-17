@@ -81,7 +81,7 @@ class RotationSummary:
         How the accepted signing key ids changed.
     certificate_pins : SetChange
         How the accepted certificate pins changed.
-    previous_expires_at : float or None
+    previous_expires_at : float | None
         The bundle's expiry before the rotation; ``None`` when it never expired.
     expires_at : float
         The fresh expiry the rotation set.

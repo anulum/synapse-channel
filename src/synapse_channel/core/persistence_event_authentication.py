@@ -220,7 +220,7 @@ class EventAuthentication:
 
         Parameters
         ----------
-        key : RowMacKey or RowMacRing
+        key : RowMacAuthenticator
             The hub's row key or key ring.
 
         Returns
@@ -257,9 +257,9 @@ class EventAuthentication:
 
         Parameters
         ----------
-        key_path : str or pathlib.Path
+        key_path : str | Path
             Owner-only ``<db>.rowmac.key`` path to replace atomically.
-        new_kid : str or None, optional
+        new_kid : str | None, default=None
             Explicit key identifier for the new generation; random if omitted.
 
         Returns

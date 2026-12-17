@@ -24,18 +24,18 @@ from synapse_channel.core.protocol import MessageType
 class SenderRegistrationPorts:
     """Retain the owning hub's authentication and name-binding gates.
 
-    Parameters
+    Attributes
     ----------
     authorise, verify_identity : callable
         Existing credential and signed-registration admission gates.
     peer_proven, record_identity_proof : callable
         Existing peer certificate predicate and verified identity recorder.
-    require_frame_key : callable
+    require_frame_key : Callable[[str, Any], Awaitable[bool]]
         Refuse and close a new connection that must sign its frames but proved
         no key; returns whether it may bind.
-    resolve_sender : callable
+    resolve_sender : Callable[[str, Any, bool, bool, str], Awaitable[str | None]]
         Bind the sender with takeover, lease request and owner lease inputs.
-    send_welcome : callable
+    send_welcome : Callable[[Any], Awaitable[None]]
         Release the secured hub's withheld welcome after successful binding.
     """
 
@@ -70,7 +70,7 @@ async def register_sender(
 
     Returns
     -------
-    tuple or None
+    tuple[str, bool] | None
         Resolved sender and original bound predicate, or None after refusal.
         Reserved and invalid names are refused before authentication or identity
         pinning. The registration signature is verified before its token is removed.
@@ -106,13 +106,13 @@ async def register_sender(
 class DeliveryRegistrationPorts:
     """The owning hub's deferred delivery-registration effects.
 
-    Parameters
+    Attributes
     ----------
     send_json, system : callable
         Existing socket transport and system-message factory.
-    close_socket : callable
+    close_socket : Callable[[Any, int, str], Awaitable[None]]
         Close one refused socket with its code and reason.
-    supersede : callable
+    supersede : Callable[[str], Awaitable[None]]
         Supersede older sessions of the resolved sender by incarnation.
     """
 

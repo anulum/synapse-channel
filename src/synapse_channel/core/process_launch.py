@@ -132,11 +132,11 @@ def resolve_argv(
     argv : Sequence[str]
         Executable name or path, then its arguments. One string is refused,
         because it would otherwise be read as a sequence of characters.
-    env : Mapping[str, str] or None, optional
+    env : Mapping[str, str] | None, default=None
         The child's environment. A bare executable name is searched on its
         ``PATH`` (or the platform default path when it has none); without an
         environment, on this process's ``PATH``.
-    cwd : str or os.PathLike[str] or None, optional
+    cwd : PathText | None, default=None
         The child's working directory. A relative executable path with a
         separator is taken relative to it; on POSIX so are empty and relative
         ``PATH`` entries, as the child searches them after changing to it.
@@ -284,7 +284,7 @@ def run(
     timeout : float
         Positive, finite seconds before the child is killed and
         :class:`TimeoutExpired` is raised.
-    text : bool, optional
+    text : bool, default=False
         Exchange ``str`` instead of ``bytes``, decoded with ``encoding`` and
         ``errors`` (the locale's encoding and ``"strict"`` by default).
     encoding, errors : str or None, optional
@@ -310,7 +310,7 @@ def run(
 
     Returns
     -------
-    CompletedProcess
+    CompletedProcess[Any]
         The exit status and any captured output.
     """
     options = _common(
@@ -351,11 +351,11 @@ def run_interactive(
     ----------
     argv : Sequence[str]
         Executable and arguments; see :func:`resolve_argv`.
-    check : bool, optional
+    check : bool, default=False
         Raise :class:`CalledProcessError` for a non-zero exit status.
-    env : Mapping[str, str] or None, optional
+    env : Mapping[str, str] | None, default=None
         The child's complete environment; this process's when ``None``.
-    cwd : str or os.PathLike[str] or None, optional
+    cwd : PathText | None, default=None
         The child's working directory.
 
     Returns
@@ -452,7 +452,7 @@ def spawn(
 
     Returns
     -------
-    Popen
+    Popen[Any]
         The running child. The caller waits for it and closes its pipes.
     """
     arguments = resolve_argv(argv, env=env, cwd=cwd)

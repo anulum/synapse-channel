@@ -64,7 +64,7 @@ def is_loopback_bind(host: str | None) -> bool:
 
     Parameters
     ----------
-    host : str or None
+    host : str | None
         The hub's ``--host`` bind value.
 
     Returns
@@ -106,13 +106,13 @@ class HubExposurePosture:
 
     Attributes
     ----------
-    off_loopback_bind : bool
+    off_loopback_bind : bool, default=False
         The hub binds a non-loopback address (reachable beyond this machine).
-    token_configured : bool
+    token_configured : bool, default=False
         A connect token is configured, implying a shared/multi-party hub.
-    bridge_exposed : bool
+    bridge_exposed : bool, default=False
         An A2A or MCP bridge surface is knowingly exposed.
-    multi_seat : bool
+    multi_seat : bool, default=False
         More than one seat is expected on the hub.
     """
 
@@ -162,14 +162,14 @@ class RatePolicyDecision:
     ----------
     auto_enabled : bool
         Whether at least one previously disabled limit was auto-filled.
-    triggers : tuple of str
+    triggers : tuple[str, ...]
         The exposure signals that made the posture exposed (empty when safe).
     limits : RateLimits
         The effective limits to apply: auto-filled where the operator left a
         limit disabled in an exposed posture, operator values preserved otherwise.
-    filled : tuple of str
+    filled : tuple[str, ...]
         The names of the limits this decision auto-filled.
-    report_lines : tuple of str
+    report_lines : tuple[str, ...]
         Human-readable lines for the operator explaining the decision.
     """
 
@@ -204,7 +204,7 @@ def decide_auto_rate_policy(
         The startup exposure signals.
     operator_limits : RateLimits
         The limits the operator supplied (disabled sentinels included).
-    secure_mode : bool, optional
+    secure_mode : bool, default=False
         Whether ``--secure`` is active. When ``True`` the secure preset already
         normalises every limit, so this decision stands down.
 

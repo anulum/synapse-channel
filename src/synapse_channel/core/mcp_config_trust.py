@@ -38,7 +38,7 @@ from synapse_channel.core.secret_files import SecretFileError, read_secret_file
 class McpConfigTrustReport:
     """Evidence returned after a complete outbound MCP config trust check.
 
-    Parameters
+    Attributes
     ----------
     config_path : str
         Absolute display path of the owner-only config.
@@ -47,7 +47,7 @@ class McpConfigTrustReport:
         empty when no repository was discovered.
     outside_repository : bool
         Whether the config is outside that root.
-    trust_bundle_outside_repository : bool or None
+    trust_bundle_outside_repository : bool | None
         Whether a supplied trust bundle is outside that root, or ``None`` when
         no trust bundle was supplied.
     signed_by : str
@@ -95,14 +95,14 @@ def load_trusted_mcp_config(
 
     Parameters
     ----------
-    path : str or pathlib.Path
+    path : str | Path
         Outbound MCP JSON config.
-    trust_bundle_path : str or pathlib.Path or None, optional
+    trust_bundle_path : str | Path | None, default=None
         Owner-controlled trust bundle for a required manifest signature.
-    allow_repo_config : bool, optional
+    allow_repo_config : bool, default=False
         Explicit compatibility escape hatch allowing config and trust material
         inside the active repository. The owner-only floor still applies.
-    repository_root : str or pathlib.Path or None, optional
+    repository_root : str | Path | None, default=None
         Repository boundary to enforce. ``None`` discovers the nearest ``.git``
         ancestor of the current working directory.
 

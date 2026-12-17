@@ -343,7 +343,7 @@ def intent_time_refusal(statement: IntentStatement, now: float) -> str | None:
 
     Returns
     -------
-    str or None
+    str | None
         ``intent_expired`` when the deadline is not after ``now``,
         ``intent_invalid`` when it lies more than :data:`MAX_DEADLINE_AHEAD`
         seconds after it, otherwise ``None``.

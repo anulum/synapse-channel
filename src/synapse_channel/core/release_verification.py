@@ -180,7 +180,7 @@ def collect_git_state(root: str | Path = ".") -> GitState:
 
     Parameters
     ----------
-    root : str or pathlib.Path, optional
+    root : str | Path, default="."
         Directory where Git commands should run. Defaults to the current working
         directory.
 
@@ -391,7 +391,7 @@ def check_receipt_merkle_commitment(
     ----------
     receipt : Mapping[str, Any]
         A parsed release-receipt JSON document.
-    db_path : str or pathlib.Path
+    db_path : str | Path
         Path to the hub event store the receipt committed to.
 
     Returns

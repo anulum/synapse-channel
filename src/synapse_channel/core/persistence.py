@@ -209,7 +209,7 @@ class EventStore:
 
         Parameters
         ----------
-        cell_id : str or None, optional
+        cell_id : str | None, default=None
             Assigned cell, written only when this call creates the store.
         """
         self.path = str(path)
@@ -542,9 +542,9 @@ class EventStore:
 
         Parameters
         ----------
-        kinds : collections.abc.Iterable of str or None
+        kinds : Iterable[str] | None, default=None
             Optional event-kind filter, applied inside SQLite.
-        after_seq : int
+        after_seq : int, default=0
             Exclusive sequence floor.
 
         Yields

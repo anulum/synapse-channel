@@ -70,7 +70,7 @@ def liveness_subject(claim: TaskClaim) -> str:
 class ClaimHolderPresence:
     """When each claim holder left, measured on the hub's monotonic clock.
 
-    Parameters
+    Attributes
     ----------
     clock : Callable[[], float]
         The hub's monotonic clock.
@@ -121,7 +121,7 @@ class ClaimHolderPresence:
 
         Returns
         -------
-        float or None
+        float | None
             Seconds offline (from the recorded departure, or from hub start when none was
             recorded), or ``None`` for a connected holder.
         """
@@ -218,9 +218,9 @@ async def release_abandoned_claims(
     ----------
     hub : ClaimHolderContext
         The hub whose claims are checked.
-    max_releases : int or None, optional
+    max_releases : int | None, default=None
         How many abandoned claims this call may release. ``None`` releases all.
-    subject : callable, optional
+    subject : Callable[[TaskClaim], str], default=liveness_subject
         Name whose connection keeps a claim. Defaults to :func:`liveness_subject`.
 
     Returns

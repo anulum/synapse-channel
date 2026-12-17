@@ -814,7 +814,7 @@ def record_handoff(store: EventStore, claim: TaskClaim, *, actor: str = "") -> N
         Authoritative durable native journal.
     claim : TaskClaim
         Committed candidate recipient claim.
-    actor : str, optional
+    actor : str, default=""
         Authenticated prior owner. When supplied for external project-scoped
         work, routing metadata is appended inside this same durable event.
     """
@@ -879,9 +879,9 @@ def record_ledger_task(
         Authoritative durable native journal.
     task : LedgerTask
         Candidate task snapshot to publish only after persistence.
-    causal_parent : TaskCausalParent or None
+    causal_parent : TaskCausalParent | None, default=None
         Content-bound observed parent, kept outside the public task record.
-    notification : dict[str, object] or None
+    notification : dict[str, object] | None, default=None
         Server-generated assignment pointer, kept outside the task record.
     """
     store.append(

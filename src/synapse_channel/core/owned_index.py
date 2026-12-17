@@ -110,7 +110,7 @@ class OwnedWorkIndex:
         ----------
         task_id : str
             Native record whose provisional changes are being undone.
-        entry : OwnedEntry or None
+        entry : OwnedEntry | None
             Previously captured immutable generation, or absence. The reversible
             signature restores affected recipient revisions without a global copy.
         """

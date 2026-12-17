@@ -85,11 +85,11 @@ class DeadLetterLedger:
 
     Parameters
     ----------
-    max_targets : int
+    max_targets : int, default=DEFAULT_DEAD_LETTER_TARGETS
         Distinct targets retained (floored at ``1``); recording a new
         target beyond the bound evicts the entry with the oldest
         ``last_ts``, so a flood of one-off names cannot grow the hub.
-    max_age_seconds : float or None, optional
+    max_age_seconds : float | None, default=None
         When set, a target is forgotten once its ``last_ts`` falls more than
         this many seconds behind the current time, so a blackhole that has
         gone quiet ages out instead of lingering as a stale slot. Expiry runs

@@ -84,7 +84,7 @@ class ManifestDependency:
         ``python``, ``rust``, ``javascript``, or ``go``.
     manifest : str
         Repository-relative manifest path that declared the dependency.
-    constraint : str
+    constraint : str, default=""
         Version constraint exactly as the manifest declares it (the PEP 508
         specifier part, the Cargo requirement string, the npm range, or the
         ``go.mod`` version). Empty when the declaration names no version.
@@ -408,7 +408,7 @@ def read_repo_manifest(repo_dir: Path) -> RepoManifest:
 
     Parameters
     ----------
-    repo_dir : pathlib.Path
+    repo_dir : Path
         The checkout directory. Its name is the repository identity — the
         same ``worktree`` value claims carry on the coordination bus.
 

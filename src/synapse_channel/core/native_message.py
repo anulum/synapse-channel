@@ -226,7 +226,7 @@ def own_side_seat(record: dict[str, Any]) -> str | None:
 
     Returns
     -------
-    str or None
+    str | None
         ``sender_seat`` of a ``sent`` record and ``recipient_seat`` of a
         ``received`` one; ``None`` when that seat was not stated, which a
         handler refuses.

@@ -67,7 +67,7 @@ class ProtectedWriteResultError(SynapseError, ValueError):
 class ParsedProtectedWriteResult:
     """Immutable result representation; never proof of permission or quiescence.
 
-    Parameters
+    Attributes
     ----------
     canonical_bytes:
         Complete canonical result including unverified proof metadata.

@@ -415,7 +415,7 @@ async def _append_progress(
 
     Returns
     -------
-    tuple[AtomicExecution, dict[str, Any]] or None
+    tuple[AtomicExecution, dict[str, Any]] | None
         The execution and the reply to publish when the note was appended, or
         ``None`` when it was not (refused, replayed, conflicting, or lost to a
         journal failure); the sender has then been answered.

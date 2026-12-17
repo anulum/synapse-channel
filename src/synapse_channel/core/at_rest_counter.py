@@ -82,9 +82,9 @@ class PersistentMessageCounter:
 
     Parameters
     ----------
-    path : str or pathlib.Path
+    path : str | Path
         Sidecar file holding the persisted count. Created on first write; its parent must exist.
-    batch_size : int, optional
+    batch_size : int, default=DEFAULT_COUNTER_BATCH
         Messages reserved per persisted write. Larger trades a bigger post-crash over-count for
         fewer writes. Defaults to :data:`DEFAULT_COUNTER_BATCH`.
 

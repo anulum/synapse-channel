@@ -100,7 +100,7 @@ def legacy_receipt_row(
 
     Returns
     -------
-    tuple or None
+    tuple[int, str, str, int, str, str, int | None, int, str, int] | None
         Ten aggregate columns, or None for a malformed legacy fact.
     """
     try:

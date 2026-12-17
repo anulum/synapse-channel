@@ -92,7 +92,7 @@ class ReleasedClaimIndex:
 
         Returns
         -------
-        int or None
+        int | None
             The release sequence, or ``None`` when no earlier release by another
             owner contends with the claim's scope.
         """

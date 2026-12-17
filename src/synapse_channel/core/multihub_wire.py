@@ -95,12 +95,12 @@ class MultiHubWireError(SynapseError, ValueError):
 class LogRequest:
     """A request for a peer's events beyond a cursor.
 
-    Parameters
+    Attributes
     ----------
     after_seq : int
         Exclusive lower bound; only events with ``seq`` greater than this are wanted.
         Pass ``0`` for the whole log.
-    limit : int or None, optional
+    limit : int | None, default=None
         Maximum number of events to return, or ``None`` for no cap. A capped batch is
         walked forward by issuing the next request from the snapshot's ``next_cursor``.
     """
@@ -113,17 +113,17 @@ class LogRequest:
 class LogSnapshot:
     """A peer's batch of events beyond a request cursor, plus the resume high-water.
 
-    Parameters
+    Attributes
     ----------
-    events : tuple of StoredEvent
+    events : tuple[StoredEvent, ...]
         The events beyond the request cursor, ordered by ascending ``seq``.
     next_cursor : int
         The ``seq`` the caller resumes from: the last event's ``seq`` when the batch is
         non-empty, otherwise the request cursor itself (an empty batch does not move it).
-    log_end_seq : int or None, optional
+    log_end_seq : int | None, default=None
         Peer log maximum sequence when the serving hub can report it. Older peers omit it,
         so ``None`` means exact lag is unavailable.
-    journal_instance : JournalInstance or None, optional
+    journal_instance : JournalInstance | None, default=None
         Peer event store's recorded journal instance and sequence floor when known. Older
         peers and hubs without persistence omit it or send ``null``, decoding to ``None``.
     """

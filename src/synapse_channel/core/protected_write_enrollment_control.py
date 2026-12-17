@@ -83,7 +83,7 @@ class ProtectedEnrollmentControl:
 
         Returns
         -------
-        dict of str to ProtectedSessionEnrollment
+        dict[str, ProtectedSessionEnrollment]
             Only unexpired, unrevoked records whose sealed key still matches.
 
         Raises
@@ -136,7 +136,7 @@ class ProtectedEnrollmentControl:
 
         Parameters
         ----------
-        metadata : Mapping of str to object
+        metadata : Mapping[str, object]
             Exact scope fields, key ID and sorted unique verbs; no key bytes.
 
         Raises

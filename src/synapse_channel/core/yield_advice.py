@@ -148,9 +148,9 @@ def run_yield_advice(
 
     Parameters
     ----------
-    db_path : str or pathlib.Path
+    db_path : str | Path
         Path to a hub event-store database.
-    max_nodes : int or None, optional
+    max_nodes : int | None, default=DEFAULT_MAX_GRAPH_NODES
         Fail-closed ceiling on coordination events folded into the graph,
         exactly as :func:`~synapse_channel.core.causality.run_causality`
         applies it. ``None`` or ``0`` lifts the ceiling.
@@ -200,7 +200,7 @@ def advice_involving(
     recommendations : list[YieldAdvice]
         Advice for every overlapping live-claim pair, as
         :func:`advise_yields` returns it.
-    task_ids : collections.abc.Collection[str]
+    task_ids : Collection[str]
         Task ids to scope to; an empty collection keeps nothing.
 
     Returns

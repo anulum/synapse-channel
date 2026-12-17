@@ -26,7 +26,7 @@ _CONNECTION = re.compile(r"[0-9a-f]{64}")
 class ProtectedWriteControlBinding:
     """Authority-minted connection identity scoped to one enrolled process pair.
 
-    Parameters
+    Attributes
     ----------
     policy:
         Shared enrolled continuity and frontend incarnation.

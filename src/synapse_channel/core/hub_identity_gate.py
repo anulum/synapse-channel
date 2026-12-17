@@ -150,24 +150,24 @@ class HubIdentityGate:
         identity signature against the operator trust bundle or the socket is
         refused and closed; the trust-on-first-use posture is skipped entirely.
         When ``False`` the gate runs trust-on-first-use against ``pin_store``.
-    identity_trust_bundle : EventSignatureTrustBundle or None
+    identity_trust_bundle : EventSignatureTrustBundle | None
         Operator-managed identity keys (separate material from federation and
         signed-event trust). With binding required but no bundle configured the gate
         fails closed — it can verify nobody, so it admits nobody.
-    send_json : Callable[[Any, dict], Awaitable[None]]
+    send_json : Callable[[Any, dict[str, Any]], Awaitable[None]]
         The hub's per-socket send (``hub.send_json``), used to deliver the denial.
-    system : Callable[..., dict]
+    system : Callable[..., dict[str, Any]]
         The hub's system-message factory (``hub.system``), used to stamp the denial
         with the hub id.
-    pin_store : IdentityPinStore or None, optional
+    pin_store : IdentityPinStore | None, default=None
         The durable name→key pin table for the trust-on-first-use posture.
         ``None`` disables that posture, leaving the binding-off gate a pure
         pass-through (the pre-TOFU behaviour).
-    clock : Callable[[], float], optional
+    clock : Callable[[], float], default=time.time
         Wall-clock source for signature freshness; defaults to :func:`time.time`
         (the signed-registration timestamp is wall-clock, not the hub's monotonic
         uptime clock).
-    require_identity_proof : Callable[[], bool], optional
+    require_identity_proof : Callable[[], bool], default=lambda: False
         Whether the trust-on-first-use posture refuses an unpinned name that
         presents no proof, read at each registration; off by default.
     """
@@ -264,7 +264,7 @@ class HubIdentityGate:
 
         Returns
         -------
-        tuple[str, {"bundle", "pin"}] or None
+        tuple[str, KeySource] | None
             The key identifier and where it is looked up, or ``None``.
         """
         signature = data.get("signature")

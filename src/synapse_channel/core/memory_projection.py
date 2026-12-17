@@ -139,7 +139,7 @@ def project_memory_events(
 
     Parameters
     ----------
-    events : list[StoredEvent] or tuple[StoredEvent, ...]
+    events : list[StoredEvent] | tuple[StoredEvent, ...]
         Event-store records to project.
 
     Returns
@@ -184,13 +184,13 @@ def recall_memory(
 
     Parameters
     ----------
-    events : list[StoredEvent] or tuple[StoredEvent, ...]
+    events : list[StoredEvent] | tuple[StoredEvent, ...]
         Event-store records to project and score.
     query : str
         Query text.
-    since_seq : int, optional
+    since_seq : int, default=0
         Cursor used to read the records. Preserved in the report for auditability.
-    limit : int, optional
+    limit : int, default=5
         Maximum hits to return. Non-positive limits return no hits.
 
     Returns
@@ -254,13 +254,13 @@ def read_memory_recall(
 
     Parameters
     ----------
-    db_path : str or pathlib.Path
+    db_path : str | Path
         SQLite event-store path.
     query : str
         Query text.
-    since_seq : int, optional
+    since_seq : int, default=0
         Exclusive lower event-store sequence bound.
-    limit : int, optional
+    limit : int, default=5
         Maximum hits to return.
 
     Returns

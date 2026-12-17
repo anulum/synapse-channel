@@ -113,9 +113,9 @@ def entitlement_view(
     ----------
     events : Sequence[Mapping[str, object]]
         Complete immutable ledger stream.
-    as_of : datetime.datetime
+    as_of : datetime
         Offset-aware evaluation time.
-    private : bool
+    private : bool, default=False
         Owner CLI view when true; safe aggregate MCP view when false.
 
     Returns

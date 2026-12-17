@@ -53,7 +53,7 @@ def read_protected_lineage(
 
     Returns
     -------
-    ProtectedReservationLineage or None
+    ProtectedReservationLineage | None
         Requested historical value, descendants and actual custody holder.
         None means unknown, never cancelled, released or effectively revoked.
 

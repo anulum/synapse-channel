@@ -62,7 +62,7 @@ class PersistentCapabilityCard:
     ----------
     card : CapabilityCard
         The advertised card payload.
-    dispatchable : bool
+    dispatchable : bool, default=True
         Whether automated dispatchers may consider this seat for ready tasks.
     """
 
@@ -78,28 +78,28 @@ class CapabilityCard:
     ----------
     agent : str
         Name of the advertising agent.
-    description : str
+    description : str, default=""
         Free-form summary of what the agent does.
-    skills : tuple[str, ...]
+    skills : tuple[str, ...], default=()
         Capability tags the agent claims (free-form).
-    task_classes : tuple[str, ...]
+    task_classes : tuple[str, ...], default=()
         Routing classes the agent can take (e.g. ``chat``, ``rule``, ``reason``),
         used to pick a worker for a task.
-    model : str
+    model : str, default=""
         Optional model identifier backing the agent.
-    project : str
+    project : str, default=""
         Hub-resolved project namespace bound into a signed card.
-    manifest_digest : str
+    manifest_digest : str, default=""
         Optional digest of a package/tool manifest this advertisement describes.
-    contracts : tuple[CapabilityContract, ...]
+    contracts : tuple[CapabilityContract, ...], default=()
         Declarative input/output contracts keyed by task class.
-    meta : dict[str, Any]
+    meta : dict[str, Any], default=field(default_factory=dict)
         Arbitrary descriptive metadata.
-    signature : dict[str, Any]
+    signature : dict[str, Any], default=field(default_factory=dict)
         Optional Ed25519 card-signature envelope.
     verification : CapabilityCardVerification
         Explicit advisory verification result; never an execution grant.
-    advertised_at : float
+    advertised_at : float, default=field(default_factory=time.time)
         Wall-clock time, in seconds, when the card was last refreshed.
     """
 
@@ -186,10 +186,10 @@ class CapabilityRegistry:
 
     Parameters
     ----------
-    ttl_seconds : float, optional
+    ttl_seconds : float, default=DEFAULT_CARD_TTL_SECONDS
         Liveness window after which an un-refreshed card is expired. Defaults to
         :data:`DEFAULT_CARD_TTL_SECONDS`.
-    persistent_ttl_seconds : float, optional
+    persistent_ttl_seconds : float, default=PERSISTENT_CARD_TTL_SECONDS
         Refresh window for persistent dispatch registrations. Defaults to
         :data:`PERSISTENT_CARD_TTL_SECONDS`.
     """
@@ -281,27 +281,27 @@ class CapabilityRegistry:
         ----------
         agent : str
             Name of the advertising agent.
-        description : str, optional
+        description : str, default=""
             Free-form summary.
-        skills : Iterable[str], optional
+        skills : Iterable[str], default=()
             Capability tags; stripped, de-duplicated, blanks dropped.
-        task_classes : Iterable[str], optional
+        task_classes : Iterable[str], default=()
             Routing classes; stripped, de-duplicated, blanks dropped.
-        model : str, optional
+        model : str, default=""
             Backing model identifier.
-        project : str, optional
+        project : str, default=""
             Hub-resolved project namespace. Signed cards require a non-empty value.
-        manifest_digest : str, optional
+        manifest_digest : str, default=""
             Digest of the tool/package manifest this card describes.
-        contracts : object, optional
+        contracts : object, default=()
             Contract mappings or :class:`CapabilityContract` objects. Malformed
             entries are ignored and valid entries are normalised.
-        meta : dict[str, Any] or None, optional
+        meta : dict[str, Any] | None, default=None
             Descriptive metadata; ``None`` becomes an empty mapping.
-        signature : object, optional
+        signature : object, default=None
             Candidate signed-card envelope. Malformed values remain visible through
             the verification result but are not echoed as a trusted mapping.
-        now : float or None, optional
+        now : float | None, default=None
             Override for the current wall-clock time, in seconds.
 
         Returns
@@ -352,10 +352,10 @@ class CapabilityRegistry:
         ----------
         agent : str
             Name of the registering agent (a project-scoped seat identity).
-        dispatchable : bool, optional
+        dispatchable : bool, default=True
             Whether automated dispatchers may consider this seat. Defaults to
             ``True``.
-        now : float or None, optional
+        now : float | None, default=None
             Override for the current wall-clock time, in seconds.
 
         Returns
@@ -431,7 +431,7 @@ class CapabilityRegistry:
 
         Parameters
         ----------
-        now : float or None, optional
+        now : float | None, default=None
             Override for the current wall-clock time used to expire stale cards.
 
         Returns
@@ -457,7 +457,7 @@ class CapabilityRegistry:
         ----------
         task_class : str
             The routing class to match against each card's ``task_classes``.
-        now : float or None, optional
+        now : float | None, default=None
             Override for the current wall-clock time used to expire stale cards.
 
         Returns

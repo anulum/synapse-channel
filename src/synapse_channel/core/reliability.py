@@ -103,12 +103,12 @@ def run_reliability_report(
 
     Parameters
     ----------
-    db_path : str or pathlib.Path
+    db_path : str | Path
         Path to a hub event-store database.
-    as_of : float or None, optional
+    as_of : float | None, default=None
         Timestamp used to decide whether live claims and handoffs are stale. The
         latest event timestamp is used when omitted.
-    key_file : str or pathlib.Path or None, optional
+    key_file : str | Path | None, default=None
         Owner-only SQLCipher key when ``db_path`` is an encrypted store.
 
     Returns

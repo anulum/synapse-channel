@@ -114,12 +114,12 @@ def run_local_fleet_health(
 
     Parameters
     ----------
-    db_path : str or pathlib.Path
+    db_path : str | Path
         Existing local hub event-store path.
-    generated_at : float or None, optional
+    generated_at : float | None, default=None
         Lease-expiry clock. The final retained event timestamp is used when
         omitted, keeping the report reproducible from the same store.
-    key_file : str or pathlib.Path or None, optional
+    key_file : str | Path | None, default=None
         Owner-only SQLCipher key for an encrypted store.
 
     Returns

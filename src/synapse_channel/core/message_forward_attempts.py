@@ -32,7 +32,7 @@ def own_forward_work(
         The outbox owning the forward. Different ledgers have independent ownership.
     forward_id : str
         The durable forward identifier.
-    kind : {"attempt", "notification"}
+    kind : Literal["attempt", "notification"]
         Exchanges and receipt projection use independent ownership slots.
 
     Yields

@@ -87,7 +87,7 @@ JsonMap = Mapping[str, Any]
 class ResourceBidCandidate:
     """One advisory resource-offer candidate for a board task.
 
-    Parameters
+    Attributes
     ----------
     agent : str
         Agent that offered the resource.
@@ -173,16 +173,16 @@ def recommend_resource_bids(
 
     Parameters
     ----------
-    task : Mapping[str, Any]
+    task : JsonMap
         Board task snapshot.
     directory : CapabilityDirectory
         Capability/resource directory built from live hub snapshots.
-    resource_kind : str or None, optional
+    resource_kind : str | None, default=None
         Optional exact resource-kind filter.
-    limit : int, optional
+    limit : int, default=5
         Maximum number of candidates to return; values below one are clamped to
         one.
-    include_zero : bool, optional
+    include_zero : bool, default=False
         Include candidates with no score for diagnostics.
 
     Returns

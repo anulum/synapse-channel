@@ -78,7 +78,7 @@ class ReconstructedClaim:
         Worktree label the work happens in.
     paths : tuple[str, ...]
         Declared file/directory scopes; empty means the whole worktree.
-    path_identity : ClaimScopeIdentity or None
+    path_identity : ClaimScopeIdentity | None
         Additive canonical identity aligned with ``paths`` when the claim carried one.
     epoch : int
         Lease generation observed at the fold point.
@@ -154,7 +154,7 @@ class ForkPlan:
         Whether the task held a live claim at ``fork_seq``. When ``False`` there
         is nothing to resume (the task was released or never claimed by then) and
         ``base``/``resume`` are empty.
-    base : ReconstructedClaim or None
+    base : ReconstructedClaim | None
         The reconstructed claim state at ``fork_seq``; ``None`` when not held.
     overrides : tuple[tuple[str, str], ...]
         The field overrides applied to the resume manifest, in sorted order.
@@ -196,13 +196,13 @@ def reconstruct_claim(
         Task to reconstruct.
     events : Sequence[StoredEvent]
         Events to fold, in any order (filtered and ordered internally).
-    as_of_seq : int or None, optional
+    as_of_seq : int | None, default=None
         Inclusive upper bound; only events with ``seq <= as_of_seq`` are folded.
         ``None`` folds the whole log (the task's latest state).
 
     Returns
     -------
-    ReconstructedClaim or None
+    ReconstructedClaim | None
         The claim state at the fold point, or ``None`` when the task held no live
         claim there (released or never claimed).
     """
@@ -308,7 +308,7 @@ def infer_task_at_seq(events: Sequence[StoredEvent], seq: int) -> str | None:
 
     Returns
     -------
-    str or None
+    str | None
         The task id of that snapshot or release, or ``None`` when no event sits
         at that sequence, the event there is of another kind, or it carries no
         task id.
@@ -334,7 +334,7 @@ def run_fork(
 
     Parameters
     ----------
-    db_path : str or pathlib.Path
+    db_path : str | Path
         Path to a hub event-store database.
     task_id : str
         Task id to fork.
@@ -368,16 +368,16 @@ def load_task_for_seq(
 
     Parameters
     ----------
-    db_path : str or pathlib.Path
+    db_path : str | Path
         Path to a hub event-store database.
     seq : int
         Exact sequence to look up.
-    key_file : str or pathlib.Path or None, optional
+    key_file : str | Path | None, default=None
         Owner-only SQLCipher key for an encrypted event store.
 
     Returns
     -------
-    str or None
+    str | None
         The inferred task id, or ``None``.
 
     Raises

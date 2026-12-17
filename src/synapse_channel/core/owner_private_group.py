@@ -52,7 +52,7 @@ def write_bits_refusal(
     ----------
     info : os.stat_result
         The path's status, taken without following a final symbolic link.
-    target : int or str or os.PathLike
+    target : int | str | os.PathLike[str]
         An open descriptor of the same object, or its path. A path is read
         without following a final symbolic link.
     expected_uid : int
@@ -60,7 +60,7 @@ def write_bits_refusal(
 
     Returns
     -------
-    str or None
+    str | None
         ``None`` when no write bit is set for group or others, or when the only
         such bit is the group's and the group is provably the owner's private
         group; otherwise the reason for the refusal.

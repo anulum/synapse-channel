@@ -214,7 +214,7 @@ async def deliver_local_chat(request: ChatDeliveryRequest) -> tuple[DeliveryLive
 
     Parameters
     ----------
-    request
+    request : ChatDeliveryRequest
         Already admitted/stamped chat and the routing hub's escalation callback.
 
     Returns

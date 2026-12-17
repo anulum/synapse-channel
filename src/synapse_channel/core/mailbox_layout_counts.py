@@ -31,7 +31,7 @@ def stored_count(connection: Any, identity: str) -> tuple[int, int] | None:
 
     Returns
     -------
-    tuple[int, int] or None
+    tuple[int, int] | None
         ``(pending, watermark)`` for a stored mailbox.
     """
     row = connection.execute(
@@ -74,7 +74,7 @@ def count_between(connection: Any, identity: str, min_seq: int, max_seq: int | N
         A personal name or a ``role:`` mailbox key.
     min_seq : int
         Inclusive lower sequence.
-    max_seq : int or None
+    max_seq : int | None
         Inclusive upper sequence. ``None`` does not cap the window.
 
     Returns

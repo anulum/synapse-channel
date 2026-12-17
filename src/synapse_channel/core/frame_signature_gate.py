@@ -88,7 +88,7 @@ class GateVerdict(MemberText, StrEnum):
 class GateOutcome:
     """A verdict and the stable reason sent to the client.
 
-    Parameters
+    Attributes
     ----------
     verdict : GateVerdict
         Admit the frame, refuse it, or refuse it and close the connection.
@@ -142,7 +142,7 @@ class FrameSignatureGate:
         Whether the hub requires signed frames now.
     bundle : Callable[[], EventSignatureTrustBundle | None]
         The hub's current identity trust bundle, enrolled keys included.
-    pins : IdentityPinStore or None
+    pins : IdentityPinStore | None
         The hub's trust-on-first-use pins.
     send_json : Callable[[Any, dict[str, Any]], Awaitable[None]]
         Sends one frame to a connection.
@@ -152,7 +152,7 @@ class FrameSignatureGate:
         Closes a connection with a code and a reason.
     count_refusal : Callable[[], None]
         Counts one refused frame or binding.
-    clock : Callable[[], float], optional
+    clock : Callable[[], float], default=time.time
         Wall-clock source for key expiry.
     """
 

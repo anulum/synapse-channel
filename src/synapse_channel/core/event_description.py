@@ -464,7 +464,7 @@ def describe_event(kind: str, payload: Mapping[str, Any]) -> EventWords | None:
 
     Returns
     -------
-    EventWords or None
+    EventWords | None
         The actor (empty when the writer records none) and a one-line summary;
         ``None`` for a kind outside :class:`EventKind`, such as one a newer hub
         wrote, which a reader then shows under its raw kind.

@@ -39,13 +39,13 @@ class MetricPoint:
     ----------
     name : str
         Stable dotted metric name.
-    value : int or float
+    value : int | float
         Numeric gauge value.
     unit : str
         UCUM-compatible unit or an annotation unit in braces.
     description : str
         Human-readable meaning of the observation.
-    attributes : tuple[tuple[str, str], ...]
+    attributes : tuple[tuple[str, str], ...], default=()
         Sorted dimensions attached to the point.
     """
 
@@ -116,7 +116,7 @@ def fleet_metric_points(
         Advisory overlapping-claim pairs.
     reliability : ReliabilityReport
         Evidence-only operational findings.
-    benchmark_runs : tuple[BenchmarkRun, ...] or None
+    benchmark_runs : tuple[BenchmarkRun, ...] | None
         Optional complete benchmark history.
 
     Returns

@@ -166,14 +166,14 @@ class RowMacRingEntry:
     ----------
     kid : str
         Unique key identifier matching ``^[A-Za-z0-9._-]{1,64}$``.
-    format : {"v1", "v2"}
+    format : RingKeyFormat
         MAC encoding produced and verified by this generation.
     since_seq : int
         Exclusive lower sequence bound: rows must have ``seq > since_seq``.
-    until_seq : int or None
+    until_seq : int | None
         Inclusive upper sequence bound for non-active keys; ``None`` only for
         the active key.
-    state : {"active", "verify_only", "retired"}
+    state : RingKeyState
         Lifecycle state of this generation.
     key : bytes
         32 secret HMAC-SHA256 bytes.

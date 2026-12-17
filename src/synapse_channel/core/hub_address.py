@@ -88,7 +88,7 @@ def parse_hub_qualified(value: str) -> HubQualifiedAddress | None:
 
     Returns
     -------
-    HubQualifiedAddress or None
+    HubQualifiedAddress | None
         The parsed address when ``value`` has a non-empty seat part without control
         characters and a valid hub id after its last ``@``; otherwise ``None``.
     """

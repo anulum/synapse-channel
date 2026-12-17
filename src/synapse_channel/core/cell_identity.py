@@ -86,7 +86,7 @@ def read_cell_id(connection: Any) -> str:
 
     Parameters
     ----------
-    connection : connection
+    connection : Any
         The store owner's connection. Only ``store_format`` is read.
 
     Returns
@@ -160,7 +160,7 @@ def open_cell_peer(store: Any, peer_cell: str, peer_service: str) -> None:
 
     Parameters
     ----------
-    store : EventStore
+    store : Any
         The open hub store. Its cell is read from ``store_format``.
     peer_cell : str
         Cell declared by the peer handshake.
@@ -192,7 +192,7 @@ def refuse_cell_migration(statements: tuple[str, ...]) -> None:
 
     Parameters
     ----------
-    statements : tuple of str
+    statements : tuple[str, ...]
         The migration's SQL statements, before they run.
 
     Raises
@@ -231,11 +231,11 @@ def open_store_cell(connection: Any, *, release: str, cell_id: str | None) -> in
 
     Parameters
     ----------
-    connection : connection
+    connection : Any
         The store owner's connection, after the schema exists.
     release : str
         This release's version.
-    cell_id : str or None
+    cell_id : str | None
         Assigned cell for a new store. ``None`` leaves the store unassigned.
 
     Returns

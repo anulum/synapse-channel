@@ -85,7 +85,7 @@ def _require_role(role: str) -> str:
 class RoleGrants:
     """A deny-by-default map of role address to the subject patterns permitted to claim it.
 
-    Parameters
+    Attributes
     ----------
     grants : Mapping[str, frozenset[str]]
         Each ``<project>/<role>`` address mapped to the set of subject glob
@@ -176,7 +176,7 @@ def load_role_grants(path: str | Path) -> RoleGrants:
 
     Parameters
     ----------
-    path : str or pathlib.Path
+    path : str | Path
         JSON file holding ``{"grants": {"<project>/<role>": ["<subject>", ...], ...}}``.
         ``~`` is expanded. A missing file loads an empty store (nothing is granted),
         so enforcement with no store denies every claim rather than failing to start.

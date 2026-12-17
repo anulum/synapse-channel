@@ -66,24 +66,24 @@ class Intervention:
 class StallPolicy:
     """Operator-tunable policy for stall detection.
 
-    Parameters
+    Attributes
     ----------
-    idle_seconds : float, optional
+    idle_seconds : float, default=DEFAULT_IDLE_SECONDS
         Fixed no-activity ceiling for in-progress tasks. Values below one second
         are clamped to one second.
-    predictive : bool, optional
+    predictive : bool, default=True
         Whether completed-task history may lower the effective in-progress
         threshold. Defaults to ``True``.
-    history_multiplier : float, optional
+    history_multiplier : float, default=DEFAULT_HISTORY_MULTIPLIER
         Multiplier applied to the median historical activity gap. Values below
         one are clamped to one.
-    min_history_samples : int, optional
+    min_history_samples : int, default=DEFAULT_MIN_HISTORY_SAMPLES
         Minimum number of historical gaps required before prediction is used.
         Values below one are clamped to one.
-    min_predictive_idle_seconds : float, optional
+    min_predictive_idle_seconds : float, default=DEFAULT_MIN_PREDICTIVE_IDLE_SECONDS
         Floor for the predictive threshold. Values below one second are clamped
         to one second.
-    history_task_limit : int, optional
+    history_task_limit : int, default=DEFAULT_HISTORY_TASK_LIMIT
         Number of recent terminal tasks to inspect for cadence. Values below one
         are clamped to one.
     """
@@ -137,10 +137,10 @@ def detect_stalls(
         :meth:`~synapse_channel.core.ledger.Blackboard.snapshot`.
     now : float
         Current wall-clock time, in seconds, used to age in-progress tasks.
-    idle_seconds : float, optional
+    idle_seconds : float, default=DEFAULT_IDLE_SECONDS
         Backwards-compatible fixed no-activity window. Ignored when ``policy`` is
         supplied.
-    policy : StallPolicy or None, optional
+    policy : StallPolicy | None, default=None
         Full operator policy. ``None`` preserves the historical fixed-threshold
         call shape.
 

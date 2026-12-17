@@ -72,14 +72,14 @@ class HubLedgerGuard:
     ----------
     max_findings_per_agent : int
         The durable-finding ceiling a single agent may admit before rejection.
-    journal : EventStore or None
+    journal : EventStore | None
         When set, each remembered response is appended to the durable log so the
         at-most-once guarantee survives a restart.
-    message_seq : int, optional
+    message_seq : int, default=0
         The message sequence to resume from (a replay's high-water mark, or ``0``).
-    finding_counts : Mapping[str, int] or None, optional
+    finding_counts : Mapping[str, int] | None, default=None
         Per-agent finding tallies to resume from after a replay.
-    idempotency_seed : Iterable[tuple[str, dict]], optional
+    idempotency_seed : Iterable[tuple[str, dict[str, Any]] | OperationRecord], default=()
         Reconstructed idempotency entries, oldest first, to seed the bounded cache.
     """
 
@@ -231,7 +231,7 @@ class HubLedgerGuard:
             The decoded message.
         websocket : Any
             The sender's socket.
-        send_json : Callable
+        send_json : Callable[[Any, dict[str, Any]], Awaitable[None]]
             The hub's per-socket send, used to re-send the original response.
 
         Returns

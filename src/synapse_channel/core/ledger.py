@@ -103,7 +103,7 @@ def progress_note_refusal(text: str) -> str | None:
 
     Returns
     -------
-    str or None
+    str | None
         The refusal naming :data:`MAX_PROGRESS_NOTE_BYTES`, or ``None``.
     """
     if len(text.encode("utf-8")) > MAX_PROGRESS_NOTE_BYTES:
@@ -121,33 +121,33 @@ class LedgerTask:
         Stable identifier, shared with any claim taken on the task.
     title : str
         Short human-readable name of the work.
-    description : str
+    description : str, default=""
         Optional longer description or acceptance notes.
-    depends_on : tuple[str, ...]
+    depends_on : tuple[str, ...], default=()
         Task ids that must reach a terminal status before this task is ready.
-    status : str
+    status : str, default=DEFAULT_LEDGER_TASK_STATUS
         Coarse planning status from :data:`LEDGER_TASK_STATUSES`.
-    suggested_owner : str
+    suggested_owner : str, default=""
         Optional agent name proposed to take the task; advisory only.
-    project : str
+    project : str, default=""
         Optional project namespace the task belongs to. ``""`` means unscoped
         (legacy); an unscoped task is never eligible for automated dispatch.
-    version : int
+    version : int, default=1
         Monotonic mutation counter: ``1`` at declaration, ``+1`` on every
         accepted re-declare or update. Enables compare-and-set via
         ``expected_version``.
-    assignment_origin : AssignmentOrigin or None
+    assignment_origin : AssignmentOrigin | None, default=None
         Trusted event-only recovery provenance, excluded from public task dictionaries.
-    created_by : str
+    created_by : str, default=""
         Agent that first declared the task.
     created_at : float
         Wall-clock seconds when the task was first declared.
     updated_at : float
         Wall-clock seconds when the task was last changed.
-    plan_item : str
+    plan_item : str, default=""
         Opaque plan reference. Empty means this task has no spine, and the
         public dictionary omits it.
-    registration_sha256 : str
+    registration_sha256 : str, default=""
         Registration digest paired with ``plan_item``. Empty when unset.
         The pair is immutable once both are written.
     """
@@ -207,7 +207,7 @@ class ProgressNote:
         One of :data:`PROGRESS_KINDS`.
     text : str
         Free-form body of the note.
-    posted_at : float
+    posted_at : float, default=field(default_factory=time.time)
         Wall-clock seconds when the note was posted.
     """
 
@@ -318,14 +318,14 @@ class Blackboard:
 
     Parameters
     ----------
-    max_progress : int, optional
+    max_progress : int, default=DEFAULT_MAX_PROGRESS
         Maximum progress notes retained; the oldest are dropped beyond this
         bound so the stream cannot grow without limit. Clamped up to ``1``.
         Defaults to :data:`DEFAULT_MAX_PROGRESS`.
-    max_progress_per_author : int, optional
+    max_progress_per_author : int, default=DEFAULT_MAX_PROGRESS_PER_AUTHOR
         Maximum progress notes retained for one author. Clamped up to ``1``.
         Defaults to :data:`DEFAULT_MAX_PROGRESS_PER_AUTHOR`.
-    max_progress_per_task : int, optional
+    max_progress_per_task : int, default=DEFAULT_MAX_PROGRESS_PER_TASK
         Maximum progress notes retained for one task id. Clamped up to ``1``.
         Defaults to :data:`DEFAULT_MAX_PROGRESS_PER_TASK`.
     """
@@ -390,7 +390,7 @@ class Blackboard:
         task : LedgerTask
             Decoded native task snapshot. Missing provenance is historical only
             when no trusted activity notification covers its assignment.
-        notification_recorded : bool
+        notification_recorded : bool, default=False
             Whether the original event already carries a valid directed pointer.
             A version-one task created by its recipient is known self-work.
         """
@@ -421,12 +421,12 @@ class Blackboard:
         ----------
         task_id : str
             Task the frame names.
-        frame : mapping
+        frame : Mapping[str, Any]
             Declared fields. Spine keys that are absent leave the pair as it is.
 
         Returns
         -------
-        tuple
+        tuple[PlanSpine | None, str | None]
             The spine to store after a successful write, ``(None, None)`` when
             the frame leaves the pair untouched, or ``(None, reason)`` when
             the write must be refused.
@@ -583,20 +583,20 @@ class Blackboard:
         ----------
         task_id : str
             Identifier of the task to update.
-        status : str or None, optional
+        status : str | None, default=None
             New planning status; must be in :data:`LEDGER_TASK_STATUSES`.
-        suggested_owner : str or None, optional
+        suggested_owner : str | None, default=None
             Replacement advisory owner (``""`` clears it).
-        project : str or None, optional
+        project : str | None, default=None
             Initial project scope for a previously unscoped task. Once a task
             carries a non-empty project, changing or clearing it is refused.
-        author : str, optional
+        author : str, default=""
             Calling identity; required to be ``P/seat`` matching ``project``
             when scoping a bare task identifier.
-        expected_version : int or None, optional
+        expected_version : int | None, default=None
             Compare-and-set guard: when given, the update is refused unless the
             task's current ``version`` equals it.
-        now : float or None, optional
+        now : float | None, default=None
             Override for the current wall-clock time, in seconds.
 
         Returns
@@ -662,14 +662,14 @@ class Blackboard:
             Agent posting the note.
         text : str
             Body of the note.
-        kind : str, optional
+        kind : str, default="note"
             One of :data:`PROGRESS_KINDS`. Defaults to ``"note"``.
-        now : float or None, optional
+        now : float | None, default=None
             Override for the current wall-clock time, in seconds.
 
         Returns
         -------
-        tuple[bool, ProgressNote or str]
+        tuple[bool, ProgressNote | str]
             ``(True, note)`` on success, ``(False, reason)`` for an unknown kind.
         """
         if kind not in PROGRESS_KINDS:
@@ -696,7 +696,7 @@ class Blackboard:
             Agent posting the note.
         text : str
             Body of the note.
-        now : float or None, optional
+        now : float | None, default=None
             Override for the current wall-clock time, in seconds.
 
         Returns
@@ -824,7 +824,7 @@ class Blackboard:
 
         Parameters
         ----------
-        task_cap : int or None, optional
+        task_cap : int | None, default=None
             When set, bound the served ``tasks`` list (floored at ``1``):
             every live task is kept ahead of any terminal one, the newest
             ``updated_at`` wins inside each class when trimming, and the

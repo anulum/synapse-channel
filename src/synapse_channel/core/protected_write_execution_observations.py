@@ -166,7 +166,7 @@ class ProtectedExecutionPrefixEvidence:
     ----------
     frontier : ProtectedExecutionFrontier
         Exact retained execution boundary, without authority to retry.
-    observations : tuple of bytes
+    observations : tuple[bytes, ...]
         Verified canonical historical observation bytes for completed steps.
         These do not establish live topology, writer exit or settlement.
     """
@@ -219,7 +219,7 @@ def verify_protected_execution_prefix_observations(
         Exact trusted begin, not an arbitrary client-supplied reservation.
     service_journal : EventStore
         Existing enrolled journal containing a complete or interrupted chain.
-    read_evidence : callable
+    read_evidence : Callable[[Mapping[str, object], int], bytes]
         Bounded immutable-store reader. Reference paths are never resolved here.
         Receives a copied read-only ContentRef and declared size plus one byte.
     max_total_evidence_bytes : int

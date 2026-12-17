@@ -28,7 +28,7 @@ def notification_metadata(
 
     Parameters
     ----------
-    kind : {"tasks", "handoffs"}
+    kind : NotificationKind
         Native assignment family.
     actor, recipient : str
         Authenticated actor and actual post-mutation recipient.
@@ -38,7 +38,7 @@ def notification_metadata(
 
     Returns
     -------
-    dict[str, object] or None
+    dict[str, object] | None
         Bounded routing metadata, or no notification for self, unqualified or
         foreign-project work. The metadata contains no task text or checkpoint.
         Scope is :func:`scoped_owner`: the task's project field when the record
@@ -71,7 +71,7 @@ def task_notification(
 
     Parameters
     ----------
-    payload : collections.abc.Mapping
+    payload : Mapping[str, object]
         Native task snapshot after the mutation.
     actor, previous_owner : str
         Authenticated actor and the suggested owner before this mutation.
@@ -81,7 +81,7 @@ def task_notification(
 
     Returns
     -------
-    dict[str, object] or None
+    dict[str, object] | None
         The assignment pointer a new external assignment produces, or no
         notification when the owner is unchanged for any other reason, the task
         stays terminal, or the recipient is not an external project seat.
@@ -121,14 +121,14 @@ def event_activity(kind: str, payload: Mapping[str, object], identity: str) -> s
     ----------
     kind : str
         Native journal kind.
-    payload : collections.abc.Mapping
+    payload : Mapping[str, object]
         One committed native event.
     identity : str
         Connection-owned recipient, never a group, broadcast or caller alias.
 
     Returns
     -------
-    str or None
+    str | None
         Messages, tasks or handoffs for an eligible event. Older task and
         handoff events without trusted routing metadata do not acquire inferred
         assignment semantics.

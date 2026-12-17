@@ -56,7 +56,7 @@ def protected_write_pre_commit(
 
     Returns
     -------
-    Callable
+    Callable[_Arguments, _Result]
         Signature-preserving callback with the same successful return value.
 
     Raises

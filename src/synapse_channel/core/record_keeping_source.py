@@ -192,13 +192,13 @@ def iter_record_source(
 
     Parameters
     ----------
-    path : str or pathlib.Path
+    path : str | Path
         Existing SQLite or SQLCipher database. Missing inputs stay absent.
-    through_seq : int or None, optional
+    through_seq : int | None, default=None
         Inclusive nonnegative sequence ceiling; zero selects an empty prefix.
-    key_file : str or pathlib.Path or None, optional
+    key_file : str | Path | None, default=None
         Existing owner-only SQLCipher key. No key is provisioned.
-    row_mac : RowMacKey or None, optional
+    row_mac : RowMacAuthenticator | None, default=None
         Trusted enrolled key required for authenticated stores. A prefix at or
         below since_seq without a MAC is returned as explicitly unverified.
     max_events, max_payload_bytes : int, optional

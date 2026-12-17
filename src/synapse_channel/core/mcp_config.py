@@ -64,31 +64,31 @@ class McpConfigError(SynapseError, ValueError):
 class McpServerSpec:
     """One outbound MCP server admitted by operator policy.
 
-    Parameters
+    Attributes
     ----------
     name : str
         Stable server name referenced on the command line.
     command : str
         Absolute executable path. The trust layer proves it before launch.
-    args : tuple[str, ...], optional
+    args : tuple[str, ...], default=()
         Literal executable arguments.
-    env : Mapping[str, str], optional
+    env : Mapping[str, str], default=field(default_factory=dict)
         Explicit environment values passed to the child.
-    cwd : str, optional
+    cwd : str, default=""
         Absolute working directory. Empty low-level specs bind to ``/``.
-    allowed_tools : frozenset[str], optional
+    allowed_tools : frozenset[str], default=frozenset()
         Tool names this server may run, or ``{"*"}`` for every tool.
-    timeout_seconds : float, optional
+    timeout_seconds : float, default=30.0
         Positive finite startup and discovery/invocation deadline. MCP SDK cleanup
         uses its separately audited two-second termination window.
-    inherit_env : tuple[str, ...], optional
+    inherit_env : tuple[str, ...], default=()
         Parent environment names the operator explicitly approves. Nothing is
         inherited when this tuple is empty. Appended after the legacy fields to
         preserve positional construction compatibility.
-    command_sha256 : str, optional
+    command_sha256 : str, default=""
         Lower-case SHA-256 pin for the executable, or empty for an absolute-path
         pin only.
-    tool_pins : Mapping[str, str], optional
+    tool_pins : Mapping[str, str], default=field(default_factory=dict)
         Lower-case SHA-256 descriptor pin per tool name
         (:func:`~synapse_channel.core.mcp_tool_pins.tool_descriptor_digest`). When set, its keys
         are the allowlist, and a call reaches a tool only while its advertised descriptor still

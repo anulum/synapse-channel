@@ -208,24 +208,24 @@ class OperationRecordRequest:
         ``declare``, ``outcome``, ``verification`` or ``seal``.
     task_id, operation_id : str
         The claimed task and the operation on it.
-    epoch : int or None
+    epoch : int | None, default=None
         For a declaration, the claim epoch or ownership epoch the sender holds.
-    effect : str or None
+    effect : str | None, default=None
         For a declaration, the declared effect.
-    target : Mapping[str, str]
+    target : Mapping[str, str], default=field(default_factory=dict)
         For a declaration, the effect's identifiers (the frame's ``effect_target``;
         ``target`` is the envelope's recipient).
-    budget_remaining : int or None
+    budget_remaining : int | None, default=None
         For a declaration, an optional remaining budget.
-    outcome : ExecutionOutcome or None
+    outcome : ExecutionOutcome | None, default=None
         For an outcome record, the decoded report.
-    verification : ResultVerification or None
+    verification : ResultVerification | None, default=None
         For a verification record, the decoded record.
-    intent : IntentStatement or None
+    intent : IntentStatement | None, default=None
         For a declaration, the validated statement of its authorisation intent.
-    seal : SealRecord or None
+    seal : SealRecord | None, default=None
         For a seal record, what the sealer read back.
-    readback : StopReadback or None
+    readback : StopReadback | None, default=None
         For a stop read-back record, what the stop read back for one attempt.
     """
 
@@ -490,7 +490,7 @@ def is_reconciliation_verification(
     ----------
     sender : str
         The authenticated sender of the verification record.
-    declarer : str or None
+    declarer : str | None
         The identity that declared the operation, or ``None`` when unknown.
     effect : str
         The verification's ``effect`` field.
@@ -498,7 +498,7 @@ def is_reconciliation_verification(
         The verification's ``result`` field.
     closed : bool
         Whether the operation was already closed before this row.
-    actors : frozenset of str, optional
+    actors : frozenset[str], default=frozenset()
         All actors of the operation at this row (declarer and executors of
         attempts already opened).
 
@@ -915,11 +915,11 @@ def record_operation(
         An accepted request.
     sender : str
         The authenticated sender.
-    snapshot_epoch : int or None, optional
+    snapshot_epoch : int | None, default=None
         For a declaration, the claim's current epoch at accept time.
-    now : float or None, optional
+    now : float | None, default=None
         Record time; defaults to the wall clock.
-    intent : AuthorisationIntent or None, optional
+    intent : AuthorisationIntent | None, default=None
         For a declaration, the composed intent; the row keeps it and its digest.
 
     Returns

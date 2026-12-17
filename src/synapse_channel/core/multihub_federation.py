@@ -66,7 +66,7 @@ class MultiHubPeerCredential:
         The local namespace whose log is being pulled; the peering must grant it.
     signing_key_id : str
         The peer's event-signing key id, which both bundles must accept.
-    certfile : str or pathlib.Path
+    certfile : str | Path
         The peer hub's pinned PEM/DER certificate file, hashed to the pin the bundles check.
     """
 
@@ -87,9 +87,9 @@ class MultiHubAuthorisation:
     reason : str
         :data:`~synapse_channel.core.federation.AUTHORISED` on success, otherwise the first
         refusing layer's reason (a federation deny reason, an mTLS result, or a local one).
-    scope : tuple[ScopeGrant, ...]
+    scope : tuple[ScopeGrant, ...], default=field(default_factory=tuple)
         The bounded local scope the peering maps for the namespace when allowed; empty on a deny.
-    principal : str
+    principal : str, default=""
         Opaque, stable identity derived from the federation trust domain after the live certificate
         passes that domain's mutual-TLS policy. Empty on a deny. Security decisions that need peer
         distinctness MUST use this value rather than a sender or operator label.
@@ -144,11 +144,11 @@ def authorise_multihub_pull(
         The pinned peer identity being verified.
     now : float
         Current UNIX epoch time used to evaluate peering expiry.
-    signature_ok : bool, optional
+    signature_ok : bool, default=True
         Whether an event-signature check is satisfied. Defaults to ``True``; the
         connection-establishment gate does not require per-event signing, but a caller may
         tighten it.
-    acl_ok : bool, optional
+    acl_ok : bool, default=True
         Whether the local ACL permits the mapped scope. Defaults to ``True``.
 
     Returns
@@ -214,9 +214,9 @@ def authorise_multihub_peer(
         The peer's event-signing key id, which both bundles must accept.
     now : float
         Current UNIX epoch time used to evaluate peering expiry.
-    signature_ok : bool, optional
+    signature_ok : bool, default=True
         Whether an event-signature check is satisfied. Defaults to ``True``.
-    acl_ok : bool, optional
+    acl_ok : bool, default=True
         Whether the local ACL permits the mapped scope. Defaults to ``True``.
 
     Returns
@@ -278,9 +278,9 @@ def authorise_multihub_identity_peer(
         The peer's event-signing key id, which the peering must accept.
     now : float
         Current UNIX epoch time used to evaluate peering expiry.
-    signature_ok : bool, optional
+    signature_ok : bool, default=True
         Whether an event-signature check is satisfied. Defaults to ``True``.
-    acl_ok : bool, optional
+    acl_ok : bool, default=True
         Whether the local ACL permits the mapped scope. Defaults to ``True``.
 
     Returns
@@ -359,9 +359,9 @@ def peer_authoriser(
         The pinned peer identity authorised on each call.
     clock : Callable[[], float]
         Returns the current UNIX epoch time; sampled per call.
-    signature_ok : bool, optional
+    signature_ok : bool, default=True
         Forwarded to :func:`authorise_multihub_pull`. Defaults to ``True``.
-    acl_ok : bool, optional
+    acl_ok : bool, default=True
         Forwarded to :func:`authorise_multihub_pull`. Defaults to ``True``.
 
     Returns

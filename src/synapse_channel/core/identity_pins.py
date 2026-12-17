@@ -71,7 +71,7 @@ class IdentityPinStore:
 
     Parameters
     ----------
-    path : pathlib.Path or None, optional
+    path : Path | None, default=None
         JSON file persisting the pins (``{"pins": {name: {key_id, public_key,
         pinned_at}}}``). ``None`` keeps the table in memory only — pins then
         protect the hub's lifetime, not restarts (the bare in-process posture
@@ -111,7 +111,7 @@ class IdentityPinStore:
             The signature key id that just proved the name.
         public_key : str
             Base64 raw Ed25519 public key (validated: decodable, 32 bytes).
-        now : float or None, optional
+        now : float | None, default=None
             Wall-clock stamp; ``None`` uses :func:`time.time`.
 
         Raises
@@ -149,7 +149,7 @@ class IdentityPinStore:
 
         Returns
         -------
-        IdentityPin or None
+        IdentityPin | None
             The removed pin, or ``None`` when the name is absent or its current
             key id differs. A mismatch never mutates memory or disk.
         """

@@ -39,16 +39,16 @@ class FederationLifecycle:
 
     Attributes
     ----------
-    state : {"active", "expired", "revoked"}
+    state : FederationLifecycleState
         Whether the peering currently authorises anything. Revocation wins over
         expiry because an operator explicitly took the peering out of service.
-    rotation_state : {"incomplete", "overlap", "steady"}
+    rotation_state : FederationRotationState
         ``overlap`` means more than one signing key or certificate pin is
         accepted, the expected add-new-before-retire rotation window. ``incomplete``
         means one credential set is empty and the peering cannot authorise.
     expires_label : str
         Deterministic UTC expiry rendering, or ``never``.
-    expires_in_days : float or None
+    expires_in_days : float | None
         Signed days until expiry. Negative values mean the bundle is already
         expired; ``None`` means it has no expiry.
     expiry_note : str
@@ -80,7 +80,7 @@ def classify_federation_lifecycle(
         Imported peering and provenance from the operator's federation store.
     now : float
         POSIX timestamp used for expiry and import-age calculations.
-    max_age_days : float or None, optional
+    max_age_days : float | None, default=None
         Optional operator freshness policy. When provided, only active peerings
         older than this many days are marked stale.
     """

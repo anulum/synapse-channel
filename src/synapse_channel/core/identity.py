@@ -38,7 +38,7 @@ class IdentityError(SynapseError, ValueError):
 class Identity:
     """One agent identity record.
 
-    Parameters
+    Attributes
     ----------
     agent_id : str
         Stable per-agent identity used as the audit subject on claims, releases,
@@ -46,9 +46,9 @@ class Identity:
     project : str
         Project namespace prefix (for example ``SYNAPSE-CHANNEL``) that scopes the
         identity, claim paths, and channels.
-    seat_id : str
+    seat_id : str, default=""
         Workstation, tmux session, or service unit currently using the agent id.
-    credential_id : str
+    credential_id : str, default=""
         Key, certificate, or token handle that would prove the caller may act as
         the agent id. Blank means no credential is declared yet.
     """
@@ -99,7 +99,7 @@ class IdentityInventory:
 
         Parameters
         ----------
-        path : str or pathlib.Path
+        path : str | Path
             JSON file holding a list of ``{agent_id, project, seat_id?,
             credential_id?}`` objects.
 

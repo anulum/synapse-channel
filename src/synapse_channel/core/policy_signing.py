@@ -65,15 +65,15 @@ class PolicySigningError(PolicyError):
 class PolicyProvenance:
     """Which policy produced a report, and how far its origin was checked.
 
-    Parameters
+    Attributes
     ----------
-    digest : str or None
+    digest : str | None
         ``sha256:`` digest of the canonical policy content without its signature;
         None for an unchecked policy holding a value RFC 8785 cannot represent
         (such as a TOML date), which can therefore never be verified either.
-    policy_version : int or None
+    policy_version : int | None
         Operator-chosen version, when the policy declares one.
-    key_id : str or None
+    key_id : str | None
         Signing key id, when the policy carries a signature.
     signed : bool
         Whether a signature envelope is present.

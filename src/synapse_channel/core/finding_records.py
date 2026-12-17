@@ -38,9 +38,9 @@ class Provenance:
         The producing identity; hub-attested from the connection, not self-reported.
     session : str
         The producer's session identifier.
-    source_event_seq : int or None
+    source_event_seq : int | None
         The hub-log sequence of the message that carried the finding, when known.
-    ts : float or None
+    ts : float | None
         Receive-time, in seconds; hub-attested when the producer leaves it unset.
     """
 
@@ -80,10 +80,10 @@ class Validity:
 
     Attributes
     ----------
-    valid_from : float or None
+    valid_from : float | None
         When the fact starts holding, in seconds; hub-anchored to receive-time
         when the producer leaves it unset.
-    valid_to : float or None
+    valid_to : float | None
         When the fact stops holding, in seconds, or ``None`` for an open window.
     """
 
@@ -121,7 +121,7 @@ class SourceCheck:
         The reference the producer checked.
     by : str
         Hub-attested producing identity; empty until stamped at the edge.
-    at : float or None
+    at : float | None
         Hub-attested receive-time, in seconds; ``None`` until stamped at the edge.
     """
 
@@ -166,27 +166,27 @@ class Finding:
         The assertion being remembered.
     subkind : str
         The episodic category; an unknown value is carried opaque.
-    evidence_kind : str or None
+    evidence_kind : str | None
         What backs the claim; ``None`` when no basis is named.
-    claim_status : str or None
+    claim_status : str | None
         The epistemic standing; ``None`` when unstated.
     freshness : str
         How recently the reference was re-checked at source.
-    evidence_ref : str or None
+    evidence_ref : str | None
         A reference to the evidence (file:line, commit, command output).
-    provenance : Provenance or None
+    provenance : Provenance | None
         Origin coordinates; ``None`` only on a malformed/absent record (rejected).
-    validity : Validity or None
+    validity : Validity | None
         Bi-temporal window; ``None`` only on a malformed/absent record (rejected).
     lifecycle : str
         Whether the atom is current, superseded, or retracted.
-    supersedes : str or None
+    supersedes : str | None
         Identifier of the atom this one replaces, if any.
     verified_at_source : SourceCheck
         The producer-asserted re-check with hub-attested origin.
-    producer_confidence : float or None
+    producer_confidence : float | None
         Advisory producer confidence; never gates recall.
-    execution_substrate : str or None
+    execution_substrate : str | None
         Where the result was produced, when relevant.
     entities : tuple[str, ...]
         Named entities the finding concerns (read-side routing hooks).
@@ -272,7 +272,7 @@ class Finding:
             The hub-attested producing identity.
         at : float
             The hub-attested receive-time, in seconds.
-        project_fallback : str, optional
+        project_fallback : str, default=""
             Project to record when the producer named none.
 
         Returns

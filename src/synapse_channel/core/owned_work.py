@@ -27,18 +27,18 @@ def is_digest(value: object, *, empty: bool = False) -> bool:
 class OwnedQuery:
     """Bind a bounded list or one repeatable record chunk to the connected owner.
 
-    Parameters
+    Attributes
     ----------
     identity, hub_id : str
         Connected native identity and the previously accepted hub binding.
-    project : str or None
+    project : str | None, default=None
         Project of the connected identity. None selects all current work
         belonging to this exact owner.
-    mode : {"list", "read"}
+    mode : Literal["list", "read"], default="list"
         Discover opaque keys or retrieve one generation in bounded JSON chunks.
     after_key, revision : str
         Last scanned key and recipient-scoped revision from an accepted list page.
-    limit : int
+    limit : int, default=50
         Maximum scanned metadata entries, bounded to one hundred.
     key, item_version : str
         Opaque key and mutation generation returned by list.

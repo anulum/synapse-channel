@@ -83,7 +83,7 @@ class ProtectedWriteRequestError(SynapseError, ValueError):
 class ParsedProtectedWriteRequest:
     """Immutable request representation, not a verified principal or grant.
 
-    Parameters
+    Attributes
     ----------
     canonical_bytes:
         Canonical full request including any proof fields and timestamps.

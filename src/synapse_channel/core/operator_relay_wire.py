@@ -91,7 +91,7 @@ class RelayWireError(SynapseError, ValueError):
 class RelayActionRequest:
     """An operator's request that a peer hub perform a governed action on their behalf.
 
-    Parameters
+    Attributes
     ----------
     action : str
         The relayable action id (for example a force-release); the acting hub resolves it
@@ -106,14 +106,14 @@ class RelayActionRequest:
     origin_hub_id : str
         The hub id the relay asserts it originates from, recorded for audit alongside the
         cryptographically verified peer identity. Non-empty.
-    reason : str, optional
+    reason : str, default=""
         The operator's reason for the relay, recorded in the audit on both hubs. Empty by
         default; a hub may refuse a relay without one when it requires a reason (reason-required
         receipts). Not an identifier, so it is carried as-is, blank or not.
-    break_glass : bool, optional
+    break_glass : bool, default=False
         Whether the relay is tagged a break-glass emergency override, recorded distinctly in the
         audit so an out-of-band, urgent action stands apart from routine governance in the log.
-    idem_key : str, optional
+    idem_key : str, default=""
         Stable caller-chosen operation identity. Empty preserves legacy unkeyed behaviour.
     """
 
@@ -131,7 +131,7 @@ class RelayActionRequest:
 class RelayActionResult:
     """The acting hub's answer to a relayed operator action.
 
-    Parameters
+    Attributes
     ----------
     applied : bool
         Whether the acting hub applied the action.
@@ -143,9 +143,9 @@ class RelayActionResult:
         The task the action targeted, matching the request. Non-empty.
     owner_hub_id : str
         The id of the acting hub that produced this answer. Non-empty.
-    detail : str
+    detail : str, default=""
         The human-readable applied or refused message; may be empty.
-    pending : bool, optional
+    pending : bool, default=False
         Whether the action was recorded and is awaiting a second operator's approval under a
         two-person policy — distinct from a refusal (``applied`` false, ``pending`` false) and from
         an applied action (``applied`` true). Defaults false, so a single-operator hub and an older

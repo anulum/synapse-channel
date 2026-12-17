@@ -80,13 +80,13 @@ class MessageAuthKeySetError(SynapseError, ValueError):
 class MessageAuthKeyEntry:
     """One key of a set, without its secret.
 
-    Parameters
+    Attributes
     ----------
     key_id : str
         The key id clients carry as ``auth.kid``.
-    secret_file : pathlib.Path
+    secret_file : Path
         The owner-only file holding the secret.
-    senders : frozenset of str
+    senders : frozenset[str]
         Sender names that may sign with the key.
     not_before, not_after : float or None
         Validity window in POSIX seconds; ``None`` leaves that side open.
@@ -126,16 +126,16 @@ def _snapshot(entries: tuple[MessageAuthKeyEntry, ...], secrets: dict[str, bytes
 class PreparedKeySet:
     """What one check of the files found, before it is put in force.
 
-    Parameters
+    Attributes
     ----------
-    signature : tuple of str
+    signature : tuple[str, ...]
         The status digests of the set file and the secret files to watch from
         now on; the next check compares against them.
-    watched : tuple of pathlib.Path
+    watched : tuple[Path, ...]
         The secret files watched from now on.
-    snapshot : _KeySnapshot or None
+    snapshot : _KeySnapshot | None
         The new set, or ``None`` when the files on disk cannot be put in force.
-    reason : str or None
+    reason : str | None
         Why the files on disk cannot be put in force, when ``snapshot`` is
         ``None``.
     """
@@ -156,7 +156,7 @@ def message_auth_key_configured(args: Any) -> bool:
 
     Parameters
     ----------
-    args : argparse.Namespace
+    args : Any
         Parsed hub arguments; ``message_auth_key`` holds the static keys from
         argv and ``--message-auth-key-file``, ``message_auth_key_set`` the
         optional key-set path.
@@ -222,12 +222,12 @@ def parse_message_auth_key_set(text: str, *, base: Path) -> tuple[MessageAuthKey
     ----------
     text : str
         The JSON document.
-    base : pathlib.Path
+    base : Path
         Directory against which a relative ``secret_file`` is resolved.
 
     Returns
     -------
-    tuple of MessageAuthKeyEntry
+    tuple[MessageAuthKeyEntry, ...]
         The entries in file order.
 
     Raises
@@ -273,10 +273,10 @@ class MessageAuthKeySet(Mapping[str, MessageAuthKey]):
 
     Parameters
     ----------
-    path : str or pathlib.Path
+    path : str | Path
         The key-set file. It is loaded at construction; a set or secret file
         that cannot be accepted at that point is an error.
-    clock : Callable[[], float], optional
+    clock : Callable[[], float], default=time.time
         Source of the current POSIX time for validity windows.
 
     Raises
@@ -363,7 +363,7 @@ class MessageAuthKeySet(Mapping[str, MessageAuthKey]):
 
         Returns
         -------
-        PreparedKeySet or None
+        PreparedKeySet | None
             ``None`` when no file changed; otherwise the new set, or why the
             files on disk cannot be put in force. A set file that parses names
             the secret files watched from then on, even if one of them cannot

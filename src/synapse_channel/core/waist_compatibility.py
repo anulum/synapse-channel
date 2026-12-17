@@ -75,7 +75,7 @@ class EnumPolicy:
     ----------
     allowed : frozenset[str]
         Recognised enum values for this reader version.
-    fallback : str or None, optional
+    fallback : str | None, default=None
         Named fallback value returned when an unknown string value arrives.
         When ``None``, unknown values are refused by name.
     """

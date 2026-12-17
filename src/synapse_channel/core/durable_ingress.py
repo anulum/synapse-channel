@@ -89,14 +89,14 @@ class DurableIngressQuota:
 
     Parameters
     ----------
-    max_events : int
+    max_events : int, default=DEFAULT_MAX_EVENTS
         Maximum chat admissions per principal inside the window (clamped to ≥1).
-    max_bytes : int
+    max_bytes : int, default=DEFAULT_MAX_BYTES
         Maximum admitted serialized chat-frame bytes per principal inside the
         window (clamped to ≥1).
-    window_seconds : float
+    window_seconds : float, default=DEFAULT_WINDOW_SECONDS
         Sliding window length in seconds (clamped to ≥0.001).
-    max_principals : int
+    max_principals : int, default=DEFAULT_MAX_PRINCIPALS
         Maximum retained principal buckets; the least-recently used idle bucket is
         dropped when the map would grow past this bound.
     """
@@ -130,7 +130,7 @@ class DurableIngressQuota:
             Server-derived quota principal (not the free-form sender name).
         nbytes : int
             Payload byte cost of this chat (≥0).
-        now : float or None, optional
+        now : float | None, default=None
             Override for the current time, in seconds.
 
         Returns

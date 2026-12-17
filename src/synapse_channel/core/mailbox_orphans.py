@@ -69,11 +69,11 @@ class MailboxStanding:
         Directed chats after the watermark that this name has not sent itself.
     watermark : int
         Highest journalled mailbox watermark for the name (0 when none).
-    oldest_pending_ts : float or None
+    oldest_pending_ts : float | None
         Timestamp of the oldest pending chat.
-    last_activity_ts : float or None
+    last_activity_ts : float | None
         Latest journalled activity of the name, or ``None`` when it never acted.
-    roles : tuple[str, ...]
+    roles : tuple[str, ...], default=()
         The roles the name (or its receive-only sidecar) last bound; empty when
         none was journalled, and always empty for a role mailbox.
     """
@@ -298,10 +298,10 @@ def orphaned_mailboxes(
         A name counts as dormant after this many days without activity; ``0``
         includes every inactive name immediately, and a name that never acted
         is always dormant. Must be non-negative and finite.
-    active : Iterable[str], optional
+    active : Iterable[str], default=()
         Names connected now (from a live roster); a sidecar counts for its owner.
         These are never orphaned, whatever the journal says.
-    project : str or None, optional
+    project : str | None, default=None
         Keep only this project's names.
 
     Returns

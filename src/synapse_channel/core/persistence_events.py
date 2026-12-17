@@ -50,11 +50,11 @@ class EventWriter:
 
         Parameters
         ----------
-        events : iterable[tuple[str, Mapping[str, Any]]]
+        events : Iterable[tuple[str, Mapping[str, Any]]]
             Ordered ``(kind, payload)`` pairs.
-        ts : float or None, optional
+        ts : float | None, default=None
             Shared timestamp; the system clock is used when omitted.
-        durable : bool, optional
+        durable : bool, default=False
             Use ``synchronous=FULL`` for the batch commit.
 
         Returns
@@ -92,9 +92,9 @@ class EventWriter:
         follow : Callable[[int], Iterable[tuple[str, Mapping[str, Any]]]]
             Builds the further pairs from the head's sequence. It runs under the
             store's lock and must not touch the store.
-        ts : float or None, optional
+        ts : float | None, default=None
             Shared timestamp; the system clock is used when omitted.
-        durable : bool, optional
+        durable : bool, default=False
             Use ``synchronous=FULL`` for the batch commit.
 
         Returns

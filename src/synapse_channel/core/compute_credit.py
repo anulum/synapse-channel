@@ -207,9 +207,9 @@ def suggest_compute_work(
         Replayed authoritative task board; only ready exact versions qualify.
     reviewer : str
         Exact identity permitted to approve these suggestions.
-    as_of : datetime.datetime
+    as_of : datetime
         Offset-aware evaluation time.
-    max_evidence_age_seconds : int
+    max_evidence_age_seconds : int, default=604800
         Maximum age of account and reconciled balance evidence.
 
     Returns

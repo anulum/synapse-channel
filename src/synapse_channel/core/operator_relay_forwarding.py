@@ -87,26 +87,26 @@ class OperatorRelayForwarding:
 
     Parameters
     ----------
-    namespace_ownership : NamespaceOwnership or None
+    namespace_ownership : NamespaceOwnership | None
         The single-authoritative-hub map that routes a relay by namespace ownership; ``None``
         leaves every relay to the local serving handler (single-hub behaviour, no forwarding).
-    relay_peers : Mapping[str, OperatorRelayPeer] or None
+    relay_peers : Mapping[str, OperatorRelayPeer] | None
         How to reach each owning hub to relay to it, keyed by owning hub id; ``None`` forwards
         nothing and a remote-owned relay is refused with the owner named.
     relay_forwarder : RelayForwarder
         The seam that relays a request to an owning hub over the network.
-    observed_asserting_hubs : Callable[[str], Iterable[str]] or None
+    observed_asserting_hubs : Callable[[str], Iterable[str]] | None
         Runtime feed of hub ids observed asserting authority over a namespace, folded into
         ownership resolution so a partition refuses the relay; ``None`` supplies no assertions.
     hub_id : str
         This hub's stable id, stamped as the forwarded relay's origin and sender.
-    journal : EventStore or None
+    journal : EventStore | None
         The durable store the outbound audit event is written to; ``None`` records nothing.
-    send_json : Callable[[Any, dict], Awaitable[None]]
+    send_json : Callable[[Any, dict[str, Any]], Awaitable[None]]
         The hub's per-socket send (``hub.send_json``), used to reply to the requester.
-    system : Callable[..., dict]
+    system : Callable[..., dict[str, Any]]
         The hub's system-message factory (``hub.system``), used to stamp each reply.
-    acl_policy : AclPolicy or None, optional
+    acl_policy : AclPolicy | None, default=None
         The hub's access policy. Before a relay is forwarded, the local sender must hold
         ``operator-relay`` on the relay's namespace in it, with or without enforcement,
         because the forward uses this hub's own federation identity. ``None`` forwards no

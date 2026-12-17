@@ -180,7 +180,7 @@ def generate_wrapped_key_file_pkcs11(
 
     Parameters
     ----------
-    path : str or pathlib.Path
+    path : str | Path
         Destination wrapped-key file; refused when it already exists.
     module_path : str
         Filesystem path to the PKCS#11 module (``.so``/``.dll``) for the token.
@@ -188,15 +188,15 @@ def generate_wrapped_key_file_pkcs11(
         Label of the token that holds (or will hold) the key-encryption key.
     pin : str
         User PIN for the token.
-    key_label : str, optional
+    key_label : str, default=DEFAULT_KEK_LABEL
         Label of the token key-encryption key object.
-    create_kek : bool, optional
+    create_kek : bool, default=True
         Generate the key-encryption key on the token when it does not yet exist (default). When
         ``False``, an absent key is an error rather than silently created.
 
     Returns
     -------
-    pathlib.Path
+    Path
         The written wrapped-key file path.
 
     Raises
@@ -227,7 +227,7 @@ def cipher_from_wrapped_key_file_pkcs11(
 
     Parameters
     ----------
-    path : str or pathlib.Path
+    path : str | Path
         Wrapped-key file written by :func:`generate_wrapped_key_file_pkcs11`.
     module_path : str
         Filesystem path to the PKCS#11 module for the token.

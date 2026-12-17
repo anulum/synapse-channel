@@ -66,7 +66,7 @@ class ListedAttempt:
     ----------
     operation_id, attempt_id : str
         The attempt.
-    readback : str or None
+    readback : str | None
         The latest kept read-back result for this stop, or ``None``.
     reconciled : bool
         Whether an identity other than the declarer observed it after it ended,

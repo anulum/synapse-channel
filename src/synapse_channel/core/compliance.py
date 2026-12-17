@@ -85,13 +85,13 @@ def build_report(
 
     Parameters
     ----------
-    db_path : str or pathlib.Path
+    db_path : str | Path
         Existing event journal, never provisioned by this reader.
     framework : str
         ``eu-ai-act``; other labels are refused before reading storage.
     now : float
         Finite reference Unix timestamp for the calendar comparison.
-    through_seq : int or None, optional
+    through_seq : int | None, default=None
         Inclusive sequence ceiling passed to the snapshot reader.
     key_file, row_mac_key_file : str or pathlib.Path or None, optional
         Existing operator-selected storage and row-authentication keys.

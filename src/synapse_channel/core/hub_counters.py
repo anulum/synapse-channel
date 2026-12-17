@@ -33,44 +33,44 @@ class HubCounters:
 
     Attributes
     ----------
-    claims_granted : int
+    claims_granted : int, default=0
         Claim requests answered ``CLAIM_GRANTED``, including grants a hub
         applied for a forwarded (multi-hub) claim.
-    claims_denied : int
+    claims_denied : int, default=0
         Claim requests answered ``CLAIM_DENIED``.
-    releases_granted : int
+    releases_granted : int, default=0
         Releases answered ``RELEASE_GRANTED``.
-    claims_released_abandoned : int
+    claims_released_abandoned : int, default=0
         Claims released because their holder stayed offline past the lease window.
-    chat_duplicates_suppressed : int
+    chat_duplicates_suppressed : int, default=0
         Retried chats (same sender and ``client_msg_id``) answered with the first copy.
-    chat_client_id_conflicts : int
+    chat_client_id_conflicts : int, default=0
         Chats refused because their ``client_msg_id`` already named a different message.
-    chat_directed : int
+    chat_directed : int, default=0
         Chat frames addressed to a specific name, list, or glob.
-    chat_broadcast : int
+    chat_broadcast : int, default=0
         Chat frames addressed to everyone (``all`` or blank target).
-    auth_failures : int
+    auth_failures : int, default=0
         Frames refused by required per-message authentication.
-    rate_limited : int
+    rate_limited : int, default=0
         Frames refused by the per-sender rate limiter.
-    durable_ingress_refused : int
+    durable_ingress_refused : int, default=0
         Chat frames refused by the per-principal durable-ingress quota
         (events or serialized chat-frame bytes inside the sliding window).
-    federation_denied : int
+    federation_denied : int, default=0
         Frames refused by the federation gate (peered key without a
         resolvable single peer, scope mismatch, or unverified signature).
-    forwarded_claims : int
+    forwarded_claims : int, default=0
         Claim requests actually forwarded to an owning peer hub.
-    forwarded_claims_granted : int
+    forwarded_claims_granted : int, default=0
         Forwarded claim requests answered with a valid owner grant.
-    forwarded_claims_denied : int
+    forwarded_claims_denied : int, default=0
         Forwarded claim requests answered with an owner denial or malformed grant.
-    forwarded_claim_timeouts : int
+    forwarded_claim_timeouts : int, default=0
         Forwarded claim requests refused because the owning peer did not answer before timeout.
-    takeovers : int
+    takeovers : int, default=0
         Waiter takeover requests accepted (an existing binding evicted).
-    takeover_quarantines : int
+    takeover_quarantines : int, default=0
         Takeover oscillations that entered quarantine (counted at entry).
     """
 

@@ -30,17 +30,17 @@ JsonSchema = dict[str, Any]
 class CapabilityContract:
     """Declarative contract for one advertised task class.
 
-    Parameters
+    Attributes
     ----------
     task_class : str
         Routing class the contract describes, for example ``chat`` or ``rule``.
-    input_schema : dict[str, Any], optional
+    input_schema : JsonSchema, default=field(default_factory=dict)
         JSON Schema style mapping describing accepted input.
-    output_schema : dict[str, Any], optional
+    output_schema : JsonSchema, default=field(default_factory=dict)
         JSON Schema style mapping describing produced output.
-    preconditions : tuple[str, ...], optional
+    preconditions : tuple[str, ...], default=()
         Declarative checks that should hold before the task is invoked.
-    postconditions : tuple[str, ...], optional
+    postconditions : tuple[str, ...], default=()
         Declarative checks that should hold after the task completes.
     """
 

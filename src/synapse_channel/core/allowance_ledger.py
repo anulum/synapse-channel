@@ -486,13 +486,13 @@ class AllowanceAccountObservation:
         Bound allowance provider.
     status : str
         Owner-recorded account state.
-    expires_at : datetime.datetime or None
+    expires_at : datetime | None
         Recorded account lapse deadline.
     usable : bool
         Whether the account is active at the evaluation time.
     projection : AllowanceProjection
         Effective headroom and requested timeline from the production fold.
-    sign_ins : tuple of dict
+    sign_ins : tuple[dict[str, str], ...]
         Verified host, seat and observation time, without fingerprints.
     """
 
@@ -511,17 +511,17 @@ def allowance_account_observations(
 
     Parameters
     ----------
-    path : pathlib.Path
+    path : Path
         Owner-only entitlement ledger.
-    as_of : datetime.datetime
+    as_of : datetime
         Offset-aware evaluation time; later recorded or observed evidence is
         excluded from both the quota projection and sign-in presence.
-    history_since : datetime.datetime
+    history_since : datetime
         Offset-aware lower bound for retained effective timeline points.
 
     Returns
     -------
-    dict of str to AllowanceAccountObservation
+    dict[str, AllowanceAccountObservation]
         Bound account IDs and their typed observations. A missing ledger has
         no observations and is never created by this read.
 

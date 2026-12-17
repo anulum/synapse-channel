@@ -122,23 +122,23 @@ class EventQuery:
     kind : str
         Query kind: ``task_timeline``, ``task_state``, ``path_touched``,
         ``channel_events``, or ``conflicts``.
-    task_id : str
+    task_id : str, default=""
         Task id for task-scoped queries.
-    path : str
+    path : str, default=""
         Path for path-touch queries.
-    channel_id : str
+    channel_id : str, default=""
         Private-channel id for channel-event queries.
-    participant : str
+    participant : str, default=""
         Agent, target, or ``all`` selector for delivery-receipt ledger queries.
-    lower : float
+    lower : float, default=0.0
         Inclusive lower timestamp for path-touch queries.
-    upper : float
+    upper : float, default=0.0
         Inclusive upper timestamp for path-touch queries.
-    cutoff_kind : str
+    cutoff_kind : str, default=""
         ``seq`` or ``time`` for point-in-time queries.
-    cutoff : float
+    cutoff : float, default=0.0
         Sequence or timestamp cutoff for point-in-time queries.
-    raw : str
+    raw : str, default=""
         Original query text.
     """
 
@@ -274,14 +274,14 @@ def run_query(
 
     Parameters
     ----------
-    db_path : str or pathlib.Path
+    db_path : str | Path
         Path to a hub event-store database.
     query : str
         Query text (see :func:`parse_query`).
-    limit : int or None, optional
+    limit : int | None, default=None
         When given, cap the result to its most recent ``limit`` records (and
         conflict pairs); ``None`` returns every match.
-    key_file : str or pathlib.Path or None, optional
+    key_file : str | Path | None, default=None
         Owner-only SQLCipher key when the event store is encrypted.
 
     Returns

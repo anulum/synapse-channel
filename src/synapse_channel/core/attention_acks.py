@@ -123,7 +123,7 @@ class AckTracker:
 
         Returns
         -------
-        list of AckFinding
+        list[AckFinding]
             Findings keyed ``unacked:<message sequence>``.
 
         Raises

@@ -90,7 +90,7 @@ def parse_time(value: object, field: str) -> datetime:
 
     Returns
     -------
-    datetime.datetime
+    datetime
         Corresponding UTC instant.
 
     Raises

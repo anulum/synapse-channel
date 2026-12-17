@@ -75,13 +75,13 @@ class PersistentCapabilityCardHistory(CapabilityCardHistory):
 
     Parameters
     ----------
-    path : str or pathlib.Path
+    path : str | Path
         Dedicated history database. A new file is created owner-only; an
         existing file must be a regular non-symlink file owned by the current
         POSIX user with mode ``0600``.
-    max_entries : int, optional
+    max_entries : int
         Maximum retained agent/key bindings.
-    retention_seconds : float, optional
+    retention_seconds : float
         Time after card expiry for which its replay floor remains retained.
     """
 

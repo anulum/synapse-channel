@@ -36,7 +36,7 @@ REFUSE = "refuse"
 class WitnessReceipt:
     """One external receipt of a journal head.
 
-    Parameters
+    Attributes
     ----------
     root : str
         Witnessed root, opaque to the comparison.
@@ -55,11 +55,11 @@ class WitnessReceipt:
 class WitnessView:
     """What one read of a witness found.
 
-    Parameters
+    Attributes
     ----------
     reachable : bool
         Whether the witness answered. ``False`` means it could not be reached.
-    receipt : WitnessReceipt or None
+    receipt : WitnessReceipt | None
         The newest receipt, or ``None`` when the witness answered with none.
     """
 
@@ -103,7 +103,7 @@ def read_filesystem_witness(path: Path) -> WitnessView:
 
     Parameters
     ----------
-    path : pathlib.Path
+    path : Path
         Directory expected to hold ``receipt.json``. A missing path cannot be
         reached. A directory with no receipt file was reached and holds nothing.
 

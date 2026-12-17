@@ -107,7 +107,7 @@ class FeedRefused(ValueError):
     ----------
     message : str
         The refusal the consumer reads.
-    code : str
+    code : str, default=""
         A stable code a consumer may branch on; empty for most refusals.
     """
 
@@ -130,7 +130,7 @@ class FeedQuery:
         The journal instance the cursor belongs to; empty only on a first query.
     after_seq : int
         Exclusive sequence cursor.
-    kinds : tuple of str
+    kinds : tuple[str, ...]
         Requested feed kinds, a subset of :data:`FEED_KINDS`.
     limit : int
         Page size, 1 to :data:`FEED_MAX_LIMIT`.
@@ -224,12 +224,12 @@ def feed_chat_markers(values: Iterable[object]) -> tuple[str, ...]:
 
     Parameters
     ----------
-    values : iterable
+    values : Iterable[object]
         The markers the operator named.
 
     Returns
     -------
-    tuple of str
+    tuple[str, ...]
         The markers, unchanged.
 
     Raises
@@ -370,9 +370,9 @@ class LegacyBinding:
         The feed kind of the proof row.
     payload_sha256 : str
         The proof row's payload digest, as :func:`payload_sha256` computes it.
-    seq : int or None
+    seq : int | None
         The proof row's sequence, or ``None`` for a digest-only proof.
-    legacy_seq : int or None
+    legacy_seq : int | None
         The consumer's legacy cursor, at or above ``seq``; ``None`` with a
         digest-only proof, which binds at the matched row.
     """
@@ -490,7 +490,7 @@ class FeedLedger:
 
     Parameters
     ----------
-    markers : sequence of str
+    markers : Sequence[str], default=DEFAULT_FEED_CHAT_MARKERS
         The chat markers this hub serves as ``chat_marker``, checked by
         :func:`feed_chat_markers`.
     """

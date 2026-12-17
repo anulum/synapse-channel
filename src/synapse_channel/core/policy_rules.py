@@ -298,7 +298,7 @@ def evaluate_policy(
         Read-only view of the supplied release receipt and its evidence.
     config : PolicyConfig
         The validated policy; only the rules it configures are evaluated.
-    subject : str, optional
+    subject : str, default=""
         Subject label for the decisions; defaults to the receipt's task id.
 
     Returns

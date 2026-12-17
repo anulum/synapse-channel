@@ -145,7 +145,7 @@ class OutboundSender:
         ----------
         websocket : Any
             Socket that receives the backlog.
-        raws : list of str
+        raws : list[str]
             Encoded frames in journal order.
 
         Raises

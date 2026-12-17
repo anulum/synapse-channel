@@ -62,17 +62,17 @@ class RetentionPolicy:
 
     Attributes
     ----------
-    max_checkpoints_per_task : int or None
+    max_checkpoints_per_task : int | None, default=None
         Keep only the latest this-many resume checkpoints per task; older
         checkpoints below the floor are removed. ``None`` keeps every checkpoint.
         Must be at least ``1`` when set — dropping the newest checkpoint could
         lose the only surviving snapshot of a claim and so corrupt replay.
-    finding_grace_seconds : float or None
+    finding_grace_seconds : float | None, default=None
         Remove a finding whose validity window closed (``validity.valid_to`` set)
         more than this many seconds ago. ``None`` keeps every finding; a finding
         with an open window (``valid_to`` unset) is never aged out, whatever the
         grace.
-    drop_corrupt_rows : bool
+    drop_corrupt_rows : bool, default=False
         Explicitly delete quarantined rows at or below the settled floor. The CLI
         requires an archive report for this destructive recovery operation.
     """
@@ -113,14 +113,14 @@ class CompactionResult:
         Number of expired finding events deleted.
     floor_seq : int
         The floor the sweep honoured; no event above it was considered.
-    corrupt_rows_removed : int
+    corrupt_rows_removed : int, default=0
         Number of explicitly quarantined rows deleted.
-    requested_floor_seq : int or None
+    requested_floor_seq : int | None, default=None
         The floor the caller asked for; ``None`` when it equals ``floor_seq``.
-    held_by_feed_acks : tuple of (str, int)
+    held_by_feed_acks : tuple[tuple[str, int], ...], default=()
         Registered feed consumers whose acknowledgement lies below the requested
         floor; the lowest of them is ``floor_seq``.
-    passed_feed_acks : tuple of (str, int)
+    passed_feed_acks : tuple[tuple[str, int], ...], default=()
         Registered feed consumers an explicit override or release compacted past.
     """
 
@@ -243,16 +243,16 @@ def compact(
         consumer's durably ingested cursor. The function does not verify consumer
         progress. Use :meth:`~synapse_channel.core.persistence.EventStore.max_seq`
         only when every consumer has durably ingested the whole log.
-    now : float or None, optional
+    now : float | None, default=None
         Wall-clock time used to age out findings; the system clock is used when
         ``None``.
-    dry_run : bool, optional
+    dry_run : bool, default=False
         Calculate and return the exact deletion counts without changing the
         store. Used to persist a recovery archive before destructive removal.
-    past_feed_acks : bool, optional
+    past_feed_acks : bool, default=False
         Apply ``floor_seq`` even above a registered feed consumer's
         acknowledgement. The consumers passed are journalled with the floor.
-    release_feed_consumers : collection of str, optional
+    release_feed_consumers : Collection[str], default=()
         Registered feed consumers to leave out of the floor, such as one that is
         gone for good; the others still hold it. A released consumer whose
         acknowledgement lies below the floor applied is journalled as passed.

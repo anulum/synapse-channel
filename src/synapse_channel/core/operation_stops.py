@@ -184,7 +184,7 @@ def scopes_of(operation_id: str, declarer: str | None, effect: str | None) -> tu
 
     Returns
     -------
-    tuple of str
+    tuple[str, ...]
         ``operation:<id>``, then ``effect:<kind>`` and ``project:<namespace>``
         when known, then ``installation``.
     """

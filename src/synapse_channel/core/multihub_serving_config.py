@@ -76,12 +76,12 @@ class LoadedMultiHubServingConfig:
     ----------
     policy : MultiHubServingPolicy
         Deny-by-default live peer authorisation policy.
-    client_ca_file : pathlib.Path
+    client_ca_file : Path
         Operator path retained for bounded diagnostics only.
     client_ca_data : bytes
         CA bundle captured through the owner-only no-follow loader. The TLS
         context consumes these bytes and never reopens the operator path.
-    federation_store : pathlib.Path
+    federation_store : Path
         Audited federation store from which the policy was derived.
     """
 
@@ -229,7 +229,7 @@ def load_multihub_serving_config(path: str | Path) -> LoadedMultiHubServingConfi
 
     Parameters
     ----------
-    path : str or pathlib.Path
+    path : str | Path
         Versioned JSON policy document.  Relative paths inside it resolve from
         the document's directory.
 

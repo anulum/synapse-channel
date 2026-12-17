@@ -56,9 +56,9 @@ class RelayRoute:
     ----------
     kind : RelayRouteKind
         Whether to apply the relay locally, forward it to the owning peer, or refuse it.
-    peer : OperatorRelayPeer or None
+    peer : OperatorRelayPeer | None, default=None
         The route to the owning hub on :attr:`RelayRouteKind.FORWARD`; ``None`` otherwise.
-    reason : str
+    reason : str, default=""
         On :attr:`RelayRouteKind.REFUSE`, why — :data:`NO_RELAY_ROUTE` for an unrouted owner,
         or the :class:`~synapse_channel.core.namespace_ownership.OwnershipOutcome` value for an
         ungoverned or partitioned namespace. Empty for the two non-refusing routes.
@@ -79,7 +79,7 @@ def route_operator_relay(
     decision : OwnershipDecision
         The namespace-ownership resolution for the relay's target namespace, already folded
         against any observed asserting hubs so a partition forces a refusal.
-    relay_peers : Mapping[str, OperatorRelayPeer] or None
+    relay_peers : Mapping[str, OperatorRelayPeer] | None
         Relay routes keyed by owning hub id; ``None`` (or a missing entry) forwards nothing, so
         a remote-owned relay with no route is refused with the owner named.
 

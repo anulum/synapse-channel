@@ -153,15 +153,15 @@ class ProtectedExecutionFrontier:
 
     Attributes
     ----------
-    phase : str
+    phase : Literal["before_step", "started", "failed", "unknown", "complete"]
         Exact missing, started, failed, unknown or complete frontier category.
     step_index : int
         First uncompleted zero-based step, or operation count when complete.
     start : StoredOperation
         Verified one-time consumption of the exact admitted begin.
-    completed : tuple of StoredOperation
+    completed : tuple[StoredOperation, ...]
         Ordered completed step results before the frontier.
-    terminal : StoredOperation or None
+    terminal : StoredOperation | None
         Retained started/failed/unknown record, absent at missing/complete states.
     """
 

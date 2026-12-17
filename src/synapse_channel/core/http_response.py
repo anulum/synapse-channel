@@ -79,9 +79,9 @@ def read_framed(
     ----------
     response : HTTPResponse
         Open response. The caller retains ownership and must close it.
-    limit : int, optional
+    limit : int, default=DEFAULT_RESPONSE_LIMIT
         Maximum decoded body size in bytes.
-    checkpoint : callable or None, optional
+    checkpoint : Callable[[], None] | None, default=None
         Called before reading and after each read. Raise to interrupt the transfer.
 
     Returns
@@ -132,13 +132,13 @@ def read_bounded(
 
     Parameters
     ----------
-    response : object
+    response : _Readable
         An open HTTP response (``http.client.HTTPResponse``,
         ``urllib.error.HTTPError``, or any object with ``read(int)`` and an
         optional ``headers`` mapping).
-    limit : int, optional
+    limit : int, default=DEFAULT_RESPONSE_LIMIT
         Maximum bytes accepted; defaults to :data:`DEFAULT_RESPONSE_LIMIT`.
-    purpose : str, optional
+    purpose : str, default="HTTP response"
         Human name for the call, placed in every error (e.g. ``"chat backend
         response"``).
 
@@ -219,15 +219,15 @@ def fetch_http_bounded(
 
     Parameters
     ----------
-    request : str or urllib.request.Request
+    request : str | Request
         URL or request including its method, body and content headers.
     timeout : float
         Positive, finite socket timeout in seconds.
-    limit : int, optional
+    limit : int, default=DEFAULT_RESPONSE_LIMIT
         Maximum response bytes to accept.
-    allow_http : bool, optional
+    allow_http : bool, default=False
         Permit cleartext HTTP. HTTPS connections keep HTTPS on redirect.
-    purpose : str, optional
+    purpose : str, default="HTTP response"
         Human name for the response in size errors.
 
     Returns

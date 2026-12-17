@@ -112,7 +112,7 @@ def import_sqlcipher_module() -> Any:
 
     Returns
     -------
-    module
+    Any
         A DB-API 2.0 module with a ``connect`` callable compatible with
         :mod:`sqlite3`.
 
@@ -189,18 +189,18 @@ def connect_sqlcipher(
 
     Parameters
     ----------
-    path : str or pathlib.Path
+    path : str | Path
         Database file path (``:memory:`` accepted for tests).
     key : bytes
         Raw 32-byte key material.
-    check_same_thread : bool, optional
+    check_same_thread : bool, default=True
         Forwarded to the SQLCipher driver.
-    read_only : bool, optional
+    read_only : bool, default=False
         Open an existing file through SQLite's ``mode=ro`` URI form.
 
     Returns
     -------
-    connection
+    Any
         An open SQLCipher connection with the key applied and verified.
 
     Raises
@@ -235,22 +235,22 @@ def connect_event_store(
 
     Parameters
     ----------
-    path : str or pathlib.Path
+    path : str | Path
         Database file path.
-    key : bytes or None, optional
+    key : bytes | None, default=None
         Raw key bytes. Mutually exclusive with ``key_file`` when both would
         disagree; when both are set, ``key`` wins.
-    key_file : str or pathlib.Path or None, optional
+    key_file : str | Path | None, default=None
         Owner-only 32-byte key file (checked via :func:`load_key_file`).
-    check_same_thread : bool, optional
+    check_same_thread : bool, default=True
         Forwarded to the selected SQLite driver.
-    read_only : bool, optional
+    read_only : bool, default=False
         Open an existing store through SQLite's ``mode=ro`` URI form, so nothing
         is created and every write fails. The format check below still applies.
 
     Returns
     -------
-    tuple
+    tuple[Any, bool]
         ``(connection, encrypted)`` where ``encrypted`` is ``True`` when the
         SQLCipher path was used.
 
@@ -332,7 +332,7 @@ def rekey_sqlcipher_store(
 
     Parameters
     ----------
-    path : str or pathlib.Path
+    path : str | Path
         Existing encrypted event-store path.
     old_key, new_key : bytes or None, optional
         Raw key material; takes precedence over the matching key-file argument.
@@ -423,7 +423,7 @@ def rekey_sqlcipher_family(
 
     Parameters
     ----------
-    path : str or pathlib.Path
+    path : str | Path
         The event-store path given to the hub as ``--db``.
     old_key_file, new_key_file : str or pathlib.Path
         Owner-only key files: the current key and the next one.
@@ -494,13 +494,13 @@ def migrate_plaintext_to_sqlcipher(
 
     Parameters
     ----------
-    source : str or pathlib.Path
+    source : str | Path
         Existing plaintext SQLite event-store path.
-    destination : str or pathlib.Path
+    destination : str | Path
         New encrypted database path (must not exist).
-    key : bytes or None, optional
+    key : bytes | None, default=None
         Raw key bytes for the destination.
-    key_file : str or pathlib.Path or None, optional
+    key_file : str | Path | None, default=None
         Key file for the destination when ``key`` is omitted.
 
     Returns

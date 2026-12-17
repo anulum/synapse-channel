@@ -32,24 +32,24 @@ def update_task(
 
     Parameters
     ----------
-    state
+    state : SynapseState
         Candidate state supplied by the serialised mutation runner.
-    sender
+    sender : str
         Authenticated owner of this request.
-    task_id
+    task_id : str
         Task identifier already normalised by the handler.
-    status
+    status : Any
         Original optional status field.
-    note
+    note : Any
         Original optional note field.
-    data_ref
+    data_ref : Any
         Original optional data reference.
-    data
+    data : dict[str, Any]
         Original request with optional fencing or receipt fields.
 
     Returns
     -------
-    tuple
+    tuple[bool, str, TaskClaim | None]
         The original state mutation result.
     """
     ok, message = state.update_task(
@@ -75,18 +75,18 @@ def release_task(
 
     Parameters
     ----------
-    state
+    state : SynapseState
         Candidate state supplied by the serialised mutation runner.
-    sender
+    sender : str
         Authenticated owner of this request.
-    task_id
+    task_id : str
         Task identifier already normalised by the handler.
-    data
+    data : dict[str, Any]
         Original request with optional fencing or receipt fields.
 
     Returns
     -------
-    tuple
+    tuple[bool, str]
         The original state mutation result.
     """
     return state.release(sender, task_id, epoch=optional_int_field(data, "epoch"))
@@ -105,22 +105,22 @@ def handoff_task(
 
     Parameters
     ----------
-    state
+    state : SynapseState
         Candidate state supplied by the serialised mutation runner.
-    sender
+    sender : str
         Authenticated owner of this request.
-    task_id
+    task_id : str
         Task identifier already normalised by the handler.
-    to_agent
+    to_agent : str
         Recipient already checked for online presence.
-    note
+    note : Any
         Original optional note field.
-    data
+    data : dict[str, Any]
         Original request with optional fencing or receipt fields.
 
     Returns
     -------
-    tuple
+    tuple[bool, str, TaskClaim | None]
         The original state mutation result.
     """
     ok, message = state.handoff(
@@ -145,20 +145,20 @@ def save_checkpoint(
 
     Parameters
     ----------
-    state
+    state : SynapseState
         Candidate state supplied by the serialised mutation runner.
-    sender
+    sender : str
         Authenticated owner of this request.
-    task_id
+    task_id : str
         Task identifier already normalised by the handler.
-    checkpoint
+    checkpoint : str
         Resume token parsed by the handler.
-    data
+    data : dict[str, Any]
         Original request with optional fencing or receipt fields.
 
     Returns
     -------
-    tuple
+    tuple[bool, str, TaskClaim | None]
         The original state mutation result.
     """
     ok, message = state.save_checkpoint(

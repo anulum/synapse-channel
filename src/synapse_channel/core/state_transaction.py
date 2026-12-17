@@ -166,7 +166,7 @@ def durable_state_transaction(
         Exact task whose provisional mutation may need restoring.
     enabled : bool
         Capture and restore state when a durable journal is configured.
-    restore_presence : Sequence[str], optional
+    restore_presence : Sequence[str], default=()
         Agents whose presence entries belong to this mutation.
 
     Yields
@@ -237,15 +237,15 @@ class SerializedStateMutationActor:
         ----------
         subject : MutationSubject
             Copyable state mutated under this actor's serial ordering.
-        mutate : Callable
+        mutate : Callable[[MutationSubject], MutationResult]
             Synchronous transition applied to the live volatile subject or a
             private durable candidate.
-        persist : Callable or None, optional
+        persist : Callable[[MutationResult], None] | None, default=None
             Journal append run in an executor with the caller's context.
             It must return successfully only after its durable write completes.
-        publish_candidate : Callable
+        publish_candidate : Callable[[MutationSubject], None]
             Synchronously install the successfully persisted candidate.
-        publish : Callable or None, optional
+        publish : Callable[[MutationResult], None] | None, default=None
             Observe the result after live-state publication.
 
         Returns

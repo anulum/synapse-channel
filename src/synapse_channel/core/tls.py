@@ -129,7 +129,7 @@ class MTLSVerificationResult(MemberText, StrEnum):
 class MTLSTrustedPeer:
     """One operator-managed trusted peer entry.
 
-    Parameters
+    Attributes
     ----------
     peer_id : str
         Stable peer identifier.
@@ -139,7 +139,7 @@ class MTLSTrustedPeer:
         Event-signing key ids this peer may use.
     projects : frozenset[str]
         Local project namespaces this peer may address.
-    revoked : bool, optional
+    revoked : bool, default=False
         When ``True``, the peer fails verification with ``revoked_peer``.
     """
 
@@ -154,9 +154,9 @@ class MTLSTrustedPeer:
 class MTLSPeerTrustBundle:
     """Operator-managed mutual-TLS peer trust bundle.
 
-    Parameters
+    Attributes
     ----------
-    peers : Mapping[str, MTLSTrustedPeer]
+    peers : dict[str, MTLSTrustedPeer]
         Trusted peer entries keyed by peer id.
     """
 
@@ -176,7 +176,7 @@ class MTLSPeerTrustBundle:
         ----------
         peer_id : str
             Peer id expected in the trust bundle.
-        certfile : str or pathlib.Path
+        certfile : str | Path
             PEM certificate file presented by the peer.
         project : str
             Local project namespace for the connection or event.
@@ -303,7 +303,7 @@ def certificate_sha256_pin(certfile: str | Path) -> str:
 
     Parameters
     ----------
-    certfile : str or pathlib.Path
+    certfile : str | Path
         Certificate file to hash after DER canonicalisation.
 
     Returns
@@ -422,21 +422,21 @@ def build_server_ssl_context(
 
     Parameters
     ----------
-    certfile : str or pathlib.Path or None
+    certfile : str | Path | None
         PEM certificate chain file passed to ``SSLContext.load_cert_chain``.
-    keyfile : str or pathlib.Path or None
+    keyfile : str | Path | None
         PEM private-key file paired with ``certfile``.
-    client_ca_file : str or pathlib.Path or None, optional
+    client_ca_file : str | Path | None, default=None
         CA bundle used to request and verify optional client certificates.
         Ordinary clients may still connect without one; multi-hub handlers
         independently require a certificate through their serving policy.
-    client_ca_data : bytes or None, optional
+    client_ca_data : bytes | None, default=None
         Already-captured PEM CA data. Mutually exclusive with
         ``client_ca_file``; avoids reopening a validated operator path.
 
     Returns
     -------
-    ssl.SSLContext or None
+    ssl.SSLContext | None
         A TLS server context when both paths are supplied, otherwise ``None``
         when TLS is disabled.
 
@@ -480,11 +480,11 @@ def build_mutual_tls_server_ssl_context(
 
     Parameters
     ----------
-    certfile : str or pathlib.Path or None
+    certfile : str | Path | None
         PEM certificate chain file for the hub.
-    keyfile : str or pathlib.Path or None
+    keyfile : str | Path | None
         PEM private-key file paired with ``certfile``.
-    client_ca_file : str or pathlib.Path or None
+    client_ca_file : str | Path | None
         CA bundle used to verify client certificates.
 
     Returns

@@ -250,14 +250,14 @@ class AclError(SynapseError, ValueError):
 class Target:
     """A structured access target: a kind and a concrete value.
 
-    Parameters
+    Attributes
     ----------
     kind : str
         Target category, such as ``path``, ``channel``, ``agent``, ``endpoint``,
         ``board``, ``metrics``, ``dashboard``, or ``namespace``.
     value : str
         Concrete target value compared against a rule's glob pattern.
-    glob : bool, optional
+    glob : bool, default=False
         Whether ``value`` is itself an address glob, as a message target part such
         as ``PROJ/*`` is. A rule grants a glob value only when every address the
         value can match is one the rule grants (see :meth:`AclRule.matches`).
@@ -273,7 +273,7 @@ class Target:
 class AclRule:
     """One deny-by-default ACL grant.
 
-    Parameters
+    Attributes
     ----------
     permission : str
         Permission verb this rule grants (see :data:`PERMISSIONS`).
@@ -281,9 +281,9 @@ class AclRule:
         Target kind the rule applies to.
     target_pattern : str
         Glob pattern matched case-sensitively against a target value.
-    namespace : str
+    namespace : str, default=""
         Project namespace the rule is scoped to; blank matches any namespace.
-    reason : str
+    reason : str, default=""
         Human-readable decision reason recorded on a matching decision.
     """
 
@@ -441,7 +441,7 @@ def load_acl_policy(path: str | Path) -> AclPolicy:
 
     Parameters
     ----------
-    path : str or pathlib.Path
+    path : str | Path
         JSON file holding ``{"rules": [{permission, target_kind, target_pattern,
         namespace?, reason?}, ...]}``.
 

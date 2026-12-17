@@ -217,23 +217,23 @@ def read_delivery_receipt(
 
     Parameters
     ----------
-    path : str or pathlib.Path
+    path : str | Path
         Existing SQLite or SQLCipher file. A missing file and its parent remain
         absent; this function never provisions a database or a key.
     message_seq : int
         Positive durable chat sequence, not the hub's in-memory message id.
-    key_file : str or pathlib.Path or None, optional
+    key_file : str | Path | None, default=None
         Existing SQLCipher key file. Raw ``key`` takes precedence when supplied.
-    key : bytes or None, optional
+    key : bytes | None, default=None
         Raw 32-byte SQLCipher key. Omit both encryption inputs for SQLite.
-    row_mac : RowMacKey or None, optional
+    row_mac : RowMacAuthenticator | None, default=None
         Trusted enrolled row key. Authenticated stores without this key are
         unavailable. With it, the referenced event must verify, including a
         legacy-prefix event: unverified legacy data is not vouched for.
 
     Returns
     -------
-    DeliveryReceiptView or None
+    DeliveryReceiptView | None
         State and exact payload from one consistent snapshot. None means
         absent, busy, unknown schema, corrupt or unverified; it proves neither
         acceptance nor refusal. Each subsequent call sees new WAL commits.

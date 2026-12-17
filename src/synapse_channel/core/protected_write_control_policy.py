@@ -24,7 +24,7 @@ from synapse_channel.core.protected_write_unix_exchange import require_native_un
 class ProtectedWriteControlPeer:
     """Exact expected Linux peer, enrolled independently by the supervisor.
 
-    Parameters
+    Attributes
     ----------
     pid, uid, gid:
         Actual process, user and group identifiers. PID must be positive;
@@ -78,7 +78,7 @@ class ProtectedWriteControlPeer:
 class ProtectedWriteControlPolicy:
     """Immutable private wire and per-frontend application payload ceilings.
 
-    Parameters
+    Attributes
     ----------
     authority_continuity:
         Current authority epoch, independently enrolled at both ends.

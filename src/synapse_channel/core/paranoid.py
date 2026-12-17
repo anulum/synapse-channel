@@ -59,7 +59,7 @@ class ParanoidHubReport:
     ----------
     enforced : tuple[str, ...]
         Runtime settings that the CLI checked or normalised before startup.
-    missing_hooks : tuple[str, ...]
+    missing_hooks : tuple[str, ...], default=MISSING_PARANOID_HOOKS
         Controls the profile does not compose, including separately available
         opt-ins and genuinely unavailable hooks.
     """
@@ -88,7 +88,7 @@ def apply_paranoid_hub_profile(args: argparse.Namespace) -> ParanoidHubReport | 
 
     Returns
     -------
-    ParanoidHubReport or None
+    ParanoidHubReport | None
         Report for operator output when paranoid mode is enabled; ``None`` when
         the switch is off.
 

@@ -162,12 +162,12 @@ async def fetch_federation_offer(
         The peer hub's websocket URI (``ws://`` or, with TLS, ``wss://``).
     local_id : str
         The identity stamped as the request sender, so the peer addresses the offer back.
-    token : str or None, optional
+    token : str | None, default=None
         An authentication token carried on the request frame, where a secured hub gates
         the first frame. ``None`` (the default) sends no token, for an open hub.
-    timeout : float, optional
+    timeout : float, default=DEFAULT_FETCH_TIMEOUT
         Seconds the fetch waits for the offer before failing closed.
-    connector : _Connector, optional
+    connector : _Connector, default=_default_connector
         Opens the peer connection; injected for testing. Defaults to a real websocket
         client.
 

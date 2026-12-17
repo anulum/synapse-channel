@@ -200,7 +200,7 @@ def run_reproduction(
 
     Parameters
     ----------
-    db_path : str or pathlib.Path
+    db_path : str | Path
         Path to a hub event-store database.
     task_id : str
         Task id to fingerprint.

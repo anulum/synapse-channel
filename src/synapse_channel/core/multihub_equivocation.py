@@ -160,7 +160,7 @@ class MultiHubPeerQuarantinedError(MultiHubIntegrityError):
 class FederationQuarantine:
     """Digest-only evidence that prevents automatic polling of one peer.
 
-    Parameters
+    Attributes
     ----------
     peer_id : str
         Operator-visible peer identity attributed to the conflicting log.
@@ -172,9 +172,9 @@ class FederationQuarantine:
         SHA-256 fingerprint presented for the same global identity.
     detected_at : float
         Local UNIX timestamp at which the conflict was detected.
-    observer_id : str
+    observer_id : str, default=""
         Local hub or process identity that detected the conflict.
-    cause : str
+    cause : str, default=EQUIVOCATION
         Why the peer is quarantined, one of :data:`QUARANTINE_CAUSES`. For
         ``journal_instance_changed`` the sequence is the follower's cursor and the two
         fingerprints are the digests of the old and the new journal instance.

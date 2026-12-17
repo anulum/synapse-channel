@@ -79,13 +79,13 @@ class TokenSetError(SynapseError, ValueError):
 class TokenEntry:
     """One accepted connect token, identified without its secret.
 
-    Parameters
+    Attributes
     ----------
     token_id : str
         Operator-chosen identifier, used in audit records and refusals.
     digest : str
         Lowercase hex SHA-256 of :data:`TOKEN_DIGEST_DOMAIN` plus the secret.
-    agents : frozenset of str
+    agents : frozenset[str]
         Agent names the token admits; empty admits any name.
     not_before, not_after : float or None
         Validity window in POSIX seconds; ``None`` leaves that side open.
@@ -102,20 +102,20 @@ class TokenEntry:
 class TokenOutcome:
     """The verdict on one presented connect token.
 
-    Parameters
+    Attributes
     ----------
     ok : bool
         Whether the connection is admitted.
     reason : str
         Human-readable reason; names a token identifier, never a secret.
-    principal : str or None
+    principal : str | None
         Stable quota principal on success.
-    token_id : str or None
+    token_id : str | None
         Identifier of the matched entry, or ``None`` when nothing matched.
     code : str
         Stable reason code: ``admitted``, ``missing``, ``unknown``,
         ``not_yet_valid``, ``expired``, ``agent_not_bound`` or ``policy``.
-    entry : TokenEntry or None, optional
+    entry : TokenEntry | None, default=None
         The admitting entry, set only on success.
     """
 
@@ -141,11 +141,11 @@ class TokenSetObserver(Protocol):
 class PreparedTokenSet:
     """What one check of a token-set file found, before it is put in force.
 
-    Parameters
+    Attributes
     ----------
-    signature : tuple of int or None
+    signature : tuple[int, ...] | None
         The file status the next check compares against.
-    entries : tuple of TokenEntry or None
+    entries : tuple[TokenEntry, ...] | None
         The new set, or ``None`` when the file on disk cannot be put in force.
     reason, code : str or None
         Why the file cannot be put in force, and the matching code (``missing``,
@@ -217,7 +217,7 @@ def parse_token_set(text: str) -> tuple[TokenEntry, ...]:
 
     Returns
     -------
-    tuple of TokenEntry
+    tuple[TokenEntry, ...]
         The entries in file order. An empty tuple admits no connection.
 
     Raises
@@ -250,13 +250,13 @@ def load_token_set(path: Path) -> tuple[TokenEntry, ...]:
 
     Parameters
     ----------
-    path : pathlib.Path
+    path : Path
         The token-set file. It must be a single-link regular file readable by
         its owner only; symbolic links are refused.
 
     Returns
     -------
-    tuple of TokenEntry
+    tuple[TokenEntry, ...]
         The validated entries.
 
     Raises
@@ -277,12 +277,12 @@ def state_directory(path: Path) -> Path:
 
     Parameters
     ----------
-    path : pathlib.Path
+    path : Path
         The token-set file.
 
     Returns
     -------
-    pathlib.Path
+    Path
         ``.<name>.lockdir`` in the set's directory.
     """
     return path.parent / f".{path.name}.lockdir"
@@ -327,7 +327,7 @@ def status_digest(path: Path) -> str:
 
     Parameters
     ----------
-    path : pathlib.Path
+    path : Path
         The token-set file.
 
     Returns
@@ -343,17 +343,17 @@ class TokenSetAuthenticator(TokenAuthenticator):
 
     Parameters
     ----------
-    path : str or pathlib.Path
+    path : str | Path
         The token-set file. It is loaded at construction; an invalid or missing
         file at that point is an error.
-    clock : Callable[[], float], optional
+    clock : Callable[[], float], default=time.time
         Source of the current POSIX time for validity windows.
-    expiry_closes_sessions : bool, optional
+    expiry_closes_sessions : bool, default=False
         Ask the hub to close a session when the token that admitted it
         reaches ``not_after``. By default expiry refuses new connections only.
-    require_expiry : bool, optional
+    require_expiry : bool, default=False
         Admit no connection with a token that has no ``not_after``.
-    max_token_days : int or None, optional
+    max_token_days : int | None, default=None
         Admit no connection with a token whose ``not_after`` is more than this
         many days away at the moment of the connection, or that has none.
 
@@ -439,7 +439,7 @@ class TokenSetAuthenticator(TokenAuthenticator):
         ----------
         observer : TokenSetObserver
             Receives each change.
-        deferred : bool, optional
+        deferred : bool, default=False
             Queue each later call instead of making it where the change is put
             in force; :meth:`flush` makes the queued calls. An observer that
             writes a file or a journal row is attached this way, so the serving
@@ -526,7 +526,7 @@ class TokenSetAuthenticator(TokenAuthenticator):
 
         Returns
         -------
-        PreparedTokenSet or None
+        PreparedTokenSet | None
             ``None`` when the file did not change; otherwise the new set, or why
             the file on disk cannot be put in force.
         """
@@ -597,7 +597,7 @@ class TokenSetAuthenticator(TokenAuthenticator):
 
         Returns
         -------
-        tuple[bool, str, str or None]
+        tuple[bool, str, str | None]
             Verdict, reason and the quota principal on success. The reason
             names the token identifier, never its secret.
         """
@@ -672,7 +672,7 @@ def connect_token_configured(args: Any) -> bool:
 
     Parameters
     ----------
-    args : argparse.Namespace
+    args : Any
         Parsed hub arguments; ``token`` is the resolved shared secret and
         ``token_set`` the optional token-set path.
 
@@ -689,7 +689,7 @@ def metrics_token_configured(args: Any) -> bool:
 
     Parameters
     ----------
-    args : argparse.Namespace
+    args : Any
         Parsed hub arguments; ``metrics_token`` is the resolved fixed metrics
         token and ``metrics_token_set`` the optional metrics token-set path.
 

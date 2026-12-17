@@ -172,7 +172,7 @@ async def warn_stale_recipients(
     ----------
     hub : DeliveryFeedbackContext
         Hub transport and wake-capability view.
-    websocket : object
+    websocket : Any
         Sender socket receiving the private warning.
     sender, target : str
         Sender identity and original message target.
@@ -237,7 +237,7 @@ async def send_delivery_receipt(
     ----------
     hub : DeliveryFeedbackContext
         Hub transport and optional durable journal.
-    websocket : object
+    websocket : Any
         Sender socket receiving the private receipt.
     sender, target : str
         Sender identity and original message target.
@@ -461,7 +461,7 @@ async def send_and_track_delivery_receipt(
     ----------
     hub : DeliveryFeedbackContext
         Hub receipt journal and bounded pending-receipt store.
-    websocket : object
+    websocket : Any
         Sender socket receiving the immediate verdict.
     sender, target : str
         Sender identity and original message target.

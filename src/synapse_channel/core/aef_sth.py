@@ -65,7 +65,7 @@ class AefSthVerdict(MemberText, StrEnum):
 class AefSthReport:
     """One tree head's verdict for an export.
 
-    Parameters
+    Attributes
     ----------
     log_id, tree_size : str or None, int or None
         The tree head's log and size, when the tree head itself verified.

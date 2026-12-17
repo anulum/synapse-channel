@@ -93,12 +93,12 @@ def generate_key_file(path: str | Path) -> Path:
 
     Parameters
     ----------
-    path : str or pathlib.Path
+    path : str | Path
         Destination key-file path; refused when it already exists.
 
     Returns
     -------
-    pathlib.Path
+    Path
         The written key-file path.
 
     Raises
@@ -130,7 +130,7 @@ def generate_key_file_from_passphrase(
 
     Parameters
     ----------
-    path : str or pathlib.Path
+    path : str | Path
         Destination key-file path; refused when it already exists.
     passphrase : str
         Non-empty passphrase to derive the key from.
@@ -139,7 +139,7 @@ def generate_key_file_from_passphrase(
 
     Returns
     -------
-    pathlib.Path
+    Path
         The written key-file path.
 
     Raises
@@ -378,7 +378,7 @@ def generate_wrapped_key_file(
 
     Parameters
     ----------
-    path : str or pathlib.Path
+    path : str | Path
         Destination file; refused when it already exists.
     passphrase : str
         Non-empty passphrase whose scrypt-derived key wraps the data key.
@@ -387,7 +387,7 @@ def generate_wrapped_key_file(
 
     Returns
     -------
-    pathlib.Path
+    Path
         The written wrapped-key file path.
 
     Raises
@@ -423,7 +423,7 @@ def rewrap_wrapped_key_file(
 
     Parameters
     ----------
-    path : str or pathlib.Path
+    path : str | Path
         Existing wrapped-key file.
     old_passphrase : str
         The current passphrase, used to unwrap the data key.
@@ -434,7 +434,7 @@ def rewrap_wrapped_key_file(
 
     Returns
     -------
-    pathlib.Path
+    Path
         The rewrapped file path.
 
     Raises
@@ -477,7 +477,7 @@ def check_key_file(path: str | Path) -> tuple[bool, str]:
 
     Parameters
     ----------
-    path : str or pathlib.Path
+    path : str | Path
         Key-file path to check.
 
     Returns
@@ -516,7 +516,7 @@ def load_key_file(path: str | Path) -> bytes:
 
     Parameters
     ----------
-    path : str or pathlib.Path
+    path : str | Path
         Owner-only key-file path (must not be a symlink).
 
     Returns

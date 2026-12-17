@@ -194,7 +194,7 @@ class RecordKeepingExport:
         Bundle format identifier.
     merkle : MerkleRoot
         RFC 6962 commitment over exactly the selected full events.
-    entries : tuple of RecordKeepingEntry
+    entries : tuple[RecordKeepingEntry, ...]
         Metadata in ascending sequence order.
     purpose_counts : Mapping[str, int]
         Immutable category counts.
@@ -223,9 +223,9 @@ def build_export(
 
     Parameters
     ----------
-    db_path : str or pathlib.Path
+    db_path : str | Path
         Existing SQLite or SQLCipher journal.
-    through_seq : int or None, optional
+    through_seq : int | None, default=None
         Inclusive sequence ceiling; zero selects an empty prefix.
     key_file, row_mac_key_file : str or pathlib.Path or None, optional
         Existing operator-selected encryption and row-authentication keys.

@@ -35,7 +35,7 @@ class ProtectedWriteOperationsError(SynapseError, ValueError):
 class ProtectedWriteOperationLimits:
     """Explicit representation budgets and admitted root/domain/mode vocabulary.
 
-    Parameters
+    Attributes
     ----------
     max_identifier_chars:
         Upper bound for identifiers, handles and relative paths.

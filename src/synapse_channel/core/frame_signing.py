@@ -38,17 +38,17 @@ KeySource = Literal["bundle", "pin"]
 class FrameSigner:
     """The identity that proved one socket.
 
-    Parameters
+    Attributes
     ----------
     sender : str
         The name the socket bound with the proof.
     key_id : str
         Identifier of the key that signed the registration.
-    source : {"bundle", "pin"}
+    source : KeySource
         Where the key is looked up when a frame is checked.
-    last_seq : int, optional
+    last_seq : int, default=0
         Highest frame sequence accepted on the socket so far.
-    failures : int, optional
+    failures : int, default=0
         Frames refused on the socket so far.
     """
 

@@ -118,7 +118,7 @@ async def handle_inbox_query(
         Connection identity already admitted by the hub's identity and ACL gates.
     data : dict[str, Any]
         Version 1 query, exact identity, hub-bound sequence cursor and page limit.
-    websocket : object
+    websocket : Any
         Requesting transport; the response is never broadcast.
 
     Notes

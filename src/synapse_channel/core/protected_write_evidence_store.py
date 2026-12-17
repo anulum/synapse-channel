@@ -36,7 +36,7 @@ def _canonical(value: Mapping[str, object]) -> str:
 class ProtectedExecutionEvidenceStore:
     """Explicit raw-SHA content domain backed by immutable keyed operations.
 
-    Parameters
+    Attributes
     ----------
     journal:
         Already enrolled service evidence journal, not the authority ledger.

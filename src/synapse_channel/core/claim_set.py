@@ -56,7 +56,7 @@ class ClaimSetMember:
         Note stored on the lease.
     namespace : str
         Namespace used to resolve the owning hub.
-    ttl_seconds : float or None
+    ttl_seconds : float | None
         Requested lease duration. ``None`` uses the state's default.
     """
 
@@ -117,13 +117,13 @@ def grant_claim_set(
         The requested member objects. Anything other than a list is refused.
     attempt_id : str
         32 lower-case hexadecimal characters naming this attempt.
-    ownership : NamespaceOwnership or None, optional
+    ownership : NamespaceOwnership | None, default=None
         When set, every member must resolve to the same owning hub, and that
         hub must be the local one.
-    journal : EventStore or None, optional
+    journal : EventStore | None, default=None
         When set, one ``claim_set_granted`` or ``claim_set_denied`` row is
         appended. A refusal writes no claim row.
-    now : float or None, optional
+    now : float | None, default=None
         Clock used for expiry, in seconds.
 
     Returns

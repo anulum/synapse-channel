@@ -45,7 +45,7 @@ class FederatedServing:
         Whether the peer is trusted for the namespace through every trust layer.
     principal : str
         The peer's verified federation principal; empty when it is not authorised.
-    scope : tuple of ScopeGrant
+    scope : tuple[ScopeGrant, ...]
         The bounded scope the peering maps for the namespace; empty on a deny.
     scope_granted : bool
         Whether that scope grants the requested verb in the namespace. ``True`` when the
@@ -75,11 +75,11 @@ def authorise_federated_mutation(
 
     Parameters
     ----------
-    policy : MultiHubServingPolicy or None
+    policy : MultiHubServingPolicy | None
         The hub's serving policy; ``None`` authorises no peer.
-    ownership : NamespaceOwnership or None
+    ownership : NamespaceOwnership | None
         The hub's ownership map; ``None`` owns nothing.
-    observed_asserting_hubs : Callable or None
+    observed_asserting_hubs : Callable[[str], Iterable[str]] | None
         The feed of hub ids observed asserting authority over a namespace.
     sender : str
         The peer hub's registered id.
@@ -87,7 +87,7 @@ def authorise_federated_mutation(
         The peer's connection, read by the policy for its live certificate.
     namespace : str
         The namespace the request acts in.
-    verb : str or None
+    verb : str | None
         The scope verb the action needs. It has no default, so every caller states it.
         ``None`` is reserved for a dead-letter pointer: it changes no coordination state,
         it only journals an audit event and tells operators, so it needs no scope verb;
@@ -136,7 +136,7 @@ def claim_namespace(owner: str) -> str | None:
 
     Returns
     -------
-    str or None
+    str | None
         The project segment, or ``None`` for an owner with no project segment, which no
         namespace-scoped federated action may touch.
     """

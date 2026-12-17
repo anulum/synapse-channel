@@ -85,7 +85,7 @@ class ApprovalLoadReservation:
         Strictest review-time threshold among the matched rules.
     max_batch : int
         Strictest batch-size threshold among the matched rules.
-    is_emergency : bool
+    is_emergency : bool, default=False
         Whether the reserved place is an emergency admission.
     """
 
@@ -103,11 +103,11 @@ class ApprovalLoad:
     It compares and hashes by identity, because it is one hub's mutable state
     carried inside the hub's frozen configuration.
 
-    Parameters
+    Attributes
     ----------
     policy : ApprovalLoadPolicy
         The validated, declared policy.
-    clock : Callable[[], float], optional
+    clock : Callable[[], float], default=time.time
         Wall clock in Unix seconds; the hub's own by default.
     """
 

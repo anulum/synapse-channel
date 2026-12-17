@@ -42,20 +42,20 @@ async def read_frame(
 
     Parameters
     ----------
-    raw : str or bytes
+    raw : str | bytes
         WebSocket frame received from the client.
-    websocket : object
+    websocket : Any
         Socket whose host is charged and receives any refusal.
-    host_rate_limiter : RateLimiter or None
+    host_rate_limiter : RateLimiter | None
         Host quota; object frames, including heartbeats, cost one token.
-    remote_host : callable
+    remote_host : Callable[[Any], str]
         Resolve the socket's existing quota principal.
     send_json, system : callable
         The hub's transport and system-message factory.
 
     Returns
     -------
-    dict or None
+    dict[str, Any] | None
         Admitted object, or None after sending the existing private error.
         Malformed JSON and non-object frames are refused before host charging;
         mistyped routing fields are refused only after charging the host.
@@ -79,7 +79,7 @@ async def run_frame_gates(gates: Iterable[Callable[[], Awaitable[bool]]]) -> boo
 
     Parameters
     ----------
-    gates : iterable of callable
+    gates : Iterable[Callable[[], Awaitable[bool]]]
         Owning hub callbacks; True continues and False ends the frame.
         A terminal gate may have refused or already routed the frame.
 

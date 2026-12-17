@@ -45,7 +45,7 @@ class HubBroadcaster:
     relay : RelayMirror
         Mirror every broadcast is written to before it fans out, so a disconnected
         observer can catch up from the file later.
-    system : Callable[..., dict]
+    system : Callable[..., dict[str, Any]]
         The hub's system-message factory (``hub.system``), used to stamp a presence
         update with the hub id.
     online_agents : Callable[[], list[str]]
@@ -77,7 +77,7 @@ class HubBroadcaster:
         ----------
         websocket : Any
             Socket that receives the backlog.
-        frames : list of dict
+        frames : list[dict[str, Any]]
             Replay frames in journal order.
         """
         await self._sender.send_backlog(websocket, [json.dumps(frame) for frame in frames])

@@ -73,7 +73,7 @@ class StoreFormatRefused(ValueError):
         The refused store's path, for the operator.
     floor : int
         The store's recorded format floor.
-    floor_release : str or None
+    floor_release : str | None
         The release that raised the floor to that value, when the store records it.
     reader_release : str
         The release that refused the store.
@@ -100,7 +100,7 @@ def stored_store_format(connection: Any) -> int:
 
     Parameters
     ----------
-    connection : connection
+    connection : Any
         An open SQLite or SQLCipher DB-API connection to the event store.
 
     Returns
@@ -149,12 +149,12 @@ def read_journal_instance(connection: Any) -> JournalInstance | None:
 
     Parameters
     ----------
-    connection : connection
+    connection : Any
         An open SQLite or SQLCipher DB-API connection to the event store.
 
     Returns
     -------
-    JournalInstance or None
+    JournalInstance | None
         The recorded instance, or ``None`` for a store that has none yet: no record
         table, a record from before the instance columns, or no value written.
     """
@@ -200,7 +200,7 @@ def forget_copied_journal_instance(connection: Any) -> None:
 
     Parameters
     ----------
-    connection : connection
+    connection : Any
         The new copy's connection, before :func:`record_store_format`.
     """
     if {"journal_instance", "instance_floor"} <= _record_columns(connection):
@@ -221,9 +221,9 @@ def refuse_newer_store_format(connection: Any, *, path: str | Path, reader_relea
 
     Parameters
     ----------
-    connection : connection
+    connection : Any
         An open connection to the event store; only reads are issued.
-    path : str or pathlib.Path
+    path : str | Path
         The store's path, named in the refusal.
     reader_release : str
         This release's version, named in the refusal.
@@ -256,12 +256,12 @@ def receipt_backfill_watermark(connection: Any) -> int | None:
 
     Parameters
     ----------
-    connection : connection
+    connection : Any
         An open SQLite or SQLCipher DB-API connection to the event store.
 
     Returns
     -------
-    int or None
+    int | None
         The durably recorded ``receipt_backfill_through_seq`` watermark, or
         ``None`` for a new or pre-watermark store.
     """
@@ -286,7 +286,7 @@ def record_receipt_backfill_watermark(connection: Any, *, through_seq: int) -> i
 
     Parameters
     ----------
-    connection : connection
+    connection : Any
         The store owner's connection, after :func:`record_store_format`.
     through_seq : int
         Highest receipt event sequence covered by backfill or transactional writes.
@@ -326,7 +326,7 @@ def record_store_format(connection: Any, *, release: str) -> int:
 
     Parameters
     ----------
-    connection : connection
+    connection : Any
         The store owner's connection, after :func:`refuse_newer_store_format` passed.
     release : str
         This release's version.

@@ -52,7 +52,7 @@ def journal_due_leases(state: SynapseState, journal: _LapseLog | None, now: floa
     ----------
     state : SynapseState
         Live coordination state of the hub.
-    journal : event log or None
+    journal : _LapseLog | None
         The hub's durable log, or ``None`` for a hub without one.
     now : float
         Sweep clock, in seconds.
@@ -73,7 +73,7 @@ def journal_lapsed_leases(state: SynapseState, store: _LapseLog, now: float) -> 
     ----------
     state : SynapseState
         Live coordination state the sweep reads and, on a new release, updates.
-    store : event log
+    store : _LapseLog
         Durable log of the live hub. This function appends; replay must not pass one.
     now : float
         Sweep clock, in seconds.

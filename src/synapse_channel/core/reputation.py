@@ -131,7 +131,7 @@ def run_reputation(
 
     Parameters
     ----------
-    db_path : str or pathlib.Path
+    db_path : str | Path
         Existing SQLite or SQLCipher event journal; never created or migrated.
     as_of, since : float or None, optional
         Finite reference clock and inclusive evidence timestamp filter.

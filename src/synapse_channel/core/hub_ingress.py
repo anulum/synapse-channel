@@ -95,14 +95,14 @@ class HubIngress:
         The live socket registry; ``socket_agent`` (for the already-bound check)
         and ``resolve_sender`` are read fresh on each call so membership changes
         are always reflected.
-    authenticator : TokenAuthenticator or None
+    authenticator : TokenAuthenticator | None
         When set, a socket's first frame must present a valid shared-secret token
         or it is refused and closed; ``None`` leaves the hub open (a loopback bind).
     enable_metrics : bool
         Whether the hub also serves HTTP ``/metrics`` and ``/health``; consulted by
         the exposure guard because a served-but-untokened metrics endpoint is a
         problem off loopback.
-    metrics_token : str or None
+    metrics_token : str | None
         The token gating the metrics endpoint, if any; ``None`` leaves it open.
     metrics_query_token_ok : bool
         Whether the metrics token may be presented as a ``?token=`` query parameter;
@@ -110,21 +110,21 @@ class HubIngress:
     insecure_off_loopback : bool
         When ``True`` the exposure guard warns and proceeds instead of raising
         :class:`~synapse_channel.core.hub_exposure.InsecureBindError`.
-    send_json : Callable[[Any, dict], Awaitable[None]]
+    send_json : Callable[[Any, dict[str, Any]], Awaitable[None]]
         The hub's per-socket send (``hub.send_json``), used to deliver the
         auth-denied and name-conflict replies.
-    system : Callable[..., dict]
+    system : Callable[..., dict[str, Any]]
         The hub's system-message factory (``hub.system``), used to stamp those
         replies with the hub id.
-    token_audit : TokenAudit or None, optional
+    token_audit : TokenAudit | None, default=None
         Journal writer for token-set admissions and refusals; ``None`` records
         nothing.
-    token_sessions : TokenSessions or None, optional
+    token_sessions : TokenSessions | None, default=None
         Follows sessions admitted by an expiring token; ``None`` follows none.
-    metrics_token_set : TokenAuthenticator or None, optional
+    metrics_token_set : TokenAuthenticator | None, default=None
         The token set gating the metrics endpoint beside (or instead of)
         ``metrics_token``; consulted by the exposure guard like the fixed token.
-    secret_watches : Sequence of SecretWatch, optional
+    secret_watches : Sequence[SecretWatch], default=()
         The periodic checks of other rotating secret files, such as a metrics
         token set or a per-message key set; they run beside the connect-token
         loop.

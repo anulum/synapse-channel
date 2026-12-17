@@ -94,7 +94,7 @@ class ProtectedWriterSequence:
     ----------
     root_descriptor : int
         Borrowed descriptor for the existing private counter directory.
-    root_identity : tuple of int
+    root_identity : tuple[int, int]
         Enrolled device and inode of that directory.
     name : str
         Exact ASCII basename, at most 128 characters; no path traversal.
@@ -104,7 +104,7 @@ class ProtectedWriterSequence:
         Nonempty credential identifier without NUL bytes.
     sender : str
         Nonempty writer identity without NUL bytes; bound together with key_id.
-    create : bool, optional
+    create : bool, default=False
         Exclusively initialize a newly enrolled credential incarnation. Existing
         incarnations reopen their retained file with the default False.
 

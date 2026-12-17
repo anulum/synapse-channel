@@ -147,7 +147,7 @@ class GenerationRecord:
         ``"applied"`` or ``"sealed"``.
     artefact : str
         Lower-case 64-character SHA-256 hex digest.
-    schema : str
+    schema : str, default=GENERATION_SCHEMA
         Fixed ``"synapse-generation.v1"`` schema tag.
     """
 
@@ -230,14 +230,14 @@ def validate_chain_dir(
 
     Parameters
     ----------
-    chain : str or pathlib.Path
+    chain : str | Path
         Candidate chain directory.
-    statfs_probe : callable, optional
+    statfs_probe : StatfsProbe, default=_linux_statfs_type
         Filesystem-type probe returning an integer ``statfs`` magic or ``None``.
 
     Returns
     -------
-    pathlib.Path
+    Path
         Validated ``Path`` object.
     """
     target = Path(chain)
@@ -274,9 +274,9 @@ def chain_head(chain: str | Path, *, statfs_probe: StatfsProbe = _linux_statfs_t
 
     Parameters
     ----------
-    chain : str or pathlib.Path
+    chain : str | Path
         Owner-only local generation chain directory.
-    statfs_probe : callable, optional
+    statfs_probe : StatfsProbe, default=_linux_statfs_type
         Filesystem-type probe for ``validate_chain_dir``.
 
     Returns
@@ -377,16 +377,16 @@ def read_generation(
 
     Parameters
     ----------
-    chain : str or pathlib.Path
+    chain : str | Path
         Owner-only local generation chain directory.
     number : int
         Generation number ``>= 1`` to read.
-    statfs_probe : callable, optional
+    statfs_probe : StatfsProbe, default=_linux_statfs_type
         Filesystem-type probe for ``validate_chain_dir``.
 
     Returns
     -------
-    GenerationRecord or None
+    GenerationRecord | None
         Verified generation record, or ``None`` if the slot file does not exist.
     """
     checked = _require_generation_int(number, allow_zero=False, label="generation")
@@ -443,7 +443,7 @@ def publish_generation(
 
     Parameters
     ----------
-    chain : str or pathlib.Path
+    chain : str | Path
         Owner-only local generation chain directory.
     base : int
         Declared pre-state generation (``0`` for an empty chain).
@@ -453,7 +453,7 @@ def publish_generation(
         Attempt identifier claiming ``base + 1``.
     artefact : str
         Lower-case 64-hex SHA-256 of the deployed artefact.
-    statfs_probe : callable, optional
+    statfs_probe : StatfsProbe, default=_linux_statfs_type
         Filesystem-type probe for ``validate_chain_dir``.
 
     Returns
@@ -493,7 +493,7 @@ def seal_generation(
 
     Parameters
     ----------
-    chain : str or pathlib.Path
+    chain : str | Path
         Owner-only local generation chain directory.
     base : int
         Declared pre-state generation of the open attempt.
@@ -501,7 +501,7 @@ def seal_generation(
         Operation identifier.
     attempt : str
         Attempt identifier being sealed.
-    statfs_probe : callable, optional
+    statfs_probe : StatfsProbe, default=_linux_statfs_type
         Filesystem-type probe for ``validate_chain_dir``.
 
     Returns

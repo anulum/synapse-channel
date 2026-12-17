@@ -51,17 +51,17 @@ class EventReader:
 
         Parameters
         ----------
-        through_seq : int or None, optional
+        through_seq : int | None, default=None
             Inclusive sequence ceiling; events after it are not yielded. ``None``
             streams the whole log.
-        kinds : Iterable[str] or None, optional
+        kinds : Iterable[str] | None, default=None
             When given, restrict the stream to these event kinds; an empty
             iterable yields nothing. ``None`` streams every kind.
-        after_seq : int or None, optional
+        after_seq : int | None, default=None
             Exclusive sequence floor; only events after it are yielded, so an
             incremental fold reads just what it has not seen. ``None`` starts at
             the beginning of the log.
-        apply_row_quarantine : bool, optional
+        apply_row_quarantine : bool, default=True
             Return rows quarantined by :meth:`enable_row_mac` as markers (the
             default). The Merkle commitment passes ``False`` to fold the raw rows.
 
@@ -112,11 +112,11 @@ class EventReader:
         after_seq : int
             Exclusive lower bound; only events with ``seq > after_seq`` are
             returned. Pass ``0`` for the whole log.
-        kinds : Iterable[str] or None, optional
+        kinds : Iterable[str] | None, default=None
             When given, restrict the result to these event kinds (e.g.
             :data:`~synapse_channel.core.journal.MEMORY_KINDS`); an empty iterable
             returns nothing. ``None`` returns every kind.
-        limit : int or None, optional
+        limit : int | None, default=None
             Cap the batch size (floored at ``0``); ``None`` returns all matching
             events. The cap applies after ordering, so repeated calls walk the log
             forward in fixed-size batches.
@@ -149,16 +149,16 @@ class EventReader:
 
         Parameters
         ----------
-        kinds : Iterable[str] or None, optional
+        kinds : Iterable[str] | None, default=None
             When given, restrict the result to these event kinds. An empty
             iterable returns nothing. ``None`` includes every kind.
-        limit : int or None, optional
+        limit : int | None, default=None
             How many of the newest rows to read, floored at zero. ``None``
             reads the whole log.
 
         Returns
         -------
-        list of StoredEvent
+        list[StoredEvent]
             Matching events ordered by ascending sequence, so the last item
             is the newest.
         """
@@ -249,7 +249,7 @@ class EventReader:
 
         Parameters
         ----------
-        through_seq : int or None, optional
+        through_seq : int | None, default=None
             Inclusive sequence ceiling. ``None`` scans the complete event log.
 
         Returns

@@ -85,7 +85,7 @@ def resolve_preopen_host(host_path: str, *, approved_roots: Sequence[str] = ()) 
     ----------
     host_path : str
         The host directory a filesystem grant names.
-    approved_roots : sequence of str, optional
+    approved_roots : Sequence[str], default=()
         Operator-approved workspace roots the resolved path must fall under. Empty (the default)
         applies no root constraint.
 
@@ -160,7 +160,7 @@ def check_preopen_host(host_path: str, *, approved_roots: Sequence[str] = ()) ->
     ----------
     host_path : str
         The host directory a filesystem grant names.
-    approved_roots : sequence of str, optional
+    approved_roots : Sequence[str], default=()
         Operator-approved workspace roots the resolved path must fall under. Empty (the default)
         applies no root constraint.
 

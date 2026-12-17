@@ -90,9 +90,9 @@ def bundle_entry(role: str, source_path: Path, copy_path: Path) -> BundleEntry:
     ----------
     role : str
         Storage role of the profile file.
-    source_path : pathlib.Path
+    source_path : Path
         Profile path the copy was taken from.
-    copy_path : pathlib.Path
+    copy_path : Path
         The copy, written inside the bundle directory.
 
     Returns
@@ -122,7 +122,7 @@ def write_bundle_manifest(
 
     Parameters
     ----------
-    bundle_dir : pathlib.Path
+    bundle_dir : Path
         The bundle directory, which already holds every copy.
     entries : Sequence[BundleEntry]
         One entry per copy, in profile order.
@@ -131,7 +131,7 @@ def write_bundle_manifest(
 
     Returns
     -------
-    pathlib.Path
+    Path
         The owner-only manifest path.
     """
     seal = cipher.encrypt(hashlib.sha256(_canonical_bytes(entries)).digest())
@@ -188,7 +188,7 @@ def read_bundle_manifest(manifest_path: Path, cipher: AtRestCipher) -> tuple[Bun
 
     Parameters
     ----------
-    manifest_path : pathlib.Path
+    manifest_path : Path
         The manifest written by backup.
     cipher : AtRestCipher
         The profile key the bundle was sealed with.
@@ -233,12 +233,12 @@ def restore_targets(
         The sealed manifest entries.
     surfaces : Iterable[AtRestSurface]
         The profile given to restore; only its paths may be written.
-    manifest_path : pathlib.Path
+    manifest_path : Path
         The manifest, for error messages.
 
     Returns
     -------
-    tuple[pathlib.Path, ...]
+    tuple[Path, ...]
         One profile path per entry, in entry order.
 
     Raises
@@ -272,7 +272,7 @@ def read_bundle_copy(bundle_dir: Path, entry: BundleEntry) -> bytes:
 
     Parameters
     ----------
-    bundle_dir : pathlib.Path
+    bundle_dir : Path
         The directory holding the manifest.
     entry : BundleEntry
         The sealed entry naming the copy.

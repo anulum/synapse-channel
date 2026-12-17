@@ -188,11 +188,11 @@ def inspect_commit(repo: Path, commit: str, *, prior: AuthorBinding | None = Non
 
     Parameters
     ----------
-    repo : pathlib.Path
+    repo : Path
         Local repository checkout containing the object.
     commit : str
         Full 40- or 64-character commit object id.
-    prior : AuthorBinding, optional
+    prior : AuthorBinding | None, default=None
         Existing evidence for replay. Only reproduce an abbreviated diff when
         its bytes hash to the recorded digest for this exact commit.
 

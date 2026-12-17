@@ -192,7 +192,7 @@ def sync_evidence(
 
     Parameters
     ----------
-    path : pathlib.Path
+    path : Path
         Owner-local queue database.
     source : str
         ``hub``, ``quota`` or ``review``. Each source is reconciled independently.
@@ -253,11 +253,11 @@ def queue_view(path: Path, *, now: float, observer_age_limit: float = 300.0) -> 
 
     Parameters
     ----------
-    path : pathlib.Path
+    path : Path
         Owner-local queue database.
     now : float
         Wall-clock evaluation timestamp.
-    observer_age_limit : float
+    observer_age_limit : float, default=300.0
         Maximum time since a successful source observation.
 
     Returns
@@ -304,7 +304,7 @@ def set_alert_state(
 
     Parameters
     ----------
-    path : pathlib.Path
+    path : Path
         Owner-local queue database.
     key : str
         Exact alert key.
@@ -312,7 +312,7 @@ def set_alert_state(
         ``resolve`` or ``snooze``.
     now : float
         Wall-clock transition timestamp.
-    until : float or None
+    until : float | None, default=None
         Future wake time for ``snooze``.
 
     Returns
@@ -357,13 +357,13 @@ def mark_notified(
 
     Parameters
     ----------
-    path : pathlib.Path
+    path : Path
         Owner-local queue database.
     keys : Sequence[str]
         Unique alert keys represented by the preview, at most 50.
     now : float
         Receipt timestamp used to check expiry and snoozes.
-    expected : Mapping[str, str] or None
+    expected : Mapping[str, str] | None, default=None
         Exact ``source_revision:state`` seen for each key before delivery.
         Omit only to acknowledge the current versions without a prior snapshot.
 

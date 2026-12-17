@@ -96,7 +96,7 @@ def presence_holders(
     ----------
     online : Iterable[str]
         Every connected name.
-    wake_capabilities : Mapping[str, object] or None
+    wake_capabilities : Mapping[str, object] | None
         The ``who`` answer's ``wake_capabilities``: each name's declared capability.
 
     Returns

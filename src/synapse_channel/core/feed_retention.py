@@ -58,7 +58,7 @@ class FeedAckFloor:
     ----------
     floor : int
         The lowest of the consumers' highest acknowledgements.
-    consumers : tuple of (str, int)
+    consumers : tuple[tuple[str, int], ...]
         Each registered consumer with its highest acknowledgement, by name.
     """
 
@@ -152,7 +152,7 @@ def feed_ack_floor(journal: RetentionJournal) -> FeedAckFloor | None:
 
     Returns
     -------
-    FeedAckFloor or None
+    FeedAckFloor | None
         The lowest highest acknowledgement and every registered consumer, or
         ``None`` when the journal has no instance or no acknowledgement in it.
     """
@@ -176,7 +176,7 @@ def applied_compaction_floor(
         The journal to read.
     instance : str
         The journal instance whose compactions count.
-    after_seq : int, optional
+    after_seq : int, default=0
         Read only the floor events above this sequence; the feed ledger passes
         the sequence it has already read through.
 

@@ -90,7 +90,7 @@ def current_approval(
 
     Returns
     -------
-    ApprovalFact or None
+    ApprovalFact | None
         The latest approval note on the digest with its bypass and gate
         findings, or ``None`` when no note names the digest or the latest one
         is a request or a rejection.

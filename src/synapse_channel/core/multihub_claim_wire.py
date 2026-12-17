@@ -82,7 +82,7 @@ class ClaimWireError(SynapseError, ValueError):
 class ClaimForwardRequest:
     """A non-owning hub's request that the owning hub grant a claim on a claimant's behalf.
 
-    Parameters
+    Attributes
     ----------
     namespace : str
         The namespace the claim concerns; the owning hub verifies it owns this before
@@ -108,7 +108,7 @@ class ClaimForwardRequest:
 class ClaimForwardResult:
     """The owning hub's authoritative answer to a forwarded claim, relayed to the client.
 
-    Parameters
+    Attributes
     ----------
     granted : bool
         Whether the owning hub granted the claim.
@@ -118,9 +118,9 @@ class ClaimForwardResult:
         The namespace the claim concerned. Non-empty.
     owner_hub_id : str
         The id of the owning hub that produced this answer. Non-empty.
-    detail : str
+    detail : str, default=""
         The human-readable grant or denial message; may be empty.
-    grant : Mapping[str, Any] or None
+    grant : Mapping[str, Any] | None, default=None
         On a grant, the authentic grant fields (owner, lease, status, paths, epoch,
         version, checkpoint, git) the forwarding hub relays as a ``CLAIM_GRANTED``. ``None``
         on a denial.

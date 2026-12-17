@@ -207,7 +207,7 @@ def verify_protected_parent_bindings(
 
     Returns
     -------
-    tuple
+    tuple[tuple[tuple[str, str], tuple[str, str]], ...]
         Deferred target/parent pairs beneath earlier planned mkdir operations.
         The executor must inspect their actual identities after directory creation.
 

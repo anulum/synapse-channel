@@ -146,12 +146,12 @@ class OperationReport:
     as_of_seq, as_of : int, float
         The store's last row: its sequence and the hub's time, the clock a silent
         attempt is judged by.
-    custody : str
+    custody : str, default=CUSTODY
         Always :data:`CUSTODY`: custody is not a record this hub keeps.
-    recomputed_sha256 : str
+    recomputed_sha256 : str, default=""
         The kept intent's digest as this reader recomputes it from the intent's
         canonical bytes; empty when no intent was kept.
-    intent_fields : tuple
+    intent_fields : tuple[tuple[str, str], ...], default=()
         The kept intent's fields in canonical order, each with its value's
         canonical JSON text; empty when no intent was kept.
     """

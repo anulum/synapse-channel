@@ -39,14 +39,14 @@ def prepare_claim(
 
     Parameters
     ----------
-    application
+    application : ClaimApplication
         Authoritative mutation outcome to represent.
-    hub
+    hub : LeasingContext
         Transport and state context whose response factory is used.
 
     Returns
     -------
-    OperationDraft or None
+    OperationDraft | None
         Committed response and events, or None when the mutation was denied.
     """
     from synapse_channel.core.handlers.leasing import claim_grant_fields
@@ -78,18 +78,18 @@ def prepare_task_update(
 
     Parameters
     ----------
-    result
+    result : tuple[bool, str, TaskClaim | None]
         Authoritative mutation outcome to represent.
-    hub
+    hub : LeasingContext
         Transport and state context whose response factory is used.
-    sender
+    sender : str
         Authenticated owner of this request.
-    task_id
+    task_id : str
         Task identifier already normalised by the handler.
 
     Returns
     -------
-    OperationDraft or None
+    OperationDraft | None
         Committed response and events, or None when the mutation was denied.
     """
     ok, message, claim = result
@@ -125,22 +125,22 @@ def prepare_release(
 
     Parameters
     ----------
-    result
+    result : tuple[bool, str]
         Authoritative mutation outcome to represent.
-    hub
+    hub : LeasingContext
         Transport and state context whose response factory is used.
-    sender
+    sender : str
         Authenticated owner of this request.
-    task_id
+    task_id : str
         Task identifier already normalised by the handler.
-    data
+    data : dict[str, Any]
         Original request with optional fencing or receipt fields.
-    prepared_progress
+    prepared_progress : list[ProgressNote]
         Operation-owned progress slot restored only after commit.
 
     Returns
     -------
-    OperationDraft or None
+    OperationDraft | None
         Committed response and events, or None when the mutation was denied.
     """
     ok, message = result
@@ -202,22 +202,22 @@ def prepare_handoff(
 
     Parameters
     ----------
-    result
+    result : tuple[bool, str, TaskClaim | None]
         Authoritative mutation outcome to represent.
-    hub
+    hub : LeasingContext
         Transport and state context whose response factory is used.
-    sender
+    sender : str
         Authenticated owner of this request.
-    task_id
+    task_id : str
         Task identifier already normalised by the handler.
-    to_agent
+    to_agent : str
         Recipient already checked for online presence.
-    prepared_progress
+    prepared_progress : list[ProgressNote]
         Operation-owned progress slot restored only after commit.
 
     Returns
     -------
-    OperationDraft or None
+    OperationDraft | None
         Committed response and events, or None when the mutation was denied.
     """
     ok, message, claim = result
@@ -283,18 +283,18 @@ def prepare_checkpoint(
 
     Parameters
     ----------
-    result
+    result : tuple[bool, str, TaskClaim | None]
         Authoritative mutation outcome to represent.
-    hub
+    hub : LeasingContext
         Transport and state context whose response factory is used.
-    sender
+    sender : str
         Authenticated owner of this request.
-    task_id
+    task_id : str
         Task identifier already normalised by the handler.
 
     Returns
     -------
-    OperationDraft or None
+    OperationDraft | None
         Committed response and events, or None when the mutation was denied.
     """
     ok, message, claim = result

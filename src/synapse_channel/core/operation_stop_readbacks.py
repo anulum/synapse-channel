@@ -90,7 +90,7 @@ class StopReadback:
         The listed attempt.
     result : str
         One of :data:`READBACK_RESULTS`.
-    reason : str
+    reason : str, default=""
         For ``unread``, one of :data:`UNREAD_REASONS`; otherwise empty.
     marker_ref, object_format, marker_object : str
         The marker read back; required for ``sealed`` and ``applied``, optional
@@ -376,7 +376,7 @@ def readback_mismatch(
         The decoded record.
     operation_id : str
         The attempt's operation.
-    intent_sha256 : str or None
+    intent_sha256 : str | None
         The intent digest the hub holds for the operation.
     marked : bool
         Whether the operation's declared effect has a marker at a system of
@@ -386,7 +386,7 @@ def readback_mismatch(
 
     Returns
     -------
-    str or None
+    str | None
         ``readback_mismatch`` when the result or the marker is not what the hub
         recomputes, ``attempt_open`` for a ``sealed`` result of an attempt
         that no seal record has ended yet, else ``None``.

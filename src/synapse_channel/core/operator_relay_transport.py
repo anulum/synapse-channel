@@ -83,14 +83,14 @@ class OperatorRelayPeer:
     ----------
     uri : str
         The owning hub's websocket URI (``ws://`` or, with TLS, ``wss://``).
-    token : str, PeerTokenFile or None
+    token : PeerToken, default=None
         An authentication token carried on the relayed request where the owner gates the
         first frame, a token file being read at each relay; ``None`` for an open or
         mutual-TLS-only owner. The origin hub holds this
         so the operator relaying through it never needs the peer's credentials directly.
-    connector : Connector or None
+    connector : Connector | None, default=field(default=None, repr=False, compare=False)
         Pinned, optionally client-authenticated connection factory.
-    signer : PeerRegistrationSigner or None
+    signer : PeerRegistrationSigner | None, default=field(default=None, repr=False, compare=False)
         Signs relayed requests with this hub's identity key; ``None`` sends them unsigned.
     """
 
@@ -213,16 +213,16 @@ async def relay_operator_action(
         The identity stamped as the request sender, so the peer addresses the result back and
         its serving policy authorises this origin as the relaying peer. It must match a grant
         the peer's serving policy holds, or the relay is refused.
-    token : str, PeerTokenFile or None, optional
+    token : PeerToken, default=None
         An authentication token carried on the request frame, where a secured hub gates the
         first frame; a token file is read now, so a replaced file is used by this relay.
         ``None`` (the default) sends no token, for an open hub.
-    timeout : float, optional
+    timeout : float, default=DEFAULT_RELAY_TIMEOUT
         Seconds the relay waits for the result before failing closed.
-    connector : _Connector, optional
+    connector : _Connector, default=_default_connector
         Opens the peer connection; injected for testing. Defaults to a real websocket client.
 
-    signer : PeerRegistrationSigner or None, optional
+    signer : PeerRegistrationSigner | None, default=None
         Signs the frame with this hub's identity key, so a peer that requires identity
         binding admits it without a client certificate. ``None`` sends it unsigned.
 

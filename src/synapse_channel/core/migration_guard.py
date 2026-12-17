@@ -56,7 +56,7 @@ def migration_violation(statement: str) -> str | None:
 
     Returns
     -------
-    str or None
+    str | None
         ``sqlite_sequence`` when the statement names the counter,
         ``events_autoincrement`` when it recreates the event table without the
         counter, and ``None`` otherwise. A statement that does both reports the
@@ -75,7 +75,7 @@ def require_safe_migration(statements: Sequence[str]) -> None:
 
     Parameters
     ----------
-    statements : sequence of str
+    statements : Sequence[str]
         The migration's declared statements, in order.
 
     Raises

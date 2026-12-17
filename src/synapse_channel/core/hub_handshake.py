@@ -70,7 +70,7 @@ def trusted_host_authorities(
         The address passed to ``websockets.serve`` / ``synapse hub --host``.
     bind_port : int
         The listening port.
-    advertised_host : str or None
+    advertised_host : str | None, default=None
         Optional operator-advertised authority (``host`` or ``host:port``) for
         reverse-proxy or off-loopback deployment. Required for non-loopback
         binds that use a bind-all sentinel (``0.0.0.0`` / ``::``).
@@ -108,9 +108,9 @@ def handshake_allowed(
 
     Parameters
     ----------
-    origin_header : str or None
+    origin_header : str | None
         Raw ``Origin`` header, or ``None`` when absent.
-    host_header : str or None
+    host_header : str | None
         Raw ``Host`` header.
     allowed_origins : tuple[str, ...]
         Normalised concrete origins operators explicitly allow. Empty means no
@@ -170,7 +170,7 @@ def handshake_guard_response(
 
     Returns
     -------
-    Response or None
+    Response | None
         ``None`` when the upgrade may proceed. Otherwise a ``403`` response: for
         a request that does not carry exactly one ``Host`` and at most one
         ``Origin`` header, and for any request :func:`handshake_allowed` refuses.

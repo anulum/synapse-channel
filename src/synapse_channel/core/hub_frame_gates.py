@@ -76,22 +76,22 @@ class HubFrameGates:
     message_replay : MessageReplayCache
         The shared replay cache that rejects a re-sent signed frame; the same
         instance the hub holds, so freshness and nonce state survive across gates.
-    signed_event_trust_bundle : EventSignatureTrustBundle or None
+    signed_event_trust_bundle : EventSignatureTrustBundle | None
         Ed25519 trust bundle accepted as the signed-event verification path; ``None``
         leaves HMAC frame authentication as the only enforcing path.
     require_acl : bool
         Whether the ACL is enforced. With enforcement off (or no policy) every frame
         is allowed through the ACL gate.
-    acl_policy : AclPolicy or None
+    acl_policy : AclPolicy | None
         The policy a mutating frame is authorised against when enforcement is on.
-    namespace_ownership : NamespaceOwnership or None
+    namespace_ownership : NamespaceOwnership | None
         The single-authoritative-hub map that routes claims by namespace ownership;
         ``None`` lets this hub grant claims in every namespace (single-hub behaviour).
-    observed_asserting_hubs : Callable[[str], Iterable[str]] or None
+    observed_asserting_hubs : Callable[[str], Iterable[str]] | None
         Runtime feed of hub ids observed asserting authority over a namespace, so a
         partition refuses every grant until it is re-established; ``None`` supplies no
         assertions and ownership resolves from the static map alone.
-    claim_peers : dict[str, ClaimForwardPeer] or None
+    claim_peers : dict[str, ClaimForwardPeer] | None
         How to reach each owning hub to forward a claim it owns, keyed by owning hub
         id; ``None`` forwards nothing and a remote-owned claim is refused with the
         owner named.
@@ -102,9 +102,9 @@ class HubFrameGates:
     hub_id : str
         This hub's stable id, stamped as the forwarding hub's local id on a forwarded
         claim.
-    send_json : Callable[[Any, dict], Awaitable[None]]
+    send_json : Callable[[Any, dict[str, Any]], Awaitable[None]]
         The hub's per-socket send (``hub.send_json``), used to deliver each denial.
-    system : Callable[..., dict]
+    system : Callable[..., dict[str, Any]]
         The hub's system-message factory (``hub.system``), used to stamp each denial
         with the hub id.
     """

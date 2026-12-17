@@ -33,6 +33,15 @@ execution evidence when carrying a release claim forward.
 
 ### Changed
 
+- Docstrings document defaulted arguments with their defaults:
+  `[tool.pydoclint]` sets `check-arg-defaults`, so a defaulted argument is
+  documented as `type, default=value` and pydoclint checks both against the
+  signature. In `synapse_channel.core`, every parameter type field, typeless
+  parameter header and single-entry `Returns` type now carries the signature's
+  exact annotation and default, and dataclasses document their fields under
+  `Attributes`. The pydoclint budget falls from 4,102 to 3,445 findings; the
+  other packages follow.
+
 - The development tools move to the raised versions of the group environment:
   Ruff 0.17.7 (with its pre-commit hook), Hypothesis 6.173.2, pytest-asyncio
   1.5.0 and pip 26.3.1 in `pyproject.toml`, the development lock and

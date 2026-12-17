@@ -50,12 +50,12 @@ class AttachmentRecipientGrant:
 class AttachmentServingPolicy:
     """Read an owner-only policy on every request, including requests on live sockets.
 
-    Parameters
+    Attributes
     ----------
-    path : pathlib.Path
+    path : Path
         A version-one JSON document with an exact ``grants`` list. Atomic replacement
         or removal revokes permissions for the next request without a hub restart.
-    clock : callable
+    clock : Callable[[], float], default=time.time
         POSIX time used for grant expiry and source content expiry.
     """
 

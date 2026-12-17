@@ -157,7 +157,7 @@ def authorise_relay(
         The bounded scope the peering maps the remote operator to.
     owns_namespace : bool
         Whether this hub authoritatively and uncontestedly owns the target namespace.
-    require_reason : bool, optional
+    require_reason : bool, default=False
         Whether this hub refuses a relay that carries no reason. Off by default, so a relay
         without a reason is still authorised; a team or production hub turns it on to require an
         auditable why on every governed cross-hub action.

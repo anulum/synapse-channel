@@ -418,14 +418,14 @@ def generate_wrapped_key_file_cloud_hsm(path: str | Path, *, provider: CloudHsmP
 
     Parameters
     ----------
-    path : str or pathlib.Path
+    path : str | Path
         Destination wrapped-key file; refused when it already exists.
     provider : CloudHsmProvider
         Cloud (or simulated-cloud) master-key provider.
 
     Returns
     -------
-    pathlib.Path
+    Path
         The written wrapped-key file path.
 
     Raises
@@ -570,15 +570,15 @@ def cipher_from_wrapped_key_file_cloud_hsm(
 
     Parameters
     ----------
-    path : str or pathlib.Path
+    path : str | Path
         Wrapped-key file written by :func:`generate_wrapped_key_file_cloud_hsm`.
-    master_key_file : str or pathlib.Path, optional
+    master_key_file : str | Path | None, default=None
         Override path for a local-aes-kw master key when the recorded path moved.
-    aws_client : object, optional
+    aws_client : Any | None, default=None
         Injected primary AWS KMS client (tests); production builds one via ``boto3``.
-    aws_client_factory : Callable[[str | None], Any], optional
+    aws_client_factory : Callable[[str | None], Any] | None, default=None
         Optional per-region KMS client builder used for primary and replica failover.
-    expected_encryption_context : Mapping[str, str], optional
+    expected_encryption_context : Mapping[str, str] | None, default=None
         Required ``EncryptionContext`` key-value pairs checked fail-closed before any
         KMS call, preventing legacy context-less downgrade or cross-hub key swaps.
 

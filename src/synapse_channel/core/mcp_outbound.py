@@ -468,7 +468,7 @@ class OutboundMcpClient:
         ----------
         server : str
             An allowlisted server.
-        tools : tuple[str, ...], optional
+        tools : tuple[str, ...], default=()
             The tools to describe; every advertised tool when empty.
 
         Returns

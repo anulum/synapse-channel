@@ -210,13 +210,13 @@ def read_table_names(connection: Any) -> tuple[str, ...]:
 
     Parameters
     ----------
-    connection : connection
+    connection : Any
         A DB-API connection. Indexes and views are not tables and are omitted.
         The caller keeps ownership of the connection.
 
     Returns
     -------
-    tuple of str
+    tuple[str, ...]
         Table names in the database order ``ORDER BY name``.
     """
     cursor = connection.execute("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
@@ -229,14 +229,14 @@ def unclassified_tables(names: Iterable[str], classified: Mapping[str, str]) -> 
 
     Parameters
     ----------
-    names : iterable of str
+    names : Iterable[str]
         Table names read from a live database.
-    classified : mapping of str to str
+    classified : Mapping[str, str]
         The pin for that database.
 
     Returns
     -------
-    tuple of str
+    tuple[str, ...]
         The names with no class, sorted. An empty tuple means every live table
         is pinned.
     """
@@ -250,14 +250,14 @@ def missing_classified_tables(
 
     Parameters
     ----------
-    names : iterable of str
+    names : Iterable[str]
         Table names read from a live database.
-    classified : mapping of str to str
+    classified : Mapping[str, str]
         The pin that database is required to meet.
 
     Returns
     -------
-    tuple of str
+    tuple[str, ...]
         Pinned names absent from ``names``, sorted.
     """
     present = set(names)
@@ -269,9 +269,9 @@ def require_classified(names: Iterable[str], classified: Mapping[str, str]) -> N
 
     Parameters
     ----------
-    names : iterable of str
+    names : Iterable[str]
         Table names read from a live database.
-    classified : mapping of str to str
+    classified : Mapping[str, str]
         The pin for that database.
 
     Raises

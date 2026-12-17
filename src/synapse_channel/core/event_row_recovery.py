@@ -84,7 +84,7 @@ class CorruptEventRow:
     ----------
     seq : int
         Original monotonic event sequence.
-    original_kind : str or None
+    original_kind : str | None
         Stored kind only when it is short, printable, and control-free.
     reasons : tuple[CorruptEventReason, ...]
         Deterministic validation failures in discovery order.
@@ -169,7 +169,7 @@ class DecodedEventRow:
     ----------
     seq, ts, kind, payload
         Values safe to expose through the existing event-store read API.
-    corruption : CorruptEventRow or None
+    corruption : CorruptEventRow | None
         Forensic marker when any stored field failed validation.
     """
 

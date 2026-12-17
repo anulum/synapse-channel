@@ -87,7 +87,7 @@ class CorrelationPoint:
         Start time, seconds since the epoch.
     end_ts : float
         End time, never before ``start_ts``.
-    parent_seq : int or None
+    parent_seq : int | None
         Sequence of the operation declaration this point hangs from, or
         ``None`` for the task root.
     attributes : tuple[tuple[str, PointAttributeValue], ...]
@@ -153,7 +153,7 @@ def correlation_points(
         and progress notes that are not usage notes are ignored.
     task_ids : Collection[str]
         Task ids whose traces the projection contains.
-    recorded_task_ids : Collection[str] or None, optional
+    recorded_task_ids : Collection[str] | None, default=None
         Every task the log records with coordination events, including tasks a
         filter excluded; defaults to ``task_ids``.
 
