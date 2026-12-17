@@ -90,6 +90,12 @@ async def read_pending_work(
     PendingSnapshot
         Complete content-free historical pending assignment population. An old
         hub's ordinary history response never becomes a successful empty result.
+
+    Raises
+    ------
+    RuntimeError
+        If the observer is not ready, or the response cannot be read or does
+        not bind the request; the observer is unchanged.
     """
     query = PendingQuery(agent.name, hub_id)
     expected_hub = agent.hub_id

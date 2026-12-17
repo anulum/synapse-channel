@@ -308,6 +308,11 @@ def orphaned_mailboxes(
     -------
     list[MailboxStanding]
         Orphans, most pending mail first, then by name.
+
+    Raises
+    ------
+    ValueError
+        If ``dormant_after_days`` is negative or not finite.
     """
     if (
         isinstance(dormant_after_days, bool)

@@ -255,6 +255,11 @@ def encrypt_payload(
     -------
     PayloadEnvelope
         JSON-serialisable encrypted envelope.
+
+    Raises
+    ------
+    PayloadCryptoError
+        If no payload key id is given.
     """
     _require_key(key)
     key_name = str(key_id or "").strip()

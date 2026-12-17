@@ -269,6 +269,12 @@ def decode_event_row(row: Sequence[object]) -> DecodedEventRow:
     -------
     DecodedEventRow
         Original validated event or a synthetic ``corrupt_event`` marker.
+
+    Raises
+    ------
+    ValueError
+        If the row does not hold exactly four fields, or its sequence is not an
+        integer.
     """
     if len(row) != 4:
         raise ValueError("event row must contain seq, ts, kind, and payload")

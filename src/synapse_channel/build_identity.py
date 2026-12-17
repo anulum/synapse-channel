@@ -472,6 +472,11 @@ def identity_lines(
     -------
     tuple[str, ...]
         One artefact, one declared profile, and any unreleased-feature marks.
+
+    Raises
+    ------
+    TypeError
+        If the identity's development marks are not a list.
     """
     identity = identity_mapping(
         version=version,

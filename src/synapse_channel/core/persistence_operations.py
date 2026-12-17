@@ -38,6 +38,11 @@ def decode_operation(row: tuple[object, ...]) -> StoredOperation:
     -------
     StoredOperation
         The original public named tuple, with a JSON-object response.
+
+    Raises
+    ------
+    ValueError
+        If the stored response is not a JSON object.
     """
     response = loads_document(str(row[2]))
     from synapse_channel.core.persistence import StoredOperation

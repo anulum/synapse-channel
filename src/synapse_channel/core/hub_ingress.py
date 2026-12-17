@@ -205,6 +205,11 @@ class HubIngress:
         bool
             ``True`` when the message may proceed, ``False`` when it was refused
             and the socket closed.
+
+        Raises
+        ------
+        RuntimeError
+            If an authenticated connection has no quota principal.
         """
         if self._clients.socket_agent.get(websocket) is not None:
             return True

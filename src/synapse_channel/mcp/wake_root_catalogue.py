@@ -281,6 +281,12 @@ class RootCatalogue:
         bool
             Whether a new or interrupted reservation still needs activation after
             its native commit. An active entry is unchanged under the root lock.
+
+        Raises
+        ------
+        WakeLedgerError
+            If the key is malformed, the generation is archived or retiring, or
+            its ledger disappeared or has an orphan journal.
         """
         if re.fullmatch(r"[0-9a-f]{64}", key) is None:
             raise WakeLedgerError("invalid wake root generation")

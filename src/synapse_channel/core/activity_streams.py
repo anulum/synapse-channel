@@ -75,6 +75,11 @@ def stream_activity(
     -------
     StreamActivity | None
         Fingerprint and terminal/progress metadata for an eligible stream.
+
+    Raises
+    ------
+    ValueError
+        If the journal timestamp is not finite or out of range.
     """
     sender = payload.get("sender")
     if (

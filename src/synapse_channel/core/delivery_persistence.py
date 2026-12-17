@@ -523,6 +523,13 @@ class DeliveryPersistence:
         -------
         DeliveryWrite
             Committed admission, exact replay or content conflict disposition.
+
+        Raises
+        ------
+        DeliveryRefusal
+            If a forwarded request lacks its receiving hub, the receiver and
+            origin disagree, the selected capability or the offer does not bind
+            the request, or the journal belongs to another hub.
         """
         from synapse_channel.core.delivery_ownership import validate_receiving_hub
 

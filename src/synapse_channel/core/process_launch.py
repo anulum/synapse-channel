@@ -558,6 +558,11 @@ async def spawn_async(
     -------
     Process
         The running child. The caller waits for it.
+
+    Raises
+    ------
+    ValueError
+        If ``limit`` is not a positive number of bytes.
     """
     arguments = (
         _validated_argv(argv) if native_executable_search else resolve_argv(argv, env=env, cwd=cwd)

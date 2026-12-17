@@ -918,6 +918,11 @@ async def hold_seat(
         with its fence. The marker says ``held`` while the agent is being
         started, then one final word: ``ready``, ``refused``, ``unavailable``,
         ``unsupported`` or ``failed``.
+
+    Raises
+    ------
+    ValueError
+        If the nonce is not 8 to 64 letters, digits, ``_`` or ``-``.
     """
     nonce = nonce or secrets.token_hex(8)
     if not NONCE_PATTERN.match(nonce):

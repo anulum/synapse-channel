@@ -201,6 +201,12 @@ class WakeStreamObservation:
         bool
             Whether newly scanned external work added a wake. Partial stream
             progress only records its deadline; exact repeated pages do nothing.
+
+        Raises
+        ------
+        WakeLedgerError
+            If the recovery position changed, or the stream capacity is
+            exhausted.
         """
         _clock(now)
         digest = _page_digest(page, previous, self.scope)

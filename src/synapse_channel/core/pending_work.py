@@ -99,6 +99,12 @@ def read_pending_work(
     dict[str, object]
         Metadata-only snapshot. Oversized recipient populations refuse rather
         than returning partial work; unrelated recipients are never traversed.
+
+    Raises
+    ------
+    ValueError
+        If the query names another hub, or the pending assignments exceed the
+        query's limit.
     """
     if query.hub_id and query.hub_id != hub_id:
         raise ValueError("pending work hub changed")

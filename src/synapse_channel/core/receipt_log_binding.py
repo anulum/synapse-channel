@@ -288,6 +288,13 @@ def bind_receipt_to_local_store(
     -------
     tuple[dict[str, object], dict[str, object]]
         ``(merkle_json, log_binding_json)`` ready to attach to ``receipt["verification"]``.
+
+    Raises
+    ------
+    ValueError
+        If the event store does not exist.
+    ReceiptLogBindingError
+        If no inclusion proof can be built for the journalled receipt.
     """
     path = Path(db_path)
     if not path.exists():

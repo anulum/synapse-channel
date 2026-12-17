@@ -354,6 +354,11 @@ def reply(
     -------
     str
         JSON, plain summary instructions, or nothing.
+
+    Raises
+    ------
+    ValueError
+        If the event name is unknown.
     """
     if event_name == "user-prompt-submit":
         return user_prompt_submit(target, event, launcher)

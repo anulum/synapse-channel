@@ -218,6 +218,12 @@ class WakeLedger(WakeObservation):
             Applied, repeated, changed, unknown or blocked-by-active-delivery outcome.
             Redrive preserves ID/body and never resets the lifetime attempt fence.
             Retiring a hint neither acknowledges nor deletes native work.
+
+        Raises
+        ------
+        WakeLedgerError
+            If the control request is invalid, or the attempt counter is
+            exhausted.
         """
         _time(now)
         if (

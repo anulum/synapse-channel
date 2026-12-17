@@ -194,6 +194,11 @@ class A2AOutboundClient:
         -------
         JsonMap
             The SendMessageResponse body (``task`` and/or ``message``).
+
+        Raises
+        ------
+        A2AClientError
+            If the server answers ``message:send`` with an error status.
         """
         mid = message_id or f"outbound-{uuid.uuid4().hex[:12]}"
         message: JsonMap = {

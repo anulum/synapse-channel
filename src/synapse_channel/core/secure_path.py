@@ -533,6 +533,11 @@ def open_nofollow_leaf(path: str | Path, *, directory: bool = False) -> int:
     -------
     int
         An open file descriptor the caller must close.
+
+    Raises
+    ------
+    OSError
+        If this platform has no secure no-follow open, or the open fails.
     """
     target = Path(path)
     if sys.platform == "win32" and _WINDOWS:

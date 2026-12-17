@@ -168,6 +168,11 @@ def pinned_connector(
     -------
     _Connector
         Connector suitable for :func:`network_fetcher`.
+
+    Raises
+    ------
+    MultiHubFetchError
+        If the pin or the client certificate material is invalid.
     """
     normalized = expected_pin.strip().lower()
     context = pin_trust_client_context()

@@ -115,6 +115,11 @@ class OwnedWorkIndex:
         entry : OwnedEntry | None
             Previously captured immutable generation, or absence. The reversible
             signature restores affected recipient revisions without a global copy.
+
+        Raises
+        ------
+        ValueError
+            If the entry's task or kind differs from the one being restored.
         """
         previous = self.entries.get(task_id)
         if entry is None:

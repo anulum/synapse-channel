@@ -74,6 +74,12 @@ execution evidence when carrying a release claim forward.
   carrying the whole annotation. The pydoclint budget falls from 1,489 to
   1,019 findings.
 
+- 47 functions whose own `raise` statements let an exception escape now have
+  a `Raises` section naming each escaping exception and when it is raised.
+  Exceptions a function raises and catches itself, and bare re-raises in
+  clean-up handlers, are deliberately not documented. The pydoclint budget
+  falls from 1,019 to 929 findings.
+
 - The development tools move to the raised versions of the group environment:
   Ruff 0.17.7 (with its pre-commit hook), Hypothesis 6.173.2, pytest-asyncio
   1.5.0 and pip 26.3.1 in `pyproject.toml`, the development lock and

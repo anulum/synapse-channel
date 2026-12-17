@@ -60,6 +60,12 @@ class WakePendingObservation:
         bool
             Whether this snapshot added unseen historical pending work. A native
             processing ACK or a remote notification receipt is never created.
+
+        Raises
+        ------
+        WakeLedgerError
+            If the snapshot is invalid, a pending assignment family changed, or
+            a capacity or revision budget is exhausted.
         """
         try:
             if (

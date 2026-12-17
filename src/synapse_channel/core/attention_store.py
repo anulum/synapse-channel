@@ -264,6 +264,12 @@ def queue_view(path: Path, *, now: float, observer_age_limit: float = 300.0) -> 
     -------
     dict[str, Any]
         Active queue, source freshness and ``quiet`` or ``missing_observer`` state.
+
+    Raises
+    ------
+    AttentionStoreError
+        If the clock or the observer age limit is not finite, or the limit is
+        not positive.
     """
     if not math.isfinite(now) or not math.isfinite(observer_age_limit) or observer_age_limit <= 0:
         raise AttentionStoreError("observer age limit must be positive")

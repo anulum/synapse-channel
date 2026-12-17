@@ -245,6 +245,11 @@ def route_candidates(
     -------
     RoutingDecision
         Chosen route, if any, and a reason code per excluded candidate.
+
+    Raises
+    ------
+    ValueError
+        If ``now`` is not finite and non-negative.
     """
     observed_now = time.time() if now is None else now
     if not valid_routing_number(observed_now):

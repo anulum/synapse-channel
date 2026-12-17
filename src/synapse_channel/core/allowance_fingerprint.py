@@ -84,6 +84,12 @@ def account_fingerprint(key: bytes, vendor: str, identity: tuple[str, ...]) -> s
     -------
     str
         ``hmac-sha256:`` followed by 64 lowercase hexadecimal digits.
+
+    Raises
+    ------
+    AllowanceFingerprintError
+        If the key is not exactly 32 bytes, or the identity is empty or has an
+        empty part.
     """
     if len(key) != FINGERPRINT_KEY_BYTES:
         raise AllowanceFingerprintError("fingerprint key must hold exactly 32 bytes")
@@ -135,6 +141,11 @@ def create_fingerprint_key(path: Path) -> str:
     -------
     str
         The new key's digest, for comparison with other machines.
+
+    Raises
+    ------
+    AllowanceFingerprintError
+        If the key directory is unsafe, or the key already exists.
     """
     purpose = "allowance fingerprint key directory"
     try:

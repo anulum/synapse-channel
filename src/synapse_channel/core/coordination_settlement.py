@@ -267,6 +267,12 @@ def classify_observation(effect: str, result: str) -> str:
     -------
     str
         ``positive``, ``contradiction``, or ``suspension``.
+
+    Raises
+    ------
+    SettlementError
+        If the effect or the result is unknown, or a verified result has no
+        observed effect.
     """
     if effect not in EFFECTS or result not in RESULTS:
         raise SettlementError("unknown effect or result state", reason="invalid_observation")

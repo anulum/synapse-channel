@@ -184,6 +184,12 @@ class WakeObservation(WakeStreamObservation, WakePendingObservation):
         bool
             Whether this commit added relevant work. Notification acceptance
             remains independent from reading or processing the native events.
+
+        Raises
+        ------
+        WakeLedgerError
+            If the activity sources are invalid, the scan position changed, or
+            the revision budget is exhausted.
         """
         if (
             type(sources) is not tuple

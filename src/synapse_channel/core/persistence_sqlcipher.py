@@ -153,6 +153,11 @@ def pragma_key_literal(key: bytes) -> str:
     -------
     str
         ``x'<hex>'`` form accepted by SQLCipher for raw binary keys.
+
+    Raises
+    ------
+    ValueError
+        If the key is not exactly 32 bytes.
     """
     if len(key) != KEY_BYTES:
         raise ValueError(f"SQLCipher key must be {KEY_BYTES} bytes, got {len(key)}")

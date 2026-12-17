@@ -88,6 +88,11 @@ def forecast_window(
     -------
     WindowForecast
         Advisory estimate or a visible insufficient-data state.
+
+    Raises
+    ------
+    ValueError
+        If ``as_of`` has no UTC offset, or the quota window is unknown.
     """
     if as_of.tzinfo is None or as_of.utcoffset() is None:
         raise ValueError("as_of must include a UTC offset")

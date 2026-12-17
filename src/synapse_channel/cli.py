@@ -633,6 +633,11 @@ def main(argv: list[str] | None = None) -> int:
     int
         The selected command's exit code, ``1`` when no command was given, or
         ``2`` when ``--token-file`` names a file that cannot be read.
+
+    Raises
+    ------
+    SynapseError
+        Any error other than a service-command timeout, unchanged.
     """
     if argv is None:
         _force_utf8_console()

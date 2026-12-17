@@ -82,6 +82,11 @@ def build_redeploy_checklist(
     -------
     list[RedeployCheck]
         Ordered package, live-session, optional restart, replay, and hook checks.
+
+    Raises
+    ------
+    ValueError
+        If ``authorized_hub_pid`` is not greater than one.
     """
     synapse = synapse_bin or default_synapse_bin()
     if escape_runner is None:

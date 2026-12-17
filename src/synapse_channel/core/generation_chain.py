@@ -239,6 +239,12 @@ def validate_chain_dir(
     -------
     Path
         Validated ``Path`` object.
+
+    Raises
+    ------
+    GenerationChainError
+        If the directory is not an owner-only local directory, or lies on a
+        network or FUSE file system.
     """
     target = Path(chain)
     try:
@@ -283,6 +289,12 @@ def chain_head(chain: str | Path, *, statfs_probe: StatfsProbe = _linux_statfs_t
     -------
     int
         Head generation number (``0`` for an empty chain).
+
+    Raises
+    ------
+    GenerationChainCorruptionError
+        If a generation file name is invalid, or the chain has a gap below its
+        head.
     """
     directory = validate_chain_dir(chain, statfs_probe=statfs_probe)
     numbers: list[int] = []
@@ -461,6 +473,11 @@ def publish_generation(
     PublishOutcome
         ``status="created"`` when linked, or ``status="refused"`` with the
         existing record at ``base + 1``.
+
+    Raises
+    ------
+    GenerationChainError
+        If the base generation cannot advance or does not exist.
     """
     checked_base = _require_generation_int(base, allow_zero=True, label="base")
     if checked_base == MAX_GENERATION:
@@ -509,6 +526,11 @@ def seal_generation(
     PublishOutcome
         ``status="created"`` when sealed first, or ``status="refused"`` with
         the record that already claimed ``base + 1`` (for example ``applied``).
+
+    Raises
+    ------
+    GenerationChainError
+        If the base generation cannot advance or does not exist.
     """
     checked_base = _require_generation_int(base, allow_zero=True, label="base")
     if checked_base == MAX_GENERATION:

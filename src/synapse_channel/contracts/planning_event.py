@@ -227,6 +227,12 @@ def read_chain(events: list[Mapping[str, Any]], keys: KeyRing) -> list[dict[str,
     -------
     list[dict[str, Any]]
         Each event at schema version 1.
+
+    Raises
+    ------
+    PlanningEventError
+        If ``events`` is not a list, or an event fails to read against the one
+        before it.
     """
     if not isinstance(events, list):
         raise PlanningEventError("chain must be a list")

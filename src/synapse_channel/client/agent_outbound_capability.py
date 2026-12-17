@@ -69,6 +69,11 @@ class AgentCapabilityMixin:
             the hub only honours the connection's own identity or the identity
             whose ``-rx`` sidecar the connection is (a wake listener
             registering its seat).
+
+        Raises
+        ------
+        ValueError
+            If a signed card is asked to advertise another agent.
         """
         if not self.signing.has_capability_card_key:
             extra: dict[str, Any] = {}

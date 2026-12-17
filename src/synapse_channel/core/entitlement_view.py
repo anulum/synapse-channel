@@ -122,6 +122,11 @@ def entitlement_view(
     -------
     dict[str, Any]
         Versioned JSON-compatible report without mixed-unit totals.
+
+    Raises
+    ------
+    ValueError
+        If ``as_of`` has no UTC offset.
     """
     if as_of.tzinfo is None or as_of.utcoffset() is None:
         raise ValueError("as_of must include a UTC offset")

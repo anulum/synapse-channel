@@ -79,6 +79,11 @@ def sign_mcp_config_document(
     -------
     dict[str, Any]
         JSON-compatible document with a ``signature`` envelope.
+
+    Raises
+    ------
+    McpConfigError
+        If ``key_id`` is empty or has surrounding whitespace.
     """
     if not key_id or key_id != key_id.strip():
         raise McpConfigError(

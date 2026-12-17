@@ -254,6 +254,11 @@ class RelayApprovalLedger:
             :attr:`ApprovalStatus.RECORDED` for a new first request, :attr:`ApprovalStatus.AWAITING`
             for an alias from the same principal, or :attr:`ApprovalStatus.APPROVED` when a second,
             distinct principal completes the quorum (the pending record is then cleared).
+
+        Raises
+        ------
+        ValueError
+            If no verified relay principal is given.
         """
         if not principal:
             raise ValueError("verified relay principal is required")

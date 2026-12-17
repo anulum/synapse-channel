@@ -227,6 +227,11 @@ class CustodyStore:
             Previously settled ownership; retained while an update is pending.
         pending : PendingUpdate | None
             Exact before/after intent, or None after reconciliation.
+
+        Raises
+        ------
+        AdapterCustodyError
+            If the encoded document exceeds its bound.
         """
         document = {
             "schema": "adapter-file-custody-v1",

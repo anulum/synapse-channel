@@ -96,6 +96,12 @@ class WebhookDeliveryClient:
         ----------
         delivery : JsonMap
             Delivery envelope with ``url``, ``headers``, and ``payload`` entries.
+
+        Raises
+        ------
+        HTTPError
+            If the receiver answers with an HTTP error status; the response is
+            closed first.
         """
         url = str(delivery["url"])
         _validate_webhook_target(url, allow_local_targets=self.allow_local_targets)

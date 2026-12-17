@@ -121,6 +121,13 @@ def render_plugin(
     -------
     dict[str, bytes]
         Relative managed filenames and their serialised contents.
+
+    Raises
+    ------
+    ClaudePluginInstallError
+        If the identity is not an exact project/seat name, or the hub URI lacks
+        a host, uses a scheme other than ``ws://`` or ``wss://``, or carries
+        credentials.
     """
     if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.-]*", identity) is None:
         raise ClaudePluginInstallError("identity must be an exact project/seat name")
@@ -336,6 +343,13 @@ def apply_plugin(
     -------
     PluginInspection
         Ownership state observed after the operation.
+
+    Raises
+    ------
+    ClaudePluginInstallError
+        If the action is unknown, the installed plugin is foreign or modified,
+        the action does not fit the plugin's state, or Claude Code rejects the
+        staged plugin.
     """
     current = inspect_plugin(config_root)
     native = plugin_naming_mode(action, native_session, current)

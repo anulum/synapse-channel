@@ -75,6 +75,11 @@ def process_metadata(
     ProcessMetadata
         Cwd and uniquely observed context UUID with per-field evidence status.
         Missing, denied, conflicting or partially observed context is null.
+
+    Raises
+    ------
+    ProcessLookupError
+        If the process exited, or changed during the read.
     """
     before = observe_process(pid)
     if expected_start_ticks is not None and before.start_ticks != expected_start_ticks:
@@ -249,6 +254,14 @@ def observe_process(pid: int) -> ProcessIdentity:
     -------
     ProcessIdentity
         Kernel state and boot-relative start ticks, not provider activity.
+
+    Raises
+    ------
+    ValueError
+        If the PID is not a positive integer, or the process stat exceeds its
+        limit.
+    PermissionError
+        If the process belongs to another user, or its ownership changed.
     """
     if type(pid) is not int or pid <= 0:
         raise ValueError("PID must be a positive integer")
