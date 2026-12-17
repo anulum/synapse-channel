@@ -187,11 +187,11 @@ class UnsupportedProtectedWriteHistoryError(SynapseError, RuntimeError):
 
     Attributes
     ----------
-    code : str
+    code : str, default="unsupported_protected_write_history"
         Stable classification returned by ``error_code``.
     """
 
-    code = "unsupported_protected_write_history"
+    code: str = "unsupported_protected_write_history"
 
 
 MEMORY_KINDS = frozenset(

@@ -67,8 +67,12 @@ class AefSthReport:
 
     Attributes
     ----------
-    log_id, tree_size : str or None, int or None
-        The tree head's log and size, when the tree head itself verified.
+    log_id : str | None
+        The tree head's log, when the tree head itself verified; ``None``
+        otherwise.
+    tree_size : int | None
+        The tree head's size, when the tree head itself verified; ``None``
+        otherwise.
     verdict : AefSthVerdict
         The single verdict, by the precedence in the module docstring.
     detail : str

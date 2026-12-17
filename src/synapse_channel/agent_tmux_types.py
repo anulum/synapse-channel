@@ -166,8 +166,10 @@ class AgentTmuxConfig:
         when probing whether the pane is running the agent.
     pane_commands : frozenset[str], default=DEFAULT_AGENT_PANE_COMMANDS
         Pane current-command names that count as a live agent on their own.
-    tmux_bin, synapse_bin : str, optional
-        Executable names for tmux and the synapse CLI; injectable for testing.
+    tmux_bin : str, default="tmux"
+        Executable name of tmux; injectable for testing.
+    synapse_bin : str, default="synapse"
+        Executable name of the synapse CLI; injectable for testing.
     uri : str, default=DEFAULT_HUB_URI
         Synapse hub URI.
     token : str | None, default=None

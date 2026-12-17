@@ -54,8 +54,10 @@ class MetricDelta:
         Probe the metric belongs to.
     metric : str
         Metric name, e.g. ``events_per_second`` or ``p95_ms``.
-    baseline, current : float
-        The two measured values.
+    baseline : float
+        The metric's value in the baseline run.
+    current : float
+        The metric's value in the current run.
     change_pct : float
         Signed relative change against the baseline, in percent.
     direction : str

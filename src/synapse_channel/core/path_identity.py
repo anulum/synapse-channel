@@ -142,18 +142,18 @@ class ClaimScopeIdentity:
 
     Attributes
     ----------
-    worktree_path:
+    worktree_path : str
         OS-canonical worktree path under the originating filesystem's case
         policy. It separates unrelated repositories before path comparison.
-    case_sensitive:
+    case_sensitive : bool
         Whether path case is significant in the originating worktree.
-    paths:
+    paths : tuple[CanonicalPathIdentity, ...]
         Canonical rows aligned one-to-one with the claim's display paths.
-    worktree_object_id:
+    worktree_object_id : str, default=""
         Optional local device/object key retained for diagnostics and replay.
-    filesystem_namespace:
+    filesystem_namespace : str, default=""
         Opaque host namespace proving when local device/object keys are comparable.
-    version:
+    version : int, default=PATH_IDENTITY_VERSION
         Additive identity schema version.
     """
 

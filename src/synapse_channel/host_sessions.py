@@ -52,36 +52,58 @@ class HostSession:
     ----------
     reference : str
         Opaque hash of boot identity, PID and process start ticks.
-    pid, parent_pid, start_ticks : int
-        Kernel process identifiers and boot-relative start ticks. A PID alone
-        is not a process lifetime or a safe target for an action.
-    command_name, state : str
-        Kernel comm and state, not verified executable identity or agent activity.
+    pid : int
+        Kernel process id; alone it is neither a lifetime nor a safe action
+        target.
+    parent_pid : int
+        Kernel id of the parent process.
+    start_ticks : int
+        Boot-relative start ticks, which tell recycled PIDs apart.
+    command_name : str
+        Kernel comm, not a verified executable identity.
+    state : str
+        Kernel process state, not agent activity.
     provider : str | None
         Known provider name matching comm; a heuristic candidate only.
-    identity, project, session, pane : str or None
-        tmux session assertions and identifiers joined through observed ancestry.
+    identity : str | None
+        Identity the tmux session asserts, joined through observed ancestry.
+    project : str | None
+        Project the tmux session asserts.
+    session : str | None
+        tmux session identifier.
+    pane : str | None
+        tmux pane identifier.
     attached : bool | None
         Whether tmux reports an attached client, not desktop window visibility.
     identity_source : str
         tmux-session-assertion, conflicting-tmux-assertion, or unknown.
-    cwd, context_id : str or None
-        Opt-in directory pathname and unique open rollout pathname UUID.
-        Only observed values are populated; no transcript body is read.
-    cwd_status, context_status : str
-        Per-field evidence: not_requested, observed, unavailable, denied,
-        conflicting, partial or unsupported. Incomplete FD enumeration never
-        proves uniqueness; null data is explained by its corresponding status.
-    paths_requested, context_requested : bool
-        Disclosure requested by the caller, not proof the metadata was readable.
+    cwd : str | None
+        Opt-in working directory pathname; only an observed value is set.
+    context_id : str | None
+        Opt-in unique open rollout pathname UUID; no transcript body is read.
+    paths_requested : bool
+        Whether the caller asked for path metadata; not proof it was readable.
+    context_requested : bool
+        Whether the caller asked for context metadata; not proof it was
+        readable.
     presence : bool | None, default=None
         Whether the asserted seat appeared in the coordination roster. Null
         means no usable assertion or no coordination observation.
-    waiters, claims : tuple of str
-        Exact waiter names and active task IDs associated with the asserted seat.
-        Empty with unavailable coordination does not prove their absence.
+    waiters : tuple[str, ...], default=()
+        Exact waiter names associated with the asserted seat.
+    claims : tuple[str, ...], default=()
+        Active task ids associated with the asserted seat; empty with
+        unavailable coordination does not prove their absence.
     duplicate_identity : bool, default=False
         Multiple provider candidates asserted the same seat in this observation.
+    cwd_status : MetadataStatus, default="not_requested"
+        Evidence for ``cwd``: not_requested, observed, unavailable, denied,
+        conflicting, partial or unsupported; incomplete descriptor enumeration
+        never proves uniqueness.
+    context_status : MetadataStatus, default="not_requested"
+        Evidence for ``context_id``: not_requested, observed, unavailable,
+        denied, conflicting, partial or unsupported; incomplete descriptor
+        enumeration never proves uniqueness.
     started_at : float | None, default=None
         Estimated Unix seconds when the kernel started the process, derived from
         the boot time in ``/proc/stat`` and ``start_ticks``. Resolution is about
@@ -90,6 +112,8 @@ class HostSession:
     started_at_status : StartTimeStatus, default="unavailable"
         observed when the boot reference was readable and the derived start is
         not after the observation, otherwise unavailable with a null value.
+    accounting : dict[str, object] | None, default=None
+        Resource accounting of the process, when collected; ``None`` otherwise.
     """
 
     reference: str
@@ -128,17 +152,27 @@ class HostObservation:
     ----------
     version : int
         Wire schema version, currently 1.
-    observation_id, observer_instance_id, host_ref : str
-        Opaque observation, monitor-instance and boot references. Independently
-        created monitors do not promise identical observation IDs or timestamps.
-    observed_at, coordination_observed_at : float
-        Unix seconds for collection completion and coordination receipt. The
-        coordination time is null when that source was unavailable.
+    observation_id : str
+        Opaque observation reference.
+    observer_instance_id : str
+        Opaque monitor-instance reference; separately created monitors do not
+        promise identical observation ids or timestamps.
+    host_ref : str
+        Opaque boot reference of the host.
+    observed_at : float
+        Unix seconds at which collection completed.
     valid_for_seconds : float
         Maximum client display lifetime in seconds after observed_at.
-    process_status, tmux_status, coordination_status : str
-        Source completeness: complete, partial or unavailable. Complete is not
-        an atomic machine snapshot, an activity diagnosis or an authority grant.
+    process_status : str
+        Completeness of the process source: complete, partial or unavailable.
+    tmux_status : str
+        Completeness of the tmux source: complete, partial or unavailable.
+    coordination_status : str
+        Completeness of the coordination source: complete, partial or
+        unavailable. Complete is not an atomic snapshot or an authority grant.
+    coordination_observed_at : float | None
+        Unix seconds at which coordination was received; ``None`` when
+        unavailable.
     rows : tuple[HostSession, ...]
         At most 256 immutable rows, ordered by PID.
     """

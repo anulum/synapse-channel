@@ -90,14 +90,20 @@ class RoutingCandidate:
         Deterministic explainable score. Higher ranks first.
     reasons : tuple[str, ...]
         Stable reason codes behind the score.
-    task_classes, skills : tuple[str, ...]
-        Advertised routing metadata from the candidate's capability card.
+    task_classes : tuple[str, ...]
+        Task classes from the candidate's capability card.
+    skills : tuple[str, ...]
+        Skills from the candidate's capability card.
     contracts : int, default=0
         Number of declarative contracts attached to the card.
-    description, model : str
-        Human-readable card details retained for inspection.
+    description : str, default=""
+        Human-readable card description, kept for inspection.
+    model : str, default=""
+        Model the card names, kept for inspection.
     observed_evidence : tuple[dict[str, object], ...], default=()
         Provenance snippets for observed capability matches.
+    trust : str, default="advisory-only"
+        Trust level of the candidate; it is advice only.
     """
 
     agent: str
@@ -143,6 +149,8 @@ class RoutingRecommendation:
         Human-readable explanation when no candidate is recommended.
     task : dict[str, Any] | None, default=None
         Detached task snapshot used by the scorer.
+    trust_boundary : str, default=ROUTING_TRUST_BOUNDARY
+        Statement of what the recommendation may and may not be used for.
     """
 
     task_id: str

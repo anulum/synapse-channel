@@ -205,6 +205,13 @@ class ObservedBoardContender:
         Wall-clock timestamp carried by the event; display metadata only.
     record_fingerprint : str
         Domain-separated SHA-256 fingerprint of the complete task record.
+    event_fingerprint : str, default=""
+        Fingerprint of the snapshot's event; empty when unknown.
+    causal_parent : TaskCausalParent | None, default=None
+        Causal parent the snapshot names; ``None`` for none.
+    causal_parent_status : str, default="none"
+        ``none``, ``unverified`` when a parent was parsed, or ``invalid`` when
+        it could not be.
     """
 
     hub_id: str

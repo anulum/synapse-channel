@@ -206,8 +206,10 @@ class OperationRecordRequest:
     ----------
     record : str
         ``declare``, ``outcome``, ``verification`` or ``seal``.
-    task_id, operation_id : str
-        The claimed task and the operation on it.
+    task_id : str
+        The claimed task.
+    operation_id : str
+        The operation on that task.
     epoch : int | None, default=None
         For a declaration, the claim epoch or ownership epoch the sender holds.
     effect : str | None, default=None

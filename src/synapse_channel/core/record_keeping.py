@@ -166,10 +166,14 @@ class RecordKeepingEntry:
 
     Attributes
     ----------
-    seq, ts, kind : int, float, str
-        Journal sequence, Unix append timestamp and event kind.
+    seq : int
+        Journal sequence of the event.
+    ts : float
+        Unix append timestamp of the event.
     iso_time : str
         UTC calendar representation of the append timestamp.
+    kind : str
+        Event kind.
     purpose : str
         Indicative coordination category.
     row_mac_verified : bool
@@ -198,8 +202,11 @@ class RecordKeepingExport:
         Metadata in ascending sequence order.
     purpose_counts : Mapping[str, int]
         Immutable category counts.
-    first_ts, last_ts : float or None
-        Chronological minimum and maximum, independent of sequence order.
+    first_ts : float | None
+        Earliest event time, independent of sequence order; ``None`` when
+        empty.
+    last_ts : float | None
+        Latest event time, independent of sequence order; ``None`` when empty.
     """
 
     schema: str

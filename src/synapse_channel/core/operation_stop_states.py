@@ -64,8 +64,10 @@ class ListedAttempt:
 
     Attributes
     ----------
-    operation_id, attempt_id : str
-        The attempt.
+    operation_id : str
+        Operation the attempt belongs to.
+    attempt_id : str
+        Id of the attempt.
     readback : str | None
         The latest kept read-back result for this stop, or ``None``.
     reconciled : bool

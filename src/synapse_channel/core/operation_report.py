@@ -98,8 +98,10 @@ class ChainLink:
 
     Attributes
     ----------
-    seq, at : int, float
-        The row's journal sequence and the hub's time.
+    seq : int
+        The row's journal sequence.
+    at : float
+        The hub's time of the row.
     kind : str
         ``declared``, ``approval``, ``answer``, ``outcome``, ``verification``,
         ``seal`` or ``stop_readback``.
@@ -131,8 +133,10 @@ class OperationReport:
 
     Attributes
     ----------
-    operation_id, task_id : str
-        The operation and its task; ``task_id`` is empty when nothing is recorded.
+    operation_id : str
+        The operation.
+    task_id : str
+        Its task; empty when nothing is recorded.
     state : str
         One of :data:`ATTEMPT_PRECEDENCE`, ``refused: <answer>``, ``awaiting approval``,
         ``approved, no attempt``, ``approval rejected``, ``declared`` or ``not recorded``.
@@ -141,11 +145,14 @@ class OperationReport:
     digest_check : str
         ``matches`` when the kept intent's canonical digest equals the kept digest,
         ``differs`` when it does not, ``no intent`` when none was kept.
-    attempts, chain : tuple
-        The attempts in opening order; every link in journal order.
-    as_of_seq, as_of : int, float
-        The store's last row: its sequence and the hub's time, the clock a silent
-        attempt is judged by.
+    attempts : tuple[AttemptReport, ...]
+        The attempts, in opening order.
+    chain : tuple[ChainLink, ...]
+        Every link, in journal order.
+    as_of_seq : int
+        Sequence of the store's last row.
+    as_of : float
+        The hub's time at that row, the clock a silent attempt is judged by.
     custody : str, default=CUSTODY
         Always :data:`CUSTODY`: custody is not a record this hub keeps.
     recomputed_sha256 : str, default=""

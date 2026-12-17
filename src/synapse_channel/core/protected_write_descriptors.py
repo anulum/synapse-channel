@@ -106,15 +106,15 @@ class ProtectedPathDescriptors:
 
     Attributes
     ----------
-    parent_descriptor:
+    parent_descriptor : int
         Retained directory descriptor for the target's parent directory.
-    object_descriptor:
+    object_descriptor : int | None
         Retained descriptor for the existing target, or ``None`` when absent.
-    leaf_name:
+    leaf_name : str
         Single validated path component below ``parent_descriptor``.
-    expected:
+    expected : ProtectedFileInspection
         Frozen before-state inspection the retained descriptors are pinned to.
-    owner_uid:
+    owner_uid : int
         Enrolled filesystem owner UID required for every ancestor and target.
     """
 

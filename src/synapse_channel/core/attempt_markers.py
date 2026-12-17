@@ -160,6 +160,15 @@ def _checked(value: str, pattern: re.Pattern[str], name: str) -> str:
 class AttemptMarker:
     """The validated identifiers one attempt's marker carries.
 
+    Attributes
+    ----------
+    operation_id : str
+        Operation the attempt belongs to.
+    attempt_id : str
+        Id of the attempt.
+    intent_sha256 : str
+        Digest of the attempt's declared intent.
+
     Raises
     ------
     AttemptMarkerError

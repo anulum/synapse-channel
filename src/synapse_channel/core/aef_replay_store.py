@@ -38,9 +38,11 @@ class AefDurableReceiptIndex:
     path : str | Path
         SQLite database path. This may be the hub event-store path: the AEF
         index uses its own table and does not touch legacy event rows.
-    key_file, key:
-        Optional SQLCipher material with the same semantics as
-        :class:`~synapse_channel.core.persistence.EventStore`.
+    key_file : str | Path | None, default=None
+        Owner-only SQLCipher key file, with the same semantics as
+        :class:`EventStore`.
+    key : bytes | None, default=None
+        Raw SQLCipher key bytes; they take precedence over ``key_file``.
     """
 
     def __init__(

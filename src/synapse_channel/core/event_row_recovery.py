@@ -90,6 +90,8 @@ class CorruptEventRow:
         Deterministic validation failures in discovery order.
     payload_sha256 : str
         Domain-separated SHA-256 digest of the raw SQLite payload value.
+    detail : str | None, default=None
+        Further safe detail about the quarantine; ``None`` for none.
     """
 
     seq: int
@@ -167,8 +169,14 @@ class DecodedEventRow:
 
     Attributes
     ----------
-    seq, ts, kind, payload
-        Values safe to expose through the existing event-store read API.
+    seq : int
+        Journal sequence of the row.
+    ts : float
+        Append timestamp of the row.
+    kind : str
+        Event kind of the row.
+    payload : dict[str, Any]
+        Decoded payload, safe to expose through the event-store read API.
     corruption : CorruptEventRow | None
         Forensic marker when any stored field failed validation.
     """

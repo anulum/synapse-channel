@@ -211,12 +211,12 @@ class DispatcherWorker:
 
     Parameters
     ----------
+    project : str
+        Project whose ready tasks are dispatched; it must not be blank.
     name : str, default=""
         Connection identity. Defaults to ``<project>/dispatcher``.
     uri : str | None, default=None
         Hub URI.
-    project : str
-        Exact project scope; only tasks and cards of this project qualify.
     token : str | None, default=None
         Shared-secret token for a secured hub.
     interval : float, default=60.0

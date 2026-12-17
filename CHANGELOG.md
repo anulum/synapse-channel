@@ -80,6 +80,17 @@ execution evidence when carrying a release claim forward.
   clean-up handlers, are deliberately not documented. The pydoclint budget
   falls from 1,019 to 929 findings.
 
+- Class docstrings document every public class attribute and every
+  constructor argument. 78 classes gain their missing `Attributes` entries,
+  combined entries are split into one entry per attribute, and every entry's
+  header carries the class body's exact annotation and default. 19 classes
+  whose constructor has no docstring of its own document its missing
+  arguments in the class's `Parameters` section. Fourteen errors annotate
+  their `code` class attribute as `str`, as `SynapseError` does, and
+  `NativeMessageError` and `PayloadReplayError` declare their `reason`
+  instance attribute; behaviour is unchanged. The pydoclint budget falls from
+  929 to 710 findings.
+
 - The development tools move to the raised versions of the group environment:
   Ruff 0.17.7 (with its pre-commit hook), Hypothesis 6.173.2, pytest-asyncio
   1.5.0 and pip 26.3.1 in `pyproject.toml`, the development lock and

@@ -61,8 +61,10 @@ class ClaimIntent:
 
     Attributes
     ----------
-    task_id, owner : str
-        Normalized task id and exact registered identity.
+    task_id : str
+        Normalised task id.
+    owner : str
+        Exact registered identity that holds the claim.
     worktree : str
         Canonical worktree root resolved on the requesting client.
     paths : tuple[str, ...]

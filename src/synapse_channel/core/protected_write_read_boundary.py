@@ -33,13 +33,15 @@ class ProtectedReadLimits:
 
     Attributes
     ----------
-    max_reservations:
+    max_reservations : int
         Maximum retained reservations examined for complete recovery lineage.
-    max_files, max_bytes:
-        Maximum captured entries and aggregate raw bytes, including metadata.
-    max_intervening_events:
+    max_files : int
+        Most entries to capture.
+    max_bytes : int
+        Most raw bytes to capture in all, metadata included.
+    max_intervening_events : int
         Maximum journal events examined between the two ordered boundaries.
-    timeout_seconds:
+    timeout_seconds : float
         Positive finite asynchronous deadline, at most 30 seconds. The trusted
         collector must honor cancellation; this is not a hard filesystem deadline.
     """
@@ -74,12 +76,14 @@ class ProtectedReadSnapshot:
 
     Attributes
     ----------
-    content:
+    content : Mapping[str, bytes], default=field(repr=False)
         Readonly copy of immutable bytes indexed by opaque collector-owned labels.
         Labels are not resolved as filesystem paths by this module.
-    before_sequence, after_sequence:
-        Actual retained journal positions bounding collection. Ordinary unrelated
-        coordination may advance the latter without invalidating content.
+    before_sequence : int
+        Retained journal position before collection began.
+    after_sequence : int
+        Retained journal position after collection; ordinary unrelated
+        coordination may advance it without invalidating the content.
     """
 
     content: Mapping[str, bytes] = field(repr=False)

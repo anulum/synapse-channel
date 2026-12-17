@@ -100,9 +100,9 @@ class ReceiptLogBindingCheck(NamedTuple):
         when checked offline without a binding envelope.
     reason : str
         One-line explanation of the verdict.
-    seq : int
+    seq : int, default=0
         Journal sequence from ``verification.log_binding``, or ``0`` if absent.
-    receipt_digest : str
+    receipt_digest : str, default=""
         Recomputed or recorded content digest when available; empty otherwise.
     """
 

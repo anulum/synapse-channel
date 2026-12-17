@@ -92,9 +92,13 @@ class StopReadback:
         One of :data:`READBACK_RESULTS`.
     reason : str, default=""
         For ``unread``, one of :data:`UNREAD_REASONS`; otherwise empty.
-    marker_ref, object_format, marker_object : str
-        The marker read back; required for ``sealed`` and ``applied``, optional
+    marker_ref : str, default=""
+        Marker ref read back; required for ``sealed`` and ``applied``, optional
         for ``unread``, absent for ``unsealable``.
+    object_format : str, default=""
+        Object format of the marker read back, as for ``marker_ref``.
+    marker_object : str, default=""
+        Marker object read back, as for ``marker_ref``.
     """
 
     stop_seq: int

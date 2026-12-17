@@ -24,8 +24,10 @@ class ProtectedInstallArtifact:
     ----------
     path : str
         Exact absolute path whose root-owned ancestry was inspected.
-    device, inode : int
-        Actual filesystem identity observed through the opened descriptor.
+    device : int
+        Device of the file, observed through the opened descriptor.
+    inode : int
+        Inode of the file, observed through the opened descriptor.
     mode : int
         Permission and special mode bits at capture, without the file-type bits.
     sha256 : str

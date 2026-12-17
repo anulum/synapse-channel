@@ -140,12 +140,16 @@ class SynapseLLMWorker:
     heavy_model : str, default=""
         Model used for the ``heavy`` tier when ``provider="tiered"``; defaults to
         ``model`` when empty.
-    capability_card_key_path, capability_card_key_id, capability_card_project : str, optional
-        Separate Ed25519 card-signing credential and project binding. All are
-        opt-in; unsigned advisory discovery remains the default.
-    capability_card_lifetime_seconds : float, optional
+    capability_card_key_path : str | None, default=None
+        Separate Ed25519 card-signing key; ``None`` keeps unsigned advisory
+        discovery.
+    capability_card_key_id : str, default=""
+        Trust-bundle id of that card-signing key.
+    capability_card_project : str, default=""
+        Project the signed card is bound to.
+    capability_card_lifetime_seconds : float, default=DEFAULT_CAPABILITY_CARD_LIFETIME_SECONDS
         Lifetime recorded in each signed advertisement.
-    local_endpoints : Sequence[str] or None, optional
+    local_endpoints : Sequence[str] | None, default=None
         The base URLs the ``ollama`` and ``tiered`` providers may reach. ``None``
         reads the operator's list at its default path, or declares only the local
         Ollama default when there is none (see

@@ -66,6 +66,10 @@ class AckAgent(Protocol):
     ----------
     running : bool
         Set to ``False`` during cleanup to stop the connection loop.
+    last_close_code : int | None
+        Close code of the last ended connection; ``None`` before any close.
+    last_close_reason : str
+        Close reason of the last ended connection.
     """
 
     running: bool

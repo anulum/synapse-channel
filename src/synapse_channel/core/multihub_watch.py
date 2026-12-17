@@ -174,19 +174,20 @@ class MultiHubWatch:
         :func:`parse_watch_pins`). A pinned peer's ``wss://`` connection is
         trusted by live certificate pin instead of CA chain; a mismatch fails
         that poll closed. Peers absent from the map use the default transport.
-    client_certificate_file, client_key_file : str or None, optional
-        Paired owner-only client identity presented to every pinned peer.  An
-        identity requires a pin for every watched peer so adding client auth
-        can never silently weaken server authentication.
-    namespace_ownership : NamespaceOwnership or None, optional
+    client_certificate_file : str | None, default=None
+        Owner-only PEM client certificate presented to peers; given with
+        ``client_key_file``, or neither.
+    client_key_file : str | None, default=None
+        Owner-only PEM key of that certificate; given with it, or neither.
+    namespace_ownership : NamespaceOwnership | None, default=None
         Static ownership map used to distinguish a real contest from the
         configured remote owner asserting its own namespace.  Required for
         durable partition/heal evidence; observation still works when absent.
-    journal : EventStore or None, optional
+    journal : EventStore | None, default=None
         Durable audit store.  When both this and ``namespace_ownership`` are
         present, entering, changing, and healing a contested namespace is
         committed at ``FULL`` durability.
-    signer : PeerRegistrationSigner or None, optional
+    signer : PeerRegistrationSigner | None, default=None
         Signs every pull with this hub's identity key, so a peer that requires identity
         binding admits it without a client certificate (for example behind a
         TLS-terminating proxy). ``None`` pulls unsigned.

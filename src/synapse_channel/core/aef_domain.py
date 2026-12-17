@@ -50,13 +50,14 @@ class AefDomain:
 
     Attributes
     ----------
-    purpose:
+    purpose : str
         Lowercase ASCII token. Hyphens may separate non-empty alphanumeric
         components; underscores, uppercase text, and consecutive hyphens are
         forbidden.
-    major, minor:
-        Non-boolean I-JSON integers. Canonical text never contains leading
-        zeroes.
+    major : int
+        Major version: a non-boolean I-JSON integer without leading zeroes.
+    minor : int
+        Minor version: a non-boolean I-JSON integer without leading zeroes.
     """
 
     purpose: str

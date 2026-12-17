@@ -60,9 +60,9 @@ class ReceiptBodyCheck(NamedTuple):
         commitment signature, and ``"not_applicable"`` when it carries neither.
     reason : str
         One line explaining the outcome.
-    key_id : str
+    key_id : str, default=""
         The envelope's key id when one was present; empty otherwise.
-    verdict : AefVerdictCode
+    verdict : AefVerdictCode, default=AefVerdictCode.MALFORMED
         ``VALID_LEGACY`` for a pass; otherwise the closest refusal code.
     """
 

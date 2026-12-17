@@ -26,13 +26,17 @@ class SenderRegistrationPorts:
 
     Attributes
     ----------
-    authorise, verify_identity : callable
-        Existing credential and signed-registration admission gates.
-    peer_proven, record_identity_proof : callable
-        Existing peer certificate predicate and verified identity recorder.
+    authorise : Callable[[str, dict[str, Any], Any], Awaitable[bool]]
+        The existing credential admission gate.
+    verify_identity : Callable[[str, dict[str, Any], Any], Awaitable[bool]]
+        The existing signed-registration admission gate.
     require_frame_key : Callable[[str, Any], Awaitable[bool]]
         Refuse and close a new connection that must sign its frames but proved
         no key; returns whether it may bind.
+    peer_proven : Callable[[str, Any], bool]
+        The existing peer certificate predicate.
+    record_identity_proof : Callable[[str, dict[str, Any], Any], None]
+        Records a verified identity proof.
     resolve_sender : Callable[[str, Any, bool, bool, str], Awaitable[str | None]]
         Bind the sender with takeover, lease request and owner lease inputs.
     send_welcome : Callable[[Any], Awaitable[None]]
@@ -114,8 +118,10 @@ class DeliveryRegistrationPorts:
 
     Attributes
     ----------
-    send_json, system : callable
-        Existing socket transport and system-message factory.
+    send_json : Callable[[Any, dict[str, Any]], Awaitable[None]]
+        The existing socket transport.
+    system : Callable[..., dict[str, Any]]
+        The existing system-message factory.
     close_socket : Callable[[Any, int, str], Awaitable[None]]
         Close one refused socket with its code and reason.
     supersede : Callable[[str], Awaitable[None]]

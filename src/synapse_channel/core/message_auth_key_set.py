@@ -88,8 +88,11 @@ class MessageAuthKeyEntry:
         The owner-only file holding the secret.
     senders : frozenset[str]
         Sender names that may sign with the key.
-    not_before, not_after : float or None
-        Validity window in POSIX seconds; ``None`` leaves that side open.
+    not_before : float | None
+        Start of the validity window, in POSIX seconds; ``None`` leaves it
+        open.
+    not_after : float | None
+        End of the validity window, in POSIX seconds; ``None`` leaves it open.
     """
 
     key_id: str

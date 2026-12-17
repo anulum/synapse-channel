@@ -111,9 +111,14 @@ class UnclassifiedTableError(SynapseError, ValueError):
     ----------
     names : tuple[str, ...]
         Table names the catalogue does not classify, in sorted order.
+
+    Attributes
+    ----------
+    code : str, default="unclassified_table"
+        Stable machine-readable failure class of this error.
     """
 
-    code = "unclassified_table"
+    code: str = "unclassified_table"
 
     def __init__(self, names: tuple[str, ...]) -> None:
         self.names = names
@@ -130,9 +135,14 @@ class MissingClassifiedTableError(SynapseError, ValueError):
     ----------
     names : tuple[str, ...]
         Pinned table names the live database did not create, in sorted order.
+
+    Attributes
+    ----------
+    code : str, default="missing_classified_table"
+        Stable machine-readable failure class of this error.
     """
 
-    code = "missing_classified_table"
+    code: str = "missing_classified_table"
 
     def __init__(self, names: tuple[str, ...]) -> None:
         self.names = names

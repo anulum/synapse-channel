@@ -110,8 +110,10 @@ class AttemptRequest:
 
     Attributes
     ----------
-    task_id, operation_id : str
-        The claimed task and the declared operation on it.
+    task_id : str
+        The claimed task.
+    operation_id : str
+        The declared operation on that task.
     epoch : int
         The claim epoch or ownership epoch the requester holds.
     intent_sha256 : str
@@ -162,8 +164,10 @@ class OperationFact:
 
     Attributes
     ----------
-    task_id, declarer : str
-        The task it was declared on and the identity that declared it.
+    task_id : str
+        The task it was declared on.
+    declarer : str
+        The identity that declared it.
     intent_sha256 : str | None
         The digest of its intent, or ``None`` for a declaration without one.
     deadline : int | None

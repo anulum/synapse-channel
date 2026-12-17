@@ -25,13 +25,17 @@ class PaneMetadata:
     ----------
     pid : int
         Pane root PID reported by tmux, requiring process-lifetime validation.
-    session, pane : str
-        tmux session and pane identifiers, not user-controlled display titles.
+    session : str
+        tmux session identifier, not a user-controlled display title.
+    pane : str
+        tmux pane identifier, not a user-controlled display title.
     attached : bool
         At least one client is attached to the session, including control clients.
-    identity, project : str or None
-        SYN_IDENTITY and SYN_PROJECT session assertions. These do not establish
-        process ownership, authenticated Synapse presence or action authority.
+    identity : str | None
+        ``SYN_IDENTITY`` session assertion; it establishes no process
+        ownership, presence or action authority.
+    project : str | None
+        ``SYN_PROJECT`` session assertion, with the same limits.
     """
 
     pid: int

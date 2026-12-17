@@ -39,7 +39,7 @@ class SynapseError(Exception):
 
     Attributes
     ----------
-    code : str
+    code : str, default="synapse"
         Stable, machine-readable failure class in snake_case. Every subclass
         must declare its own ``code`` explicitly (inheriting the parent's is
         refused at class-definition time), and the value is frozen by the

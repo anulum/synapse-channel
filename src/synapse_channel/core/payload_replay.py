@@ -68,13 +68,23 @@ DEFAULT_PAYLOAD_FUTURE_SKEW_SECONDS = 300.0
 class PayloadReplayError(PayloadCryptoError):
     """An authenticated envelope was refused by the receiver's replay ledger.
 
+    Parameters
+    ----------
+    reason : str
+        ``replayed``, ``stale``, ``future``, ``capacity`` or ``unprotected``.
+    message : str
+        Human-readable failure text.
+
     Attributes
     ----------
+    code : str, default="payload_replay"
+        Stable machine-readable failure class of this error.
     reason : str
         ``replayed``, ``stale``, ``future``, ``capacity`` or ``unprotected``.
     """
 
-    code = "payload_replay"
+    code: str = "payload_replay"
+    reason: str
 
     def __init__(self, reason: str, message: str) -> None:
         super().__init__(message)

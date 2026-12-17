@@ -106,6 +106,33 @@ class StoredDelivery:
 
     Attributes
     ----------
+    operation_key : str
+        Durable key of the delivery operation.
+    sender : str
+        Sender the intent is scoped to.
+    idempotency_key : str
+        The sender's idempotency key of the intent.
+    request_digest : str
+        Digest binding the request.
+    request : dict[str, Any]
+        The admitted request.
+    selected_mode : str
+        Delivery mode selected for the recipient.
+    quality : DeliveryQuality
+        Delivery quality the selected mode offers.
+    stage : DeliveryStage
+        Current delivery stage.
+    cancel_requested : bool
+        Whether cancellation was requested.
+    boundary_delivered : bool
+        Whether the delivery reached the recipient's boundary.
+    explicitly_acknowledged : bool
+        Whether the recipient acknowledged the delivery explicitly.
+    ordinal : int
+        Ordinal of the latest delivery notification, which is named
+        ``delivery:<key>:<ordinal>``.
+    latest_event_seq : int
+        Journal sequence of the aggregate's latest event.
     receiving_hub : str | None
         Journal owner, distinct from immutable request origin. ``None`` means
         legacy forwarded history requires explicit offline binding.

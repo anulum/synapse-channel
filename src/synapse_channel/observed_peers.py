@@ -54,8 +54,10 @@ class ObservedPeerSnapshot:
 
     Attributes
     ----------
-    hub_id, uri : str
-        Peer identity and URI that were requested.
+    hub_id : str
+        Peer identity that was requested.
+    uri : str
+        Peer URI that was requested.
     reachable : bool
         Whether the peer fetch succeeded.
     cursor : int, default=0

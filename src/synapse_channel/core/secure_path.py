@@ -94,9 +94,9 @@ class PortableUserKey:
 
     Attributes
     ----------
-    kind :
+    kind : str
         ``"posix_uid"`` or ``"windows_sid"``.
-    value :
+    value : str
         Effective uid as a decimal string, or a Windows SID string.
     """
 

@@ -65,16 +65,20 @@ class WakerConfig:
         Absolute provider working directory.
     agent_command : tuple[str, ...]
         Provider command tokens used to create or verify the tmux session.
-    tmux_bin, synapse_bin : str
-        Executables used at the process boundary.
+    registry_dir : str
+        Persistent owner-only bridge state shared by the service and CLI status.
+    tmux_bin : str, default="tmux"
+        tmux executable used at the process boundary.
+    synapse_bin : str, default="synapse"
+        Synapse executable used at the process boundary.
     uri : str, default=DEFAULT_HUB_URI
         Hub WebSocket URI.
     token_file : str | None, default=None
         Owner-only token file path. Secret values are never stored here.
-    registry_dir : str
-        Persistent owner-only bridge state shared by the service and CLI status.
-    submit_delay, pane_probe_interval : float
-        Safe-submit delay and maximum seconds between provider probes.
+    submit_delay : float, default=0.35
+        Safe-submit delay, in seconds.
+    pane_probe_interval : float, default=30.0
+        Most seconds between provider probes.
     desired_state : str, default=DESIRED_ARMED
         ``armed`` or ``inhibited``.
     generation : int, default=1

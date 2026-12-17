@@ -56,11 +56,11 @@ class ProtectedWriteResultError(SynapseError, ValueError):
 
     Attributes
     ----------
-    code : str
+    code : str, default="protected_write_result"
         Stable classification returned by ``error_code``.
     """
 
-    code = "protected_write_result"
+    code: str = "protected_write_result"
 
 
 @dataclass(frozen=True)
@@ -69,9 +69,9 @@ class ParsedProtectedWriteResult:
 
     Attributes
     ----------
-    canonical_bytes:
+    canonical_bytes : bytes
         Complete canonical result including unverified proof metadata.
-    request_digest:
+    request_digest : str
         Recomputed digest of the exact bound original request.
     """
 

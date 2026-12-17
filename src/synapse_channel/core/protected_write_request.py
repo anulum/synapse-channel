@@ -72,11 +72,11 @@ class ProtectedWriteRequestError(SynapseError, ValueError):
 
     Attributes
     ----------
-    code : str
+    code : str, default="protected_write_request"
         Stable classification returned by ``error_code``.
     """
 
-    code = "protected_write_request"
+    code: str = "protected_write_request"
 
 
 @dataclass(frozen=True)
@@ -85,11 +85,11 @@ class ParsedProtectedWriteRequest:
 
     Attributes
     ----------
-    canonical_bytes:
+    canonical_bytes : bytes
         Canonical full request including any proof fields and timestamps.
-    request_digest:
+    request_digest : str
         Existing Core semantic digest with only its documented exclusions.
-    proposal:
+    proposal : ParsedProtectedWriteProposal | None
         Parsed proposal for prepare/admit/recover, otherwise None.
     """
 

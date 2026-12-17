@@ -93,18 +93,24 @@ class ResourceBidCandidate:
         Agent that offered the resource.
     resource_id : str
         Directory id of the resource entry.
-    resource_kind, resource_name : str
-        Offered resource coordinates.
+    resource_kind : str
+        Category of the offered resource.
+    resource_name : str
+        Name of the offered resource.
     capacity : int
         Advertised available capacity from the live resource offer.
     score : int
         Deterministic explainable score. Higher ranks first.
     reasons : tuple[str, ...]
         Stable reason codes behind the score.
-    task_classes, skills : tuple[str, ...]
-        Provider capability metadata when a matching agent card exists.
+    task_classes : tuple[str, ...]
+        Task classes from the provider's capability card, when one exists.
+    skills : tuple[str, ...]
+        Skills from the provider's capability card, when one exists.
     meta : dict[str, Any]
         Detached resource-offer metadata.
+    trust : str, default="advisory-only"
+        Trust level of the candidate; it is advice only.
     """
 
     agent: str

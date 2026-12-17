@@ -31,8 +31,10 @@ class Ownership:
 
     Attributes
     ----------
-    tool, mode : str
-        Catalogue identity and dedicated or shared ownership shape.
+    tool : str
+        Catalogue identity of the tool whose file is owned.
+    mode : str
+        Ownership shape: a dedicated file or a shared one.
     original : str | None
         Original UTF-8 content, or None for an originally absent target.
     owned : str
@@ -51,8 +53,10 @@ class PendingUpdate:
 
     Attributes
     ----------
-    before, after : str or None
-        Exact target content before and after the intended effect; None means absent.
+    before : str | None
+        Exact target content before the intended effect; ``None`` means absent.
+    after : str | None
+        Exact target content after the intended effect; ``None`` means absent.
     ownership : Ownership | None
         Ownership to settle only when the target matches the observed after state.
     """

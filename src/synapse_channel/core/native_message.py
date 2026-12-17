@@ -89,13 +89,23 @@ _OPTIONAL_NAMES: Final = (
 class NativeMessageError(SynapseError, ValueError):
     """A native-message record is malformed or outside its closed vocabulary.
 
+    Parameters
+    ----------
+    message : str
+        Human-readable failure text.
+    reason : str, default="native_record_invalid"
+        Stable refusal code returned to the recorder in ``error_code``.
+
     Attributes
     ----------
+    code : str, default="native_message"
+        Stable machine-readable failure class of this error.
     reason : str
         Stable refusal code returned to the recorder in ``error_code``.
     """
 
-    code = "native_message"
+    code: str = "native_message"
+    reason: str
 
     def __init__(self, message: str, *, reason: str = "native_record_invalid") -> None:
         super().__init__(message)

@@ -197,6 +197,8 @@ class EventStore:
     key : bytes | None, default=None
         Raw 32-byte key material (tests and programmatic callers). When set,
         takes precedence over ``key_file``.
+    aef_outbox_kinds : Iterable[str], default=()
+        Event kinds whose rows are also queued in the AEF receipt outbox.
     cell_id : str | None, default=None
         Assigned cell, written only when this call creates the store.
     """

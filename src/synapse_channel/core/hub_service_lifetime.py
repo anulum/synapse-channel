@@ -58,20 +58,22 @@ class HubServiceHooks:
 
     Attributes
     ----------
-    monitoring:
+    monitoring : Callable[[], AbstractAsyncContextManager[None]]
         The existing dark-seat monitor's context, entered before listening.
-    token_watcher:
+    token_watcher : Callable[[], Coroutine[Any, Any, None] | None]
         Return a token-set watcher only when the current ingress owns one.
-    trigger_watcher:
+    trigger_watcher : Callable[[], Coroutine[Any, Any, None] | None]
         Return the operations' trigger watcher only when the hub keeps a journal.
-    key_rechecker:
+    key_rechecker : Callable[[], Coroutine[Any, Any, None]]
         Construct the existing periodic identity-key recheck coroutine.
-    current_checkpoint:
+    current_checkpoint : Callable[[], LiveCheckpoint | None]
         Read the live checkpoint at service start, without snapshotting it.
-    anchor_checkpoint:
+    anchor_checkpoint : Callable[[LiveCheckpoint], Coroutine[Any, Any, None]]
         Construct the periodic anchor coroutine for that exact checkpoint.
-    flush_audit, close_checkpoint:
-        Existing finalisation callbacks, invoked after all services drain.
+    flush_audit : Callable[[], None]
+        Flushes the audit trail after all services drain.
+    close_checkpoint : Callable[[], None]
+        Closes the checkpoint store after all services drain.
     """
 
     monitoring: Callable[[], AbstractAsyncContextManager[None]]

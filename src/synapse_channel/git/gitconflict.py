@@ -44,10 +44,18 @@ class PredictedConflict:
 
     Attributes
     ----------
-    owner_a, branch_a, base_a : str
-        The first claim's owner, branch, and merge base.
-    owner_b, branch_b, base_b : str
-        The second claim's owner, branch, and merge base.
+    owner_a : str
+        The first claim's owner.
+    branch_a : str
+        The first claim's branch.
+    base_a : str
+        The first claim's merge base.
+    owner_b : str
+        The second claim's owner.
+    branch_b : str
+        The second claim's branch.
+    base_b : str
+        The second claim's merge base.
     paths : tuple[str, ...]
         The overlapping paths; empty means both claims hold the whole worktree.
     symbols : tuple[str, ...], default=()

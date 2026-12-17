@@ -44,7 +44,7 @@ class DeliveryLiveness:
     reason : str
         Empty for a positive verdict, otherwise ``no_online_recipient`` or
         ``no_live_recipient`` or ``recipient_transport_unavailable``.
-    transport_wake_capabilities : tuple of pairs or None
+    transport_wake_capabilities : tuple[tuple[str, str], ...] | None
         Concrete writer declarations captured at fanout. Failed attempts are
         unknown; this evidence does not participate in liveness identity or hashing.
     """

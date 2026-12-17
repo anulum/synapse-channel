@@ -87,8 +87,11 @@ class TokenEntry:
         Lowercase hex SHA-256 of :data:`TOKEN_DIGEST_DOMAIN` plus the secret.
     agents : frozenset[str]
         Agent names the token admits; empty admits any name.
-    not_before, not_after : float or None
-        Validity window in POSIX seconds; ``None`` leaves that side open.
+    not_before : float | None
+        Start of the validity window, in POSIX seconds; ``None`` leaves it
+        open.
+    not_after : float | None
+        End of the validity window, in POSIX seconds; ``None`` leaves it open.
     """
 
     token_id: str
@@ -147,9 +150,10 @@ class PreparedTokenSet:
         The file status the next check compares against.
     entries : tuple[TokenEntry, ...] | None
         The new set, or ``None`` when the file on disk cannot be put in force.
-    reason, code : str or None
-        Why the file cannot be put in force, and the matching code (``missing``,
-        ``unsafe`` or ``invalid``), when ``entries`` is ``None``.
+    reason : str | None
+        Why the file cannot be put in force, when ``entries`` is ``None``.
+    code : str | None
+        ``missing``, ``unsafe`` or ``invalid``, matching ``reason``.
     """
 
     signature: tuple[int, ...] | None

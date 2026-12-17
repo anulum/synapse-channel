@@ -135,6 +135,11 @@ class SynapseAgent(AgentLifecycleMixin, AgentDispatchMixin, AgentOutboundMixin, 
         Called with the token the moment the hub grants a lease, so the caller
         can persist it before the process exits. ``None`` (the default) only
         records the token on :attr:`owner_lease`.
+    identity_key_path : str | None, default=None
+        Ed25519 identity key that signs the registration; ``None`` registers
+        unsigned.
+    identity_key_id : str, default=""
+        Trust-bundle id of that identity key.
     machine_identity : bool, default=True
         Present the zero-config trust-on-first-use machine key when no explicit
         ``identity_key_path`` is given (the default). Resolution is best-effort:

@@ -60,13 +60,17 @@ class AefTrustedKey:
 
     Attributes
     ----------
-    public_key:
+    public_key : bytes
         Raw 32-byte Ed25519 public key.
-    revoked:
+    revoked : bool, default=False
         Whether the key is refused by current trust policy.
-    not_before, not_after:
-        Optional inclusive AEF epoch-millisecond validity bounds.
-    senders:
+    not_before : int | None, default=None
+        Inclusive lower validity bound in AEF epoch milliseconds; ``None`` for
+        none.
+    not_after : int | None, default=None
+        Inclusive upper validity bound in AEF epoch milliseconds; ``None`` for
+        none.
+    senders : frozenset[str] | None, default=None
         Optional exact allow-list for ``actor.agent_id``.
     """
 

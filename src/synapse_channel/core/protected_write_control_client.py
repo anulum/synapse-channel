@@ -34,9 +34,13 @@ class ProtectedWriteControlClient:
 
     Parameters
     ----------
-    reader, writer:
-        Actual connected private streams, after verifying the kernel peer.
-    binding:
+    reader : asyncio.StreamReader
+        Connected private stream to read from, after the kernel peer was
+        verified.
+    writer : asyncio.StreamWriter
+        Connected private stream to write to, after the kernel peer was
+        verified.
+    binding : ProtectedWriteControlBinding
         Strictly checked authority greeting from that same connection.
 
     Notes

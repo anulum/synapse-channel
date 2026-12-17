@@ -49,8 +49,18 @@ class RoutingPolicy:
 
     Attributes
     ----------
-    unknown_price, unknown_quota, stale_price, stale_quota : {"allow", "refuse"}
-        Whether an unbounded task may consider the corresponding evidence state.
+    unknown_price : UnknownHandling, default="allow"
+        ``allow`` or ``refuse``: whether an unbounded task may consider a
+        candidate whose price is unknown.
+    unknown_quota : UnknownHandling, default="allow"
+        ``allow`` or ``refuse``: whether an unbounded task may consider a
+        candidate whose quota is unknown.
+    stale_price : UnknownHandling, default="allow"
+        ``allow`` or ``refuse``: whether an unbounded task may consider a
+        candidate whose price is stale.
+    stale_quota : UnknownHandling, default="allow"
+        ``allow`` or ``refuse``: whether an unbounded task may consider a
+        candidate whose quota is stale.
     """
 
     unknown_price: UnknownHandling = "allow"

@@ -32,12 +32,19 @@ class ProcessMetadata:
 
     Attributes
     ----------
-    cwd, context_id : str or None
-        Observed directory and unique context pathname UUID. Values are null
-        unless the corresponding status is observed.
-    cwd_status, context_status : str
-        not_requested, observed, unavailable, denied, conflicting, partial or
-        unsupported. Partial descriptor enumeration never proves uniqueness.
+    cwd : str | None
+        Observed working directory; ``None`` unless ``cwd_status`` is observed.
+    context_id : str | None
+        Unique context pathname UUID; ``None`` unless ``context_status`` is
+        observed.
+    cwd_status : MetadataStatus
+        Evidence for ``cwd``: not_requested, observed, unavailable, denied,
+        conflicting, partial or unsupported; incomplete descriptor enumeration
+        never proves uniqueness.
+    context_status : MetadataStatus
+        Evidence for ``context_id``: not_requested, observed, unavailable,
+        denied, conflicting, partial or unsupported; incomplete descriptor
+        enumeration never proves uniqueness.
     """
 
     cwd: str | None
@@ -227,12 +234,16 @@ class ProcessIdentity:
 
     Attributes
     ----------
-    pid, parent_pid : int
-        Process and parent identifiers at the time of the kernel stat read.
+    pid : int
+        Process id at the time of the kernel stat read.
+    parent_pid : int
+        Parent process id at the time of the kernel stat read.
     start_ticks : int
         Process start time in kernel clock ticks since boot, not Unix seconds.
-    state, command_name : str
-        Kernel process state and comm; neither proves provider activity.
+    state : str
+        Kernel process state; it does not prove provider activity.
+    command_name : str
+        Kernel comm; it does not prove provider activity.
     """
 
     pid: int

@@ -57,8 +57,10 @@ class HostContext:
         Logical CPU count.
     governor : str
         CPU-frequency governor of cpu0, or ``"unknown"``.
-    load_before, load_after : tuple[float, float, float]
-        1/5/15-minute load averages around the run.
+    load_before : tuple[float, float, float]
+        1/5/15-minute load averages before the run.
+    load_after : tuple[float, float, float]
+        1/5/15-minute load averages after the run.
     isolation : str
         How the run was isolated. This command always reports the
         shared-workstation label; isolated-core runs are a separate,

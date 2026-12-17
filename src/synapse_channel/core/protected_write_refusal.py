@@ -24,7 +24,7 @@ class ProtectedWriteRefusalError(SynapseError, ValueError):
 
     Attributes
     ----------
-    code : str
+    code : str, default="protected_write_refusal"
         Stable classification. A frontend cannot supply this authority-owned
         exception or assert an equivalent flag in a control envelope.
 
@@ -39,7 +39,7 @@ class ProtectedWriteRefusalError(SynapseError, ValueError):
     outcome for the same operation identity; reconcile that original journal row.
     """
 
-    code = "protected_write_refusal"
+    code: str = "protected_write_refusal"
 
 
 def protected_write_pre_commit(

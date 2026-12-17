@@ -21,10 +21,16 @@ class ProtectedSessionScope:
 
     Attributes
     ----------
-    session_id, principal, target : str
-        Exact session, requesting principal and destination authority names.
-    authority_id, authority_continuity : str
-        Operator-enrolled authority identity and continuity generation.
+    session_id : str
+        Exact session name.
+    principal : str
+        Requesting principal.
+    target : str
+        Destination authority name.
+    authority_id : str
+        Operator-enrolled authority identity.
+    authority_continuity : str
+        Continuity generation of that authority.
     enrollment_revision : str
         Exact operator enrollment revision admitted for this session.
     transaction_id : str

@@ -150,6 +150,24 @@ class OperationRecordSnapshot:
 
     Attributes
     ----------
+    declared_seq : int | None
+        Journal sequence of the declaration; ``None`` when only referenced.
+    snapshot_epoch : int | None
+        Claim epoch recorded with the declaration.
+    budget : int | None
+        Remaining budget the declaration records; ``None`` for none.
+    declarer : str | None
+        Identity that declared the operation.
+    effect : str | None
+        Declared effect.
+    intent_sha256 : str | None
+        Digest of the declared intent.
+    scopes : tuple[str, ...]
+        Scopes that contain the operation, the narrowest first.
+    attempts : tuple[OperationAttemptSnapshot, ...]
+        Every attempt, in opening order.
+    applied_readback_seqs : tuple[int, ...]
+        Journal sequences of the kept ``applied`` stop read-backs.
     contradicted_seq : int | None
         Journal sequence of the first opposing marker or executor-claim
         contradiction (``confirmed_done`` vs. ``sealed``, ``not_started`` vs.
@@ -160,6 +178,14 @@ class OperationRecordSnapshot:
         as ``None``, and verification disagreement is derived from
         ``verified``, ``partial_seqs``, ``absent_seqs``, and
         ``applied_readback_seqs``.
+    verified : tuple[IndependentVerificationRecord, ...]
+        Independent verification rows by other identities.
+    partial_seqs : tuple[int, ...]
+        Journal sequences of partial verifications by other identities.
+    absent_seqs : tuple[int, ...]
+        Journal sequences of verifications that found the effect absent.
+    unknown_seqs : tuple[int, ...]
+        Journal sequences of verifications with an unknown result.
     """
 
     declared_seq: int | None

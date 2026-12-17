@@ -57,14 +57,18 @@ class CapabilityDirectoryEntry:
         Backing model label for an agent entry.
     contracts : int, default=0
         Number of formal capability contracts attached to an agent entry.
-    resource_kind, resource_name : str, optional
-        Resource category and concrete name for resource entries.
+    resource_kind : str, default=""
+        Resource category, for resource entries.
+    resource_name : str, default=""
+        Concrete resource name, for resource entries.
     capacity : int, default=0
         Offered resource capacity.
     meta : dict[str, Any], default=field(default_factory=dict)
         Detached metadata copied from the source card or resource offer.
     verification : dict[str, Any], default=field(default_factory=dict)
         Explicit signed-card diagnostic for agent entries. It remains advisory.
+    trust : str, default="discovery-only"
+        Trust level of the entry; discovery never authorises anything.
     """
 
     id: str

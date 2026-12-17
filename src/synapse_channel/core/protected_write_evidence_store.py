@@ -38,15 +38,15 @@ class ProtectedExecutionEvidenceStore:
 
     Attributes
     ----------
-    journal:
+    journal : EventStore
         Already enrolled service evidence journal, not the authority ledger.
-    domain:
+    domain : str
         Enrolled raw-byte-SHA evidence domain; this does not enroll new domains.
-    limits:
+    limits : ProtectedWriteOperationLimits
         Existing enrolled content-reference vocabulary and representation budget.
-    max_blob_bytes:
+    max_blob_bytes : int
         Positive per-blob bound within the enrolled content budget.
-    max_journal_operations:
+    max_journal_operations : int
         Positive total retained operation cap, shared with execution/step records.
 
     Notes

@@ -167,8 +167,10 @@ class HubState:
         disk; ``pending`` for a running hub that has not seen its latest
         change; ``unknown`` for a hub that is gone; ``unreadable`` for a file
         that is not a valid state document.
-    since, started : str or None
-        When the state began and when the hub started.
+    since : str | None, default=None
+        When the current state began; ``None`` when unknown.
+    started : str | None, default=None
+        When the hub started; ``None`` when unknown.
     pid : int | None, default=None
         Process id recorded by the hub.
     reason_code : str | None, default=None

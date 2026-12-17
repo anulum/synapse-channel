@@ -109,9 +109,9 @@ class MerkleSignatureCheck(NamedTuple):
         cover), ``"not_applicable"`` when the receipt carries no signature.
     reason : str
         One line explaining the outcome.
-    key_id : str
+    key_id : str, default=""
         The envelope's key id when one was present; empty otherwise.
-    verdict : AefVerdictCode
+    verdict : AefVerdictCode, default=AefVerdictCode.MALFORMED
         Closed verification outcome. A passing historical signature is
         ``VALID_LEGACY``; it is never promoted to AEF ``VALID``.
     """

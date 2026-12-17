@@ -62,36 +62,50 @@ class ModelCandidate:
 
     Attributes
     ----------
-    name, model : str
-        Candidate identity and model identifier.
+    name : str
+        Candidate identity.
+    model : str
+        Model identifier.
     capabilities : ProviderCapabilities
         Channels that may drive the model.
-    tags, data_classes : frozenset[str]
-        Required task features and data classifications accepted by the provider.
+    tags : frozenset[str], default=field(default_factory=frozenset)
+        Task features the provider supports.
+    data_classes : frozenset[str], default=field(default_factory=lambda: frozenset({"public"}))
+        Data classifications the provider accepts.
     price : ModelPrice | None, default=None
         Quoted input/output cost per 1000 tokens. Absence means unknown unless
         ``price_kind=PriceKind.FREE`` is explicitly declared.
     price_kind : PriceKind | None, default=None
         Explicit free/priced/unknown classification; None infers priced from a
         quote and unknown from its absence for legacy callers.
-    price_currency, price_revision, price_source : str
-        Comparable currency and provenance of the quote.
-    price_observed_at, price_valid_until : float or None
-        UNIX observation and expiry times for the quote.
+    price_currency : str, default="USD"
+        Currency of the quote, for comparison.
+    price_revision : str, default=""
+        Revision of the quote's source.
+    price_source : str, default=""
+        Provenance of the quote.
+    price_observed_at : float | None, default=None
+        UNIX time the quote was observed; ``None`` when unknown.
+    price_valid_until : float | None, default=None
+        UNIX time the quote expires; ``None`` when unknown.
     rate_limit_utilisation : float | None, default=None
         Observed fraction of quota consumed; absence is unknown.
-    quota_source, quota_observed_at, quota_valid_until : str, float or None
-        Provenance and time limits of the quota observation.
+    quota_source : str, default=""
+        Provenance of the quota observation.
+    quota_observed_at : float | None, default=None
+        UNIX time the quota was observed; ``None`` when unknown.
+    quota_valid_until : float | None, default=None
+        UNIX time the quota observation expires; ``None`` when unknown.
     account_status : AccountStatus, default="active"
         Account eligibility. A suspended or expired account cannot be routed.
-    provider : str, default=""
-        Exact catalogue provider identifier. An empty value uses the candidate name.
-    allowance_account_id : str, default=""
-        Optional exact owner-local account binding for subscription quota evidence.
     locality : Locality, default="hosted"
         Where the model runs, as the roster's author declares it. A ``local``
         candidate ranks before every ``hosted`` one. The default is ``hosted``,
         so an undeclared candidate is never preferred as local.
+    provider : str, default=""
+        Exact catalogue provider identifier. An empty value uses the candidate name.
+    allowance_account_id : str, default=""
+        Optional exact owner-local account binding for subscription quota evidence.
     """
 
     name: str
@@ -136,8 +150,10 @@ class TaskProfile:
     ----------
     required_tags : frozenset[str], default=field(default_factory=frozenset)
         Features the chosen candidate must expose.
-    estimated_input_tokens, estimated_output_tokens : int
-        Forecast token counts used for price ranking and a cost ceiling.
+    estimated_input_tokens : int, default=0
+        Forecast input tokens, used for price ranking and a cost ceiling.
+    estimated_output_tokens : int, default=0
+        Forecast output tokens, used for price ranking and a cost ceiling.
     data_classification : str, default="public"
         Classification the candidate must explicitly accept.
     max_estimated_cost : float | None, default=None

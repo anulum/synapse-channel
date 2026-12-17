@@ -48,8 +48,10 @@ class WakeControl:
     ----------
     auth_file : Path
         Existing private HTTP MCP grants. No remote MCP tool exposes this API.
-    subject, project : str
-        Exact provisioned notification profile, never an arbitrary database path.
+    subject : str
+        Exact provisioned subject of the notification profile.
+    project : str
+        Exact provisioned project of the notification profile.
 
     Notes
     -----

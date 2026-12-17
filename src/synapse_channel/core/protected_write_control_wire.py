@@ -28,9 +28,9 @@ class ProtectedWriteControlBinding:
 
     Attributes
     ----------
-    policy:
+    policy : ProtectedWriteControlPolicy
         Shared enrolled continuity and frontend incarnation.
-    connection_id:
+    connection_id : str
         Random 256-bit identifier issued by the authority for this connection.
     """
 

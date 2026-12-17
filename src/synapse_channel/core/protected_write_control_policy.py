@@ -26,9 +26,12 @@ class ProtectedWriteControlPeer:
 
     Attributes
     ----------
-    pid, uid, gid:
-        Actual process, user and group identifiers. PID must be positive;
-        UID and GID may be zero for diagnostic component tests only.
+    pid : int
+        Actual process id; it must be positive.
+    uid : int
+        Actual user id; zero only for diagnostic component tests.
+    gid : int
+        Actual group id; zero only for diagnostic component tests.
 
     Notes
     -----
@@ -80,18 +83,18 @@ class ProtectedWriteControlPolicy:
 
     Attributes
     ----------
-    authority_continuity:
+    authority_continuity : str
         Current authority epoch, independently enrolled at both ends.
-    frontend_incarnation:
+    frontend_incarnation : str
         Supervisor's enrolled frontend process incarnation.
-    json_limits:
+    json_limits : ProtectedWriteJsonLimits
         Bounds on the complete private envelope, including escaped raw client
         text. These do not replace the authority's original request limits.
-    timeout_seconds:
+    timeout_seconds : float
         Finite policy deadline for each complete request/response exchange.
-    max_connections:
+    max_connections : int
         Maximum simultaneous logical client connections for this frontend.
-    max_inflight_bytes:
+    max_inflight_bytes : int
         Aggregate reserved application frame bytes. Each connection reserves
         one full envelope in each direction; kernel buffers are separate.
 

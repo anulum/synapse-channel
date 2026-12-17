@@ -47,9 +47,14 @@ class BackupError(SynapseError, ValueError):
     ----------
     message : str
         Operator-facing reason, without a stored payload.
+
+    Attributes
+    ----------
+    code : str, default="backup_manifest"
+        Stable machine-readable failure class of this error.
     """
 
-    code = "backup_manifest"
+    code: str = "backup_manifest"
 
     def __init__(self, message: str) -> None:
         super().__init__(message)

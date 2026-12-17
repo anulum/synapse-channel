@@ -68,6 +68,12 @@ class OutboundSender:
         Positive finite write deadline, in seconds.
     close_timeout : float, default=DEFAULT_CLOSE_TIMEOUT
         Positive finite graceful close deadline, in seconds.
+    held_frame_cap : int, default=DEFAULT_HELD_FRAME_CAP
+        Most frames held for one connection while its replay drains; at least
+        1.
+    replay_budget : float | None, default=None
+        Seconds a whole replay may take; ``None`` uses a multiple of
+        ``send_timeout``.
     """
 
     def __init__(

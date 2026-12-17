@@ -64,10 +64,14 @@ class VersionInterval:
 
     Attributes
     ----------
-    low, high : tuple[int, ...] or None
-        Numeric bound; ``None`` means unbounded on that side.
-    low_inclusive, high_inclusive : bool
-        Whether the bound itself satisfies the interval.
+    low : tuple[int, ...] | None, default=None
+        Lower numeric bound; ``None`` means unbounded below.
+    low_inclusive : bool, default=True
+        Whether the lower bound itself satisfies the interval.
+    high : tuple[int, ...] | None, default=None
+        Upper numeric bound; ``None`` means unbounded above.
+    high_inclusive : bool, default=True
+        Whether the upper bound itself satisfies the interval.
     """
 
     low: tuple[int, ...] | None = None

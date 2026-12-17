@@ -32,16 +32,24 @@ class ReplayContext:
 
     Attributes
     ----------
-    state, blackboard : SynapseState, Blackboard
-        Coordination and plan projections with their caller-selected bounds.
-    chat_history, idempotency : list, OrderedDict
-        Chat facts and latest responses ordered by their most recent event.
-    finding_counts_by_actor, relay_approvals : dict, RelayApprovalLedger
-        Retained provenance counters and validated relay approval transitions.
+    state : SynapseState
+        Coordination projection, with its caller-selected bounds.
+    blackboard : Blackboard
+        Plan projection, with its caller-selected bounds.
+    chat_history : list[dict[str, Any]]
+        Retained chat facts, ordered by their most recent event.
+    idempotency : OrderedDict[str, dict[str, Any]]
+        Latest responses by key, ordered by their most recent event.
+    finding_counts_by_actor : dict[str, int]
+        Retained finding counts by actor.
+    relay_approvals : RelayApprovalLedger
+        Validated relay approval transitions.
     corrupt_rows : list[CorruptEventRow]
         Safe markers that keep incomplete reconstruction observable.
-    message_seq, epoch_seq : int
-        Greatest retained chat message and claim epoch identifiers.
+    message_seq : int, default=0
+        Greatest retained chat message identifier.
+    epoch_seq : int, default=0
+        Greatest retained claim epoch identifier.
     """
 
     state: SynapseState
@@ -61,10 +69,16 @@ class ReplayPorts:
 
     Attributes
     ----------
-    claim, ledger_task, progress : callable
-        Existing persisted-snapshot decoders, looked up at their call sites.
-    protected_task_held, protected_scope_held : callable
-        Existing task and complete claim-scope custody predicates.
+    claim : Callable[[dict[str, Any]], TaskClaim]
+        Decodes a persisted claim snapshot.
+    ledger_task : Callable[[dict[str, Any]], LedgerTask]
+        Decodes a persisted plan task snapshot.
+    progress : Callable[[dict[str, Any]], ProgressNote]
+        Decodes a persisted progress note snapshot.
+    protected_task_held : Callable[[str], bool]
+        Whether a task is in protected custody.
+    protected_scope_held : Callable[[TaskClaim], bool]
+        Whether a claim's complete scope is in protected custody.
     scope_checked_kinds : frozenset[str]
         Claim mutations that must also check protected scopes.
     protected_restorers : Mapping[str, Callable[[StoredEvent], None]]

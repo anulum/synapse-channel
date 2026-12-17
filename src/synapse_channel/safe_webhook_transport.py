@@ -83,9 +83,14 @@ class RedirectRefusedError(SynapseError, URLError):
         The existing policy sentence. It is not rewritten.
     status : int
         HTTP status of the redirect that was refused.
+
+    Attributes
+    ----------
+    code : str, default="redirect_refused"
+        Stable machine-readable failure class of this error.
     """
 
-    code = "redirect_refused"
+    code: str = "redirect_refused"
 
     def __init__(self, reason: str | BaseException, *, status: int) -> None:
         super().__init__(reason)

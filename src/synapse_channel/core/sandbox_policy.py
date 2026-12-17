@@ -170,8 +170,13 @@ class SandboxRequest:
         Requested ``(guest_path, write)`` accesses.
     network : tuple[tuple[str, int], ...], default=()
         Requested ``(host, port)`` accesses.
-    memory_bytes, fuel, wall_clock_ms : int
-        Requested resource budget; each must fit within the manifest's grant.
+    memory_bytes : int, default=0
+        Requested memory, in bytes; it must fit the manifest's grant.
+    fuel : int, default=0
+        Requested fuel; it must fit the manifest's grant.
+    wall_clock_ms : int, default=0
+        Requested wall-clock time, in milliseconds; it must fit the manifest's
+        grant.
     """
 
     tool_id: str

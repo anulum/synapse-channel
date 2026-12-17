@@ -72,6 +72,14 @@ class HubCounters:
         Waiter takeover requests accepted (an existing binding evicted).
     takeover_quarantines : int, default=0
         Takeover oscillations that entered quarantine (counted at entry).
+    atomic_operations_inserted : int, default=0
+        Atomic operations admitted for the first time.
+    atomic_operations_replayed : int, default=0
+        Atomic operations answered from their stored result.
+    atomic_operations_conflicts : int, default=0
+        Atomic operations refused as conflicting with a stored one.
+    operation_outbox_pending : int, default=0
+        Operation outbox entries still waiting to be sent.
     """
 
     claims_granted: int = 0

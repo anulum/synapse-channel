@@ -24,11 +24,11 @@ class ProtectedWriteOperationsError(SynapseError, ValueError):
 
     Attributes
     ----------
-    code : str
+    code : str, default="protected_write_operations"
         Stable classification returned by ``error_code``.
     """
 
-    code = "protected_write_operations"
+    code: str = "protected_write_operations"
 
 
 @dataclass(frozen=True)
@@ -37,17 +37,17 @@ class ProtectedWriteOperationLimits:
 
     Attributes
     ----------
-    max_identifier_chars:
+    max_identifier_chars : int
         Upper bound for identifiers, handles and relative paths.
-    max_operations:
+    max_operations : int
         Combined upper bound for intended effects and executable operations.
-    max_content_bytes:
+    max_content_bytes : int
         Upper bound for individual file/reference sizes and total execution bytes.
-    root_ids:
+    root_ids : frozenset[str]
         Names of separately enrolled roots; this value does not enroll a root.
-    content_domains:
+    content_domains : frozenset[str]
         Separately enrolled immutable content-validation domains.
-    modes:
+    modes : frozenset[str]
         Explicit allowed four-digit octal modes.
     """
 

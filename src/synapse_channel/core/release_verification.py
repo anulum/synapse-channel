@@ -367,9 +367,9 @@ class MerkleCommitmentCheck(NamedTuple):
         ``"not_applicable"`` when the receipt carries no commitment.
     reason : str
         One line explaining the outcome.
-    recorded_root : str
+    recorded_root : str, default=""
         The root the receipt recorded; empty when absent.
-    recomputed_root : str
+    recomputed_root : str, default=""
         The root recomputed from the log now; empty when not recomputed.
     """
 

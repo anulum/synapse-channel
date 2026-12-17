@@ -106,9 +106,10 @@ class GoldenDemoResult:
     ----------
     steps : tuple[DemoStep, ...]
         Ordered dashboard-visible milestones.
-    guard_before_handoff, guard_after_handoff : GuardVerdict
-        Mutation-authority decisions proving denial before and allowance after
-        the atomic handoff.
+    guard_before_handoff : GuardVerdict
+        Mutation-authority decision proving denial before the atomic handoff.
+    guard_after_handoff : GuardVerdict
+        Mutation-authority decision proving allowance after the atomic handoff.
     receipt : VerifiedReleaseReceipt
         Observed command, artifact, Git, and epistemic release evidence.
     dashboard : DashboardSnapshot

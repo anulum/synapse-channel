@@ -27,11 +27,11 @@ class ProtectedWriteJsonError(SynapseError, ValueError):
 
     Attributes
     ----------
-    code : str
+    code : str, default="protected_write_json"
         Stable classification returned by ``error_code``.
     """
 
-    code = "protected_write_json"
+    code: str = "protected_write_json"
 
 
 @dataclass(frozen=True)
@@ -40,13 +40,13 @@ class ProtectedWriteJsonLimits:
 
     Attributes
     ----------
-    max_wire_bytes:
+    max_wire_bytes : int
         Maximum UTF-8 document length, including whitespace.
-    max_depth:
+    max_depth : int
         Maximum nested object/array count, capped at 512. The outer object counts as one.
-    max_string_bytes:
+    max_string_bytes : int
         Maximum UTF-8 length of any decoded string, including object keys.
-    max_nodes:
+    max_nodes : int
         Maximum decoded value count; containers and object keys count as nodes.
     """
 

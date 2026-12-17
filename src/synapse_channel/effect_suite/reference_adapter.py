@@ -84,10 +84,18 @@ class ReferenceAdapter:
     ----------
     repository : Repository
         The system of record.
-    executor, reviewer, approver : HubSession
-        Connected sessions of the three identities.
+    executor : HubSession
+        Connected session of the executing identity.
+    reviewer : HubSession
+        Connected session of the reviewing identity.
+    approver : HubSession
+        Connected session of the approving identity.
     task_id : str
         The task the operations belong to.
+    epoch : int, default=0
+        Lease epoch of the task's current claim.
+    proposals : dict[str, Proposal], default=field(default_factory=dict)
+        Proposals made so far, by operation id.
     deadline : int, default=field(default_factory=lambda: int(time.time()) + 3600)
         The intents' deadline in UNIX seconds; an hour after the adapter was made.
     """

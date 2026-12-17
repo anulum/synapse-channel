@@ -36,11 +36,11 @@ class ProtectedWriteProposalError(SynapseError, ValueError):
 
     Attributes
     ----------
-    code : str
+    code : str, default="protected_write_proposal"
         Stable classification returned by ``error_code``.
     """
 
-    code = "protected_write_proposal"
+    code: str = "protected_write_proposal"
 
 
 @dataclass(frozen=True)
@@ -49,13 +49,13 @@ class ProtectedWriteProposalLimits:
 
     Attributes
     ----------
-    json_limits:
+    json_limits : ProtectedWriteJsonLimits
         Raw JSON representation budgets.
-    operation_limits:
+    operation_limits : ProtectedWriteOperationLimits
         Operation budgets and already enrolled vocabulary.
-    max_claims:
+    max_claims : int
         Positive maximum number of claim witnesses in a proposal.
-    max_counter:
+    max_counter : int
         Positive maximum claim epoch/version value, at most 2**53-1.
     """
 
@@ -77,13 +77,13 @@ class ParsedProtectedWriteProposal:
 
     Attributes
     ----------
-    canonical_bytes:
+    canonical_bytes : bytes
         Canonical ASCII proposal bytes without a newline or domain wrapper.
-    proposal_sha256:
+    proposal_sha256 : str
         SHA-256 of the domain-wrapped canonical proposal, not a file hash.
-    claim_ids:
+    claim_ids : tuple[str, ...]
         Claim identifiers in declared order.
-    executable_ids:
+    executable_ids : tuple[str, ...]
         Executable operation identifiers in declared order for settlement checks.
     """
 

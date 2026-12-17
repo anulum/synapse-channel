@@ -112,10 +112,14 @@ class RecoveryResult:
         The package version that ran.
     steps : list[RecoveryStep], default=field(default_factory=list)
         Observed milestones in order.
-    first_epoch, recovered_epoch : int
-        Lease epochs before the crash and after the reclaim.
-    partial_result, final_result : str
-        Result-verification verdicts for the half-written and the finished file.
+    first_epoch : int, default=0
+        Lease epoch before the crash.
+    recovered_epoch : int, default=0
+        Lease epoch after the reclaim.
+    partial_result : str, default=""
+        Result-verification verdict for the half-written file.
+    final_result : str, default=""
+        Result-verification verdict for the finished file.
     receipt : dict[str, Any], default=field(default_factory=dict)
         The release receipt the hub accepted for the recovered task.
     """

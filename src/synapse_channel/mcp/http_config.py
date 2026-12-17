@@ -42,11 +42,11 @@ class HttpConfigError(SynapseError, ValueError):
 
     Attributes
     ----------
-    code : str
+    code : str, default="mcp_http_config"
         Stable classification returned by ``error_code``.
     """
 
-    code = "mcp_http_config"
+    code: str = "mcp_http_config"
 
 
 class RemoteSeat(BaseModel):
@@ -54,15 +54,17 @@ class RemoteSeat(BaseModel):
 
     Attributes
     ----------
-    seat : str
+    seat : str, default=Field(min_length=3, max_length=256)
         Exact project-qualified hub identity; never selected by the client.
-    identity_key_file, identity_key_id : str
-        Operator-provisioned signing key and its hub trust-bundle identifier.
-    task_prefix : str
+    identity_key_file : str, default=Field(min_length=1, max_length=4096)
+        Operator-provisioned signing key file.
+    identity_key_id : str, default=Field(min_length=1, max_length=256)
+        Hub trust-bundle identifier of that key.
+    task_prefix : str, default=Field(min_length=2, max_length=128)
         Exclusive task namespace, including its terminating slash.
-    tools : frozenset[str]
+    tools : frozenset[str], default=READ_TOOLS
         Permitted remote actions. Mutations require an explicit grant.
-    wake : WakeEndpoint or None
+    wake : WakeEndpoint | None, default=None
         Optional operator-owned signed notification target. A durable inbox read
         grant is also required; no HTTP client may supply this profile.
     """
@@ -90,11 +92,11 @@ class RemoteSubject(BaseModel):
 
     Attributes
     ----------
-    projects : dict[str, RemoteSeat]
+    projects : dict[str, RemoteSeat], default=Field(min_length=1, max_length=16)
         Project-specific identities and action grants.
-    enabled : bool
+    enabled : bool, default=True
         Whether this subject may authenticate now.
-    revoked_before : int
+    revoked_before : int, default=Field(default=0, ge=0)
         Tokens issued at or before this UTC epoch are revoked.
     """
 
@@ -121,15 +123,17 @@ class HttpAuthConfig(BaseModel):
 
     Attributes
     ----------
-    issuer, resource : str
-        Exact HTTPS issuer and MCP resource audience, without query or fragment.
-    public_keys : dict[str, str]
+    issuer : str, default=Field(max_length=2048)
+        Exact HTTPS issuer, without query or fragment.
+    resource : str, default=Field(max_length=2048)
+        Exact MCP resource audience, without query or fragment.
+    public_keys : dict[str, str], default=Field(min_length=1, max_length=8)
         Trusted Ed25519 public PEM keys indexed by issuer key identifier.
-    subjects : dict[str, RemoteSubject]
+    subjects : dict[str, RemoteSubject], default=Field(min_length=1, max_length=32)
         Explicit subject grants; token claims cannot create entries.
-    revoked_token_ids : frozenset[str]
+    revoked_token_ids : frozenset[str], default=Field(default=frozenset(), max_length=4096)
         Revoked issuer token identifiers, checked on every request.
-    max_token_age_seconds : int
+    max_token_age_seconds : int, default=Field(default=900, ge=30, le=3600)
         Maximum lifetime and age accepted for an access token.
     """
 

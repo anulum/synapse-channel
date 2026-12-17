@@ -48,8 +48,13 @@ class LingeringCloser:
 
     Parameters
     ----------
-    seconds, max_bytes, max_connections
-        The three bounds; the module's defaults when not given.
+    seconds : float, default=LINGER_SECONDS
+        Most seconds spent discarding one connection's unread rest.
+    max_bytes : int, default=LINGER_BYTES
+        Most request bytes discarded for one connection before it is closed.
+    max_connections : int, default=LINGER_CONNECTIONS
+        Most connections kept lingering at once; a further one is closed at
+        once.
     """
 
     def __init__(

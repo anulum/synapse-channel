@@ -53,8 +53,10 @@ class ChangeOutcome:
         One of :data:`synapse_channel.core.attempt_markers.CHANGE_RESULTS`.
     succeeded : bool
         Whether the Git command exited 0.
-    marker, branch : str or None
-        The marker's object and the branch's commit read back; ``None`` when absent.
+    marker : str | None
+        The marker's object read back; ``None`` when absent.
+    branch : str | None
+        The branch's commit read back; ``None`` when absent.
     detail : str
         Git's own message when the command did not succeed (at most 200 characters).
     """

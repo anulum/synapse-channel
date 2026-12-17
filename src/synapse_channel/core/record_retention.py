@@ -34,10 +34,14 @@ class RetentionPosture:
     ----------
     minimum_months : int
         Six-calendar-month observation comparator.
-    as_of, anniversary : str, str or None
-        UTC reference time and the oldest event's six-month anniversary.
-    retained_span_days, oldest_event_age_days : float or None
-        Chronological extent and age of the oldest retained event.
+    as_of : str
+        UTC reference time of the posture.
+    anniversary : str | None
+        The oldest event's six-month anniversary; ``None`` without events.
+    retained_span_days : float | None
+        Chronological extent of the retained events, in days.
+    oldest_event_age_days : float | None
+        Age of the oldest retained event, in days.
     reaches_floor : bool
         The reference clock reaches the anniversary, with no future events.
     future_events : bool

@@ -29,21 +29,31 @@ class OwnedQuery:
 
     Attributes
     ----------
-    identity, hub_id : str
-        Connected native identity and the previously accepted hub binding.
+    identity : str
+        Connected native identity.
+    hub_id : str, default=""
+        Hub binding accepted earlier; empty on a first query.
     project : str | None, default=None
         Project of the connected identity. None selects all current work
         belonging to this exact owner.
     mode : Literal["list", "read"], default="list"
         Discover opaque keys or retrieve one generation in bounded JSON chunks.
-    after_key, revision : str
-        Last scanned key and recipient-scoped revision from an accepted list page.
+    after_key : str, default=""
+        Last scanned key from an accepted list page; empty on a first page.
+    revision : str, default=""
+        Recipient-scoped revision from that page.
     limit : int, default=50
         Maximum scanned metadata entries, bounded to one hundred.
-    key, item_version : str
-        Opaque key and mutation generation returned by list.
-    offset, digest, limit_chars : int, str, int
-        Accepted ASCII JSON position, content SHA-256, and maximum chunk size.
+    key : str, default=""
+        Opaque record key returned by list, for a read.
+    item_version : str, default=""
+        Mutation generation of that record, returned by list.
+    offset : int, default=0
+        Accepted ASCII JSON position of the chunk to read.
+    digest : str, default=""
+        SHA-256 of the record content, as accepted.
+    limit_chars : int, default=MAX_OWNED_CHARS
+        Largest chunk to return, in characters.
     """
 
     identity: str

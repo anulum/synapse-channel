@@ -57,20 +57,38 @@ class PaneWakeBindings:
 
     Attributes
     ----------
-    binding, provider, prompt, staged, submit_retried, capture
-        Existing owner probes, bound to the exact configuration and runner.
-    classify, consumed, screen_safe
-        Existing provider classifiers; captured text remains local.
-    submit, record
-        Existing submission and durable registry callbacks in their old order.
-    adopt_visible_stage
+    binding : Callable[[], tuple[bool, str]]
+        Owner probe of the pane's identity binding, bound to the configuration.
+    provider : Callable[[], str | None]
+        Owner probe of the provider running in the pane.
+    prompt : Callable[[], str]
+        Owner probe returning the fixed wake prompt.
+    staged : Callable[[], bool]
+        Owner probe of whether the prompt is already staged.
+    submit_retried : Callable[[], bool]
+        Owner probe of whether a submission was already retried.
+    capture : Callable[[], tuple[str | None, str]]
+        Owner probe capturing the pane's screen; the text stays local.
+    classify : Callable[[str, str], str]
+        Provider classifier of the captured screen.
+    consumed : Callable[[str, str, str], bool]
+        Provider classifier of whether the staged prompt was consumed.
+    screen_safe : ScreenSafety
+        Provider classifier of whether the screen is safe to type into.
+    submit : Callable[[str, str], AgentTmuxWakeResult]
+        Existing submission callback, in its old order.
+    record : WakeRegistryWriter
+        Existing durable registry callback, in its old order.
+    buffer_key : Callable[[], str]
+        Deferred safe buffer-name calculation, evaluated only before staging.
+    result : type[AgentTmuxWakeResult]
+        Existing public result type.
+    binding_refusal_code : int
+        Existing identity-binding refusal code.
+    adopt_visible_stage : bool
         Whether a composer that holds exactly the fixed hint, while the registry
         does not record it as staged, is adopted as the staged wake. False for a
         target whose staging is proven by its own composer files.
-    buffer_key
-        Deferred safe buffer-name calculation, evaluated only before staging.
-    result, binding_refusal_code
-        Existing public result type and identity-binding refusal code.
     """
 
     binding: Callable[[], tuple[bool, str]]

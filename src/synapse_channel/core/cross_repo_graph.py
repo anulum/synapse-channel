@@ -83,11 +83,13 @@ class CrossRepoEdge:
 
     Attributes
     ----------
-    source, target : str
-        Repository names. A ``dependency`` edge points from the consuming
-        repository to the providing one; ``shared_owner`` and
+    source : str
+        Repository the edge starts at. A ``dependency`` edge points from the
+        consuming repository to the providing one; ``shared_owner`` and
         ``version_conflict`` edges are undirected and stored with the pair
         sorted.
+    target : str
+        Repository the edge ends at.
     kind : str
         ``dependency``, ``shared_owner``, or ``version_conflict``.
     detail : str
@@ -118,8 +120,10 @@ class CrossRepoClaimSignal:
         ``self`` (the focus repository itself), ``depends_on`` (the focus
         repository depends on ``repo``), or ``dependency_of`` (``repo``
         depends on the focus repository).
-    task_id, owner : str
-        The claim's task and holder.
+    task_id : str
+        The claim's task.
+    owner : str
+        The claim's holder.
     paths : tuple[str, ...]
         Declared file scope of the claim.
     seq : int

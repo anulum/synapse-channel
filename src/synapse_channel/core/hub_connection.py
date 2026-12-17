@@ -98,6 +98,9 @@ class HubConnection:
         bounded to currently connected identities.
     abort_uploads : Callable[[str], None] | None, default=None
         Discard private staging for this exact socket incarnation at teardown.
+    agent_left : Callable[[str], None] | None, default=None
+        Called with a bound name when its connection leaves; ``None`` calls
+        nothing.
     """
 
     def __init__(

@@ -25,8 +25,10 @@ class WakeAdmission:
     ----------
     auth_file : Path
         Secure current operator grant file, reloaded before each attempt.
-    subject, project : str
-        Fixed provisioning identity, never selected from a webhook payload.
+    subject : str
+        Fixed provisioned subject, never selected from a webhook payload.
+    project : str
+        Fixed provisioned project, never selected from a webhook payload.
     config : HttpAuthConfig
         Original validated policy. Changing its grant, target or signing-key
         path requires reprovisioning; rotating key contents at the same secure

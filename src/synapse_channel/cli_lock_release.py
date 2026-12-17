@@ -48,16 +48,31 @@ class LockRelease:
 
     Parameters
     ----------
-    uri, name, task_id : str
-        Hub, authenticated owner and mutex being released.
-    initial_epoch : int or None
+    uri : str
+        Hub endpoint.
+    name : str
+        Authenticated owner of the lock.
+    task_id : str
+        Mutex being released.
+    initial_epoch : int | None
         Actual original grant, used only when a fresh client has no stored epoch.
-    token : str or None
+    token : str | None
         Existing connection credential; never included in recovery output.
-    agent_factory : callable
+    agent_factory : AgentFactory
         Construct the same client profile used to acquire the mutex.
-    ready_timeout, reply_timeout : float
-        Bounds for connection readiness and each complete protocol exchange.
+    ready_timeout : float
+        Seconds to wait for connection readiness.
+    reply_timeout : float
+        Seconds allowed for each complete protocol exchange.
+    pinned_epoch : bool, default=False
+        Bind the release to a lease epoch: the hub's current one, else
+        ``initial_epoch``.
+    expected_hub_id : str | None, default=None
+        Hub the lease was acquired on; another hub is refused. ``None`` checks
+        none.
+    expected_session : str | None, default=None
+        Welcome session of that hub; a restarted hub is refused. ``None``
+        checks none.
     """
 
     def __init__(

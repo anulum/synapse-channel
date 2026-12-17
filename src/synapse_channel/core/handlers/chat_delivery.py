@@ -43,23 +43,23 @@ class ChatDeliveryRequest:
 
     Attributes
     ----------
-    hub
+    hub : MessagingContext
         Hub whose state and transports are used.
-    sender
+    sender : str
         Authenticated sender or admitted forwarding identity.
-    data
+    data : dict[str, Any]
         Chat frame stamped by admission; journal sequence is added in place.
-    websocket
+    websocket : Any
         Connection to receive the sender's feedback.
-    client_msg_id
+    client_msg_id : str
         Validated retry identity, or an empty string.
-    digest
+    digest : str
         Digest computed before message identity allocation.
-    remember
+    remember : bool
         Whether successful delivery enrols a retry entry.
-    accepted_at
+    accepted_at : float
         Hub-authoritative acceptance timestamp in seconds.
-    escalate
+    escalate : DeadLetterEscalation
         Existing blackhole callback, preserving its forwarding behaviour.
     """
 

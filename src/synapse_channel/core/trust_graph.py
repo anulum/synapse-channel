@@ -75,10 +75,12 @@ class TrustGraphEdge:
 
     Attributes
     ----------
-    source, target : str
-        Node ids. Evidence about an agent's own task work points agent → task;
-        a conflict pair links the two agents and names both tasks in
-        ``tasks`` and ``evidence``.
+    source : str
+        Node id the edge starts at. Evidence about an agent's own task work
+        points agent to task; a conflict pair links the two agents.
+    target : str
+        Node id the edge ends at; a conflict names both tasks in ``tasks`` and
+        ``evidence``.
     kind : str
         ``positive_receipt``, ``stale_claim``, ``declared_failed_check``,
         ``broken_handoff_candidate``, or ``conflict_pair``.

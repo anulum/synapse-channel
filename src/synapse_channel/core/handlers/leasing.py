@@ -128,6 +128,10 @@ class ClaimApplication:
         The granted lease on success, or ``None`` when the claim was refused.
     reason_code : str, default=""
         Stable machine-readable denial category, empty on success.
+    renewal_id : str, default=""
+        Id correlating a renewal with its reply; empty when none.
+    claim_request_id : str, default=""
+        Id correlating the claim request with its reply; empty when none.
     """
 
     ok: bool

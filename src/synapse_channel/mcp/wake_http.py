@@ -44,13 +44,13 @@ class WakeEndpoint(BaseModel):
 
     Attributes
     ----------
-    url : str
+    url : str, default=Field(min_length=1, max_length=2048, repr=False)
         HTTPS destination; query credentials, userinfo and fragments are refused.
-    signing_key_file : str
+    signing_key_file : str, default=Field(min_length=1, max_length=4096, repr=False)
         Absolute path to an owner-only single-link Standard Webhooks secret.
-    ca_file : str or None
+    ca_file : str | None, default=Field(default=None, min_length=1, max_length=4096, repr=False)
         Optional explicit trust anchor, without disabling hostname verification.
-    allow_local : bool
+    allow_local : bool, default=False
         Explicit private-network and plaintext opt-in for local test receivers.
     """
 

@@ -189,6 +189,8 @@ class CapabilityRegistry:
     ttl_seconds : float, default=DEFAULT_CARD_TTL_SECONDS
         Liveness window after which an un-refreshed card is expired. Defaults to
         :data:`DEFAULT_CARD_TTL_SECONDS`.
+    trust_bundle : CapabilityCardTrustBundle | None, default=None
+        Card-signing keys used to label advertisements; ``None`` trusts none.
     persistent_ttl_seconds : float, default=PERSISTENT_CARD_TTL_SECONDS
         Refresh window for persistent dispatch registrations. Defaults to
         :data:`PERSISTENT_CARD_TTL_SECONDS`.

@@ -122,20 +122,29 @@ class ProtectedWriteUnixExchange:
     ----------
     path : Path
         Absolute path to the enrolled Unix WebSocket listener.
-    parent_identity, socket_identity:
-        Exact device/inode pairs of the private parent directory and socket.
-    parent_uid, socket_uid, parent_gid, socket_gid:
-        Exact independently enrolled user and group owners of those objects.
-    parent_mode, socket_mode:
-        Exact permission modes. Parents require owner rwx and forbid group/other
-        writes; sockets require owner rw and forbid all other-user access.
-        Reviewed group masks or per-UID ACLs permit dedicated peer traversal
-        and socket writes; no shared supplementary group is required.
-    peer_uid:
+    parent_identity : tuple[int, int]
+        Exact device/inode pair of the private parent directory.
+    parent_uid : int
+        Independently enrolled user owner of the parent directory.
+    parent_gid : int
+        Independently enrolled group owner of the parent directory.
+    parent_mode : int
+        Exact permission mode of the parent: owner rwx, no group or other
+        writes.
+    socket_identity : tuple[int, int]
+        Exact device/inode pair of the socket.
+    socket_uid : int
+        Independently enrolled user owner of the socket.
+    socket_gid : int
+        Independently enrolled group owner of the socket.
+    socket_mode : int
+        Exact permission mode of the socket: owner rw, no other-user access.
+        Reviewed group masks or per-UID ACLs may permit the dedicated peer.
+    peer_uid : int
         Authority UID required from Linux SO_PEERCRED before request delivery.
-    max_wire_bytes:
+    max_wire_bytes : int
         Positive bound applied separately to request and response frames.
-    timeout_seconds:
+    timeout_seconds : float
         Positive per-stage connection, send, close and receive deadline, at most 30 seconds.
 
     Raises

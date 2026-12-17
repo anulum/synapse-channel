@@ -75,6 +75,14 @@ class HubStatus:
         Whether ``online`` and ``waiters`` came from a valid roster reply.
     state_available : bool, default=True
         Whether ``claims`` and ``resources`` came from a valid state reply.
+    mailbox_identity : str, default=""
+        Identity whose pending mailbox was counted; empty when none.
+    mailbox_pending : int, default=0
+        Messages pending in that identity's mailbox.
+    mailbox_pending_available : bool, default=False
+        Whether the mailbox count could be read.
+    observed_peers : tuple[ObservedPeerSnapshot, ...], default=()
+        Status of each observed peer hub.
     """
 
     reachable: bool

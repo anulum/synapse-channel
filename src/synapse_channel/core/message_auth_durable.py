@@ -123,10 +123,11 @@ class DurableMessageAuthReplayStore:
         identities (same capacity policy as the in-memory cache).
     window_seconds : float
         Nonce retention age matched to the verification timestamp window.
-    key_file, key :
-        Optional SQLCipher key material. The replay ledger follows the same
-        encrypted-at-rest posture as the authoritative hub journal when the
-        CLI derives both stores from ``--db-key-file``.
+    key_file : str | Path | None, default=None
+        Owner-only SQLCipher key file; the ledger then follows the hub
+        journal's encrypted-at-rest posture.
+    key : bytes | None, default=None
+        Raw SQLCipher key bytes; they take precedence over ``key_file``.
     """
 
     def __init__(

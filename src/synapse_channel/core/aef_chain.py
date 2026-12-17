@@ -85,8 +85,10 @@ class AefChainReport:
     ----------
     log_id : str
         The log the receipts belong to.
-    first_seq, last_seq : int
-        The lowest and highest seq among the authentic receipts.
+    first_seq : int
+        Lowest sequence among the authentic receipts.
+    last_seq : int
+        Highest sequence among the authentic receipts.
     receipts : int
         Authentic receipts taking part, duplicates counted once.
     issues : tuple[AefChainIssue, ...]
