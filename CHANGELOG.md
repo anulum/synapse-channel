@@ -18,13 +18,47 @@ execution evidence when carrying a release claim forward.
 
 ## [Unreleased]
 
+## [0.99.79] - 2026-12-17
+
+Synapse Channel 0.99.79 keeps federation working on CPython 3.14.11, where a
+peer that sent one frame and closed at once was refused. The hub can route
+signed, bounded calls and topic summaries to services that an embedding
+operator enrols; a default hub enrols none and refuses every registration.
+The JavaScript, VS Code and Pi clients' development locks leave vulnerable
+vite and semver releases. Docstrings now agree with their signatures, held
+by a pydoclint budget that only falls, and the API reference and `help()`
+show the corrected text.
+
 ### Added
+
+- The hub routes ephemeral service calls and topic summaries, with ten new
+  wire message types: `service.register`, `service.call`, `service.reply` and
+  `service.summary`, answered by `service.registered`, `service.forward`,
+  `service.result`, `service.summary_event`, `service.summary_sent` and
+  `service.error`. A service frame needs a bound session with an established
+  frame signer, in both signing profiles, and with ACL enforcement `message`
+  permission on the endpoint named by its verb. A session registers a prefix
+  only when the operator has granted that prefix to its name and key and the
+  key matches the operator's service trust bundle;
+  `ServiceRouter.replace_services` sets the bundle and grants and retires every
+  earlier route. No command or configuration file enrols a service yet, so a
+  default hub refuses every registration. A call is forwarded to the prefix's
+  active owner with the caller's bound name, key id and key source and a
+  prefix-scoped connection tag that changes on reconnect and grants nothing.
+  Only that owner can reply, within five seconds; at most 16 calls per caller
+  and 256 in all are outstanding. An owner publishes a summary of at most 25
+  records and 64 counts with a sequence number and digest, at most once a
+  second per topic and namespace, and only readers the operator configured
+  with a matching key receive it. The hub authenticates the publisher but
+  does not attest the content. Frames over 64 KiB are refused, routing state
+  stays in memory, and call bodies and summary records are never written to
+  the hub's frame log. See `docs/delivery-matrix.md`.
 
 - A docstring consistency budget. pydoclint 0.12.0 joins the development
   group and its locks, and `tools/check_docstring_budget.py` counts its
   findings over `src/` per rule, with the options in `[tool.pydoclint]` (numpy
   style, short docstrings skipped), against the ceilings in
-  `tools/docstring_budget.toml`: 4,102 findings in 19 rules today. A rise
+  `tools/docstring_budget.toml`: 4,102 findings in 19 rules at its start. A rise
   fails, and so does an unrecorded fall, so the ceilings only come down; there
   is no list of excused findings. The lint job and a commit hook run it, and
   its tests use real pydoclint runs. Ruff's pydocstyle rules keep public
@@ -120,6 +154,11 @@ execution evidence when carrying a release claim forward.
 
 ### Security
 
+- The VS Code client's and the Pi integration's development locks move semver
+  from 7.8.5 to 7.8.6, out of GHSA-rfgr-cjwv-66j6 (medium, published
+  2026-12-15), a regular-expression denial of service in range parsing. The Pi
+  integration pins it with an `overrides` entry, because a dependency pins
+  7.8.5 exactly.
 - The JavaScript and VS Code clients' development locks move vite from 8.3.5
   to 8.3.8, out of GHSA-p4f5-76q4-ffq7 (critical, published 2026-12-16), in
   which a network-exposed Vite development server permits remote code
