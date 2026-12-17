@@ -80,6 +80,19 @@ execution evidence when carrying a release claim forward.
   so the owner's exception for their six advisories, until 2027-01-07, still
   applies.
 
+### Fixed
+
+- A peer that sends one frame and closes its mutual-TLS connection at once, as a
+  dead-letter pointer forward does, is no longer refused as presenting no
+  client certificate on CPython 3.14.11. That release frees a connection's TLS
+  state once the peer has closed it, so a frame the hub was still handling
+  could no longer reach the certificate through the transport, and the
+  serving gate failed closed. The hub now captures each connection's peer
+  certificate when the connection opens (`capture_peer_certificate`), and
+  `live_peer_certificate_der` returns the captured certificate first; a
+  connection's certificate is fixed for its life, and the entry goes with the
+  connection.
+
 ### Security
 
 - The JavaScript and VS Code clients' development locks move vite from 8.3.5

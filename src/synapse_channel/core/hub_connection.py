@@ -45,6 +45,7 @@ from synapse_channel.core.auth import TokenAuthenticator
 from synapse_channel.core.capability import CapabilityRegistry
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.hub_clients import HubClientRegistry
+from synapse_channel.core.multihub_serving import capture_peer_certificate
 from synapse_channel.core.protocol import WIRE_PROTOCOL_VERSION, MessageType
 from synapse_channel.core.ratelimit import RateLimiter
 
@@ -170,6 +171,8 @@ class HubConnection:
         to gate, so it is welcomed on connect.
         """
         self._clients.add_client(websocket)
+        # Before any frame is read: the TLS state may be gone once the peer closes.
+        capture_peer_certificate(websocket)
         logger.info(
             "Client connected: %s (total=%d)",
             id(websocket),

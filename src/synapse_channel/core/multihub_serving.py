@@ -34,6 +34,7 @@ real mutual-TLS handshake while production uses :func:`live_peer_certificate_der
 
 from __future__ import annotations
 
+import weakref
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from typing import Any
@@ -64,14 +65,58 @@ def no_peer_identity(_websocket: Any) -> tuple[str, str] | None:
     return None
 
 
+_OPENED_CERTIFICATES: weakref.WeakKeyDictionary[Any, bytes] = weakref.WeakKeyDictionary()
+"""Each open connection's peer certificate, captured while its TLS state was live.
+
+CPython 3.14.11 releases a connection's TLS state once the peer has closed it, so a
+frame the hub is still handling after that close can no longer reach the certificate
+through the transport: a peer that sends one frame and closes at once would be refused
+as presenting no certificate. A connection's certificate is fixed for its life, so the
+hub captures it when the connection opens; an entry goes with its connection.
+"""
+
+
+def _transport_certificate_der(websocket: Any) -> bytes | None:
+    """Return the peer certificate through the connection's live transport, or ``None``."""
+    transport = getattr(websocket, "transport", None)
+    get_extra_info = getattr(transport, "get_extra_info", None)
+    if get_extra_info is None:
+        return None
+    ssl_object = get_extra_info("ssl_object")
+    if ssl_object is None:
+        return None
+    der = ssl_object.getpeercert(binary_form=True)
+    return der or None
+
+
+def capture_peer_certificate(websocket: Any) -> None:
+    """Keep a newly opened connection's peer certificate for the connection's whole life.
+
+    The hub calls this when a connection opens, before it reads any frame, so that
+    :func:`live_peer_certificate_der` still has the certificate after the peer closes.
+    A plaintext connection, or one whose peer presented no certificate, keeps nothing.
+
+    Parameters
+    ----------
+    websocket : Any
+        The serving-side connection that has just opened; it must accept a weak
+        reference, as every websocket connection does.
+    """
+    der = _transport_certificate_der(websocket)
+    if der is not None:
+        _OPENED_CERTIFICATES[websocket] = der
+
+
 def live_peer_certificate_der(websocket: Any) -> bytes | None:
     """Return the peer's DER certificate from a live (mutual-)TLS socket, or ``None``.
 
-    Reaches through the connection's asyncio transport to the negotiated
-    :class:`ssl.SSLObject` and returns ``getpeercert(binary_form=True)``. Every step is guarded:
-    a plaintext connection, a transport without the extra info, or a peer that presented no
-    certificate all return ``None`` rather than raising, so the gate fails closed on the caller's
-    side.
+    A certificate captured when the connection opened (:func:`capture_peer_certificate`)
+    is returned first, so a peer that has already closed is still judged by the
+    certificate it connected with. Otherwise this reaches through the connection's asyncio
+    transport to the negotiated :class:`ssl.SSLObject` and returns
+    ``getpeercert(binary_form=True)``. Every step is guarded: a plaintext connection, a
+    transport without the extra info, or a peer that presented no certificate all return
+    ``None`` rather than raising, so the gate fails closed on the caller's side.
 
     Parameters
     ----------
@@ -83,15 +128,12 @@ def live_peer_certificate_der(websocket: Any) -> bytes | None:
     bytes | None
         The peer's DER certificate bytes, or ``None`` when none is available.
     """
-    transport = getattr(websocket, "transport", None)
-    get_extra_info = getattr(transport, "get_extra_info", None)
-    if get_extra_info is None:
-        return None
-    ssl_object = get_extra_info("ssl_object")
-    if ssl_object is None:
-        return None
-    der = ssl_object.getpeercert(binary_form=True)
-    return der or None
+    try:
+        opened = _OPENED_CERTIFICATES.get(websocket)
+    except TypeError:
+        # An object that takes no weak reference was never captured.
+        opened = None
+    return opened if opened is not None else _transport_certificate_der(websocket)
 
 
 @dataclass(frozen=True)
