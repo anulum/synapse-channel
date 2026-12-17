@@ -1,0 +1,5710 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Local-first multi-agent coordination bus">
+      
+      
+        <meta name="author" content="Miroslav Šotek">
+      
+      
+        <link rel="canonical" href="https://anulum.github.io/synapse-channel/releases/v0.99.79/federated-trust-model/">
+      
+      
+        <link rel="prev" href="../sandbox-threat-model/">
+      
+      
+        <link rel="next" href="../multi-hub-sync/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+    
+    
+      
+        <title>Federated trust model - SYNAPSE CHANNEL</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Inter:300,300i,400,400i,700,700i%7CJetBrains+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Inter";--md-code-font:"JetBrains Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/_mkdocstrings.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="deep-purple" data-md-color-accent="amber">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#federated-trust-model-design" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="SYNAPSE CHANNEL" class="md-header__button md-logo" aria-label="SYNAPSE CHANNEL" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            SYNAPSE CHANNEL
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Federated trust model
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="deep-purple" data-md-color-accent="amber"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="deep-purple" data-md-color-accent="amber"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/anulum/synapse-channel" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    anulum/synapse-channel
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href=".." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../why-synapse/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Why SYNAPSE
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../mission-critical/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Mission-critical workflows
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../ecosystem/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Group and project map
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../terminal-label/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Terminal label
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../wake-relay/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Wake relay
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../execution-outcomes/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Execution outcomes
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../integrator-contract/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Integrator contract
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../effect-suite/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Effect-safety suite
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../operations/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Operations catalogue
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../contract-conflicts/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Contract conflicts
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../narrow-waist-contracts/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Narrow-waist contracts
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../installation/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Installation
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../build-identity/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Build identity
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../machine-readable-setup/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Machine-readable setup
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../quickstart/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Quick start
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../tutorial/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Tutorial
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../use-cases/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Use cases
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../comparison/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  How it compares
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../integration-demos/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Integration demos
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../interop/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Official-client interop lane
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../go-client/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Go client
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../js-client/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  TypeScript/JavaScript client
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../cross-agent-adapter-kits/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Cross-agent adapter kits
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../opencode/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  OpenCode bridge
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../pi/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  pi participant
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../vendor-watch/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Vendor compatibility watch
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../vendor-discovery/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Vendor and provider discovery
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../provider_matrix/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Model provider matrix
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../provider_pricing/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Provider pricing and budgets
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../claim-guard-hooks/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Provider file-edit claim hooks
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../continuity-hooks/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Claude Code continuity hooks
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../coordination-model/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Coordination model
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../coordination-spec/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Coordination specification
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../formal-verification/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Formal verification
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../invariant-conformance/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Invariant conformance
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../guarantee-register/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Guarantee register
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../agent-air-traffic-control/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Agent Air Traffic Control
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../protocol/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Wire protocol
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../delivery-journal-recovery/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Delivery journal recovery
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../delivery-matrix/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Delivery matrix
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../coverage/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Checking the coverage figure
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../coverage-debt/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Files below 100 % coverage
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../attachments/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Scoped attachments
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../api-stability/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  API and wire stability
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../migration-1.0/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Migration to 1.0
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../streaming/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Bounded streaming responses
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../workflows/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Declarative workflows
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../cockpit/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Cockpit user guide
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../attention/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Local attention queue
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../review-feedback/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Review feedback to the author
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../verdicts/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Verdicts and corrections
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../studio/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Studio
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../cli/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  CLI reference
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../participant-memory/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Participant memory recall
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../entitlements/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Local account and quota ledger
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../public-surface/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Public surface and stability
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../mcp/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  MCP server
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../mcp-http/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  HTTP MCP
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../mcp-gate/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  MCP bearer gate
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../mcp-registry/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Signed MCP registry
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../grok-remote/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Remote Grok connector
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../git-claims/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Git-native claims
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../policy-engine/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Policy engine
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../agent-trust-graph/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Agent trust graph
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../paranoid-mode/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Paranoid mode
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../team-secure/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Team-secure mode
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../secure-mode/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Secure mode
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../at-rest-encryption/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  At-rest encryption
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../end-to-end-encrypted-channels/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Encrypted channels
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../private-channels/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Private channels
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../differential-privacy-blackboard/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Differential privacy blackboard
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../signed-events-mtls/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Signed events and mTLS
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../aef-verification/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Verifying AEF evidence offline
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../crypto-agility/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Crypto agility
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../export/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Exporting the journal
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../per-message-authentication/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Per-message authentication
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../identity-and-acl/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Identity and ACL
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../signed-capability-cards/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Signed capability cards
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../sandboxed-tools-and-marketplace/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Sandboxed tools and marketplace
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../wasm-sandbox-getting-started/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  WASM sandbox getting started
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../sandbox-threat-model/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  WASM sandbox threat model
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    <li class="md-tabs__item md-tabs__item--active">
+      <a href="./" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Federated trust model
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../multi-hub-sync/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Multi-hub sync (CRDT) research
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../managed-github-app/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Managed GitHub App
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../recipes/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Recipes
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../guardrails/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Local guardrails
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../examples/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Examples
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../deployment/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Deployment
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../observability/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Observability
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../compliance/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Retained-log observations
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../reputation/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Advisory agent ranking
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../a2a-validation-receipts/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  A2A validation receipts
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../a2a-deployment-threat-model/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  A2A deployment threat model
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../a2a-conformance/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  A2A conformance matrix
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../protocol-conformance-tests/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Protocol conformance tests
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../benchmarks/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Benchmarks
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../api/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  API reference
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../troubleshooting/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Troubleshooting
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../faq/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  FAQ
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../glossary/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Glossary
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../changelog/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Changelog
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../commercial/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Commercial use
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="SYNAPSE CHANNEL" class="md-nav__button md-logo" aria-label="SYNAPSE CHANNEL" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    SYNAPSE CHANNEL
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/anulum/synapse-channel" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    anulum/synapse-channel
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../why-synapse/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Why SYNAPSE
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mission-critical/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Mission-critical workflows
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ecosystem/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Group and project map
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../terminal-label/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Terminal label
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wake-relay/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Wake relay
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../execution-outcomes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Execution outcomes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../integrator-contract/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Integrator contract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../effect-suite/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Effect-safety suite
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../operations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operations catalogue
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../contract-conflicts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contract conflicts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../narrow-waist-contracts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Narrow-waist contracts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../installation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../build-identity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Build identity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../machine-readable-setup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Machine-readable setup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quick start
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorial/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../use-cases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Use cases
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../comparison/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How it compares
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../integration-demos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Integration demos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../interop/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Official-client interop lane
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../go-client/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Go client
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../js-client/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TypeScript/JavaScript client
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cross-agent-adapter-kits/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cross-agent adapter kits
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../opencode/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    OpenCode bridge
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../pi/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    pi participant
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../vendor-watch/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vendor compatibility watch
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../vendor-discovery/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vendor and provider discovery
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../provider_matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Model provider matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../provider_pricing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Provider pricing and budgets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../claim-guard-hooks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Provider file-edit claim hooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../continuity-hooks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Claude Code continuity hooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../coordination-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Coordination model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../coordination-spec/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Coordination specification
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../formal-verification/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Formal verification
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../invariant-conformance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Invariant conformance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guarantee-register/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guarantee register
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../agent-air-traffic-control/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent Air Traffic Control
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../protocol/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Wire protocol
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../delivery-journal-recovery/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Delivery journal recovery
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../delivery-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Delivery matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../coverage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Checking the coverage figure
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../coverage-debt/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Files below 100 % coverage
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../attachments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Scoped attachments
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api-stability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API and wire stability
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../migration-1.0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migration to 1.0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../streaming/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bounded streaming responses
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../workflows/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Declarative workflows
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cockpit/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cockpit user guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../attention/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Local attention queue
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../review-feedback/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Review feedback to the author
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../verdicts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Verdicts and corrections
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../studio/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Studio
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../participant-memory/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Participant memory recall
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../entitlements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Local account and quota ledger
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../public-surface/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Public surface and stability
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mcp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MCP server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mcp-http/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP MCP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mcp-gate/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MCP bearer gate
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mcp-registry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Signed MCP registry
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../grok-remote/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Remote Grok connector
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../git-claims/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Git-native claims
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../policy-engine/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Policy engine
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../agent-trust-graph/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent trust graph
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../paranoid-mode/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Paranoid mode
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../team-secure/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Team-secure mode
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../secure-mode/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Secure mode
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../at-rest-encryption/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    At-rest encryption
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../end-to-end-encrypted-channels/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Encrypted channels
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../private-channels/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Private channels
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../differential-privacy-blackboard/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Differential privacy blackboard
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../signed-events-mtls/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Signed events and mTLS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../aef-verification/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Verifying AEF evidence offline
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../crypto-agility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Crypto agility
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../export/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Exporting the journal
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../per-message-authentication/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Per-message authentication
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../identity-and-acl/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Identity and ACL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../signed-capability-cards/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Signed capability cards
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sandboxed-tools-and-marketplace/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sandboxed tools and marketplace
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wasm-sandbox-getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    WASM sandbox getting started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sandbox-threat-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    WASM sandbox threat model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Federated trust model
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Federated trust model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#runtime-status" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Runtime status
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#trust-domains" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Trust domains
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cross-domain-peer-federation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cross-domain peer federation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#trust-bundle-exchange-and-provenance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Trust-bundle exchange and provenance
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Trust-bundle exchange and provenance">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-ceremony-end-to-end" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The ceremony, end to end
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#scoped-cross-domain-authorisation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Scoped cross-domain authorisation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#evidence-and-receipt-portability" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Evidence and receipt portability
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#revocation-and-incident-propagation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Revocation and incident propagation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#relationship-to-other-designs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Relationship to other designs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#boundaries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Boundaries
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../multi-hub-sync/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multi-hub sync (CRDT) research
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../managed-github-app/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Managed GitHub App
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../recipes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Recipes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guardrails/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Local guardrails
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Examples
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../deployment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Deployment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../observability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Observability
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../compliance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Retained-log observations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reputation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Advisory agent ranking
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../a2a-validation-receipts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A2A validation receipts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../a2a-deployment-threat-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A2A deployment threat model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../a2a-conformance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A2A conformance matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../protocol-conformance-tests/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Protocol conformance tests
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../benchmarks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Benchmarks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../faq/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FAQ
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../glossary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Glossary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../commercial/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commercial use
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#runtime-status" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Runtime status
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#trust-domains" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Trust domains
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#cross-domain-peer-federation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Cross-domain peer federation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#trust-bundle-exchange-and-provenance" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Trust-bundle exchange and provenance
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Trust-bundle exchange and provenance">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#the-ceremony-end-to-end" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The ceremony, end to end
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#scoped-cross-domain-authorisation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Scoped cross-domain authorisation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#evidence-and-receipt-portability" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Evidence and receipt portability
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#revocation-and-incident-propagation" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Revocation and incident propagation
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#relationship-to-other-designs" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Relationship to other designs
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#boundaries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Boundaries
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<!--
+SPDX-License-Identifier: AGPL-3.0-or-later
+Commercial license available
+© Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+© Code 2020–2026 Miroslav Šotek. All rights reserved.
+ORCID: 0009-0009-3560-0851
+Contact: www.anulum.li | protoscience@anulum.li
+-->
+
+<h1 id="federated-trust-model-design">Federated trust model design<a class="headerlink" href="#federated-trust-model-design" title="Permanent link">&para;</a></h1>
+<p>Synapse is local-first and operator-managed: one hub, one operator, loopback by
+default, with optional shared tokens, file permissions, per-agent identity,
+signed events, mutual TLS, and release receipts layered on top. This document
+defines how those single-domain primitives compose into a <strong>federated</strong> trust
+model — multiple independently operated Synapse domains that let scoped agents
+and evidence cross an organisational boundary without surrendering local-first
+control.</p>
+<p>The opt-in policy, persistence, lifecycle, exchange, frame-authorisation, and
+guarded multi-hub primitives described below are implemented and tested. This
+page also preserves the residual boundary: Synapse does not automate the trust
+decision, operate a certificate authority, certify an external federation, or
+turn these primitives into a managed multi-organisation service.</p>
+<h2 id="runtime-status">Runtime status<a class="headerlink" href="#runtime-status" title="Permanent link">&para;</a></h2>
+<p>These single-domain primitives are implemented and are the building blocks a
+federation layer would compose — it would add no new trust root of its own:</p>
+<ul>
+<li><strong>Identity and ACLs</strong> — trust-on-first-use or operator-bundle identity binding,
+  shadow evaluation, and opt-in deny-by-default runtime ACL enforcement
+  (<code>synapse identity</code>, <code>synapse acl</code>, <code>--identity-trust</code>, <code>--require-acl</code>). See
+  <a href="../identity-and-acl/">identity and ACL</a>.</li>
+<li><strong>Signed events</strong> — <code>EventSignatureKey</code> / <code>EventSignatureTrustBundle</code> verify
+  Ed25519-signed coordination frames with sender, project, expiry, replay, and
+  revocation checks. See <a href="../signed-events-mtls/">signed events and mTLS</a>.</li>
+<li><strong>Mutual TLS peers</strong> — <code>MTLSPeerTrustBundle</code> verifies trusted-peer certificate
+  pins, project scope, signing-key scope, and revocation for multi-host hubs.</li>
+<li><strong>Release receipts</strong> — bounded, evidence-bearing receipts with epistemic
+  status, carried on <code>release_granted</code> and recorded on the board.</li>
+<li><strong>Signed capability cards</strong> — a shipped advisory card-signing profile with a
+  separate scoped trust bundle. Federation does not distribute or enrol those keys
+  automatically; see <a href="../signed-capability-cards/">signed capability cards</a>.</li>
+</ul>
+<p>The deny-by-default <strong>policy bundle</strong> has shipped in <code>core/federation.py</code>: a
+<code>FederationPeer</code> records, per remote domain, the local namespaces it may address, the
+accepted certificate pins and event-signing key ids, the bounded local scope
+(<code>ScopeGrant</code> verb/namespace pairs) its subjects map to, and an expiry plus revocation;
+<code>FederationBundle.authorise</code> returns a deny-by-default decision (unknown domain, revoked,
+expired, namespace not granted, key not accepted, pin not accepted, in that order), and
+<code>compose_cross_domain</code> joins it with the external mutual TLS, signature, and ACL results
+so a frame any layer rejects is rejected. It owns no crypto and adds no trust root.</p>
+<p><code>expires_at</code>, provenance <code>imported_at</code>, and rotation lifetimes are POSIX
+wall-clock epoch seconds. Lifecycle and serving decisions compare them with
+<code>time.time()</code>-equivalent values, never with process-relative monotonic time.</p>
+<p>That policy has two independently configured runtime paths:</p>
+<ul>
+<li><strong>Hub-to-hub</strong> — the multi-hub event-log pull and cross-hub claim forwarding gate one
+  hub serving or forwarding to another against the peering and live certificate
+  or explicitly enrolled registration-key proof
+  (<code>MultiHubServingPolicy</code>, <code>authorise_multihub_pull</code>).</li>
+<li><strong>Agent frames (library profile)</strong> — a configured <code>SynapseHub</code> composes the
+  imported peerings into its per-frame authorisation: a frame whose verified Ed25519
+  signing key and live certificate pin resolve to one peered domain (<code>resolve_domain</code>) is
+  authorised against that peering's bounded scope (<code>scope_authorises</code>), composed with
+  mutual TLS, the event signature, and the mapped scope, instead of the local ACL. A frame
+  resolving to no peer stays local only when its signing key is unpeered; a peered key that
+  cannot be bound to a single peering is denied. Federation only binds authority on a hub
+  that also runs
+  <code>--require-message-auth</code>; without it a cross-domain frame is refused, since its signing
+  key is not verified. The hub therefore refuses to <em>start</em> when the store's peerings grant
+  cross-domain scope but <code>--require-message-auth</code> is not set — the configuration claims an
+  authorisation it can never perform. Two configurations remain valid without it: a store
+  whose peerings grant no enforceable scope (revoked, expired, credential-less, or
+  scope-less — observe-only by construction, started with a warning), and a scope-granting
+  store started with <code>--federation-observe-only</code>, the operator's declared intent to load
+  the peerings for diagnostics and deny-closed refusal only. Declaring
+  <code>--federation-observe-only</code> alongside <code>--require-message-auth</code> is a contradiction and is
+  likewise refused. With no store the live path is unchanged.</li>
+</ul>
+<p>The positive Ed25519 agent-frame path also requires
+<code>signed_event_trust_bundle</code>. The packaged hub CLI does not load that bundle;
+<code>--federation-store</code> plus <code>--require-message-auth</code> alone is not a complete
+Ed25519 cross-domain profile. HMAC frame authentication, registration identity,
+event signatures and serving-policy credentials are distinct controls.
+Observe-only CLI diagnostics and configured hub-to-hub serving remain their
+separate documented paths.</p>
+<p>A frame that carries a signing key over a pinned connection yet resolves to no peering is
+disposed of by whether the <em>key</em> is peered. A key no peering enrols is an ordinary local
+frame and is handled locally; because a peering whose signing-key enrolment is stale fails
+the same way, the hub logs a warning when the certificate pin alone is enrolled
+(<code>diagnose_unresolved_domain</code>) so a wrong key id does not go silent, and stays quiet when
+neither credential is enrolled. A <strong>peered</strong> key that fails to resolve is denied outright
+(<code>peer_domain_unresolved</code>), exactly as a peered key on an unpinnable connection is
+(<code>peer_certificate_unavailable</code>): the frame claims cross-domain authority that binds to the
+verified key-and-pin pair, so a stale or foreign certificate, credentials split across
+peerings, or an ambiguous pair two peerings both claim must never downgrade it to local
+processing. The operator log names the diagnosis; the wire reply carries only the reason.</p>
+<p>Bundle <em>transport</em> over the network has shipped: a hub serves its own operator-authored
+bundle material (<code>synapse hub --federation-offer</code>), and a peer operator pulls it
+(<code>synapse federation fetch</code>) instead of moving a file by hand. What stays out-of-band —
+deliberately and permanently — is the <em>trust decision</em>: both operators compare the bundle
+fingerprint over an independent channel (<code>synapse federation offer</code> prints the same block
+the fetch displays) and only then import explicitly (<code>synapse federation import
+--confirmed-by</code>). The hub does not auto-discover or negotiate trust, and there is no
+trust-on-first-use. This document is the boundary specification for that ceremony.</p>
+<h2 id="trust-domains">Trust domains<a class="headerlink" href="#trust-domains" title="Permanent link">&para;</a></h2>
+<p>A <strong>trust domain</strong> is one operator's Synapse deployment: a hub (or a set of
+mutually-trusting mTLS hubs), the project namespaces it owns, the agent
+identities it issues, and the signing keys and certificate pins it manages. A
+domain is the unit of federation and the unit of revocation. Every federated
+statement is scoped to a named domain so that a claim, signature, or receipt is
+always attributable to exactly one issuing operator.</p>
+<p>A domain is identified by a stable domain id and the set of project namespaces it
+is authoritative for. A domain is authoritative only for its own namespaces: a
+remote domain may <em>assert</em> facts about its agents and tasks, but it is never
+authoritative for another domain's namespaces, and a verifier always resolves
+authority by the issuing domain, never by the asserted content.</p>
+<h2 id="cross-domain-peer-federation">Cross-domain peer federation<a class="headerlink" href="#cross-domain-peer-federation" title="Permanent link">&para;</a></h2>
+<p>Federation extends the existing single-host <code>MTLSPeerTrustBundle</code> and
+<code>EventSignatureTrustBundle</code> from "trusted peer hosts" to "trusted peer domains".
+A federation bundle records, per remote domain:</p>
+<ul>
+<li>the remote domain id and the project namespaces it is allowed to address
+  locally (deny-by-default; a remote domain addresses nothing until granted);</li>
+<li>accepted certificate pins for the remote hub(s);</li>
+<li>accepted Ed25519 event-signing key ids for the remote domain;</li>
+<li>a local-side scope mapping that translates remote subjects into locally
+  meaningful, bounded permissions;</li>
+<li>expiry and revocation state for the whole peering.</li>
+</ul>
+<p>The implemented embedded agent-frame profile composes verified peer certificate
+and signing-key evidence with the peering's expiry, revocation and mapped
+bounded scope. That grant is checked against the shared handler access vocabulary.
+An admitted cross-domain frame skips only the local ACL, since a remote subject has
+no local ACL identity: it is authorised by the federation grant, while <code>AclPolicy</code>
+governs local seats separately. Claim ownership and the operator relay still decide
+it, so a cross-domain claim of a namespace another hub owns is forwarded or refused,
+never granted here. A grant covers a target only in the namespace that target lies
+in: an agent, role or namespace target at its name, a task id or channel that carries
+a namespace there, a <code>project:</code> scope in that project, and a bare task id, claim path,
+channel, feed or attachment in the namespace the remote subject acts in. A glob, a
+broadcast to every agent, a bare agent name, a seat on another hub, the global history
+and a scope wider than one project lie in none and are refused. Operators must review the granted remote scope; configuring
+a local ACL does not add that policy to this cross-domain route. Any configured
+federation layer's refusal stops the frame.</p>
+<h2 id="trust-bundle-exchange-and-provenance">Trust-bundle exchange and provenance<a class="headerlink" href="#trust-bundle-exchange-and-provenance" title="Permanent link">&para;</a></h2>
+<p>Federation needs verification keys and certificate pins to move between domains,
+but Synapse is not a certificate authority and must not become one. The trust
+decision is therefore <strong>out-of-band and operator-confirmed</strong>: operators confirm
+domain bundles through their existing trusted channel (a call, a ticket, a
+key-signing exchange) and import them explicitly. <code>synapse federation import</code>
+(shipped) records the bundle with its provenance — who provided it, when, and which
+operator confirmed it (a required <code>--confirmed-by</code>) — so every federated trust
+relationship is auditable back to a human decision, not auto-discovered from the
+network; <code>synapse federation list</code> shows the imported peerings with each peering's
+age, expiry distance, and rotation state. A peering in an add-new-before-retire
+grace window renders as <code>rotation=overlap</code>, an expired bundle renders as
+expired, and <code>--max-age</code> flags active peerings whose ceremony has gone stale,
+exiting <code>1</code> for scheduled checks. <code>synapse federation revoke</code> retires one while
+keeping its audit record. There is no automatic trust-on-first-use and no
+network-driven trust root.</p>
+<p><code>--confirmed-by</code> records the caller's declaration. It does not independently
+authenticate a human approval or prove that the out-of-band comparison occurred;
+the operator must perform and retain that evidence separately.</p>
+<p><code>synapse federation rotate</code> refreshes an operator-authored offer bundle with a
+new wall-clock expiry and add-new-before-retire signing keys or certificate pins;
+it preserves a backup and changes the fingerprint, so peers repeat the same
+out-of-band comparison before re-importing it.</p>
+<p>The bundle <em>bytes</em> may move over the wire (shipped): a hub started with
+<code>--federation-offer FILE</code> answers a peer operator's <code>synapse federation fetch</code> with its
+own published bundle material, and both sides print an identical fingerprint block —
+the domain id, signing key ids, certificate pins, and a whole-bundle SHA-256 — computed
+by the same code (<code>synapse federation offer</code> on the offering side). The fetched file is
+untrusted until the operators compare the bundle fingerprint over an independent
+channel, the SSH-known-hosts ceremony; the fetch never imports, and the import command
+records the fetch URI as the peering's provenance source. A fingerprint over the whole
+canonical bundle means an in-path alteration of <em>any</em> policy content — an added
+namespace or scope grant as much as a swapped key — changes the value the operators
+read to each other.</p>
+<h3 id="the-ceremony-end-to-end">The ceremony, end to end<a class="headerlink" href="#the-ceremony-end-to-end" title="Permanent link">&para;</a></h3>
+<p>Two operators, two domains. This is a historical command transcript, whose
+sample expiry has passed; create current bundle material rather than reusing
+its values as a live peering. The <code>atelier.example</code> operator validates their own
+bundle material and starts serving it; every output below is captured from a real
+run of the shipped commands.</p>
+<div class="highlight"><pre><span></span><code>atelier$ synapse federation offer ./atelier.json
+domain:             atelier.example
+signing key ids:    atelier-signing-2026
+certificate pins:   sha256:9b1f63a2c8d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0
+namespaces:         atelier/shared-docs
+scope grants:       1
+expires:            2026-10-03T04:00:00Z
+bundle fingerprint: sha256:eb240a1ea0be0ba5d96641ab8905905fa2fe09a41dc50cecf746cf19776ad47d
+
+serve it:  synapse hub --federation-offer ./atelier.json
+then read the bundle fingerprint to the peer operator out-of-band; they
+compare it against their `synapse federation fetch` output before importing.
+</code></pre></div>
+<p>The <code>brioni.example</code> operator fetches the offered material from the live hub and
+sees the <strong>identical</strong> block — same renderer, same whole-bundle fingerprint:</p>
+<div class="highlight"><pre><span></span><code>brioni$ synapse federation fetch ws://atelier-hub:8951 --out ./fetched-atelier.json
+domain:             atelier.example
+signing key ids:    atelier-signing-2026
+certificate pins:   sha256:9b1f63a2c8d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0
+namespaces:         atelier/shared-docs
+scope grants:       1
+expires:            2026-10-03T04:00:00Z
+bundle fingerprint: sha256:eb240a1ea0be0ba5d96641ab8905905fa2fe09a41dc50cecf746cf19776ad47d
+
+wrote the offered bundle to fetched-atelier.json — NOT imported.
+compare the bundle fingerprint with the peer operator out-of-band (their
+`synapse federation offer` prints the same block), then import explicitly:
+  synapse federation import fetched-atelier.json --confirmed-by &lt;operator&gt; --source ws://atelier-hub:8951
+</code></pre></div>
+<p>For a <code>wss://</code> peer whose certificate is private-CA or self-signed, the fetching
+operator can pin the live certificate explicitly:</p>
+<div class="highlight"><pre><span></span><code>synapse<span class="w"> </span>federation<span class="w"> </span>fetch<span class="w"> </span>wss://atelier-hub:8951<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--pin<span class="w"> </span>sha256:9b1f63a2c8d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--out<span class="w"> </span>./fetched-atelier.json
+</code></pre></div>
+<p>That pin is checked against the certificate presented on the TLS socket before
+the offered bundle is decoded. It is still only transport verification: the
+operator must compare the bundle fingerprint out-of-band and import explicitly.
+If the URI points at a TLS-terminating reverse proxy, the pin is the proxy's
+certificate, not the hub certificate. That is a different trust boundary from
+direct hub mTLS. Use direct WSS/mTLS, TCP/TLS passthrough, or a tailnet path
+when the peering depends on the hub certificate pin or hub-side client
+certificate verification; <code>synapse doctor --federation-path PEER=MODE</code> makes
+that declaration visible in health checks and fails the plain terminating-proxy
+mode for certificate-pinned federation.</p>
+<p>The operators now read <code>eb240a1e…</code> to each other over an independent channel — a
+call, a signed ticket, a key-signing meetup. Only when the values match does the
+fetching operator import, and the import records who confirmed it and where the
+bytes came from. With a <code>--max-age</code> lifetime policy the import also grades the
+bundle's expiry on the spot:</p>
+<div class="highlight"><pre><span></span><code>brioni$ synapse federation import ./fetched-atelier.json --confirmed-by brioni-ops \
+    --source ws://atelier-hub:8951 --max-age 90
+warning: bundle expiry is 92 days out, beyond --max-age 90
+imported peering with domain 'atelier.example' (1 namespaces, 1 keys, 1 pins), confirmed by brioni-ops
+
+brioni$ synapse federation list --max-age 90
+1 peer domain(s):
+  atelier.example [active] namespaces=atelier/shared-docs keys=1 pins=1 scope=1 expires=2026-10-03T04:00:00Z (in 90.0d) rotation=steady — confirmed by brioni-ops from ws://atelier-hub:8951, imported 0 day(s) ago
+</code></pre></div>
+<p>The mirror-image run — brioni offering, atelier fetching — completes the pair.
+Nothing in the path decided trust: the hub only moved bytes, both fingerprint
+blocks came from the same rendering code, and the peering exists because two
+humans compared a hash and said so on the record.</p>
+<h2 id="scoped-cross-domain-authorisation">Scoped cross-domain authorisation<a class="headerlink" href="#scoped-cross-domain-authorisation" title="Permanent link">&para;</a></h2>
+<p>A remote domain's agents never inherit local permissions. The federation bundle
+maps a remote subject to a <strong>bounded local scope</strong>: specific verbs (for example,
+read board, post chat to a shared channel, submit a receipt) over specific
+project namespaces, deny-by-default. Cross-domain authorisation reuses the local
+handler access vocabulary. The library federation gate checks those required
+accesses against the peering's mapped scope; it does not evaluate the remote
+subject as a local ACL identity. Private-channel
+membership and at-rest/payload encryption boundaries are unchanged: a remote
+subject is a member of nothing until a local membership grant says so.</p>
+<h2 id="evidence-and-receipt-portability">Evidence and receipt portability<a class="headerlink" href="#evidence-and-receipt-portability" title="Permanent link">&para;</a></h2>
+<p>Release receipts are the natural portable evidence across domains because they
+already carry bounded, self-describing fields and an epistemic status. A
+federated verifier can read a remote receipt and check what is <em>verifiable</em>
+(signature, key id, declared evidence, freshness) versus what is merely
+<em>asserted</em> (the producer's confidence). Crucially, a receipt remains advisory
+evidence across a domain boundary exactly as it is locally: it documents claimed
+checks, it does not certify sufficiency, and a remote receipt never auto-approves
+a local merge or release. Portability widens who can read the evidence, not what
+the evidence proves.</p>
+<h2 id="revocation-and-incident-propagation">Revocation and incident propagation<a class="headerlink" href="#revocation-and-incident-propagation" title="Permanent link">&para;</a></h2>
+<p>Revocation is domain-scoped and explicit. A domain revokes its own keys, pins,
+or peerings; federated peers learn of revocation through the same out-of-band
+exchange that established the peering. A bundle re-import propagates new key and
+pin material, and a revoked imported peering is refused on the next runtime
+authorisation check while the audit record remains listed. Because every
+federated statement is attributable to one issuing domain, incident response can
+scope blast radius to a single domain and its explicit peerings rather than an
+implicit transitive web.</p>
+<h2 id="relationship-to-other-designs">Relationship to other designs<a class="headerlink" href="#relationship-to-other-designs" title="Permanent link">&para;</a></h2>
+<p>This model is the composition layer above shipped and staged security profiles.
+It depends on <a href="../identity-and-acl/">identity and ACL</a> for the local
+authorisation path, <a href="../signed-events-mtls/">signed events and mTLS</a> for
+cross-domain authentication and integrity, <a href="../signed-capability-cards/">signed capability
+cards</a> for portable capability provenance, and the
+<a href="../agent-trust-graph/">agent trust graph</a> for evidence aggregation. It does not
+replace any of them, and it adds no trust root they do not already define.</p>
+<h2 id="boundaries">Boundaries<a class="headerlink" href="#boundaries" title="Permanent link">&para;</a></h2>
+<p>The deny-by-default policy and its composition into the live hub-to-hub and agent-frame
+paths have shipped (see Runtime status), and so has the bundle-exchange transport
+(offer/fetch); the trust decision itself is <strong>out-of-band by design</strong> and stays so.
+These boundaries hold regardless and are never relaxed by what ships:</p>
+<ul>
+<li>It is <strong>not a certificate authority or PKI</strong>: it distributes no keys, issues no
+  certificates, and performs no automatic trust discovery. Trust roots are
+  operator-confirmed and out-of-band.</li>
+<li>It does <strong>not</strong> authorise untrusted organisations. Federation is deny-by-default
+  between explicitly peered, operator-managed domains only.</li>
+<li>It does <strong>not</strong> replace per-agent identity, signed events, mutual TLS, ACLs, or
+  receipts — it composes them, and it never weakens a check any of them perform.</li>
+<li>It does <strong>not</strong> make a release receipt anything more than advisory evidence
+  across a domain boundary, and a remote receipt never auto-approves a local
+  action.</li>
+<li>It does <strong>not</strong> change the local-first default: a domain that imports no
+  federation bundle behaves exactly as a single local deployment, and federation
+  adds no network-reachable trust surface unless an operator explicitly enables
+  and scopes it.</li>
+</ul>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      &copy; 1998–2026 Miroslav Šotek &middot; <a href='https://www.anulum.li'>anulum.li</a>
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["content.code.copy", "navigation.instant", "navigation.tabs", "navigation.top", "navigation.tracking", "search.highlight", "search.suggest", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

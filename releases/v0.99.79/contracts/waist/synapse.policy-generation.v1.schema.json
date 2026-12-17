@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://anulum.li/schemas/synapse/waist/synapse.policy-generation.v1.schema.json",
+  "title": "synapse.policy-generation.v1",
+  "description": "Signed policy-plane generation announcement binding a monotonic rule generation to its rule-set digest.",
+  "type": "object",
+  "required": [
+    "contract",
+    "rule_generation",
+    "rule_set_digest",
+    "issued_at",
+    "suite",
+    "key_id",
+    "signature"
+  ],
+  "properties": {
+    "contract": {
+      "const": "synapse.policy-generation.v1"
+    },
+    "critical": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
+    },
+    "rule_generation": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "rule_set_digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "issued_at": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "suite": {
+      "enum": ["ed25519", "ed25519+ml-dsa-65/v1"]
+    },
+    "key_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "signature": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "additionalProperties": true
+}

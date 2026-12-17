@@ -1,0 +1,5932 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Local-first multi-agent coordination bus">
+      
+      
+        <meta name="author" content="Miroslav Šotek">
+      
+      
+        <link rel="canonical" href="https://anulum.github.io/synapse-channel/releases/v0.99.79/at-rest-encryption/">
+      
+      
+        <link rel="prev" href="../secure-mode/">
+      
+      
+        <link rel="next" href="../end-to-end-encrypted-channels/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+    
+    
+      
+        <title>At-rest encryption - SYNAPSE CHANNEL</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Inter:300,300i,400,400i,700,700i%7CJetBrains+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Inter";--md-code-font:"JetBrains Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/_mkdocstrings.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="deep-purple" data-md-color-accent="amber">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#at-rest-encryption" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="SYNAPSE CHANNEL" class="md-header__button md-logo" aria-label="SYNAPSE CHANNEL" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            SYNAPSE CHANNEL
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              At-rest encryption
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="deep-purple" data-md-color-accent="amber"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="deep-purple" data-md-color-accent="amber"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/anulum/synapse-channel" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    anulum/synapse-channel
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href=".." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../why-synapse/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Why SYNAPSE
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../mission-critical/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Mission-critical workflows
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../ecosystem/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Group and project map
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../terminal-label/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Terminal label
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../wake-relay/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Wake relay
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../execution-outcomes/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Execution outcomes
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../integrator-contract/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Integrator contract
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../effect-suite/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Effect-safety suite
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../operations/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Operations catalogue
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../contract-conflicts/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Contract conflicts
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../narrow-waist-contracts/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Narrow-waist contracts
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../installation/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Installation
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../build-identity/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Build identity
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../machine-readable-setup/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Machine-readable setup
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../quickstart/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Quick start
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../tutorial/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Tutorial
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../use-cases/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Use cases
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../comparison/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  How it compares
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../integration-demos/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Integration demos
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../interop/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Official-client interop lane
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../go-client/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Go client
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../js-client/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  TypeScript/JavaScript client
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../cross-agent-adapter-kits/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Cross-agent adapter kits
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../opencode/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  OpenCode bridge
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../pi/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  pi participant
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../vendor-watch/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Vendor compatibility watch
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../vendor-discovery/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Vendor and provider discovery
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../provider_matrix/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Model provider matrix
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../provider_pricing/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Provider pricing and budgets
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../claim-guard-hooks/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Provider file-edit claim hooks
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../continuity-hooks/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Claude Code continuity hooks
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../coordination-model/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Coordination model
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../coordination-spec/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Coordination specification
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../formal-verification/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Formal verification
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../invariant-conformance/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Invariant conformance
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../guarantee-register/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Guarantee register
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../agent-air-traffic-control/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Agent Air Traffic Control
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../protocol/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Wire protocol
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../delivery-journal-recovery/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Delivery journal recovery
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../delivery-matrix/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Delivery matrix
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../coverage/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Checking the coverage figure
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../coverage-debt/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Files below 100 % coverage
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../attachments/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Scoped attachments
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../api-stability/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  API and wire stability
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../migration-1.0/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Migration to 1.0
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../streaming/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Bounded streaming responses
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../workflows/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Declarative workflows
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../cockpit/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Cockpit user guide
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../attention/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Local attention queue
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../review-feedback/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Review feedback to the author
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../verdicts/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Verdicts and corrections
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../studio/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Studio
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../cli/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  CLI reference
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../participant-memory/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Participant memory recall
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../entitlements/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Local account and quota ledger
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../public-surface/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Public surface and stability
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../mcp/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  MCP server
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../mcp-http/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  HTTP MCP
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../mcp-gate/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  MCP bearer gate
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../mcp-registry/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Signed MCP registry
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../grok-remote/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Remote Grok connector
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../git-claims/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Git-native claims
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../policy-engine/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Policy engine
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../agent-trust-graph/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Agent trust graph
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../paranoid-mode/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Paranoid mode
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../team-secure/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Team-secure mode
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../secure-mode/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Secure mode
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    <li class="md-tabs__item md-tabs__item--active">
+      <a href="./" class="md-tabs__link">
+        
+  
+  
+    
+  
+  At-rest encryption
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../end-to-end-encrypted-channels/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Encrypted channels
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../private-channels/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Private channels
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../differential-privacy-blackboard/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Differential privacy blackboard
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../signed-events-mtls/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Signed events and mTLS
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../aef-verification/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Verifying AEF evidence offline
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../crypto-agility/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Crypto agility
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../export/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Exporting the journal
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../per-message-authentication/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Per-message authentication
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../identity-and-acl/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Identity and ACL
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../signed-capability-cards/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Signed capability cards
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../sandboxed-tools-and-marketplace/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Sandboxed tools and marketplace
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../wasm-sandbox-getting-started/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  WASM sandbox getting started
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../sandbox-threat-model/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  WASM sandbox threat model
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../federated-trust-model/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Federated trust model
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../multi-hub-sync/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Multi-hub sync (CRDT) research
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../managed-github-app/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Managed GitHub App
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../recipes/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Recipes
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../guardrails/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Local guardrails
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../examples/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Examples
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../deployment/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Deployment
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../observability/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Observability
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../compliance/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Retained-log observations
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../reputation/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Advisory agent ranking
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../a2a-validation-receipts/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  A2A validation receipts
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../a2a-deployment-threat-model/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  A2A deployment threat model
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../a2a-conformance/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  A2A conformance matrix
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../protocol-conformance-tests/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Protocol conformance tests
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../benchmarks/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Benchmarks
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../api/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  API reference
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../troubleshooting/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Troubleshooting
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../faq/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  FAQ
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../glossary/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Glossary
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../changelog/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Changelog
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../commercial/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Commercial use
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="SYNAPSE CHANNEL" class="md-nav__button md-logo" aria-label="SYNAPSE CHANNEL" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    SYNAPSE CHANNEL
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/anulum/synapse-channel" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    anulum/synapse-channel
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../why-synapse/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Why SYNAPSE
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mission-critical/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Mission-critical workflows
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ecosystem/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Group and project map
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../terminal-label/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Terminal label
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wake-relay/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Wake relay
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../execution-outcomes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Execution outcomes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../integrator-contract/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Integrator contract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../effect-suite/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Effect-safety suite
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../operations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operations catalogue
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../contract-conflicts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contract conflicts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../narrow-waist-contracts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Narrow-waist contracts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../installation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../build-identity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Build identity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../machine-readable-setup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Machine-readable setup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quick start
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorial/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../use-cases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Use cases
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../comparison/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How it compares
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../integration-demos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Integration demos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../interop/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Official-client interop lane
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../go-client/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Go client
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../js-client/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TypeScript/JavaScript client
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cross-agent-adapter-kits/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cross-agent adapter kits
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../opencode/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    OpenCode bridge
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../pi/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    pi participant
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../vendor-watch/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vendor compatibility watch
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../vendor-discovery/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vendor and provider discovery
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../provider_matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Model provider matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../provider_pricing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Provider pricing and budgets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../claim-guard-hooks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Provider file-edit claim hooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../continuity-hooks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Claude Code continuity hooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../coordination-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Coordination model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../coordination-spec/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Coordination specification
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../formal-verification/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Formal verification
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../invariant-conformance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Invariant conformance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guarantee-register/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guarantee register
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../agent-air-traffic-control/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent Air Traffic Control
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../protocol/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Wire protocol
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../delivery-journal-recovery/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Delivery journal recovery
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../delivery-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Delivery matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../coverage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Checking the coverage figure
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../coverage-debt/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Files below 100 % coverage
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../attachments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Scoped attachments
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api-stability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API and wire stability
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../migration-1.0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migration to 1.0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../streaming/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bounded streaming responses
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../workflows/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Declarative workflows
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cockpit/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cockpit user guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../attention/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Local attention queue
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../review-feedback/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Review feedback to the author
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../verdicts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Verdicts and corrections
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../studio/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Studio
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../participant-memory/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Participant memory recall
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../entitlements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Local account and quota ledger
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../public-surface/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Public surface and stability
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mcp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MCP server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mcp-http/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP MCP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mcp-gate/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MCP bearer gate
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mcp-registry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Signed MCP registry
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../grok-remote/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Remote Grok connector
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../git-claims/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Git-native claims
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../policy-engine/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Policy engine
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../agent-trust-graph/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent trust graph
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../paranoid-mode/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Paranoid mode
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../team-secure/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Team-secure mode
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../secure-mode/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Secure mode
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    At-rest encryption
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    At-rest encryption
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#implemented-runtime-profile" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Implemented runtime profile
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Implemented runtime profile">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#live-hub-event-store-sqlcipher" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Live hub event store (SQLCipher)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#storage-scope" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Storage scope
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#key-model" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Key model
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Key model">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#key-escrow-and-recovery" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Key escrow and recovery
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#software-statement-verification" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Software statement verification
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#rotation-and-metadata" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rotation and metadata
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Rotation and metadata">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#aes-gcm-message-limit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        AES-GCM message limit
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#backup-recovery" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Backup recovery
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#runtime-examples" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Runtime examples
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#context-bound-aead-envelopes-anulumaead-envelopev2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Context-bound AEAD envelopes (anulum.aead-envelope.v2)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#local-first-tradeoff" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Local-first tradeoff
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#boundaries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Boundaries
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../end-to-end-encrypted-channels/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Encrypted channels
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../private-channels/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Private channels
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../differential-privacy-blackboard/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Differential privacy blackboard
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../signed-events-mtls/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Signed events and mTLS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../aef-verification/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Verifying AEF evidence offline
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../crypto-agility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Crypto agility
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../export/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Exporting the journal
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../per-message-authentication/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Per-message authentication
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../identity-and-acl/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Identity and ACL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../signed-capability-cards/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Signed capability cards
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sandboxed-tools-and-marketplace/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sandboxed tools and marketplace
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wasm-sandbox-getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    WASM sandbox getting started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sandbox-threat-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    WASM sandbox threat model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../federated-trust-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Federated trust model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../multi-hub-sync/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multi-hub sync (CRDT) research
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../managed-github-app/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Managed GitHub App
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../recipes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Recipes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guardrails/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Local guardrails
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Examples
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../deployment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Deployment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../observability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Observability
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../compliance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Retained-log observations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reputation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Advisory agent ranking
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../a2a-validation-receipts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A2A validation receipts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../a2a-deployment-threat-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A2A deployment threat model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../a2a-conformance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A2A conformance matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../protocol-conformance-tests/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Protocol conformance tests
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../benchmarks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Benchmarks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../faq/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FAQ
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../glossary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Glossary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../commercial/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commercial use
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#implemented-runtime-profile" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Implemented runtime profile
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Implemented runtime profile">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#live-hub-event-store-sqlcipher" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Live hub event store (SQLCipher)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#storage-scope" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Storage scope
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#key-model" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Key model
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Key model">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#key-escrow-and-recovery" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Key escrow and recovery
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#software-statement-verification" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Software statement verification
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#rotation-and-metadata" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Rotation and metadata
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Rotation and metadata">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#aes-gcm-message-limit" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        AES-GCM message limit
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#backup-recovery" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Backup recovery
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#runtime-examples" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Runtime examples
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#context-bound-aead-envelopes-anulumaead-envelopev2" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Context-bound AEAD envelopes (anulum.aead-envelope.v2)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#local-first-tradeoff" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Local-first tradeoff
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#boundaries" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Boundaries
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<h1 id="at-rest-encryption">At-rest encryption<a class="headerlink" href="#at-rest-encryption" title="Permanent link">&para;</a></h1>
+<p>At-rest encryption optionally protects local Synapse storage when an operator's
+disk, backup target, or support workflow requires a stronger confidentiality
+boundary than file permissions alone.</p>
+<p>The default product remains local-first and low-dependency. Encryption is an
+opt-in profile that protects data when files are copied, backed up, or read
+offline. It does not protect decrypted process memory, replace filesystem
+permissions, or solve multi-tenant isolation. The separate SQLCipher profile
+also protects persisted database pages while the hub is running.</p>
+<h2 id="implemented-runtime-profile">Implemented runtime profile<a class="headerlink" href="#implemented-runtime-profile" title="Permanent link">&para;</a></h2>
+<p>The key lifecycle (generation, derivation, wrapping, rewrap and file checks) is
+owned by :mod:<code>synapse_channel.core.at_rest_keys</code>; the byte-format contract by
+:mod:<code>synapse_channel.core.at_rest_format</code>; artefact encryption under the
+profile guards by :mod:<code>synapse_channel.core.at_rest</code>. There is no change in
+algorithm, parameter, format or refusal, and the format tests pin it:</p>
+<ul>
+<li><code>AtRestCipher</code> is an AES-256-GCM envelope over a 32-byte key, with a versioned
+  header bound as additional authenticated data, fresh per-message nonces, and
+  atomic <code>encrypt_file</code> / <code>decrypt_file</code> helpers. Keys come from a raw key file
+  or from a passphrase via the memory-hard scrypt KDF.</li>
+<li><code>synapse encrypt-key generate &lt;path&gt;</code> writes a fresh owner-only 32-byte key;
+  <code>synapse encrypt-key check &lt;path&gt;</code> verifies a key file's ownership, mode, and
+  length before an encrypted workflow trusts it.</li>
+<li><code>synapse encrypt-key profile --key &lt;path&gt; ... --require-encrypted</code> inspects
+  the selected runtime surfaces and fails closed if any existing file is
+  plaintext, unreadable, or cannot be authenticated with the key.</li>
+<li><code>synapse encrypt-key migrate --key &lt;path&gt; ...</code> encrypts existing plaintext
+  profile files in place. It covers SQLite event-store files plus <code>-wal</code> and
+  <code>-shm</code> sidecars and hub store companions (<code>&lt;db&gt;.checkpoint.db</code> and its
+  <code>-wal</code>/<code>-shm</code>, <code>&lt;db&gt;.message-auth.db</code> and its <code>-wal</code>/<code>-shm</code>, and
+  <code>&lt;db&gt;.rowmac.key</code>), relay logs, A2A state files, cursor files, and archive
+  outputs. Optional <code>--backup-dir</code> copies owner-only plaintext originals before
+  replacement.</li>
+<li><code>synapse encrypt-key rekey --old-key &lt;path&gt; --new-key &lt;path&gt; ...</code> rotates
+  already encrypted profile files and refuses missed plaintext files so rotation
+  cannot hide an incomplete migration.</li>
+<li><code>synapse encrypt-key backup --key &lt;path&gt; --backup-dir &lt;dir&gt; ...</code> holds
+  <code>&lt;db&gt;.writer.lock</code> for every <code>--sqlite-db</code> (refusing a live hub so the bundle
+  cannot capture a torn SQLite/WAL snapshot) and writes an owner-only recovery
+  bundle covering the whole store family (<code>&lt;db&gt;</code>, <code>-wal</code>/<code>-shm</code>, checkpoint
+  store, message-auth replay store, and encrypted <code>&lt;db&gt;.rowmac.key</code>) plus any
+  other selected surfaces. It holds an exact copy of each encrypted file and a
+  manifest that binds every copy by SHA-256 and is sealed with the profile key.
+  The profile encryption key material is deliberately excluded.</li>
+<li><code>synapse encrypt-key restore --key &lt;path&gt; --manifest &lt;manifest.json&gt; ...</code> takes
+  the same surface flags as <code>backup</code> and restores the bundle onto exactly those
+  files. It writes only after the seal, every copy's digest and every envelope
+  have been verified.</li>
+<li>The AES-GCM primitive comes from the optional <code>cryptography</code> dependency
+  (<code>pip install synapse-channel[encryption]</code>); the package still imports without
+  it, and an encryption attempt without it raises a clear install hint.</li>
+</ul>
+<p>The implemented profile is whole-file operator encryption. It is intended for
+cold migration, rekey, backup, restore, and fail-safe startup checks around the
+real files Synapse already writes. Transparent live database opening is not
+implemented for this whole-file profile because SQLite must keep a database file
+open while it writes pages and WAL frames.</p>
+<h3 id="live-hub-event-store-sqlcipher">Live hub event store (SQLCipher)<a class="headerlink" href="#live-hub-event-store-sqlcipher" title="Permanent link">&para;</a></h3>
+<p>When SQLite reports a competing transaction during a plaintext open, the command
+reports <code>event_store_busy</code>. Retry after the transaction finishes. Python callers
+can identify this condition with <code>synapse_channel.core.errors.error_code(exc)</code>. Opening a
+keyed store through plaintext SQLite still produces the <code>--db-key-file</code> hint.</p>
+<p>The live <code>synapse hub --db</code> store can use <strong>SQLCipher page encryption</strong> so the
+main database, WAL, and indexes stay ciphertext on disk while the hub holds the
+file open:</p>
+<div class="highlight"><pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span><span class="s1">'synapse-channel[sqlcipher]'</span><span class="w">   </span><span class="c1"># or sqlcipher3==0.6.5</span>
+synapse<span class="w"> </span>encrypt-key<span class="w"> </span>generate<span class="w"> </span>~/synapse/hub.key
+<span class="c1"># new store:</span>
+synapse<span class="w"> </span>hub<span class="w"> </span>--db<span class="w"> </span>~/synapse/hub.db<span class="w"> </span>--db-key-file<span class="w"> </span>~/synapse/hub.key
+<span class="c1"># migrate an existing plaintext store (hub stopped; destination must not exist):</span>
+synapse<span class="w"> </span>encrypt-key<span class="w"> </span>migrate-sqlcipher<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--key<span class="w"> </span>~/synapse/hub.key<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--source<span class="w"> </span>~/synapse/hub-plain.db<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--destination<span class="w"> </span>~/synapse/hub.db
+</code></pre></div>
+<p>Rotate an existing encrypted store (hub stopped) using SQLCipher
+<code>PRAGMA rekey</code>:</p>
+<div class="highlight"><pre><span></span><code>synapse<span class="w"> </span>encrypt-key<span class="w"> </span>generate<span class="w"> </span>~/synapse/hub.key.new
+<span class="c1"># Preferred top-level form:</span>
+synapse<span class="w"> </span>sqlcipher<span class="w"> </span>rekey<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--db<span class="w"> </span>~/synapse/hub.db<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--old-key<span class="w"> </span>~/synapse/hub.key<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--new-key<span class="w"> </span>~/synapse/hub.key.new
+<span class="c1"># Equivalent legacy form: synapse encrypt-key rekey-sqlcipher ...</span>
+mv<span class="w"> </span>~/synapse/hub.key.new<span class="w"> </span>~/synapse/hub.key
+synapse<span class="w"> </span>hub<span class="w"> </span>--db<span class="w"> </span>~/synapse/hub.db<span class="w"> </span>--db-key-file<span class="w"> </span>~/synapse/hub.key
+</code></pre></div>
+<p>The rekey rotates the replay store beside the event store too: under
+<code>--require-message-auth</code> the hub keeps <code>&lt;db&gt;.message-auth.db</code> under the same
+<code>--db-key-file</code>, so both change key together. Each store must open with the old
+key before anything changes, and when the event store fails after the replay
+store has turned, the replay store is turned back. A replay store kept elsewhere
+with <code>--message-auth-replay-db</code> takes its own <code>synapse sqlcipher rekey --db PATH</code>.</p>
+<p>Read the same store without decrypting offline copies:</p>
+<div class="highlight"><pre><span></span><code>synapse<span class="w"> </span>ingest<span class="w"> </span>~/synapse/hub.db<span class="w"> </span>--db-key-file<span class="w"> </span>~/synapse/hub.key
+synapse<span class="w"> </span>event-query<span class="w"> </span>~/synapse/hub.db<span class="w"> </span>--db-key-file<span class="w"> </span>~/synapse/hub.key<span class="w"> </span><span class="s1">'task T timeline'</span>
+synapse<span class="w"> </span>postmortem<span class="w"> </span>~/synapse/hub.db<span class="w"> </span>--db-key-file<span class="w"> </span>~/synapse/hub.key<span class="w"> </span>T
+synapse<span class="w"> </span>merkle<span class="w"> </span>root<span class="w"> </span>~/synapse/hub.db<span class="w"> </span>--db-key-file<span class="w"> </span>~/synapse/hub.key
+synapse<span class="w"> </span>causality<span class="w"> </span>causes<span class="w"> </span>~/synapse/hub.db<span class="w"> </span>--db-key-file<span class="w"> </span>~/synapse/hub.key<span class="w"> </span><span class="m">1</span>
+synapse<span class="w"> </span>accounting<span class="w"> </span>report<span class="w"> </span>~/synapse/hub.db<span class="w"> </span>--db-key-file<span class="w"> </span>~/synapse/hub.key
+synapse<span class="w"> </span>memory-recall<span class="w"> </span>~/synapse/hub.db<span class="w"> </span>--db-key-file<span class="w"> </span>~/synapse/hub.key<span class="w"> </span><span class="s1">'probe'</span>
+synapse<span class="w"> </span>debug<span class="w"> </span>~/synapse/hub.db<span class="w"> </span>--db-key-file<span class="w"> </span>~/synapse/hub.key<span class="w"> </span>--fork-at<span class="w"> </span><span class="m">1</span>
+synapse<span class="w"> </span>reproduce<span class="w"> </span>~/synapse/hub.db<span class="w"> </span>--db-key-file<span class="w"> </span>~/synapse/hub.key<span class="w"> </span>T
+synapse<span class="w"> </span>approval<span class="w"> </span>status<span class="w"> </span>~/synapse/hub.db<span class="w"> </span>--db-key-file<span class="w"> </span>~/synapse/hub.key
+synapse<span class="w"> </span>trust-graph<span class="w"> </span>~/synapse/hub.db<span class="w"> </span>--db-key-file<span class="w"> </span>~/synapse/hub.key
+synapse<span class="w"> </span>ttl-advice<span class="w"> </span>~/synapse/hub.db<span class="w"> </span>--db-key-file<span class="w"> </span>~/synapse/hub.key
+synapse<span class="w"> </span>cross-repo<span class="w"> </span>~/repos<span class="w"> </span>--db<span class="w"> </span>~/synapse/hub.db<span class="w"> </span>--db-key-file<span class="w"> </span>~/synapse/hub.key
+synapse<span class="w"> </span>participant<span class="w"> </span>costs<span class="w"> </span>~/synapse/hub.db<span class="w"> </span>--db-key-file<span class="w"> </span>~/synapse/hub.key
+synapse<span class="w"> </span>route-task<span class="w"> </span>T<span class="w"> </span>--event-store<span class="w"> </span>~/synapse/hub.db<span class="w"> </span>--db-key-file<span class="w"> </span>~/synapse/hub.key
+synapse<span class="w"> </span>multihub<span class="w"> </span>observe<span class="w"> </span>--peer-db<span class="w"> </span>~/peer/hub.db<span class="w"> </span>--db-key-file<span class="w"> </span>~/peer/hub.key
+synapse<span class="w"> </span>reliability<span class="w"> </span>~/synapse/hub.db<span class="w"> </span>--db-key-file<span class="w"> </span>~/synapse/hub.key
+synapse<span class="w"> </span>workflow<span class="w"> </span>contention<span class="w"> </span>wf.json<span class="w"> </span>~/synapse/hub.db<span class="w"> </span>--db-key-file<span class="w"> </span>~/synapse/hub.key
+synapse<span class="w"> </span>causality<span class="w"> </span>contention<span class="w"> </span>~/synapse/hub.db<span class="w"> </span>--db-key-file<span class="w"> </span>~/synapse/hub.key
+<span class="c1"># MCP: synapse_route_task(..., event_store=..., event_store_key_file=...)</span>
+<span class="c1"># MCP: synapse_memory_recall(event_store=..., event_store_key_file=..., query=...)</span>
+synapse<span class="w"> </span>sandbox<span class="w"> </span>run<span class="w"> </span>tool.wasm<span class="w"> </span>--manifest<span class="w"> </span>m.json<span class="w"> </span>--approve<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--attest<span class="w"> </span>~/synapse/hub.db<span class="w"> </span>--db-key-file<span class="w"> </span>~/synapse/hub.key
+synapse<span class="w"> </span>dashboard<span class="w"> </span>--feeds-db<span class="w"> </span>~/synapse/hub.db<span class="w"> </span>--feeds-db-key-file<span class="w"> </span>~/synapse/hub.key
+</code></pre></div>
+<p>Doctor can verify the key opens the store:</p>
+<div class="highlight"><pre><span></span><code>synapse<span class="w"> </span>doctor<span class="w"> </span>--db-path<span class="w"> </span>~/synapse/hub.db<span class="w"> </span>--db-key-file<span class="w"> </span>~/synapse/hub.key
+</code></pre></div>
+<p>Without <code>[sqlcipher]</code> the base install keeps its WebSocket transport dependency
+on Python 3.11 or newer, and <code>--db-key-file</code>
+fails closed with an install hint. Whole-file AES-GCM envelopes still apply to
+relay logs, A2A state, cursors, and archives — they are complementary, not a
+substitute for page encryption of a live open database. SQLCipher protects
+offline copies of the event store; it does not protect a running hub's RAM and
+does not replace filesystem permissions.</p>
+<h2 id="storage-scope">Storage scope<a class="headerlink" href="#storage-scope" title="Permanent link">&para;</a></h2>
+<p>The first design must cover every local surface that can contain coordination
+content:</p>
+<ul>
+<li><strong>SQLite event store</strong> files created by <code>synapse hub --db</code>.</li>
+<li><strong>WAL and SHM sidecars</strong> that SQLite writes next to the event store.</li>
+<li><strong>Relay logs</strong> written by <code>--relay-log</code> or relay workflows.</li>
+<li><strong>A2A state files</strong> created by <code>synapse a2a-serve --state-file</code>.</li>
+<li><strong>Cursor files</strong> used by relay, ingest, or other replay consumers.</li>
+<li><strong>Archive reports</strong> written by compaction or postmortem workflows.</li>
+<li><strong>Temporary files</strong> used during atomic writes, bridge state updates, report
+  generation, and backup staging.</li>
+<li><strong>Backups</strong> produced by SQLite online backup, filesystem copy, or operator
+  archive jobs.</li>
+</ul>
+<p>Generated documentation, public examples, and ordinary source checkouts are out
+of scope unless they embed private event-log material.</p>
+<h2 id="key-model">Key model<a class="headerlink" href="#key-model" title="Permanent link">&para;</a></h2>
+<p>Key profiles have separate activation and qualification boundaries:</p>
+<ul>
+<li><strong>Passphrase</strong>: a human-supplied passphrase unlocks the local store. Key
+  derivation must use a memory-hard KDF when a dependency is available, with
+  parameters recorded in metadata.</li>
+<li><strong>Platform keyring</strong>: desktop/server key storage delegates secret wrapping to
+  the OS keyring or an operator-approved secret manager.</li>
+<li><strong>File key</strong>: automation reads a key file protected by owner-only file
+  permissions, suitable for systemd user services where interactive prompts are
+  impossible.</li>
+<li><strong>Wrapped key (envelope encryption)</strong>: a random data key does the bulk AES-GCM,
+  and a key-encryption key (KEK) wraps it with RFC 3394 AES-KW. The wrapped data key
+  is stored on disk and unwrapped at startup. Because only the KEK changes when it
+  rotates (or moves into hardware), <strong>no encrypted data is re-written</strong> — the data key
+  underneath is unchanged. The wrapped-key file records which <code>backend</code> produced it,
+  and backends are pluggable:</li>
+<li><code>synapse encrypt-key generate-wrapped</code> derives the KEK from a passphrase in
+    software; <code>synapse encrypt-key rewrap</code> rotates that passphrase.</li>
+<li><code>synapse encrypt-key generate-wrapped-pkcs11</code> holds the KEK on a <strong>PKCS#11 token</strong>
+    with AES secret-key objects and <code>CKM_AES_KEY_WRAP</code> support. The backend requests
+    sensitive, non-extractable AES-256 KEKs when generating them; existing KEK
+    attributes remain the operator's provisioning responsibility. SoftHSM exercises
+    a software interface and does not prove hardware custody. YubiKey PIV's
+    <a href="https://developers.yubico.com/yubico-piv-tool/YKCS11/Functions_and_values.html">YKCS11 interface</a>
+    does not provide these operations and is not supported by this backend.
+    Exact token, firmware and module qualification is separate. Requires the
+    optional <code>python-pkcs11</code> dependency
+    (<code>synapse-channel[pkcs11]</code>) and a module path via <code>--pkcs11-module</code> / <code>PKCS11_MODULE</code>.</li>
+<li><code>synapse encrypt-key generate-wrapped-tpm2</code> roots the KEK in a <strong>TPM 2.0</strong> device: a
+    decrypt-only RSA-2048 key is derived from the TPM storage seed and wraps the data key
+    with RSA-OAEP, so the RSA private key never leaves the chip. The optional <code>tpm2-pytss</code>
+    dependency (<code>synapse-channel[tpm2]</code>) and a TPM interface via <code>--tcti</code> / <code>TPM2_TCTI</code>
+    (default the in-kernel resource manager <code>device:/dev/tpmrm0</code>).</li>
+<li><code>synapse encrypt-key generate-wrapped-cloud-hsm</code> wraps under a <strong>cloud HSM / cloud KMS</strong>
+    key-encryption key. Providers:<ul>
+<li><code>local-aes-kw</code> — AES-KW under an owner-only 32-byte master key file (offline tests,
+  air-gapped drills, CI).</li>
+<li><code>aws-kms</code> — optional <code>boto3</code> (<code>synapse-channel[cloud-hsm]</code>) calling KMS Encrypt/Decrypt
+  so the customer master key never leaves AWS (<code>--kms-key-id</code>, optional <code>--region</code>,
+  repeatable <code>--encryption-context KEY=VALUE</code> merged with the default
+  <code>synapse_channel:purpose=at-rest-dek</code> AAD binding, and repeatable <code>--replica REGION=KEY_ID</code>
+  to wrap the same data key for multi-region failover). Callers may pass
+  <code>expected_encryption_context</code> to <code>cipher_from_wrapped_key_file_cloud_hsm</code> to enforce
+  required context pairs before any KMS call and refuse downgrade from legacy context-less
+  wrapped key files.
+Network HSMs that expose PKCS#11 continue to use <code>generate-wrapped-pkcs11</code>.</li>
+</ul>
+</li>
+</ul>
+<h3 id="key-escrow-and-recovery">Key escrow and recovery<a class="headerlink" href="#key-escrow-and-recovery" title="Permanent link">&para;</a></h3>
+<p>Lost-key recovery is impossible unless the operator planned for it. Threshold (Shamir)
+escrow over GF(2^8) splits a raw 32-byte at-rest key (or <code>&lt;db&gt;.rowmac.key</code> with
+<code>--key-kind row_mac_key</code>) into <code>n</code> version-2 shares with threshold <code>k</code>, plus a
+non-secret operator manifest (<code>escrow-manifest.json</code>):</p>
+<div class="highlight"><pre><span></span><code>synapse<span class="w"> </span>encrypt-key<span class="w"> </span>escrow-split<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--key<span class="w"> </span>~/.config/synapse/at-rest.key<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--threshold<span class="w"> </span><span class="m">3</span><span class="w"> </span>--shares<span class="w"> </span><span class="m">5</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--out-dir<span class="w"> </span>~/synapse/escrow-shares/
+<span class="c1"># Store share-01.json … share-05.json in separate custody; keep escrow-manifest.json</span>
+<span class="c1"># apart from share custody (and record key_fingerprint_sha256 out-of-band).</span>
+synapse<span class="w"> </span>encrypt-key<span class="w"> </span>escrow-recover<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--share<span class="w"> </span>~/custody-a/share-01.json<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--share<span class="w"> </span>~/custody-b/share-03.json<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--share<span class="w"> </span>~/custody-c/share-05.json<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--manifest<span class="w"> </span>~/operator-anchor/escrow-manifest.json<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--out<span class="w"> </span>~/.config/synapse/at-rest-recovered.key
+</code></pre></div>
+<p>Every version-2 share (<code>synapse-at-rest-escrow-share.v2</code>) binds a domain-separated,
+group-, kind-, and metadata-bound <code>key_fingerprint_sha256</code> (covering canonical <code>key_meta</code>,
+including <code>kid</code> and <code>since_seq</code> for <code>row_mac_key</code>) and a per-share <code>share_digest_sha256</code>.
+Store <code>escrow-manifest.json</code> apart from share custody so a party holding shares cannot
+rewrite both the shares and the manifest together. Recovery checks each share's self-digest
+before interpolation (naming any corrupted share index), verifies against <code>--manifest</code> when
+provided, checks cross-share agreement, and verifies <code>key_fingerprint_sha256</code> over the
+reconstructed key and metadata before writing any output file. When verifying v2 recovery
+out-of-band with <code>--expected-key-fingerprint</code>, pass the domain-separated
+<code>key_fingerprint_sha256</code> printed by <code>escrow-split</code> (not the raw key SHA-256). Legacy
+version-1 shares lack integrity digests and are refused by default unless
+<code>--allow-unverified-v1-escrow</code> and out-of-band <code>--expected-key-fingerprint &lt;64-hex&gt;</code>
+(the raw SHA-256 of the key, v1 only) are both supplied. Any <code>k</code> distinct verified shares
+reconstruct the key; fewer than <code>k</code> reveal nothing. Recovery writes a <strong>new</strong> key file —
+it never bypasses encryption. The live hub never reads share files automatically.</p>
+<p><a id="hardware-attestation"></a></p>
+<h3 id="software-statement-verification">Software statement verification<a class="headerlink" href="#software-statement-verification" title="Permanent link">&para;</a></h3>
+<p>The <code>attest-*</code> commands verify an operator HMAC statement containing a nonce
+and declared PCR values. They collect no platform measurements and verify no
+hardware TPM quote, AK signature, EK trust chain or measured boot state. The
+software statement is separate from whichever KEK backend an operator selects:</p>
+<div class="highlight"><pre><span></span><code>synapse<span class="w"> </span>encrypt-key<span class="w"> </span>attest-policy-create<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--policy-id<span class="w"> </span>seat-a<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--pcr<span class="w"> </span><span class="nv">0</span><span class="o">=</span>&lt;sha256-hex&gt;<span class="w"> </span>--pcr<span class="w"> </span><span class="nv">7</span><span class="o">=</span>&lt;sha256-hex&gt;<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>~/.config/synapse/attest-policy.json
+synapse<span class="w"> </span>encrypt-key<span class="w"> </span>attest-create<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--policy<span class="w"> </span>~/.config/synapse/attest-policy.json<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>~/.config/synapse/attest-evidence.json
+synapse<span class="w"> </span>encrypt-key<span class="w"> </span>attest-verify<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--policy<span class="w"> </span>~/.config/synapse/attest-policy.json<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--evidence<span class="w"> </span>~/.config/synapse/attest-evidence.json
+</code></pre></div>
+<p>The implemented path uses HMAC-SHA256 with a 32-byte operator policy key.
+Without <code>attest-create --pcr</code>, the statement copies the policy's expected
+values; it is a self-check, not evidence that the host measured those values.
+The historical <code>tpm2-quote</code> tag also uses HMAC with a 32-byte key. Other
+trust-anchor forms are refused; installing TPM libraries does not enable a
+quote verifier in this gate.</p>
+<p>A nonce is included in the signed statement, but verification does not match
+a verifier-issued challenge, consume it, or check evidence age. The same
+statement can verify repeatedly. Success therefore establishes the operator
+HMAC and policy-value match only. The CLI reports this software boundary.
+Genuine hardware quote verification and verifier-owned freshness/replay
+custody remain unimplemented and must not be inferred from the algorithm tag
+or from using a TPM KEK backend.</p>
+<p>Key storage must be explicit. Synapse should never silently write an encryption
+key next to the encrypted database with broad permissions. A doctor check should
+verify key-file ownership and mode before an encrypted hub starts.</p>
+<h2 id="rotation-and-metadata">Rotation and metadata<a class="headerlink" href="#rotation-and-metadata" title="Permanent link">&para;</a></h2>
+<p>Key rotation should create a new encrypted copy, verify it, then swap atomically:</p>
+<ol>
+<li>Verify the old key file with <code>synapse encrypt-key check</code>.</li>
+<li>Generate and verify the new key with <code>synapse encrypt-key generate</code> and
+   <code>synapse encrypt-key check</code>.</li>
+<li>Stop writers for whole-file surfaces before migration or rotation. For
+   SQLite stores, include the main database plus any <code>-wal</code> and <code>-shm</code> sidecars.</li>
+<li>Run <code>synapse encrypt-key profile --key OLD --require-encrypted ...</code> to prove
+   the selected existing files are encrypted before rotation.</li>
+<li>Run <code>synapse encrypt-key rekey --old-key OLD --new-key NEW --backup-dir
+   ./rekey-backup ...</code>. The command authenticates old envelopes, writes new
+   envelopes atomically, and keeps owner-only old-envelope copies when
+   <code>--backup-dir</code> is provided.</li>
+<li>Run <code>synapse encrypt-key profile --key NEW --require-encrypted ...</code> before
+   restarting the runtime.</li>
+</ol>
+<p>The backup manifest, schema <code>synapse-at-rest-backup.v2</code>, records for each file
+its storage role, its original source path, the bare name of its copy inside the
+bundle, and the SHA-256 of that copy. It stores no raw key material.</p>
+<ul>
+<li><strong>The seal.</strong> It is an at-rest envelope under the profile key over the SHA-256
+  of the compact, key-sorted JSON of the schema and the file list, so editing any
+  entry breaks it.</li>
+<li><strong>What this catches.</strong> A copy replaced by another valid envelope under the
+  same key, such as an older backup of the same file or another surface's file,
+  decrypts. Its digest still differs, so restore refuses it, and a manifest
+  edited to match the new copy fails its seal.</li>
+<li><strong>Older manifests.</strong> A <code>synapse-at-rest-backup.v1</code> manifest bound no copy
+  digest, so restore refuses it; take a new backup. Its copies are ordinary
+  envelope files and stay readable with the key.</li>
+</ul>
+<p>Future platform-keyring profiles can add key ids and KDF metadata without
+changing the envelope bytes.</p>
+<h3 id="aes-gcm-message-limit">AES-GCM message limit<a class="headerlink" href="#aes-gcm-message-limit" title="Permanent link">&para;</a></h3>
+<p>AES-GCM with random 96-bit nonces carries a per-key safety bound: after roughly
+<code>2**32</code> messages the probability of a nonce repeating climbs past the <code>2**-32</code>
+threshold, which would weaken confidentiality. <code>AtRestCipher</code> counts the messages
+it seals (exposed as <code>encrypted_count</code>), logs a one-time warning once it passes
+fifteen-sixteenths of that limit, and raises <code>AtRestKeyExhausted</code> rather than
+encrypt beyond it. The correct response is a key rotation (rekey, above).</p>
+<p>By default the count lives in memory (<code>InMemoryMessageCounter</code>) and resets when
+the process restarts or the key is reloaded, so it guards a single long-running
+hub rather than a key's cumulative lifetime. For a key whose count must survive
+restarts, pass a <code>PersistentMessageCounter</code>: it persists the count to a sidecar
+file and is crash-safe by reserving a batch ahead of use, so a crash resumes at
+or above the true count and never under-counts into a nonce collision. That
+counter is <strong>single-writer</strong> — it holds no inter-process lock, so exactly one
+live hub process may own a given key and its sidecar; a genuine multi-writer
+deployment would need inter-process file locking, which is out of scope here.</p>
+<h2 id="backup-recovery">Backup recovery<a class="headerlink" href="#backup-recovery" title="Permanent link">&para;</a></h2>
+<p>JSON readers for backup manifests, wrapped-key metadata, escrow documents,
+and software attestation policy and evidence files refuse nesting beyond 512
+array or object levels.</p>
+<p>Backup recovery must be boring and documented:</p>
+<ul>
+<li>A backup bundle includes encrypted store files and <code>manifest.json</code>.</li>
+<li>The key material is backed up separately from the encrypted data; the manifest
+  never contains the raw key.</li>
+<li><code>synapse encrypt-key restore --key KEY --manifest manifest.json ...</code> takes the
+  surface flags of the profile to restore.</li>
+<li>It verifies the manifest seal.</li>
+<li>It reads each copy only as a regular file inside the bundle directory, not
+    through a link, and checks the copy's SHA-256.</li>
+<li>It authenticates every envelope before it writes anything.</li>
+<li>A manifest naming a file outside the given profile is refused before any
+    write.</li>
+<li>Restoring an older bundle as a whole remains the operator's choice. Mixing
+  copies between bundles or between files is refused.</li>
+<li>Restored files are written owner-only.</li>
+<li>For SQLite event stores, recovery replay should be checked after restore by
+  opening the event store with the normal <code>synapse hub --db</code> or read-side CLI
+  after the operator has restored/decrypted the cold envelope into the expected
+  runtime file.</li>
+<li>Lost-key recovery is impossible by design unless the operator has an escrowed
+  passphrase, key-file backup, platform-keyring recovery path, or threshold
+  escrow shares (<code>synapse encrypt-key escrow-split</code> / <code>escrow-recover</code>).</li>
+</ul>
+<p>The command-line UX should state that lost-key recovery cannot decrypt the data.
+It can help identify which key id is needed, but it must not imply a bypass.</p>
+<h2 id="runtime-examples">Runtime examples<a class="headerlink" href="#runtime-examples" title="Permanent link">&para;</a></h2>
+<p>Generate and verify a file key:</p>
+<div class="highlight"><pre><span></span><code>synapse<span class="w"> </span>encrypt-key<span class="w"> </span>generate<span class="w"> </span>~/.config/synapse/at-rest.key
+synapse<span class="w"> </span>encrypt-key<span class="w"> </span>check<span class="w"> </span>~/.config/synapse/at-rest.key
+</code></pre></div>
+<p>Encrypt the full local profile after stopping writers:</p>
+<div class="highlight"><pre><span></span><code>synapse<span class="w"> </span>encrypt-key<span class="w"> </span>migrate<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--key<span class="w"> </span>~/.config/synapse/at-rest.key<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--sqlite-db<span class="w"> </span>~/synapse/hub.db<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--relay-log<span class="w"> </span>~/synapse/feed.ndjson<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--a2a-state-file<span class="w"> </span>~/synapse/a2a-state.json<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--cursor<span class="w"> </span>~/synapse/feed.cursor<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--archive-report<span class="w"> </span>~/synapse/compact-report.html<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--backup-dir<span class="w"> </span>~/synapse/at-rest-migration-backup
+</code></pre></div>
+<p>Fail closed before startup:</p>
+<div class="highlight"><pre><span></span><code>synapse<span class="w"> </span>encrypt-key<span class="w"> </span>profile<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--key<span class="w"> </span>~/.config/synapse/at-rest.key<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--sqlite-db<span class="w"> </span>~/synapse/hub.db<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--relay-log<span class="w"> </span>~/synapse/feed.ndjson<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--a2a-state-file<span class="w"> </span>~/synapse/a2a-state.json<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--cursor<span class="w"> </span>~/synapse/feed.cursor<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--archive-report<span class="w"> </span>~/synapse/compact-report.html<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--require-encrypted
+</code></pre></div>
+<p>Create and restore a recovery bundle:</p>
+<div class="highlight"><pre><span></span><code>synapse<span class="w"> </span>encrypt-key<span class="w"> </span>backup<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--key<span class="w"> </span>~/.config/synapse/at-rest.key<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--backup-dir<span class="w"> </span>~/synapse/at-rest-backup<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--sqlite-db<span class="w"> </span>~/synapse/hub.db<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--relay-log<span class="w"> </span>~/synapse/feed.ndjson
+
+synapse<span class="w"> </span>encrypt-key<span class="w"> </span>restore<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--key<span class="w"> </span>~/.config/synapse/at-rest.key<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--manifest<span class="w"> </span>~/synapse/at-rest-backup/manifest.json<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--sqlite-db<span class="w"> </span>~/synapse/hub.db<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--relay-log<span class="w"> </span>~/synapse/feed.ndjson
+</code></pre></div>
+<h2 id="context-bound-aead-envelopes-anulumaead-envelopev2">Context-bound AEAD envelopes (<code>anulum.aead-envelope.v2</code>)<a class="headerlink" href="#context-bound-aead-envelopes-anulumaead-envelopev2" title="Permanent link">&para;</a></h2>
+<p>For field-level and secret-record encryption across services, <code>synapse_channel.core.aead_envelope</code>
+implements the <code>anulum.aead-envelope.v2</code> contract (<code>v2:&lt;kid&gt;:&lt;b64&gt;</code>):</p>
+<ul>
+<li><strong>Wire and storage format:</strong> strict ASCII <code>v2:&lt;kid&gt;:&lt;b64&gt;</code> using unpadded RFC 4648 §5 URL-safe
+  Base64 over <code>nonce (12 B) || ciphertext || tag (16 B)</code> (AES-256-GCM; minimum 28 bytes decoded).
+  Binary-column stores may store the canonical ASCII bytes directly.</li>
+<li><strong>Canonical 6-field binary AAD:</strong> length-prefixed (<code>u32be</code>) <code>service</code>, <code>purpose</code>, <code>tenant_id</code>,
+  <code>entity_id</code>, <code>kid</code>, and version byte <code>0x02</code> under domain <code>ANULUM:AEAD-ENVELOPE:v2\x00</code>. Empty,
+  blank, or NUL-bearing fields (including <code>tenant_id</code>) are refused fail-closed.</li>
+<li><strong>Hub cell <code>service</code> carrier (normative):</strong> when an envelope is bound to a hub cell, its
+  <code>service</code> field <strong>MUST</strong> be derived forward via <code>hub_cell_service(cell_id)</code> as
+  <code>synapse-hub:&lt;cell_id&gt;</code>, where <code>cell_id</code> matches <code>^[A-Za-z0-9._-]{1,64}$</code> and is read solely from
+  authoritative local store metadata (<code>store_format</code>). Callers <strong>MUST NEVER</strong> parse <code>cell_id</code> back
+  out of <code>service</code>; instead compute <code>synapse-hub:&lt;cell_id&gt;</code> from <code>store_format</code> and compare in
+  constant time with <code>verify_hub_cell_service(service, expected_cell_id=cell_id)</code> (covered by the
+  frozen <code>hub-cell-service-carrier</code> golden vector in <code>tests/fixtures/aead_envelope_v2_vectors.json</code>).
+  Format floor 2 is where that record is authoritative. No cell means the store is
+  <code>unassigned</code>: its service stays <code>synapse-channel</code>, and it peers only with
+  <code>unassigned</code>.</li>
+<li><strong>Key ring and purpose separation:</strong> an owner-only <code>0600</code> ring file (<code>synapse-aead-keyring.v2</code>)
+  holds exactly one <code>current</code> key, zero or more unseal-only <code>previous</code> keys (returning
+  <code>needs_rewrap=True</code>), and zero or more <code>retired</code> keys (scrubbed of key bytes and refused naming
+  <code>kid</code>). Purpose keys derived from a shared root use RFC 5869 HKDF-SHA256
+  (<code>derive_purpose_key</code>).</li>
+<li><strong>Nonce safety and durable per-<code>kid</code> counter:</strong> <code>seal()</code> accepts no <code>nonce=</code> parameter and draws
+  fresh 96-bit nonces from <code>os.urandom</code>. <code>SqliteAeadUsageCounter</code> enforces a soft rotation alert
+  at <code>2**28</code> seals and a fail-closed hard cap (<code>AeadKeyExhaustedError</code>) at <code>2**30</code> seals across
+  restarts and concurrent workers.</li>
+<li><strong>CLI workflow:</strong> <code>synapse encrypt-key envelope-init</code>, <code>envelope-rotate</code>, <code>envelope-retire</code>,
+  <code>envelope-seal</code>, and <code>envelope-unseal</code> manage ring files and envelopes directly.</li>
+</ul>
+<h2 id="local-first-tradeoff">Local-first tradeoff<a class="headerlink" href="#local-first-tradeoff" title="Permanent link">&para;</a></h2>
+<p>At-rest encryption adds operational weight: key prompts, service unlock order,
+rotation procedures, backup discipline, and failure modes. The local-first
+tradeoff is that single-owner default installs should stay simple, while
+operators with stronger storage requirements can opt in and accept the extra
+runbook.</p>
+<p>The first implementation should prefer a small, auditable encryption boundary
+over broad dependency sprawl. If strong authenticated encryption cannot be
+provided without a mature dependency, the feature should remain design-only
+rather than ship a custom cipher or home-grown key schedule.</p>
+<h2 id="boundaries">Boundaries<a class="headerlink" href="#boundaries" title="Permanent link">&para;</a></h2>
+<p>This profile can encrypt current event-store files as cold whole-file envelopes,
+including WAL and SHM sidecars when they exist. It does not provide transparent
+SQLCipher-style live encryption for the standard <code>sqlite3</code> event store. It does
+not protect data while the hub is running and has decrypted state in memory. It
+does not replace filesystem permissions, process isolation, or host-disk
+encryption. It does not solve multi-tenant isolation, per-agent secrecy, signed
+events, or network transport security.</p>
+<p>At-rest encryption should integrate with paranoid mode as one reported hook:
+paranoid mode can require encrypted storage only after the encryption feature
+exists, has migration tests, and has recovery documentation. It remains separate
+from <a href="../end-to-end-encrypted-channels/">end-to-end encrypted channels</a>, which
+hide selected payload bodies from the hub while preserving visible routing
+metadata.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      &copy; 1998–2026 Miroslav Šotek &middot; <a href='https://www.anulum.li'>anulum.li</a>
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["content.code.copy", "navigation.instant", "navigation.tabs", "navigation.top", "navigation.tracking", "search.highlight", "search.suggest", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

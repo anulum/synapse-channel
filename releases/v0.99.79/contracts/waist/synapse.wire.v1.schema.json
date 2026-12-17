@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://anulum.li/schemas/synapse/waist/synapse.wire.v1.schema.json",
+  "title": "synapse.wire.v1",
+  "description": "Narrow-waist envelope rules for Synapse wire protocol v1 compatibility checks (major wire version 7).",
+  "type": "object",
+  "required": ["contract", "wire_protocol_version", "type"],
+  "properties": {
+    "contract": {
+      "const": "synapse.wire.v1"
+    },
+    "critical": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
+    },
+    "wire_protocol_version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "type": {
+      "type": "string",
+      "minLength": 1
+    },
+    "adapter_ref": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Optional opaque provenance label naming a top-chamber adapter; never constrains an external protocol version."
+    }
+  },
+  "additionalProperties": true
+}
