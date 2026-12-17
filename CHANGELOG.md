@@ -45,6 +45,20 @@ execution evidence when carrying a release claim forward.
   so the owner's exception for their six advisories, until 2027-01-07, still
   applies.
 
+### Security
+
+- The JavaScript and VS Code clients' development locks move vite from 8.3.5
+  to 8.3.8, out of GHSA-p4f5-76q4-ffq7 (critical, published 2026-12-16), in
+  which a network-exposed Vite development server permits remote code
+  execution; 8.3.7 is the first fixed 8.3 release. vite reaches them only
+  through vitest, so each `package.json` pins it with an `overrides` entry,
+  `~8.3.7`, which keeps the patch inside the tested 8.3 line. The fixed line
+  requires rolldown 1.2.18 or later, so rolldown moves from 1.2.15 to 1.2.19
+  with its platform bindings, and its WebAssembly binding and that binding's
+  runtime packages join the locks as optional dependencies. Both locks audit
+  clean, and a clean install, the type check and both client test suites
+  pass.
+
 ## [0.99.78] - 2026-12-15
 
 Synapse Channel 0.99.78 helps a seat keep its work across a compaction and
