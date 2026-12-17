@@ -34,11 +34,11 @@ MAX_ROOT_FILES = 2 * MAX_ROOT_LEDGER_SLOTS + 3
 class RootLimits:
     """Bound admitted generations and aggregate logical file bytes.
 
-    Parameters
+    Attributes
     ----------
-    max_ledgers : int
+    max_ledgers : int, default=128
         Simultaneous current/reserved/archive-in-progress generations.
-    max_bytes : int
+    max_bytes : int, default=512 * 1024 * 1024
         Root budget including conservative transactional maintenance headroom.
         This is an application admission budget, not an operating-system quota.
     """

@@ -92,18 +92,18 @@ def build_codex_argv(
     ----------
     prompt : str
         The fully composed prompt (see :func:`compose_codex_prompt`), passed positionally.
-    binary : str, optional
+    binary : str, default=DEFAULT_BINARY
         The Codex executable name or path.
-    model : str, optional
+    model : str, default=""
         Model id for ``--model``; omitted when empty so the provider default applies.
-    resume_session : str, optional
+    resume_session : str, default=""
         Session id to resume via ``codex exec resume <id>``. When set, the resumed session
         receives no ``--sandbox`` flag from this builder. This does not establish
         the resumed session's effective permissions.
-    sandbox : str, optional
+    sandbox : str, default=DEFAULT_SANDBOX
         Sandbox policy for a fresh turn (``read-only`` / ``workspace-write`` /
         ``danger-full-access``). Ignored when resuming.
-    persist_session : bool, optional
+    persist_session : bool, default=False
         Keep the session on disk. Defaults to false, adding ``--ephemeral`` for a clean
         one-shot turn; a continuity seat sets this true so a later turn can resume.
 
@@ -145,17 +145,17 @@ class CodexParticipant:
     ----------
     identity : str
         The participant's bus identity.
-    model : str, optional
+    model : str, default=""
         Model id passed to every turn; empty uses the provider default.
-    binary : str, optional
+    binary : str, default=DEFAULT_BINARY
         Codex executable name or path.
-    runner : CommandRunner, optional
+    runner : CommandRunner, default=DEFAULT_COMMAND_RUNNER
         Subprocess runner; injectable so tests drive turns with a fake, never a real model call.
-    timeout : float, optional
+    timeout : float, default=DEFAULT_TIMEOUT
         Per-turn wall-clock ceiling, in seconds.
-    sandbox : str, optional
+    sandbox : str, default=DEFAULT_SANDBOX
         Sandbox policy for fresh turns (see :func:`build_codex_argv`).
-    persist_session : bool, optional
+    persist_session : bool, default=False
         Whether fresh turns keep their session on disk (required for later resumption).
     """
 

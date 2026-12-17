@@ -59,7 +59,7 @@ def _finite_number(value: object) -> float | None:
 class ClaimIntent:
     """Exact local scope that a grant or confirmation must prove.
 
-    Parameters
+    Attributes
     ----------
     task_id, owner : str
         Normalized task id and exact registered identity.
@@ -67,9 +67,9 @@ class ClaimIntent:
         Canonical worktree root resolved on the requesting client.
     paths : tuple[str, ...]
         Ordered canonical display paths; empty means the whole worktree.
-    path_identity : dict[str, object] or None
+    path_identity : dict[str, object] | None
         Versioned filesystem comparison metadata, when supplied.
-    git : dict[str, str] or None
+    git : dict[str, str] | None
         Exact branch, integration base and release policy metadata.
 
     Notes

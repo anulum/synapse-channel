@@ -33,7 +33,7 @@ class Ownership:
     ----------
     tool, mode : str
         Catalogue identity and dedicated or shared ownership shape.
-    original : str or None
+    original : str | None
         Original UTF-8 content, or None for an originally absent target.
     owned : str
         Full installed dedicated file or exact inserted shared-file segment.
@@ -53,7 +53,7 @@ class PendingUpdate:
     ----------
     before, after : str or None
         Exact target content before and after the intended effect; None means absent.
-    ownership : Ownership or None
+    ownership : Ownership | None
         Ownership to settle only when the target matches the observed after state.
     """
 
@@ -126,11 +126,11 @@ class CustodyStore:
 
     Parameters
     ----------
-    path : pathlib.Path
+    path : Path
         Journal in an already validated private directory, held under its lock.
-    target : pathlib.Path
+    target : Path
         Exact lexical target bound into every journal document.
-    readonly : bool, optional
+    readonly : bool, default=False
         Open an existing journal without creating or changing its state.
 
     Notes
@@ -193,7 +193,7 @@ class CustodyStore:
 
         Returns
         -------
-        tuple
+        tuple[Ownership | None, PendingUpdate | None]
             Current exact-byte ownership and optional prepared update.
 
         Raises
@@ -223,9 +223,9 @@ class CustodyStore:
 
         Parameters
         ----------
-        owned : Ownership or None
+        owned : Ownership | None
             Previously settled ownership; retained while an update is pending.
-        pending : PendingUpdate or None
+        pending : PendingUpdate | None
             Exact before/after intent, or None after reconciliation.
         """
         document = {

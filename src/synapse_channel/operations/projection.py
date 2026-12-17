@@ -65,14 +65,14 @@ def project(output: str, paths: Sequence[str], *, truncated: bool = False) -> di
     ----------
     output : str
         The read row's kept standard output.
-    paths : Sequence of str
+    paths : Sequence[str]
         The row's ``projection_paths``, in its order.
-    truncated : bool, optional
+    truncated : bool, default=False
         Whether the runner cut the output at its limit.
 
     Returns
     -------
-    dict of str to object
+    dict[str, object]
         Each path text and the value it selects, in the order of ``paths``.
 
     Raises

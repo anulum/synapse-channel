@@ -38,7 +38,7 @@ class CodingFleetInbox:
         ----------
         predicate : Callable[[dict[str, Any]], bool]
             Filter for the expected message.
-        timeout : float, optional
+        timeout : float, default=3.0
             Maximum seconds to wait.
 
         Returns
@@ -66,7 +66,7 @@ async def run_coding_agents_demo(port: int = 0) -> list[str]:
 
     Parameters
     ----------
-    port : int
+    port : int, default=0
         Port the in-process hub listens on. The default ``0`` asks the kernel
         to assign an unused port atomically.
 

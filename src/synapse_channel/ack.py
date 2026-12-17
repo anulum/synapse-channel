@@ -208,13 +208,13 @@ async def ack_task(
         Optional human note appended to the progress text.
     uri : str
         Hub WebSocket URI.
-    token : str or None, optional
+    token : str | None, default=None
         Shared-secret token for a secured hub.
-    ready_timeout : float, optional
+    ready_timeout : float, default=5.0
         Seconds to wait for hub readiness before reporting unreachable.
-    attempts : int, optional
+    attempts : int, default=DEFAULT_CONFIRMATION_ATTEMPTS
         50 ms polling attempts for each hub confirmation.
-    agent_factory : AgentFactory, optional
+    agent_factory : AgentFactory, default=SynapseAgent
         Client factory for tests and embedding code.
 
     Returns

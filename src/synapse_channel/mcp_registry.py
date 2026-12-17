@@ -33,7 +33,7 @@ REGISTRY_DOMAIN = b"SYNAPSE-CHANNEL:MCP-REGISTRY:v1\x00"
 class VerifiedRegistry:
     """An authenticated immutable registry snapshot.
 
-    Parameters
+    Attributes
     ----------
     generation : int
         Accepted positive generation number.

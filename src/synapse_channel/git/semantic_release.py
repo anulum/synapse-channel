@@ -41,7 +41,7 @@ def release_context(*, runner: GitRunner) -> tuple[Path, str]:
 
     Returns
     -------
-    tuple[pathlib.Path, str]
+    tuple[Path, str]
         Canonical worktree root and exact attached branch.
 
     Raises
@@ -69,7 +69,7 @@ def resolve_release_semantics(
 
     Parameters
     ----------
-    root : pathlib.Path
+    root : Path
         Exact worktree whose hook fired.
     trigger : str
         ``commit`` or ``merge``.
@@ -106,7 +106,7 @@ def release_candidates(
         Exact owner resolved for the firing worktree.
     trigger : str
         ``commit`` or ``merge``.
-    root : pathlib.Path
+    root : Path
         Canonical worktree whose hook fired.
     branch : str
         Exact attached branch whose hook fired.

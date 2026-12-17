@@ -36,11 +36,14 @@ execution evidence when carrying a release claim forward.
 - Docstrings document defaulted arguments with their defaults:
   `[tool.pydoclint]` sets `check-arg-defaults`, so a defaulted argument is
   documented as `type, default=value` and pydoclint checks both against the
-  signature. In `synapse_channel.core`, every parameter type field, typeless
-  parameter header and single-entry `Returns` type now carries the signature's
-  exact annotation and default, and dataclasses document their fields under
-  `Attributes`. The pydoclint budget falls from 4,102 to 3,445 findings; the
-  other packages follow.
+  signature. Every parameter type field, typeless parameter header and
+  single-entry `Returns` type now carries the signature's exact annotation and
+  default, and dataclasses document their fields under `Attributes`. The
+  pydoclint budget falls from 4,102 to 2,878 findings: argument type
+  mismatches from 915 to 191, return type mismatches from 560 to 279 and
+  class-attribute findings from 427 to 231. Three entries whose type or
+  default would exceed the line length keep their text and stay counted. The
+  dashboard modules follow in a change that carries the cockpit gates.
 
 - The development tools move to the raised versions of the group environment:
   Ruff 0.17.7 (with its pre-commit hook), Hypothesis 6.173.2, pytest-asyncio

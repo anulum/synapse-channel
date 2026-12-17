@@ -33,7 +33,7 @@ class SwapResult:
     ----------
     applied : bool
         The command succeeded and the ref now holds the new commit.
-    head : str or None
+    head : str | None
         The ref's value read after the command, or ``None`` when it does not exist.
     detail : str
         Git's own message on a refusal (at most 200 characters), else empty.
@@ -58,7 +58,7 @@ def compare_and_swap(
 
     Parameters
     ----------
-    repository : pathlib.Path
+    repository : Path
         The working copy or bare repository that holds ``ref``.
     ref : str
         The full ref name, for example ``refs/heads/main``.

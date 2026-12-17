@@ -99,7 +99,7 @@ def render_config(args: argparse.Namespace, *, which: Which = shutil.which) -> s
     ----------
     args : argparse.Namespace
         Parsed options; ``--synapse-bin`` names the executable to resolve.
-    which : callable, optional
+    which : Which, default=shutil.which
         Executable lookup; tests replace it.
 
     Returns

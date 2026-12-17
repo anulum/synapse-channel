@@ -52,7 +52,7 @@ def record_path(
 
     Parameters
     ----------
-    folder : pathlib.Path
+    folder : Path
         The records folder the operator configured.
     sender, target : str
         The sender and recipient names, ``GROUP/name`` or a bare name.
@@ -63,7 +63,7 @@ def record_path(
 
     Returns
     -------
-    pathlib.Path
+    Path
         ``<folder>/<recipient group>/NOTE_<UTC>_<sender>_to_<recipient>_undelivered_<id>.md``.
     """
     group, _, recipient = target.rpartition("/")
@@ -96,7 +96,7 @@ def write_undelivered_record(
 
     Parameters
     ----------
-    folder : pathlib.Path
+    folder : Path
         The records folder the operator configured.
     sender, target, message : str
         The sender, the recipient and the message text.
@@ -111,7 +111,7 @@ def write_undelivered_record(
 
     Returns
     -------
-    pathlib.Path
+    Path
         The record written.
 
     Raises

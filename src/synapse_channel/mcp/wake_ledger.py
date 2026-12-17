@@ -201,7 +201,7 @@ class WakeLedger(WakeObservation):
 
         Parameters
         ----------
-        action : {"redrive", "retire"}
+        action : Literal["redrive", "retire"]
             Queue one new four-attempt cycle, or permit explicit receipt retirement.
         delivery_id : str
             Exact retained notification identifier from an operator receipt.
@@ -212,7 +212,7 @@ class WakeLedger(WakeObservation):
 
         Returns
         -------
-        str
+        ControlOutcome
             Applied, repeated, changed, unknown or blocked-by-active-delivery outcome.
             Redrive preserves ID/body and never resets the lifetime attempt fence.
             Retiring a hint neither acknowledges nor deletes native work.

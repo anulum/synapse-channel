@@ -54,10 +54,10 @@ async def run_coordination_demo(
 
     Parameters
     ----------
-    port : int
+    port : int, default=0
         Local TCP port for the disposable in-process hub. The default ``0``
         asks the kernel to assign an unused port atomically.
-    workspace : pathlib.Path or None, optional
+    workspace : Path | None, default=None
         Empty directory used for the demo Git repository. ``None`` creates and
         removes a temporary workspace automatically.
 
@@ -78,7 +78,7 @@ def run_installed_demo(output_dir: Path | None = None) -> InstalledDemoRun:
 
     Parameters
     ----------
-    output_dir : pathlib.Path or None, optional
+    output_dir : Path | None, default=None
         Directory for JSON evidence and the rendered dashboard. ``None`` creates
         a persistent temporary directory and lets the CLI print its location.
 

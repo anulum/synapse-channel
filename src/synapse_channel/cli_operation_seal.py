@@ -353,9 +353,9 @@ def add_seal_parsers(
 
     Parameters
     ----------
-    actions : argparse._SubParsersAction
+    actions : _SubParsers
         The ``synapse operation`` action group.
-    add_common : Callable
+    add_common : Callable[[argparse.ArgumentParser], None]
         Adds the arguments every ``synapse operation`` action shares.
     """
     state = actions.add_parser("state", help="List an operation's attempts and their states.")

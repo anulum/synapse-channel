@@ -30,7 +30,7 @@ class McpIdentityResolution:
         Bare project namespace containing ``name``.
     source : str
         Resolution source: ``"flag"``, ``"env"``, or ``"cwd"``.
-    note : str
+    note : str, default=""
         Non-fatal note explaining ignored ambient identity state.
     """
 
@@ -57,13 +57,13 @@ def resolve_mcp_identity(
 
     Parameters
     ----------
-    explicit_name : str or None
+    explicit_name : str | None
         Value supplied through ``synapse mcp --name``.
-    env : Mapping[str, str] or None, optional
+    env : Mapping[str, str] | None, default=None
         Environment used for identity resolution. Defaults to ``os.environ``.
-    cwd_basename : str or None, optional
+    cwd_basename : str | None, default=None
         Git-toplevel/CWD basename. Resolved lazily when omitted.
-    home_basename : str or None, optional
+    home_basename : str | None, default=None
         Home-directory basename used to reject an accidental home identity.
 
     Returns
@@ -148,7 +148,7 @@ def suffixed_seat_identity(
     suffix : str
         One to 32 lowercase ASCII letters, digits or ``-``, starting with a
         letter or digit.
-    env : Mapping[str, str] or None, optional
+    env : Mapping[str, str] | None, default=None
         Environment the identity was resolved from. Defaults to ``os.environ``.
 
     Returns

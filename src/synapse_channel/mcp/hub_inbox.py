@@ -42,7 +42,7 @@ async def drain_hub_inbox(
     ----------
     agent : SynapseAgent
         Bridge's already connected client; this call creates no extra socket.
-    await_reply : Callable
+    await_reply : AwaitReply
         Correlated request/reply helper with the bridge's existing timeout.
     uri : str
         Endpoint whose independent local cursor is selected.

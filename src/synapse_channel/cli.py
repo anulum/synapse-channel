@@ -400,12 +400,12 @@ def _register_cli_plugins(
 
     Parameters
     ----------
-    subparsers : argparse._SubParsersAction
+    subparsers : _SubParsers
         The top-level subcommand group the plugins register on.
-    command : str or None, optional
+    command : str | None, default=None
         Load only the plugin for this command; ``None`` loads every
         allowlisted plugin.
-    diagnosed : set of (str, str or None), optional
+    diagnosed : set[_PluginKey] | None, default=None
         Plugins already refused or failed while building the same parser, as
         ``(entry-point name, distribution)``. They are skipped without a second
         diagnostic, and each new refusal or failure is added, so one parse
@@ -471,7 +471,7 @@ def build_parser(*, command: str | None = None) -> argparse.ArgumentParser:
 
     Parameters
     ----------
-    command : str or None, optional
+    command : str | None, default=None
         When given and recognised, register only the unit (or allowlisted
         ``synapse.cli`` plugin) that owns this command, so start-up imports
         stay proportional to what will actually run. ``None`` or an
@@ -562,7 +562,7 @@ def _resolve_token(args: argparse.Namespace) -> str | None:
 
     Returns
     -------
-    str or None
+    str | None
         The resolved token, or ``None`` when no source supplies one.
 
     Raises
@@ -620,7 +620,7 @@ def main(argv: list[str] | None = None) -> int:
 
     Parameters
     ----------
-    argv : list[str] or None, optional
+    argv : list[str] | None, default=None
         Argument vector; defaults to ``sys.argv[1:]`` when ``None``.
 
     Returns

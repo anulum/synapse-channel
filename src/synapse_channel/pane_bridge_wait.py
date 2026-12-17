@@ -85,7 +85,7 @@ def stop_wait(process: WaitProcess, *, grace: float = DEFAULT_TERMINATE_GRACE) -
     ----------
     process : WaitProcess
         The wait child.
-    grace : float, optional
+    grace : float, default=DEFAULT_TERMINATE_GRACE
         Seconds to wait after ``SIGTERM`` before ``SIGKILL``.
 
     Returns
@@ -124,10 +124,10 @@ def run_probed_wait(
         Seconds between probes; it bounds how long a lost target keeps a receiver.
     probe : Callable[[], int]
         Returns ``0`` while the target is valid, otherwise a refusal exit code.
-    heartbeat : Callable[[], None] or None, optional
+    heartbeat : Callable[[], None] | None, default=None
         Called after every probe interval, so a supervisor sees the loop advance
         during a long wait.
-    spawner : WaitSpawner, optional
+    spawner : WaitSpawner, default=_popen
         Starts the child; injectable for tests.
 
     Returns

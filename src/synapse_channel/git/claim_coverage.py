@@ -185,17 +185,17 @@ def decide_claim_coverage(
         Authoritative hub state containing ``active_claims``.
     identity : str
         Exact claim owner required for every covering claim.
-    root : pathlib.Path
+    root : Path
         Canonical repository worktree root.
     branch : str
         Exact current branch.
     paths : Sequence[str]
         Repository-relative paths to verify, in diagnostic order.
-    allow_semantic_source : bool, optional
+    allow_semantic_source : bool, default=False
         Treat a symbol claim as provisional coverage for its physical source.
         Provider guards use this only for precise edit tools; staged Git
         enforcement remains authoritative and verifies the resulting symbols.
-    path_identity : ClaimScopeIdentity or None, optional
+    path_identity : ClaimScopeIdentity | None, default=None
         Canonical target identity aligned with ``paths``.  Legacy callers may
         omit it and retain literal-path matching.
 

@@ -70,7 +70,7 @@ class AutoActionPolicy:
 
     Attributes
     ----------
-    armed : frozenset[AutoAction]
+    armed : frozenset[AutoAction], default=field(default_factory=frozenset)
         The actions allowed to fire. An action whose signal appears in a round's advice still does
         nothing unless it is in this set, so an orchestrator opts into exactly the reactions it
         wants.
@@ -258,7 +258,7 @@ def describe_auto_actions(armed: frozenset[AutoAction] = frozenset()) -> AutoAct
 
     Parameters
     ----------
-    armed : frozenset[AutoAction], optional
+    armed : frozenset[AutoAction], default=frozenset()
         The actions to mark as armed. Defaults to the empty set (arm nothing), matching the default
         :class:`AutoActionPolicy`.
 

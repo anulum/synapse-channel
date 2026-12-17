@@ -405,18 +405,18 @@ def resume_waker(
     ----------
     identity : str
         Exact waker identity.
-    expected_generation : int or None
+    expected_generation : int | None, default=None
         Refuse stale control decisions; mandatory with recovery acknowledgement.
-    acknowledge_uncertain : bool
+    acknowledge_uncertain : bool, default=False
         Operator assertion that earlier control processes and manager jobs have
         settled. This is not inferred from command exit or service liveness.
-    home : pathlib.Path or None
+    home : Path | None, default=None
         Configuration root.
-    runner : CommandRunner or None
+    runner : CommandRunner | None, default=None
         Injected command boundary, or the bounded local runner by default.
-    command_timeout : float
+    command_timeout : float, default=DEFAULT_COMMAND_TIMEOUT
         Positive finite per-command wait in seconds for the default runner.
-    clock : callable
+    clock : Callable[[], float], default=time.time
         Source of Unix timestamps.
 
     Returns
@@ -491,14 +491,14 @@ def inspect_waker(
     ----------
     identity : str
         Exact configured waker identity.
-    home : pathlib.Path or None
+    home : Path | None, default=None
         Configuration root.
-    runner : CommandRunner or None
+    runner : CommandRunner | None, default=None
         Injected service-query boundary, or the bounded local runner by default.
-    command_timeout : float
+    command_timeout : float, default=DEFAULT_COMMAND_TIMEOUT
         Positive finite wait in seconds per service query, not a total deadline
         for provider inspection or the whole operation.
-    provider_status : callable
+    provider_status : Callable[[AgentTmuxConfig], AgentTmuxStatus], default=status
         Existing provider inspection surface.
 
     Returns

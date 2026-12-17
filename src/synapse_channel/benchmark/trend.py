@@ -109,7 +109,7 @@ def append_scorecard(db_path: str | Path, scorecard: Scorecard) -> int:
 
     Parameters
     ----------
-    db_path : str or pathlib.Path
+    db_path : str | Path
         The SQLite trend store; created (with parents) when absent.
     scorecard : Scorecard
         The finished run to record, stored as its full JSON document.
@@ -148,7 +148,7 @@ def load_history(db_path: str | Path) -> tuple[StoredRun, ...]:
 
     Parameters
     ----------
-    db_path : str or pathlib.Path
+    db_path : str | Path
         The SQLite trend store.
 
     Returns
@@ -200,9 +200,9 @@ def sparkline(values: list[float], levels: str = SPARK_LEVELS) -> str:
 
     Parameters
     ----------
-    values : list of float
+    values : list[float]
         The series to render, oldest first.
-    levels : str
+    levels : str, default=SPARK_LEVELS
         The glyph ramp, lowest to highest; :data:`SPARK_LEVELS` by
         default, :data:`ASCII_SPARK_LEVELS` for pure-ASCII output.
 
@@ -294,9 +294,9 @@ def render_trend_human(runs: tuple[StoredRun, ...], *, ascii_glyphs: bool = Fals
 
     Parameters
     ----------
-    runs : tuple of StoredRun
+    runs : tuple[StoredRun, ...]
         The stored history, oldest first.
-    ascii_glyphs : bool
+    ascii_glyphs : bool, default=False
         When true, the whole trend block is printable ASCII: the
         :data:`ASCII_SPARK_LEVELS` ramp replaces the Unicode blocks and
         the arrow and dash punctuation degrade to ``->`` and ``--``, so

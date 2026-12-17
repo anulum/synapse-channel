@@ -45,9 +45,9 @@ def object_fields(
     ----------
     value : object
         Candidate JSON object.
-    required : set[str] or frozenset[str]
+    required : set[str] | frozenset[str]
         Required field names.
-    optional : set[str] or frozenset[str]
+    optional : set[str] | frozenset[str], default=frozenset()
         Additional permitted names.
 
     Returns
@@ -74,7 +74,7 @@ def text(value: object, *, identifier: bool = False) -> str:
     ----------
     value : object
         Candidate string.
-    identifier : bool
+    identifier : bool, default=False
         Require the bounded public identifier alphabet.
 
     Returns
@@ -103,7 +103,7 @@ def sequence(value: object, *, limit: int = 256) -> list[object]:
     ----------
     value : object
         Candidate array.
-    limit : int
+    limit : int, default=256
         Maximum number of elements.
 
     Returns

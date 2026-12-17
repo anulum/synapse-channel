@@ -47,7 +47,7 @@ async def read_conflict_snapshot(
 
     Returns
     -------
-    tuple
+    tuple[bool, dict[str, Any] | None]
         Connection readiness and the actually received state, or ``None`` on loss.
         Only the read-only state request can be repeated, never a lease mutation.
     """

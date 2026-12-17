@@ -210,37 +210,37 @@ class DispatcherWorker:
 
     Parameters
     ----------
-    name : str, optional
+    name : str, default=""
         Connection identity. Defaults to ``<project>/dispatcher``.
-    uri : str, optional
+    uri : str | None, default=None
         Hub URI.
     project : str
         Exact project scope; only tasks and cards of this project qualify.
-    token : str or None, optional
+    token : str | None, default=None
         Shared-secret token for a secured hub.
-    interval : float, optional
+    interval : float, default=60.0
         Seconds between passes (floored at 1); the singleton lease TTL is
         three intervals.
-    once : bool, optional
+    once : bool, default=False
         Run a single pass and exit.
-    dry_run : bool, optional
+    dry_run : bool, default=False
         Print the plan without any mutation or wake.
-    suggestion_ttl : float, optional
+    suggestion_ttl : float, default=900.0
         Seconds before an un-claimed suggestion re-opens.
-    capacity : int, optional
+    capacity : int, default=1
         Maximum active claims per seat.
-    max_attempts : int, optional
+    max_attempts : int, default=DEFAULT_MAX_ATTEMPTS
         Wake retries per intent before abandonment.
-    outbox_path : pathlib.Path or None, optional
+    outbox_path : Path | None, default=None
         JSONL outbox location; defaults to
         ``~/.synapse/dispatch-outbox/<project>.jsonl``.
-    agent_factory : Callable, optional
+    agent_factory : Callable[..., SynapseAgent], default=SynapseAgent
         Client factory, injectable for tests.
-    ready_timeout : float, optional
+    ready_timeout : float, default=5.0
         Seconds to await hub readiness per connection.
-    response_timeout : float, optional
+    response_timeout : float, default=3.0
         Seconds to await each snapshot set per pass.
-    clock : Callable, optional
+    clock : Callable[[], float], default=time.time
         Wall-clock source; injectable for deterministic tests.
     """
 

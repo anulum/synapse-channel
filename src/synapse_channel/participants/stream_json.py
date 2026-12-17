@@ -62,12 +62,12 @@ class StreamOutcome:
         Provider-internal turn count from the result event.
     stop_reason : str
         Why generation stopped (e.g. ``"end_turn"``).
-    input_tokens : int
+    input_tokens : int, default=0
         Prompt/input tokens the provider reported for this turn (``0`` when none reported).
         Captured so the Fabric can feed the opt-in usage accounting rather than discard it.
-    output_tokens : int
+    output_tokens : int, default=0
         Completion/output tokens the provider reported for this turn (``0`` when none reported).
-    rate_limit_utilisation : float or None
+    rate_limit_utilisation : float | None, default=None
         The provider's last reported rate-limit utilisation for this turn, in ``[0, 1]``, or
         ``None`` when none was reported. Captured so a router can deprioritise a provider that is
         close to its limit rather than discarding the signal.

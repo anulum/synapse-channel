@@ -66,7 +66,7 @@ class ReleaseIdentity:
         Hub URI the release connects to.
     name : str
         Exact seat identity whose branch-scoped claims are released.
-    token : str or None
+    token : str | None
         Shared-secret token for a secured hub, read from the worktree's
         configured token file; ``None`` when no usable token file is configured.
     """
@@ -106,12 +106,12 @@ def resolve_release_identity(*, runner: GitRunner = _default_git_runner) -> Rele
 
     Parameters
     ----------
-    runner : GitRunner, optional
+    runner : GitRunner, default=_default_git_runner
         The git executor; injectable for testing.
 
     Returns
     -------
-    ReleaseIdentity or None
+    ReleaseIdentity | None
         The resolved seat, or ``None`` when the worktree has no configured
         identity or only a placeholder — so the hook fails closed instead of
         releasing another seat's claims. A git failure while reading the config

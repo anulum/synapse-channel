@@ -42,16 +42,16 @@ def run_quickstart_coding(
 
     Parameters
     ----------
-    path : Path or None
+    path : Path | None
         Persistent workspace path. When ``None``, a temporary workspace is
         created and removed after the demo unless ``keep`` is true.
-    force : bool, optional
+    force : bool, default=False
         Refresh generated template files in an existing workspace.
-    keep : bool, optional
+    keep : bool, default=False
         Preserve the temporary workspace created when ``path`` is ``None``.
-    creator : WorkspaceCreator, optional
+    creator : WorkspaceCreator, default=create_coding_fleet
         Workspace writer used by the CLI and tests.
-    demo_runner : DemoRunner, optional
+    demo_runner : DemoRunner, default=run_coding_fleet_demo
         Packaged demo entry point used by the CLI and tests.
 
     Returns

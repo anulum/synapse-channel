@@ -62,7 +62,7 @@ def default_inbox_paths(
     ----------
     identity : str
         Exact bridge identity whose inbox is consumed.
-    env : Mapping[str, str] or None, optional
+    env : Mapping[str, str] | None, default=None
         Environment supplying ``SYN_HOME``/``HOME``.
 
     Returns
@@ -105,7 +105,7 @@ class McpFeedInbox:
 
         Parameters
         ----------
-        limit : int, optional
+        limit : int, default=DEFAULT_MCP_INBOX_LIMIT
             Maximum returned messages, clamped to ``1..100``.
 
         Returns

@@ -235,7 +235,7 @@ def register_parsers(
 
     Parameters
     ----------
-    subparsers : argparse subparsers action
+    subparsers : _SubParsers
         The top-level ``synapse`` subparser registry.
     command_name : str
         Subcommand name to expose (e.g. ``agent-tmux`` or ``codex-tmux``).

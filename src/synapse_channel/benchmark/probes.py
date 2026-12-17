@@ -63,7 +63,7 @@ class ProbeResult:
     metrics : dict[str, float]
         Named measurements — throughput in operations per second and, where
         per-operation samples exist, ``p50_ms``/``p95_ms`` latencies.
-    notes : tuple[str, ...]
+    notes : tuple[str, ...], default=()
         Probe-specific context a reader needs to interpret the numbers.
     """
 
@@ -504,7 +504,7 @@ def run_probes(names: list[str], *, iterations: int | None = None) -> tuple[Prob
     ----------
     names : list[str]
         Probe names from :data:`PROBES`.
-    iterations : int or None, optional
+    iterations : int | None, default=None
         Override every probe's default iteration count; must be positive.
 
     Raises

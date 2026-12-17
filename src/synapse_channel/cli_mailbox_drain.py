@@ -68,15 +68,15 @@ class DrainOutcome:
     status : str
         ``drained``, ``remaining`` (the request limit was reached), ``refused``
         or ``no_verdict``.
-    reason : str
+    reason : str, default=""
         The hub's refusal reason, or an empty string.
-    detail : str
+    detail : str, default=""
         The latest verdict or a warning when the last request went unanswered.
-    forwarded : int
+    forwarded : int, default=0
         Messages handed to the successor (0 for a close).
-    through_seq : int or None
+    through_seq : int | None, default=None
         The last journal sequence the drain covered.
-    requests : int
+    requests : int, default=0
         Requests sent for this mailbox.
     """
 

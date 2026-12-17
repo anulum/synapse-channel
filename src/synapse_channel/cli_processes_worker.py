@@ -42,7 +42,7 @@ def _egress_warning(provider: str, base_url: str) -> str | None:
 
     Returns
     -------
-    str or None
+    str | None
         A warning describing what leaves the host, or ``None`` when the worker
         stays local.
     """

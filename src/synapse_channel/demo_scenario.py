@@ -74,7 +74,7 @@ class DemoStep:
         Concise uppercase operator-facing milestone.
     detail : str
         Evidence-backed explanation rendered in console and dashboard output.
-    status : str
+    status : str, default="passed"
         Completion state used by the aggregate invariant. Defaults to
         ``"passed"``.
     """

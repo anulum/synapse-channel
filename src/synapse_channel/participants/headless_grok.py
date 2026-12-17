@@ -77,17 +77,17 @@ def build_grok_argv(
     ----------
     prompt : str
         The turn's question, passed as the single-turn prompt via ``--single``.
-    binary : str, optional
+    binary : str, default=DEFAULT_BINARY
         The Grok executable name or path.
-    model : str, optional
+    model : str, default=""
         Model id for ``--model``; omitted when empty so the provider default applies.
-    rules : str, optional
+    rules : str, default=""
         Shared bus context appended to the system prompt via ``--rules``; omitted when empty.
         This is Grok's system-prompt append, so peer-supplied text never arrives as the user
         prompt.
-    resume_session : str, optional
+    resume_session : str, default=""
         Session id to resume via ``--resume <id>``; omitted when empty to start fresh.
-    permission_mode : str, optional
+    permission_mode : str, default=DEFAULT_PERMISSION_MODE
         Requested Grok permission mode; defaults to ``plan``. Enforcement is vendor-owned.
 
     Returns
@@ -132,16 +132,16 @@ class GrokParticipant:
     ----------
     identity : str
         The participant's bus identity.
-    model : str, optional
+    model : str, default=""
         Model id passed to every turn; empty uses the provider default.
-    binary : str, optional
+    binary : str, default=DEFAULT_BINARY
         Grok executable name or path.
-    runner : CommandRunner, optional
+    runner : CommandRunner, default=DEFAULT_COMMAND_RUNNER
         Subprocess runner; injectable so tests drive turns with a fake, never a real model
         call.
-    timeout : float, optional
+    timeout : float, default=DEFAULT_TIMEOUT
         Per-turn wall-clock ceiling, in seconds.
-    permission_mode : str, optional
+    permission_mode : str, default=DEFAULT_PERMISSION_MODE
         Grok permission mode for each turn; defaults to read-only ``plan``.
     """
 

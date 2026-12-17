@@ -37,10 +37,10 @@ class HubReply:
 
     Attributes
     ----------
-    reply : dict[str, Any] or None
+    reply : dict[str, Any] | None
         The hub's answer frame or error frame; ``None`` when none came in time or
         the connection failed.
-    failure : str
+    failure : str, default=""
         Why the connection failed; empty when it was made.
     """
 

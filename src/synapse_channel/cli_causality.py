@@ -256,7 +256,7 @@ def _watch_otel(args: argparse.Namespace, *, sleeper: Callable[[float], None] | 
     ----------
     args : argparse.Namespace
         The parsed ``causality otel`` arguments.
-    sleeper : Callable[[float], None] or None, optional
+    sleeper : Callable[[float], None] | None, default=None
         Sleep function between ticks; ``None`` uses :func:`time.sleep`.
         Injectable for testing.
     """
@@ -507,7 +507,7 @@ def _watch_health(
         The parsed ``causality health`` arguments.
     stale_after : float
         Validated staleness threshold in seconds.
-    sleeper : Callable[[float], None] or None, optional
+    sleeper : Callable[[float], None] | None, default=None
         Sleep function between ticks; ``None`` uses :func:`time.sleep`.
         Injectable for testing.
     """

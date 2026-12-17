@@ -94,13 +94,13 @@ def push_projection(
     endpoint : str
         The collector's full traces URL, e.g. ``http://localhost:4318/v1/traces``;
         used verbatim.
-    timeout : float, optional
+    timeout : float, default=DEFAULT_EXPORT_TIMEOUT
         Seconds to wait for the collector. Defaults to
         :data:`DEFAULT_EXPORT_TIMEOUT`.
-    exporter_factory : ExporterFactory or None, optional
+    exporter_factory : ExporterFactory | None, default=None
         Builds the exporter from ``(endpoint, timeout)``; the official
         ``OTLPSpanExporter`` when ``None``. Injectable for tests.
-    import_module : Callable[[str], Any], optional
+    import_module : Callable[[str], Any], default=importlib.import_module
         Import hook, injectable for the missing-extra path.
 
     Returns
@@ -141,13 +141,13 @@ def sdk_spans(
     ----------
     projection : OtelProjection
         The pure span records to convert.
-    modules : _OtelModules or None, optional
+    modules : _OtelModules | None, default=None
         The imported SDK modules; resolved via :func:`_require_otel` when
         ``None``.
 
     Returns
     -------
-    list
+    list[Any]
         ``ReadableSpan`` objects, ids and links preserved from the records. A
         correlated projection's schema URL and contract name are set on their
         shared resource.

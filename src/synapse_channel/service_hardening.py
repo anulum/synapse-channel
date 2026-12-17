@@ -57,7 +57,7 @@ def hardening_directives(
     nofile : int
         ``LimitNOFILE`` value: :data:`HUB_NOFILE` for the hub,
         :data:`LISTENER_NOFILE` for single-connection listeners.
-    private_tmp : bool, optional
+    private_tmp : bool, default=True
         Whether the unit receives a private ``/tmp``. Active tmux bridges set
         this false because the existing provider socket is deliberately owned
         outside the service mount namespace.

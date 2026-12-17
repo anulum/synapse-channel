@@ -85,11 +85,11 @@ class FederationPeerProbe:
     ----------
     snapshot : LogSnapshot
         Multi-hub log snapshot returned by the peer.
-    peer_timestamp : float or None
+    peer_timestamp : float | None
         Timestamp advertised in the peer's welcome frame, when present.
-    clock_skew_seconds : float or None
+    clock_skew_seconds : float | None
         Local receive time minus the peer welcome timestamp.
-    certificate_expires_at : float or None
+    certificate_expires_at : float | None
         TLS peer certificate expiry as a UNIX timestamp, when inspectable.
     """
 
@@ -149,7 +149,7 @@ def parse_peer_specs(specs: Sequence[str]) -> tuple[list[FederationDoctorPeer], 
 
     Parameters
     ----------
-    specs : sequence of str
+    specs : Sequence[str]
         Raw command-line values from ``--federation-peer``.
 
     Returns
@@ -207,7 +207,7 @@ def parse_path_specs(specs: Sequence[str]) -> tuple[list[Diagnosis], list[Diagno
 
     Parameters
     ----------
-    specs : sequence of str
+    specs : Sequence[str]
         Raw ``--federation-path`` values.
 
     Returns
@@ -263,23 +263,23 @@ async def diagnose_federation(
 
     Parameters
     ----------
-    peer_specs : sequence of str
+    peer_specs : Sequence[str]
         ``PEER=URI`` values naming peers to probe.
-    cursor_specs : sequence of str
+    cursor_specs : Sequence[str]
         ``PEER=SEQ`` values giving local consumed cursors for lag checks.
     local_id : str
         Sender identity used for peer log requests.
-    token : str or None
+    token : str | None
         Optional token included on peer requests.
-    store_path : pathlib.Path or None
+    store_path : Path | None
         Optional federation bundle store to inspect for revocation and expiry.
-    skew_warn_seconds : float, optional
+    skew_warn_seconds : float, default=DEFAULT_FEDERATION_SKEW_WARN_SECONDS
         Warn when measured absolute skew exceeds this many seconds.
-    cert_warn_days : int, optional
+    cert_warn_days : int, default=DEFAULT_FEDERATION_CERT_WARN_DAYS
         Warn when certificate or bundle expiry is within this many days.
-    probe : callable, optional
+    probe : FederationProbe | None, default=None
         Async peer probe. Defaults to :func:`probe_federation_peer`.
-    now : callable, optional
+    now : Callable[[], float], default=time.time
         Wall-clock source for deterministic tests.
     """
     peers, peer_diagnoses = parse_peer_specs(peer_specs)

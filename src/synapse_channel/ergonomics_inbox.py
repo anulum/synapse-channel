@@ -288,7 +288,7 @@ def run_inbox(
         Inbox flags selecting the source and explicit aliases.
     env : Mapping[str, str]
         Coordination environment, including endpoint and credential-file paths.
-    dispatcher : Callable
+    dispatcher : CliDispatcher
         Existing package dispatcher used by the local feed source.
     home : Path
         Local coordination home containing source-specific cursors.

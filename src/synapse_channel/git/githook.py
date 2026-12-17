@@ -198,9 +198,9 @@ def hook_installed(
     ----------
     trigger : str
         ``commit`` or ``merge``; any other value returns ``False``.
-    runner : GitRunner, optional
+    runner : GitRunner, default=_default_git_runner
         The git executor; injectable for testing.
-    hooks_dir : Path or None, optional
+    hooks_dir : Path | None, default=None
         Override the hooks directory; resolved from git when ``None``.
 
     Returns
@@ -265,9 +265,9 @@ def check_hooks(
 
     Parameters
     ----------
-    runner : GitRunner, optional
+    runner : GitRunner, default=_default_git_runner
         The git executor; injectable for testing.
-    hooks_dir : Path or None, optional
+    hooks_dir : Path | None, default=None
         Override the hooks directory; resolved from git when ``None``.
 
     Returns
@@ -303,7 +303,7 @@ def changed_files(trigger: str, *, runner: GitRunner = _default_git_runner) -> l
     ----------
     trigger : str
         ``commit`` (files in ``HEAD``) or ``merge`` (the ``ORIG_HEAD..HEAD`` range).
-    runner : GitRunner, optional
+    runner : GitRunner, default=_default_git_runner
         The git executor; injectable for testing.
 
     Returns

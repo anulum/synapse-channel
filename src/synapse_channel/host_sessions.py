@@ -57,11 +57,11 @@ class HostSession:
         is not a process lifetime or a safe target for an action.
     command_name, state : str
         Kernel comm and state, not verified executable identity or agent activity.
-    provider : str or None
+    provider : str | None
         Known provider name matching comm; a heuristic candidate only.
     identity, project, session, pane : str or None
         tmux session assertions and identifiers joined through observed ancestry.
-    attached : bool or None
+    attached : bool | None
         Whether tmux reports an attached client, not desktop window visibility.
     identity_source : str
         tmux-session-assertion, conflicting-tmux-assertion, or unknown.
@@ -74,20 +74,20 @@ class HostSession:
         proves uniqueness; null data is explained by its corresponding status.
     paths_requested, context_requested : bool
         Disclosure requested by the caller, not proof the metadata was readable.
-    presence : bool or None
+    presence : bool | None, default=None
         Whether the asserted seat appeared in the coordination roster. Null
         means no usable assertion or no coordination observation.
     waiters, claims : tuple of str
         Exact waiter names and active task IDs associated with the asserted seat.
         Empty with unavailable coordination does not prove their absence.
-    duplicate_identity : bool
+    duplicate_identity : bool, default=False
         Multiple provider candidates asserted the same seat in this observation.
-    started_at : float or None
+    started_at : float | None, default=None
         Estimated Unix seconds when the kernel started the process, derived from
         the boot time in ``/proc/stat`` and ``start_ticks``. Resolution is about
         one second. Runtime age is ``observed_at - started_at``; it is distinct
         from observation age and proves neither activity nor responsiveness.
-    started_at_status : str
+    started_at_status : StartTimeStatus, default="unavailable"
         observed when the boot reference was readable and the derived start is
         not after the observation, otherwise unavailable with a null value.
     """
@@ -139,7 +139,7 @@ class HostObservation:
     process_status, tmux_status, coordination_status : str
         Source completeness: complete, partial or unavailable. Complete is not
         an atomic machine snapshot, an activity diagnosis or an authority grant.
-    rows : tuple of HostSession
+    rows : tuple[HostSession, ...]
         At most 256 immutable rows, ordered by PID.
     """
 
@@ -188,24 +188,24 @@ class HostSessionMonitor:
 
     Parameters
     ----------
-    pids : tuple of int, optional
+    pids : tuple[int, ...], default=()
         Explicit diagnostic process scope; empty discovers provider candidates.
-    tmux_socket : str or None, optional
+    tmux_socket : str | None, default=None
         Local socket selection, also useful for isolated real fixtures.
-    context_root : pathlib.Path or None, optional
+    context_root : Path | None, default=None
         Allowed context pathname root for a non-default installation. Selecting
         a root does not grant context disclosure or read any transcript body.
-    coordination : callable or None, optional
+    coordination : CoordinationReader | None, default=None
         Bounded reader returning online seat names and (owner, task ID) pairs.
         The dashboard supplies its shared identity gate and network deadlines.
         Standalone monitors have no coordination source. The callback must not
         block indefinitely; this synchronous monitor cannot cancel caller code.
-    budget_seconds : float, optional
+    budget_seconds : float, default=0.25
         Monotonic budget for joining, validating and describing rows after the
         process and tmux scans, in seconds. Exhausting it marks the process
         source partial and withholds rows not yet assembled. Defaults to 0.25;
         at most 5.0.
-    accounting : bool, optional
+    accounting : bool, default=False
         Attach per-process accounting to every row: birth, owner, executable
         path, CPU, memory, swap, GPU memory, priority and child PIDs. Off by
         default. The local ``pid-monitor`` command turns it on for the user's

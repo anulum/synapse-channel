@@ -55,7 +55,7 @@ class WakerConfigError(SynapseError, ValueError):
 class WakerConfig:
     """Durable configuration and desired state of one active waker.
 
-    Parameters
+    Attributes
     ----------
     identity : str
         Exact logical seat woken by the bridge.
@@ -63,29 +63,29 @@ class WakerConfig:
         tmux session containing the provider pane.
     cwd : str
         Absolute provider working directory.
-    agent_command : tuple of str
+    agent_command : tuple[str, ...]
         Provider command tokens used to create or verify the tmux session.
     tmux_bin, synapse_bin : str
         Executables used at the process boundary.
-    uri : str
+    uri : str, default=DEFAULT_HUB_URI
         Hub WebSocket URI.
-    token_file : str or None
+    token_file : str | None, default=None
         Owner-only token file path. Secret values are never stored here.
     registry_dir : str
         Persistent owner-only bridge state shared by the service and CLI status.
     submit_delay, pane_probe_interval : float
         Safe-submit delay and maximum seconds between provider probes.
-    desired_state : str
+    desired_state : str, default=DESIRED_ARMED
         ``armed`` or ``inhibited``.
-    generation : int
+    generation : int, default=1
         Monotonic configuration generation for compare-and-swap controls.
-    inhibit_reason : str or None
+    inhibit_reason : str | None, default=None
         Sanitised reason for the current inhibit.
-    updated_at : float
+    updated_at : float, default=0.0
         Unix timestamp of the last write.
-    schema_version : int
+    schema_version : int, default=CONFIG_SCHEMA_VERSION
         Exact configuration schema version.
-    opencode_editor_readback : bool
+    opencode_editor_readback : bool, default=False
         Opt in to exact native input readback for a new pinned OpenCode mini client.
     """
 

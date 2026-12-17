@@ -94,9 +94,9 @@ def build_ollama_argv(
     model : str
         The Ollama model to load (e.g. ``"gemma3:1b"``); required, as ``ollama run`` always
         names a model.
-    binary : str, optional
+    binary : str, default=DEFAULT_BINARY
         The Ollama executable name or path.
-    hide_thinking : bool, optional
+    hide_thinking : bool, default=True
         Pass ``--hidethinking`` so a thinking-capable model's reasoning does not pollute the
         reply; harmless on models without a thinking mode. True by default.
 
@@ -124,14 +124,14 @@ class OllamaParticipant:
         The participant's bus identity.
     model : str
         The Ollama model to load for every turn (required).
-    binary : str, optional
+    binary : str, default=DEFAULT_BINARY
         Ollama executable name or path.
-    runner : CommandRunner, optional
+    runner : CommandRunner, default=DEFAULT_COMMAND_RUNNER
         Subprocess runner; injectable so tests drive turns with a fake, never a real model
         call.
-    timeout : float, optional
+    timeout : float, default=DEFAULT_TIMEOUT
         Per-turn wall-clock ceiling, in seconds.
-    hide_thinking : bool, optional
+    hide_thinking : bool, default=True
         Whether to pass ``--hidethinking`` (see :func:`build_ollama_argv`); true by default.
     """
 

@@ -201,7 +201,7 @@ def own_session(tmux_bin: str, *, runner: CommandRunner, environ: Mapping[str, s
 
     Returns
     -------
-    str or None
+    str | None
         The owning session's name, or ``None`` outside tmux (``TMUX`` unset).
 
     Raises

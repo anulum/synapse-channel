@@ -111,11 +111,11 @@ class McpClaimActions:
         ----------
         task_id : str
             The task to lease.
-        paths : list[str] or None, optional
+        paths : list[str] | None, default=None
             Repository-relative paths the claim covers. Without paths, a claim made
             inside a Git worktree covers that whole worktree; outside one it is
             refused unless ``task_only`` is set.
-        task_only : bool, optional
+        task_only : bool, default=False
             Lease the task id alone with no file scope, keyed by the task id as
             ``synapse lock`` does; it contends only with the same task. Cannot be
             combined with ``paths``.
@@ -181,17 +181,17 @@ class McpClaimActions:
         ----------
         task_id : str
             Task whose lease is requested or confirmed.
-        paths : Sequence[str] or None
+        paths : Sequence[str] | None, default=None
             Canonical repository-relative file scopes.
-        base : str
+        base : str, default="main"
             Intended integration branch stored on the lease.
-        auto_release_on : str
+        auto_release_on : str, default="manual"
             Client-side release policy: manual, commit or merge.
-        whole_worktree : bool
+        whole_worktree : bool, default=False
             Explicitly request the whole worktree instead of bounded paths.
-        reply_timeout : float
+        reply_timeout : float, default=DEFAULT_CLAIM_REPLY_TIMEOUT
             Seconds per send/reply exchange; finite, positive and at most 300.
-        confirm_only : bool
+        confirm_only : bool, default=False
             Verify the existing exact live lease without claiming or renewing it.
 
         Returns

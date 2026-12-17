@@ -38,7 +38,7 @@ def validate_directory(path: Path) -> None:
 
     Parameters
     ----------
-    path : pathlib.Path
+    path : Path
         Directory below the explicitly trusted root, or its nearest existing parent.
 
     Raises
@@ -70,7 +70,7 @@ def validate_private_directory(path: Path) -> None:
 
     Parameters
     ----------
-    path : pathlib.Path
+    path : Path
         A private directory such as an adapter's custody directory.
 
     Raises
@@ -97,7 +97,7 @@ def validate_target(root: Path, relative: str, *, create: bool) -> Path:
 
     Parameters
     ----------
-    root : pathlib.Path
+    root : Path
         Explicitly trusted home or project root. Its existing ancestors are
         resolved once; no component below that root may be a symbolic link.
     relative : str
@@ -107,7 +107,7 @@ def validate_target(root: Path, relative: str, *, create: bool) -> Path:
 
     Returns
     -------
-    pathlib.Path
+    Path
         Lexical target below the resolved root.
 
     Raises
@@ -151,7 +151,7 @@ def capture_target(anchor: Path, relative: str, *, create: bool) -> tuple[Path, 
 
     Parameters
     ----------
-    anchor : pathlib.Path
+    anchor : Path
         Absolute resolved home or project directory selected for this operation.
     relative : str
         Catalogue path below the selected directory.
@@ -160,7 +160,7 @@ def capture_target(anchor: Path, relative: str, *, create: bool) -> tuple[Path, 
 
     Returns
     -------
-    tuple[pathlib.Path, FileSnapshot]
+    tuple[Path, FileSnapshot]
         Lexical path and its bounded observation, including the selected root.
 
     Raises
@@ -184,9 +184,9 @@ def validate_auxiliary(path: Path, *, allow_readable: bool = False) -> None:
 
     Parameters
     ----------
-    path : pathlib.Path
+    path : Path
         A lock, journal or replacement file in the private custody directory.
-    allow_readable : bool, optional
+    allow_readable : bool, default=False
         Accept a prepared replacement's original permissions, never write
         access by another user: read access for anyone, and group write only
         when the group is provably the owner's private group, as for the target
@@ -223,7 +223,7 @@ def snapshot_value(snapshot: FileSnapshot) -> str | None:
 
     Returns
     -------
-    str or None
+    str | None
         Original text, or None only when the file was absent.
     """
     return snapshot.text if snapshot.existed else None
@@ -234,7 +234,7 @@ def clear_replacement(directory: Path) -> None:
 
     Parameters
     ----------
-    directory : pathlib.Path
+    directory : Path
         Private directory belonging to the pending custody transaction.
 
     Raises
@@ -259,13 +259,13 @@ def replace_target(
 
     Parameters
     ----------
-    target : pathlib.Path
+    target : Path
         Validated adapter path.
-    after : str or None
+    after : str | None
         Exact new bytes as UTF-8, or None to remove the captured file.
     before : FileSnapshot
         Snapshot captured while holding the cooperating installers' lock.
-    directory : pathlib.Path
+    directory : Path
         Private journal directory containing the fixed replacement scratch file.
 
     Raises

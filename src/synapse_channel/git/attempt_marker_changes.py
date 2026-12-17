@@ -276,7 +276,7 @@ class RemovalOutcome:
     ----------
     removed : bool
         The marker held this attempt's ``applied`` blob and is now gone.
-    marker : str or None
+    marker : str | None
         What the marker ref holds after the attempt; ``None`` when absent.
     detail : str
         Why nothing was removed; empty when it was.

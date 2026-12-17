@@ -139,9 +139,9 @@ def build_packet(
     ----------
     task_id : str
         The task being handed over.
-    inputs : sequence of pathlib.Path, optional
+    inputs : Sequence[Path], default=()
         Files whose current SHA-256 is recorded.
-    artefacts : sequence of pathlib.Path, optional
+    artefacts : Sequence[Path], default=()
         Repositories whose current commit is recorded.
     completed_steps, unknown_effects, remaining_conditions : sequence of str, optional
         What was done, which operation outcomes are unknown, and what remains.

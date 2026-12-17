@@ -139,11 +139,11 @@ def journal_receipts(
 
     Parameters
     ----------
-    db_path : str or pathlib.Path
+    db_path : str | Path
         Path of the hub's event store.
-    key_file : str or pathlib.Path or None
+    key_file : str | Path | None, default=None
         Owner-only key when the store is encrypted.
-    row_mac : RowMacKey or None
+    row_mac : RowMacAuthenticator | None, default=None
         The enrolled row key of a store whose entries are authenticated.
         Without it such a store gives no receipt.
 

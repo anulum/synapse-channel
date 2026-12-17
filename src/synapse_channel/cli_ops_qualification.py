@@ -128,7 +128,7 @@ def add_parsers(commands: _SubParsers) -> None:
 
     Parameters
     ----------
-    commands : argparse._SubParsersAction
+    commands : _SubParsers
         The ``synapse ops`` subcommand group.
     """
     check = commands.add_parser(

@@ -39,7 +39,7 @@ class HubStartupRefused(Exception):
 
     Parameters
     ----------
-    exit_code : int, optional
+    exit_code : int, default=STARTUP_REFUSED_EXIT_CODE
         The command's exit status. :data:`NO_RESTART_EXIT_CODE` marks a refusal
         that repeating the start cannot change.
     """

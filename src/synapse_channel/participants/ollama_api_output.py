@@ -39,7 +39,7 @@ def parse_ollama_api_response(body: Mapping[str, Any]) -> StreamOutcome:
 
     Parameters
     ----------
-    body : collections.abc.Mapping[str, Any]
+    body : Mapping[str, Any]
         The decoded JSON response object.
 
     Returns

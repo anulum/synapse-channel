@@ -48,7 +48,7 @@ class HubSession:
         The identity, ``project/agent``.
     uri : str
         The hub's WebSocket address.
-    answer_seconds : float, optional
+    answer_seconds : float, default=ANSWER_SECONDS
         The deadline of each wait.
 
     Attributes

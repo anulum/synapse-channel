@@ -136,7 +136,7 @@ def end_process_groups(groups: Sequence[int], *, grace: float = _RETIRE_GRACE_SE
     ----------
     groups : Sequence[int]
         Process groups led by the retired panes, read before the session ended.
-    grace : float, optional
+    grace : float, default=_RETIRE_GRACE_SECONDS
         Seconds a group may take to exit after SIGTERM.
     """
     # 0 and 1 would address the caller's own group and init; never signal those.
@@ -212,7 +212,7 @@ def launch_editor_session(
         are handled by the caller before this lifecycle begins.
     environment : Sequence[str]
         Managed identity variables, without altering owner keybinding files.
-    launch : Callable
+    launch : Launch
         Creates one session under the supplied private name and environment.
     runner : CommandRunner
         Bounded tmux commands; injected runners must provide their own deadline.

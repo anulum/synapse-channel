@@ -86,16 +86,16 @@ def resolve_mcp_git_claim_scope(
 
     Parameters
     ----------
-    paths : Sequence[str] or None
+    paths : Sequence[str] | None
         Repository-relative files or directories. Empty input is refused unless
         ``whole_worktree`` is explicitly true.
     base : str
         Intended integration branch recorded on the claim.
     auto_release_on : str
         Client-side release trigger: ``manual``, ``commit``, or ``merge``.
-    whole_worktree : bool, optional
+    whole_worktree : bool, default=False
         Explicitly request an unbounded worktree claim. Defaults to ``False``.
-    runner : GitRunner, optional
+    runner : GitRunner, default=_default_git_runner
         Git command runner used to resolve the local repository.
 
     Returns

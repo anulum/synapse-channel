@@ -105,15 +105,15 @@ def build_gemini_argv(
     ----------
     prompt : str
         The turn's full prompt (context already folded in), passed via ``--prompt``.
-    binary : str, optional
+    binary : str, default=DEFAULT_BINARY
         The Gemini executable name or path.
-    model : str, optional
+    model : str, default=""
         Model id for ``--model``; omitted when empty so the provider default applies.
-    resume_session : str, optional
+    resume_session : str, default=""
         Session selector for ``--resume``; omitted when empty to start fresh. The CLI
         documents ``latest`` and index values; whether a session UUID resolves too is
         unverified until a live capture exists.
-    approval_mode : str, optional
+    approval_mode : str, default=DEFAULT_APPROVAL_MODE
         Requested Gemini approval mode; defaults to ``plan``. Enforcement is vendor-owned.
 
     Returns
@@ -152,16 +152,16 @@ class GeminiParticipant:
     ----------
     identity : str
         The participant's bus identity.
-    model : str, optional
+    model : str, default=""
         Model id passed to every turn; empty uses the provider default.
-    binary : str, optional
+    binary : str, default=DEFAULT_BINARY
         Gemini executable name or path.
-    runner : CommandRunner, optional
+    runner : CommandRunner, default=DEFAULT_COMMAND_RUNNER
         Subprocess runner; injectable so tests drive turns with a fake, never a real
         model call.
-    timeout : float, optional
+    timeout : float, default=DEFAULT_TIMEOUT
         Per-turn wall-clock ceiling, in seconds.
-    approval_mode : str, optional
+    approval_mode : str, default=DEFAULT_APPROVAL_MODE
         Requested Gemini approval mode for each turn; defaults to ``plan``.
     """
 

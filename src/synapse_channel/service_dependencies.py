@@ -146,12 +146,12 @@ def hub_dependents(*, runner: CommandRunner, hub_unit: str = HUB_UNIT) -> tuple[
     ----------
     runner : CommandRunner
         Bounded command boundary for the one ``systemctl --user show`` query.
-    hub_unit : str
+    hub_unit : str, default=HUB_UNIT
         Exact name of the hub unit.
 
     Returns
     -------
-    tuple of Dependent
+    tuple[Dependent, ...]
         Service units only, sorted by name, each with every relation it has.
         Targets and other unit types are left out.
 
@@ -193,14 +193,14 @@ def unit_states(units: Iterable[str], *, runner: CommandRunner) -> dict[str, Uni
 
     Parameters
     ----------
-    units : iterable of str
+    units : Iterable[str]
         Exact unit names. Duplicates are asked for once.
     runner : CommandRunner
         Bounded command boundary for the one ``systemctl --user show`` query.
 
     Returns
     -------
-    dict
+    dict[str, UnitState]
         One state per requested unit, keyed by unit name. An empty request
         returns an empty mapping without a query.
 

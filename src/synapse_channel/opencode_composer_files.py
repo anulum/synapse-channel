@@ -41,13 +41,13 @@ def read_document(path: Path) -> dict[str, object]:
 
     Parameters
     ----------
-    path : pathlib.Path
+    path : Path
         Owner-only protocol document, limited to DOCUMENT_LIMIT bytes and
         the shared JSON document depth.
 
     Returns
     -------
-    dict of str to object
+    dict[str, object]
         Decoded JSON object. Individual consumers validate its schema.
 
     Raises
@@ -88,11 +88,11 @@ def write_document(root: Path, name: str, document: Mapping[str, object]) -> Non
 
     Parameters
     ----------
-    root : pathlib.Path
+    root : Path
         Existing owner-only profile directory.
     name : str
         Local JSON document name accepted by write_private_bytes.
-    document : mapping of str to object
+    document : Mapping[str, object]
         JSON-serialisable metadata, without native draft text.
 
     Raises
@@ -110,11 +110,11 @@ def publish_readback(
 
     Parameters
     ----------
-    root : pathlib.Path
+    root : Path
         Private composer directory used by the controller and callback.
-    request : mapping of str to object
+    request : Mapping[str, object]
         Original request validated before reading the native export.
-    response : mapping of str to object
+    response : Mapping[str, object]
         Content-free observation carrying the same request nonce.
 
     Raises
@@ -146,7 +146,7 @@ def write_private_bytes(root: Path, name: str, data: bytes) -> None:
 
     Parameters
     ----------
-    root : pathlib.Path
+    root : Path
         Existing owner-only directory opened without following a symlink.
     name : str
         Lowercase local basename ending in .json or .py.
@@ -211,9 +211,9 @@ def probe_lock(root: Path, *, name: str = "probe.lock") -> Iterator[None]:
 
     Parameters
     ----------
-    root : pathlib.Path
+    root : Path
         Owner-only native profile directory.
-    name : str, optional
+    name : str, default="probe.lock"
         Use probe.lock for a readback, wake.lock for a whole wake or startup,
         and publication.lock for the final request or response replacement.
 
@@ -272,9 +272,9 @@ def read_native_draft(root: Path, path: Path) -> bytes:
 
     Parameters
     ----------
-    root : pathlib.Path
+    root : Path
         Profile containing the owner-only tmp directory.
-    path : pathlib.Path
+    path : Path
         Native numeric .md filename directly beneath that directory.
 
     Returns

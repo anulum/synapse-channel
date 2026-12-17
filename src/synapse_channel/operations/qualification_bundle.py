@@ -177,7 +177,7 @@ def sign_bundle(bundle: Mapping[str, Any], private_key: Any, key_id: str) -> dic
     ----------
     bundle : Mapping[str, Any]
         A bundle that passes :func:`validate_bundle`.
-    private_key : cryptography Ed25519PrivateKey
+    private_key : Any
         The qualifier's signing key.
     key_id : str
         Identifier under which verifiers trust the matching public key.
@@ -279,11 +279,11 @@ def gate(
         ``personal`` or ``production``.
     now : int
         Current time in whole UNIX seconds.
-    envelope : Mapping[str, Any] or None, optional
+    envelope : Mapping[str, Any] | None, default=None
         Signed qualification bundle; required in production.
-    trusted_keys : Mapping[str, bytes] or None, optional
+    trusted_keys : Mapping[str, bytes] | None, default=None
         Qualifier public keys trusted by the production profile.
-    required_environment : Collection[str], optional
+    required_environment : Collection[str], default=()
         Environment components the production profile names.
 
     Returns

@@ -55,21 +55,21 @@ foreign or malformed message is rejected rather than acted upon.
 class TurnRequest:
     """One turn handed to a participant.
 
-    Parameters
+    Attributes
     ----------
     topic_id : str
         Identifier shared by every turn of one conversation, so results posted to the
         bus can be correlated back to the question that prompted them.
     prompt : str
         The question or instruction this turn must answer.
-    context : str, optional
+    context : str, default=""
         Shared framing injected into the provider as a system-level addendum (role,
         ground rules, and any framed peer contributions). It is never the provider's
         user prompt, so peer-supplied text cannot masquerade as the operator's ask.
-    resume_session : str, optional
+    resume_session : str, default=""
         Provider session token from a previous turn. When set, the driver resumes that
         session so the participant keeps memory across bus turns; empty starts fresh.
-    model : str, optional
+    model : str, default=""
         Model the operator wants this turn answered by, recorded so opt-in usage accounting can
         attribute tokens and cost to a model. Empty leaves the choice to the participant's own
         configured model; the result echoes whichever applied.
@@ -161,7 +161,7 @@ def turn_request_from_payload(payload: str) -> TurnRequest | None:
 
     Returns
     -------
-    TurnRequest or None
+    TurnRequest | None
         The validated request, or ``None`` when the payload is not JSON, is not an object,
         or does not carry the turn-request discriminator.
     """
@@ -334,7 +334,7 @@ def turn_result_from_payload(payload: str) -> TurnResult | None:
 
     Returns
     -------
-    TurnResult or None
+    TurnResult | None
         The validated envelope, or ``None`` when the payload is not JSON, is not an
         object, or does not carry the turn-result discriminator.
     """

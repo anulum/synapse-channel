@@ -56,17 +56,17 @@ class SynapseHubBridge(_McpInboxQueries):
 
     Parameters
     ----------
-    uri : str, optional
+    uri : str, default=DEFAULT_HUB_URI
         Hub WebSocket URI.
-    name : str, optional
+    name : str, default=DEFAULT_BRIDGE_NAME
         Identity registered by the bridge.
-    token : str or None, optional
+    token : str | None, default=None
         Shared-secret token for a secured hub.
-    agent_factory : AgentFactory, optional
+    agent_factory : AgentFactory, default=SynapseAgent
         Factory for the hub client, injectable for tests.
-    request_timeout : float, optional
+    request_timeout : float, default=DEFAULT_REQUEST_TIMEOUT
         Seconds to await a reply before reporting no response.
-    roles : Iterable[str], optional
+    roles : Iterable[str], default=()
         Extra full role names included in the durable inbox filter.
     inbox_feed, inbox_cursor : str, pathlib.Path, or None, optional
         Local relay feed and per-identity byte cursor. ``None`` uses the
@@ -147,17 +147,17 @@ class SynapseHubBridge(_McpInboxQueries):
         ----------
         task_id : str
             Task whose lease is requested or confirmed.
-        paths : Sequence[str] or None
+        paths : Sequence[str] | None, default=None
             Canonical repository-relative file scopes.
-        base : str
+        base : str, default="main"
             Intended integration branch stored on the lease.
-        auto_release_on : str
+        auto_release_on : str, default="manual"
             Client-side release policy: manual, commit or merge.
-        whole_worktree : bool
+        whole_worktree : bool, default=False
             Explicitly request the whole worktree instead of bounded paths.
-        reply_timeout : float
+        reply_timeout : float, default=DEFAULT_CLAIM_REPLY_TIMEOUT
             Seconds per send/reply exchange; finite, positive and at most 300.
-        confirm_only : bool
+        confirm_only : bool, default=False
             Verify the existing exact live lease without claiming or renewing it.
 
         Returns

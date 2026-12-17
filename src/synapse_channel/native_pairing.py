@@ -115,7 +115,7 @@ def pair_records(records: Iterable[object]) -> PairingReport:
 
     Parameters
     ----------
-    records : iterable
+    records : Iterable[object]
         Stored records: the fields of a ``native_message_record`` as the hub
         keeps them. Anything that is not a mapping, or not an ``outcome`` or
         ``attempt`` record of a known direction, is ignored.

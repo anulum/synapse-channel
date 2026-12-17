@@ -47,7 +47,7 @@ def add_report_parser(actions: _SubParsers) -> None:
 
     Parameters
     ----------
-    actions : argparse._SubParsersAction
+    actions : _SubParsers
         The ``synapse operation`` action group.
     """
     report = actions.add_parser(

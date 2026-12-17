@@ -72,9 +72,9 @@ class HubStateWriter:
     ----------
     authenticator : TokenSetAuthenticator
         The hub's token set; observe it with this writer.
-    pid : int, optional
+    pid : int | None, default=None
         Process id in the file name; the current process by default.
-    clock : Callable[[], float], optional
+    clock : Callable[[], float], default=time.time
         Source of POSIX time for the start and the transitions.
 
     Raises
@@ -169,17 +169,17 @@ class HubState:
         that is not a valid state document.
     since, started : str or None
         When the state began and when the hub started.
-    pid : int or None
+    pid : int | None, default=None
         Process id recorded by the hub.
-    reason_code : str or None
+    reason_code : str | None, default=None
         Why a stale hub did not apply the file.
-    signature : str or None
+    signature : str | None, default=None
         Digest of the file status the hub last saw.
-    require_expiry : bool
+    require_expiry : bool, default=False
         Whether the hub admits only tokens with an end of validity.
-    max_token_days : int or None
+    max_token_days : int | None, default=None
         Longest remaining validity the hub admits, in days.
-    policy_refused : int
+    policy_refused : int, default=0
         Tokens in force that the hub's policy refused at its last change.
     """
 
@@ -245,12 +245,12 @@ def read_hub_states(path: Path) -> list[HubState]:
 
     Parameters
     ----------
-    path : pathlib.Path
+    path : Path
         The token-set file.
 
     Returns
     -------
-    list of HubState
+    list[HubState]
         One entry per state file, in name order. A hub that is gone is
         reported ``unknown`` whatever its file says.
     """
@@ -300,12 +300,12 @@ def prune_gone_hubs(path: Path) -> list[str]:
 
     Parameters
     ----------
-    path : pathlib.Path
+    path : Path
         The token-set file.
 
     Returns
     -------
-    list of str
+    list[str]
         The removed hubs, by file stem (``hub-<pid>-<start>``), in name order.
 
     Raises
@@ -343,7 +343,7 @@ def publish_hub_state(authenticator: TokenSetAuthenticator) -> HubStateWriter | 
 
     Returns
     -------
-    HubStateWriter or None
+    HubStateWriter | None
         The writer, already observing the set, or ``None`` when publishing
         is not possible. It observes the set deferred: a later state file is
         written by the set's check in a worker thread, never on the serving

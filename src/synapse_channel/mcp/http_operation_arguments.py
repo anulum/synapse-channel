@@ -31,7 +31,7 @@ def mutation_arguments(
     ----------
     arguments : dict[str, Any]
         Tool arguments. ``operation_id`` is reserved for the HTTP adapter.
-    metadata : Mapping[str, Any] or None
+    metadata : Mapping[str, Any] | None
         Request metadata extras, including the legacy ``synapse/operation-id`` key.
 
     Returns

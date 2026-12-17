@@ -64,7 +64,7 @@ if TYPE_CHECKING:
 class ComposerSnapshot:
     """Content-free native input and its observed process identity.
 
-    Parameters
+    Attributes
     ----------
     byte_count : int
         Exact native export length in bytes.
@@ -86,7 +86,7 @@ class ComposerSnapshot:
 
         Parameters
         ----------
-        text : str or None
+        text : str | None
             Expected native text, preserving whitespace and trailing newlines.
 
         Returns
@@ -110,7 +110,7 @@ def editor_environment(config: AgentTmuxConfig) -> tuple[str, ...]:
 
     Returns
     -------
-    tuple of str
+    tuple[str, ...]
         Profile/launch markers, EDITOR, VISUAL and TMPDIR environment assignments.
         The editor launcher imports this installed package.
 

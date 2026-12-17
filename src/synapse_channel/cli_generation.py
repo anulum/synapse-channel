@@ -119,7 +119,7 @@ def add_parsers(subparsers: _SubParsers) -> None:
 
     Parameters
     ----------
-    subparsers : argparse._SubParsersAction
+    subparsers : _SubParsers
         Top-level ``synapse`` subcommand group.
     """
     group = subparsers.add_parser(

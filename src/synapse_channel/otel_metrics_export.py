@@ -59,18 +59,18 @@ def push_metric_points(
 
     Parameters
     ----------
-    points : collections.abc.Sequence[MetricPoint]
+    points : Sequence[MetricPoint]
         Numeric observations from the pure fleet scorecard.
     endpoint : str
         Collector's full OTLP metrics URL, normally ending ``/v1/metrics``.
     service_name : str
         OpenTelemetry ``service.name`` resource value.
-    timeout : float, optional
+    timeout : float, default=DEFAULT_EXPORT_TIMEOUT
         Export timeout in seconds.
-    exporter_factory : MetricExporterFactory or None, optional
+    exporter_factory : MetricExporterFactory | None, default=None
         Builds an exporter from ``(endpoint, timeout)``; the official exporter
         is used when omitted.
-    import_module : Callable[[str], Any], optional
+    import_module : Callable[[str], Any], default=importlib.import_module
         Import hook for deterministic missing-extra tests.
 
     Returns

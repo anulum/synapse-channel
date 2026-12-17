@@ -99,7 +99,7 @@ def normalise_shell(shell: str, *, env_shell: str | None = None) -> str:
     ----------
     shell : str
         Requested shell name or ``"auto"``.
-    env_shell : str or None, optional
+    env_shell : str | None, default=None
         Shell path used when ``shell`` is ``"auto"``. Defaults to ``$SHELL``.
 
     Returns
@@ -127,9 +127,9 @@ def shell_rc_path(shell: str, *, home: Path | None = None, env_shell: str | None
     ----------
     shell : str
         ``"bash"``, ``"fish"``, ``"zsh"``, or ``"auto"``.
-    home : Path or None, optional
+    home : Path | None, default=None
         Home directory override for tests.
-    env_shell : str or None, optional
+    env_shell : str | None, default=None
         Shell path used for ``auto`` detection.
     """
     resolved = normalise_shell(shell, env_shell=env_shell)

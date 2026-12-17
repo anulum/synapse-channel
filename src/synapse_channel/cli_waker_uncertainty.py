@@ -74,7 +74,7 @@ def add_parsers(nested: _SubParsers) -> None:
 
     Parameters
     ----------
-    nested : argparse._SubParsersAction
+    nested : _SubParsers
         The ``synapse waker`` subcommand group.
     """
     uncertain = nested.add_parser(

@@ -191,11 +191,11 @@ def _open_pinned_socket(addresses: list[str], port: int, timeout: float | None) 
 
     Parameters
     ----------
-    addresses : list of str
+    addresses : list[str]
         Non-empty list of validated addresses in preference order.
     port : int
         Target port.
-    timeout : float or None
+    timeout : float | None
         Per-attempt socket timeout; ``None`` blocks.
 
     Returns
@@ -418,10 +418,10 @@ def build_safe_opener(
     ----------
     allow_local : bool
         When true, permit loopback and private targets (test and dev receivers).
-    allow_insecure_http : bool, optional
+    allow_insecure_http : bool, default=False
         When true, permit plaintext ``http://`` connections to remote public
         targets. Defaults to ``False`` so remote webhooks require HTTPS.
-    ca_file : str or None, optional
+    ca_file : str | None, default=None
         PEM trust anchor for HTTPS receivers; the system trust store is used when
         it is ``None``.
 
@@ -454,7 +454,7 @@ def read_bounded(response: _ResponseBody) -> None:
 
     Parameters
     ----------
-    response : object with ``read(int)``
+    response : _ResponseBody
         Open response, such as an ``http.client.HTTPResponse``, whose body is not
         needed; at most
         :data:`WEBHOOK_MAX_RESPONSE_BYTES` are read so a hostile receiver cannot

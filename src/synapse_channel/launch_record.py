@@ -147,11 +147,11 @@ def file_identity(
 
     Parameters
     ----------
-    path : path
+    path : str | os.PathLike[str]
         The file to open. Links are followed by the open itself.
-    limit : int
+    limit : int, default=MAX_HASHED_BYTES
         Largest file hashed.
-    shown : str or None
+    shown : str | None, default=None
         The path to record; the resolved ``path`` by default.
 
     Returns
@@ -205,11 +205,11 @@ def executable_identity(
 
     Parameters
     ----------
-    command : sequence of str
+    command : Sequence[str]
         The command to identify; only the first word is used.
-    environ : mapping or None
+    environ : Mapping[str, str] | None, default=None
         The launch environment; the process environment by default.
-    cwd : Path or None
+    cwd : Path | None, default=None
         The child working directory for POSIX executable lookup.
 
     Returns
@@ -363,23 +363,23 @@ def make_record(
     ----------
     seat : str
         The identity the session was started for.
-    command : sequence of str
+    command : Sequence[str]
         The command that was started. Only its first word's base name, the
         number of its words and a digest of all of them enter the record.
     pid : int
         The process the launcher created.
-    environ : mapping or None
+    environ : Mapping[str, str] | None, default=None
         The environment the command was started with; its search path
         resolves the first word.
-    cwd : Path or None
+    cwd : Path | None, default=None
         Child working directory, used to resolve POSIX relative command paths
         and search-path entries; the current directory by default.
-    now : datetime or None
+    now : datetime | None, default=None
         The moment recorded; the present by default.
-    declared_vendor : str
+    declared_vendor : str, default=""
         The vendor the caller states for the client, or an empty text. It is
         stored as stated and checked against nothing.
-    seat_public_key : str
+    seat_public_key : str, default=""
         A reference to the seat's public key as the caller states it, or an
         empty text. Possession of the key is not checked.
 

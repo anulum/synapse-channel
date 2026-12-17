@@ -33,12 +33,12 @@ def diagnose_token_set(path: str | Path | None) -> list[Diagnosis]:
 
     Parameters
     ----------
-    path : str or pathlib.Path or None
+    path : str | Path | None
         The token-set file a hub follows (``synapse hub --token-set``).
 
     Returns
     -------
-    list of Diagnosis
+    list[Diagnosis]
         No entry without a path; otherwise one ``pass``, ``warn`` or ``fail``.
         A ``pass`` names how many tokens in force the hubs' policies refuse.
     """

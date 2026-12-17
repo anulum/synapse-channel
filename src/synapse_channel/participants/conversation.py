@@ -99,9 +99,9 @@ async def conduct_conversation(
     post : ResultSink
         Coroutine publishing each result as it is produced, awaited before the next turn so a
         bus consumer observes the turns in order.
-    shared_context : str, optional
+    shared_context : str, default=""
         Common framing prepended to every turn's context.
-    budget_usd : float or None, optional
+    budget_usd : float | None, default=None
         Reported-cost stop threshold, checked after a completed turn. The final
         turn can overshoot it; zero or negative thresholds still allow the first
         turn. Unreported charges are not covered. ``None`` disables this check.

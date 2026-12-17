@@ -446,11 +446,11 @@ class SystemdVerificationAdapter:
 
         Parameters
         ----------
-        target : dict
+        target : dict[str, str]
             Exact hub URI, project and recipient identity from the verified plan.
         canary_id : str
             Identifier used when issuing the pre-restart canary.
-        database : pathlib.Path
+        database : Path
             Local durable event store to check after network replay.
         evidence : CanaryEvidence
             Original chat and consumption sequence numbers and digests.

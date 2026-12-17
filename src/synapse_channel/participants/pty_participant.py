@@ -65,13 +65,13 @@ class PtyParticipant:
         Bus identity the relay connects under to publish the turn and listen for the reply. It
         must differ from ``config.identity``, since the relay cannot listen as the peer it
         addresses.
-    settings : RelaySettings or None, optional
+    settings : RelaySettings | None, default=None
         Relay connection and timing knobs; defaults to :class:`RelaySettings`.
-    agent_factory : AgentFactory, optional
+    agent_factory : AgentFactory, default=SynapseAgent
         Factory for the relay's bus client; injectable so tests drive a turn without a hub.
-    tmux_runner : CommandRunner, optional
+    tmux_runner : CommandRunner, default=run_tmux_command
         Runner for the tmux wake, defaulting to the shared bounded tmux runner.
-    ensure_session : bool, optional
+    ensure_session : bool, default=True
         When true (the default), the wake hook starts the tmux session if it is missing before
         injecting the prompt, so a peer whose pane has not been launched yet is brought up.
     """

@@ -359,12 +359,12 @@ class A2ATaskStore:
 
         Parameters
         ----------
-        state : str or None, optional
+        state : str | None, default=None
             When set, only tasks whose status state equals ``state`` are returned.
 
         Returns
         -------
-        list[dict[str, Any]]
+        list[JsonMap]
             Filtered tasks in descending update-time order.
         """
         with self._lock:

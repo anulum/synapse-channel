@@ -66,7 +66,7 @@ class HandoverConnection:
 
         Returns
         -------
-        dict[str, Any] or None
+        dict[str, Any] | None
             The ``mailbox_handover_result`` or ``error`` frame, or ``None`` when the
             hub answered nothing in time.
         """

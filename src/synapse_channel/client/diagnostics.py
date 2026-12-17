@@ -67,12 +67,12 @@ class Diagnosis:
     ----------
     check : str
         Short check name shown in the report.
-    status : {"pass", "warn", "fail"}
+    status : DoctorStatus
         ``pass`` healthy, ``warn`` a non-fatal footgun, ``fail`` a misconfiguration
         the user almost certainly wants to fix.
     detail : str
         One line on what was found.
-    remedy : str
+    remedy : str, default=""
         What to do about it; empty when nothing is needed.
     """
 
@@ -227,7 +227,7 @@ def check_disk_space(
 
     Parameters
     ----------
-    path : str or PathLike[str]
+    path : str | PathLike[str]
         Filesystem path whose containing mount was measured.
     total_bytes : int
         Total bytes available on the containing filesystem.
@@ -466,15 +466,15 @@ def check_mcp_posture(
 
     Parameters
     ----------
-    cwd : Path or None
+    cwd : Path | None, default=None
         Working directory used to resolve a Git worktree (defaults to process cwd).
-    token : str or None
+    token : str | None, default=None
         Inline hub token from argv (discouraged).
-    token_file : path-like or None
+    token_file : str | PathLike[str] | None, default=None
         Owner-only token file path preferred over argv.
-    git_toplevel : str or None
+    git_toplevel : str | None, default=None
         Injected ``git rev-parse --show-toplevel`` result for tests.
-    mcp_extra_available : bool or None
+    mcp_extra_available : bool | None, default=None
         Injected MCP SDK availability; when ``None``, probe the optional import.
     """
     findings, remedies, status = _assemble_mcp_posture(

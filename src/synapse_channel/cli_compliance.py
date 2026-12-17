@@ -75,7 +75,7 @@ def add_parsers(subparsers: _SubParsers) -> None:
 
     Parameters
     ----------
-    subparsers : argparse._SubParsersAction
+    subparsers : _SubParsers
         Root CLI registrar; no hub mutation or remote command is added.
     """
     group = subparsers.add_parser(

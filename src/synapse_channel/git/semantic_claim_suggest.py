@@ -205,7 +205,7 @@ def suggest_paths(
         Repository root to inspect.
     intent : str
         Free-text description of the intended work, e.g. "auth file claims".
-    limit : int, optional
+    limit : int, default=DEFAULT_LIMIT
         Maximum number of suggestions to return. Defaults to ``DEFAULT_LIMIT``.
 
     Returns

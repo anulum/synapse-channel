@@ -58,9 +58,9 @@ class HttpOperationEpochStore:
     ----------
     scope : str
         Fixed native identity and operator signing-key binding; never a bearer.
-    root : Path or None, optional
+    root : Path | None, default=None
         Private cache directory. Default follows the native client's XDG data home.
-    limit : int, optional
+    limit : int, default=MAX_OPERATION_EPOCHS
         Retained operation fences, from one through 1024, oldest evicted first.
 
     Notes
@@ -100,7 +100,7 @@ class HttpOperationEpochStore:
 
         Returns
         -------
-        int or None
+        int | None
             Original retained fence, new durable fence, or no known fence.
 
         Raises

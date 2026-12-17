@@ -52,13 +52,13 @@ def message_age_seconds(frame: Mapping[str, Any], *, now: float | None = None) -
     frame : Mapping[str, Any]
         The chat envelope; ``timestamp`` is the hub-authoritative epoch time at
         which the message was accepted and journalled.
-    now : float or None, optional
+    now : float | None, default=None
         The reader's clock, injectable for testing; ``time.time()`` when
         ``None``.
 
     Returns
     -------
-    float or None
+    float | None
         Seconds since the message was sent (clamped non-negative, so clock
         skew never yields a negative age), or ``None`` for a missing, boolean,
         non-numeric, non-finite, or non-positive timestamp.
@@ -90,11 +90,11 @@ def stale_marker(age_seconds: float | None, *, stale_after: float = STALE_AFTER_
 
     Parameters
     ----------
-    age_seconds : float or None
+    age_seconds : float | None
         The message age from :func:`message_age_seconds`; ``None`` (unknown)
         is treated as fresh, because an unknown age is not evidence of
         staleness.
-    stale_after : float, optional
+    stale_after : float, default=STALE_AFTER_SECONDS
         The freshness horizon in seconds.
 
     Returns

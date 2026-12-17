@@ -62,22 +62,22 @@ class ResponderSettings:
 
     Attributes
     ----------
-    uri : str
+    uri : str, default=DEFAULT_HUB_URI
         Hub WebSocket URI.
-    token : str or None
+    token : str | None, default=None
         Shared-secret token for a secured hub; ``None`` for an open hub.
-    ready_timeout : float
+    ready_timeout : float, default=10.0
         Seconds to wait for the hub connection to become ready before giving up.
-    max_turns : int
+    max_turns : int, default=DEFAULT_MAX_TURNS
         Accepted turns allowed in one rolling window. The default is 8. Zero,
         a negative value and a boolean are refused.
-    window_seconds : float
+    window_seconds : float, default=DEFAULT_WINDOW_SECONDS
         Length of that rolling window. The default is 60 seconds. A non-positive
         or non-finite value is refused.
-    allowed_senders : tuple of str or None
+    allowed_senders : tuple[str, ...] | None, default=None
         Exact senders that may take a turn. ``None``, the default, accepts any
         sender of a frame already addressed to this responder.
-    clock : callable
+    clock : Callable[[], float], default=time.monotonic
         Monotonic clock used for the window. Tests inject one so they need not wait.
     """
 
@@ -122,13 +122,13 @@ class TurnResponder:
     identity : str
         Bus identity the responder connects under. A relay addresses its request to this exact
         identity and matches the reply by it, so it must equal the ``target`` the relay uses.
-    channel : ParticipantChannel, optional
+    channel : ParticipantChannel, default=ParticipantChannel.MCP
         Channel stamped on the published result; defaults to
         :attr:`~synapse_channel.participants.participant.ParticipantChannel.MCP`, the channel a
         responder most naturally serves.
-    settings : ResponderSettings or None, optional
+    settings : ResponderSettings | None, default=None
         Connection knobs; defaults to :class:`ResponderSettings`.
-    agent_factory : AgentFactory, optional
+    agent_factory : AgentFactory, default=SynapseAgent
         Factory for the bus client; injectable so tests drive the responder without a hub.
     """
 

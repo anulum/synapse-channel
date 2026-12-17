@@ -50,18 +50,18 @@ DEFAULT_GRPC_TIMEOUT_SECONDS = 30.0
 class A2AGrpcPolicy:
     """Effective security and resource policy for the optional gRPC binding.
 
-    Parameters
+    Attributes
     ----------
-    bearer_token : str or None, optional
+    bearer_token : str | None, default=None
         Shared bearer required in ``authorization`` metadata. ``None`` retains
         the explicitly unauthenticated profile.
-    max_receive_message_bytes : int, optional
+    max_receive_message_bytes : int, default=DEFAULT_MAX_GRPC_MESSAGE_BYTES
         Maximum encoded request size accepted by gRPC.
-    max_send_message_bytes : int, optional
+    max_send_message_bytes : int, default=DEFAULT_MAX_GRPC_MESSAGE_BYTES
         Maximum encoded response size emitted by gRPC.
-    max_concurrent_rpcs : int, optional
+    max_concurrent_rpcs : int, default=DEFAULT_MAX_CONCURRENT_GRPC_RPCS
         Maximum concurrent calls admitted before gRPC returns resource exhaustion.
-    max_rpc_seconds : float, optional
+    max_rpc_seconds : float, default=DEFAULT_GRPC_TIMEOUT_SECONDS
         Maximum client-supplied call deadline. Calls without a finite deadline,
         or with a longer deadline, are refused before bridge dispatch.
     """
@@ -266,16 +266,16 @@ def build_grpc_server_credentials(
 
     Parameters
     ----------
-    certfile : str or pathlib.Path
+    certfile : str | Path
         PEM certificate chain presented by the server.
-    keyfile : str or pathlib.Path
+    keyfile : str | Path
         PEM private key matching ``certfile``.
-    client_ca_file : str or pathlib.Path or None, optional
+    client_ca_file : str | Path | None, default=None
         PEM CA roots used to require and verify client certificates.
 
     Returns
     -------
-    grpc.ServerCredentials
+    Any
         Credentials accepted by :func:`build_a2a_grpc_server`.
     """
     grpc = _require_grpc()
@@ -312,7 +312,7 @@ def build_a2a_grpc_server(
 
     Returns
     -------
-    grpc.Server
+    Any
         A started server; caller must call ``stop`` / ``wait_for_termination``.
     """
     grpc = _require_grpc()
@@ -385,11 +385,11 @@ class A2AGrpcClient:
     ----------
     target : str
         ``host:port`` of the gRPC peer.
-    channel_credentials : object or None, optional
+    channel_credentials : Any | None, default=None
         Optional ``grpc.ChannelCredentials`` for TLS.
-    bearer_token : str or None, optional
+    bearer_token : str | None, default=None
         Shared bearer sent in ``authorization`` request metadata.
-    timeout_seconds : float, optional
+    timeout_seconds : float, default=DEFAULT_GRPC_TIMEOUT_SECONDS
         Finite deadline applied to every call.
     """
 

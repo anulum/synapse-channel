@@ -43,7 +43,7 @@ async def claim_outcome(
         Hub WebSocket URI.
     intent : ClaimIntent
         Exact normalized scope that may authorize the caller's work.
-    token : str or None
+    token : str | None
         Authentication secret passed only to the client transport.
     agent_factory : Callable[..., SynapseAgent]
         Factory for the connected client and inbound callback.

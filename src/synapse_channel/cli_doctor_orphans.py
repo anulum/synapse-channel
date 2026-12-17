@@ -44,22 +44,22 @@ def diagnose_orphaned_mailboxes(
 
     Parameters
     ----------
-    event_store_path : str or pathlib.Path or None
+    event_store_path : str | Path | None
         The hub's event store; ``None`` skips the check.
-    key_file : str or pathlib.Path or None
+    key_file : str | Path | None
         Owner-only SQLCipher key of an encrypted store.
     project : str
         The doctor identity's project; only its names are counted.
-    roster : Sequence[str] or None
+    roster : Sequence[str] | None
         Names the hub shows connected now; ``None`` when the hub was not reached.
     now : float
         Current time, seconds since the epoch.
-    dormant_after_days : float, optional
+    dormant_after_days : float, default=DEFAULT_DORMANT_DAYS
         Days without activity before a name with pending mail counts.
 
     Returns
     -------
-    Diagnosis or None
+    Diagnosis | None
         ``pass`` without orphans, ``warn`` with them or when the store cannot be
         read, and ``None`` when no store was named.
     """
@@ -142,13 +142,13 @@ def orphan_diagnoses(
     ----------
     asked : bool
         Whether ``--mailbox-orphans`` was given.
-    event_store_path : str or pathlib.Path or None
+    event_store_path : str | Path | None
         The hub store from ``--db-path``.
-    key_file : str or pathlib.Path or None
+    key_file : str | Path | None
         Owner-only SQLCipher key of an encrypted store.
     project : str
         The doctor identity's project.
-    roster : Sequence[str] or None
+    roster : Sequence[str] | None
         Names the hub shows connected now.
 
     Returns

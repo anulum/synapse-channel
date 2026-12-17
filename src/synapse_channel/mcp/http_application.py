@@ -216,7 +216,7 @@ def build_http_mcp_app(
 
     Parameters
     ----------
-    auth_file : str or pathlib.Path
+    auth_file : str | Path
         Secure issuer policy and provisioned seat grants.
     project : str
         One fixed project, not selected by an HTTP client.

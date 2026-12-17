@@ -67,7 +67,7 @@ def _binding_from_reply(
 
     Parameters
     ----------
-    reply : mapping or None
+    reply : Mapping[str, Any] | None
         The hub frame the client collected, or ``None`` when none arrived.
     connection_ended : bool
         Whether the connection ended before the reply wait did.
@@ -80,7 +80,7 @@ def _binding_from_reply(
 
     Returns
     -------
-    tuple of dict
+    tuple[dict[str, object], dict[str, object]]
         The committed Merkle and log-binding objects.
 
     Raises

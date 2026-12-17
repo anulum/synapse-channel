@@ -169,19 +169,19 @@ def relay(
 
     Parameters
     ----------
-    marks_dir : pathlib.Path
+    marks_dir : Path
         Directory of the durable marks.
     target : WakeTarget
         The exact seat and session.
     wake_id : int
         The hub's sequence number of the message.
-    adapters : sequence of WakeAdapter
+    adapters : Sequence[WakeAdapter]
         Adapters in the order to try them.
-    deadline_seconds : float
+    deadline_seconds : float, default=DEFAULT_DEADLINE_SECONDS
         Time each adapter gets.
-    prompt_for : callable
+    prompt_for : Callable[[str], str], default=_fixed_prompt
         Builds the fixed prompt from the seat's identity.
-    now : callable
+    now : Callable[[], datetime], default=lambda: datetime.now(UTC)
         Source of the current UTC time.
 
     Returns

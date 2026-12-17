@@ -51,16 +51,16 @@ class WebhookDeliveryClient:
 
     Parameters
     ----------
-    allow_local_targets : bool, optional
+    allow_local_targets : bool, default=False
         When true, localhost, loopback, private, and link-local addresses are
         allowed. The production default is false.
-    allow_insecure_http : bool, optional
+    allow_insecure_http : bool, default=False
         When true, plaintext ``http://`` delivery to remote public targets is
         allowed. The production default is false, requiring HTTPS for remote
         webhooks.
-    ca_file : str or None, optional
+    ca_file : str | None, default=None
         PEM file used as a trust anchor for HTTPS webhook receivers.
-    timeout_seconds : float, optional
+    timeout_seconds : float, default=5.0
         Socket timeout for one webhook delivery attempt.
     """
 
@@ -214,13 +214,13 @@ def deliver_push_notification(
         Stored push-notification configuration.
     push_deliverer : PushDeliverer
         Callable that sends the prepared delivery envelope.
-    record_attempt : AttemptRecorder or None, optional
+    record_attempt : AttemptRecorder | None, default=None
         Durable evidence callback. ``None`` retains typed results for callers
         that do not own a persistent store.
-    delivery_id : str or None, optional
+    delivery_id : str | None, default=None
         Stable identifier grouping every retry for this task update. A fresh
         UUID is generated when omitted.
-    retry_delays_seconds : Sequence[float], optional
+    retry_delays_seconds : Sequence[float], default=DEFAULT_PUSH_RETRY_DELAYS_SECONDS
         Finite delays before retries; validated by the bounded retry engine.
 
     Returns

@@ -313,7 +313,7 @@ def spool(
 
     Returns
     -------
-    tuple of (pathlib.Path, bool)
+    tuple[Path, bool]
         The entry's path, and whether this call created it. A call without an
         identifier always creates a new entry, because nothing identifies it.
     """
@@ -408,15 +408,15 @@ def flush(
 
     Parameters
     ----------
-    directory : pathlib.Path
+    directory : Path
         Spool directory.
-    send : callable
+    send : Sender
         Puts one record on the hub and says what happened.
-    max_attempts : int
+    max_attempts : int, default=DEFAULT_MAX_ATTEMPTS
         Transport failures after which an entry becomes failed.
-    limit : int
+    limit : int, default=25
         Most entries tried in one flush.
-    now : callable
+    now : Callable[[], datetime], default=lambda: datetime.now(UTC)
         Source of the current UTC time.
 
     Returns
@@ -501,7 +501,7 @@ def retry_failed(directory: Path) -> int | None:
 
     Returns
     -------
-    int or None
+    int | None
         How many entries were moved; None when a flush is running, and
         nothing was touched.
     """

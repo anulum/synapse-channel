@@ -41,9 +41,9 @@ class DemoArtifacts:
 
     Attributes
     ----------
-    evidence_json : pathlib.Path
+    evidence_json : Path
         Machine-readable completion, guard, receipt, and snapshot evidence.
-    dashboard_html : pathlib.Path
+    dashboard_html : Path
         Static rendered dashboard showing the seven-step story.
     """
 
@@ -65,7 +65,7 @@ def write_demo_artifacts(result: GoldenDemoEvidence, output_dir: Path) -> DemoAr
     ----------
     result : GoldenDemoEvidence
         Completed demo result carrying structured evidence and the live snapshot.
-    output_dir : pathlib.Path
+    output_dir : Path
         Destination directory, created when absent.
 
     Returns

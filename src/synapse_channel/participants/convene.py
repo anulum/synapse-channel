@@ -69,7 +69,7 @@ class ConvocationTranscript:
         The question put to the panel.
     rounds : tuple[tuple[TurnResult, ...], ...]
         Each round's results in order: the opening fan-out first, then each critique round.
-    synthesis : TurnResult or None
+    synthesis : TurnResult | None
         The moderator's synthesised answer, or ``None`` when the mode uses no moderator or the
         budget halted the run before synthesis.
     total_cost_usd : float
@@ -112,11 +112,11 @@ async def convene(
         Correlation id stamped on every turn and published result.
     post : ResultSink
         Coroutine publishing each result as it is produced.
-    shared_context : str, optional
+    shared_context : str, default=""
         Common framing prepended to every turn's context.
-    moderator : Participant or None, optional
+    moderator : Participant | None, default=None
         Synthesises the final answer. Required when the mode uses a moderator.
-    budget_usd : float or None, optional
+    budget_usd : float | None, default=None
         Reported-cost stop threshold checked after completed fan-outs and before
         synthesis. The opening always runs, even for zero or negative thresholds.
         Rounds can overshoot; unreported charges and synthesis are not capped.

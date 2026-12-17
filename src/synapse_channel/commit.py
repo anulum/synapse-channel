@@ -71,9 +71,9 @@ class CommitRequest:
         Commit message passed to ``git commit -m``.
     wait_timeout : float
         Seconds to wait for the lease before failing.
-    uri : str
+    uri : str, default=DEFAULT_HUB_URI
         Hub WebSocket URI.
-    token : str or None
+    token : str | None, default=None
         Optional shared-secret token for secured hubs.
     """
 
@@ -137,12 +137,12 @@ def build_request(
     ----------
     identity : IdentityLike
         Resolved identity from the ergonomics layer.
-    argv : Sequence[str] or None, optional
+    argv : Sequence[str] | None, default=None
         Arguments after ``syn commit``.
 
     Returns
     -------
-    CommitRequest or None
+    CommitRequest | None
         A request ready to execute, or ``None`` after printing a focused usage
         error for invalid input.
     """
@@ -191,7 +191,7 @@ async def stage_then_commit(
         Validated pathspecs to stage.
     commit_command : Sequence[str]
         The ``git commit`` argv to run after staging succeeds.
-    command_runner : AsyncCommandRunner, optional
+    command_runner : AsyncCommandRunner, default=_run_command
         Async command executor; injectable for tests.
 
     Returns

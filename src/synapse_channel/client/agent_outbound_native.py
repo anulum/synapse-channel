@@ -48,7 +48,7 @@ class AgentNativeMessageMixin:
             Record fields as documented for the verb: ``channel``,
             ``direction``, ``phase``, the seats, ``sent_at``, ``text_sha256``,
             ``text_bytes`` and the optional ones.
-        idem_key : str or None, optional
+        idem_key : str | None, default=None
             Retry key. Derived from the record when omitted, so a repeated call
             for the same message is applied once.
 

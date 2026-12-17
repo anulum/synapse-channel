@@ -52,13 +52,13 @@ async def read_inbox_page(
         Admitted client whose exact identity is fixed by the bridge.
     await_reply : AwaitReply
         Existing correlated exchange, with its finite response deadline.
-    hub_id : str, optional
+    hub_id : str, default=""
         Hub identifier from the last accepted page. Empty means the admitted
         connection's hub, so the first page starts at the beginning of that
         hub rather than selecting the newest page.
-    after_seq : int, optional
+    after_seq : int, default=0
         Last accepted scanned sequence, from zero through the signed 64-bit maximum.
-    limit : int, optional
+    limit : int, default=50
         Native page size, from one to one hundred. Filtering can return fewer rows.
 
     Returns

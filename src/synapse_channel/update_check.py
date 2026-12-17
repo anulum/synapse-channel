@@ -133,22 +133,22 @@ def update_notice(
 
     Parameters
     ----------
-    current : str, optional
+    current : str, default=__version__
         The running version to compare against; defaults to the installed one.
-    env : Mapping[str, str] or None, optional
+    env : Mapping[str, str] | None, default=None
         Environment mapping (for ``SUPPRESS_ENV`` and ``XDG_CACHE_HOME``); defaults
         to ``os.environ``. Injectable for testing.
-    now : float or None, optional
+    now : float | None, default=None
         Current epoch seconds for the cache-freshness test; defaults to ``time.time()``.
-    cache_path : Path or None, optional
+    cache_path : Path | None, default=None
         Cache file location; defaults to the per-user cache directory.
-    fetch : FetchLatest or None, optional
+    fetch : FetchLatest | None, default=None
         Callable returning PyPI's latest version; defaults to a live HTTP fetch
         only when ``env`` contains ``SYNAPSE_UPDATE_CHECK``.
 
     Returns
     -------
-    str or None
+    str | None
         The notice text, or ``None`` when up to date, silenced, or offline.
     """
     env = os.environ if env is None else env

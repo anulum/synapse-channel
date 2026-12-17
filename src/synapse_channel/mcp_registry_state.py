@@ -42,7 +42,7 @@ class RegistryStore:
 
     Parameters
     ----------
-    path : pathlib.Path
+    path : Path
         Owner-only local state file in its own private directory.
     seed : object
         Explicit owner-provisioned seed public-key bundle.

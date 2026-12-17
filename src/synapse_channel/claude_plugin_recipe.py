@@ -25,14 +25,14 @@ def mcp_arguments(identity: str, uri: str, token: str | None, native: bool) -> l
         Exact fixed address or native project/client prefix.
     uri : str
         Hub WebSocket address used by the child.
-    token : str or None
+    token : str | None
         Absolute path to the owner-only token file, when configured.
     native : bool
         Derive the address from the current Claude session when true.
 
     Returns
     -------
-    list of str
+    list[str]
         Arguments following the installed Synapse executable.
     """
     args = ["mcp", "--name", identity, "--uri", uri]
@@ -57,14 +57,14 @@ def hook_arguments(
         Hub WebSocket address used by the child.
     timeout : float
         Maximum time for each hub connection and snapshot phase.
-    token : str or None
+    token : str | None
         Absolute path to the owner-only token file, when configured.
     native : bool
         Derive the address from the current Claude session when true.
 
     Returns
     -------
-    list of str
+    list[str]
         Arguments for the PreToolUse command.
     """
     args = [
@@ -92,14 +92,14 @@ def hook_settings(binary: str, args: list[str], timeout: int) -> dict[str, Any]:
     ----------
     binary : str
         Absolute Synapse executable.
-    args : list of str
+    args : list[str]
         Arguments passed directly to the executable.
     timeout : int
         Host deadline for the entire hook, in seconds.
 
     Returns
     -------
-    dict
+    dict[str, Any]
         Claude settings fragment for Edit, Write and Bash.
     """
     return {
@@ -165,7 +165,7 @@ def owned_native_mode(directory: Path) -> bool:
 
     Parameters
     ----------
-    directory : pathlib.Path
+    directory : Path
         Plugin directory returned by an owned inspection.
 
     Returns

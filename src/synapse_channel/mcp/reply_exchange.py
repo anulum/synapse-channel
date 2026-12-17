@@ -71,7 +71,7 @@ class McpReplyExchange:
 
         Returns
         -------
-        dict[str, Any] or None
+        dict[str, Any] | None
             The matched reply, or ``None`` if none arrived within
             :attr:`request_timeout`.
         """

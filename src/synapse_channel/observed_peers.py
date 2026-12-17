@@ -36,7 +36,7 @@ from synapse_channel.core.persistence import StoredEvent
 class ObservedPeerSpec:
     """A named peer hub to include in an opt-in observed view.
 
-    Parameters
+    Attributes
     ----------
     hub_id : str
         Operator-facing hub id used in ``observed@<hub>`` labels.
@@ -52,22 +52,22 @@ class ObservedPeerSpec:
 class ObservedPeerSnapshot:
     """One peer's advisory observed-state snapshot.
 
-    Parameters
+    Attributes
     ----------
     hub_id, uri : str
         Peer identity and URI that were requested.
     reachable : bool
         Whether the peer fetch succeeded.
-    cursor : int
+    cursor : int, default=0
         Highest event sequence folded from this peer. ``0`` when unreachable or
         empty.
-    log_end_seq : int or None
+    log_end_seq : int | None, default=None
         Peer log high-water from the serving hub, if the peer reports it.
-    state : ObservedState
+    state : ObservedState, default=field(default_factory=ObservedState)
         Folded advisory board/progress/claim view. Empty when unreachable.
-    error : str
+    error : str, default=""
         Human-readable failure detail for an unreachable peer.
-    clock_skew_seconds : float or None
+    clock_skew_seconds : float | None, default=None
         Local-minus-peer clock skew measured from the peer welcome timestamp.
     """
 
@@ -211,11 +211,11 @@ def network_observed_fetcher_factory(
     ----------
     local_id : str
         Identity stamped on each pull request.
-    token : str or None, optional
+    token : str | None, default=None
         Shared-secret token for secured peers.
-    timeout : float, optional
+    timeout : float, default=10.0
         Seconds to wait for each pull.
-    pins : Mapping[str, str] or None, optional
+    pins : Mapping[str, str] | None, default=None
         Per-hub ``sha256:<hex>`` certificate pins (see
         :func:`resolve_observed_pins`). A pinned hub's ``wss://`` pull is trusted
         by live certificate pin instead of CA chain and fails closed on mismatch;

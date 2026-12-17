@@ -44,9 +44,9 @@ class DeprecatedMetricsQueryTokenAction(argparse.Action):
             Parser dispatching the action.
         namespace : argparse.Namespace
             Destination namespace for the compatibility boolean.
-        values : str, sequence, or None
+        values : str | Sequence[Any] | None
             Unused value payload; this zero-argument action receives ``None``.
-        option_string : str or None, optional
+        option_string : str | None, default=None
             Option spelling selected by ``argparse``.
         """
         del parser, values, option_string

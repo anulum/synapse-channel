@@ -211,15 +211,15 @@ def manage_adapter(
     ----------
     tool : AdapterTool
         Catalogue entry, including its dedicated or append ownership shape.
-    root : pathlib.Path
+    root : Path
         Explicit home, project or Kimi configuration root.
-    action : {'install', 'uninstall', 'recover'}
+    action : AdapterAction
         Requested local operation. Recovery only settles already observed bytes.
-    block : str, optional
+    block : str, default=""
         Complete rendered adapter, including skill frontmatter where applicable.
-    adopt_existing : bool, optional
+    adopt_existing : bool, default=False
         Permit a dedicated file's initial replacement after preserving its bytes.
-    dry_run : bool, optional
+    dry_run : bool, default=False
         Inspect admission without creating parents, locks, journals or targets.
 
     Returns

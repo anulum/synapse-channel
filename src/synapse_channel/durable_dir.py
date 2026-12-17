@@ -50,7 +50,7 @@ def private_dir(path: Path, *, purpose: str) -> None:
 
     Parameters
     ----------
-    path : pathlib.Path
+    path : Path
         The directory wanted.
     purpose : str
         Name of the directory in an error.

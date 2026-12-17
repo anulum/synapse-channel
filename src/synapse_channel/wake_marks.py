@@ -291,7 +291,7 @@ def resolve(
 
     Parameters
     ----------
-    directory : pathlib.Path
+    directory : Path
         Directory of the durable marks.
     seat : str
         The exact seat.

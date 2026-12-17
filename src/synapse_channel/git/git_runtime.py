@@ -72,11 +72,11 @@ def run_git(
     ----------
     git : str
         The ``git`` executable (see :func:`git_executable`).
-    repository : pathlib.Path
+    repository : Path
         The working copy or bare repository to run in.
     args : list[str]
         The subcommand and its arguments, a fixed vector; no shell is involved.
-    input_text : str or None, optional
+    input_text : str | None, default=None
         Text given to the command's standard input, for example the lines of an
         ``update-ref --stdin`` transaction; ``None`` gives it none.
 

@@ -283,13 +283,13 @@ def add_token(
 
     Parameters
     ----------
-    path : pathlib.Path
+    path : Path
         The token-set file.
     token_id : str
         New, unique identifier.
     secret : str
         The connect secret; only its digest is stored.
-    agents : iterable of str, optional
+    agents : Iterable[str], default=()
         Agent names the token admits; empty admits any name.
     not_before, not_after : float or None, optional
         Validity window in whole POSIX seconds.
@@ -328,11 +328,11 @@ def retire_token(path: Path, token_id: str, *, lock_timeout: float = LOCK_TIMEOU
 
     Parameters
     ----------
-    path : pathlib.Path
+    path : Path
         The token-set file.
     token_id : str
         Identifier of the token to remove.
-    lock_timeout : float, optional
+    lock_timeout : float, default=LOCK_TIMEOUT_SECONDS
         Longest wait for another change to the same set.
 
     Returns

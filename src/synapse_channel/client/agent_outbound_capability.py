@@ -42,29 +42,29 @@ class AgentCapabilityMixin:
 
         Parameters
         ----------
-        description : str, optional
+        description : str, default=""
             Human-readable capability summary.
-        skills : tuple[str, ...] or list[str], optional
+        skills : tuple[str, ...] | list[str], default=()
             Free-form skill tags.
-        task_classes : tuple[str, ...] or list[str], optional
+        task_classes : tuple[str, ...] | list[str], default=()
             Routing classes this agent can serve.
-        model : str, optional
+        model : str, default=""
             Backing model or runtime label.
         contracts : tuple, list, mapping, or None, optional
             Declarative task-class contracts. Lists are forwarded as JSON arrays;
             mappings may either be one contract or a task-class keyed mapping.
-        meta : dict[str, Any] or None, optional
+        meta : dict[str, Any] | None, default=None
             Additional descriptive metadata.
-        manifest_digest : str, optional
+        manifest_digest : str, default=""
             Digest of the package/tool manifest this advertisement describes.
-        persist : bool, optional
+        persist : bool, default=False
             When ``True``, register a persistent dispatch card (survives
             disconnect, 24h refresh TTL) instead of a live session card. The
             hub refuses this for identities that are not project-scoped seats.
-        dispatchable : bool or None, optional
+        dispatchable : bool | None, default=None
             Opt the persistent registration in or out of automated dispatch;
             only meaningful with ``persist=True``.
-        agent : str or None, optional
+        agent : str | None, default=None
             Register the card for this identity instead of the connection name;
             the hub only honours the connection's own identity or the identity
             whose ``-rx`` sidecar the connection is (a wake listener

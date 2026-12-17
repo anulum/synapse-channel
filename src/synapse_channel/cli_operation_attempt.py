@@ -186,9 +186,9 @@ def add_attempt_parser(
 
     Parameters
     ----------
-    actions : argparse._SubParsersAction
+    actions : _SubParsers
         The ``synapse operation`` action group.
-    add_common : Callable
+    add_common : Callable[[argparse.ArgumentParser], None]
         Adds the arguments every ``synapse operation`` action shares.
     """
     parser = actions.add_parser(

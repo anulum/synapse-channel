@@ -108,15 +108,15 @@ class RecoveryResult:
 
     Attributes
     ----------
-    version : str
+    version : str, default=__version__
         The package version that ran.
-    steps : list[RecoveryStep]
+    steps : list[RecoveryStep], default=field(default_factory=list)
         Observed milestones in order.
     first_epoch, recovered_epoch : int
         Lease epochs before the crash and after the reclaim.
     partial_result, final_result : str
         Result-verification verdicts for the half-written and the finished file.
-    receipt : dict[str, Any]
+    receipt : dict[str, Any], default=field(default_factory=dict)
         The release receipt the hub accepted for the recovered task.
     """
 
@@ -356,9 +356,9 @@ async def run_recovery_demo(
 
     Parameters
     ----------
-    workspace : pathlib.Path
+    workspace : Path
         Empty directory that becomes the disposable Git workspace.
-    lease_seconds : float, optional
+    lease_seconds : float, default=RECOVERY_LEASE_SECONDS
         Lease requested by the agent that crashes. The hub raises anything
         below its minimum to that minimum.
 
@@ -394,13 +394,13 @@ def run_installed_recovery_demo(output_dir: Path | None = None) -> Path:
 
     Parameters
     ----------
-    output_dir : pathlib.Path or None, optional
+    output_dir : Path | None, default=None
         Directory for ``recovery-demo.json``. A temporary directory is used
         when omitted.
 
     Returns
     -------
-    pathlib.Path
+    Path
         The written evidence document.
     """
     target = output_dir or Path(tempfile.mkdtemp(prefix="synapse-recovery-demo-"))

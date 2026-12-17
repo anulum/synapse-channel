@@ -50,7 +50,7 @@ def add_parsers(subparsers: _SubParsers) -> None:
 
     Parameters
     ----------
-    subparsers : argparse._SubParsersAction
+    subparsers : _SubParsers
         The top-level ``synapse`` subcommand group.
     """
     group = subparsers.add_parser(

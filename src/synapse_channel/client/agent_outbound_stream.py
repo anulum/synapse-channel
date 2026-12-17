@@ -323,26 +323,26 @@ class AgentStreamMixin:
 
         Parameters
         ----------
-        chunks : Iterable[str] or AsyncIterable[str]
+        chunks : Iterable[str] | AsyncIterable[str]
             Ordered body chunks to stream. Stalled async sources are interrupted
             at ``bounds.ttl_seconds``; owned sync or async iterators are closed
             within ``bounds.cancel_join_seconds``.
-        target : str, optional
+        target : str, default="all"
             Recipient agent name, or ``"all"``. Defaults to ``"all"``.
-        stream_id : str, optional
+        stream_id : str, default=""
             Stream id to use; a random url-safe id is generated when empty.
-        bounds : StreamBounds or None, optional
+        bounds : StreamBounds | None, default=None
             Count, byte, monotonic lifetime and teardown join ceilings; defaults
             apply when omitted.
-        channel : str, optional
+        channel : str, default=""
             Private channel to scope the stream to its members.
-        cancel : Callable[[], object] or None, optional
+        cancel : Callable[[], object] | None, default=None
             Optional sync or async upstream cancellation hook invoked on bound
             overflow, deadline expiry, task cancellation or upstream error.
-        clock : Callable[[], float], optional
+        clock : Callable[[], float], default=time.monotonic
             Monotonic clock used to measure ``ttl_seconds``. Defaults to
             :func:`time.monotonic`.
-        on_outcome : Callable[[StreamOutcome], None] or None, optional
+        on_outcome : Callable[[StreamOutcome], None] | None, default=None
             Optional observer receiving the terminal :class:`StreamOutcome` on
             completion, abort, cancellation or unknown stop.
 

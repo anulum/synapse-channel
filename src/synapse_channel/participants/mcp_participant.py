@@ -49,9 +49,9 @@ class McpParticipant:
     sender_identity : str
         Bus identity the relay connects under to publish the turn and listen for the reply. It
         must differ from ``target``, since the relay cannot listen as the peer it addresses.
-    settings : RelaySettings or None, optional
+    settings : RelaySettings | None, default=None
         Relay connection and timing knobs; defaults to :class:`RelaySettings`.
-    agent_factory : AgentFactory, optional
+    agent_factory : AgentFactory, default=SynapseAgent
         Factory for the relay's bus client; injectable so tests drive a turn without a hub.
     """
 

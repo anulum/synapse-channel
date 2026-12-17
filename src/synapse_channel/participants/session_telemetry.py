@@ -38,23 +38,23 @@ class SessionMetrics:
 
     Attributes
     ----------
-    turns : int
+    turns : int, default=0
         Number of turns folded in so far.
-    errors : int
+    errors : int, default=0
         Turns that ended in an error result.
-    abstentions : int
+    abstentions : int, default=0
         Turns that abstained (no error, no answer).
-    input_tokens : int
+    input_tokens : int, default=0
         Cumulative prompt/input tokens across turns.
-    output_tokens : int
+    output_tokens : int, default=0
         Cumulative completion/output tokens across turns.
-    cost_usd : float
+    cost_usd : float, default=0.0
         Cumulative metered spend across turns.
-    total_latency_seconds : float
+    total_latency_seconds : float, default=0.0
         Cumulative wall-clock time spent in turns.
-    max_rate_limit_utilisation : float or None
+    max_rate_limit_utilisation : float | None, default=None
         The highest rate-limit utilisation observed on any turn, or ``None`` when never reported.
-    last_input_tokens : int
+    last_input_tokens : int, default=0
         The most recent turn's input tokens — the current context size, used as the context-pressure
         signal (the cumulative figure overcounts, since each turn re-sends its history).
     """

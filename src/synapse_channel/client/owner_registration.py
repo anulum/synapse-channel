@@ -113,7 +113,7 @@ async def register_owner(agent: SynapseAgent, timeout: float) -> asyncio.Task[No
 
     Returns
     -------
-    asyncio.Task[None] or None
+    asyncio.Task[None] | None
         Caller-owned live listener, or None after refusal or timeout.
     """
     loop = asyncio.get_running_loop()

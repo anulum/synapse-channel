@@ -39,9 +39,9 @@ class A2ATaskEvents:
 
     Parameters
     ----------
-    max_history_events : int, optional
+    max_history_events : int, default=64
         Maximum in-memory events retained per task (default 64).
-    durable_store : EventHistoryStore or None, optional
+    durable_store : EventHistoryStore | None, default=None
         When set, events are appended to durable storage and the in-memory
         history is seeded from that store at construction time.
     """

@@ -184,9 +184,9 @@ def seat_placements(
 
     Parameters
     ----------
-    argvs : mapping of int to sequence of str
+    argvs : Mapping[int, Sequence[str]]
         Every process's argument vector, to find the kitty processes.
-    clients : mapping of int to str
+    clients : Mapping[int, str]
         Each tmux client's process id and the session it shows.
     placement : Placement
         The host's adapter; only ``kitty`` reads anything.
@@ -195,7 +195,7 @@ def seat_placements(
 
     Returns
     -------
-    dict of str to dict
+    dict[str, dict[str, Any]]
         Per tmux session: ``adapter``, ``os_window`` (its name), ``tab`` (its
         index in that OS window) and ``tab_title``. A session shown twice keeps
         the first place found.
@@ -262,22 +262,22 @@ def open_seats(
 
     Parameters
     ----------
-    seats : sequence of (str, mapping or None)
+    seats : Sequence[tuple[str, Mapping[str, Any] | None]]
         Each restored seat's tmux session and its recorded placement.
     placement : Placement
         The host's adapter; ``none`` opens nothing and says nothing.
-    argvs : mapping of int to sequence of str
+    argvs : Mapping[int, Sequence[str]]
         Every process's argument vector, to find the running kitty processes.
-    attached : callable
+    attached : Callable[[str], bool]
         Whether a tmux client shows a session already.
     tmux_bin : str
         The tmux executable the opened tab runs.
-    runner : Runner
+    runner : Runner, default=run_kitty
         Runs the kitty remote-control commands.
 
     Returns
     -------
-    list of str
+    list[str]
         One line per seat: where it was opened, why not, or its attach command.
     """
     if placement.adapter != "kitty":

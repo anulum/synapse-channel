@@ -40,7 +40,7 @@ class Expected:
         Publications of a candidate on the branch, counted from its reflog.
     verified : bool
         Whether the observer verified the candidate as published.
-    gate_refusals : int
+    gate_refusals : int, default=0
         Approvals the verdict gate refused, as journalled.
     """
 

@@ -132,7 +132,7 @@ class Identity:
     plausible : bool
         ``False`` when the resolved project looks accidental (the home directory, a
         system path, or empty), so the caller can warn before coordinating as it.
-    ignored_ambient : str
+    ignored_ambient : str, default=""
         An ambient ``$SYN_IDENTITY`` that was present on an *unqualified* command
         but not honoured — either it stood alone (no ``$SYN_PROJECT`` opted into
         it) or its project segment disagreed with the resolved project. Empty when
@@ -200,20 +200,20 @@ def resolve_identity(
 
     Parameters
     ----------
-    project : str or None, optional
+    project : str | None, default=None
         Explicit project override (the ``--project`` flag).
-    agent_id : str or None, optional
+    agent_id : str | None, default=None
         Short id for a multi-agent identity (``--id``); builds ``project/<type>-<id>``.
-    agent_type : str, optional
+    agent_type : str, default=DEFAULT_AGENT_TYPE
         The agent type used in a multi-agent identity. Defaults to ``"claude"``.
-    env : Mapping[str, str] or None, optional
+    env : Mapping[str, str] | None, default=None
         Environment to read ``$SYN_PROJECT``/``$SYN_IDENTITY`` from; the process
         environment when ``None``.
-    cwd_basename : str, optional
+    cwd_basename : str, default=""
         The working-directory (or git-toplevel) basename, the last-resort project.
-    cwd_project_bound : bool, optional
+    cwd_project_bound : bool, default=False
         Whether Git confirmed that ``cwd_basename`` names a repository root.
-    home_basename : str, optional
+    home_basename : str, default=""
         The home-directory basename, used to flag an accidental identity.
 
     Returns
@@ -465,7 +465,7 @@ def _refuse_or_note_ignored_ambient(identity: Identity) -> int | None:
 
     Returns
     -------
-    int or None
+    int | None
         ``2`` when the command must refuse; ``None`` when it may proceed.
     """
     if not identity.ignored_ambient:
@@ -559,24 +559,24 @@ def main(
 
     Parameters
     ----------
-    argv : Sequence[str] or None, optional
+    argv : Sequence[str] | None, default=None
         Argument vector; defaults to ``sys.argv[1:]``.
-    env : Mapping[str, str] or None, optional
+    env : Mapping[str, str] | None, default=None
         Environment mapping used for identity and relay-home resolution.
-    cwd_basename : str or None, optional
+    cwd_basename : str | None, default=None
         Git toplevel/CWD basename. When omitted, resolved from the process.
-    cwd_project_bound : bool or None, optional
+    cwd_project_bound : bool | None, default=None
         Whether an injected ``cwd_basename`` is a Git-confirmed project. When
         omitted with no injected basename, the live Git probe supplies it.
-    dispatcher : callable, optional
+    dispatcher : CliDispatcher, default=cli.main
         Package CLI entry point to call for verbs that delegate to ``synapse``.
-    reap_runner : callable, optional
+    reap_runner : ReapRunner, default=reap_command.main
         Identity-scoped waiter cleanup entry point for ``syn reap``.
-    locks_runner : callable, optional
+    locks_runner : LocksRunner, default=locks_command.main
         Identity-scoped lease listing entry point for ``syn locks``.
-    ack_runner : callable, optional
+    ack_runner : AckRunner, default=_run_ack
         Identity-scoped task acknowledgement entry point for ``syn ack``.
-    commit_runner : callable, optional
+    commit_runner : CommitRunner, default=commit_command.main
         Identity-scoped, lease-guarded git commit entry point for ``syn commit``.
 
     Returns

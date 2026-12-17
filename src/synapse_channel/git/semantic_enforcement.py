@@ -45,14 +45,14 @@ def claim_paths_for_context(
     ----------
     claim : Mapping[str, Any]
         One active-claim object from the authoritative hub snapshot.
-    root : pathlib.Path
+    root : Path
         Canonical local Git worktree root.
     branch : str
         Exact current branch.
 
     Returns
     -------
-    tuple[str, ...] or None
+    tuple[str, ...] | None
         Validated paths for a matching claim, or ``None`` when the claim belongs
         to another context or has no filesystem-bound worktree.
 
@@ -136,11 +136,11 @@ def semantic_sources_for_context(
     ----------
     snapshot : Mapping[str, Any]
         Authoritative hub state containing ``active_claims``.
-    root : pathlib.Path
+    root : Path
         Canonical local worktree root.
     branch : str
         Exact current branch.
-    targets : Sequence[str], optional
+    targets : Sequence[str], default=()
         Optional physical paths that bound the returned sources.
 
     Returns

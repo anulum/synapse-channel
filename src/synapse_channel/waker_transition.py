@@ -128,15 +128,15 @@ def transition_state(
     ----------
     identity : str
         Exact configured waker identity.
-    home : pathlib.Path or None
+    home : Path | None, default=None
         Configuration root; defaults to the current user's home.
-    generation : int or None
+    generation : int | None, default=None
         Reject a mismatched completion. A live intent for the next generation is
         allowed while its configuration replacement is still being persisted.
 
     Returns
     -------
-    str
+    TransitionState
         idle, pending for a live exact controller, or uncertain. Malformed records
         and unavailable process identity are uncertain, never evidence of readiness.
     """
@@ -180,9 +180,9 @@ def waker_transition(
         Configuration generation this operation will write.
     operation : str
         configure (no start), install, stop or resume.
-    home : pathlib.Path or None
+    home : Path | None, default=None
         Configuration root.
-    acknowledge_uncertain : bool
+    acknowledge_uncertain : bool, default=False
         Explicit operator assertion that an older uncertain operation and any
         manager jobs have settled. Accepted only for resume; never auto-inferred.
 

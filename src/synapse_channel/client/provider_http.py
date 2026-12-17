@@ -326,9 +326,9 @@ class ProviderHTTPClient:
             Wire format, default URL and paid-access policy.
         api_key : str
             Credential for this provider, required for paid profiles.
-        base_url : str or None, optional
+        base_url : str | None, default=None
             Override the profile endpoint. Paid traffic outside loopback requires HTTPS.
-        timeout : float, optional
+        timeout : float, default=30.0
             Maximum wait in seconds for an individual socket operation. Defaults to 30.
 
         Raises

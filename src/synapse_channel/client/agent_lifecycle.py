@@ -309,7 +309,7 @@ class AgentLifecycleMixin:
 
         Parameters
         ----------
-        timeout : float, optional
+        timeout : float, default=5.0
             Maximum seconds to wait, floored at ``0.1``. Defaults to ``5.0``.
 
         Returns

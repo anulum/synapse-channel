@@ -41,7 +41,7 @@ class ContinuitySeat:
     inner : Participant
         The participant to give continuity to. For real resumption its provider sessions
         must persist (e.g. ``HeadlessClaudeParticipant(..., persist_session=True)``).
-    session : str, optional
+    session : str, default=""
         An initial session token to resume from; empty starts a fresh thread.
     """
 

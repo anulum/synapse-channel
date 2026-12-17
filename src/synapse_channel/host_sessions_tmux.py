@@ -100,12 +100,12 @@ def observe_tmux(socket: str | None = None) -> tuple[tuple[PaneMetadata, ...], s
 
     Parameters
     ----------
-    socket : str or None, optional
+    socket : str | None, default=None
         Explicit tmux socket path; none selects tmux's local default.
 
     Returns
     -------
-    tuple
+    tuple[tuple[PaneMetadata, ...], str]
         Pane metadata and complete, partial or unavailable status.
         No server is created and no session is changed.
     """

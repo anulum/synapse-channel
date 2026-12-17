@@ -69,7 +69,7 @@ def default_local_endpoints_path(environ: Mapping[str, str] | None = None) -> Pa
 
     Parameters
     ----------
-    environ : Mapping[str, str] or None
+    environ : Mapping[str, str] | None, default=None
         The environment; :data:`os.environ` by default.
 
     Returns
@@ -134,11 +134,11 @@ def load_local_endpoints(
 
     Parameters
     ----------
-    path : Path or None
+    path : Path | None, default=None
         An explicit list file, which must exist. ``None`` reads the default
         path when a file is there, and otherwise returns
         :data:`DEFAULT_LOCAL_ENDPOINTS`.
-    environ : Mapping[str, str] or None
+    environ : Mapping[str, str] | None, default=None
         The environment used to find the default path.
 
     Returns

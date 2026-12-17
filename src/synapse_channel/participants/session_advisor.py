@@ -48,20 +48,20 @@ class AdvisorThresholds:
 
     Attributes
     ----------
-    context_window_tokens : int
+    context_window_tokens : int, default=0
         The model's context window; the current context (the last turn's input tokens) is compared
         against it. ``0`` disables the compaction check.
-    compact_at_fraction : float
+    compact_at_fraction : float, default=0.8
         Fraction of the context window at which a compaction is advised.
-    log_every_turns : int
+    log_every_turns : int, default=0
         Advise a log every this many turns; ``0`` disables the log cadence check.
-    budget_usd : float or None
+    budget_usd : float | None, default=None
         Cumulative spend ceiling; reaching it advises stopping. ``None`` disables the check.
-    rate_limit_warn_at : float
+    rate_limit_warn_at : float, default=0.85
         Rate-limit utilisation at or above which a provider is flagged as near its limit.
-    error_rate_warn_at : float
+    error_rate_warn_at : float, default=0.5
         Turn error rate at or above which the run is flagged, once enough turns have run.
-    min_turns_for_error_rate : int
+    min_turns_for_error_rate : int, default=3
         Minimum turns before the error-rate check fires, so one early failure is not over-read.
     """
 
@@ -88,7 +88,7 @@ class SessionAdvice:
 
     Attributes
     ----------
-    recommendations : tuple[Recommendation, ...]
+    recommendations : tuple[Recommendation, ...], default=field(default_factory=tuple)
         Every signal that fired, each with its reason; empty when nothing is advised.
     """
 

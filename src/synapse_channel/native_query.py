@@ -62,7 +62,7 @@ def selector_of(query: str) -> str | None:
 
     Returns
     -------
-    str or None
+    str | None
         The seat or ``all``; None when ``query`` is another kind of query.
     """
     tokens = query.split()
@@ -96,11 +96,11 @@ def run_native_query(
 
     Parameters
     ----------
-    db_path : str or pathlib.Path
+    db_path : str | Path
         Path to a hub event store.
     query : str
         ``native-messages <seat|all>``.
-    key_file : str or pathlib.Path or None
+    key_file : str | Path | None, default=None
         Owner-only SQLCipher key when the store is encrypted.
 
     Returns

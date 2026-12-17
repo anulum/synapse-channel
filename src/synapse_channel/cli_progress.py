@@ -82,7 +82,7 @@ def add_parsers(subparsers: _SubParsers) -> None:
 
     Parameters
     ----------
-    subparsers : argparse action
+    subparsers : _SubParsers
         The root subparser collection.
     """
     command = subparsers.add_parser(

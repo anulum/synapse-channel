@@ -55,9 +55,9 @@ def _cmd_demo(
     ----------
     args : argparse.Namespace
         Parsed CLI arguments containing the optional artifact output directory.
-    demo_runner : DemoRunner, optional
+    demo_runner : DemoRunner, default=_DEFAULT_DEMO_RUNNER
         Injectable demo runner used by tests.
-    recovery_runner : RecoveryRunner, optional
+    recovery_runner : RecoveryRunner, default=run_installed_recovery_demo
         Runner of the crash-and-recovery demo selected by --recovery.
 
     Returns

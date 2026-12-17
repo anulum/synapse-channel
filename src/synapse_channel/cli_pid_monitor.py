@@ -69,7 +69,7 @@ def render_host_observation(document: dict[str, object]) -> str:
 
     Parameters
     ----------
-    document : dict
+    document : dict[str, object]
         Version-checked observation from the collector or bounded HTTP feed.
         This renderer is not a complete wire-schema validator.
 
@@ -194,7 +194,7 @@ def add_parsers(subparsers: _SubParsers) -> None:
 
     Parameters
     ----------
-    subparsers : argparse._SubParsersAction
+    subparsers : _SubParsers
         CLI command registry receiving pid-monitor and its argument handler.
         Local consent flags cannot be combined with dashboard-connected mode.
     """

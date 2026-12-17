@@ -77,7 +77,7 @@ def parse_kimi_stream(lines: Iterable[str], *, stderr: str = "") -> StreamOutcom
     lines : Iterable[str]
         The provider's stdout split into lines. Blank lines and non-object JSON lines are
         skipped rather than raising.
-    stderr : str, optional
+    stderr : str, default=""
         The provider's captured stderr, mined for the resume session id (Kimi reports it
         there, not in the stdout stream).
 

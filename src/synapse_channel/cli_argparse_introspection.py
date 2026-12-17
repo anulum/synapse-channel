@@ -78,7 +78,7 @@ def snapshot_subparsers(
 
     Parameters
     ----------
-    action : argparse._SubParsersAction
+    action : _SubParsers
         The subparser group about to be extended.
 
     Returns
@@ -98,7 +98,7 @@ def restore_subparsers(action: _SubParsers, snapshot: SubparserSnapshot) -> None
 
     Parameters
     ----------
-    action : argparse._SubParsersAction
+    action : _SubParsers
         The subparser group to restore.
     snapshot : SubparserSnapshot
         What :func:`snapshot_subparsers` recorded for the same ``action``.

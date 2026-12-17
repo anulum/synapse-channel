@@ -43,12 +43,12 @@ def load_pricing_table(path: str | None) -> dict[str, ModelPrice] | None:
 
     Parameters
     ----------
-    path : str or None
+    path : str | None
         Path to a JSON object mapping model id to ``{"input_per_1k", "output_per_1k"}``.
 
     Returns
     -------
-    dict[str, ModelPrice] or None
+    dict[str, ModelPrice] | None
         Parsed pricing table, or ``None`` when no path is given.
 
     Raises
@@ -78,12 +78,12 @@ def _load_budgets(path: str | None) -> dict[str, float] | None:
 
     Parameters
     ----------
-    path : str or None
+    path : str | None
         Path to a JSON object mapping agent identity to a numeric spend ceiling.
 
     Returns
     -------
-    dict[str, float] or None
+    dict[str, float] | None
         Parsed budget table, or ``None`` when no path is given.
 
     Raises

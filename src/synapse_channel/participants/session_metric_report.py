@@ -61,7 +61,7 @@ class SessionMetricRecord:
         Cumulative metered spend across turns.
     total_latency_seconds : float
         Cumulative wall-clock time spent in turns.
-    max_rate_limit_utilisation : float or None
+    max_rate_limit_utilisation : float | None
         Highest rate-limit utilisation seen on any turn, or ``None`` when never reported.
     last_input_tokens : int
         The most recent turn's input tokens — the current context-pressure signal.
@@ -124,7 +124,7 @@ class SessionMetricTotals:
         Total cumulative spend across sessions.
     total_latency_seconds : float
         Total cumulative turn latency across sessions.
-    max_rate_limit_utilisation : float or None
+    max_rate_limit_utilisation : float | None
         Highest rate-limit utilisation seen across any session, or ``None`` when never reported.
     """
 
@@ -178,9 +178,9 @@ def run_session_metric_report(
 
     Parameters
     ----------
-    db_path : str or pathlib.Path
+    db_path : str | Path
         Path to a hub event-store database.
-    key_file : str or pathlib.Path or None, optional
+    key_file : str | Path | None, default=None
         Owner-only SQLCipher key for an encrypted event store.
 
     Returns
@@ -214,7 +214,7 @@ def build_session_metric_report(events: Sequence[StoredEvent]) -> SessionMetricR
 
     Parameters
     ----------
-    events : collections.abc.Sequence[StoredEvent]
+    events : Sequence[StoredEvent]
         Durable events read from a hub event store.
 
     Returns

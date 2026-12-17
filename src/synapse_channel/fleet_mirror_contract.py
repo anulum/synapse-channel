@@ -144,7 +144,7 @@ def parse_mirror(raw: str) -> dict[str, Any]:
 
     Returns
     -------
-    dict
+    dict[str, Any]
         Original versioned envelope and complete provenance/conflict evidence.
 
     Raises

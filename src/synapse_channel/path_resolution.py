@@ -26,12 +26,12 @@ def resolve_weakly_fail_closed(path: Path) -> Path:
 
     Parameters
     ----------
-    path : pathlib.Path
+    path : Path
         Absolute or current-directory-relative path to canonicalise.
 
     Returns
     -------
-    pathlib.Path
+    Path
         An absolute path with every existing symlink resolved.
 
     Raises

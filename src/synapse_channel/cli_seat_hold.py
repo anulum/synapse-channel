@@ -37,7 +37,7 @@ def add_parsers(subparsers: _SubParsers) -> None:
 
     Parameters
     ----------
-    subparsers : argparse._SubParsersAction
+    subparsers : _SubParsers
         The top-level subcommand registry.
     """
     parser = subparsers.add_parser(

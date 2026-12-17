@@ -167,7 +167,7 @@ def keep(
 
     Returns
     -------
-    tuple of (int, int)
+    tuple[int, int]
         How many screens were written and how many were removed.
     """
     folder = directory / "screens"

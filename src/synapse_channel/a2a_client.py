@@ -104,17 +104,17 @@ class A2AOutboundClient:
     ----------
     endpoint_url : str
         Absolute base URL of the peer (e.g. ``http://127.0.0.1:8877``).
-    token : str or None, optional
+    token : str | None, default=None
         Bearer token for protected routes.
-    timeout : float, optional
+    timeout : float, default=10.0
         Per-request timeout in seconds.
-    ssl_context : ssl.SSLContext or None, optional
+    ssl_context : ssl.SSLContext | None, default=None
         TLS context for ``https`` endpoints.
-    ca_file : str or pathlib.Path or None, optional
+    ca_file : str | Path | None, default=None
         PEM trust anchor when building a default HTTPS context.
-    tls_insecure : bool, optional
+    tls_insecure : bool, default=False
         Skip certificate verification for local self-signed drills only.
-    allow_insecure_http : bool, optional
+    allow_insecure_http : bool, default=False
         Explicitly accept sending ``token`` over plaintext HTTP outside a
         literal loopback IP. Disabled by default.
     """
@@ -183,7 +183,7 @@ class A2AOutboundClient:
 
         Returns
         -------
-        dict[str, Any]
+        JsonMap
             The SendMessageResponse body (``task`` and/or ``message``).
         """
         mid = message_id or f"outbound-{uuid.uuid4().hex[:12]}"
@@ -239,7 +239,7 @@ class A2AOutboundClient:
 
         Returns
         -------
-        dict[str, Any]
+        JsonMap
             Receipt with card name, task id, send response, and fetched task.
         """
         card = self.get_agent_card()

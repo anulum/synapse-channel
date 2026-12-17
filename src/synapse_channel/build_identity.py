@@ -68,7 +68,7 @@ def changelog_release(text: str) -> tuple[str, bool]:
 
     Returns
     -------
-    tuple of str and bool
+    tuple[str, bool]
         The release version, and whether the unreleased section has a body.
 
     Raises
@@ -111,12 +111,12 @@ def published_release(root: Path | None = None) -> str | None:
 
     Parameters
     ----------
-    root : pathlib.Path or None, optional
+    root : Path | None, default=None
         Candidate source root. An install prefix returns ``None``.
 
     Returns
     -------
-    str or None
+    str | None
         The published release, or ``None`` when the changelog cannot be read.
     """
     if root is None:
@@ -164,7 +164,7 @@ def source_commit(root: Path | None = None) -> str:
 
     Parameters
     ----------
-    root : pathlib.Path or None, optional
+    root : Path | None, default=None
         Candidate source root. Defaults to the directory two levels above
         this module, which is the repository root in a source checkout and
         a prefix directory in a typical install.
@@ -210,16 +210,16 @@ def development_mark_lines(
 
     Parameters
     ----------
-    version : str, optional
+    version : str, default=__version__
         Package version to compare with the changelog release.
-    changelog : str or None, optional
+    changelog : str | None, default=None
         Changelog text. ``None`` reads this source checkout.
-    root : pathlib.Path or None, optional
+    root : Path | None, default=None
         Source root used when ``changelog`` is omitted.
 
     Returns
     -------
-    tuple of str
+    tuple[str, ...]
         One mark, or empty when this build is the published release.
     """
     if changelog is None:
@@ -268,7 +268,7 @@ def wheel_digest_from_direct_url(document: str) -> str | None:
 
     Returns
     -------
-    str or None
+    str | None
         The recorded sha256, or ``None`` when the metadata cannot supply one.
         A ``file:`` URL is never opened or hashed.
     """
@@ -280,12 +280,12 @@ def installed_wheel_report(distribution: str = DISTRIBUTION) -> tuple[str, str |
 
     Parameters
     ----------
-    distribution : str, optional
+    distribution : str, default=DISTRIBUTION
         Distribution name. Defaults to ``synapse-channel``.
 
     Returns
     -------
-    tuple of str and str or None
+    tuple[str, str | None]
         ``("recorded", digest)`` when ``direct_url.json`` records a sha256,
         ``("digest_not_recorded", None)`` when ``WHEEL`` metadata is present
         but no digest was recorded, or ``("not_a_wheel", None)`` for an
@@ -315,12 +315,12 @@ def installed_wheel_digest(distribution: str = DISTRIBUTION) -> str | None:
 
     Parameters
     ----------
-    distribution : str, optional
+    distribution : str, default=DISTRIBUTION
         Distribution name. Defaults to ``synapse-channel``.
 
     Returns
     -------
-    str or None
+    str | None
         The recorded digest. A wheel whose digest was not recorded and an
         install that is not a wheel both return ``None``; use
         :func:`installed_wheel_report` to tell those apart.
@@ -334,7 +334,7 @@ def declared_profile(env: Mapping[str, str] | None = None) -> tuple[str, str]:
 
     Parameters
     ----------
-    env : mapping of str to str or None, optional
+    env : Mapping[str, str] | None, default=None
         Environment to read. A known ``SYNAPSE_QUALIFIED_PROFILE`` selects
         that name and the source ``environment``. An unset or unknown value
         stays the package default, ``loopback``, with source
@@ -343,7 +343,7 @@ def declared_profile(env: Mapping[str, str] | None = None) -> tuple[str, str]:
 
     Returns
     -------
-    tuple of str and str
+    tuple[str, str]
         Profile name and source.
     """
     source_env = os.environ if env is None else env
@@ -367,7 +367,7 @@ def _declared_profile_fields(
 
     Returns
     -------
-    tuple of str and str
+    tuple[str, str]
         Profile name and source.
 
     Raises
@@ -399,23 +399,23 @@ def identity_mapping(
 
     Parameters
     ----------
-    version : str, optional
+    version : str, default=__version__
         Package version.
-    commit : str or None, optional
+    commit : str | None, default=None
         Source commit. ``None`` reads the checkout.
-    wheel : str or None, optional
+    wheel : str | None, default=None
         Wheel digest used when ``discover_wheel`` is false.
-    discover_wheel : bool, optional
+    discover_wheel : bool, default=True
         Read the installed distribution when true.
-    profile : str or None, optional
+    profile : str | None, default=None
         Declared profile name. ``None`` reads the environment together with
         ``profile_source``.
-    profile_source : str or None, optional
+    profile_source : str | None, default=None
         ``environment`` or ``package default`` when ``profile`` is set.
 
     Returns
     -------
-    dict
+    dict[str, object]
         Version, commit, wheel digest or ``None``, declared profile, its
         source, and development marks.
     """
@@ -456,7 +456,7 @@ def identity_lines(
 
     Returns
     -------
-    tuple of str
+    tuple[str, ...]
         One artefact, one declared profile, and any unreleased-feature marks.
     """
     identity = identity_mapping(

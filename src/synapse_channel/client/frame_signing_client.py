@@ -36,13 +36,13 @@ REQUIRED = "required"
 class ClientFrameSession:
     """The signing session of one connection.
 
-    Parameters
+    Attributes
     ----------
     hub_id : str
         The hub named in the welcome.
     session_nonce : str
         The connection's session nonce from the welcome.
-    seq : int, optional
+    seq : int, default=0
         Sequence of the last signed frame; the next one is ``seq + 1``.
     """
 

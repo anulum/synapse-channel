@@ -129,7 +129,7 @@ def default_marker_dir(environ: Mapping[str, str] | None = None) -> Path:
 
     Parameters
     ----------
-    environ : Mapping[str, str] or None
+    environ : Mapping[str, str] | None, default=None
         The environment; defaults to :data:`os.environ`.
 
     Returns
@@ -845,7 +845,7 @@ async def hold_seat(
     ----------
     identity : str
         The seat's Synapse identity.
-    nonce : str or None
+    nonce : str | None
         This start's fresh token; the marker file is named by it. ``None``
         makes a fresh one, so a start from a recorded command never reuses one.
     argv : Sequence[str]

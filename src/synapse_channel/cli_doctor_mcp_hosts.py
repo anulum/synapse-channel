@@ -70,17 +70,17 @@ class McpServerDefinition:
         ``"claude"`` or ``"codex"``.
     scope : str
         Where the host reads it: ``user``, ``local``, ``project``, ``plugin`` or ``profile``.
-    source : pathlib.Path
+    source : Path
         The configuration file (or plugin directory) holding it.
     name : str
         The server name the host shows.
-    command : str or None
+    command : str | None
         The executable of a stdio server.
     args : tuple[str, ...]
         Its arguments.
-    url : str or None
+    url : str | None
         The endpoint of a remote server.
-    plugin_state : str or None
+    plugin_state : str | None, default=None
         For the Synapse Claude plugin, its custody state (``owned``, ``modified``,
         ``foreign``); ``None`` for every other definition.
     """
@@ -182,9 +182,9 @@ def scan_host_sources(*, home: Path, project: Path, env: Mapping[str, str]) -> H
 
     Parameters
     ----------
-    home : pathlib.Path
+    home : Path
         The user's home directory.
-    project : pathlib.Path
+    project : Path
         The project whose local and project scopes apply.
     env : Mapping[str, str]
         Environment; ``CLAUDE_CONFIG_DIR`` and ``CODEX_HOME`` relocate the host files.
@@ -272,11 +272,11 @@ def classify_definition(
     ----------
     definition : McpServerDefinition
         The definition to judge.
-    synapse_binary : pathlib.Path or None
+    synapse_binary : Path | None
         This installation's ``synapse`` executable, when it can be resolved.
-    python_executable : pathlib.Path
+    python_executable : Path
         The interpreter running this installation (``python -m synapse_channel``).
-    which : Callable[[str], str or None]
+    which : Callable[[str], str | None]
         Resolves a bare command name the way the host's ``PATH`` would.
 
     Returns

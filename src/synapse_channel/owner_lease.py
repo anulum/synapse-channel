@@ -48,13 +48,13 @@ def lease_path(identity: str, *, base: Path | None = None) -> Path:
     identity : str
         The connection name whose ownership lease this is (for a waiter, its
         ``-rx`` connect name; for a one-shot verb, the bare identity it binds).
-    base : pathlib.Path or None, optional
+    base : Path | None, default=None
         Directory to hold lease files. ``None`` uses ``~/synapse/owner-lease``,
         a sibling of the mailbox-cursor directory and the hub's durable feed.
 
     Returns
     -------
-    pathlib.Path
+    Path
         The path to this identity's lease-token file.
     """
     directory = base if base is not None else Path.home() / "synapse" / "owner-lease"
@@ -66,7 +66,7 @@ def load_lease(path: str | Path) -> str:
 
     Parameters
     ----------
-    path : str or pathlib.Path
+    path : str | Path
         File holding the single-line lease token.
 
     Returns
@@ -99,7 +99,7 @@ def save_lease(path: str | Path, token: str) -> None:
 
     Parameters
     ----------
-    path : str or pathlib.Path
+    path : str | Path
         Destination lease-token file.
     token : str
         The lease token to store; empty removes any stored token.
@@ -134,7 +134,7 @@ def lease_agent_kwargs(path: Path | None) -> dict[str, Any]:
 
     Parameters
     ----------
-    path : pathlib.Path or None
+    path : Path | None
         The identity's lease-token file, from :func:`lease_path`. ``None``
         returns an empty mapping — the connection does not participate in
         leasing at all, which keeps tests and pre-lease callers byte-identical

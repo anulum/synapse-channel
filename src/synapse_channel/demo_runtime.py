@@ -54,9 +54,9 @@ class DemoInbox:
         ----------
         predicate : Callable[[dict[str, Any]], bool]
             Filter used to identify the expected hub message.
-        start : int, optional
+        start : int, default=0
             First inbox index considered. Defaults to ``0``.
-        timeout : float, optional
+        timeout : float, default=5.0
             Maximum seconds to wait. Defaults to ``5.0``.
 
         Returns

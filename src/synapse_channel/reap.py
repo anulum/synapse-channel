@@ -141,7 +141,7 @@ def private_runtime_parent(env: Mapping[str, str] | None = None) -> Path:
 
     Parameters
     ----------
-    env : Mapping[str, str] or None, optional
+    env : Mapping[str, str] | None, default=None
         Environment mapping; defaults to ``os.environ``.
 
     Returns
@@ -168,7 +168,7 @@ def runtime_dir(env: Mapping[str, str] | None = None) -> Path:
 
     Parameters
     ----------
-    env : Mapping[str, str] or None, optional
+    env : Mapping[str, str] | None, default=None
         Environment mapping to read ``XDG_RUNTIME_DIR`` from; defaults to
         ``os.environ``.
 
@@ -190,7 +190,7 @@ def provider_runtime_dir(env: Mapping[str, str] | None = None) -> Path:
 
     Parameters
     ----------
-    env : Mapping[str, str] or None, optional
+    env : Mapping[str, str] | None, default=None
         Environment mapping; defaults to ``os.environ``.
 
     Returns
@@ -220,7 +220,7 @@ def read_waiter_pid(path: Path) -> int | None:
 
     Returns
     -------
-    int or None
+    int | None
         A positive signed 32-bit PID, or None for malformed records.
 
     Raises
@@ -248,7 +248,7 @@ def find_waiter_pid(path: Path) -> int | None:
 
     Returns
     -------
-    int or None
+    int | None
         The recorded PID, or None for invalid or inaccessible records.
         Callers starting a replacement use ``read_waiter_pid`` directly
         so they can report unexpected I/O errors.
@@ -354,11 +354,11 @@ def discover_waiters(
     ----------
     identity : ReapIdentity
         Resolved ``syn`` identity whose sidecar should be listed.
-    runtime : Path or None, optional
+    runtime : Path | None, default=None
         Runtime directory override for tests. Defaults to ``runtime_dir(env)``.
-    env : Mapping[str, str] or None, optional
+    env : Mapping[str, str] | None, default=None
         Environment mapping used when ``runtime`` is omitted.
-    cmdline_reader : callable, optional
+    cmdline_reader : CmdlineReader, default=read_proc_cmdline
         Process argv reader. Defaults to ``/proc/<pid>/cmdline``.
 
     Returns
@@ -407,13 +407,13 @@ def reap_waiter(
         Resolved identity whose waiter pidfile is authoritative.
     pid : int
         PID requested by the operator.
-    runtime : Path or None, optional
+    runtime : Path | None, default=None
         Runtime directory override for tests.
-    env : Mapping[str, str] or None, optional
+    env : Mapping[str, str] | None, default=None
         Environment mapping used when ``runtime`` is omitted.
-    cmdline_reader : callable, optional
+    cmdline_reader : CmdlineReader, default=read_proc_cmdline
         Process argv reader.
-    killer : callable, optional
+    killer : ProcessKiller, default=os.kill
         Signal sender. Defaults to ``os.kill``.
 
     Returns
@@ -450,7 +450,7 @@ class StaleVerdict:
     ----------
     waiter : WaiterProcess
         The candidate as discovered from its pidfile and argv.
-    owner_pid : int or None
+    owner_pid : int | None
         Process the waiter serves (recorded ``--owner-pid`` or the terminal PID
         embedded in the identity), when one is nameable.
     action : str

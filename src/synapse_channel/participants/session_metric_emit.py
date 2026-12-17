@@ -71,7 +71,7 @@ async def emit_session_metric(
         Poster that appends the note to the progress ledger (e.g. ``SynapseAgent.post_progress``).
     session_id : str
         Identifier correlating snapshots of the same session; recorded as the note's task id.
-    task_id : str, optional
+    task_id : str, default=""
         The coordination task the session is advancing (the claim or board task id), carried in
         the note body so a reader can correlate the session's telemetry to the coordination work.
         Empty (the default) omits it, leaving the body unchanged.

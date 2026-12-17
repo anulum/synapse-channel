@@ -45,7 +45,7 @@ STATUS_MEANINGS: dict[ConformanceStatus, str] = {
 class A2AConformanceRow:
     """One row in the A2A conformance matrix.
 
-    Parameters
+    Attributes
     ----------
     area : str
         Protocol area, such as ``"operation"`` or ``"binding"``.
@@ -315,7 +315,7 @@ def conformance_rows(*, status: ConformanceStatus | None = None) -> tuple[A2ACon
 
     Parameters
     ----------
-    status : ConformanceStatus or None, optional
+    status : ConformanceStatus | None, default=None
         Status filter. ``None`` returns every row.
 
     Returns
@@ -333,7 +333,7 @@ def conformance_report(*, status: ConformanceStatus | None = None) -> dict[str, 
 
     Parameters
     ----------
-    status : ConformanceStatus or None, optional
+    status : ConformanceStatus | None, default=None
         Status filter. ``None`` returns every row.
 
     Returns
@@ -356,7 +356,7 @@ def render_conformance_markdown(*, status: ConformanceStatus | None = None) -> s
 
     Parameters
     ----------
-    status : ConformanceStatus or None, optional
+    status : ConformanceStatus | None, default=None
         Status filter. ``None`` renders every row.
 
     Returns

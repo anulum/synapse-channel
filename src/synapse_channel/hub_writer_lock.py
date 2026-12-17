@@ -51,12 +51,12 @@ def hub_writer_lock_path(db_path: str | Path) -> Path:
 
     Parameters
     ----------
-    db_path : str or pathlib.Path
+    db_path : str | Path
         Filesystem path of the hub's SQLite event store.
 
     Returns
     -------
-    pathlib.Path
+    Path
         Resolved path with :data:`HUB_WRITER_LOCK_SUFFIX` appended.
 
     Raises
@@ -88,9 +88,9 @@ def hold_hub_writer_lock(
 
     Parameters
     ----------
-    db_path : str or pathlib.Path
+    db_path : str | Path
         On-disk event-store path.
-    purpose : str, optional
+    purpose : str, default="hub event store writer lock"
         Human label placed in security and acquisition failure messages.
 
     Yields
@@ -140,9 +140,9 @@ def hold_hub_writer_locks(
 
     Parameters
     ----------
-    db_paths : iterable of str or pathlib.Path
+    db_paths : Iterable[str | Path]
         On-disk event-store paths to lock for the duration of an offline write.
-    purpose : str, optional
+    purpose : str, default="hub event store writer lock"
         Human label placed in security and acquisition failure messages.
 
     Yields

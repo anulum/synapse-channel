@@ -91,7 +91,7 @@ def select_mode(
     ----------
     participant_count : int
         How many participants will take part.
-    moderator_available : bool, optional
+    moderator_available : bool, default=False
         Whether a moderator participant can synthesise. When true and there are enough
         participants to warrant a chair, a symposium is chosen.
 

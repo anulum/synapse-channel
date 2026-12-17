@@ -86,7 +86,7 @@ def read_outcome(path: Path) -> tuple[str, str]:
 
     Parameters
     ----------
-    path : pathlib.Path
+    path : Path
         A JSON outcome report, for example from ``synapse worker-session``.
 
     Returns
@@ -174,19 +174,19 @@ def verify_file_change(
 
     Parameters
     ----------
-    path : pathlib.Path
+    path : Path
         The file the work was to produce or change.
     sha256 : str
         Lower-case hex SHA-256 of the requested content.
     operation_id : str
         The operation being verified.
-    communication : str, optional
+    communication : str, default="not_supplied"
         The boundary state from the outcome report, or ``not_supplied``.
-    tests : sequence of str, optional
+    tests : Sequence[str], default=()
         The change's own tests as an argv, run only when the content matches.
-    cwd : pathlib.Path or None, optional
+    cwd : Path | None, default=None
         Directory for the tests; defaults to the file's directory.
-    timeout : float, optional
+    timeout : float, default=300.0
         Seconds the tests may run.
 
     Returns
@@ -310,7 +310,7 @@ def verify_git_publication(
 
     Parameters
     ----------
-    repo : pathlib.Path
+    repo : Path
         Local repository that knows ``remote``.
     remote : str
         Remote name or URL.
@@ -320,11 +320,11 @@ def verify_git_publication(
         Full 40-hex commit identity that was to be published.
     operation_id : str
         The operation being verified.
-    communication : str, optional
+    communication : str, default="not_supplied"
         The boundary state from the outcome report, or ``not_supplied``.
-    timeout : float, optional
+    timeout : float, default=60.0
         Seconds each git call may take.
-    attempt : AttemptCheck or None, optional
+    attempt : AttemptCheck | None, default=None
         The attempt whose marker is read beside the branch.
 
     Returns

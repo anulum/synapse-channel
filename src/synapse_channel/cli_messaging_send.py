@@ -137,7 +137,7 @@ def undelivered_hook(
 
     Parameters
     ----------
-    folder : str or None
+    folder : str | None
         The records folder (``--undelivered-dir`` or ``SYNAPSE_UNDELIVERED_DIR``).
     target, message, channel : str
         The send's recipient, text and channel.
@@ -146,7 +146,7 @@ def undelivered_hook(
 
     Returns
     -------
-    callable or None
+    RefusalHook | None
         A hook for :func:`_send`, or ``None`` when no folder is configured.
     """
     if not folder:

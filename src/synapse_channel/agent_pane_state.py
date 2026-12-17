@@ -306,7 +306,7 @@ def screen_is_safe_for_submit(
         Supported terminal provider whose composer markers are used.
     screen : str
         Current visible terminal capture; never included in the reason.
-    required_text : str or None, optional
+    required_text : str | None, default=None
         Complete previously staged hint to verify through terminal wrapping.
 
     Returns
@@ -445,12 +445,12 @@ def bound_screen_safety(
         Current bounded pane capture.
     runner : CommandRunner
         Bound process runner used for native editor probes.
-    required_text : str or None, optional
+    required_text : str | None, default=None
         Exact staged hint to verify; None requires empty native input.
 
     Returns
     -------
-    tuple of bool, str
+    tuple[bool, str]
         Admission result and caller-safe reason. A matching staged hint also
         records its verification for later recovery.
     """
@@ -568,7 +568,7 @@ def provider_compatibility(
 
     Parameters
     ----------
-    provider : str or None
+    provider : str | None
         Detected provider or None when no supported profile is present.
     state : str
         Current pane readiness classification.
@@ -579,7 +579,7 @@ def provider_compatibility(
 
     Returns
     -------
-    tuple of bool, str
+    tuple[bool, str]
         Compatibility assessment and its explanation. An aligned process still
         requires current input checks before a wake may be submitted.
     """

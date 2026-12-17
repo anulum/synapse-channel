@@ -69,19 +69,19 @@ async def serve_stdio(
 
     Parameters
     ----------
-    uri : str, optional
+    uri : str, default=DEFAULT_HUB_URI
         Hub WebSocket URI.
-    name : str, optional
+    name : str, default=DEFAULT_BRIDGE_NAME
         Identity to register on the hub.
-    token : str or None, optional
+    token : str | None, default=None
         Shared-secret token for a secured hub.
-    request_timeout : float, optional
+    request_timeout : float, default=DEFAULT_REQUEST_TIMEOUT
         Seconds to await a hub reply before reporting no response. Defaults to
         :data:`DEFAULT_REQUEST_TIMEOUT`.
-    ready_timeout : float, optional
+    ready_timeout : float, default=5.0
         Seconds to wait for the bridge agent handshake before reporting the hub
         unreachable. Defaults to ``5.0``.
-    roles : Iterable[str], optional
+    roles : Iterable[str], default=()
         Full role identities the bridge answers to.
     inbox_feed, inbox_cursor : str, pathlib.Path, or None, optional
         Local durable relay feed and byte cursor overrides for ``synapse_inbox``.

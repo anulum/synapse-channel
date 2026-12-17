@@ -69,13 +69,13 @@ class _BusPublisher:
         Hub WebSocket URI.
     target : str
         Recipient for published results; ``"all"`` broadcasts to the room.
-    token : str or None
+    token : str | None
         Shared-secret token for a secured hub.
     agent_factory : AgentFactory
         Factory for the bus client; injectable so tests record sends without a hub.
     ready_timeout : float
         Seconds to wait for the hub connection to become ready.
-    emit_usage : bool
+    emit_usage : bool, default=False
         When true, post an opt-in model-usage note alongside each published result, feeding the
         core accounting report. Off by default, honouring the core's no-telemetry stance.
     """
@@ -188,17 +188,17 @@ class BusExchange:
         Participant that answers first.
     reactor : Participant
         Participant that reacts to the opener.
-    uri : str, optional
+    uri : str, default=DEFAULT_HUB_URI
         Hub WebSocket URI.
-    target : str, optional
+    target : str, default="all"
         Recipient for the published results; ``"all"`` broadcasts to the room.
-    token : str or None, optional
+    token : str | None, default=None
         Shared-secret token for a secured hub.
-    agent_factory : AgentFactory, optional
+    agent_factory : AgentFactory, default=SynapseAgent
         Factory for the bus client; injectable so tests record sends without a hub.
-    ready_timeout : float, optional
+    ready_timeout : float, default=5.0
         Seconds to wait for the hub connection to become ready.
-    emit_usage : bool, optional
+    emit_usage : bool, default=False
         When true, post an opt-in model-usage note alongside each published result so the core
         accounting report sees the spend. Off by default, honouring the no-telemetry stance.
     """
@@ -243,12 +243,12 @@ class BusExchange:
             The prompt put to both participants.
         topic_id : str
             Correlation id stamped on both turns and carried on each bus payload.
-        shared_context : str, optional
+        shared_context : str, default=""
             Common framing prepended to each participant's context.
 
         Returns
         -------
-        ExchangeTranscript or None
+        ExchangeTranscript | None
             The completed transcript, or ``None`` when the hub could not be reached.
         """
         async with self._publisher.session() as post:
@@ -274,17 +274,17 @@ class BusConversation:
     participants : Sequence[Participant]
         Cycled one per round (wrap each in a
         :class:`~synapse_channel.participants.continuity.ContinuitySeat` for memory).
-    uri : str, optional
+    uri : str, default=DEFAULT_HUB_URI
         Hub WebSocket URI.
-    target : str, optional
+    target : str, default="all"
         Recipient for the published results; ``"all"`` broadcasts to the room.
-    token : str or None, optional
+    token : str | None, default=None
         Shared-secret token for a secured hub.
-    agent_factory : AgentFactory, optional
+    agent_factory : AgentFactory, default=SynapseAgent
         Factory for the bus client; injectable so tests record sends without a hub.
-    ready_timeout : float, optional
+    ready_timeout : float, default=5.0
         Seconds to wait for the hub connection to become ready.
-    emit_usage : bool, optional
+    emit_usage : bool, default=False
         When true, post an opt-in model-usage note alongside each published result so the core
         accounting report sees the spend. Off by default, honouring the no-telemetry stance.
     """
@@ -331,15 +331,15 @@ class BusConversation:
             Maximum number of turns to run.
         topic_id : str
             Correlation id stamped on every turn and bus payload.
-        shared_context : str, optional
+        shared_context : str, default=""
             Common framing prepended to every turn's context.
-        budget_usd : float or None, optional
+        budget_usd : float | None, default=None
             Reported-cost stop threshold, checked after completed turns. It can
             overshoot and does not cover unreported charges; see ``conduct_conversation``.
 
         Returns
         -------
-        ConversationTranscript or None
+        ConversationTranscript | None
             The transcript, or ``None`` when the hub could not be reached.
         """
         async with self._publisher.session() as post:
@@ -365,19 +365,19 @@ class BusConvocation:
         Bus identity the convocation publishes under.
     participants : Sequence[Participant]
         The panel that answers each round.
-    moderator : Participant or None, optional
+    moderator : Participant | None, default=None
         Synthesises the final answer; required for a mode that uses one.
-    uri : str, optional
+    uri : str, default=DEFAULT_HUB_URI
         Hub WebSocket URI.
-    target : str, optional
+    target : str, default="all"
         Recipient for the published results; ``"all"`` broadcasts to the room.
-    token : str or None, optional
+    token : str | None, default=None
         Shared-secret token for a secured hub.
-    agent_factory : AgentFactory, optional
+    agent_factory : AgentFactory, default=SynapseAgent
         Factory for the bus client; injectable so tests record sends without a hub.
-    ready_timeout : float, optional
+    ready_timeout : float, default=5.0
         Seconds to wait for the hub connection to become ready.
-    emit_usage : bool, optional
+    emit_usage : bool, default=False
         When true, post an opt-in model-usage note alongside each published result so the core
         accounting report sees the spend. Off by default, honouring the no-telemetry stance.
     """
@@ -426,15 +426,15 @@ class BusConvocation:
             The conversation mode to run.
         topic_id : str
             Correlation id stamped on every turn and bus payload.
-        shared_context : str, optional
+        shared_context : str, default=""
             Common framing prepended to every turn's context.
-        budget_usd : float or None, optional
+        budget_usd : float | None, default=None
             Reported-cost stop threshold between completed rounds and before
             synthesis; it does not reserve or cap billing. See ``convene``.
 
         Returns
         -------
-        ConvocationTranscript or None
+        ConvocationTranscript | None
             The transcript, or ``None`` when the hub could not be reached.
         """
         async with self._publisher.session() as post:
@@ -472,23 +472,23 @@ class BusOrchestration:
         The task's required capabilities and expected token sizes, used to route every round.
     thresholds : AdvisorThresholds
         The advisor's thresholds; an ``over-budget`` signal also bounds the run.
-    uri : str, optional
+    uri : str, default=DEFAULT_HUB_URI
         Hub WebSocket URI.
-    target : str, optional
+    target : str, default="all"
         Recipient for the published results; ``"all"`` broadcasts to the room.
-    token : str or None, optional
+    token : str | None, default=None
         Shared-secret token for a secured hub.
-    agent_factory : AgentFactory, optional
+    agent_factory : AgentFactory, default=SynapseAgent
         Factory for the bus client; injectable so tests record sends without a hub.
-    ready_timeout : float, optional
+    ready_timeout : float, default=5.0
         Seconds to wait for the hub connection to become ready.
-    emit_usage : bool, optional
+    emit_usage : bool, default=False
         When true, post an opt-in model-usage note alongside each published result so the core
         accounting report sees the spend. Off by default, honouring the no-telemetry stance.
-    emit_metrics : bool, optional
+    emit_metrics : bool, default=False
         When true, persist an opt-in durable ``session_metric`` snapshot to the hub after each
         round, feeding the session-metric report. Off by default, honouring the no-telemetry stance.
-    auto_action : AutoActionDispatch or None, optional
+    auto_action : AutoActionDispatch | None, default=None
         When supplied, each round's advice is reacted to with the dispatch's armed, handled actions
         (opt-in; ``None`` reacts to nothing, leaving the advisor purely advisory).
     """
@@ -543,9 +543,9 @@ class BusOrchestration:
             Maximum number of turns to run.
         topic_id : str
             Correlation id stamped on every turn, published payload, and durable snapshot.
-        shared_context : str, optional
+        shared_context : str, default=""
             Common framing prepended to every turn's context.
-        task_id : str, optional
+        task_id : str, default=""
             The coordination task this deliberation advances (the claim or board task id), carried
             in every durable ``session_metric`` snapshot so a reader can correlate the session's
             telemetry to the coordination work. Empty (the default) omits it; distinct from
@@ -553,7 +553,7 @@ class BusOrchestration:
 
         Returns
         -------
-        OrchestrationTranscript or None
+        OrchestrationTranscript | None
             The deliberation transcript, or ``None`` when the hub could not be reached.
         """
         async with self._publisher.progress_session() as opened:

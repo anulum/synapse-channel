@@ -505,13 +505,13 @@ def inspect_mutation_governance(
 
     Parameters
     ----------
-    home : pathlib.Path
+    home : Path
         Home directory used for default user configuration.
-    project : pathlib.Path
+    project : Path
         Project directory used for repository-local hooks and the staged Git gate.
-    opencode_config_root : pathlib.Path or None, optional
+    opencode_config_root : Path | None, default=None
         OpenCode user configuration root, when explicitly selected.
-    claude_config_root : pathlib.Path or None, optional
+    claude_config_root : Path | None, default=None
         Claude user profile containing settings and installed plugin hooks.
         The default is the supplied home's ``.claude`` directory.
 

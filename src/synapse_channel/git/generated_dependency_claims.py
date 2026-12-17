@@ -323,11 +323,11 @@ def main(
 
     Parameters
     ----------
-    argv : sequence of str or None, optional
+    argv : Sequence[str] | None, default=None
         Command arguments, or the process arguments when omitted.
-    default_root : Path or None, optional
+    default_root : Path | None, default=None
         Checkout wrapper's default; an explicit ``--repo-root`` takes precedence.
-    builder : callable or None, optional
+    builder : Callable[[Path], Sequence[DependencyRecord]] | None, default=None
         Invocation-local configured map builder; the packaged builder is the default.
 
     Returns

@@ -34,7 +34,7 @@ def native_session_uuid(vendor: str, raw: str, *, error_type: type[ValueError] =
         Supported native client whose refusal names its own producer variable.
     raw : str
         Untrimmed identifier supplied by that client.
-    error_type : type[ValueError], optional
+    error_type : type[ValueError], default=ValueError
         Caller-owned refusal class, preserving MCP's released exception identity.
 
     Returns
@@ -68,7 +68,7 @@ def validate_native_prefix(prefix: str, *, error_type: type[ValueError] = ValueE
     ----------
     prefix : str
         Project and client components separated by one slash.
-    error_type : type of ValueError, optional
+    error_type : type[ValueError], default=ValueError
         Exception class exposed by the calling adapter.
 
     Raises
@@ -91,7 +91,7 @@ def native_session_name(
         Two-component routing prefix with at most 80 characters per component.
     identifier : str
         Full UUID already validated by :func:`native_session_uuid`.
-    error_type : type[ValueError], optional
+    error_type : type[ValueError], default=ValueError
         Caller-owned refusal class for an unusable prefix.
 
     Returns

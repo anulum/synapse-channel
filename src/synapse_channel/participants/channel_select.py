@@ -39,17 +39,17 @@ class ProviderCapabilities:
 
     Attributes
     ----------
-    mcp_reachable : bool
+    mcp_reachable : bool, default=False
         Whether the peer runs with the Synapse MCP tools and is already listening on the bus, so
         it can answer a relayed turn with no external nudge.
-    api_reachable : bool
+    api_reachable : bool, default=False
         Whether the provider exposes a reachable model API endpoint (e.g. a local Ollama server),
         which can be driven over HTTP without a subprocess.
-    headless_binary : str
+    headless_binary : str, default=""
         Name (or path) of the provider's headless CLI, e.g. ``"claude"`` or ``"ollama"``; empty
         when the provider has no headless driver. The headless channel counts only when this
         resolves on ``PATH``.
-    pty_session : bool
+    pty_session : bool, default=False
         Whether a tmux session is configured for the provider, making the PTY fallback usable.
     """
 
@@ -74,13 +74,13 @@ def select_channel(
     ----------
     capabilities : ProviderCapabilities
         The provider's reachable channels.
-    which : PathResolver, optional
+    which : PathResolver, default=shutil.which
         Resolver used to confirm the headless binary is present; defaults to
         :func:`shutil.which` and is injected in tests for a deterministic decision.
 
     Returns
     -------
-    ParticipantChannel or None
+    ParticipantChannel | None
         The selected channel, or ``None`` when the provider exposes no usable channel.
     """
     if capabilities.mcp_reachable:

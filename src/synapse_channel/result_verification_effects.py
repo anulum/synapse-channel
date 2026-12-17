@@ -167,7 +167,7 @@ class ServiceStartRecord:
         Positive process identifier of the deployed service.
     started_at : str
         Non-empty printable ASCII UTC timestamp text recorded at service startup.
-    schema : str
+    schema : str, default=START_RECORD_SCHEMA
         Fixed ``"synapse-service-start.v1"`` schema tag.
     """
 
@@ -478,26 +478,26 @@ def verify_deployment(
 
     Parameters
     ----------
-    report : pathlib.Path or None, optional
+    report : Path | None, default=None
         Legacy JSON health report with string fields ``revision`` and ``health``.
         Mutually exclusive with the generation-chain keyword arguments.
-    revision : str
+    revision : str, default=""
         Declared revision token without whitespace.
     operation_id : str
         Operation being verified.
-    communication : str, optional
+    communication : str, default="not_supplied"
         Boundary state from an outcome report, or ``not_supplied``.
-    chain : pathlib.Path or None, optional
+    chain : Path | None, default=None
         Owner-only ``synapse-generation.v1`` chain directory (chained mode).
-    start_record : pathlib.Path or None, optional
+    start_record : Path | None, default=None
         Path to the deployed service's ``synapse-service-start.v1`` file (chained mode).
-    base_generation : int or None, optional
+    base_generation : int | None, default=None
         Declared pre-state generation ``>= 0`` (chained mode).
-    base_artefact_sha256 : str or None, optional
+    base_artefact_sha256 : str | None, default=None
         Declared 64-hex pre-state artefact digest (64 zeros at ``base_generation == 0``).
-    artefact_sha256 : str or None, optional
+    artefact_sha256 : str | None, default=None
         Declared 64-hex target artefact digest at ``base_generation + 1``.
-    attempt_id : str or None, optional
+    attempt_id : str | None, default=None
         Attempt identifier expected to have published ``base_generation + 1``.
 
     Returns
@@ -621,7 +621,7 @@ def _applied_migration(
 
     Returns
     -------
-    tuple
+    tuple[str, tuple[object, ...] | None]
         An absence observation, empty when the identity was queried, and the
         matching row or ``None`` when that identity is not stored.
 
@@ -655,7 +655,7 @@ def schema_digest(database: Path) -> str:
 
     Parameters
     ----------
-    database : pathlib.Path
+    database : Path
         SQLite database opened read-only.
 
     Returns
@@ -699,7 +699,7 @@ def verify_migration(
 
     Parameters
     ----------
-    database : pathlib.Path
+    database : Path
         SQLite database the migration was supposed to change.
     migration : str
         Migration identity that must be stored in ``migration_column``.
@@ -707,7 +707,7 @@ def verify_migration(
         Lower-case hex SHA-256 of the requested schema text.
     operation_id : str
         The operation being verified.
-    communication : str, optional
+    communication : str, default="not_supplied"
         The boundary state from the outcome report, or ``not_supplied``.
     migrations_table, migration_column : str, optional
         Plain SQL identifiers of the applied-migration table and its identity

@@ -51,7 +51,7 @@ def account_process(pid: int) -> dict[str, object]:
 
     Returns
     -------
-    dict
+    dict[str, object]
         Observed counters, or ``status`` ``unavailable`` when the PID is gone.
         ``memory_guarantee`` is always ``none``.
 

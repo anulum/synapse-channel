@@ -137,11 +137,11 @@ def unresolved(
 
     Parameters
     ----------
-    directory : pathlib.Path
+    directory : Path
         Directory of the durable marks.
     now : datetime
         Current UTC time, used for ages.
-    question_after_seconds : float, optional
+    question_after_seconds : float, default=DEFAULT_QUESTION_AFTER_SECONDS
         Age from which a wake carries an operator question. A wake whose start
         time cannot be read always carries one.
 

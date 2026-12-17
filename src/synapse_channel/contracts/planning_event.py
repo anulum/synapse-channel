@@ -183,7 +183,7 @@ def read_event(
     ----------
     event : Mapping[str, Any]
         The stored event.
-    previous : Mapping[str, Any] or None
+    previous : Mapping[str, Any] | None
         The previous stored event of the same item, or ``None`` at the start.
     keys : KeyRing
         Public keys addressed by ``key_id``.
@@ -218,14 +218,14 @@ def read_chain(events: list[Mapping[str, Any]], keys: KeyRing) -> list[dict[str,
 
     Parameters
     ----------
-    events : list of Mapping[str, Any]
+    events : list[Mapping[str, Any]]
         One item's log, oldest first. Several items may be interleaved.
     keys : KeyRing
         Public keys addressed by ``key_id``.
 
     Returns
     -------
-    list of dict[str, Any]
+    list[dict[str, Any]]
         Each event at schema version 1.
     """
     if not isinstance(events, list):
@@ -243,7 +243,7 @@ def rebuild_index(events: Sequence[Mapping[str, Any]]) -> bytes:
 
     Parameters
     ----------
-    events : list of Mapping[str, Any]
+    events : Sequence[Mapping[str, Any]]
         Events already read, oldest first.
 
     Returns

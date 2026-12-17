@@ -76,11 +76,11 @@ def read_mailbox_standings(
 
     Parameters
     ----------
-    db : pathlib.Path
+    db : Path
         The hub's event store (its ``--db``).
-    key_file : str or pathlib.Path or None, optional
+    key_file : str | Path | None, default=None
         Owner-only SQLCipher key of an encrypted store.
-    row_mac_key : str or pathlib.Path or None, optional
+    row_mac_key : str | Path | None, default=None
         The store's row-authentication key; ``<db>.rowmac.key`` is used when
         it exists and none is named.
 
@@ -147,12 +147,12 @@ def find_orphans(
         The reference wall-clock time.
     command : str
         The command name used in error messages.
-    roster_probe : RosterProbe, optional
+    roster_probe : RosterProbe, default=fetch_doctor_roster
         Reads the hub's live roster for ``--live``.
 
     Returns
     -------
-    tuple or None
+    tuple[list[MailboxStanding], tuple[str, ...] | None] | None
         The orphans (most pending mail first) and the live roster (``None``
         without ``--live``), or ``None`` after printing why the store or the
         roster could not be read.
@@ -192,7 +192,7 @@ def add_query_arguments(
     ----------
     parser : argparse.ArgumentParser
         The action's parser.
-    name_default : str or None
+    name_default : str | None
         Default of ``--name``; ``None`` makes ``--name`` required.
     name_help : str
         Help text of ``--name``.

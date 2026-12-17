@@ -71,7 +71,7 @@ class HubIntent:
         The effect's target: for a file, its absolute ``path`` and the ``sha256``
         it must hold after the run; for a component's own state, as
         :func:`component_target` builds it.
-    effect : str
+    effect : str, default="file"
         ``file`` or ``component_state``.
     """
 

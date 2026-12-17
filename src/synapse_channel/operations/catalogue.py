@@ -63,10 +63,10 @@ class Catalogue:
 
     Parameters
     ----------
-    rows : iterable of OperationRow
+    rows : Iterable[OperationRow], default=()
         The rows. A row whose name holds a word that is not registered, and a
         second row with the same identity, are refused.
-    vocabulary : Vocabulary or None
+    vocabulary : Vocabulary | None, default=None
         The registered words; the vocabulary shipped with the package by default.
     """
 
@@ -330,9 +330,9 @@ def admission_refusal(row: OperationRow, fingerprint: str) -> str:
 
     Parameters
     ----------
-    row
+    row : OperationRow
         The operation's declared binding, effects and qualification.
-    fingerprint
+    fingerprint : str
         Fingerprint of the executable to check. Read-only inventory displays
         use the row's declared fingerprint; execution must supply the one
         found on the host now.

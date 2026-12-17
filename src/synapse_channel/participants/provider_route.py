@@ -60,7 +60,7 @@ _LOCALITIES: frozenset[str] = frozenset({"local", "hosted"})
 class ModelCandidate:
     """One provider/model with its routing evidence.
 
-    Parameters
+    Attributes
     ----------
     name, model : str
         Candidate identity and model identifier.
@@ -68,27 +68,27 @@ class ModelCandidate:
         Channels that may drive the model.
     tags, data_classes : frozenset[str]
         Required task features and data classifications accepted by the provider.
-    price : ModelPrice or None
+    price : ModelPrice | None, default=None
         Quoted input/output cost per 1000 tokens. Absence means unknown unless
         ``price_kind=PriceKind.FREE`` is explicitly declared.
-    price_kind : PriceKind or None
+    price_kind : PriceKind | None, default=None
         Explicit free/priced/unknown classification; None infers priced from a
         quote and unknown from its absence for legacy callers.
     price_currency, price_revision, price_source : str
         Comparable currency and provenance of the quote.
     price_observed_at, price_valid_until : float or None
         UNIX observation and expiry times for the quote.
-    rate_limit_utilisation : float or None
+    rate_limit_utilisation : float | None, default=None
         Observed fraction of quota consumed; absence is unknown.
     quota_source, quota_observed_at, quota_valid_until : str, float or None
         Provenance and time limits of the quota observation.
-    account_status : {"active", "suspended", "expired"}
+    account_status : AccountStatus, default="active"
         Account eligibility. A suspended or expired account cannot be routed.
-    provider : str
+    provider : str, default=""
         Exact catalogue provider identifier. An empty value uses the candidate name.
-    allowance_account_id : str
+    allowance_account_id : str, default=""
         Optional exact owner-local account binding for subscription quota evidence.
-    locality : {"local", "hosted"}
+    locality : Locality, default="hosted"
         Where the model runs, as the roster's author declares it. A ``local``
         candidate ranks before every ``hosted`` one. The default is ``hosted``,
         so an undeclared candidate is never preferred as local.
@@ -132,22 +132,22 @@ class ModelCandidate:
 class TaskProfile:
     """Capability, data, and spend requirements for one routed task.
 
-    Parameters
+    Attributes
     ----------
-    required_tags : frozenset[str]
+    required_tags : frozenset[str], default=field(default_factory=frozenset)
         Features the chosen candidate must expose.
     estimated_input_tokens, estimated_output_tokens : int
         Forecast token counts used for price ranking and a cost ceiling.
-    data_classification : str
+    data_classification : str, default="public"
         Classification the candidate must explicitly accept.
-    max_estimated_cost : float or None
+    max_estimated_cost : float | None, default=None
         Hard upper bound on the routing estimate in ``currency``. This checks a
         quotation; it is not a provider-side spending reservation or billing cap.
-    currency : str
+    currency : str, default="USD"
         Currency of ``max_estimated_cost`` and comparable quotes.
-    policy : RoutingPolicy
+    policy : RoutingPolicy, default=field(default_factory=RoutingPolicy)
         Operator rules for unknown/stale observations in unbounded advisory use.
-    metered_ref : str
+    metered_ref : str, default=""
         The explicit choice of metered use for this task, for example the run
         id the caller records. Empty, the default, excludes every hosted priced
         candidate with ``metered_without_reference``.
@@ -232,13 +232,13 @@ def route_candidates(
         Feature, data, cost, and uncertainty policy for the turn.
     candidates : list[ModelCandidate]
         Provider observations to evaluate in their given order.
-    which : PathResolver, optional
+    which : PathResolver, default=shutil.which
         Binary resolver for headless channels.
-    now : float or None, optional
+    now : float | None, default=None
         UNIX time for observation expiry; defaults to current wall time.
-    catalogue : ModelCatalogue or None, optional
+    catalogue : ModelCatalogue | None, default=None
         Exact provider and model quotes to apply. Expired catalogue rows are excluded.
-    allowance_limits : Mapping or None, optional
+    allowance_limits : Mapping[str, RoutingAllowance] | None, default=None
         Owner-local quota caps for candidates that declare an exact account binding.
 
     Returns

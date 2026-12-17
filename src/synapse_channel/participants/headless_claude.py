@@ -60,16 +60,16 @@ def build_claude_argv(
     ----------
     prompt : str
         The turn's question, passed as the provider's user prompt via ``-p``.
-    binary : str, optional
+    binary : str, default=DEFAULT_BINARY
         The Claude executable name or path.
-    model : str, optional
+    model : str, default=""
         Model id for ``--model``; omitted when empty so the provider default applies.
-    append_system_prompt : str, optional
+    append_system_prompt : str, default=""
         Shared bus context injected via ``--append-system-prompt``; omitted when empty.
-    resume_session : str, optional
+    resume_session : str, default=""
         Provider session id for ``--resume``. When set, the session must persist, so it
         overrides ``persist_session`` and suppresses ``--no-session-persistence``.
-    persist_session : bool, optional
+    persist_session : bool, default=False
         Keep the provider session on disk. Defaults to false, adding
         ``--no-session-persistence`` for a clean one-shot turn; ignored when resuming.
 
@@ -126,16 +126,16 @@ class HeadlessClaudeParticipant:
     ----------
     identity : str
         The participant's bus identity.
-    model : str, optional
+    model : str, default=""
         Model id passed to every turn; empty uses the provider default.
-    binary : str, optional
+    binary : str, default=DEFAULT_BINARY
         Claude executable name or path.
-    runner : CommandRunner, optional
+    runner : CommandRunner, default=DEFAULT_COMMAND_RUNNER
         Subprocess runner; injectable so tests drive turns with a fake, never a real
         model call.
-    timeout : float, optional
+    timeout : float, default=DEFAULT_TIMEOUT
         Per-turn wall-clock ceiling, in seconds.
-    persist_session : bool, optional
+    persist_session : bool, default=False
         Whether fresh turns keep their provider session on disk (see :func:`build_claude_argv`).
     """
 

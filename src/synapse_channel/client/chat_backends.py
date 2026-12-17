@@ -40,7 +40,7 @@ def sanitize_text(text: object, max_len: int = 400) -> str:
     ----------
     text : object
         Input to convert to text with ``str`` before cleaning.
-    max_len : int, optional
+    max_len : int, default=400
         Maximum length of the returned string. Defaults to ``400``.
 
     Returns

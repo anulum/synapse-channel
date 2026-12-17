@@ -254,7 +254,7 @@ def add_parsers(commands: _SubParsers) -> None:
 
     Parameters
     ----------
-    commands : argparse._SubParsersAction
+    commands : _SubParsers
         The ``synapse ops`` subcommand group.
     """
     run = commands.add_parser("run", help="Run one admitted operation along the checked path.")

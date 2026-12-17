@@ -85,7 +85,7 @@ async def conduct_exchange(
     post : ResultSink
         Coroutine publishing each result as it is produced; awaited before the next turn
         so a bus consumer observes the opener before the reactor.
-    shared_context : str, optional
+    shared_context : str, default=""
         Common framing (role, ground rules) prepended to each participant's context.
 
     Returns

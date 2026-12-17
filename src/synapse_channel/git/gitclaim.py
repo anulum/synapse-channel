@@ -61,7 +61,7 @@ def resolve_branch(*, runner: GitRunner = _default_git_runner) -> str:
 
     Parameters
     ----------
-    runner : GitRunner, optional
+    runner : GitRunner, default=_default_git_runner
         The git executor; injectable for testing.
 
     Returns
@@ -88,7 +88,7 @@ def resolve_repo(*, runner: GitRunner = _default_git_runner) -> str:
 
     Parameters
     ----------
-    runner : GitRunner, optional
+    runner : GitRunner, default=_default_git_runner
         The git executor; injectable for testing.
 
     Returns

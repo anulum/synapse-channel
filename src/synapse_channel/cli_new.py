@@ -32,7 +32,7 @@ def _cmd_new_coding_fleet(
     ----------
     args : argparse.Namespace
         Parsed CLI arguments with ``path`` and ``force`` attributes.
-    creator : Callable[..., list[str]], optional
+    creator : Callable[..., list[str]], default=create_coding_fleet
         Injectable scaffold writer for tests.
 
     Returns

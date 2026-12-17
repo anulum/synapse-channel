@@ -141,7 +141,7 @@ def run_state(journal: Path, operation_id: str) -> tuple[str, dict[str, Any] | N
 
     Returns
     -------
-    tuple[str, dict or None]
+    tuple[str, dict[str, Any] | None]
         ``("absent", None)`` when nothing started; ``("unknown", start)`` when
         a start has no outcome; otherwise the outcome's state and the outcome.
 

@@ -231,7 +231,7 @@ def kept_variables(environ: Mapping[str, str]) -> frozenset[str]:
 
     Returns
     -------
-    frozenset of str
+    frozenset[str]
         The comma-separated names, stripped; blank entries are ignored.
     """
     listed = environ.get(KEEP_ENVIRONMENT_SETTING, "")
@@ -245,7 +245,7 @@ def is_server_variable(name: str, kept: frozenset[str] = frozenset()) -> bool:
     ----------
     name : str
         A variable name from the server's global environment.
-    kept : frozenset of str
+    kept : frozenset[str], default=frozenset()
         Further names the user listed in :data:`KEEP_ENVIRONMENT_SETTING`.
 
     Returns
@@ -274,12 +274,12 @@ def scrub_server_environment(
         The tmux executable that reaches the server.
     runner : CommandRunner
         Command boundary for the tmux calls.
-    kept : frozenset of str
+    kept : frozenset[str], default=frozenset()
         Further names to keep, from :data:`KEEP_ENVIRONMENT_SETTING`.
 
     Returns
     -------
-    tuple of str or None
+    tuple[str, ...] | None
         The names dropped, in the server's order; ``None`` when the
         environment could not be read or changed.
     """
@@ -332,12 +332,12 @@ def own_server_command(
         The tmux executable.
     unit : str
         Name of the transient service.
-    environ : Mapping[str, str] or None
+    environ : Mapping[str, str] | None, default=None
         The caller's environment; defaults to :data:`os.environ`.
 
     Returns
     -------
-    list of str
+    list[str]
         The ``systemd-run --user …`` command.
     """
     env = os.environ if environ is None else environ
@@ -384,9 +384,9 @@ def start_own_server(
         The tmux executable the caller will use.
     runner : CommandRunner
         Command boundary for the probes and the start.
-    token : str or None
+    token : str | None, default=None
         Suffix of the service name; a random one by default.
-    environ : Mapping[str, str] or None
+    environ : Mapping[str, str] | None, default=None
         The caller's environment; defaults to :data:`os.environ`.
 
     Returns

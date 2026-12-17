@@ -98,11 +98,11 @@ class OllamaApiParticipant:
         The participant's bus identity.
     model : str
         The Ollama model to load for every turn (required).
-    endpoint : str, optional
+    endpoint : str, default=DEFAULT_ENDPOINT
         The ``/api/generate`` URL; defaults to the local Ollama server.
-    poster : HttpPoster, optional
+    poster : HttpPoster, default=_default_poster
         Blocking HTTP poster; injectable so tests drive turns with a fake, never a real request.
-    timeout : float, optional
+    timeout : float, default=DEFAULT_TIMEOUT
         Per-turn wall-clock ceiling, in seconds.
     """
 

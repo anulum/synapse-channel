@@ -68,7 +68,7 @@ class _McpInboxQueries(McpReplyExchange):
 
         Parameters
         ----------
-        limit : int, optional
+        limit : int, default=DEFAULT_MCP_INBOX_LIMIT
             Maximum matching messages, bounded to 1–100.
 
         Returns
@@ -97,12 +97,12 @@ class _McpInboxQueries(McpReplyExchange):
 
         Parameters
         ----------
-        hub_id : str, optional
+        hub_id : str, default=""
             Hub identifier from an accepted page. Empty, and only on the initial
             read, names the admitted connection's hub and starts at the beginning.
-        after_seq : int, optional
+        after_seq : int, default=0
             Last accepted scanned journal sequence, initially zero.
-        limit : int, optional
+        limit : int, default=50
             Native page size from one to one hundred, before exact-target filtering.
 
         Returns
@@ -168,13 +168,13 @@ class _McpInboxQueries(McpReplyExchange):
 
         Parameters
         ----------
-        hub_id : str
+        hub_id : str, default=""
             Last accepted hub binding, empty only for an initial read.
-        after_seq : int
+        after_seq : int, default=0
             Observer-owned scanned journal position.
-        limit : int
+        limit : int, default=50
             Maximum metadata items from one through one hundred.
-        version : int
+        version : int, default=1
             Version two includes content-free stream progress and termination.
 
         Returns

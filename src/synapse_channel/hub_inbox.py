@@ -77,9 +77,9 @@ def validate_inbox_page(
         Exact requested identity.
     cursor : HubInboxCursor
         Previously accepted hub binding and sequence.
-    roles : Iterable[str], optional
+    roles : Iterable[str], default=()
         Full roles declared by this connection, used to validate role-directed rows.
-    limit : int, optional
+    limit : int, default=100
         Requested maximum number of messages before any local filtering.
 
     Returns

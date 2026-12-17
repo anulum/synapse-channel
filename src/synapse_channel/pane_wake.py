@@ -55,7 +55,7 @@ if TYPE_CHECKING:
 class PaneWakeBindings:
     """Late-bound owner callbacks for one exact pane wake.
 
-    Parameters
+    Attributes
     ----------
     binding, provider, prompt, staged, submit_retried, capture
         Existing owner probes, bound to the exact configuration and runner.
@@ -334,9 +334,9 @@ def inject_pane_wake(
 
     Parameters
     ----------
-    config
+    config : AgentTmuxConfig
         Exact existing tmux configuration whose session and delay are used.
-    ports
+    ports : PaneWakeBindings
         Owner callbacks captured when the public wake entrypoint is invoked.
     runner, sleeper
         Existing process and pacing boundaries; no payload is accepted here.

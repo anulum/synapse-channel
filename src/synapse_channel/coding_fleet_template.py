@@ -111,7 +111,7 @@ def create_coding_fleet(path: Path, *, force: bool = False) -> list[str]:
     ----------
     path : Path
         Target workspace directory.
-    force : bool, optional
+    force : bool, default=False
         When ``False``, a non-empty existing directory is refused. When ``True``,
         generated template files are written or refreshed, but unrelated files are
         left untouched.

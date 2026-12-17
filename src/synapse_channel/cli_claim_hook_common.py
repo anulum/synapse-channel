@@ -65,7 +65,7 @@ def resolve_synapse_binary(explicit: str | None) -> str:
 
     Parameters
     ----------
-    explicit : str or None
+    explicit : str | None
         An operator-supplied executable path or name; ``None`` means the default
         ``synapse`` console script.
 

@@ -177,7 +177,7 @@ def compare_scorecards(
         A scorecard document from :func:`load_baseline`.
     current : Scorecard
         The run just measured.
-    tolerance_pct : float, optional
+    tolerance_pct : float, default=DEFAULT_TOLERANCE_PCT
         Allowed drift in percent before a gated metric counts as a
         regression.
 

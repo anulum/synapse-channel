@@ -65,7 +65,7 @@ def describe_a2a_origin_policy(*, allow_origins: tuple[str, ...] = ()) -> dict[s
 
     Parameters
     ----------
-    allow_origins : tuple[str, ...]
+    allow_origins : tuple[str, ...], default=()
         Raw ``--allow-origin`` values the operator intends to enable (may be empty).
 
     Returns
@@ -108,13 +108,13 @@ def origin_allowed(
 
     Parameters
     ----------
-    origin_header : str or None
+    origin_header : str | None
         The request's ``Origin`` header, or ``None`` when absent.
-    host_header : str or None
+    host_header : str | None
         The HTTP Host header carrying the requested authority.
-    allowed_origins : tuple of str
+    allowed_origins : tuple[str, ...]
         Normalised browser Origin entries; empty denies every present Origin.
-    allowed_authorities : tuple of str
+    allowed_authorities : tuple[str, ...]
         Exact advertised endpoint authorities accepted in Host.
 
     Returns

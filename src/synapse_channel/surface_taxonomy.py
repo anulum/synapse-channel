@@ -228,11 +228,11 @@ class SurfaceProfile:
         Stable profile identifier accepted by ``synapse commands --profile``.
     summary : str
         Operator-facing boundary of the profile.
-    tiers : tuple of str
+    tiers : tuple[str, ...]
         Taxonomy tiers included when the profile does not select explicit commands.
-    commands : tuple of str
+    commands : tuple[str, ...]
         Explicit command subset; empty means all commands in ``tiers``.
-    dependency_extras : tuple of str
+    dependency_extras : tuple[str, ...]
         Optional dependency groups relevant to modes inside the profile. An empty
         tuple selects the base dependencies in ``pyproject.toml``; entry points can still
         expose separately documented optional modes.
@@ -240,11 +240,11 @@ class SurfaceProfile:
         The explicit action that enters the profile; inspection never activates it.
     deactivation : str
         The explicit boundary for leaving the profile or stopping its optional work.
-    concepts : tuple of str
+    concepts : tuple[str, ...], default=()
         Concepts counted for a first-use journey; empty outside that journey.
-    journey : tuple of str
+    journey : tuple[str, ...], default=()
         Exact shell sequence for an executable journey; empty for discovery profiles.
-    persistent_services : int
+    persistent_services : int, default=0
         Number of services the profile starts implicitly.
     """
 
@@ -368,7 +368,7 @@ def tier_of(subcommand: str) -> str | None:
 
     Returns
     -------
-    str or None
+    str | None
         One of :data:`TIERS`, or ``None`` when the subcommand is not in the map.
     """
     return CLI_TAXONOMY.get(subcommand)

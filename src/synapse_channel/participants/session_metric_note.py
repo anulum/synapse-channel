@@ -62,7 +62,7 @@ def format_session_metric_note(metrics: SessionMetrics, *, task_id: str = "") ->
     ----------
     metrics : SessionMetrics
         The running session totals to snapshot.
-    task_id : str, optional
+    task_id : str, default=""
         The coordination task the session was advancing (the claim or board task id). Included
         as a trailing ``task_id=`` token only when non-empty, so a reader can correlate the
         session's telemetry to the coordination work; empty (the default) omits it, leaving the
@@ -129,7 +129,7 @@ def parse_session_metric_note(text: str) -> dict[str, Any] | None:
 
     Returns
     -------
-    dict[str, Any] or None
+    dict[str, Any] | None
         Parsed fields (the six integer counts, ``cost_usd``, ``total_latency_seconds``, an
         optional ``max_rate_limit_utilisation``, and the coordination ``task_id`` — an empty
         string when the body carried none), or ``None`` when the body is not a session-metric

@@ -47,7 +47,7 @@ class RoutingPolicy:
     orchestration, but rank them behind current evidence. A task with a cost
     ceiling always requires a current, comparable price regardless of policy.
 
-    Parameters
+    Attributes
     ----------
     unknown_price, unknown_quota, stale_price, stale_quota : {"allow", "refuse"}
         Whether an unbounded task may consider the corresponding evidence state.

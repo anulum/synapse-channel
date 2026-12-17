@@ -279,7 +279,7 @@ def locked(
 
     Parameters
     ----------
-    path : pathlib.Path
+    path : Path
         Lock file; created owner-only when absent. When ``private_parent`` is
         true (the default), its parent directory is also created and checked
         as owner-only, with the parent of every directory made for it synced.
@@ -288,9 +288,9 @@ def locked(
         descriptor is verified to be an owner-only regular file.
     blocking : bool
         Wait for the lock, or report at once that someone else holds it.
-    purpose : str
+    purpose : str, default="lock directory"
         Name of the lock or directory in an error about its ownership or mode.
-    removable : bool, optional
+    removable : bool, default=False
         When true, a holder may unlink the file before it releases the lock.
         After the lock is taken, the path must still name that file
         (``st_dev`` and ``st_ino``). On Windows ``st_ino`` is the file index;
@@ -303,9 +303,9 @@ def locked(
         it is retried, then not acquired. The default is false: one open and
         no inode comparison, which is every caller that does not remove the
         lock file.
-    shared : bool, optional
+    shared : bool, default=False
         Request a shared lock on POSIX (still exclusive on Windows).
-    private_parent : bool, optional
+    private_parent : bool, default=True
         When true (the default), require and tighten ``path.parent`` as an
         owner-only private directory. Set to false only when the lock file
         must sit beside an operator-chosen file in a shared or group-readable

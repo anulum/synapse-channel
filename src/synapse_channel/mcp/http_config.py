@@ -214,7 +214,7 @@ def load_http_auth_config(path: str | Path) -> HttpAuthConfig:
 
     Parameters
     ----------
-    path : str or pathlib.Path
+    path : str | Path
         Operator-controlled JSON file, read through the secure secret-file loader.
 
     Returns

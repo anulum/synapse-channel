@@ -234,10 +234,10 @@ def _cmd_arm(
         Parsed ``arm`` arguments from :func:`add_parser` — ``name``/``for_name``,
         ``uri``, ``directed_only``, ``role``, mailbox and reconnect options,
         ``token`` and ``owner_pid``.
-    arm_runner : ArmRunner, optional
+    arm_runner : ArmRunner, default=_arm
         Coroutine factory that holds and re-arms the directed waiter; defaults to
         :func:`_arm`.
-    async_runner : AsyncRunner, optional
+    async_runner : AsyncRunner, default=asyncio.run
         Callable that drives the ``arm_runner`` coroutine to completion; defaults
         to :func:`asyncio.run`.
 

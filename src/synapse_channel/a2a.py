@@ -62,12 +62,12 @@ def skill_from_manifest_card(card: JsonMap) -> JsonMap:
 
     Parameters
     ----------
-    card : dict[str, Any]
+    card : JsonMap
         One capability card from ``synapse manifest``.
 
     Returns
     -------
-    dict[str, Any]
+    JsonMap
         A JSON-serialisable A2A ``AgentSkill`` mapping.
     """
     agent = str(card.get("agent") or "agent").strip() or "agent"
@@ -136,7 +136,7 @@ def agent_card_from_manifest(
 
     Parameters
     ----------
-    manifest : list[dict[str, Any]]
+    manifest : list[JsonMap]
         Hub capability manifest entries.
     endpoint_url : str
         Absolute URL where the A2A bridge endpoint will receive requests.
@@ -155,7 +155,7 @@ def agent_card_from_manifest(
 
     Returns
     -------
-    dict[str, Any]
+    JsonMap
         JSON-serialisable A2A Agent Card.
     """
     skills = [skill_from_manifest_card(card) for card in manifest]

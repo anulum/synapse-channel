@@ -32,7 +32,7 @@ def _cmd_quickstart_coding(
     ----------
     args : argparse.Namespace
         Parsed CLI arguments with ``path``, ``force``, and ``keep`` attributes.
-    runner : QuickstartRunner, optional
+    runner : QuickstartRunner, default=run_quickstart_coding
         Injectable runtime used by tests.
 
     Returns

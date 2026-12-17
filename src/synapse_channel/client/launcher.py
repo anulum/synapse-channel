@@ -62,15 +62,15 @@ def detect_model(
     ----------
     preferred : list[str]
         Model names or prefixes in priority order.
-    base_url : str, optional
+    base_url : str, default=OLLAMA_BASE_URL
         Base URL of the Ollama API. Defaults to :data:`OLLAMA_BASE_URL`.
-    opener : Callable, optional
+    opener : Callable[..., Any] | None, default=None
         ``urlopen``-compatible callable. By default the shared bounded HTTP
         transport queries the local endpoint.
 
     Returns
     -------
-    str or None
+    str | None
         The best matching installed model (the bare family name when the
         preference has no tag), the first installed model as a fallback, or
         ``None`` if none are installed or the query fails.
@@ -152,7 +152,7 @@ def plan_team(
     ----------
     port : int
         Hub port; the worker URI is derived from it.
-    no_workers : bool, optional
+    no_workers : bool, default=False
         When ``True`` only the hub is planned. Defaults to ``False``.
     fast_model, reason_model : str or None, optional
         Explicit model overrides; when ``None`` they are auto-detected.
@@ -275,9 +275,9 @@ def run_team(
 
     Parameters
     ----------
-    port : int, optional
+    port : int, default=8876
         Hub port. Defaults to ``8876``.
-    no_workers : bool, optional
+    no_workers : bool, default=False
         When ``True`` only the hub is started. Defaults to ``False``.
     fast_model, reason_model : str or None, optional
         Explicit model overrides; auto-detected when ``None``.

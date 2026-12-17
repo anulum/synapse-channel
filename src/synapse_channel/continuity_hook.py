@@ -65,17 +65,17 @@ class ContinuityTarget:
 
     Attributes
     ----------
-    checker : pathlib.Path
+    checker : Path
         The checker program; a ``.py`` file runs with this interpreter.
     seat : str
         The seat name ``GROUP/vendor-id``.
-    ledger : pathlib.Path
+    ledger : Path
         The seat's task ledger.
-    log_dir : pathlib.Path
+    log_dir : Path
         The folder holding the seat's session logs.
-    coordination_root : pathlib.Path
+    coordination_root : Path
         The coordination records the checker reads.
-    hub_db : pathlib.Path or None
+    hub_db : Path | None
         The hub's event store, read only, when hub messages count as intake.
     timeout : float
         Seconds the checker may run; less than the host's hook timeout.
@@ -114,7 +114,7 @@ def session_log(target: ContinuityTarget) -> Path:
 
     Returns
     -------
-    pathlib.Path
+    Path
         The newest ``<vendor>-<id>_*.md`` file by modification time; when there is
         none, a missing path, which the checker reports as a stale log.
     """
@@ -132,14 +132,14 @@ def checker_argv(target: ContinuityTarget, command: list[str], log: Path) -> lis
     ----------
     target : ContinuityTarget
         The configured checker and records.
-    command : list of str
+    command : list[str]
         The subcommand and its own options.
-    log : pathlib.Path
+    log : Path
         The session log the run reads or appends to.
 
     Returns
     -------
-    list of str
+    list[str]
         An argument vector; never a shell command.
     """
     program = (
@@ -176,13 +176,13 @@ def run_checker(
     ----------
     target : ContinuityTarget
         The configured checker and records.
-    command : list of str
+    command : list[str]
         The subcommand and its own options.
-    log : pathlib.Path
+    log : Path
         The session log.
-    stdin_text : str or None, optional
+    stdin_text : str | None, default=None
         Text for the checker's standard input.
-    launcher : callable, optional
+    launcher : Launcher, default=process_launch.run
         The process runner; tests replace it.
 
     Returns
@@ -343,11 +343,11 @@ def reply(
         The configured checker and records.
     event_name : str
         One of :data:`EVENTS`.
-    event : Mapping
+    event : Mapping[str, Any]
         The hook's input.
-    launcher : callable, optional
+    launcher : Launcher, default=process_launch.run
         The process runner; tests replace it.
-    now : datetime or None, optional
+    now : datetime | None, default=None
         The clock for the pre-compaction entry.
 
     Returns
@@ -375,12 +375,12 @@ def hook_settings(binary: str, base_args: list[str]) -> dict[str, Any]:
     ----------
     binary : str
         Absolute Synapse executable.
-    base_args : list of str
+    base_args : list[str]
         The adapter's arguments, without ``--event``.
 
     Returns
     -------
-    dict
+    dict[str, Any]
         Settings for SessionStart, Stop, PreCompact and PostCompact.
     """
     return {

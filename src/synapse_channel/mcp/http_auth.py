@@ -25,9 +25,9 @@ class AuthenticatedHttpPrincipal:
 
     Attributes
     ----------
-    access_token : AccessToken
+    access_token : AccessToken, default=field(repr=False)
         Verified issuer identity and token scopes for the SDK authentication backend.
-    authority : RemoteSubject
+    authority : RemoteSubject, default=field(repr=False)
         Current operator grants; these never originate in access-token claims.
     """
 
@@ -40,7 +40,7 @@ class HttpTokenVerifier:
 
     Parameters
     ----------
-    policy_file : str or pathlib.Path
+    policy_file : str | Path
         Owner-only issuer keys, principal grants and revocation policy.
 
     Notes
@@ -66,7 +66,7 @@ class HttpTokenVerifier:
 
         Returns
         -------
-        AccessToken or None
+        AccessToken | None
             Authenticated SDK identity, or a uniform rejection.
         """
         principal = await self.authenticate(token)
@@ -82,7 +82,7 @@ class HttpTokenVerifier:
 
         Returns
         -------
-        AuthenticatedHttpPrincipal or None
+        AuthenticatedHttpPrincipal | None
             Verified identity and operator grants from one consistent policy read.
         """
         if not token or len(token) > 8192:

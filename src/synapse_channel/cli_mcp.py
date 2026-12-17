@@ -237,9 +237,9 @@ def main(
 
     Parameters
     ----------
-    argv : Sequence[str] or None, optional
+    argv : Sequence[str] | None, default=None
         MCP arguments, defaulting to ``sys.argv[1:]``.
-    dispatcher : CliDispatcher or None, optional
+    dispatcher : CliDispatcher | None, default=None
         Top-level Synapse dispatcher. Imported lazily when omitted to avoid a
         parser-registration cycle.
 

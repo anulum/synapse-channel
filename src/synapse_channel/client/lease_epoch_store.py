@@ -57,14 +57,14 @@ def default_lease_epoch_root(*, base: Path | None = None) -> Path:
 
     Parameters
     ----------
-    base : pathlib.Path or None, optional
+    base : Path | None, default=None
         Data-home override. ``None`` reads ``$XDG_DATA_HOME`` and falls back to
         ``~/.local/share``, like the machine identity and the payload replay
         ledger.
 
     Returns
     -------
-    pathlib.Path
+    Path
         ``<data-home>/synapse/lease-epoch``.
     """
     if base is None:
@@ -80,7 +80,7 @@ class LeaseEpochStore:
     ----------
     identity : str
         The agent name whose leases these are.
-    root : pathlib.Path or None, optional
+    root : Path | None, default=None
         Store root; ``None`` uses :func:`default_lease_epoch_root`.
     """
 
@@ -105,7 +105,7 @@ class LeaseEpochStore:
 
         Returns
         -------
-        int or None
+        int | None
             The epoch, or ``None`` when nothing well-formed is stored.
         """
         path = self._path(hub_id, task_id)

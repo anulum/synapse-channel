@@ -90,12 +90,12 @@ def resolve_scenario(
     ----------
     message : Mapping[str, Any]
         A2A user message object from ``message:send``.
-    configuration : Mapping[str, Any] or None, optional
+    configuration : Mapping[str, Any] | None, default=None
         Optional send-time configuration object.
 
     Returns
     -------
-    ScenarioKind or None
+    ScenarioKind | None
         Matched scenario, or ``None`` when the bridge should use the default
         asynchronous Task / SYNAPSE-forward path.
     """
@@ -125,7 +125,7 @@ def build_direct_message_response(message: Mapping[str, Any]) -> JsonMap:
 
     Returns
     -------
-    dict[str, Any]
+    JsonMap
         ``{"message": <Message>}`` with the TCK-expected text part.
     """
     agent_message: JsonMap = {
@@ -152,7 +152,7 @@ def build_scenario_artifact(kind: ScenarioKind) -> JsonMap:
 
     Returns
     -------
-    dict[str, Any]
+    JsonMap
         A2A Artifact with ``artifactId`` and the expected part shape.
 
     Raises
@@ -224,7 +224,7 @@ def build_completed_task_with_artifact(
 
     Returns
     -------
-    dict[str, Any]
+    JsonMap
         Completed internal task record ready for store projection.
     """
     artifact = build_scenario_artifact(kind)

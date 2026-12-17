@@ -64,16 +64,16 @@ def build_redeploy_checklist(
         Project namespace whose presence and roster should recover.
     identity : str
         Worker identity whose wake listener should recover.
-    hub_uri : str, optional
+    hub_uri : str, default=DEFAULT_HUB_URI
         Hub URI to verify after restart.
-    db_path : pathlib.Path or str, optional
+    db_path : Path | str, default="~/synapse/hub.db"
         SQLite event-store path used by the hub service.
-    synapse_bin : str or None, optional
+    synapse_bin : str | None, default=None
         Installed ``synapse`` executable path to verify. Defaults to the
         executable resolved from ``PATH``.
-    escape_runner : CommandRunner, optional
+    escape_runner : CommandRunner | None, default=None
         Injectable command runner used only for ``systemd-escape``.
-    authorized_hub_pid : int or None, optional
+    authorized_hub_pid : int | None, default=None
         Exact live hub PID whose disruption has fresh operator authority.
         ``None`` withholds every restart command. The generated restart command
         rechecks a positive supplied PID while holding a unique host-local lock.

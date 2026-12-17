@@ -43,13 +43,13 @@ def cursor_path(identity: str, *, base: Path | None = None) -> Path:
     ----------
     identity : str
         The bare identity whose backlog cursor this is (the waiter's ``for`` name).
-    base : pathlib.Path or None, optional
+    base : Path | None, default=None
         Directory to hold cursor files. ``None`` uses ``~/synapse/mailbox-cursor``,
         a sibling of the hub's durable feed and database.
 
     Returns
     -------
-    pathlib.Path
+    Path
         The path to this identity's cursor file.
     """
     directory = base if base is not None else Path.home() / "synapse" / "mailbox-cursor"
@@ -61,7 +61,7 @@ def load_cursor(path: str | Path) -> int:
 
     Parameters
     ----------
-    path : str or pathlib.Path
+    path : str | Path
         File holding a single integer cursor value.
 
     Returns
@@ -97,7 +97,7 @@ def read_waiter_cursor(path: str | Path) -> WaiterCursor:
 
     Parameters
     ----------
-    path : str or pathlib.Path
+    path : str | Path
         File holding one integer sequence.
 
     Returns
@@ -125,12 +125,12 @@ def read_feed_cursor(path: str | Path) -> int | None:
 
     Parameters
     ----------
-    path : str or pathlib.Path
+    path : str | Path
         File holding one integer byte offset.
 
     Returns
     -------
-    int or None
+    int | None
         The offset, ``0`` when the file is missing, or ``None`` when it cannot
         be read as a non-negative integer.
     """
@@ -159,7 +159,7 @@ def save_cursor(path: str | Path, seq: int) -> None:
 
     Parameters
     ----------
-    path : str or pathlib.Path
+    path : str | Path
         Destination cursor file.
     seq : int
         Cursor value to store; negative values are clamped to ``0``.

@@ -71,30 +71,30 @@ class SupervisorWorker:
 
     Parameters
     ----------
-    name : str, optional
+    name : str, default="SUPERVISOR"
         Agent name presented on the channel. Defaults to ``"SUPERVISOR"``.
-    uri : str, optional
+    uri : str, default=DEFAULT_HUB_URI
         Hub URI. Defaults to :data:`~synapse_channel.client.agent.DEFAULT_HUB_URI`.
-    idle_seconds : float, optional
+    idle_seconds : float, default=DEFAULT_IDLE_SECONDS
         Fixed no-activity ceiling passed to :func:`detect_stalls`.
-    predictive_stall : bool, optional
+    predictive_stall : bool, default=True
         Whether completed-task history may lower the effective no-activity
         threshold.
-    history_multiplier : float, optional
+    history_multiplier : float, default=DEFAULT_HISTORY_MULTIPLIER
         Multiplier applied to the historical median activity gap.
-    min_history_samples : int, optional
+    min_history_samples : int, default=DEFAULT_MIN_HISTORY_SAMPLES
         Minimum historical gaps required before prediction is used.
-    min_predictive_idle_seconds : float, optional
+    min_predictive_idle_seconds : float, default=DEFAULT_MIN_PREDICTIVE_IDLE_SECONDS
         Floor for the predictive threshold.
-    interval : float, optional
+    interval : float, default=DEFAULT_INTERVAL_SECONDS
         Seconds between passes (floored at 1).
-    settle_seconds : float, optional
+    settle_seconds : float, default=DEFAULT_SETTLE_SECONDS
         Pause after requesting the board to let the snapshot arrive.
-    ready_timeout : float, optional
+    ready_timeout : float, default=5.0
         Seconds to wait for the hub handshake in :meth:`run`. Defaults to ``5.0``.
-    token : str or None, optional
+    token : str | None, default=None
         Shared-secret token for a secured hub.
-    clock : Callable[[], float], optional
+    clock : Callable[[], float], default=time.time
         Wall-clock source; injectable for deterministic tests.
     """
 

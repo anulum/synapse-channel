@@ -80,9 +80,9 @@ async def read_pending_work(
     ----------
     agent : SynapseAgent
         Existing fixed-identity native connection.
-    await_reply : Callable
+    await_reply : AwaitReply
         Existing finite correlator, serialized by its owning HTTP runtime.
-    hub_id : str
+    hub_id : str, default=""
         Accepted hub binding; empty is allowed only for an initial read.
 
     Returns

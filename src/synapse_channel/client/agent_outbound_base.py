@@ -56,11 +56,11 @@ class AgentSendMixin:
         ----------
         msg_type : str
             One of the :class:`~synapse_channel.core.protocol.MessageType` constants.
-        target : str, optional
+        target : str, default="all"
             Recipient agent name, or ``"all"``. Defaults to ``"all"``.
-        payload : str, optional
+        payload : str, default=""
             Free-form text body.
-        sign_identity : bool, optional
+        sign_identity : bool, default=False
             When ``True`` and an identity signing key is configured, attach an Ed25519
             identity signature so a hub that requires connection-identity binding admits
             this socket. Used only for the registration heartbeat — a keepalive tick
@@ -98,21 +98,21 @@ class AgentSendMixin:
         ----------
         payload : str
             Message text.
-        target : str, optional
+        target : str, default="all"
             Recipient agent name, or ``"all"``. Defaults to ``"all"``.
-        priority : bool, optional
+        priority : bool, default=False
             Mark the message as priority so it wakes directed-only waiters.
-        memory_tag : str, optional
+        memory_tag : str, default=""
             Opaque tag marking the message memory-worthy.
-        channel : str, optional
+        channel : str, default=""
             Private channel id. When set, the hub delivers the message only to
             that channel's online members instead of broadcasting it, and refuses
             it if this agent is not a member.
-        metadata : Mapping[str, Any] or None, optional
+        metadata : Mapping[str, Any] | None, default=None
             Structured caller metadata forwarded as an opaque ``metadata`` field
             on the chat envelope. The hub preserves it for receivers and journal
             readers, but does not interpret it.
-        client_msg_id : str, optional
+        client_msg_id : str, default=""
             Stable sender-chosen identity for at-least-once retry deduplication.
             The hub echoes it; receivers deduplicate by ``(sender, client_msg_id)``.
         """
@@ -145,7 +145,7 @@ class AgentSendMixin:
         ----------
         seq : int
             The durable journal sequence number carried on the replayed frame.
-        mailbox_for : str, optional
+        mailbox_for : str, default=""
             Logical mailbox identity. A receive-only ``-rx`` sidecar supplies its
             bare owner; a directly connected agent may omit it.
 

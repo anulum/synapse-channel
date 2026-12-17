@@ -110,7 +110,7 @@ def run_hook(
 
     Returns
     -------
-    FlushReport or None
+    FlushReport | None
         The flush counts, or None when nothing could be spooled or flushed.
         No exception leaves this function.
     """

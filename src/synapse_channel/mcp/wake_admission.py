@@ -23,7 +23,7 @@ class WakeAdmission:
 
     Parameters
     ----------
-    auth_file : pathlib.Path
+    auth_file : Path
         Secure current operator grant file, reloaded before each attempt.
     subject, project : str
         Fixed provisioning identity, never selected from a webhook payload.

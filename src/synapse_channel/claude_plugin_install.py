@@ -59,14 +59,14 @@ def configured_profile_root(home: Path, env: Mapping[str, str]) -> Path | None:
 
     Parameters
     ----------
-    home : pathlib.Path
+    home : Path
         Home directory being inspected, used for a leading tilde.
-    env : Mapping of str to str
+    env : Mapping[str, str]
         Environment supplied by the host or the diagnostic caller.
 
     Returns
     -------
-    pathlib.Path or None
+    Path | None
         Selected directory, or None when the supplied home should be used.
     """
     value = env.get("CLAUDE_CONFIG_DIR")
@@ -110,16 +110,16 @@ def render_plugin(
         Exact fixed address or native project/client prefix.
     uri : str
         Hub WebSocket address used by the child.
-    token_file : pathlib.Path or None
+    token_file : Path | None
         Owner-only token file whose path is written to the recipes.
-    synapse_bin : str or None
+    synapse_bin : str | None
         Synapse executable to resolve for the two child commands.
-    native_session : bool, optional
+    native_session : bool, default=False
         Render native session arguments on both commands.
 
     Returns
     -------
-    dict of str to bytes
+    dict[str, bytes]
         Relative managed filenames and their serialised contents.
     """
     if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*/[A-Za-z0-9][A-Za-z0-9_.-]*", identity) is None:
@@ -204,7 +204,7 @@ def plugin_naming_mode(action: str, requested: bool | None, current: PluginInspe
     ----------
     action : str
         Requested installer operation.
-    requested : bool or None
+    requested : bool | None
         Explicit native or fixed choice, or the default for this operation.
     current : PluginInspection
         Current ownership and location of the managed plugin.
@@ -315,21 +315,21 @@ def apply_plugin(
     ----------
     action : str
         Install, upgrade or uninstall the managed plugin.
-    config_root : pathlib.Path
+    config_root : Path
         Claude profile containing the skills directory.
-    identity : str
+    identity : str, default=""
         Exact fixed address or native project/client prefix.
-    uri : str
+    uri : str, default=""
         Hub WebSocket address used by the child.
-    token_file : pathlib.Path or None
+    token_file : Path | None, default=None
         Owner-only token file whose path is written to the recipes.
-    synapse_bin : str or None
+    synapse_bin : str | None, default=None
         Synapse executable to resolve for the two child commands.
-    native_session : bool or None, optional
+    native_session : bool | None, default=None
         Explicit mode, or preserve a recognised mode on upgrade.
-    admit : callable, optional
+    admit : Callable[[bool], None] | None, default=None
         Check the selected binary for the resolved mode before staging.
-    validate : callable, optional
+    validate : Callable[[Path], bool] | None, default=None
         Check the completed staged directory before replacing the installed one.
 
     Returns

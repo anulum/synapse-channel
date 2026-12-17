@@ -68,7 +68,7 @@ class DriftFinding:
     baseline_std : float
         Sample standard deviation of those predecessors; ``0.0`` for a
         perfectly flat baseline.
-    sigma_distance : float or None
+    sigma_distance : float | None
         Distance of the latest value in the selected scale, or ``None``
         when the baseline is flat.
     samples : int
@@ -234,13 +234,13 @@ def assess_drift(
     ----------
     runs : tuple[StoredRun, ...]
         The stored history, oldest first, the run under assessment last.
-    sigma : float
+    sigma : float, default=DEFAULT_ALERT_SIGMA
         Sigma distance beyond which a value counts as drift; must be
         positive.
-    min_samples : int
+    min_samples : int, default=DEFAULT_MIN_SAMPLES
         Same-host samples (latest included) a series needs to be gated;
         at least :data:`MIN_SAMPLES_FLOOR`.
-    same_package_version : bool
+    same_package_version : bool, default=False
         When true, a package version change ends the segment. The default
         keeps one host across package versions.
 

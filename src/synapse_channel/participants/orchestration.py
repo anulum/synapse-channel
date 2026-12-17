@@ -123,7 +123,7 @@ class OrchestrationRound:
         The running session metrics *after* this turn was folded in.
     advice : SessionAdvice
         The advisory signals the telemetry raised after this turn.
-    fired_actions : tuple[AutoAction, ...]
+    fired_actions : tuple[AutoAction, ...], default=field(default_factory=tuple)
         The automatic actions taken in response to this round's advice; empty unless an opt-in
         :class:`~synapse_channel.participants.auto_action.AutoActionDispatch` was supplied.
     """
@@ -154,7 +154,7 @@ class OrchestrationTranscript:
     stopped : str
         Why the deliberation ended: :data:`STOPPED_COMPLETED`, :data:`STOPPED_BUDGET`,
         :data:`STOPPED_UNROUTABLE`, or :data:`STOPPED_EMPTY`.
-    route_decisions : tuple[RoutingDecision, ...]
+    route_decisions : tuple[RoutingDecision, ...], default=()
         Every evaluated round, including exclusions when no participant could run.
     """
 
@@ -205,22 +205,22 @@ async def orchestrate_session(
         The task's required capabilities and expected token sizes, used to route every round.
     thresholds : AdvisorThresholds
         The advisor's thresholds; an ``over-budget`` signal also bounds the run.
-    post : ResultSink or None, optional
+    post : ResultSink | None, default=None
         Coroutine publishing each result as it is produced; awaited before the next turn. ``None``
         publishes nothing.
-    shared_context : str, optional
+    shared_context : str, default=""
         Common framing prepended to every turn's context.
-    clock : Clock, optional
+    clock : Clock, default=time.monotonic
         Monotonic clock used to measure per-turn latency; injected for deterministic tests.
-    which : PathResolver or None, optional
+    which : PathResolver | None, default=None
         ``PATH`` resolver passed through to routing; ``None`` uses the router's default.
-    post_progress : ProgressPoster or None, optional
+    post_progress : ProgressPoster | None, default=None
         When supplied, a durable ``session_metric`` snapshot is emitted after each turn (opt-in;
         ``None`` emits nothing, keeping the run telemetry-free).
-    auto_action : AutoActionDispatch or None, optional
+    auto_action : AutoActionDispatch | None, default=None
         When supplied, each round's advice is reacted to with the dispatch's armed, handled actions
         (opt-in; ``None`` reacts to nothing, leaving the advisor purely advisory).
-    task_id : str, optional
+    task_id : str, default=""
         The coordination task this session advances (the claim or board task id). When set, it is
         carried in every durable ``session_metric`` snapshot's body so a reader can correlate the
         session's telemetry to the coordination work; empty (the default) omits it. Distinct from

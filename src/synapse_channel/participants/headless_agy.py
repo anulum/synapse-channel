@@ -85,14 +85,14 @@ def build_agy_argv(
     ----------
     prompt : str
         The turn's full prompt, context already folded in, passed to ``--print``.
-    binary : str, optional
+    binary : str, default=DEFAULT_BINARY
         The ``agy`` executable name or path.
-    model : str, optional
+    model : str, default=""
         Model for ``--model``; omitted when empty so the CLI's setting applies.
-    conversation : str, optional
+    conversation : str, default=""
         Conversation id for ``--conversation``; omitted when empty to start a new
         conversation. It is joined with ``=`` so an id is never read as a flag.
-    mode : str, optional
+    mode : str, default=DEFAULT_MODE
         Requested execution mode; defaults to ``plan``. Enforcement is the CLI's.
 
     Returns
@@ -119,17 +119,17 @@ class AgyParticipant:
     ----------
     identity : str
         The participant's bus identity.
-    model : str, optional
+    model : str, default=""
         Model passed to every turn; empty uses the CLI's configured model.
-    binary : str, optional
+    binary : str, default=DEFAULT_BINARY
         ``agy`` executable name or path.
-    runner : CommandRunner, optional
+    runner : CommandRunner, default=DEFAULT_COMMAND_RUNNER
         Subprocess runner, :func:`subprocess.run` by default; injectable so tests drive
         turns with a fake, never a real model call. The driver itself never starts a
         shell: every argument vector is fixed.
-    timeout : float, optional
+    timeout : float, default=DEFAULT_TIMEOUT
         Per-turn wall-clock ceiling, in seconds.
-    mode : str, optional
+    mode : str, default=DEFAULT_MODE
         Requested execution mode for each turn; defaults to ``plan``.
     """
 

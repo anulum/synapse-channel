@@ -50,7 +50,7 @@ def add_parsers(subparsers: _SubParsers) -> None:
 
     Parameters
     ----------
-    subparsers : argparse._SubParsersAction
+    subparsers : _SubParsers
         Root CLI command registrar.
     """
     parser = subparsers.add_parser(

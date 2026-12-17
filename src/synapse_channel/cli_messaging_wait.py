@@ -193,14 +193,14 @@ async def _settle_burst(
 
     Parameters
     ----------
-    received : list of dict
+    received : list[dict[str, Any]]
         Frames collected so far, appended to by the connection callback.
-    connection : asyncio.Task
+    connection : asyncio.Task[Any]
         The waiter's connection task.
 
     Returns
     -------
-    list of dict
+    list[dict[str, Any]]
         The frames to surface in this wake, in arrival order.
     """
     loop = asyncio.get_running_loop()
@@ -299,7 +299,7 @@ def _closed_connection_code(
         Connection name, used in the printed explanation.
     uri : str
         Hub address, used in the printed explanation.
-    takeover : bool, optional
+    takeover : bool, default=True
         Whether this connection asked to take its name over. A connection
         that did not ask reads a name conflict that lands after the welcome
         as the name being live.
@@ -350,14 +350,14 @@ def _resume_point(
     ----------
     mailbox : bool
         Whether this wait replays a mailbox.
-    mailbox_cursor_path : pathlib.Path or None
+    mailbox_cursor_path : Path | None
         Cursor file. ``None`` keeps the whole-window resume.
-    mailbox_since : int or None
+    mailbox_since : int | None
         Explicit sequence, when the caller passed one.
 
     Returns
     -------
-    tuple of int, bool, bool
+    tuple[int, bool, bool]
         Sequence to declare, whether the hub should anchor a missing file, and
         whether the file is unreadable.
     """
@@ -378,7 +378,7 @@ def _highest_seq(frames: list[dict[str, Any]], floor: int) -> int:
 
     Parameters
     ----------
-    frames : list of dict
+    frames : list[dict[str, Any]]
         Surfaced chat frames.
     floor : int
         Resume point that must not move backwards.
@@ -401,7 +401,7 @@ def _pending_before(data: dict[str, Any]) -> int:
 
     Parameters
     ----------
-    data : dict
+    data : dict[str, Any]
         One hub frame.
 
     Returns
@@ -449,11 +449,11 @@ def _note_anchor(
 
     Parameters
     ----------
-    data : dict
+    data : dict[str, Any]
         One hub frame.
-    surfaced_seq : list of int
+    surfaced_seq : list[int]
         Mutable resume point. The anchor raises it and never lowers it.
-    announced : list of bool
+    announced : list[bool]
         Mutable one-shot flag for the anchor line.
     cursor_absent : bool
         Whether this wait started without a cursor file.

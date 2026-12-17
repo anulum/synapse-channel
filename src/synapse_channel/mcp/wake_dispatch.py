@@ -93,7 +93,7 @@ async def deliver_pointer(
         Fixed operator profile, never taken from an incoming HTTP tool call.
     attempt : WakeAttempt
         Already committed delivery and local attempt fence.
-    timeout : float
+    timeout : float, default=WAKE_ATTEMPT_SECONDS
         Positive finite bound of at most eight seconds, measured from the
         moment the HTTP request opens, not from process startup.
 

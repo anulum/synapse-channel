@@ -117,7 +117,7 @@ async def closed_after_ready(
     agent : _ObservableConnection
         The just-connected client: its ``running`` flag, recorded close code and
         reason, message ``callback`` and ``request_who``.
-    timeout : float, optional
+    timeout : float, default=ACCEPTANCE_TIMEOUT_SECONDS
         Seconds to wait for the hub's answer.
 
     Returns
@@ -289,7 +289,7 @@ def _guidance_for(code: int, reason: str) -> str | None:
 
     Returns
     -------
-    str or None
+    str | None
         Guidance for a recognised deliberate close, or ``None`` for an
         unrecognised code.
     """
@@ -366,15 +366,15 @@ def describe_connect_failure(
         Client identity used as the bracketed message prefix.
     uri : str
         Hub URI shown when the failure is an absent or unreachable hub.
-    close_code : int or None, optional
+    close_code : int | None, default=None
         WebSocket close code the client recorded for the most recent connection,
         or ``None`` when the socket never connected (a refused or absent hub) or
         the hub refused the sender without closing it.
-    close_reason : str, optional
+    close_reason : str, default=""
         Close reason text the hub supplied, appended verbatim when it adds detail
         beyond the recognised guidance. With no close code it is the refusal
         :func:`closed_after_ready` recorded for an open socket.
-    welcome_timeout : float or None, optional
+    welcome_timeout : float | None, default=None
         Seconds allowed for the welcome, when this attempt opened a socket and
         the welcome did not arrive. A recorded close or refusal takes precedence.
 

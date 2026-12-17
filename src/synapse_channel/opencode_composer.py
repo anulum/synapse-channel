@@ -52,7 +52,7 @@ def is_native_pid(value: object) -> TypeGuard[int]:
 
     Returns
     -------
-    bool
+    TypeGuard[int]
         True only for a signed 32-bit PID above the system process sentinels.
     """
     return type(value) is int and 1 < value < 2**31
@@ -70,7 +70,7 @@ def process_stamp(pid: int) -> tuple[int, str, str]:
 
     Returns
     -------
-    tuple of int, str, str
+    tuple[int, str, str]
         Parent identifier, process start timestamp in UTC with English month
         names, and executable basename, independent of the caller's locale.
 
@@ -113,7 +113,7 @@ def parse_process_stamp(pid: int, output: str) -> tuple[int, str, str]:
 
     Returns
     -------
-    tuple of int, str, str
+    tuple[int, str, str]
         Parent identifier, UTC start and executable basename.
 
     Raises
@@ -235,9 +235,9 @@ def observe_native_draft(root: Path, draft: Path) -> None:
 
     Parameters
     ----------
-    root : pathlib.Path
+    root : Path
         Owner-only profile directory named by the callback environment.
-    draft : pathlib.Path
+    draft : Path
         Bounded regular native export beneath the profile temporary directory.
 
     Raises
@@ -278,7 +278,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     Parameters
     ----------
-    argv : sequence of str or None, optional
+    argv : Sequence[str] | None, default=None
         Callback arguments; None reads the current command line.
 
     Returns

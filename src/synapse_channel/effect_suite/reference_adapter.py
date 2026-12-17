@@ -80,7 +80,7 @@ class Execution:
 class ReferenceAdapter:
     """Our stack, driven through the six verbs over one hub.
 
-    Parameters
+    Attributes
     ----------
     repository : Repository
         The system of record.
@@ -88,7 +88,7 @@ class ReferenceAdapter:
         Connected sessions of the three identities.
     task_id : str
         The task the operations belong to.
-    deadline : int, optional
+    deadline : int, default=field(default_factory=lambda: int(time.time()) + 3600)
         The intents' deadline in UNIX seconds; an hour after the adapter was made.
     """
 

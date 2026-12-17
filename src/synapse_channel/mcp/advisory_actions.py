@@ -71,13 +71,13 @@ class McpAdvisoryActions:
         ----------
         task_id : str
             Existing board task whose routing candidates are requested.
-        limit : int, optional
+        limit : int, default=5
             Maximum recommendations returned by the routing projector.
-        include_zero : bool, optional
+        include_zero : bool, default=False
             Whether to retain candidates with no matching capability tokens.
-        event_store : str or None, optional
+        event_store : str | None, default=None
             Local store supplying advisory observed capability evidence.
-        event_store_key_file : str or None, optional
+        event_store_key_file : str | None, default=None
             Owner-only key file for that store.
 
         Returns
@@ -200,11 +200,11 @@ class McpAdvisoryActions:
             Local event store containing the retained memory records.
         query : str
             Text used by the deterministic memory projector.
-        limit : int, optional
+        limit : int, default=5
             Maximum matching records returned.
-        since_seq : int, optional
+        since_seq : int, default=0
             Exclusive lower event sequence bound.
-        event_store_key_file : str or None, optional
+        event_store_key_file : str | None, default=None
             Owner-only key file for the store.
 
         Returns

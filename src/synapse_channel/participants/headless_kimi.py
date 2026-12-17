@@ -91,14 +91,14 @@ def build_kimi_argv(
     ----------
     prompt : str
         The fully composed prompt (see :func:`compose_kimi_prompt`), passed via ``-p``.
-    binary : str, optional
+    binary : str, default=DEFAULT_BINARY
         The Kimi executable name or path.
-    model : str, optional
+    model : str, default=""
         Model id for ``--model``; omitted when empty so the provider default applies.
-    resume_session : str, optional
+    resume_session : str, default=""
         Session id to resume via ``-r <id>``; omitted when empty to start fresh. Kimi
         persists sessions by default, so no extra flag is needed to make a turn resumable.
-    plan_mode : bool, optional
+    plan_mode : bool, default=True
         Request plan mode (``--plan``), enabled by default. Disabling it omits the
         flag; neither setting independently verifies the provider's effective permissions.
 
@@ -130,16 +130,16 @@ class KimiParticipant:
     ----------
     identity : str
         The participant's bus identity.
-    model : str, optional
+    model : str, default=""
         Model id passed to every turn; empty uses the provider default.
-    binary : str, optional
+    binary : str, default=DEFAULT_BINARY
         Kimi executable name or path.
-    runner : CommandRunner, optional
+    runner : CommandRunner, default=DEFAULT_COMMAND_RUNNER
         Subprocess runner; injectable so tests drive turns with a fake, never a real model
         call.
-    timeout : float, optional
+    timeout : float, default=DEFAULT_TIMEOUT
         Per-turn wall-clock ceiling, in seconds.
-    plan_mode : bool, optional
+    plan_mode : bool, default=True
         Whether turns request plan mode (see :func:`build_kimi_argv`); true by default.
     """
 

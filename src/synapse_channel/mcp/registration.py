@@ -87,7 +87,7 @@ def _require_mcp_server(
 
     Returns
     -------
-    type
+    type[MCPServer]
         The ``mcp.server.mcpserver.MCPServer`` class.
 
     Raises
@@ -155,16 +155,16 @@ def build_mcp_server(
     ----------
     bridge : SynapseHubBridge
         The translation layer holding the hub connection.
-    server_loader : Callable, optional
+    server_loader : Callable[[], type[MCPServer]], default=_require_mcp_server
         Returns the SDK server class; injectable so a missing SDK can be tested.
-    server : MCPServer or None, optional
+    server : MCPServer | None, default=None
         Configured transport server. Omission creates the original stdio server.
-    views : ProjectMcpViews or None, optional
+    views : ProjectMcpViews | None, default=None
         Project-scoped remote read views; mutations still use the original bridge.
 
     Returns
     -------
-    mcp.server.mcpserver.MCPServer
+    MCPServer
         A server exposing the coordination tools and read-only resources.
 
     Raises

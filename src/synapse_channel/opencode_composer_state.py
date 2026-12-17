@@ -37,7 +37,7 @@ def profile_directory(config: AgentTmuxConfig) -> Path:
 
     Returns
     -------
-    pathlib.Path
+    Path
         Profile path beneath the owner-only registry directory.
     """
     from synapse_channel.agent_tmux_registry import registry_path
@@ -115,7 +115,7 @@ def native_wake_transaction(config: AgentTmuxConfig) -> AbstractContextManager[N
 
     Returns
     -------
-    contextlib.AbstractContextManager
+    AbstractContextManager[None]
         Nonblocking exclusive wake.lock context, independent of probe.lock.
     """
     return probe_lock(profile_directory(config), name="wake.lock")

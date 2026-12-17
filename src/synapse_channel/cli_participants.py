@@ -153,7 +153,7 @@ def build_participant(
         (their drivers configure no default) unless probing, optional elsewhere.
     timeout : float
         Seconds one turn may take.
-    probe : bool, optional
+    probe : bool, default=False
         A health probe never takes a turn, so it skips the model requirement —
         binary presence is checkable without knowing which model would run.
 

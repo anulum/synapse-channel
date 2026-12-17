@@ -46,7 +46,7 @@ class WakeControl:
 
     Parameters
     ----------
-    auth_file : pathlib.Path
+    auth_file : Path
         Existing private HTTP MCP grants. No remote MCP tool exposes this API.
     subject, project : str
         Exact provisioned notification profile, never an arbitrary database path.
@@ -133,7 +133,7 @@ class WakeControl:
 
         Parameters
         ----------
-        action : {"redrive", "retire"}
+        action : Literal["redrive", "retire"]
             Queue a fresh four-attempt cycle or permit explicit receipt retirement.
         delivery_id : str
             Exact notification ID from a retained operator receipt.

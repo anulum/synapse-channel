@@ -650,18 +650,18 @@ def resolve_git_diff(
 
     Parameters
     ----------
-    repo_root : pathlib.Path
+    repo_root : Path
         Git worktree whose local objects and files are inspected.
     base : str
         Base revision for the old source side.
-    head : str or None, optional
+    head : str | None, default=None
         Committed new source side. Omit for the working tree or staged index.
-    paths : Sequence[str], optional
+    paths : Sequence[str], default=()
         Repository-relative path filter.
-    cached : bool, optional
+    cached : bool, default=False
         Compare ``base`` with the staged index rather than the working tree.
         Cannot be combined with ``head``.
-    parser_factory : ParserFactory, optional
+    parser_factory : ParserFactory, default=default_parser
         Configured local tree-sitter parser factory.
 
     Returns
@@ -727,11 +727,11 @@ def resolve_staged_diff(
 
     Parameters
     ----------
-    repo_root : pathlib.Path
+    repo_root : Path
         Git worktree whose authoritative index is inspected.
-    paths : Sequence[str], optional
+    paths : Sequence[str], default=()
         Repository-relative physical source filter.
-    parser_factory : ParserFactory, optional
+    parser_factory : ParserFactory, default=default_parser
         Configured local tree-sitter parser factory.
 
     Returns

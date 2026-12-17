@@ -131,7 +131,7 @@ class A2AExecution:
             Validated user message to forward.
         target : str
             Default SYNAPSE target.
-        continue_existing : bool, optional
+        continue_existing : bool, default=False
             Continue the stored task under A2A 1.0 task-id semantics.
 
         Returns
@@ -170,7 +170,7 @@ class A2AExecution:
         ----------
         prepared : PreparedExchange
             Result of :meth:`prepare`.
-        operation_timeout_seconds : float or None, optional
+        operation_timeout_seconds : float | None, default=None
             Caller deadline for the hand-off.
 
         Returns

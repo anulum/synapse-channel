@@ -45,7 +45,7 @@ async def confirm_prepared_release(
 
     Returns
     -------
-    str or None
+    str | None
         Original confirmed receipt text, or ``None`` to continue the same pinned
         mutation when no newer live fence is endangered. No lease is released here.
 

@@ -157,11 +157,11 @@ def build_rows(
     ----------
     snapshot : Mapping[str, Any]
         State snapshot returned by the hub.
-    project : str or None
+    project : str | None
         Default project namespace filter; ``None`` lists every lease.
-    owner : str or None
+    owner : str | None
         Explicit owner namespace filter. When provided it overrides ``project``.
-    now : float or None, optional
+    now : float | None, default=None
         Timestamp used for age/remaining calculations. Defaults to ``time.time``.
 
     Returns
@@ -230,21 +230,21 @@ async def query_locks(
     ----------
     identity : LockIdentity
         Resolved ``syn`` identity. Its project is the default namespace filter.
-    uri : str, optional
+    uri : str, default=DEFAULT_HUB_URI
         Hub WebSocket URI.
-    owner : str or None, optional
+    owner : str | None, default=None
         Owner namespace filter. Overrides the project filter.
-    all_projects : bool, optional
+    all_projects : bool, default=False
         When true, list every active lease instead of one project.
-    as_json : bool, optional
+    as_json : bool, default=False
         Emit machine-readable JSON instead of text.
-    token : str or None, optional
+    token : str | None, default=None
         Shared-secret token for a secured hub.
-    agent_factory : AgentFactory, optional
+    agent_factory : AgentFactory, default=SynapseAgent
         Client factory used for testing.
-    ready_timeout : float, optional
+    ready_timeout : float, default=5.0
         Seconds to await hub readiness.
-    now : float or None, optional
+    now : float | None, default=None
         Timestamp override for deterministic rendering.
 
     Returns

@@ -128,11 +128,11 @@ def list_main_moves(
     ----------
     repo : Path
         The repository whose history is walked.
-    ref : str
+    ref : str, default="origin/main"
         The ref whose first-parent history constitutes "main moves".
-    limit : int | None
+    limit : int | None, default=None
         Walk only the newest ``limit`` moves; ``None`` walks the whole history.
-    runner : GitRunner
+    runner : GitRunner, default=_default_git_runner
         The git subprocess, injectable for testing.
 
     Returns
@@ -174,7 +174,7 @@ def collect_attestation_tokens(
     ----------
     artifact_dir : Path
         The directory tree holding audit artifacts; may be empty or absent.
-    max_bytes : int, optional
+    max_bytes : int, default=MAX_ARTIFACT_BYTES
         Files larger than this are skipped as dumps rather than artifacts.
 
     Returns
@@ -241,11 +241,11 @@ def main_history_metrics(
         The repository whose first-parent ``ref`` history is measured.
     artifact_dir : Path
         The audit-artifact tree providing attestation citations.
-    ref : str
+    ref : str, default="origin/main"
         The ref whose advances count as main moves.
-    limit : int | None
+    limit : int | None, default=None
         Measure only the newest ``limit`` moves; ``None`` measures them all.
-    runner : GitRunner
+    runner : GitRunner, default=_default_git_runner
         The git subprocess, injectable for testing.
 
     Returns

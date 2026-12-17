@@ -138,15 +138,15 @@ async def read_activity_page(
     ----------
     agent : SynapseAgent
         Existing fixed-identity connection. No additional native socket is opened.
-    await_reply : Callable
+    await_reply : AwaitReply
         Existing finite request/reply correlator, serialized by its caller.
-    hub_id : str
+    hub_id : str, default=""
         Previously accepted hub binding; empty only for an initial scan.
-    after_seq : int
+    after_seq : int, default=0
         Last committed scanned position. Reading does not write this cursor.
-    limit : int
+    limit : int, default=50
         Maximum metadata items, from one through one hundred.
-    version : int
+    version : int, default=1
         Version two includes bounded stream progress for restart-safe recovery.
 
     Returns

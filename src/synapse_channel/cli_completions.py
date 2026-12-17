@@ -38,16 +38,16 @@ from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 class CommandSpec:
     """One CLI command's completable surface: options and nested subcommands.
 
-    Parameters
+    Attributes
     ----------
     name : str
         The subcommand name as typed (for example ``"task"``).
-    summary : str
+    summary : str, default=""
         The one-line help shown next to the name where the shell supports it.
-    options : tuple[str, ...]
+    options : tuple[str, ...], default=()
         The long option strings (``--flag``) the command accepts, in
         registration order, without duplicates.
-    subcommands : tuple[CommandSpec, ...]
+    subcommands : tuple[CommandSpec, ...], default=field(default_factory=tuple)
         Nested subcommands (for example ``task declare``); empty for a leaf.
     """
 

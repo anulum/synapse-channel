@@ -111,14 +111,14 @@ def listed_refs(listing: str, wanted: Sequence[str], length: int) -> dict[str, s
     ----------
     listing : str
         Standard output of ``git ls-remote -- REMOTE REF...``.
-    wanted : sequence of str
+    wanted : Sequence[str]
         The full ref names asked for.
     length : int
         The object id length of the repository's format.
 
     Returns
     -------
-    dict[str, str] or None
+    dict[str, str] | None
         Each wanted ref that is listed, with its id; refs that are not listed
         are absent from the mapping. ``None`` when a line has no tab, carries
         an id that is not ``length`` lower-case hex, or names a wanted ref twice.

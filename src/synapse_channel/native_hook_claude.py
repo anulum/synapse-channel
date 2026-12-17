@@ -124,7 +124,7 @@ def record_from_hook(
     ----------
     hook_input : object
         The decoded hook JSON.
-    registrations : tuple of Registration
+    registrations : tuple[Registration, ...]
         The local seat register.
     captured_at : datetime
         When the hook received the call; becomes ``sent_at``.

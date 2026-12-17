@@ -62,7 +62,7 @@ _SYSTEMD_PATH_MAX_BYTES = 4096
 class StartBudget:
     """How often a unit may start, and how long it waits between starts.
 
-    Parameters
+    Attributes
     ----------
     restart_sec : int
         Delay in seconds before the first restart (``RestartSec=``).

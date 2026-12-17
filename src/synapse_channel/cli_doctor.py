@@ -138,7 +138,7 @@ def run_doctor_notify(
         One rendered finding per line.
     uri : str
         Hub URI exported to the sink.
-    stdout_to_stderr : bool, optional
+    stdout_to_stderr : bool, default=False
         Send the sink's stdout to stderr to keep the JSON report isolated.
     """
     payload = "\n".join(findings) + "\n"
@@ -564,13 +564,13 @@ def _report_after_build_identity(
 
     Parameters
     ----------
-    diagnose : callable
+    diagnose : Callable[[], tuple[int, list[str], list[Diagnosis]]]
         Zero-argument runner for the text report. ``doctor --json`` does not
         use it; that path puts the same identity in the JSON document.
 
     Returns
     -------
-    tuple of int, list of str, and list of Diagnosis
+    tuple[int, list[str], list[Diagnosis]]
         The exit code, report lines, and diagnoses from ``diagnose``.
     """
     from synapse_channel.build_identity import identity_text

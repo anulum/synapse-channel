@@ -34,9 +34,9 @@ def bind_to_parent(parent_pid: int | None, *, signal_number: int = signal.SIGTER
 
     Parameters
     ----------
-    parent_pid : int or None
+    parent_pid : int | None
         Process that started this one. ``None`` means no binding was requested.
-    signal_number : int, optional
+    signal_number : int, default=signal.SIGTERM
         Signal the kernel sends on the parent's exit (Linux only). A refused
         request is logged; the parent check in the caller's loop still bounds
         how long an orphan can live.
@@ -65,7 +65,7 @@ def parent_alive(parent_pid: int | None) -> bool:
 
     Parameters
     ----------
-    parent_pid : int or None
+    parent_pid : int | None
         Expected parent. ``None`` means no binding was requested.
 
     Returns

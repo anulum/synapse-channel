@@ -112,7 +112,7 @@ class AgentDispatchMixin:
 
         Parameters
         ----------
-        raw : str or bytes
+        raw : str | bytes
             The raw WebSocket frame received from the hub.
         """
         try:

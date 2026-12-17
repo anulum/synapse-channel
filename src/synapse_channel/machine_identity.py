@@ -57,7 +57,7 @@ class MachineIdentity:
 
     Attributes
     ----------
-    key_path : pathlib.Path
+    key_path : Path
         The private key's PEM file (owner-only), loadable with
         :func:`~synapse_channel.core.identity_keys.load_signing_key`.
     key_id : str
@@ -79,14 +79,14 @@ def identity_dir(*, base: Path | None = None) -> Path:
 
     Parameters
     ----------
-    base : pathlib.Path or None, optional
+    base : Path | None, default=None
         Explicit data-home override (the test seam). ``None`` reads
         ``$XDG_DATA_HOME`` and falls back to ``~/.local/share``, per the XDG
         base-directory convention.
 
     Returns
     -------
-    pathlib.Path
+    Path
         ``<data-home>/synapse/identity``.
     """
     if base is None:
@@ -112,7 +112,7 @@ def ensure_machine_identity(*, base: Path | None = None) -> MachineIdentity:
 
     Parameters
     ----------
-    base : pathlib.Path or None, optional
+    base : Path | None, default=None
         Data-home override forwarded to :func:`identity_dir`.
 
     Returns
@@ -166,7 +166,7 @@ def machine_identity_agent_kwargs(*, base: Path | None = None) -> dict[str, Any]
 
     Parameters
     ----------
-    base : pathlib.Path or None, optional
+    base : Path | None, default=None
         Data-home override forwarded to :func:`identity_dir`.
 
     Returns
@@ -206,12 +206,12 @@ def who_query_identity(subject: str, *, base: Path | None = None) -> str | None:
     ----------
     subject : str
         Requested roster-query identity, included only in the digest domain.
-    base : pathlib.Path or None, optional
+    base : Path | None, default=None
         Data-home override forwarded to :func:`ensure_machine_identity`.
 
     Returns
     -------
-    str or None
+    str | None
         A bounded ``query/who-*`` identity, or ``None`` when no machine key is
         available and a signed fallback cannot be authenticated.
     """

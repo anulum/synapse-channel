@@ -97,7 +97,7 @@ def is_session_id(vendor: str | None, value: object) -> bool:
 
     Parameters
     ----------
-    vendor : str or None
+    vendor : str | None
         The agent's vendor; an unknown vendor has no shape.
     value : object
         The candidate id.
@@ -123,14 +123,14 @@ def flag_session(vendor: str | None, argvs: Iterable[Sequence[str]]) -> str | No
 
     Parameters
     ----------
-    vendor : str or None
+    vendor : str | None
         The agent's vendor; its options are the only ones read.
-    argvs : iterable of sequences of str
+    argvs : Iterable[Sequence[str]]
         The argument vectors of the agent's processes, read in memory only.
 
     Returns
     -------
-    str or None
+    str | None
         The first value of the vendor's shape after one of its options, written
         ``--option value`` or ``--option=value``; ``None`` when there is none,
         or when the vector forks the session it names.
@@ -167,11 +167,11 @@ def resumable(vendor: str | None, session: str, home: Path | None) -> bool:
 
     Parameters
     ----------
-    vendor : str or None
+    vendor : str | None
         The agent's vendor.
     session : str
         The id read for the agent.
-    home : pathlib.Path or None
+    home : Path | None
         The user's home.
 
     Returns
@@ -370,11 +370,11 @@ def store_session(
 
     Parameters
     ----------
-    vendor : str or None
+    vendor : str | None
         The agent's vendor.
     agent : Agent
         The process, its start ticks, its start time and its working directory.
-    home : pathlib.Path or None
+    home : Path | None
         The user's home, where every vendor keeps its store; ``None`` reads nothing.
     exact : bool
         Read only a store that names the process (``True``), or only one that
@@ -382,7 +382,7 @@ def store_session(
 
     Returns
     -------
-    tuple of (str or None, str or None)
+    tuple[str | None, str | None]
         The id and the name of the store it came from, or ``(None, None)``.
     """
     source = STORE_SOURCES.get(vendor or "")

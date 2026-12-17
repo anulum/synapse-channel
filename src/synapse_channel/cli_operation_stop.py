@@ -221,9 +221,9 @@ def add_stop_parsers(
 
     Parameters
     ----------
-    actions : argparse._SubParsersAction
+    actions : _SubParsers
         The ``synapse operation`` action group.
-    add_connection : Callable
+    add_connection : Callable[[argparse.ArgumentParser], None]
         Adds the identity and connection arguments every action shares.
     """
     scope_help = "installation, project:<namespace>, effect:<kind> or operation:<id>."

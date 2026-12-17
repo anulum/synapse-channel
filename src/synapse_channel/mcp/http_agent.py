@@ -47,9 +47,9 @@ class OperationEpochs:
 
     Parameters
     ----------
-    limit : int, optional
+    limit : int, default=MAX_OPERATION_EPOCHS
         In-memory hint count, oldest first; at least one entry is retained.
-    store : HttpOperationEpochStore or None, optional
+    store : HttpOperationEpochStore | None, default=None
         Durable native-fence hints, checked before any HTTP mutation is sent.
     """
 
@@ -69,7 +69,7 @@ class OperationEpochs:
             Native message type and the stable caller operation identifier.
         extra : dict[str, Any]
             Outgoing business fields; a retained original fence is restored here.
-        hub_id : str, optional
+        hub_id : str, default=""
             Actual admitted hub identity, required when a durable store is used.
 
         Raises

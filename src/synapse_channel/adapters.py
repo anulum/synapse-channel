@@ -243,7 +243,7 @@ def resolve_root(
 
     Returns
     -------
-    pathlib.Path
+    Path
         Selected home, workspace or Kimi configuration root.
 
     Raises

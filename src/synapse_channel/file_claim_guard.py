@@ -66,11 +66,11 @@ class MutationRequest:
         Provider session identifier used only to bound state-query identities.
     tool_use_id : str
         Provider call identifier used only to bound state-query identities.
-    cwd : pathlib.Path
+    cwd : Path
         Absolute provider working directory.
-    file_paths : tuple[pathlib.Path, ...]
+    file_paths : tuple[Path, ...]
         Relative or absolute mutation targets from the provider payload.
-    allow_semantic_source : bool
+    allow_semantic_source : bool, default=False
         Whether this precise edit tool may provisionally use an unambiguous
         symbol claim for the target's physical source.
     """
@@ -253,7 +253,7 @@ def decide_targets_from_snapshot(
         Exact provider identity performing the mutation.
     targets : tuple[RepositoryTarget, ...]
         Canonical worktree, branch, and relative path targets.
-    allow_semantic_source : bool, optional
+    allow_semantic_source : bool, default=False
         Permit one-owner editable semantic claims to cover their physical
         source provisionally. Whole-file writers leave this disabled.
 

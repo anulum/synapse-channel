@@ -62,30 +62,30 @@ class SynapseAgent(AgentLifecycleMixin, AgentDispatchMixin, AgentOutboundMixin, 
     ----------
     name : str
         Unique agent name presented to the hub.
-    on_message_callback : MessageCallback or None, optional
+    on_message_callback : MessageCallback | None, default=None
         Preferred: an ``async def`` called with every decoded inbound message.
         A synchronous callable that returns ``None`` is accepted for
         compatibility (only awaitables are awaited). Self-originated chat
         echoes are filtered out before the callback runs.
-    uri : str, optional
+    uri : str, default=DEFAULT_HUB_URI
         Hub WebSocket URI. Defaults to :data:`DEFAULT_HUB_URI`.
-    heartbeat_interval : float, optional
+    heartbeat_interval : float, default=20.0
         Seconds between keepalive heartbeats, clamped up to
         :data:`MINIMUM_HEARTBEAT_INTERVAL`. Defaults to ``20.0``.
-    verbose : bool, optional
+    verbose : bool, default=True
         When ``True``, connection lifecycle notes are printed. Defaults to ``True``.
-    token : str or None, optional
+    token : str | None, default=None
         Shared-secret token presented on the registration message when the hub
         requires authentication. ``None`` sends no token (the default for an
         open, loopback hub).
-    takeover : bool, optional
+    takeover : bool, default=False
         When ``True``, the registration asks the hub to evict a stale holder of
         ``name`` instead of failing with a name conflict. Defaults to ``False``.
-    roles : tuple of str, optional
+    roles : tuple[str, ...], default=()
         Full ``<project>/<role>`` names this identity also answers to, declared on
         the registration heartbeat so the hub binds them — a directed message to a
         role then reaches this agent and the role shows in ``/who``. Empty by default.
-    mailbox : bool, optional
+    mailbox : bool, default=False
         When ``True``, the registration heartbeat declares ``mailbox: true`` and the
         agent's ``since_seq`` cursor, so a mailbox-capable hub replays the directed
         messages missed while offline; the agent then advances its cursor on every
@@ -94,21 +94,21 @@ class SynapseAgent(AgentLifecycleMixin, AgentDispatchMixin, AgentOutboundMixin, 
         confirm a deferred delivery receipt to the original sender. This does not
         acknowledge model processing. Defaults to ``False`` — an ordinary agent
         neither asks for a replay nor acks.
-    mailbox_since_seq : int, optional
+    mailbox_since_seq : int, default=0
         The durable journal ``seq`` the agent has already processed, used to seed
         the cursor so a caller that persists it across reconnects resumes from where
         it left off rather than replaying the whole retained window. Floored at ``0``
         (the whole window). Defaults to ``0``. A negative value means the cursor
         file is missing: the registration omits ``since_seq`` and the hub anchors
         at its tip.
-    mailbox_for : str, optional
+    mailbox_for : str, default=""
         The identity whose backlog to replay, when it differs from ``name``. A
         wake-listener connects under a receive-only ``name`` (an ``-rx`` suffix) but
         waits on its bare identity, so it sets this to that identity and the hub
         filters the replay by it rather than by the connection name. Empty (the
         default) leaves the hub replaying the backlog for ``name`` itself — correct
         for an agent that connects under its own identity.
-    mailbox_advance : Callable or None, optional
+    mailbox_advance : Callable[[dict[str, Any]], bool] | None, default=None
         Gate consulted before the mailbox cursor advances past a chat frame (and
         before a live or replayed frame is acknowledged). A waiter that surfaces only a
         FILTERED subset of frames passes its wake filter here, so a frame it will
@@ -116,26 +116,26 @@ class SynapseAgent(AgentLifecycleMixin, AgentDispatchMixin, AgentOutboundMixin, 
         frame pending and a later (or correctly bound) waiter still receives it
         on replay. ``None`` (the default) advances on every chat frame — correct
         for an ordinary client whose callback processes everything it receives.
-    wake_capability : str, optional
+    wake_capability : str, default=WAKE_DIRECT
         Receiver capability declared on the registration heartbeat. Ordinary agents
         default to ``direct``; passive wait sockets and pane bridges override it.
-    request_lease : bool, optional
+    request_lease : bool, default=False
         When ``True``, the registration heartbeat declares ``lease: true``, asking
         the hub for an ownership lease on the bound name: the hub then admits a
         later claim on that name only when it presents the granted token, so a
         reconnect re-takes its own name and a stranger cannot squat it in the gap.
         Off by default — a client that does not opt in keeps classic first-come
         name semantics, and a pre-lease hub ignores the field entirely.
-    owner_lease : str, optional
+    owner_lease : str, default=""
         The lease token to present for the bound name, persisted from an earlier
         grant (see :mod:`synapse_channel.owner_lease`). Empty (the default)
         presents nothing, which is correct for a first claim. Updated in place
         when the hub grants a fresh lease.
-    on_lease_granted : Callable[[str], None] or None, optional
+    on_lease_granted : Callable[[str], None] | None, default=None
         Called with the token the moment the hub grants a lease, so the caller
         can persist it before the process exits. ``None`` (the default) only
         records the token on :attr:`owner_lease`.
-    machine_identity : bool, optional
+    machine_identity : bool, default=True
         Present the zero-config trust-on-first-use machine key when no explicit
         ``identity_key_path`` is given (the default). Resolution is best-effort:
         a core-only install or an unreadable key degrades to an unsigned
@@ -143,36 +143,36 @@ class SynapseAgent(AgentLifecycleMixin, AgentDispatchMixin, AgentOutboundMixin, 
         for a deliberately unsigned agent — a hub enforcing an identity pin for
         the name will then refuse the connection, by design. An explicit
         ``identity_key_path`` always wins over the machine default.
-    per_message_auth_key_id : str or None, optional
+    per_message_auth_key_id : str | None, default=None
         Key id used to sign mutating frames with per-message authentication.
         ``None`` leaves frame signing off.
-    per_message_auth_secret : str or bytes or None, optional
+    per_message_auth_secret : str | bytes | None, default=None
         HMAC secret paired with ``per_message_auth_key_id``. Both fields must be
         set to sign frames.
-    capability_card_key_path : str or None, optional
+    capability_card_key_path : str | None, default=None
         Owner-only Ed25519 PEM used only to sign capability advertisements.
-    capability_card_key_id : str, optional
+    capability_card_key_id : str, default=""
         Public id of ``capability_card_key_path`` in the hub's separate card trust
         bundle. A path and id must be supplied together.
-    capability_card_project : str, optional
+    capability_card_project : str, default=""
         Optional assertion of the namespace prefix in ``name``. Signed live cards
         require a namespaced agent, and this value must match that hub-resolved prefix.
-    capability_card_lifetime_seconds : float, optional
+    capability_card_lifetime_seconds : float, default=DEFAULT_CAPABILITY_CARD_LIFETIME_SECONDS
         Lifetime recorded in each signed advertisement.
-    ping_interval : float, optional
+    ping_interval : float, default=20.0
         Seconds between client keepalive pings, so a half-open connection — a hub
         that was killed, an ungraceful restart, or an eviction whose close frame
         never arrived — is detected and :meth:`connect` returns instead of blocking
         forever. Without this a waiter can linger for days holding a dead socket.
         Defaults to ``20.0``.
-    ping_timeout : float, optional
+    ping_timeout : float, default=20.0
         Seconds to wait for a ping reply before dropping the connection. Defaults
         to ``20.0``.
-    delivery_capabilities : dict[str, str] or None, optional
+    delivery_capabilities : dict[str, str] | None, default=None
         Version-three modes this process can actually execute. ``None`` means
         sender-only compatibility; a mapping creates a fresh in-memory session
         token and advertises only those native or emulated modes.
-    persist_lease_epochs : bool, optional
+    persist_lease_epochs : bool, default=True
         Keep the fencing epoch of each lease this agent is granted on disk
         (:mod:`synapse_channel.client.lease_epoch_store`), so a later process
         of the same identity — ``synapse release`` after ``synapse lock``, or
@@ -181,7 +181,7 @@ class SynapseAgent(AgentLifecycleMixin, AgentDispatchMixin, AgentOutboundMixin, 
         ``False`` keeps the memory in this process only. A release sidecar
         reads, writes and forgets that store under its owner's name, and
         never under the sidecar connection name.
-    lease_epoch_root : pathlib.Path or None, optional
+    lease_epoch_root : Path | None, default=None
         Root of the epoch store; ``None`` uses
         ``$XDG_DATA_HOME/synapse/lease-epoch``.
     """

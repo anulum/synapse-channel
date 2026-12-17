@@ -222,19 +222,19 @@ def install_ledger_timer(
 
     Parameters
     ----------
-    synapse_bin : str or None, optional
+    synapse_bin : str | None, default=None
         The ``synapse`` executable the service runs; the one on ``PATH`` by default.
-    tmux_bin : str, optional
+    tmux_bin : str, default="tmux"
         The tmux executable the snapshot reads, ``tmux`` by default.
-    interval : int, optional
+    interval : int, default=60
         Seconds between snapshots, within ``LEDGER_INTERVAL_RANGE``.
-    start : bool, optional
+    start : bool, default=False
         Run ``daemon-reload`` and ``enable --now`` for the timer.
-    drill : bool, optional
+    drill : bool, default=False
         Also install the restore drill's service and its daily timer.
-    home : pathlib.Path or None, optional
+    home : Path | None, default=None
         Home directory override for tests.
-    runner : CommandRunner, optional
+    runner : CommandRunner, default=run_waker_command
         Command runner override for tests.
 
     Returns

@@ -50,7 +50,7 @@ class PredictedConflict:
         The second claim's owner, branch, and merge base.
     paths : tuple[str, ...]
         The overlapping paths; empty means both claims hold the whole worktree.
-    symbols : tuple[str, ...]
+    symbols : tuple[str, ...], default=()
         The overlapping named declarations when ``--check-semantic`` narrowed the
         pair to shared functions/types; empty when unrefined or file-wide.
     """

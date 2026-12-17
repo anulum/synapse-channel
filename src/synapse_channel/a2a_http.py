@@ -213,11 +213,11 @@ def make_a2a_http_server(
         Host interface to bind.
     port : int
         TCP port to bind.
-    max_concurrent_requests : int, optional
+    max_concurrent_requests : int, default=DEFAULT_MAX_CONCURRENT_A2A_REQUESTS
         Hard ceiling on concurrent in-flight HTTP requests (default 32).
-    request_read_timeout_seconds : float, optional
+    request_read_timeout_seconds : float, default=DEFAULT_A2A_REQUEST_READ_TIMEOUT_SECONDS
         Wall-clock budget for reading one request body (default 30s).
-    ssl_context : ssl.SSLContext or None, optional
+    ssl_context : ssl.SSLContext | None, default=None
         When set, the listening socket is wrapped for native HTTPS after bind.
 
     Returns
@@ -253,11 +253,11 @@ def serve_a2a_http(
         Host interface to bind.
     port : int
         TCP port to bind.
-    max_concurrent_requests : int, optional
+    max_concurrent_requests : int, default=DEFAULT_MAX_CONCURRENT_A2A_REQUESTS
         Hard ceiling on concurrent in-flight HTTP requests (default 32).
-    request_read_timeout_seconds : float, optional
+    request_read_timeout_seconds : float, default=DEFAULT_A2A_REQUEST_READ_TIMEOUT_SECONDS
         Wall-clock budget for reading one request body (default 30s).
-    ssl_context : ssl.SSLContext or None, optional
+    ssl_context : ssl.SSLContext | None, default=None
         Native TLS context; when set the edge serves HTTPS.
     """
     server = make_a2a_http_server(

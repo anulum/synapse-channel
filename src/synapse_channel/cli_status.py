@@ -56,24 +56,24 @@ from synapse_channel.waiter_identity import split_roster
 class HubStatus:
     """The counts behind a status line: reachability plus live agents and leases.
 
-    Parameters
+    Attributes
     ----------
     reachable : bool
         Whether the welcome handshake completed within the readiness window.
-    online : int
+    online : int, default=0
         Agents holding an open connection right now (excludes the status probe
         and ``-rx`` waiter sidecars — a wake listener is presence plumbing, not
         an agent, and counting sidecars let a 30-terminal workstation read as
         hundreds of agents).
-    claims : int
+    claims : int, default=0
         Active task leases on the hub.
-    resources : int
+    resources : int, default=0
         Live resource offers on the hub.
-    waiters : int
+    waiters : int, default=0
         Wake-listener sidecars (``-rx``) holding open connections.
-    roster_available : bool
+    roster_available : bool, default=True
         Whether ``online`` and ``waiters`` came from a valid roster reply.
-    state_available : bool
+    state_available : bool, default=True
         Whether ``claims`` and ``resources`` came from a valid state reply.
     """
 
@@ -108,7 +108,7 @@ def render_status_line(status: HubStatus, *, plain: bool = False) -> str:
     ----------
     status : HubStatus
         The counts to render.
-    plain : bool, optional
+    plain : bool, default=False
         When true, emit ASCII only (no ``●``/``○`` liveness glyph, no ``·`` divider).
 
     Returns

@@ -111,13 +111,13 @@ def run_tmux_command(
     ----------
     args : Sequence[str]
         The command, executable first; never a shell.
-    capture_output : bool, optional
+    capture_output : bool, default=False
         Capture standard output and error.
-    text : bool, optional
+    text : bool, default=True
         Must stay true: every tmux control command is read as text.
-    check : bool, optional
+    check : bool, default=False
         Raise :class:`process_launch.CalledProcessError` on a non-zero exit.
-    env : Mapping[str, str] or None, optional
+    env : Mapping[str, str] | None, default=None
         The child's complete environment; this process's when ``None``.
 
     Returns
@@ -152,7 +152,7 @@ def run_tmux_command(
 class AgentTmuxConfig:
     """Configuration for one tmux-backed terminal-agent wake target.
 
-    Parameters
+    Attributes
     ----------
     identity : str
         Synapse identity to wake (the agent's own name, not its ``-rx`` waiter).
@@ -160,31 +160,31 @@ class AgentTmuxConfig:
         tmux session target that hosts the agent's pane.
     cwd : Path
         Working directory used when starting the session.
-    agent_command : tuple of str, optional
+    agent_command : tuple[str, ...], default=("codex",)
         Shell-style command that launches the agent (e.g. ``("codex",)`` or
         ``("kimi",)``). Its first token's basename is also the binary looked for
         when probing whether the pane is running the agent.
-    pane_commands : frozenset of str, optional
+    pane_commands : frozenset[str], default=DEFAULT_AGENT_PANE_COMMANDS
         Pane current-command names that count as a live agent on their own.
     tmux_bin, synapse_bin : str, optional
         Executable names for tmux and the synapse CLI; injectable for testing.
-    uri : str, optional
+    uri : str, default=DEFAULT_HUB_URI
         Synapse hub URI.
-    token : str or None, optional
+    token : str | None, default=None
         Shared-secret token for a secured hub.
-    registry_dir : Path or None, optional
+    registry_dir : Path | None, default=None
         Override for the local wake-target registry directory.
-    submit_delay : float, optional
+    submit_delay : float, default=DEFAULT_SUBMIT_DELAY
         Seconds between the bracketed paste and the second pane-safety probe.
-    pane_probe_interval : float, optional
+    pane_probe_interval : float, default=DEFAULT_PANE_PROBE_INTERVAL
         Maximum seconds between live pane and identity-binding probes.
-    token_file : pathlib.Path or None, optional
+    token_file : Path | None, default=None
         Owner-only token file passed to the wait child instead of exposing the
         secret value in its process arguments.
-    opencode_editor_readback : bool, optional
+    opencode_editor_readback : bool, default=False
         Opt a new pinned OpenCode mini client into exact native input readback.
         Existing owner clients are never reconfigured or restarted.
-    first_no_takeover : bool, optional
+    first_no_takeover : bool, default=False
         Register the pane waiter's name without a takeover until one wait has
         held it, so a live waiter is never displaced (see
         :func:`_first_registration`). Such a waiter joins an existing session

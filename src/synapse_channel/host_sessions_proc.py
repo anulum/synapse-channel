@@ -287,17 +287,17 @@ def discover_processes(
 
     Parameters
     ----------
-    pids : tuple of int, optional
+    pids : tuple[int, ...], default=()
         Explicit diagnostic scope; empty discovers same-user processes.
-    limit : int, optional
+    limit : int, default=4096
         Non-negative maximum directory entries considered; zero does no scan.
-    seconds : float, optional
+    seconds : float, default=0.25
         Finite non-negative monotonic scan budget representable as a float;
         zero does no scan.
 
     Returns
     -------
-    tuple
+    tuple[dict[int, ProcessIdentity], str]
         Process map and complete, partial or unavailable status. Completeness
         concerns this bounded observation, not an atomic system-wide snapshot.
 

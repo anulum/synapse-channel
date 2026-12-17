@@ -247,7 +247,7 @@ def _retry_exit(
     ----------
     failures : int
         Consecutive failed waits so far.
-    max_failures : int or None
+    max_failures : int | None
         Limit; ``None`` retries indefinitely.
     false_wake : bool
         Whether the last wait was a provider-yield false wake.
@@ -256,7 +256,7 @@ def _retry_exit(
 
     Returns
     -------
-    int or None
+    int | None
         ``3`` for a false wake or the wait's own code when the limit is reached,
         otherwise ``None`` (keep retrying).
     """
@@ -374,9 +374,9 @@ def _bridge_wait(
         Wake target.
     runner : CommandRunner
         Subprocess runner for tmux probes and, when injected, the wait itself.
-    heartbeat : Callable[[], None] or None
+    heartbeat : Callable[[], None] | None
         Supervisor heartbeat, called at every probe interval of a long wait.
-    attempt : Callable[[], int] or None, optional
+    attempt : Callable[[], int] | None, default=None
         Pending-wake injection attempt for the long wait's probe; ``0`` keeps
         waiting. The one-shot wait never calls it: its caller retries between waits.
 
@@ -588,17 +588,17 @@ def wait_and_wake(
     ----------
     config : AgentTmuxConfig
         Wake target driving the ``synapse wait`` command and tmux injection.
-    runner : CommandRunner, optional
+    runner : CommandRunner, default=run_tmux_command
         Tmux command runner: :func:`run_tmux_command` (bounded by
         :data:`TMUX_COMMAND_TIMEOUT`) by default; injectable for testing. A tmux that
         does not answer in time is a failed cycle: it counts toward
         ``max_wait_failures`` (exit ``2`` once reached) and is retried with the
         same capped back-off. A wake caught by a silent tmux stays pending.
-    max_wakes : int or None, optional
+    max_wakes : int | None, default=None
         Stop after this many successful wakes; ``None`` runs until interrupted.
-    sleeper : Sleeper, optional
+    sleeper : Sleeper, default=time.sleep
         Sleep callable used for backoff and the submit delay; injectable for tests.
-    max_wait_failures : int or None, optional
+    max_wait_failures : int | None, default=None
         Give up and return the wait return code after this many *consecutive*
         failures. ``None`` (the default) retries indefinitely, which is what a
         supervised daemon wants. A successful wait or delivery of a pending

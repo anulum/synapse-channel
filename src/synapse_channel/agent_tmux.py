@@ -426,7 +426,7 @@ def start_session(
     ----------
     config : AgentTmuxConfig
         Wake target whose ``agent_command`` is launched in a new detached session.
-    runner : CommandRunner, optional
+    runner : CommandRunner, default=run_tmux_command
         Tmux command runner: :func:`run_tmux_command` (bounded by
         :data:`TMUX_COMMAND_TIMEOUT`) by default; injectable for testing. A tmux that
         does not answer in time raises :class:`TimeoutExpired`, never read as absent.
@@ -515,13 +515,13 @@ def inject_wake(
     ----------
     config : AgentTmuxConfig
         Wake target whose ``submit_delay`` paces the two-step send.
-    runner : CommandRunner, optional
+    runner : CommandRunner, default=run_tmux_command
         Tmux command runner: :func:`run_tmux_command` (bounded by
         :data:`TMUX_COMMAND_TIMEOUT`) by default; injectable for testing. A tmux that
         does not answer in time raises :class:`TimeoutExpired`, never read as absent.
-    sleeper : Sleeper, optional
+    sleeper : Sleeper, default=time.sleep
         Sleep callable used for the submit delay; injectable for testing.
-    unsafe_payload : str or None, optional
+    unsafe_payload : str | None, default=None
         Ignored. Present so callers may pass the raw wait output without it ever
         reaching the terminal, keeping a remote sender from injecting keystrokes.
 
@@ -604,7 +604,7 @@ def status(
     ----------
     config : AgentTmuxConfig
         Wake target whose session and agent binary are probed.
-    runner : CommandRunner, optional
+    runner : CommandRunner, default=run_tmux_command
         Tmux command runner: :func:`run_tmux_command` (bounded by
         :data:`TMUX_COMMAND_TIMEOUT`) by default; injectable for testing. A tmux that
         does not answer in time raises :class:`TimeoutExpired`, never read as absent.

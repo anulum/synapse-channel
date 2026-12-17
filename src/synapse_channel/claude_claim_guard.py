@@ -171,15 +171,15 @@ async def evaluate_hook_event(
         Fixed claim owner or native project/client prefix.
     uri : str
         Authoritative hub address.
-    token : str or None
+    token : str | None
         Hub authentication token when required.
     timeout : float
         Deadline in seconds for each connection and state-fetch phase.
-    native_session : bool, optional
+    native_session : bool, default=False
         Compare claims with the address derived from the raw event UUID.
-    state_fetcher : callable, optional
+    state_fetcher : StateFetcher, default=fetch_state_snapshot
         Read the authoritative claim snapshot.
-    git_runner : callable, optional
+    git_runner : GitRunner, default=_default_git_runner
         Resolve the repository and branch for the operation.
 
     Returns

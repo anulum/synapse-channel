@@ -85,9 +85,9 @@ def classify(
     ----------
     prompt : str
         The user prompt to classify; leading/trailing whitespace is ignored.
-    rule_max_chars : int, optional
+    rule_max_chars : int, default=DEFAULT_RULE_MAX_CHARS
         Length at or below which a prompt is ``rule``.
-    heavy_min_chars : int, optional
+    heavy_min_chars : int, default=DEFAULT_HEAVY_MIN_CHARS
         Length at or above which a prompt is ``heavy``.
 
     Returns
@@ -112,10 +112,10 @@ class TieredChatClient:
     ----------
     backends : Mapping[str, ChatBackend]
         One backend per task class. The ``default_class`` must be present.
-    default_class : str, optional
+    default_class : str, default=TaskClass.SLM
         Class used when the classifier picks one with no registered backend.
         Defaults to :attr:`TaskClass.SLM`.
-    classifier : Callable[[str], str], optional
+    classifier : Callable[[str], str], default=classify
         The prompt classifier; defaults to :func:`classify`. Injectable for tests.
 
     Raises

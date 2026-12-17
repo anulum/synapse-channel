@@ -31,7 +31,7 @@ def task_resource_to_json(board: JsonMap, task_id: str) -> str:
 
     Parameters
     ----------
-    board : Mapping[str, Any]
+    board : JsonMap
         Board snapshot from the hub.
     task_id : str
         Task id requested by the MCP resource URI.
@@ -62,9 +62,9 @@ def agent_resource_to_json(
 
     Parameters
     ----------
-    manifest : Iterable[Mapping[str, Any]]
+    manifest : Iterable[JsonMap]
         Capability cards from the hub manifest snapshot.
-    resources : Iterable[Mapping[str, Any]]
+    resources : Iterable[JsonMap]
         Resource offers from the hub state snapshot.
     agent : str
         Agent identity requested by the MCP resource URI.
@@ -96,7 +96,7 @@ def resource_kind_resource_to_json(resources: Iterable[JsonMap], kind: str) -> s
 
     Parameters
     ----------
-    resources : Iterable[Mapping[str, Any]]
+    resources : Iterable[JsonMap]
         Resource offers from the hub state snapshot.
     kind : str
         Resource kind requested by the MCP resource URI.

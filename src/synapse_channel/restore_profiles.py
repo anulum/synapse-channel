@@ -146,7 +146,7 @@ def load_profiles(path: Path | None, host: str) -> Profiles:
 
     Parameters
     ----------
-    path : pathlib.Path or None
+    path : Path | None
         The profile file; a missing one gives :data:`NO_PROFILES`.
     host : str
         This host's name, the key under ``hosts``.

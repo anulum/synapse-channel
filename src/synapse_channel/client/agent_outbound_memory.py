@@ -35,13 +35,13 @@ class AgentMemoryMixin:
         ----------
         query_text : str
             The query that was asked.
-        returned_claim_ids : tuple[str, ...] or list[str], optional
+        returned_claim_ids : tuple[str, ...] | list[str], default=()
             Identifiers of the memories returned for the query.
-        was_used : bool, optional
+        was_used : bool, default=False
             Whether the returned answer was actually used.
-        abstained : bool, optional
+        abstained : bool, default=False
             Whether the memory layer abstained.
-        idem_key : str or None, optional
+        idem_key : str | None, default=None
             Caller-retained retry key. A journal-backed hub applies one accepted
             recall event once and replays its exact acknowledgement after restart.
         """
@@ -86,7 +86,7 @@ class AgentMemoryMixin:
             The assertion being remembered.
         subkind : str
             Episodic category for the authored memory atom.
-        idem_key : str or None, optional
+        idem_key : str | None, default=None
             Caller-retained retry key. A journal-backed hub applies one admitted
             finding once and replays its exact recorded verdict after restart.
         evidence_kind, claim_status, freshness, evidence_ref : str or None, optional

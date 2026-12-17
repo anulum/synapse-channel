@@ -208,16 +208,16 @@ def restart_hub(
         process.
     runner : CommandRunner
         Bounded command boundary for every service-manager call.
-    hub_answers : callable
+    hub_answers : Callable[[], bool]
         Returns true when the hub accepts a client. Called until it does or
         ``answer_timeout`` passes.
-    lock_path : pathlib.Path
+    lock_path : Path
         Host-local lock file. A second restart or a redeploy holding it makes
         this call refuse at once.
-    allow_dependent_restart : bool
+    allow_dependent_restart : bool, default=False
         Proceed although systemd would stop or restart other units with the
         hub. False refuses and names them.
-    hub_unit : str
+    hub_unit : str, default=HUB_UNIT
         Exact hub unit name.
     answer_timeout, settle_timeout, poll_interval : float
         Waits in seconds: for the hub to answer, for dependents that were

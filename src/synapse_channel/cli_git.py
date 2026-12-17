@@ -111,7 +111,7 @@ def comma_joined_paths_error(paths: Sequence[str], repo_root: Path) -> str | Non
 
     Returns
     -------
-    str or None
+    str | None
         The error message for the first offending value, or ``None`` when every
         value is acceptable.
     """

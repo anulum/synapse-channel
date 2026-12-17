@@ -37,7 +37,7 @@ class OrdinaryClaimScopeError(SynapseError, RuntimeError):
 class OrdinaryClaimScope:
     """Canonical local scope attached to an ordinary path claim.
 
-    Parameters
+    Attributes
     ----------
     worktree : str
         Strict OS-canonical Git worktree root.
@@ -81,15 +81,15 @@ def resolve_ordinary_claim_scope(
         Explicit repository-relative display paths. Empty input represents a
         caller-owned named mutex and is never rewritten, unless
         ``whole_worktree`` asks for the current checkout instead.
-    runner : GitRunner, optional
+    runner : GitRunner, default=_default_git_runner
         Git command runner, injectable for tests.
-    whole_worktree : bool, optional
+    whole_worktree : bool, default=False
         With empty ``paths``, resolve the current Git worktree so the claim covers
         all of it. Outside Git the result is ``None`` and the caller decides.
 
     Returns
     -------
-    OrdinaryClaimScope or None
+    OrdinaryClaimScope | None
         Canonical Git scope, or ``None`` when the process is genuinely outside
         a Git worktree and the legacy shared namespace must be retained.
 

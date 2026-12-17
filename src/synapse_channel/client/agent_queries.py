@@ -39,7 +39,7 @@ class AgentQueryMixin:
 
         Parameters
         ----------
-        since : int, optional
+        since : int, default=0
             The last chat ``msg_id`` already seen; the hub returns messages
             numbered above it. Defaults to ``0`` (the full history).
         """
@@ -82,7 +82,7 @@ class AgentQueryMixin:
 
         Parameters
         ----------
-        hub : str or None, optional
+        hub : str | None, default=None
             A message peer's hub id; the connected hub then answers with that peer's
             roster, seats named ``seat@hub``. ``None`` asks for the local roster.
         """
@@ -98,7 +98,7 @@ class AgentQueryMixin:
 
         Parameters
         ----------
-        limit : int or None, optional
+        limit : int | None, default=20
             Number of recent messages to fetch (floored at ``1``), or ``None``
             for the full history. Defaults to ``20``.
         """

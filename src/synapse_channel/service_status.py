@@ -198,9 +198,9 @@ def collect(
         Bounded command boundary; four read-only queries are made.
     tmux_server : TmuxServerPlacement
         Where the tmux server lives, as read by the caller.
-    hub_unit : str
+    hub_unit : str, default=HUB_UNIT
         Exact hub unit name.
-    pattern : str
+    pattern : str, default=UNIT_PATTERN
         Name pattern of the units to list besides the hub and its dependents.
 
     Returns

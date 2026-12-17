@@ -78,7 +78,7 @@ def is_service_message(sender: str, payload: str, msg_type: str = "chat") -> boo
         Name of the message sender.
     payload : str
         Message text.
-    msg_type : str, optional
+    msg_type : str, default="chat"
         Message type. Defaults to ``"chat"``.
 
     Returns
@@ -105,39 +105,39 @@ class SynapseLLMWorker:
     ----------
     name : str
         Agent name presented on the channel.
-    uri : str, optional
+    uri : str, default=DEFAULT_HUB_URI
         Hub URI. Defaults to :data:`~synapse_channel.client.agent.DEFAULT_HUB_URI`.
-    provider : str, optional
+    provider : str, default="ollama"
         Backend provider: ``ollama`` (default), ``rule``, ``tiered``, or a
         named paid profile from :mod:`synapse_channel.client.provider_profiles`.
-    model : str, optional
+    model : str, default="llama3"
         Model identifier for HTTP providers. Defaults to ``"llama3"``.
-    base_url : str, optional
+    base_url : str, default=DEFAULT_OLLAMA_BASE_URL
         OpenAI-compatible base URL. Defaults to the local Ollama endpoint.
-    api_key_env : str, optional
+    api_key_env : str, default="OPENAI_API_KEY"
         Environment variable holding the API key. Named paid profiles use their
         own default when this is left at ``"OPENAI_API_KEY"``.
-    allow_paid_api : bool, optional
+    allow_paid_api : bool, default=False
         Explicit opt-in for paid provider calls.
-    paid_budget_usd : float or None, optional
+    paid_budget_usd : float | None, default=None
         Local estimated spend ceiling for a paid worker.
-    price_quote_file : str or None, optional
+    price_quote_file : str | None, default=None
         Dated operator quote for the exact provider and model.
-    max_context : int, optional
+    max_context : int, default=8
         Number of recent messages retained for prompt context (floored at 2).
-    reply_target_mode : str, optional
+    reply_target_mode : str, default="all"
         ``"all"`` to answer the room or ``"sender"`` to answer privately.
-    min_reply_interval : float, optional
+    min_reply_interval : float, default=0.7
         Minimum seconds between replies (floored at 0). Defaults to ``0.7``.
-    ready_timeout : float, optional
+    ready_timeout : float, default=5.0
         Seconds to wait for the hub handshake in :meth:`run`. Defaults to ``5.0``.
-    token : str or None, optional
+    token : str | None, default=None
         Shared-secret token presented to a hub that requires authentication;
         ``None`` for an open hub.
-    task_classes : tuple[str, ...] or list[str], optional
+    task_classes : tuple[str, ...] | list[str], default=("chat",)
         Routing classes this worker advertises on its capability card; defaults
         to ``("chat",)``.
-    heavy_model : str, optional
+    heavy_model : str, default=""
         Model used for the ``heavy`` tier when ``provider="tiered"``; defaults to
         ``model`` when empty.
     capability_card_key_path, capability_card_key_id, capability_card_project : str, optional

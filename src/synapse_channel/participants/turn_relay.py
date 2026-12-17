@@ -68,15 +68,15 @@ class RelaySettings:
 
     Attributes
     ----------
-    uri : str
+    uri : str, default=DEFAULT_HUB_URI
         Hub WebSocket URI.
-    token : str or None
+    token : str | None, default=None
         Shared-secret token for a secured hub; ``None`` for an open hub.
-    ready_timeout : float
+    ready_timeout : float, default=10.0
         Seconds to wait for the hub connection to become ready.
-    reply_timeout : float
+    reply_timeout : float, default=600.0
         Seconds to wait for any reply from the target before giving up.
-    freetext_grace : float
+    freetext_grace : float, default=5.0
         After a free-text reply arrives, seconds to keep waiting for a structured
         ``turn_result`` before falling back to the free text.
     """
@@ -209,12 +209,12 @@ async def relay_turn(
         The channel this relay serves (``PTY`` or ``MCP``), recorded on the result.
     sender_identity : str
         Bus identity this relay connects under to publish and listen.
-    wake : WakeHook, optional
+    wake : WakeHook, default=no_wake
         Coroutine awaited once after the request is published, to nudge the peer; defaults to
         :func:`no_wake`.
-    settings : RelaySettings or None, optional
+    settings : RelaySettings | None, default=None
         Connection and timing knobs; defaults to :class:`RelaySettings`.
-    agent_factory : AgentFactory, optional
+    agent_factory : AgentFactory, default=SynapseAgent
         Factory for the bus client; injectable so tests drive a relay without a hub.
 
     Returns

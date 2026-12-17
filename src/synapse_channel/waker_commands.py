@@ -45,7 +45,7 @@ def run_waker_command(
 
     Parameters
     ----------
-    args : list of str
+    args : list[str]
         Fixed command arguments, executed without a shell.
     capture_output, text : bool
         Both must be true; this runner serves the waker service interface.
@@ -56,7 +56,7 @@ def run_waker_command(
 
     Returns
     -------
-    process_launch.CompletedProcess
+    process_launch.CompletedProcess[str]
         Captured text and the process exit code.
 
     Raises

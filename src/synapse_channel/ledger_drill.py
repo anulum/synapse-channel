@@ -426,11 +426,11 @@ def run_drill(
     ----------
     drill : Drill
         What runs the drill's commands.
-    base : pathlib.Path
+    base : Path
         Where its private directory is made; never inside a git or coordination tree.
-    environ : mapping of str to str
+    environ : Mapping[str, str]
         The environment the drill starts from; its own paths replace the host's.
-    report : callable
+    report : Callable[[str], None]
         Receives one line per step passed.
 
     Returns
