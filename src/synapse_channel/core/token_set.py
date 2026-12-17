@@ -595,6 +595,13 @@ class TokenSetAuthenticator(TokenAuthenticator):
     def authenticate_with_principal(self, token: str, agent: str) -> tuple[bool, str, str | None]:
         """Authenticate against the set in force; no file is read.
 
+        Parameters
+        ----------
+        token : str
+            Presented credential.
+        agent : str
+            Agent name the credential must be authorised for.
+
         Returns
         -------
         tuple[bool, str, str | None]

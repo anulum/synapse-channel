@@ -517,6 +517,11 @@ class StreamConsumer:
     def accept(self, frame: StreamFrame) -> str:
         """Apply one frame in order and return its type.
 
+        Parameters
+        ----------
+        frame : StreamFrame
+            Next frame of this stream; it must carry the expected sequence.
+
         Raises
         ------
         StreamError

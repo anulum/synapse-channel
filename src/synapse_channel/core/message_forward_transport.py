@@ -118,12 +118,13 @@ def parse_message_peers(
         Connect token applied to every peer; a token file is read at each forward.
     pins : Mapping[str, str] | None, default=None
         ``sha256:`` certificate pin per peer hub id.
-    client_certificate_file, client_key_file : str or None, optional
-        Paired owner-only client identity presented to peers for mutual TLS. When set, every
-        peer must also be pinned, so client authentication never weakens server
-        authentication.
 
-    signer : PeerRegistrationSigner or None, optional
+    client_certificate_file : str | None, default=None
+        Owner-only PEM client certificate presented to peers for mutual TLS;
+        given with ``client_key_file``, and then every peer must be pinned.
+    client_key_file : str | None, default=None
+        Owner-only PEM key of that certificate; given with it.
+    signer : PeerRegistrationSigner | None, default=None
         Signs every route's requests with this hub's identity key; ``None`` sends them unsigned.
 
     Returns

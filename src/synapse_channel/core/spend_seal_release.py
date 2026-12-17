@@ -61,6 +61,11 @@ class SealReleaseRequest:
 def parse_seal_release_request(document: object) -> SealReleaseRequest:
     """Validate ``document`` and verify the embedded operation seal cryptographically.
 
+    Parameters
+    ----------
+    document : object
+        Untrusted release request document.
+
     Raises
     ------
     ValueError

@@ -139,9 +139,11 @@ def load_identity_trust_bundle(
         JSON file holding ``{"keys": [{"key_id", "public_key" (base64 raw Ed25519),
         "senders": [audit-subject, ...], "projects"?: [...], "expires_at"?: float,
         "revoked"?: bool}, ...]}``. ``~`` is expanded.
-    window_seconds, future_skew_seconds : float, optional
-        Freshness window and permitted future skew for a registration signature.
-    replay_capacity : int, optional
+    window_seconds : float, default=DEFAULT_MESSAGE_AUTH_WINDOW_SECONDS
+        Freshness window of a registration signature, in seconds.
+    future_skew_seconds : float, default=DEFAULT_MESSAGE_AUTH_FUTURE_SKEW_SECONDS
+        Permitted future skew of a registration signature, in seconds.
+    replay_capacity : int, default=DEFAULT_IDENTITY_REPLAY_CAPACITY
         Bounded number of accepted nonces the bundle's replay cache retains.
 
     Returns
@@ -177,6 +179,11 @@ def load_identity_trust_bundle(
 
 def parse_identity_trust_document(data: object) -> dict[str, EventSignatureKey]:
     """Parse a decoded ``{"keys": [...]}`` identity trust document into keys by id.
+
+    Parameters
+    ----------
+    data : object
+        Decoded trust document; it must hold a ``keys`` list.
 
     Raises
     ------
@@ -248,6 +255,19 @@ def enroll_identity_key(
     validated (every key re-parsed) before it is written atomically, so a bad entry
     never lands and a torn write is never observed. A key id already present is an
     error — rotation replaces the file rather than silently shadowing a key.
+
+    Parameters
+    ----------
+    path : str | Path
+        Trust bundle file; ``~`` is expanded.
+    key_id : str
+        Id of the key; it must not be enrolled already.
+    public_key_b64 : str
+        Base64 raw Ed25519 public key.
+    senders : Iterable[str]
+        Sender names the key may sign for.
+    expires_at : float | None, default=None
+        Expiry of the key, in UNIX seconds; ``None`` for no expiry.
 
     Raises
     ------

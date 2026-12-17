@@ -335,17 +335,19 @@ def install_user_services(
 
     Parameters
     ----------
-    project, identity : str
-        Project presence identity and worker wake identity.
-    synapse_bin : str or None, optional
+    project : str
+        Project whose presence identity the presence service runs.
+    identity : str
+        Worker identity the wake service arms.
+    synapse_bin : str | None, default=None
         ``synapse`` executable path baked into generated units. Defaults to the
         executable found on ``PATH``.
-    start : bool, optional
+    start : bool, default=False
         When ``True``, run ``systemctl --user daemon-reload`` and enable/start
         hub, presence, and wake-listener units.
-    home : Path or None, optional
+    home : Path | None, default=None
         Home directory override for tests.
-    runner : CommandRunner, optional
+    runner : CommandRunner, default=run_waker_command
         Command runner override for tests.
 
     Returns

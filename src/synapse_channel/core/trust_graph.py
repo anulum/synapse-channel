@@ -266,6 +266,8 @@ def graph_involving(
 
     Parameters
     ----------
+    graph : TrustGraph
+        Trust graph to filter.
     agent : str | None, default=None
         Keep edges with this agent as an endpoint.
     task : str | None, default=None

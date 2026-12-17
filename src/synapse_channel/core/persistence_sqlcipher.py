@@ -78,6 +78,11 @@ def _read_only_uri(path: str | Path) -> str:
     A path that exists but is not a regular file, such as a directory or a FIFO, is
     refused before SQLite opens it, so a read-only open never blocks on a FIFO.
 
+    Parameters
+    ----------
+    path : str | Path
+        Existing store file.
+
     Raises
     ------
     ReadOnlyOpenRefused
@@ -158,9 +163,6 @@ def apply_sqlcipher_key(conn: Any, key: bytes) -> None:
         An open SQLCipher connection.
     key : bytes
         Raw 32-byte key material.
-    check_same_thread : bool, optional
-        Forwarded to the DB-API connection. EventStore disables the affinity
-        check and provides its own per-connection lock.
 
     Raises
     ------
@@ -334,10 +336,14 @@ def rekey_sqlcipher_store(
     ----------
     path : str | Path
         Existing encrypted event-store path.
-    old_key, new_key : bytes or None, optional
-        Raw key material; takes precedence over the matching key-file argument.
-    old_key_file, new_key_file : str or pathlib.Path or None, optional
-        Owner-only key files when raw keys are not supplied.
+    old_key : bytes | None, default=None
+        Current raw key; it takes precedence over ``old_key_file``.
+    old_key_file : str | Path | None, default=None
+        Owner-only file of the current key, used when ``old_key`` is ``None``.
+    new_key : bytes | None, default=None
+        Next raw key; it takes precedence over ``new_key_file``.
+    new_key_file : str | Path | None, default=None
+        Owner-only file of the next key, used when ``new_key`` is ``None``.
 
     Returns
     -------
@@ -425,8 +431,10 @@ def rekey_sqlcipher_family(
     ----------
     path : str | Path
         The event-store path given to the hub as ``--db``.
-    old_key_file, new_key_file : str or pathlib.Path
-        Owner-only key files: the current key and the next one.
+    old_key_file : str | Path
+        Owner-only file of the current key.
+    new_key_file : str | Path
+        Owner-only file of the next key.
 
     Returns
     -------

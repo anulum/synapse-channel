@@ -233,6 +233,8 @@ class HubLedgerGuard:
             The sender's socket.
         send_json : Callable[[Any, dict[str, Any]], Awaitable[None]]
             The hub's per-socket send, used to re-send the original response.
+        record_outcome : Callable[[str], None] | None, default=None
+            Records ``conflict`` or ``replayed``; ``None`` records nothing.
 
         Returns
         -------

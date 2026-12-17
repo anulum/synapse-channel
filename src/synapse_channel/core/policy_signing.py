@@ -102,6 +102,11 @@ class PolicyProvenance:
 def load_policy_document(path: str | Path) -> dict[str, Any]:
     """Load a JSON policy document as a mapping, for signing or verification.
 
+    Parameters
+    ----------
+    path : str | Path
+        JSON policy file.
+
     Raises
     ------
     PolicySigningError
@@ -180,6 +185,15 @@ def sign_policy_document(
 ) -> dict[str, Any]:
     """Return a copy of ``document`` with a fresh signature envelope.
 
+    Parameters
+    ----------
+    document : Mapping[str, Any]
+        Policy document to sign.
+    private_key : Ed25519PrivateKey
+        Ed25519 signing key.
+    key_id : str
+        Id recorded in the envelope; non-empty, without surrounding whitespace.
+
     Raises
     ------
     PolicySigningError
@@ -230,6 +244,13 @@ def _envelope(document: Mapping[str, Any]) -> tuple[str, bytes]:
 
 def verify_policy_document(document: Mapping[str, Any], trust_document: Mapping[str, Any]) -> str:
     """Verify ``document`` against a trust bundle and return its key id.
+
+    Parameters
+    ----------
+    document : Mapping[str, Any]
+        Signed policy document.
+    trust_document : Mapping[str, Any]
+        Trust bundle of Ed25519 policy keys.
 
     Raises
     ------
@@ -286,6 +307,16 @@ def policy_provenance(
     Without a trust bundle the provenance is descriptive only: ``verified`` is
     false and no signature is checked. With one, verification failures raise,
     and so does a ``policy_version`` below ``min_policy_version``.
+
+    Parameters
+    ----------
+    document : Mapping[str, Any]
+        Policy document.
+    trust_document : Mapping[str, Any] | None, default=None
+        Trust bundle to verify against; ``None`` reports unverified provenance.
+    min_policy_version : int | None, default=None
+        Lowest accepted policy version; requires ``trust_document``. ``None``
+        accepts any version.
 
     Raises
     ------

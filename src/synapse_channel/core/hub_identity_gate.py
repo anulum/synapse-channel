@@ -262,6 +262,13 @@ class HubIdentityGate:
         trust-on-first-use posture it is the key now pinned to ``sender``, when
         the frame was signed with it. An unsigned admission proved nothing.
 
+        Parameters
+        ----------
+        sender : str
+            Registered sender; a release sidecar proves its owner's key.
+        data : dict[str, Any]
+            Admitted registration frame carrying the signature.
+
         Returns
         -------
         tuple[str, KeySource] | None

@@ -96,6 +96,13 @@ def _git_out(repository: Path, args: list[str], *, git: str, input_text: str | N
 def object_format(target: Target, *, git: str) -> str:
     """Return the repository's object format, ``sha1`` or ``sha256``.
 
+    Parameters
+    ----------
+    target : Target
+        Repository, branch and base of the attempt.
+    git : str
+        Git executable to run.
+
     Raises
     ------
     GitError
@@ -126,6 +133,15 @@ def _check(target: Target, candidate: str | None, *, git: str) -> None:
 
 def write_marker_objects(target: Target, marker: AttemptMarker, *, git: str) -> MarkerObjects:
     """Write both marker blobs into the repository and return their ids.
+
+    Parameters
+    ----------
+    target : Target
+        Repository, branch and base of the attempt.
+    marker : AttemptMarker
+        The attempt's marker.
+    git : str
+        Git executable to run.
 
     Raises
     ------
@@ -215,6 +231,17 @@ def apply_effect(
 
     Both happen in one change or neither does. The result is read back.
 
+    Parameters
+    ----------
+    target : Target
+        Repository, branch and base of the attempt.
+    marker : AttemptMarker
+        The attempt's marker.
+    candidate : str
+        Full commit name the branch moves to.
+    git : str
+        Git executable to run.
+
     Raises
     ------
     GitError
@@ -231,6 +258,15 @@ def seal(target: Target, marker: AttemptMarker, *, git: str) -> ChangeOutcome:
 
     The branch is not touched; it is read back for the record.
 
+    Parameters
+    ----------
+    target : Target
+        Repository, branch and base of the attempt.
+    marker : AttemptMarker
+        The attempt's marker.
+    git : str
+        Git executable to run.
+
     Raises
     ------
     GitError
@@ -243,6 +279,17 @@ def seal(target: Target, marker: AttemptMarker, *, git: str) -> ChangeOutcome:
 
 def observe(target: Target, marker: AttemptMarker, *, candidate: str, git: str) -> str:
     """Return what the branch and the marker of this attempt say, in the repository itself.
+
+    Parameters
+    ----------
+    target : Target
+        Repository, branch and base of the attempt.
+    marker : AttemptMarker
+        The attempt's marker.
+    candidate : str
+        Full commit name the attempt would land.
+    git : str
+        Git executable to run.
 
     Raises
     ------

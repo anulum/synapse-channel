@@ -71,6 +71,15 @@ class SuiteHub:
 def git_out(repository: Path, args: list[str], *, git: str) -> str:
     """Run one ``git`` command in ``repository`` and return its stripped output.
 
+    Parameters
+    ----------
+    repository : Path
+        Repository the command runs in.
+    args : list[str]
+        Git arguments, starting with the subcommand.
+    git : str
+        Git executable to run.
+
     Raises
     ------
     GitError

@@ -80,6 +80,17 @@ def samples(directory: Path, seat: str) -> dict[str, tuple[float, ...]]:
 def record(directory: Path, seat: str, adapter: str, seconds: float) -> None:
     """Add one measured time from the hub's event to an adapter's acceptance.
 
+    Parameters
+    ----------
+    directory : Path
+        Wake marks directory.
+    seat : str
+        Seat the measurement belongs to.
+    adapter : str
+        Adapter kind: lower-case letters, digits and underscores.
+    seconds : float
+        Finite, non-negative measured time, in seconds.
+
     Raises
     ------
     WakeMarkError

@@ -75,8 +75,10 @@ def spine_from_frame(
         Ledger task the refusal names.
     frame : Mapping[str, Any]
         The declared fields. Absent spine fields leave that part unstated.
-    current_item, current_digest : str, optional
-        The pair already stored. Empty means the task has no spine yet.
+    current_item : str, default=""
+        Plan item already stored; empty when the task has no spine yet.
+    current_digest : str, default=""
+        Registration digest already stored; empty when the task has none.
 
     Returns
     -------
@@ -112,11 +114,17 @@ def bind_plan_spine(
     ----------
     task_id : str
         Ledger task the refusal names.
-    current_item, current_digest : str, optional
-        The pair already stored, or empty when the task has none.
-    plan_item, registration_sha256, intake_doc : object, optional
-        Values the caller presented. The default leaves that part unstated.
-        The intake document is checked only when it is presented.
+    current_item : str, default=""
+        Plan item already stored; empty when the task has none.
+    current_digest : str, default=""
+        Registration digest already stored; empty when the task has none.
+    plan_item : object, default=_OMITTED
+        Plan item the caller presented; the default leaves it unstated.
+    registration_sha256 : object, default=_OMITTED
+        Registration digest the caller presented; the default leaves it
+        unstated.
+    intake_doc : object, default=_OMITTED
+        Intake document the caller presented; checked only when presented.
 
     Returns
     -------

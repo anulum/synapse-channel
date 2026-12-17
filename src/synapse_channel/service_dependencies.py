@@ -250,6 +250,13 @@ def compare_states(
 ) -> tuple[StateChange, ...]:
     """Return what happened to each unit between two observations.
 
+    Parameters
+    ----------
+    before : Mapping[str, UnitState]
+        Unit states of the first observation.
+    after : Mapping[str, UnitState]
+        Unit states of the second observation; the same units.
+
     Raises
     ------
     ServiceQueryError

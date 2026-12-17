@@ -125,6 +125,18 @@ def load_outbound_config(
     Ed25519 manifest signature. Every server command is an absolute executable
     path, revalidated immediately before launch, and may carry a SHA-256 pin.
 
+    Parameters
+    ----------
+    path : str | Path
+        Outbound MCP policy file.
+    trust_bundle_path : str | Path | None, default=None
+        Trust bundle the policy's signature must verify under; ``None`` for
+        none.
+    allow_repo_config : bool, default=False
+        Accept a policy file inside a repository checkout.
+    repository_root : str | Path | None, default=None
+        Repository root used to detect a repository policy; ``None`` for none.
+
     Returns
     -------
     dict[str, McpServerSpec]
@@ -500,6 +512,15 @@ class OutboundMcpClient:
         self, server: str, tool: str, arguments: dict[str, Any] | None = None
     ) -> str:
         """Call an allowlisted tool and return its joined text result.
+
+        Parameters
+        ----------
+        server : str
+            Configured server to call.
+        tool : str
+            Tool to call; it must be allowlisted and match its pin.
+        arguments : dict[str, Any] | None, default=None
+            Tool arguments; ``None`` sends none.
 
         Raises
         ------

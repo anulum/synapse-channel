@@ -184,6 +184,19 @@ async def announce_stale_verdicts(
 ) -> int:
     """Journal and announce every verdict the appended correction turned stale.
 
+    Parameters
+    ----------
+    hub : VerdictAdmissionContext
+        Hub context holding the journal and the verdict policy.
+    notes : list[RecordedNote]
+        Recorded notes of the task, the correction included.
+    sender : str
+        Author of the correction.
+    kind : str
+        Kind of the appended note; only corrections turn verdicts stale.
+    text : str
+        Text of the appended note.
+
     Returns
     -------
     int

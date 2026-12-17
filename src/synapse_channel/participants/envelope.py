@@ -246,7 +246,12 @@ def error_turn_result(
 
     Parameters
     ----------
-    participant, channel, request : see :func:`build_turn_result`.
+    participant : str
+        Bus identity of the participant that failed.
+    channel : ParticipantChannel
+        Channel the participant was driven through.
+    request : TurnRequest
+        The turn this result answers; supplies ``topic_id`` and ``model``.
     reason : str
         Human-readable cause of the failure.
 

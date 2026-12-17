@@ -427,6 +427,11 @@ def _observation(
 def observe_host(host: Host) -> dict[str, dict[str, Any]]:
     """Return every agent session on the host now, keyed by row.
 
+    Parameters
+    ----------
+    host : Host
+        Host view: processes, tmux executable and command runner.
+
     Raises
     ------
     CollectError
@@ -607,6 +612,13 @@ def survey(directory: Path, host: Host) -> tuple[list[dict[str, Any]], dict[str,
     A restore's dry run reads the host this way: no line, no ``seq``, no
     ``current.json`` and no ``boots/`` file, and no directory is created.
 
+    Parameters
+    ----------
+    directory : Path
+        Ledger directory holding the previous view and events.
+    host : Host
+        Host view to observe.
+
     Raises
     ------
     CollectError
@@ -626,6 +638,13 @@ def survey(directory: Path, host: Host) -> tuple[list[dict[str, Any]], dict[str,
 
 def collect(directory: Path, host: Host) -> Collected:
     """Record what runs on the host now, and keep the view for the next snapshot.
+
+    Parameters
+    ----------
+    directory : Path
+        Ledger directory; created private when absent.
+    host : Host
+        Host view to observe.
 
     Raises
     ------

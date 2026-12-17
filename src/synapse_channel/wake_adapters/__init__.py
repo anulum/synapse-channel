@@ -126,6 +126,11 @@ class WakeAdapter(Protocol):
 def validate_deadline(seconds: float) -> float:
     """Return a finite non-negative timeout before any wake effect or mark.
 
+    Parameters
+    ----------
+    seconds : float
+        Timeout to check, in seconds.
+
     Raises
     ------
     ValueError

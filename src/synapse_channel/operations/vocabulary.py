@@ -66,6 +66,11 @@ class Vocabulary:
     def parts(self, name: object) -> tuple[str, str, str]:
         """Return the object, the aspect (or an empty text) and the action of ``name``.
 
+        Parameters
+        ----------
+        name : object
+            Dotted operation name: object, optional aspect and action.
+
         Raises
         ------
         OperationSpecError
@@ -88,6 +93,11 @@ class Vocabulary:
     @classmethod
     def from_json(cls, data: object) -> Vocabulary:
         """Return the vocabulary held in plain data, or refuse it.
+
+        Parameters
+        ----------
+        data : object
+            Plain vocabulary data.
 
         Raises
         ------

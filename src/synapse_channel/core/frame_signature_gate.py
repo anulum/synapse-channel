@@ -252,6 +252,18 @@ class FrameSignatureGate:
         The frame is checked exactly as received. A refusal sends an error
         naming the reason; a closing refusal also closes the connection.
 
+        Parameters
+        ----------
+        websocket : Any
+            Connection the frame arrived on.
+        bound : str | None
+            Name the connection is bound to; ``None`` admits the frame
+            unchecked.
+        frame : dict[str, Any]
+            Decoded frame to check.
+        force : bool, default=False
+            Check the frame even when frame signing is not enabled.
+
         Returns
         -------
         bool
@@ -331,6 +343,13 @@ class FrameSignatureGate:
         Applies to every new binding while signed frames are required,
         including a peer hub proven by its certificate: such a connection has
         no identity key, cannot sign, and is refused.
+
+        Parameters
+        ----------
+        sender : str
+            Name the connection is binding to.
+        websocket : Any
+            Connection that is binding.
 
         Returns
         -------

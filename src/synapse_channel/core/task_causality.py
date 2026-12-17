@@ -105,6 +105,12 @@ class TaskCausalParent:
     def from_value(cls, value: object) -> TaskCausalParent:
         """Decode a strict mapping or an already validated parent reference.
 
+        Parameters
+        ----------
+        value : object
+            Strict mapping, or an already validated reference returned
+            unchanged.
+
         Raises
         ------
         TaskCausalParentInputError
@@ -141,6 +147,11 @@ def parse_task_causal_parent(value: object) -> TaskCausalParent | None:
 
 def parse_task_causal_parent_ref(value: str) -> TaskCausalParent:
     """Parse ``HUB_ID:SEQ:SHA256`` while allowing colons inside ``HUB_ID``.
+
+    Parameters
+    ----------
+    value : str
+        ``HUB_ID:SEQ:SHA256`` reference.
 
     Raises
     ------

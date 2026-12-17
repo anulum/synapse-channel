@@ -342,6 +342,8 @@ def run_fork(
         Inclusive sequence to rewind to.
     overrides : Mapping[str, str]
         Resume-manifest field overrides.
+    key_file : str | Path | None, default=None
+        Owner-only SQLCipher key for an encrypted event store.
 
     Returns
     -------

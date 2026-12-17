@@ -23,6 +23,11 @@ DEFAULT_COMMAND_TIMEOUT = 30.0
 def command_timeout(value: float) -> float:
     """Validate a positive finite command wait in seconds.
 
+    Parameters
+    ----------
+    value : float
+        Wait to check, in seconds.
+
     Raises
     ------
     ValueError
@@ -47,11 +52,13 @@ def run_waker_command(
     ----------
     args : list[str]
         Fixed command arguments, executed without a shell.
-    capture_output, text : bool
-        Both must be true; this runner serves the waker service interface.
-    check : bool
+    capture_output : bool, default=False
+        Capture the output; it must be true.
+    text : bool, default=False
+        Exchange text; it must be true.
+    check : bool, default=False
         Raise CalledProcessError on a non-zero exit when true.
-    timeout : float
+    timeout : float, default=DEFAULT_COMMAND_TIMEOUT
         Positive finite wait in seconds; process creation is outside this bound.
 
     Returns

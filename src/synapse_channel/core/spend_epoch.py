@@ -161,6 +161,15 @@ def sign_owner_revocation(
     The cause may be at most :data:`MAX_SIGNED_CAUSE` characters, so the new owner's
     configuration can record it as ``failover: <cause>`` within its own limit.
 
+    Parameters
+    ----------
+    body : Mapping[str, Any]
+        Revocation body; validated before signing.
+    private_key : Ed25519PrivateKey
+        The operator's Ed25519 signing key.
+    key_id : str
+        Id recorded with the signature.
+
     Raises
     ------
     SpendEpochError

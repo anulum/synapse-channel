@@ -30,9 +30,11 @@ def notification_metadata(
     ----------
     kind : NotificationKind
         Native assignment family.
-    actor, recipient : str
-        Authenticated actor and actual post-mutation recipient.
-    payload : collections.abc.Mapping
+    actor : str
+        Authenticated actor.
+    recipient : str
+        Actual recipient after the mutation; it must differ from ``actor``.
+    payload : Mapping[str, object]
         Native committed task or claim snapshot. No user-supplied descriptor is
         copied into this pointer.
 
@@ -73,9 +75,11 @@ def task_notification(
     ----------
     payload : Mapping[str, object]
         Native task snapshot after the mutation.
-    actor, previous_owner : str
-        Authenticated actor and the suggested owner before this mutation.
-    previous_status : str, optional
+    actor : str
+        Authenticated actor.
+    previous_owner : str
+        Suggested owner before this mutation.
+    previous_status : str, default=""
         Planning status before this mutation. Leaving ``done`` or ``cancelled``
         by an actor other than the owner is work that came back.
 

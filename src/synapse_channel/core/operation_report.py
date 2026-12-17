@@ -199,6 +199,15 @@ def run_operation_report(
 ) -> OperationReport:
     """Read ``operation_id``'s chain from the hub event store at ``db_path``.
 
+    Parameters
+    ----------
+    db_path : str | Path
+        Hub event store to read.
+    operation_id : str
+        Operation whose chain is reported.
+    key_file : str | Path | None, default=None
+        Owner-only SQLCipher key for an encrypted event store.
+
     Raises
     ------
     ValueError
@@ -211,6 +220,13 @@ def run_operation_reports(
     db_path: str | Path, *, key_file: str | Path | None = None
 ) -> tuple[OperationReport, ...]:
     """Read the report of every declared operation in the hub event store at ``db_path``.
+
+    Parameters
+    ----------
+    db_path : str | Path
+        Hub event store to read.
+    key_file : str | Path | None, default=None
+        Owner-only SQLCipher key for an encrypted event store.
 
     Raises
     ------

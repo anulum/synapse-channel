@@ -473,30 +473,32 @@ class Blackboard:
 
         Parameters
         ----------
-        task_id, title : str
-            Identifier and short name; both are required (whitespace-stripped).
+        task_id : str
+            Id of the task; required, whitespace-stripped.
+        title : str
+            Short name of the task; required, whitespace-stripped.
         author : str
             Agent declaring the task; recorded as ``created_by`` on first post.
-        description : str, optional
+        description : str, default=""
             Longer description.
-        depends_on : tuple[str, ...] or list[str], optional
+        depends_on : tuple[str, ...] | list[str], default=()
             Prerequisite task ids; self-references and duplicates are dropped.
-        suggested_owner : str, optional
+        suggested_owner : str, default=""
             Advisory proposed owner.
-        project : str, optional
+        project : str, default=""
             Project namespace. On a first declaration ``""`` leaves the task
             unscoped unless ``default_project`` is set; on a re-declaration
             ``""`` keeps the existing scope, and a non-empty value conflicting
             with an already-scoped task is refused (fail-closed against
             accidental re-scoping).
-        default_project : str, optional
+        default_project : str, default=""
             Namespace used only when the task is created and ``project`` is
             empty. A re-declaration ignores it.
-        expected_version : int or None, optional
+        expected_version : int | None, default=None
             Compare-and-set guard: when given, the mutation is refused unless
             the task's current ``version`` equals it (a missing task counts as
             version ``0``).
-        now : float or None, optional
+        now : float | None, default=None
             Override for the current wall-clock time, in seconds.
 
         Returns

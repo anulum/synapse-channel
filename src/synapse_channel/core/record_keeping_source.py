@@ -201,10 +201,11 @@ def iter_record_source(
     row_mac : RowMacAuthenticator | None, default=None
         Trusted enrolled key required for authenticated stores. A prefix at or
         below since_seq without a MAC is returned as explicitly unverified.
-    max_events, max_payload_bytes : int, optional
-        Positive event and encoded-payload budgets. Exceeding either refuses
-        the whole export; rows are never silently dropped. Larger complete
-        exports require explicit caller-selected budgets.
+    max_events : int, default=DEFAULT_MAX_EVENTS
+        Most rows the export may yield; exceeding it refuses the whole export.
+    max_payload_bytes : int, default=DEFAULT_MAX_PAYLOAD_BYTES
+        Most encoded payload bytes one row may carry; exceeding it refuses the
+        whole export.
 
     Yields
     ------

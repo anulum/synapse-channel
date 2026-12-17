@@ -139,6 +139,13 @@ def parse_scope(value: object, effects: Collection[str]) -> str:
 def decode_stop_request(data: Mapping[str, Any], effects: Collection[str]) -> StopRequest:
     """Decode and validate one ``operation_stop`` frame.
 
+    Parameters
+    ----------
+    data : Mapping[str, Any]
+        Untrusted ``operation_stop`` frame.
+    effects : Collection[str]
+        Effect vocabulary the scope must use.
+
     Raises
     ------
     OperationStopError
@@ -153,6 +160,13 @@ def decode_stop_request(data: Mapping[str, Any], effects: Collection[str]) -> St
 
 def decode_resume_request(data: Mapping[str, Any], effects: Collection[str]) -> ResumeRequest:
     """Decode and validate one ``operation_resume`` frame.
+
+    Parameters
+    ----------
+    data : Mapping[str, Any]
+        Untrusted ``operation_resume`` frame.
+    effects : Collection[str]
+        Effect vocabulary the scope must use.
 
     Raises
     ------
@@ -178,9 +192,11 @@ def scopes_of(operation_id: str, declarer: str | None, effect: str | None) -> tu
     ----------
     operation_id : str
         The operation.
-    declarer, effect : str or None
-        Its declarer and declared effect; ``None`` for an operation the hub
-        has no declaration of, which only ``installation`` contains.
+    declarer : str | None
+        Declarer of the operation; ``None`` for an operation the hub has no
+        declaration of, which only ``installation`` contains.
+    effect : str | None
+        Declared effect of the operation; ``None`` or empty for none.
 
     Returns
     -------

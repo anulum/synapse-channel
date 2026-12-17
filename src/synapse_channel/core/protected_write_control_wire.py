@@ -114,8 +114,11 @@ class ProtectedWriteControlBinding:
         ----------
         raw : bytes
             Complete private payload without its already checked length prefix.
-        kind, sequence:
-            Expected operation and correlation assigned by this channel.
+        kind : str
+            Expected envelope kind: ``hello``, ``request``, ``result`` or
+            ``refused``.
+        sequence : int
+            Expected sequence; zero only for ``hello``.
 
         Returns
         -------

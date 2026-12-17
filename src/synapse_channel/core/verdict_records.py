@@ -301,6 +301,13 @@ def correction_id(record: CorrectionRecord) -> str:
 def validate_record_body(kind: str, text: str) -> None:
     """Refuse a malformed body of one of :data:`VERDICT_RECORD_KINDS`.
 
+    Parameters
+    ----------
+    kind : str
+        Record kind: evidence, verdict or correction note.
+    text : str
+        Body of the record.
+
     Raises
     ------
     VerdictRecordError

@@ -22,6 +22,13 @@ from pathlib import Path
 def write_new_owner_only_text(path: str | Path, text: str) -> None:
     """Create ``path`` as a new owner-only UTF-8 file holding ``text``.
 
+    Parameters
+    ----------
+    path : str | Path
+        File to create; ``~`` is expanded and an existing file is refused.
+    text : str
+        Text to write.
+
     Raises
     ------
     FileExistsError

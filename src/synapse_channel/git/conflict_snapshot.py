@@ -32,11 +32,13 @@ async def read_conflict_snapshot(
 
     Parameters
     ----------
-    uri, name : str
-        Hub address and requesting identity.
-    token : str or None
+    uri : str
+        Hub address.
+    name : str
+        Requesting identity.
+    token : str | None
         Existing connection credential.
-    agent_factory : callable
+    agent_factory : AgentFactory
         Construct the same client profile used by the conflict command.
     ready_timeout : float
         Unchanged welcome deadline in seconds.

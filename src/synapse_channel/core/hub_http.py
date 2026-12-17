@@ -126,8 +126,10 @@ def http_request_response(
         Current runtime configuration and live metrics source.
     request : Request
         Original HTTP request, including its unmodified headers.
-    bind_host, bind_port:
-        The listener's actual address, including a kernel-assigned port.
+    bind_host : str
+        Host the hub listens on, used for Host admission.
+    bind_port : int
+        Port the hub listens on, used for Host admission.
 
     Returns
     -------

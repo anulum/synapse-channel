@@ -236,15 +236,19 @@ class DurableMessageAuthReplayStore:
 
         Parameters
         ----------
-        key_id, sender, nonce :
-            Replay identity triple. ``sequence`` is never part of the nonce key.
-        sequence :
+        key_id : str
+            Id of the key that authenticated the frame.
+        sender : str
+            Sender the frame authenticated as.
+        nonce : str
+            Frame nonce; a repeat within the window is a replay.
+        sequence : int
             Positive signed sequence metadata from the frame.
-        timestamp :
+        timestamp : float
             Authentication timestamp carried on the frame.
-        now :
+        now : float
             Verifier wall-clock time used for eviction and floor bookkeeping.
-        mode :
+        mode : SequenceFloorMode, default=SequenceFloorMode.OFF
             Sequence-floor policy for this admission.
 
         Returns

@@ -280,6 +280,15 @@ def check_identity_grants(
     and that bundle must hold the key, unrevoked, bound to the grant's sender. Otherwise
     the peer would be admitted but refused every request, silently.
 
+    Parameters
+    ----------
+    policy : MultiHubServingPolicy
+        Serving policy whose grants are checked.
+    identity_trust_bundle : EventSignatureTrustBundle | None
+        The hub's identity trust bundle; ``None`` when it has none.
+    require_identity_binding : bool
+        Whether the hub requires identity-bound registrations.
+
     Raises
     ------
     ValueError

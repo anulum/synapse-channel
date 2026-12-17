@@ -154,6 +154,8 @@ def run_yield_advice(
         Fail-closed ceiling on coordination events folded into the graph,
         exactly as :func:`~synapse_channel.core.causality.run_causality`
         applies it. ``None`` or ``0`` lifts the ceiling.
+    key_file : str | Path | None, default=None
+        Owner-only SQLCipher key for an encrypted event store.
 
     Returns
     -------

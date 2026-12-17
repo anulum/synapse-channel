@@ -92,6 +92,8 @@ class IdempotencyCache:
             The idempotency key.
         response : dict[str, Any]
             The response message to replay on a future duplicate.
+        request_digest : str | None, default=None
+            Digest of the request, checked on replay; ``None`` records none.
         """
         if key in self._store:
             self._store.move_to_end(key)

@@ -169,11 +169,13 @@ class WakeObservation(WakeStreamObservation, WakePendingObservation):
 
         Parameters
         ----------
-        previous, cursor : int
-            Original requested position and returned scanned position. Exact
-            repeats are idempotent; stale, contradictory or regressing pages
-            cannot consume a newer cursor.
-        sources : tuple of {"messages", "tasks", "handoffs"}
+        previous : int
+            Originally requested position. An exact repeat is idempotent; a
+            stale, contradictory or regressing page cannot consume a newer
+            cursor.
+        cursor : int
+            Scanned position the page returned.
+        sources : tuple[WakeSource, ...]
             Unique kinds in the validated page. Empty scans still advance
             progress without producing a wake.
 

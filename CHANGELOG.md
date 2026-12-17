@@ -62,6 +62,12 @@ execution evidence when carrying a release claim forward.
   dashboard modules follow with the cockpit gates. The pydoclint budget falls
   from 2,816 to 2,117 findings.
 
+- 307 further functions document every argument they take, in the same way:
+  one described entry per argument under `Parameters`, combined entries split,
+  and a stale entry for an argument `apply_sqlcipher_key` no longer takes
+  removed. `SynapseState.renew_claim` lists its arguments in signature order.
+  The pydoclint budget falls from 2,117 to 1,489 findings.
+
 - The development tools move to the raised versions of the group environment:
   Ruff 0.17.7 (with its pre-commit hook), Hypothesis 6.173.2, pytest-asyncio
   1.5.0 and pip 26.3.1 in `pyproject.toml`, the development lock and

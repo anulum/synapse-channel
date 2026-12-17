@@ -147,6 +147,11 @@ def canonical_receipt_content_bytes(receipt: Mapping[str, object]) -> bytes:
     from ``verification``. Every other field, including ``evidence`` and any
     unknown fields, remains covered.
 
+    Parameters
+    ----------
+    receipt : Mapping[str, object]
+        Receipt whose content is canonicalised; it is not modified.
+
     Raises
     ------
     ReceiptSigningError

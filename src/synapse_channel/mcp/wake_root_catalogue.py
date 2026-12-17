@@ -269,6 +269,13 @@ class RootCatalogue:
     def reserve(self, inventory: RootInventory, key: str) -> bool:
         """Fence admission before any new ledger bytes or callbacks can be published.
 
+        Parameters
+        ----------
+        inventory : RootInventory
+            Current inventory of the root's files and sizes.
+        key : str
+            Ledger key: 64 lower-case hexadecimal digits.
+
         Returns
         -------
         bool

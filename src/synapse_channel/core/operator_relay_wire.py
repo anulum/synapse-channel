@@ -164,6 +164,11 @@ class RelayActionResult:
 def encode_relay_request(request: RelayActionRequest) -> dict[str, Any]:
     """Return the JSON-object body for an operator-relay request.
 
+    Parameters
+    ----------
+    request : RelayActionRequest
+        Request to encode; every field must be non-empty.
+
     Raises
     ------
     RelayWireError
@@ -185,6 +190,11 @@ def encode_relay_request(request: RelayActionRequest) -> dict[str, Any]:
 
 def decode_relay_request(raw: object) -> RelayActionRequest:
     """Reconstruct an operator-relay request from a decoded JSON object.
+
+    Parameters
+    ----------
+    raw : object
+        Decoded JSON value; it must be an object.
 
     Raises
     ------
@@ -212,6 +222,11 @@ def decode_relay_request(raw: object) -> RelayActionRequest:
 def encode_relay_result(result: RelayActionResult) -> dict[str, Any]:
     """Return the JSON-object body for an operator-relay result.
 
+    Parameters
+    ----------
+    result : RelayActionResult
+        Result to encode; its text fields must be non-empty.
+
     Raises
     ------
     RelayWireError
@@ -230,6 +245,11 @@ def encode_relay_result(result: RelayActionResult) -> dict[str, Any]:
 
 def decode_relay_result(raw: object) -> RelayActionResult:
     """Reconstruct an operator-relay result from a decoded JSON object.
+
+    Parameters
+    ----------
+    raw : object
+        Decoded JSON value; it must be an object.
 
     Raises
     ------

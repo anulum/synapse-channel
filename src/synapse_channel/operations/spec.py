@@ -222,6 +222,11 @@ class OperationSpec:
     def arguments_from(self, raw: Mapping[str, str]) -> dict[str, object]:
         """Return the given arguments as typed values, or refuse them.
 
+        Parameters
+        ----------
+        raw : Mapping[str, str]
+            Arguments by name; unknown or missing required ones are refused.
+
         Raises
         ------
         OperationSpecError
@@ -251,6 +256,11 @@ class OperationSpec:
     @classmethod
     def from_json(cls, data: object) -> OperationSpec:
         """Return the description held in plain data, or refuse it.
+
+        Parameters
+        ----------
+        data : object
+            Plain description data.
 
         Raises
         ------

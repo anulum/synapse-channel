@@ -67,6 +67,13 @@ class PeerRegistrationSigner:
 def load_peer_registration_signer(path: str | Path, key_id: str) -> PeerRegistrationSigner:
     """Load an owner-only Ed25519 PEM identity key as a peer registration signer.
 
+    Parameters
+    ----------
+    path : str | Path
+        Owner-only PEM identity key file.
+    key_id : str
+        Id the registrations are signed under.
+
     Raises
     ------
     IdentityKeyError

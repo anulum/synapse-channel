@@ -54,6 +54,15 @@ wall_clock: Callable[[], float] = time.time
 def write_trigger(store: EventStore, trigger: Trigger, now: float) -> tuple[int, ...]:
     """Journal ``trigger`` and its step down in one transaction; return their sequences.
 
+    Parameters
+    ----------
+    store : EventStore
+        Event store both rows are appended to.
+    trigger : Trigger
+        Trigger to journal.
+    now : float
+        Timestamp recorded on both rows.
+
     Returns
     -------
     tuple[int, ...]

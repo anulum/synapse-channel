@@ -146,6 +146,11 @@ class HubConnection:
     def set_welcome_fields(self, fields: Callable[[Any], dict[str, Any]]) -> None:
         """Add the fields ``fields(websocket)`` returns to every welcome frame.
 
+        Parameters
+        ----------
+        fields : Callable[[Any], dict[str, Any]]
+            Returns the extra welcome fields of one connection.
+
         Raises
         ------
         RuntimeError
@@ -228,6 +233,11 @@ class HubConnection:
         name-binding registration is required. A socket that sends nothing in
         time is closed (``4012``) so an idle connection cannot hold a slot; a
         first frame that fails to bind is closed (``4010``).
+
+        Parameters
+        ----------
+        websocket : Any
+            New connection whose first frame must bind it in time.
 
         Returns
         -------

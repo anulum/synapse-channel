@@ -175,6 +175,13 @@ def _item(value: object, effects: Collection[str]) -> CriteriaItem:
 def decode_criteria_request(data: Mapping[str, Any], effects: Collection[str]) -> CriteriaRequest:
     """Decode one ``operation_level_criteria`` frame; an item outside the vocabulary is refused.
 
+    Parameters
+    ----------
+    data : Mapping[str, Any]
+        Untrusted ``operation_level_criteria`` frame.
+    effects : Collection[str]
+        Effect vocabulary the scope and items must use.
+
     Raises
     ------
     LevelCriteriaError

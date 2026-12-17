@@ -79,6 +79,13 @@ class UnrecordedRefusals:
     def record(self, reason: str, caller: str) -> None:
         """Count one refusal of ``caller`` for ``reason`` and log it if the interval allows.
 
+        Parameters
+        ----------
+        reason : str
+            Refusal reason; it must be a known one.
+        caller : str
+            Caller that was refused.
+
         Raises
         ------
         ValueError

@@ -364,6 +364,13 @@ def record_identity_pin_reclaim(store: EventStore, provenance: Mapping[str, Any]
     overridden, and whether a live socket was evicted, so a break-glass action
     is never confused with passive expiry or a first-use pin.
 
+    Parameters
+    ----------
+    store : EventStore
+        Event store the row is appended to.
+    provenance : Mapping[str, Any]
+        Provenance of the reclaim, copied into the row.
+
     Returns
     -------
     int
@@ -377,6 +384,13 @@ def record_entitlement_advert(store: EventStore, record: Mapping[str, Any]) -> i
 
     Replay ignores this kind; it is never broadcast to seats. Fleet mirrors read
     it from the replicated log (journal-only advertisement).
+
+    Parameters
+    ----------
+    store : EventStore
+        Event store the row is appended to.
+    record : Mapping[str, Any]
+        Redacted advertisement, copied into the row.
 
     Returns
     -------
@@ -393,6 +407,13 @@ def record_verdict_stale(store: EventStore, record: Mapping[str, Any]) -> int:
     correction that staled it. It is the source of truth for the notification:
     a directed message to an offline seat may dead-letter, this row does not.
 
+    Parameters
+    ----------
+    store : EventStore
+        Event store the row is appended to.
+    record : Mapping[str, Any]
+        Stale-verdict record, copied into the row.
+
     Returns
     -------
     int
@@ -406,6 +427,13 @@ def record_approval_load_policy(store: EventStore, record: Mapping[str, Any]) ->
 
     The row holds the canonical policy and its SHA-256, so an offline reader
     knows which thresholds every later ``approval_load_admitted`` row names.
+
+    Parameters
+    ----------
+    store : EventStore
+        Event store the row is appended to.
+    record : Mapping[str, Any]
+        Policy in force, copied into the row.
 
     Returns
     -------
@@ -421,6 +449,13 @@ def record_verdict_record_refused(store: EventStore, record: Mapping[str, Any]) 
     A refused note never enters the progress log; this row records who tried,
     which kind, and why, without the refused body.
 
+    Parameters
+    ----------
+    store : EventStore
+        Event store the row is appended to.
+    record : Mapping[str, Any]
+        Refusal record, copied into the row.
+
     Returns
     -------
     int
@@ -434,6 +469,13 @@ def record_verdict_gate_bypass(store: EventStore, record: Mapping[str, Any]) -> 
 
     The row names the approver and subject and what the gate would have
     decided, so a switched-off gate never hides a stale or missing verdict.
+
+    Parameters
+    ----------
+    store : EventStore
+        Event store the row is appended to.
+    record : Mapping[str, Any]
+        Bypass record, copied into the row.
 
     Returns
     -------
@@ -450,6 +492,13 @@ def record_identity_enrollment(store: EventStore, provenance: Mapping[str, Any])
     durable state and replay ignores this kind. One request writes an
     ``approved`` event before the store changes, then ``applied`` or
     ``not_applied``; a refused request writes ``denied`` with its reason.
+
+    Parameters
+    ----------
+    store : EventStore
+        Event store the row is appended to.
+    provenance : Mapping[str, Any]
+        Provenance of the enrolment, copied into the row.
 
     Returns
     -------

@@ -116,6 +116,15 @@ class HubSession:
     async def wait_after(self, mark: int, match: Match, *, what: str) -> dict[str, Any]:
         """Return the first frame after ``mark`` that ``match`` accepts.
 
+        Parameters
+        ----------
+        mark : int
+            Frame position after which frames are considered.
+        match : Match
+            Predicate a frame must satisfy.
+        what : str
+            Description of the expected frame, used in the timeout error.
+
         Raises
         ------
         SuiteSessionError
@@ -144,6 +153,17 @@ class HubSession:
         self, mark: int, match: Match, count: int, *, what: str
     ) -> list[dict[str, Any]]:
         """Return the first ``count`` frames after ``mark`` that ``match`` accepts, in order.
+
+        Parameters
+        ----------
+        mark : int
+            Frame position after which frames are considered.
+        match : Match
+            Predicate each frame must satisfy.
+        count : int
+            Number of frames to return.
+        what : str
+            Description of the expected frames, used in the timeout error.
 
         Raises
         ------

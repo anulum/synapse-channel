@@ -76,6 +76,11 @@ def refuse_symlink_sidecars(path: Path) -> None:
 def restrict_wal_sidecars(path: Path) -> None:
     """Restrict any present ``-wal`` or ``-shm`` sidecar to mode ``0o600``.
 
+    Parameters
+    ----------
+    path : Path
+        Database file whose sidecars are restricted.
+
     Raises
     ------
     OSError
@@ -128,6 +133,13 @@ def enable_wal_durability(connection: sqlite3.Connection, path: Path) -> None:
     The caller must verify ``user_version`` and run any schema creation or
     migration before calling this function so refused files remain byte-for-byte
     unchanged.
+
+    Parameters
+    ----------
+    connection : sqlite3.Connection
+        Open connection to the database.
+    path : Path
+        Database file whose sidecars are restricted.
 
     Raises
     ------

@@ -113,6 +113,13 @@ def _text(value: object, label: str, limit: int) -> str:
 def decode_level_request(data: Mapping[str, Any], effects: Collection[str]) -> LevelRequest:
     """Decode and validate one ``operation_level`` frame.
 
+    Parameters
+    ----------
+    data : Mapping[str, Any]
+        Untrusted ``operation_level`` frame.
+    effects : Collection[str]
+        Effect vocabulary the scope must use.
+
     Raises
     ------
     OperationLevelError

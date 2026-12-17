@@ -78,6 +78,19 @@ def register(
 ) -> Path:
     """Write one registration as a new owner-only file and return its path.
 
+    Parameters
+    ----------
+    directory : Path
+        Register directory; created owner-only when absent.
+    native_session : str
+        Native session id of the registration.
+    seat : str
+        Seat the native session belongs to.
+    session_name : str | None, default=None
+        Display name of the session; ``None`` or empty records none.
+    now : datetime | None, default=None
+        Registration time; ``None`` reads the clock.
+
     Raises
     ------
     SeatRegisterError

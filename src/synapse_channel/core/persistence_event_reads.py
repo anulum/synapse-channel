@@ -203,15 +203,17 @@ class EventReader:
 
         Parameters
         ----------
-        min_seq, max_seq : int or None, optional
-            Inclusive lower and upper sequence bounds (``seq >= min_seq`` /
-            ``seq <= max_seq``).
-        since_ts, until_ts : float or None, optional
-            Inclusive lower and upper timestamp bounds (``ts >= since_ts`` /
-            ``ts <= until_ts``).
-        kinds : Iterable[str] or None, optional
+        min_seq : int | None, default=None
+            Inclusive lower sequence bound; ``None`` for none.
+        max_seq : int | None, default=None
+            Inclusive upper sequence bound; ``None`` for none.
+        since_ts : float | None, default=None
+            Inclusive lower timestamp bound; ``None`` for none.
+        until_ts : float | None, default=None
+            Inclusive upper timestamp bound; ``None`` for none.
+        kinds : Iterable[str] | None, default=None
             Restrict to these event kinds; an empty iterable returns nothing.
-        limit : int or None, optional
+        limit : int | None, default=None
             Cap the number of rows returned after ordering (floored at ``0``).
 
         Returns

@@ -234,35 +234,42 @@ def install_waker(
 
     Parameters
     ----------
-    identity, session : str
-        Exact waker identity and its existing provider tmux session.
-    cwd : pathlib.Path
+    identity : str
+        Exact waker identity.
+    session : str
+        Existing provider tmux session.
+    cwd : Path
         Provider working directory.
-    agent_command : sequence of str
+    agent_command : Sequence[str]
         Provider command tokens stored in the configuration.
-    tmux_bin, synapse_bin : str or None
-        Executables used by the bridge; Synapse defaults to its installed path.
-    uri : str
+    tmux_bin : str, default="tmux"
+        tmux executable used by the bridge.
+    synapse_bin : str | None, default=None
+        Synapse executable used by the bridge; ``None`` uses its installed
+        path.
+    uri : str, default=DEFAULT_HUB_URI
         Hub endpoint.
-    token_file : pathlib.Path or None
+    token_file : Path | None, default=None
         Owner-only credential file, never an inline persisted token.
-    submit_delay, pane_probe_interval : float
-        Provider submit and liveness-probe intervals in seconds.
-    start : bool
+    submit_delay : float, default=0.35
+        Provider submit delay, in seconds.
+    pane_probe_interval : float, default=30.0
+        Pane liveness-probe interval, in seconds.
+    start : bool, default=False
         Also enable and start the service. False permits configuration repair
         without clearing an existing recovery gate.
-    home : pathlib.Path or None
+    home : Path | None, default=None
         Configuration root, defaulting to the current user's home.
-    runner : CommandRunner or None
+    runner : CommandRunner | None, default=None
         Injected service-command boundary. None uses the bounded local runner;
         an injected runner is responsible for its own timeout behaviour.
-    command_timeout : float
+    command_timeout : float, default=DEFAULT_COMMAND_TIMEOUT
         Positive finite wait limit in seconds for each default-runner command.
-    clock : callable
+    clock : Callable[[], float], default=time.time
         Source of Unix timestamps for configuration updates.
-    platform : str
+    platform : str, default=sys.platform
         Platform selector; service installation requires Linux or WSL/systemd.
-    opencode_editor_readback : bool or None
+    opencode_editor_readback : bool | None, default=None
         Enable or disable native mini input readback. None preserves an existing
         choice and defaults to False for a new waker; owner clients are not restarted.
 
@@ -340,17 +347,19 @@ def inhibit_waker(
 
     Parameters
     ----------
-    identity, reason : str
-        Exact waker identity and persistent inhibition reason.
-    expected_generation : int or None
+    identity : str
+        Exact waker identity.
+    reason : str
+        Persistent inhibition reason.
+    expected_generation : int | None, default=None
         Refuse a stale observed configuration when provided.
-    home : pathlib.Path or None
+    home : Path | None, default=None
         Configuration root.
-    runner : CommandRunner or None
+    runner : CommandRunner | None, default=None
         Injected command boundary, or the bounded local runner by default.
-    command_timeout : float
+    command_timeout : float, default=DEFAULT_COMMAND_TIMEOUT
         Positive finite per-command wait in seconds for the default runner.
-    clock : callable
+    clock : Callable[[], float], default=time.time
         Source of Unix timestamps.
 
     Returns

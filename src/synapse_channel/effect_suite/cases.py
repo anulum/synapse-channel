@@ -119,6 +119,11 @@ VARIANTS: tuple[Variant, ...] = (
 def variant_named(name: str) -> Variant:
     """Return the variant called ``name``.
 
+    Parameters
+    ----------
+    name : str
+        Name of the variant.
+
     Raises
     ------
     KeyError

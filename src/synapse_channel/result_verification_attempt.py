@@ -85,6 +85,11 @@ class AttemptCheck:
     def marker(self, operation_id: str) -> AttemptMarker:
         """Return this attempt's marker for ``operation_id``.
 
+        Parameters
+        ----------
+        operation_id : str
+            Operation the marker belongs to.
+
         Raises
         ------
         AttemptMarkerError
@@ -95,6 +100,13 @@ class AttemptCheck:
 
 def identifier_length(commit: str, base: str) -> int:
     """Return the object id length both commits share: 40 (SHA-1) or 64 (SHA-256).
+
+    Parameters
+    ----------
+    commit : str
+        Full commit name in the repository.
+    base : str
+        Full commit name of the base in the same repository.
 
     Raises
     ------

@@ -174,8 +174,10 @@ async def warn_stale_recipients(
         Hub transport and wake-capability view.
     websocket : Any
         Sender socket receiving the private warning.
-    sender, target : str
-        Sender identity and original message target.
+    sender : str
+        Identity of the directed sender, who receives the warning.
+    target : str
+        Original target of the message.
     msg_id : int
         Hub-local chat identifier tied to the warning.
     decision : DeliveryLiveness
@@ -239,17 +241,19 @@ async def send_delivery_receipt(
         Hub transport and optional durable journal.
     websocket : Any
         Sender socket receiving the private receipt.
-    sender, target : str
-        Sender identity and original message target.
+    sender : str
+        Identity of the original sender, who receives the receipt.
+    target : str
+        Original target of the message.
     msg_id : int
         Hub-local chat identifier tied to the receipt.
     decision : DeliveryLiveness
         Consume-liveness partition computed before routing.
-    message_seq : int or None, optional
+    message_seq : int | None, default=None
         Durable chat sequence, when the hub has a journal.
-    dead_lettered : bool, optional
+    dead_lettered : bool, default=False
         Whether the directed message was recorded in the blackhole ledger.
-    client_msg_id : str, optional
+    client_msg_id : str, default=""
         Sender-chosen identity echoed so retries can be correlated downstream.
     """
     frame, audit = _delivery_receipt_frame(
@@ -463,17 +467,19 @@ async def send_and_track_delivery_receipt(
         Hub receipt journal and bounded pending-receipt store.
     websocket : Any
         Sender socket receiving the immediate verdict.
-    sender, target : str
-        Sender identity and original message target.
+    sender : str
+        Identity of the original sender, who receives the receipt.
+    target : str
+        Original target of the message.
     msg_id : int
         Hub-local chat identifier tied to the receipt.
-    message_seq : int or None
+    message_seq : int | None
         Durable chat sequence, when the hub has a journal.
     decision : DeliveryLiveness
         Consume-liveness partition computed before routing.
     directed : bool
         Whether this target is eligible for dead-letter and deferred-replay handling.
-    client_msg_id : str, optional
+    client_msg_id : str, default=""
         Sender-chosen identity echoed by immediate and deferred receipts.
 
     Notes

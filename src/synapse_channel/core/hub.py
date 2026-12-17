@@ -744,15 +744,20 @@ class SynapseHub(HubConfigView):
         ----------
         authenticated : AuthenticatedProtectedRequest
             Server-retained ingress result, never a deserialized client object.
-        mutate, prepare:
-            Synchronous private-state transition and durable response/event builder.
-        limits:
+        mutate : Callable[[Any], Any]
+            Mutation applied to the hub state inside the actor.
+        prepare : Callable[[Any], OperationDraft]
+            Builds the operation draft from the state before the mutation.
+        limits : ProtectedWriteProposalLimits
             Explicit enrolled wire limits.
-        current_enrollments, current_principal:
-            Read the protected registry and authenticated transport principal
-            under this actor; the principal is never a claimed sender.
-        clock, conflict:
-            Fresh trusted server clock and protected conflict response builder.
+        current_enrollments : Callable[[], Mapping[str, ProtectedSessionEnrollment]]
+            Returns the current protected-session enrollments.
+        current_principal : Callable[[], str]
+            Returns the principal the request authenticated as.
+        clock : Callable[[], float]
+            Trusted clock sampled for the recheck.
+        conflict : Callable[[OperationRecord], dict[str, Any]]
+            Builds the reply for a conflicting operation record.
 
         Returns
         -------
@@ -1691,9 +1696,11 @@ class SynapseHub(HubConfigView):
 
         Parameters
         ----------
-        host, port : str, int
-            Listening address; port zero requests a kernel-assigned port.
-        ssl_context : ssl.SSLContext or None
+        host : str, default=DEFAULT_HOST
+            Interface to listen on.
+        port : int, default=DEFAULT_PORT
+            Port to listen on; zero requests a kernel-assigned port.
+        ssl_context : ssl.SSLContext | None, default=None
             Server TLS context; None serves plain WebSockets.
         """
         stop = self._prepare_serving(host, port, ssl_context)

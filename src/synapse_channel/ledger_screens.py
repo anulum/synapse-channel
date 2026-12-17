@@ -88,6 +88,13 @@ def _bounded(path: Path, name: str, value: object, bounds: tuple[int, int]) -> i
 def load_screens(path: Path | None, host: str) -> Screens | None:
     """Return this host's screen settings, or ``None`` when it keeps no screens.
 
+    Parameters
+    ----------
+    path : Path | None
+        Screens file; ``None`` or a missing file keeps no screens.
+    host : str
+        Host whose entry is read.
+
     Raises
     ------
     ValueError
@@ -164,6 +171,19 @@ def keep(
     now: float | None = None,
 ) -> tuple[int, int]:
     """Write each captured screen and remove those of rows unseen for ``keep_hours``.
+
+    Parameters
+    ----------
+    directory : Path
+        Ledger directory; screens are kept in its ``screens`` folder.
+    captured : Mapping[str, str]
+        Captured screen text by row id.
+    running : Collection[str]
+        Row ids still running; their screens are kept.
+    screens : Screens
+        Screen settings, including how long unseen rows are kept.
+    now : float | None, default=None
+        Current time, in UNIX seconds; ``None`` reads the clock.
 
     Returns
     -------

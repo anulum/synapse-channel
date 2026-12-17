@@ -186,15 +186,20 @@ class HubAtomicOperations:
         ----------
         authenticated : AuthenticatedProtectedRequest
             Server-retained ingress result, never a deserialised client object.
-        mutate, prepare:
-            Synchronous private-state transition and durable response/event builder.
-        limits:
+        mutate : Callable[[Any], Any]
+            Mutation applied to the hub state inside the actor.
+        prepare : Callable[[Any], OperationDraft]
+            Builds the operation draft from the state before the mutation.
+        limits : ProtectedWriteProposalLimits
             Explicit enrolled wire limits.
-        current_enrollments, current_principal:
-            Read the protected registry and authenticated transport principal
-            under this actor; the principal is never a claimed sender.
-        clock, conflict:
-            Fresh trusted server clock and protected conflict response builder.
+        current_enrollments : Callable[[], Mapping[str, ProtectedSessionEnrollment]]
+            Returns the current protected-session enrollments.
+        current_principal : Callable[[], str]
+            Returns the principal the request authenticated as.
+        clock : Callable[[], float]
+            Trusted clock sampled for the recheck.
+        conflict : Callable[[OperationRecord], dict[str, Any]]
+            Builds the reply for a conflicting operation record.
 
         Returns
         -------

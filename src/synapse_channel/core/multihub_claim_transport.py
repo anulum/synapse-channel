@@ -137,11 +137,13 @@ def parse_claim_peers(
         ``None`` leaves each route unauthenticated (an open or mutual-TLS-only owner).
     pins : Mapping[str, str] | None, default=None
         Certificate pin per owning hub id.
-    client_certificate_file, client_key_file : str or None, optional
-        Paired owner-only identity.  When configured every route must also be
-        pinned, so client authentication never weakens server authentication.
 
-    signer : PeerRegistrationSigner or None, optional
+    client_certificate_file : str | None, default=None
+        Owner-only PEM client certificate presented to peers for mutual TLS;
+        given with ``client_key_file``, and then every peer must be pinned.
+    client_key_file : str | None, default=None
+        Owner-only PEM key of that certificate; given with it.
+    signer : PeerRegistrationSigner | None, default=None
         Signs every route's requests with this hub's identity key; ``None`` sends them unsigned.
 
     Returns

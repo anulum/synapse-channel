@@ -226,6 +226,11 @@ class PoolConfig:
 def validate_config(document: object) -> PoolConfig:
     """Return the configuration when ``document`` has exactly the configuration shape.
 
+    Parameters
+    ----------
+    document : object
+        Untrusted configuration document.
+
     Raises
     ------
     SpendPoolError
@@ -359,6 +364,11 @@ class ReservationRequest:
 
 def validate_request(document: object) -> ReservationRequest:
     """Return the request when ``document`` has exactly the request shape.
+
+    Parameters
+    ----------
+    document : object
+        Untrusted request document.
 
     Raises
     ------

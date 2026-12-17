@@ -130,9 +130,25 @@ class Catalogue:
 
         Parameters
         ----------
+        operation : str
+            Operation to run.
+        host : str
+            Host it runs on.
+        vendor : str
+            Vendor of the component.
+        component : str
+            Component the operation acts on.
+        component_version : str
+            Version of that component.
+        os : str
+            Operating system of the host.
+        transport : str
+            Transport the operation runs over.
         fingerprint : str
             The fingerprint of the answering executable as found on the host
             now. It must be the one the row was qualified with.
+        variant : str, default="default"
+            Variant of the row.
 
         Raises
         ------
@@ -172,6 +188,13 @@ class Catalogue:
         ``projection_paths`` Core selects, disclose no session content and be
         admitted for ``fingerprint`` as any row is, so a projection never
         observed (``unverified``) cannot verify a change.
+
+        Parameters
+        ----------
+        row : OperationRow
+            Changing row whose observing read row is looked up.
+        fingerprint : str
+            Fingerprint the observing row must match.
 
         Raises
         ------
@@ -241,6 +264,13 @@ class Catalogue:
     def from_json(cls, data: object, *, vocabulary: Vocabulary | None = None) -> Catalogue:
         """Return the catalogue held in plain data, or refuse it.
 
+        Parameters
+        ----------
+        data : object
+            Plain catalogue data of the current or the earlier schema.
+        vocabulary : Vocabulary | None, default=None
+            Vocabulary the catalogue must use; ``None`` uses the packaged one.
+
         Raises
         ------
         OperationSpecError
@@ -294,6 +324,11 @@ class LegacyInventory:
     def from_json(cls, data: object) -> LegacyInventory:
         """Return the inventory held in plain data, or refuse it.
 
+        Parameters
+        ----------
+        data : object
+            Plain legacy inventory data.
+
         Raises
         ------
         OperationSpecError
@@ -311,6 +346,11 @@ class LegacyInventory:
 
 def read_catalogue(data: object) -> Catalogue | LegacyInventory:
     """Return plain data as a catalogue, or as a legacy inventory, by its schema.
+
+    Parameters
+    ----------
+    data : object
+        Plain data whose ``schema`` selects the reader.
 
     Raises
     ------

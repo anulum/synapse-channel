@@ -187,6 +187,19 @@ def export_store(
     ``between_reads`` runs between the two table reads, inside the read
     transaction; it exists so a test can write to the store at that moment.
 
+    Parameters
+    ----------
+    db : str | Path
+        Event store to export.
+    out_dir : str | Path
+        New export directory.
+    key_file : str | Path | None, default=None
+        Owner-only SQLCipher key for an encrypted store.
+    row_key : RowMacAuthenticator | None, default=None
+        Row authenticator whose verdict each record carries; ``None`` for none.
+    between_reads : Callable[[], None] | None, default=None
+        Called between the snapshot's reads; injected in tests.
+
     Raises
     ------
     ExportError
@@ -377,6 +390,11 @@ def verify_export(out_dir: str | Path) -> VerifiedExport:
     nothing about authenticity, which only the exporter's ``row_mac`` statement
     and the original row key can speak to.
 
+    Parameters
+    ----------
+    out_dir : str | Path
+        Export directory to check.
+
     Raises
     ------
     ExportError
@@ -404,6 +422,13 @@ def export_to_sqlite(out_dir: str | Path, sqlite_path: str | Path) -> VerifiedEx
     The file is not a hub store: no hub opens it. It exists so any SQLite tool
     can read the history without Synapse. Mailbox pending counts are omitted
     because this file has a different schema and is not opened as a hub store.
+
+    Parameters
+    ----------
+    out_dir : str | Path
+        Export directory to verify and copy.
+    sqlite_path : str | Path
+        New plain SQLite file.
 
     Raises
     ------

@@ -180,6 +180,11 @@ def load_profile(path: Path | None = None) -> tuple[Group, ...]:
     The file is JSON: ``{"groups": {"<full name>": {"abbreviation": "…",
     "projects": ["…"]}}}``. ``abbreviation`` may be left out and is then derived.
 
+    Parameters
+    ----------
+    path : Path | None, default=None
+        Profile file; ``None`` uses the default path.
+
     Raises
     ------
     ProfileError

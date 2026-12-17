@@ -385,8 +385,10 @@ def compare_constraints(left: str, right: str, ecosystem: str) -> str:
 
     Parameters
     ----------
-    left, right : str
-        Constraint texts as two manifests declare them.
+    left : str
+        Constraint text as the first manifest declares it.
+    right : str
+        Constraint text as the second manifest declares it.
     ecosystem : str
         The shared ecosystem of both declarations.
 

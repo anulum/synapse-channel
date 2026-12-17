@@ -85,6 +85,11 @@ def _require_mcp_server(
     rather than at module import time. The bridge and CLI remain importable
     without the extra.
 
+    Parameters
+    ----------
+    import_module : Callable[[str], Any], default=importlib.import_module
+        Module importer; injected in tests.
+
     Returns
     -------
     type[MCPServer]

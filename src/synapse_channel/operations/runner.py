@@ -163,6 +163,11 @@ class RunReport:
 def fingerprint_executable(name: str) -> tuple[str, str]:
     """Resolve ``name`` on ``PATH`` and return its real path and ``sha256:`` digest.
 
+    Parameters
+    ----------
+    name : str
+        Executable name to resolve on ``PATH``.
+
     Raises
     ------
     OperationRunRefused
@@ -211,6 +216,19 @@ def _plan_cli(
     clock: Callable[[], float] = time.time,
 ) -> RunPlan:
     """Admit the exact row for the executable found now and build its command line.
+
+    Parameters
+    ----------
+    catalogue : Catalogue
+        Catalogue holding the row.
+    target : OperationTarget
+        Operation target: operation, host, vendor, component and version.
+    arguments : Mapping[str, object]
+        Arguments of the row by name.
+    profile : RunProfile
+        Run profile the plan is made for.
+    clock : Callable[[], float], default=time.time
+        Wall clock sampled for the gate basis.
 
     Raises
     ------
@@ -360,6 +378,13 @@ def load_grants(path: Path, *, owner_only: bool = False) -> list[dict[str, Any]]
     see :mod:`synapse_channel.core.owner_private_group`. With ``owner_only`` it
     must be owner-only.
 
+    Parameters
+    ----------
+    path : Path
+        The operator's grants file.
+    owner_only : bool, default=False
+        Require an owner-only file holding exactly a ``grants`` object.
+
     Raises
     ------
     OperationRunRefused
@@ -422,6 +447,25 @@ def execute(
     clock: Callable[[], float] = time.time,
 ) -> RunReport:
     """Re-check authority and the program, record the start, run, then record the outcome.
+
+    Parameters
+    ----------
+    run : RunPlan
+        Planned run.
+    operation_id : str
+        Id of the run; it must not have started.
+    subject : str
+        Subject whose current grant authorises the run.
+    grants_path : Path
+        The operator's grants file.
+    journal : Path
+        Runner journal directory.
+    timeout : float
+        Finite seconds the program may run.
+    verifier : Verifier | None, default=None
+        Verifier of the outcome; ``None`` records none.
+    clock : Callable[[], float], default=time.time
+        Wall clock sampled for the grant check and the records.
 
     Raises
     ------
@@ -640,6 +684,15 @@ def _verify(
 
 def inquire(journal: Path, operation_id: str, *, verifier: Verifier | None = None) -> RunReport:
     """Report what the journal knows about a run, and verify its effect; never re-run it.
+
+    Parameters
+    ----------
+    journal : Path
+        Runner journal directory.
+    operation_id : str
+        Id of the run.
+    verifier : Verifier | None, default=None
+        Verifier of the effect; ``None`` verifies nothing.
 
     Returns
     -------

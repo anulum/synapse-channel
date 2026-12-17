@@ -98,6 +98,13 @@ def placement_path(environ: Mapping[str, str]) -> Path | None:
 def load_placement(path: Path | None, host: str) -> Placement:
     """Return this host's placement adapter.
 
+    Parameters
+    ----------
+    path : Path | None
+        Placement file; ``None`` or a missing file uses the defaults.
+    host : str
+        Host whose entry is read.
+
     Raises
     ------
     ValueError

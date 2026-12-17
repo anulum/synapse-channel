@@ -103,6 +103,11 @@ class PolicyError(SynapseError, ValueError):
 def read_policy_mapping(path: str | Path) -> dict[str, Any]:
     """Read a policy file (``.json``, or ``.toml`` where supported) as a mapping.
 
+    Parameters
+    ----------
+    path : str | Path
+        Policy file.
+
     Raises
     ------
     PolicyError
@@ -147,6 +152,11 @@ def policy_config_from_mapping(data: dict[str, Any]) -> PolicyConfig:
 
     A caller that verifies a policy's signature builds the configuration from
     the same mapping it verified, so the evaluated rules are the signed ones.
+
+    Parameters
+    ----------
+    data : dict[str, Any]
+        Policy mapping read once from the file.
 
     Raises
     ------

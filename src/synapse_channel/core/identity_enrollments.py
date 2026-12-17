@@ -72,6 +72,11 @@ def load_enrolled_keys(path: str | Path) -> dict[str, EventSignatureKey]:
 
     The file must be owner-only, since whoever can write it can enrol keys.
 
+    Parameters
+    ----------
+    path : str | Path
+        Overlay store file; ``~`` is expanded.
+
     Raises
     ------
     IdentityEnrollmentError
@@ -96,6 +101,13 @@ def merge_enrolled_keys(
 
     The result shares ``static``'s replay cache, so a nonce already accepted
     stays spent across a change.
+
+    Parameters
+    ----------
+    static : EventSignatureTrustBundle
+        The operator's identity trust bundle.
+    enrolled : Mapping[str, EventSignatureKey]
+        Online-enrolled keys by id; they may not shadow the operator's.
 
     Raises
     ------
@@ -142,6 +154,13 @@ def live_enrolled_key(
 
 def write_enrolled_keys(path: str | Path, enrolled: Mapping[str, EventSignatureKey]) -> None:
     """Persist the overlay atomically and owner-only, in the trust-bundle format.
+
+    Parameters
+    ----------
+    path : str | Path
+        Overlay store file; ``~`` is expanded.
+    enrolled : Mapping[str, EventSignatureKey]
+        Online-enrolled keys by id.
 
     Raises
     ------

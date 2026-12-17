@@ -105,6 +105,11 @@ def file_digest(path: Path) -> str:
 def repository_commit(repo: Path) -> str:
     """Return the full commit a repository's ``HEAD`` names.
 
+    Parameters
+    ----------
+    repo : Path
+        Git repository whose ``HEAD`` is read.
+
     Raises
     ------
     WorkStateError
@@ -143,9 +148,13 @@ def build_packet(
         Files whose current SHA-256 is recorded.
     artefacts : Sequence[Path], default=()
         Repositories whose current commit is recorded.
-    completed_steps, unknown_effects, remaining_conditions : sequence of str, optional
-        What was done, which operation outcomes are unknown, and what remains.
-    claims : sequence of mapping, optional
+    completed_steps : Sequence[str], default=()
+        What was done.
+    unknown_effects : Sequence[str], default=()
+        Operations whose outcome is unknown.
+    remaining_conditions : Sequence[str], default=()
+        What remains.
+    claims : Sequence[Mapping[str, str]], default=()
         Each ``{"text": ..., "origin": ...}``; a ``verified_artefact`` claim
         also names the ``subject`` (an input or artefact path) it rests on.
 
@@ -233,6 +242,11 @@ def _subjects(inputs: object, artefacts: object) -> tuple[dict[str, str], dict[s
 
 def validate_packet(packet: Mapping[str, Any]) -> dict[str, Any]:
     """Return the packet after checking its shape; refuse any authority.
+
+    Parameters
+    ----------
+    packet : Mapping[str, Any]
+        Decoded packet; it may carry no authority field.
 
     Raises
     ------

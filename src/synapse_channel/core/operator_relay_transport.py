@@ -268,6 +268,11 @@ async def _await_result(socket: _Socket) -> dict[str, Any]:
     system notice the peer fans out to its own agents) are skipped. A hub error frame raises,
     so a refusal fails the relay rather than hanging until the timeout.
 
+    Parameters
+    ----------
+    socket : _Socket
+        Open connection to the owning hub.
+
     Raises
     ------
     RelayTransportError

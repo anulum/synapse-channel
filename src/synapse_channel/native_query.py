@@ -60,6 +60,11 @@ class NativeMessageResult:
 def selector_of(query: str) -> str | None:
     """Return the selector of a ``native-messages <seat|all>`` query.
 
+    Parameters
+    ----------
+    query : str
+        ``native-messages <seat|all>`` query text.
+
     Returns
     -------
     str | None

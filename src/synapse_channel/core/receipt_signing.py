@@ -167,6 +167,11 @@ def generate_receipt_signing_key(path: str | Path) -> ReceiptVerificationKey:
     safe to distribute to verifiers. Both writes are exclusive-create, so an
     existing key is never silently overwritten.
 
+    Parameters
+    ----------
+    path : str | Path
+        Private key file to write; the ``.pub`` document is written beside it.
+
     Returns
     -------
     ReceiptVerificationKey
@@ -220,6 +225,11 @@ def load_receipt_signing_key(path: str | Path) -> ReceiptSigningKey:
     group/world-readable or symlinked key file is refused the same way as hub
     connect-token files. The error never includes key material.
 
+    Parameters
+    ----------
+    path : str | Path
+        Private key file written by ``merkle keygen``.
+
     Raises
     ------
     ReceiptSigningError
@@ -260,6 +270,11 @@ def load_receipt_verification_key(path: str | Path) -> ReceiptVerificationKey:
     Ed25519, the public key must be 32 raw bytes, and the recorded ``key_id``
     must equal the fingerprint recomputed from the key material — a document
     asserting a foreign id for its key is rejected rather than trusted.
+
+    Parameters
+    ----------
+    path : str | Path
+        ``.pub`` verification-key document.
 
     Raises
     ------

@@ -53,8 +53,10 @@ class HubJournalRecoveryGate:
 
         Parameters
         ----------
-        sender, msg_type : str
-            Resolved sender and normalized inbound frame type.
+        sender : str
+            Resolved sender, who receives the refusal.
+        msg_type : str
+            Normalised inbound frame type.
         websocket : Any
             Socket that receives the private denial.
 

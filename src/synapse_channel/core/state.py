@@ -132,8 +132,14 @@ def _ownership_anchor(
     ----------
     existing : TaskClaim | None
         The claim the task held before this grant, if any.
-    agent, worktree, paths, path_identity
-        The new grant's owner and exact scope.
+    agent : str
+        Agent asking for the grant.
+    worktree : str
+        Worktree label of the requested scope.
+    paths : tuple[str, ...]
+        Declared paths of the requested scope.
+    path_identity : ClaimScopeIdentity | None
+        Canonical path identity of the scope; ``None`` for a legacy claim.
 
     Returns
     -------
@@ -583,15 +589,17 @@ class SynapseState:
 
         Parameters
         ----------
-        agent, task_id : str
-            Authenticated owner and exact task being supervised.
-        epoch : int
-            Original ownership generation; an expired or replaced lease is refused.
-        paths : tuple[str, ...]
-            Original normalized paths repeated through the normal ACL gate.
-        now : float or None
+        agent : str
+            Authenticated owner of the claim.
+        task_id : str
+            Exact task whose claim is renewed.
+        now : float | None, default=None
             Trusted domain clock, matching the other state mutations;
             never read from a wire request.
+        epoch : int
+            Original ownership generation; an expired or replaced lease is refused.
+        paths : tuple[str, ...], default=()
+            Original normalized paths repeated through the normal ACL gate.
 
         Returns
         -------

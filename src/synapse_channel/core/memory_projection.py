@@ -262,6 +262,8 @@ def read_memory_recall(
         Exclusive lower event-store sequence bound.
     limit : int, default=5
         Maximum hits to return.
+    key_file : str | Path | None, default=None
+        Owner-only SQLCipher key for an encrypted event store.
 
     Returns
     -------

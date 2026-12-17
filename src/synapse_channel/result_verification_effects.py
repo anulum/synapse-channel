@@ -102,6 +102,13 @@ def _read_regular(path: Path, limit: int) -> tuple[bytes, str, str]:
     truncate valid files and post-``fstat`` growth past ``limit`` is refused.
     The descriptor is always closed.
 
+    Parameters
+    ----------
+    path : Path
+        File to read; a link or a directory is refused.
+    limit : int
+        Most bytes to read; a larger file is refused.
+
     Raises
     ------
     PermissionError
@@ -612,11 +619,13 @@ def _applied_migration(
     ----------
     connection : sqlite3.Connection
         Read-only connection already checked against the opened inode.
-    migrations_table, migration_column : str
-        Plain SQL identifiers of the applied-migration table and its column.
+    migrations_table : str
+        Plain SQL identifier of the applied-migration table.
+    migration_column : str
+        Plain SQL identifier of its identity column.
     migration : str
         Migration identity that must be stored in ``migration_column``.
-    evidence : dict
+    evidence : dict[str, str]
         Result evidence. Receives ``observed_schema_sha256``.
 
     Returns
@@ -709,9 +718,12 @@ def verify_migration(
         The operation being verified.
     communication : str, default="not_supplied"
         The boundary state from the outcome report, or ``not_supplied``.
-    migrations_table, migration_column : str, optional
-        Plain SQL identifiers of the applied-migration table and its identity
-        column. Defaults are ``schema_migrations`` and ``version``.
+    migrations_table : str, default="schema_migrations"
+        Plain SQL identifier of the applied-migration table.
+    migration_column : str, default="version"
+        Plain SQL identifier of its identity column.
+    attempt_id : str | None, default=None
+        Attempt the verification belongs to; ``None`` for none.
 
     Returns
     -------

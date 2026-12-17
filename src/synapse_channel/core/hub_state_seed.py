@@ -112,14 +112,22 @@ def seed_hub_state(
         Lease TTL passed to the replay or the fresh :class:`SynapseState`.
     max_history : int
         Chat-history bound; a replayed history is trimmed to its last this-many.
-    max_progress, max_progress_per_author, max_progress_per_task : int
-        Blackboard retention bounds, applied on replay or when building fresh.
-    max_claims_per_agent, max_offers_per_agent, max_paths_per_claim : int
-        Per-agent claim/offer/path bounds passed to the replay or fresh state.
+    max_progress : int
+        Most progress notes the blackboard retains.
+    max_progress_per_author : int
+        Most progress notes retained for one author.
+    max_progress_per_task : int
+        Most progress notes retained for one task.
+    max_claims_per_agent : int
+        Most claims one agent may hold.
+    max_offers_per_agent : int
+        Most offers one agent may hold.
+    max_paths_per_claim : int
+        Most paths one claim may name.
     compact_hint_threshold : int
         Record count past which a resumed hub logs the one-off ``synapse compact``
         hint (already clamped by the caller).
-    protected_write_policies : Mapping or None
+    protected_write_policies : Mapping[str, ProtectedAdmissionReplayPolicy] | None, default=None
         Explicit retained enrollment policies for protected history. Missing
         policies preserve the existing fail-closed replay behaviour.
 

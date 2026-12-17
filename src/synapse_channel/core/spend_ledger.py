@@ -592,6 +592,13 @@ class SpendLedger:
         The unit, billing surface, account and tax basis are fixed once the pool has
         granted a reservation, in any window, so the ledger never sums unlike amounts.
 
+        Parameters
+        ----------
+        document : object
+            Untrusted pool configuration document.
+        now : datetime
+            Current time; it must be timezone-aware.
+
         Raises
         ------
         SpendLedgerError
@@ -623,6 +630,15 @@ class SpendLedger:
     @_exact
     def reserve(self, caller: str, document: object, *, now: datetime) -> dict[str, object]:
         """Decide one reservation for ``caller`` (the verified peer hub).
+
+        Parameters
+        ----------
+        caller : str
+            The verified peer hub asking for the reservation.
+        document : object
+            Untrusted reservation request document.
+        now : datetime
+            Current time; it must be timezone-aware.
 
         Returns
         -------
@@ -813,6 +829,13 @@ class SpendLedger:
     @_exact
     def reconcile(self, document: object, *, now: datetime) -> dict[str, object]:
         """Close a reservation with the operator's evidenced final amount.
+
+        Parameters
+        ----------
+        document : object
+            Untrusted reconciliation: pool, reservation, amount and evidence.
+        now : datetime
+            Current time; it must be timezone-aware.
 
         Raises
         ------
@@ -1060,6 +1083,13 @@ class SpendLedger:
     def status(self, pool_id: str, *, now: datetime) -> dict[str, object]:
         """Return the operator's view of a pool: bound, charged, held and headroom.
 
+        Parameters
+        ----------
+        pool_id : str
+            Pool to report.
+        now : datetime
+            Current time; it must be timezone-aware.
+
         Raises
         ------
         SpendLedgerError
@@ -1139,6 +1169,11 @@ class SpendLedger:
         ledger must reproduce them exactly. Truncates the WAL after computing the
         digest so a single-file failover copy contains every committed event.
 
+        Parameters
+        ----------
+        pool_id : str
+            Pool to report.
+
         Raises
         ------
         SpendLedgerError
@@ -1190,6 +1225,15 @@ class SpendLedger:
         Any holder of the ledger may record it, including a recovered old owner, whose
         reservations for the revoked epoch are then refused.
 
+        Parameters
+        ----------
+        pool_id : str
+            Pool whose current epoch is revoked.
+        document : object
+            Signed revocation document; it must verify.
+        now : datetime
+            Current time; it must be timezone-aware.
+
         Raises
         ------
         SpendLedgerError
@@ -1230,6 +1274,15 @@ class SpendLedger:
         then appended together. Grants of the old epoch remain outstanding exposure.
         The next configuration is validated before anything is written, so a refused
         fail-over leaves the ledger as it was.
+
+        Parameters
+        ----------
+        pool_id : str
+            Pool to take over.
+        document : object
+            Signed revocation of the old owner's epoch; it must verify.
+        now : datetime
+            Current time; it must be timezone-aware.
 
         Raises
         ------

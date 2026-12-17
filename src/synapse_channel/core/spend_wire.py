@@ -55,6 +55,11 @@ def encode_spend_request(action: str, document: Mapping[str, Any]) -> dict[str, 
 def decode_spend_request(data: Mapping[str, Any]) -> tuple[str, Mapping[str, Any]]:
     """Return the action and document of a ``spend_request`` frame.
 
+    Parameters
+    ----------
+    data : Mapping[str, Any]
+        Untrusted ``spend_request`` frame.
+
     Raises
     ------
     SpendWireError
@@ -74,6 +79,13 @@ def encode_spend_result(action: str, result: Mapping[str, object]) -> dict[str, 
 
 def decode_spend_result(data: Mapping[str, Any], action: str) -> dict[str, Any]:
     """Return the owner's response for ``action`` from a ``spend_result`` frame.
+
+    Parameters
+    ----------
+    data : Mapping[str, Any]
+        Untrusted ``spend_result`` frame.
+    action : str
+        Action the request named; the result must answer it.
 
     Raises
     ------

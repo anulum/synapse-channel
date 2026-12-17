@@ -101,8 +101,10 @@ def paths_overlap(a: str, b: str) -> bool:
 
     Parameters
     ----------
-    a, b : str
-        Declared file or directory paths.
+    a : str
+        Declared file or directory path.
+    b : str
+        Other declared file or directory path.
 
     Returns
     -------
@@ -141,10 +143,14 @@ def scopes_conflict(
 
     Parameters
     ----------
-    worktree_a, worktree_b : str
-        Worktree labels of the two claims.
-    paths_a, paths_b : Sequence[str]
-        Declared paths of the two claims (empty means the whole worktree).
+    worktree_a : str
+        Worktree label of the first claim.
+    paths_a : Sequence[str]
+        Declared paths of the first claim; empty means the whole worktree.
+    worktree_b : str
+        Worktree label of the second claim.
+    paths_b : Sequence[str]
+        Declared paths of the second claim; empty means the whole worktree.
 
     Returns
     -------

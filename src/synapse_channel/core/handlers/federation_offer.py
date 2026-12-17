@@ -99,6 +99,11 @@ def _read_offer(path: Path) -> FederationPeer:
     Reading per request keeps the served material current with the file, so rotated keys
     or pins are republished the moment the file is written.
 
+    Parameters
+    ----------
+    path : Path
+        Configured file holding the offered bundle material.
+
     Raises
     ------
     OSError

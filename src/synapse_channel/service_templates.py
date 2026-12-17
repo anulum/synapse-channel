@@ -459,6 +459,11 @@ def render_ledger_service(*, synapse_bin: str, tmux_bin: str = "tmux") -> str:
 def render_ledger_timer(*, interval: int = 60) -> str:
     """Render the timer that takes a ledger snapshot every ``interval`` seconds.
 
+    Parameters
+    ----------
+    interval : int, default=60
+        Whole seconds between snapshots, within the accepted range.
+
     Raises
     ------
     ValueError

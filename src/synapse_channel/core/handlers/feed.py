@@ -52,6 +52,15 @@ def _owned_journal(hub: FeedContext, sender: str, consumer: str) -> EventStore:
     delivery version 3: a journal and an operator-configured hub id. A hub without
     one draws a new id at every start, and every cursor would die with it.
 
+    Parameters
+    ----------
+    hub : FeedContext
+        Hub context holding the journal, roles and stable hub id.
+    sender : str
+        Name the requesting connection is bound to.
+    consumer : str
+        Feed consumer the request names.
+
     Raises
     ------
     FeedRefused

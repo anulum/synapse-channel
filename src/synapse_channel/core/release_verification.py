@@ -222,30 +222,36 @@ def build_verified_release_receipt(
 
     Parameters
     ----------
-    task_id, owner : str
-        Claim id and releasing identity for the receipt.
+    task_id : str
+        Id of the released claim.
+    owner : str
+        Releasing identity.
     commands : list[list[str]]
         Commands to execute as argv vectors. Each command is run directly without
         shell interpretation.
-    artifacts : list[str | pathlib.Path]
+    artifacts : list[str | Path]
         Artifact paths whose content hashes should be recorded.
     changed_files : list[str]
         Git-observed changed files to attach to the release receipt.
-    git_head, git_tree : str
-        Git commit and tree identifiers captured with the receipt.
-    timestamp : float or None, optional
+    git_head : str
+        Git commit captured with the receipt.
+    git_tree : str
+        Git tree captured with the receipt.
+    timestamp : float | None, default=None
         Receipt timestamp. ``None`` uses :func:`time.time`.
-    signature : str, optional
+    signature : str, default=""
         Optional caller-supplied signature reference.
-    cwd : str or pathlib.Path or None, optional
+    cwd : str | Path | None, default=None
         Working directory for verification commands.
-    merkle : MerkleRoot or None, optional
+    command_timeout_seconds : float, default=DEFAULT_COMMAND_TIMEOUT_SECONDS
+        Seconds each declared check may run.
+    merkle : MerkleRoot | None, default=None
         Coordination-log Merkle commitment captured at release time. When given
         the receipt carries the root as evidence and machine-readable detail, so
         the exact coordination history behind the release is tamper-evident:
         :func:`check_receipt_merkle_commitment` later recomputes the same log
         prefix and any rewrite of it changes the root.
-    merkle_signature : Mapping[str, object] or None, optional
+    merkle_signature : Mapping[str, object] | None, default=None
         Hub-key signature envelope over the commitment (from
         :func:`~synapse_channel.core.receipt_signing.sign_merkle_commitment`),
         giving the commitment provenance a third party can verify with the hub
@@ -393,6 +399,8 @@ def check_receipt_merkle_commitment(
         A parsed release-receipt JSON document.
     db_path : str | Path
         Path to the hub event store the receipt committed to.
+    key_file : str | Path | None, default=None
+        Owner-only SQLCipher key for an encrypted event store.
 
     Returns
     -------

@@ -61,11 +61,17 @@ async def register_sender(
 
     Parameters
     ----------
-    clients, ports : HubClientRegistry, SenderRegistrationPorts
-        The live socket registry and deferred admission effects.
-    sender, data, websocket : str, dict, object
-        Claimed sender and admitted envelope on its original socket.
-    secured : callable
+    clients : HubClientRegistry
+        The live socket registry.
+    ports : SenderRegistrationPorts
+        Deferred admission effects: authorisation, identity proof and binding.
+    sender : str
+        Sender name the registration claims.
+    data : dict[str, Any]
+        Admitted registration envelope; its token is consumed.
+    websocket : Any
+        Socket the registration arrived on.
+    secured : Callable[[], bool]
         Read the current secured posture after successful name binding.
 
     Returns
@@ -173,11 +179,19 @@ async def register_delivery_session(
         Existing registry whose socket is already bound to the sender.
     ports : DeliveryRegistrationPorts
         Effects retained by the owning hub.
-    sender, websocket, data, msg_type : str, object, dict, str
-        Resolved sender and original registration frame.
-    was_bound, durable : bool
-        Original connection and durable-journal predicates.
-    stable_hub_id : str or None
+    sender : str
+        Resolved sender.
+    websocket : Any
+        Socket the registration arrived on.
+    data : dict[str, Any]
+        Original registration frame.
+    msg_type : str
+        Type of the registration frame.
+    was_bound : bool
+        Whether the connection was already bound before this frame.
+    durable : bool
+        Whether the hub has a durable journal.
+    stable_hub_id : str | None
         Operator-selected hub identity, unchanged from ingress.
 
     Returns

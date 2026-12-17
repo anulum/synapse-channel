@@ -140,20 +140,22 @@ def install_hooks(
 
     Parameters
     ----------
-    uri, name : str
-        Hub URI and agent identity written into the hook script. At run time
-        ``--resolve-identity`` uses the worktree identity, and skips the release
-        when the worktree records none (see :func:`_hook_script`).
-    token_file : str or None, optional
+    uri : str
+        Hub endpoint written into the hook script.
+    name : str
+        Agent identity written into the hook script. At run time
+        ``--resolve-identity`` uses the worktree's identity, and skips the
+        release when the worktree records none.
+    token_file : str | None, default=None
         A token file written into the hook for a caller that does not resolve
         its identity at run time.
-    synapse_bin : str or None, optional
+    synapse_bin : str | None, default=None
         Path to the ``synapse`` executable to invoke from the hook; when ``None``
         the absolute path of ``synapse`` on the current ``PATH`` is baked in, so
         the hook is not vulnerable to a later ``PATH`` hijack.
-    runner : GitRunner, optional
+    runner : GitRunner, default=_default_git_runner
         The git executor; injectable for testing.
-    hooks_dir : Path or None, optional
+    hooks_dir : Path | None, default=None
         Override the hooks directory; resolved from git when ``None``.
 
     Returns
@@ -503,21 +505,27 @@ async def run_git_release(
 
     Parameters
     ----------
-    uri, name : str
-        Hub URI and the releasing agent's identity.
+    uri : str
+        Hub endpoint to connect to.
+    name : str
+        Identity of the releasing agent.
     trigger : str
         ``commit`` or ``merge`` — only claims whose ``auto_release_on`` matches are
         released.
-    token : str or None, optional
+    token : str | None, default=None
         Shared-secret token for a secured hub.
-    agent_factory : AgentFactory, optional
+    agent_factory : AgentFactory, default=SynapseAgent
         Factory for the hub client; injectable for testing.
-    runner : GitRunner, optional
+    runner : GitRunner, default=_default_git_runner
         The git executor; injectable for testing.
-    semantic_resolver : SemanticReleaseResolver, optional
+    semantic_resolver : SemanticReleaseResolver, default=resolve_release_semantics
         Committed-diff resolver for semantic claims; injectable for testing.
-    ready_timeout : float, optional
+    ready_timeout : float, default=5.0
         Maximum seconds to wait for the hook client to receive the hub welcome.
+    welcome_probe : WelcomeProbe, default=welcome_advertises_release_sidecar
+        Checks whether the hub's welcome advertises the release sidecar.
+    registrar : Callable[..., Awaitable[asyncio.Task[None] | None]], default=register_owner
+        Registers the owner connection the release is sent through.
 
     Returns
     -------

@@ -102,6 +102,13 @@ def verify_mcp_config_signature(
 ) -> str:
     """Verify ``document`` against an owner-loaded Ed25519 trust bundle.
 
+    Parameters
+    ----------
+    document : Mapping[str, Any]
+        MCP config document; it must carry a signature.
+    trust_document : Mapping[str, Any]
+        Owner-loaded trust bundle of Ed25519 keys.
+
     Returns
     -------
     str

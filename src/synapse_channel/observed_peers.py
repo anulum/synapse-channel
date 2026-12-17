@@ -134,6 +134,11 @@ ObservedFetcherFactory = Callable[[ObservedPeerSpec], ObservedFetcher]
 def parse_observed_peer(value: str) -> ObservedPeerSpec:
     """Parse a ``HUB=URI`` observed-peer CLI argument.
 
+    Parameters
+    ----------
+    value : str
+        ``HUB=URI`` command-line value.
+
     Raises
     ------
     ValueError
@@ -154,6 +159,11 @@ def parse_observed_peers(values: Sequence[str] | None) -> tuple[ObservedPeerSpec
 
 def parse_observed_pin(value: str) -> tuple[str, str]:
     """Parse a ``HUB=sha256:<hex>`` observed-peer pin CLI argument.
+
+    Parameters
+    ----------
+    value : str
+        ``HUB=sha256:<hex>`` command-line value.
 
     Raises
     ------
@@ -179,6 +189,13 @@ def resolve_observed_pins(
     A pin naming a hub that ``--observed-peer`` does not fetch is an operator
     mistake (most likely a typo that would otherwise silently leave the real
     peer unpinned), so it is refused rather than ignored.
+
+    Parameters
+    ----------
+    pairs : Sequence[tuple[str, str]] | None
+        Parsed ``--observed-pin`` pairs; ``None`` for none.
+    specs : Sequence[ObservedPeerSpec]
+        Observed-peer specifications the pins must name.
 
     Raises
     ------

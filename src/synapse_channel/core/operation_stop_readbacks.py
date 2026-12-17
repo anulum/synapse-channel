@@ -140,6 +140,11 @@ def _marker(value: Mapping[str, Any], *, required: bool) -> tuple[str, str, str]
 def decode_stop_readback(value: object) -> StopReadback:
     """Decode the ``readback`` object of a ``stop_readback`` record.
 
+    Parameters
+    ----------
+    value : object
+        Untrusted ``readback`` object.
+
     Raises
     ------
     ValueError

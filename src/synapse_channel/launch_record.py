@@ -247,6 +247,11 @@ def process_identity(pid: int) -> ProcessIdentity:
     Nothing is raised for a process that has gone or cannot be read: the
     record then says what is unavailable, and why.
 
+    Parameters
+    ----------
+    pid : int
+        Positive id of the running process.
+
     Raises
     ------
     LaunchRecordError
@@ -435,6 +440,13 @@ def write_record(directory: Path, record: LaunchRecord) -> Path:
     creation: by its permission bits where those are the floor, and on Windows
     by the access list it inherits from that directory, which names the one
     account.
+
+    Parameters
+    ----------
+    directory : Path
+        Private launch-record directory; created when absent.
+    record : LaunchRecord
+        Record to write.
 
     Raises
     ------

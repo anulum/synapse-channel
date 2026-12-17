@@ -71,8 +71,10 @@ def _binding_from_reply(
         The hub frame the client collected, or ``None`` when none arrived.
     connection_ended : bool
         Whether the connection ended before the reply wait did.
-    uri, name : str
-        The hub address and the agent name, for the refusal text.
+    uri : str
+        Hub address, named in the refusal text.
+    name : str
+        Agent name, named in the refusal text.
     reply_limit : float
         The reply bound in seconds, for the refusal text.
     receipt_digest : str

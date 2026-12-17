@@ -222,17 +222,25 @@ def build_http_mcp_app(
         One fixed project, not selected by an HTTP client.
     hub_uri : str
         Local or secured native WebSocket hub endpoint.
-    allowed_hosts, allowed_origins : list[str]
-        Explicit transport authority allowlists. Missing Origin remains valid for
-        native clients; a supplied Origin must match.
-    hub_token : str or None
+    allowed_hosts : list[str]
+        Explicit Host allowlist; it must not be empty.
+    allowed_origins : list[str]
+        Explicit Origin allowlist. A missing Origin stays valid for native
+        clients; a supplied one must match.
+    hub_token : str | None, default=None
         Separate operator-provided native hub credential, never an HTTP bearer.
-    max_requests, max_sessions : int
-        Global concurrent requests and per-principal SDK session limits.
-    request_bytes, reply_bytes : int
-        Maximum HTTP request body and returned action content.
-    operation_timeout, ready_timeout : float
-        Finite bridge dispatch and native admission startup bounds.
+    max_requests : int, default=32
+        Global concurrent requests, from 1 to 128.
+    max_sessions : int, default=8
+        SDK sessions per principal, from 1 to 32.
+    request_bytes : int, default=65536
+        Largest HTTP request body, from 1,024 to 1,048,576 bytes.
+    reply_bytes : int, default=262144
+        Largest returned action content, in bytes.
+    operation_timeout : float, default=15.0
+        Finite bridge dispatch bound, in seconds.
+    ready_timeout : float, default=5.0
+        Native admission startup bound, above 0 and at most 30 seconds.
 
     Returns
     -------

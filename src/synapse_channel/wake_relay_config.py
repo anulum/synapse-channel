@@ -118,6 +118,11 @@ def _adapter_names(names: object) -> tuple[str, ...]:
 def load_relay_binding(path: Path) -> RelayBinding:
     """Read a single-link owner-only v1 binding, at most 16 KiB.
 
+    Parameters
+    ----------
+    path : Path
+        Owner-only binding file.
+
     Raises
     ------
     ValueError, OSError

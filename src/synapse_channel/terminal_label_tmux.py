@@ -354,21 +354,23 @@ def apply(
 
     Parameters
     ----------
-    tmux_bin, session : str
-        tmux executable and the exact session name.
+    tmux_bin : str
+        tmux executable.
+    session : str
+        Exact session name.
     details : TerminalDetails
         What to show.
     runner : CommandRunner
         Command boundary for every tmux call.
-    refresh_command : sequence of str
+    refresh_command : Sequence[str]
         Command the resize and attach hooks run to lay the lines out again,
         for example ``["synapse", "label", "--refresh", "--session", name]``.
-    environ : mapping or None
+    environ : Mapping[str, str] | None, default=None
         Environment read for the opt-out; the process environment by default.
-    keep_hand_title : bool, optional
+    keep_hand_title : bool, default=False
         When true, a title this command did not write is left in place and
         ``@synapse_label_title_owner`` records ``operator``.
-    hook_log : path or None, optional
+    hook_log : Path | None, default=None
         File that receives the refresh hook's errors. The default is the
         label hook log under the state directory.
 

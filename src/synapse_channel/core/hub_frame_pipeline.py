@@ -50,8 +50,10 @@ async def read_frame(
         Host quota; object frames, including heartbeats, cost one token.
     remote_host : Callable[[Any], str]
         Resolve the socket's existing quota principal.
-    send_json, system : callable
-        The hub's transport and system-message factory.
+    send_json : Callable[[Any, dict[str, Any]], Awaitable[None]]
+        The hub's transport, used to answer a refused frame.
+    system : Callable[..., dict[str, Any]]
+        The hub's system-message factory.
 
     Returns
     -------

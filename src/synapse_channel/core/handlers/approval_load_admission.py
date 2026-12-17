@@ -132,6 +132,19 @@ def approval_load_admission(
 ) -> tuple[str | None, ApprovalLoadAdmission | None]:
     """Return why the request must be refused, or its reserved admission.
 
+    Parameters
+    ----------
+    hub : ApprovalLoadContext
+        Hub context holding the approval-load limits, grants and journal.
+    sender : str
+        Author of the note; its project scopes the limits.
+    task_id : str
+        Task the note is posted to.
+    kind : str
+        Kind of the note; only approval kinds are counted.
+    text : str
+        Note text, parsed for its approval fields and addressing.
+
     Returns
     -------
     tuple[str | None, ApprovalLoadAdmission | None]

@@ -91,6 +91,11 @@ def ledger_dir(environ: Mapping[str, str] | None = None) -> Path:
     The directory lies under the state directory the environment names
     (``XDG_STATE_HOME``, when absolute), or under its home directory.
 
+    Parameters
+    ----------
+    environ : Mapping[str, str] | None, default=None
+        Environment read for the location; ``None`` reads this process's.
+
     Raises
     ------
     NoLedger
@@ -248,6 +253,24 @@ def append_event(
     added here. ``amend``, when given, is called with the ledger directory
     under the same hold of the lock, and the fields it returns are added to the
     line: what it reads cannot change before the line is written.
+
+    Parameters
+    ----------
+    event : Mapping[str, Any]
+        Event fields to append.
+    directory : Path | None, default=None
+        Ledger directory; ``None`` resolves it from ``environ``.
+    wait : float, default=LAUNCHER_LOCK_WAIT_SECONDS
+        Seconds to wait for the ledger lock.
+    boot : str | None, default=None
+        Boot id recorded on the event; ``None`` reads this boot's.
+    host : str | None, default=None
+        Host name recorded on the event; ``None`` or empty reads this host's.
+    environ : Mapping[str, str] | None, default=None
+        Environment used to resolve the directory; ``None`` reads this
+        process's.
+    amend : Callable[[Path], Mapping[str, Any]] | None, default=None
+        Returns extra fields to merge, given the directory; ``None`` adds none.
 
     Raises
     ------

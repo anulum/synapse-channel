@@ -75,6 +75,11 @@ class ReceiptBodyCheck(NamedTuple):
 def canonical_receipt_body_bytes(receipt: Mapping[str, object]) -> bytes:
     """Return the domain-separated bytes the body signature covers.
 
+    Parameters
+    ----------
+    receipt : Mapping[str, object]
+        Receipt whose body is canonicalised; it is not modified.
+
     Raises
     ------
     ReceiptSigningError

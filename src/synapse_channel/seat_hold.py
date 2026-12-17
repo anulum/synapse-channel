@@ -452,6 +452,13 @@ async def _read_report(descriptor: int, timeout: float) -> bytes:
     The descriptor is handed to the event loop's pipe transport, which owns and
     closes it, so no worker thread can still be reading it when it closes.
 
+    Parameters
+    ----------
+    descriptor : int
+        Read end of the fence's report pipe; it is closed when done.
+    timeout : float
+        Seconds to wait for the pipe to close.
+
     Raises
     ------
     TimeoutError
@@ -520,6 +527,21 @@ async def spawn_agent(
     agent by ``exec``. The child inherits the holder's terminal streams and
     starts a distinct process group. No ``preexec_fn`` is passed, so the
     holder's fork handlers do not run in the child.
+
+    Parameters
+    ----------
+    argv : Sequence[str]
+        The agent's executable and arguments.
+    holder_pid : int
+        Process id of the holder the child is fenced to.
+    interpreter : str | None, default=None
+        Python interpreter that runs the fence; ``None`` uses this one.
+    fence_path : str | None, default=None
+        Fence script; ``None`` uses :mod:`synapse_channel.seat_fence`.
+    report_timeout : float, default=FENCE_REPORT_SECONDS
+        Seconds to wait for the fence's report.
+    exit_grace : float, default=FENCE_EXIT_SECONDS
+        Seconds the fence may take to exit after a failed start.
 
     Raises
     ------
@@ -850,24 +872,26 @@ async def hold_seat(
         makes a fresh one, so a start from a recorded command never reuses one.
     argv : Sequence[str]
         The agent's command.
-    uri, token : str
-        The hub and its shared-secret token, if it is secured.
-    token_file : Path or None
+    uri : str
+        Hub endpoint.
+    token : str | None, default=None
+        Shared-secret token of a secured hub; ``None`` for an open hub.
+    token_file : Path | None, default=None
         The file ``--token-file`` named. When it is this start's own
         ``<marker-dir>/<identity key>.<nonce>.token``, the holder removes it
         as the seat ends. Any other path is left alone. A reconnect does not
         remove it.
-    marker_dir : Path or None
+    marker_dir : Path | None, default=None
         Where the marker is written; :func:`default_marker_dir` by default.
-    factory : AgentFactory or None
+    factory : AgentFactory | None, default=None
         Builds the holder's client; :class:`synapse_channel.client.agent.SynapseAgent` by default.
-    spawner : Spawner
+    spawner : Spawner, default=spawn_agent
         Starts the agent; :func:`spawn_agent` by default.
-    platform : str
+    platform : str, default=sys.platform
         The platform name checked for a parent-death signal.
-    timing : HoldTiming
+    timing : HoldTiming, default=DEFAULT_TIMING
         The waits; the defaults are the documented constants.
-    wake : WakeTarget or None
+    wake : WakeTarget | None, default=None
         The tmux session whose pane this holder also wakes on directed
         messages, with the waiter in its own process
         (:mod:`synapse_channel.seat_waiter`). While the agent runs, the

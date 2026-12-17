@@ -53,6 +53,13 @@ class RunJournalError(SynapseError, ValueError):
 def run_directory(journal: Path, operation_id: str) -> Path:
     """Return the directory of one operation id, refusing an id that is not a plain name.
 
+    Parameters
+    ----------
+    journal : Path
+        Runner journal directory.
+    operation_id : str
+        Id of the run; it must be a plain name.
+
     Raises
     ------
     RunJournalError
@@ -94,6 +101,15 @@ def write_record(directory: Path, name: str, content: dict[str, Any]) -> None:
     After the link the record's directory is synced, then its ancestry
     (:func:`_sync_ancestry`).
 
+    Parameters
+    ----------
+    directory : Path
+        Run directory; created owner-only when absent.
+    name : str
+        Record file name.
+    content : dict[str, Any]
+        Record fields, written with the schema.
+
     Raises
     ------
     FileExistsError
@@ -119,6 +135,13 @@ def write_record(directory: Path, name: str, content: dict[str, Any]) -> None:
 def read_record(directory: Path, name: str) -> dict[str, Any] | None:
     """Return one record, or ``None`` when it does not exist.
 
+    Parameters
+    ----------
+    directory : Path
+        Run directory.
+    name : str
+        Record file name.
+
     Raises
     ------
     RunJournalError
@@ -138,6 +161,13 @@ def read_record(directory: Path, name: str) -> dict[str, Any] | None:
 
 def run_state(journal: Path, operation_id: str) -> tuple[str, dict[str, Any] | None]:
     """Return what the journal says about one operation id.
+
+    Parameters
+    ----------
+    journal : Path
+        Runner journal directory.
+    operation_id : str
+        Id of the run.
 
     Returns
     -------

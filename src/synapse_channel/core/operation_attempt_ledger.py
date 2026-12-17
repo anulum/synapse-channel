@@ -675,6 +675,11 @@ class AttemptLedger:
     def level_facts(self, operation_id: str) -> tuple[str, tuple[str, int] | None]:
         """Return an operation's level, the lowest of its scopes, and its level line.
 
+        Parameters
+        ----------
+        operation_id : str
+            Operation whose scopes set the level.
+
         Returns
         -------
         tuple[str, tuple[str, int] | None]
@@ -942,6 +947,11 @@ class AttemptLedger:
         self, operation_id: str
     ) -> tuple[tuple[str, int] | None, tuple[str, int] | None]:
         """Return what a stop means for ``operation_id``.
+
+        Parameters
+        ----------
+        operation_id : str
+            Operation whose scopes are checked for stops.
 
         Returns
         -------

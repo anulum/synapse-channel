@@ -158,10 +158,11 @@ def pinned_connector(
         this value. A missing TLS object, absent certificate, malformed
         certificate, or mismatch fails the fetch before any snapshot frame is
         trusted, so the follower's cursor is left unadvanced.
-    client_certificate_file, client_key_file : str or None, optional
-        Paired owner-only PEM identity presented to a serving policy.  The
-        exact files are captured together when the connector is built; partial,
-        unsafe, malformed, or mismatched material fails before any socket opens.
+    client_certificate_file : str | Path | None, default=None
+        Owner-only PEM client certificate presented to a serving policy; given
+        with ``client_key_file``. Both are read when the connector is built.
+    client_key_file : str | Path | None, default=None
+        Owner-only PEM key of that certificate; given with it.
 
     Returns
     -------
@@ -391,6 +392,12 @@ async def _await_snapshot(
     ----------
     socket : _Socket
         The open peer connection.
+    protocol_observer : Callable[[ProtocolNegotiation], None] | None, default=None
+        Receives the protocol negotiation from the welcome; ``None`` for none.
+    clock_skew_observer : Callable[[ClockSkew], None] | None, default=None
+        Receives the clock skew measured at the welcome; ``None`` for none.
+    clock : Callable[[], float], default=time.time
+        Wall clock sampled when the welcome arrives.
 
     Returns
     -------

@@ -99,6 +99,11 @@ def _field(value: Mapping[str, Any], name: str, pattern: re.Pattern[str]) -> str
 def decode_seal(value: object) -> SealRecord:
     """Decode the ``seal`` object of a record; unknown fields are refused.
 
+    Parameters
+    ----------
+    value : object
+        Untrusted ``seal`` object.
+
     Raises
     ------
     ValueError

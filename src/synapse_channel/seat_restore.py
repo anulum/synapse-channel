@@ -305,27 +305,40 @@ def start_restored_seat(
 
     Parameters
     ----------
-    identity, command : str, Sequence[str]
-        The seat and its agent command, as the ledger recorded them.
-    session, cwd : str, Path
-        The tmux session to create and the agent's working directory.
-    uri, token, token_file : str, str or None, str or None
-        The hub; the holder reads its token from ``token_file``. A ``token``
-        without a file is written to a private one (:func:`seat_token_file`),
-        which is removed again when the seat is not held.
-    tmux_bin, synapse_bin : str
-        The executables the pane and the waiter run.
+    identity : str
+        Seat to restore, as the ledger recorded it.
+    command : Sequence[str]
+        The seat's agent command, as the ledger recorded it.
+    session : str
+        tmux session to create.
+    cwd : Path
+        The agent's working directory.
+    uri : str
+        Hub endpoint.
+    token : str | None
+        Shared-secret token. Without ``token_file`` it is written to a private
+        file, removed again when the seat is not held.
+    token_file : str | None
+        File the holder reads its token from; ``None`` for none.
+    tmux_bin : str
+        tmux executable the pane runs under.
+    synapse_bin : str
+        Synapse executable the waiter runs.
     env : Mapping[str, str]
         The environment; it names the private marker directory, and the
         pane's ``env -i`` takes its listed values from it
         (:func:`pane_environment`).
-    after_ready : Callable
+    after_ready : Callable[[Sequence[str]], int]
         Called with the holder's pane command once the seat is held; its
         result is returned. ``worker-session`` records the pane and attaches;
         the holder in the pane runs the pane's waiter itself.
-    start, kill, wait : Callable
-        The tmux start, the session end and the marker wait; injectable for tests.
-    nonce : str or None
+    start : Callable[[AgentTmuxConfig], AgentTmuxWakeResult], default=start_session
+        Starts the tmux session; injected in tests.
+    kill : Callable[[str, str], bool], default=kill_session
+        Ends the tmux session; injected in tests.
+    wait : Callable[[Path], str | None], default=wait_for_marker
+        Waits for the start marker; injected in tests.
+    nonce : str | None, default=None
         This start's token; a fresh random one by default.
 
     Returns

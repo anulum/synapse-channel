@@ -157,6 +157,11 @@ def _record_sequence_floors(args: argparse.Namespace) -> str:
     (``sequence_mismatch``); clients up to Core 0.99.31 numbered frames from 1 in
     every process and are refused after every restart.
 
+    Parameters
+    ----------
+    args : argparse.Namespace
+        Parsed hub command line; its sequence-floor mode may be raised.
+
     Returns
     -------
     str

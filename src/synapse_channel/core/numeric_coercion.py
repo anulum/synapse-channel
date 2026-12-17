@@ -79,9 +79,11 @@ def safe_int(
         The field to coerce.
     default : int | None, default=None
         Returned when ``value`` cannot be coerced. Defaults to ``None``.
-    min_value, max_value : int or None, optional
-        Inclusive clamp bounds applied to a coerced value. ``None`` disables the bound.
-    allow_bool : bool, optional
+    min_value : int | None, default=None
+        Inclusive lower clamp of a coerced value; ``None`` for none.
+    max_value : int | None, default=None
+        Inclusive upper clamp of a coerced value; ``None`` for none.
+    allow_bool : bool, default=True
         Whether booleans follow Python's integer coercion. Defaults to ``True``.
 
     Returns

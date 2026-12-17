@@ -146,6 +146,21 @@ class ClaimForwarding:
         which is relayed privately to the claimant — a grant carries the authentic lease fields,
         so the client sees the same ``CLAIM_GRANTED`` it would for a local claim.
 
+        Parameters
+        ----------
+        sender : str
+            Claimant, who receives the relayed verdict.
+        namespace : str
+            Namespace of the claim.
+        task_id : str
+            Task claimed; empty is refused.
+        data : dict[str, Any]
+            Claim frame, forwarded as the claim.
+        owner_hub_id : str
+            Id of the owning hub.
+        websocket : Any
+            Connection the verdict is relayed on.
+
         Returns
         -------
         bool

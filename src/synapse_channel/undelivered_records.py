@@ -54,8 +54,10 @@ def record_path(
     ----------
     folder : Path
         The records folder the operator configured.
-    sender, target : str
-        The sender and recipient names, ``GROUP/name`` or a bare name.
+    sender : str
+        Sender name, ``GROUP/name`` or bare.
+    target : str
+        Recipient name, ``GROUP/name`` or bare.
     client_msg_id : str
         The send's correlation id; its last eight characters keep names unique.
     at : datetime
@@ -98,8 +100,12 @@ def write_undelivered_record(
     ----------
     folder : Path
         The records folder the operator configured.
-    sender, target, message : str
-        The sender, the recipient and the message text.
+    sender : str
+        Sender name.
+    target : str
+        Recipient name.
+    message : str
+        Message text; not written for an encrypted message.
     client_msg_id : str
         The send's correlation id.
     reason : str

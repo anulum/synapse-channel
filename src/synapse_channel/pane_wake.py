@@ -338,8 +338,10 @@ def inject_pane_wake(
         Exact existing tmux configuration whose session and delay are used.
     ports : PaneWakeBindings
         Owner callbacks captured when the public wake entrypoint is invoked.
-    runner, sleeper
-        Existing process and pacing boundaries; no payload is accepted here.
+    runner : CommandRunner
+        Command runner for the terminal multiplexer.
+    sleeper : Sleeper
+        Sleeper used for the submit delay.
 
     Returns
     -------

@@ -311,6 +311,19 @@ def spool(
     that spool the same call at once, one creates the entry and the others
     are told that it exists.
 
+    Parameters
+    ----------
+    directory : Path
+        Spool directory.
+    native_session : str
+        Native session the record belongs to.
+    call_id : str
+        Id of the hook call; empty generates one.
+    record : dict[str, Any]
+        Record to spool.
+    now : datetime | None, default=None
+        Spool time; ``None`` reads the clock.
+
     Returns
     -------
     tuple[Path, bool]
@@ -498,6 +511,11 @@ def retry_failed(directory: Path) -> int | None:
     """Move every failed entry back to pending with its attempts cleared.
 
     The earlier attempts are kept under ``earlier_attempts``; nothing is lost.
+
+    Parameters
+    ----------
+    directory : Path
+        Spool directory.
 
     Returns
     -------

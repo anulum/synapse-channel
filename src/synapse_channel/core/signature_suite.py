@@ -141,6 +141,15 @@ def _text_part(label: str, value: str) -> bytes:
 def preimage(suite: str, domain: str, message: bytes) -> bytes:
     """Return the bytes that ``suite`` signs for ``message`` under ``domain``.
 
+    Parameters
+    ----------
+    suite : str
+        Signature suite: Ed25519 alone or the hybrid composite.
+    domain : str
+        Domain-separation label; it may not be the composite label.
+    message : bytes
+        Message to sign.
+
     Raises
     ------
     SignatureSuiteError
@@ -261,6 +270,20 @@ def verify(suite: str, public: bytes, domain: str, message: bytes, signature: by
     """Return whether ``signature`` is ``suite``'s valid signature of ``message``.
 
     A wrong length, a swapped order, or one composite half alone is ``False``.
+
+    Parameters
+    ----------
+    suite : str
+        Signature suite: Ed25519 alone or the hybrid composite.
+    public : bytes
+        Public key; a composite key is the Ed25519 key followed by the ML-DSA
+        key.
+    domain : str
+        Domain-separation label used when signing.
+    message : bytes
+        Signed message.
+    signature : bytes
+        Signature to check; a composite one carries both signatures.
 
     Raises
     ------

@@ -59,6 +59,11 @@ _TRANSITIONS: dict[str, frozenset[str]] = {
 def is_known(status: str) -> bool:
     """Return whether ``status`` is a recognised lifecycle value.
 
+    Parameters
+    ----------
+    status : str
+        Status to check.
+
     Examples
     --------
     >>> is_known("input_required")
@@ -71,6 +76,11 @@ def is_known(status: str) -> bool:
 
 def is_terminal(status: str) -> bool:
     """Return whether ``status`` is a terminal (done/failed) state.
+
+    Parameters
+    ----------
+    status : str
+        Status to check.
 
     Examples
     --------

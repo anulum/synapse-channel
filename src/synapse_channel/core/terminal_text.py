@@ -72,6 +72,13 @@ def shell_long_option(name: str, value: object) -> str:
     Binding the value with ``=`` prevents a leading dash in the value from
     being reinterpreted as a separate option by the receiving CLI.
 
+    Parameters
+    ----------
+    name : str
+        Bare GNU-style long option, such as ``--uri``.
+    value : object
+        Value, quoted for the shell.
+
     Raises
     ------
     ValueError

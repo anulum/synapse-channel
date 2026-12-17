@@ -78,6 +78,11 @@ class SigningKey:
 def load_signing_key(path: Path) -> SigningKey:
     """Read the operator's private key file; refuse one that others could read or a second link.
 
+    Parameters
+    ----------
+    path : Path
+        The operator's private key file.
+
     Raises
     ------
     EffectSuiteKeyError

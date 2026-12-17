@@ -188,6 +188,8 @@ def verify_file_change(
         Directory for the tests; defaults to the file's directory.
     timeout : float, default=300.0
         Seconds the tests may run.
+    attempt_id : str | None, default=None
+        Attempt the verification belongs to; ``None`` for none.
 
     Returns
     -------
@@ -326,6 +328,8 @@ def verify_git_publication(
         Seconds each git call may take.
     attempt : AttemptCheck | None, default=None
         The attempt whose marker is read beside the branch.
+    attempt_id : str | None, default=None
+        Attempt the verification belongs to; ``None`` for none.
 
     Returns
     -------

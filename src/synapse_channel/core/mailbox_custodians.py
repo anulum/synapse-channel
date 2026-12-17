@@ -108,6 +108,11 @@ def _require_key(value: str) -> str:
 def parse_mailbox_custodians(data: object) -> MailboxCustodians:
     """Validate a decoded custodian map.
 
+    Parameters
+    ----------
+    data : object
+        Decoded custodian map.
+
     Raises
     ------
     MailboxCustodianError
@@ -126,6 +131,11 @@ def parse_mailbox_custodians(data: object) -> MailboxCustodians:
 
 def load_mailbox_custodians(path: str | Path) -> MailboxCustodians:
     """Load the custodian map from ``path``; a missing file is an empty map.
+
+    Parameters
+    ----------
+    path : str | Path
+        Custodian map file; ``~`` is expanded.
 
     Raises
     ------

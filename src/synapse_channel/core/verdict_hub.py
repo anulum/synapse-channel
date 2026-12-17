@@ -85,6 +85,11 @@ class VerdictHubPolicy:
 def parse_verdict_authority(specs: Iterable[str]) -> dict[str, frozenset[str]]:
     """Parse repeated ``NAMESPACE=SEAT`` options into a per-namespace verdict allow-list.
 
+    Parameters
+    ----------
+    specs : Iterable[str]
+        Repeated ``NAMESPACE=SEAT`` option values.
+
     Raises
     ------
     ValueError

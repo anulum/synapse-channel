@@ -148,6 +148,11 @@ def format_instant(moment: float) -> str:
 def parse_instant(text: str) -> float:
     """Return POSIX seconds for ``YYYY-MM-DDTHH:MM:SSZ``.
 
+    Parameters
+    ----------
+    text : str
+        ``YYYY-MM-DDTHH:MM:SSZ`` instant.
+
     Raises
     ------
     TokenSetError
@@ -185,6 +190,11 @@ def _entry_document(entry: TokenEntry) -> dict[str, object]:
 
 def render_token_set(entries: Iterable[TokenEntry]) -> str:
     """Return the document for ``entries`` after proving the hub accepts it.
+
+    Parameters
+    ----------
+    entries : Iterable[TokenEntry]
+        Token entries of the set.
 
     Raises
     ------
@@ -244,6 +254,13 @@ def write_token_set(path: Path, entries: Iterable[TokenEntry]) -> None:
     in the same directory, synced, renamed over ``path``, and the directory is
     synced. Nothing is renamed when any step fails.
 
+    Parameters
+    ----------
+    path : Path
+        Token set file to replace.
+    entries : Iterable[TokenEntry]
+        Token entries of the new set.
+
     Raises
     ------
     TokenSetError
@@ -291,9 +308,11 @@ def add_token(
         The connect secret; only its digest is stored.
     agents : Iterable[str], default=()
         Agent names the token admits; empty admits any name.
-    not_before, not_after : float or None, optional
-        Validity window in whole POSIX seconds.
-    lock_timeout : float, optional
+    not_before : float | None, default=None
+        Start of validity, in whole POSIX seconds; ``None`` for none.
+    not_after : float | None, default=None
+        End of validity, in whole POSIX seconds; ``None`` for none.
+    lock_timeout : float, default=LOCK_TIMEOUT_SECONDS
         Longest wait for another change to the same set.
 
     Returns

@@ -517,6 +517,13 @@ def open_nofollow_leaf(path: str | Path, *, directory: bool = False) -> int:
     :mod:`synapse_channel.core.secret_files`. A host that is neither POSIX nor
     Windows raises.
 
+    Parameters
+    ----------
+    path : str | Path
+        Path whose final component must not be a link.
+    directory : bool, default=False
+        Open the leaf as a directory.
+
     Returns
     -------
     int

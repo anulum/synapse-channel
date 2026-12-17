@@ -237,9 +237,11 @@ def apply_event(
 
     Parameters
     ----------
-    context, ports : ReplayContext, ReplayPorts
-        Accumulated state and its existing reconstruction authority.
-    appliers : mapping of str to callable
+    context : ReplayContext
+        Accumulated replay state.
+    ports : ReplayPorts
+        Reconstruction authority, including the protected restorers.
+    appliers : Mapping[str, ReplayApplier]
         Ordinary event-family registry.
     event : StoredEvent
         Next retained fact, supplied in journal sequence order.

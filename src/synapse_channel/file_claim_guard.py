@@ -320,6 +320,13 @@ def decide_targets_from_snapshot(
 def requester_name(request: ClaimRequest, identity: str) -> str:
     """Return one of sixteen stable state-query identities for this claim owner.
 
+    Parameters
+    ----------
+    request : ClaimRequest
+        Claim request; its session and tool call pick the identity.
+    identity : str
+        Claim owner the identities are derived from.
+
     Raises
     ------
     ClaimStateError

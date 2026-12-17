@@ -109,17 +109,25 @@ async def request_feed_page(
 
     Parameters
     ----------
-    uri, identity, token : str, str, str or None
-        The hub and the connection's identity and shared secret.
+    uri : str
+        Hub endpoint.
+    identity : str
+        Identity the connection binds to.
+    token : str | None
+        Shared-secret token of a secured hub; ``None`` for an open hub.
     consumer : str
         The consumer, the identity itself or one of its roles.
-    kinds : sequence of str
+    kinds : Sequence[str]
         Feed kinds, ``finding`` and or ``chat_marker``.
-    after_seq, hub_id, journal_instance : int, str, str
-        The cursor from the previous page; all empty or zero on a first read.
-    limit : int
+    after_seq : int, default=0
+        Cursor sequence from the previous page; zero on a first read.
+    hub_id : str, default=""
+        Hub id from the previous page; empty on a first read.
+    journal_instance : str, default=""
+        Journal instance from the previous page; empty on a first read.
+    limit : int, default=100
         Page size, 1 to 500.
-    timeout : float
+    timeout : float, default=10.0
         Seconds to wait for the connection and for the answer.
 
     Raises
@@ -170,6 +178,25 @@ async def send_feed_ack(
 ) -> dict[str, Any]:
     """Acknowledge every row through ``acked_seq``; return the hub's record of it.
 
+    Parameters
+    ----------
+    uri : str
+        Hub endpoint.
+    identity : str
+        Identity the connection binds to.
+    token : str | None
+        Shared-secret token of a secured hub; ``None`` for an open hub.
+    consumer : str
+        Feed consumer acknowledging the rows.
+    hub_id : str
+        Hub id the acknowledged page came from.
+    journal_instance : str
+        Journal instance the acknowledged page came from.
+    acked_seq : int
+        Last acknowledged sequence; every row through it is acknowledged.
+    timeout : float, default=10.0
+        Seconds to wait for the hub's answer.
+
     Raises
     ------
     FeedUnavailable
@@ -216,20 +243,26 @@ async def send_feed_bind(
 
     Parameters
     ----------
-    uri, identity, token : str, str, str or None
-        The hub and the connection's identity and shared secret.
+    uri : str
+        Hub endpoint.
+    identity : str
+        Identity the connection binds to.
+    token : str | None
+        Shared-secret token of a secured hub; ``None`` for an open hub.
     consumer : str
         The consumer, the identity itself or one of its roles.
     kind : str
         The feed kind of the last row the consumer ingested.
     payload_sha256 : str
         That row's payload digest, as the feed serves it.
-    seq, legacy_seq : int or None
-        The row's sequence and the consumer's legacy cursor, both or neither.
-        Without them the hub binds at the one row with that digest.
-    hub_id : str
+    seq : int | None, default=None
+        Sequence of the proof row, given with ``legacy_seq`` or not at all;
+        without both the hub binds at the one row with that digest.
+    legacy_seq : int | None, default=None
+        The consumer's legacy cursor, given with ``seq`` or not at all.
+    hub_id : str, default=""
         The hub the consumer believes it read; empty when it does not know.
-    timeout : float
+    timeout : float, default=10.0
         Seconds to wait for the connection and for the answer.
 
     Raises

@@ -139,6 +139,8 @@ def run_task_postmortem(
         Path to a hub event-store database.
     task_id : str
         Task id to reconstruct.
+    key_file : str | Path | None, default=None
+        Owner-only SQLCipher key for an encrypted event store.
 
     Returns
     -------

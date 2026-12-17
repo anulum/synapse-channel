@@ -388,31 +388,33 @@ async def run_conflicts(
 
     Parameters
     ----------
-    uri, name : str
-        Hub URI and the requesting agent's identity.
-    token : str or None, optional
+    uri : str
+        Hub endpoint to connect to.
+    name : str
+        Identity of the requesting agent.
+    token : str | None, default=None
         Shared-secret token for a secured hub.
-    check_diff : bool, optional
+    check_diff : bool, default=False
         When ``True``, refine the prediction against each branch's ``git diff``.
-    check_semantic : bool, optional
+    check_semantic : bool, default=False
         When ``True``, further narrow each pair to the named declarations both
         branches changed in a shared file, dropping same-file/different-function
         pairs. Uncertain files (whole-file, unsupported language, or a branch not
         checked out locally) are kept unrefined.
-    agent_factory : AgentFactory, optional
+    agent_factory : AgentFactory, default=SynapseAgent
         Factory for the hub client; injectable for testing.
-    runner : GitRunner, optional
+    runner : GitRunner, default=_default_git_runner
         The git executor; injectable for testing.
-    semantic_resolver : SemanticResolver, optional
+    semantic_resolver : SemanticResolver, default=resolve_git_diff
         Resolve pinned committed revisions to conservative declaration scopes.
-    repo_root : Path or None, optional
+    repo_root : Path | None, default=None
         Repository for semantic Git reads; defaults to the current directory.
-    ready_timeout : float, optional
+    ready_timeout : float, default=5.0
         Seconds to wait for hub connection readiness.
-    attempts : int, optional
+    attempts : int, default=40
         Original state response allowance; combined with ``poll_interval`` this
         sets the total read deadline, including at most one read-only retry.
-    poll_interval : float, optional
+    poll_interval : float, default=0.05
         Seconds per original polling attempt. Snapshot delivery now wakes the
         reader directly; the combined deadline is unchanged.
 

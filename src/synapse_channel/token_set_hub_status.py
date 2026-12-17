@@ -341,6 +341,11 @@ def publish_hub_state(authenticator: TokenSetAuthenticator) -> HubStateWriter | 
 
     A hub that cannot publish still serves; the reason goes to the log.
 
+    Parameters
+    ----------
+    authenticator : TokenSetAuthenticator
+        The hub's token set authenticator, observed for changes.
+
     Returns
     -------
     HubStateWriter | None

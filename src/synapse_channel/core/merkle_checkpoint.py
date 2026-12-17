@@ -222,6 +222,11 @@ class MerkleCheckpointStore:
     def verify(self, store: ReadableEventLog) -> None:
         """Verify the event store against the latest checkpoint, fail-closed.
 
+        Parameters
+        ----------
+        store : ReadableEventLog
+            Event log to check against the latest checkpoint.
+
         Raises
         ------
         AntiRollbackError

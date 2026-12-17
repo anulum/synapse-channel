@@ -57,6 +57,15 @@ _EXPECTED_LIMIT = 1 << 20
 def plan_read(catalogue: Catalogue, target: OperationTarget, profile: RunProfile) -> RunPlan:
     """Plan the read row ``target`` names and check that it may observe a change.
 
+    Parameters
+    ----------
+    catalogue : Catalogue
+        Catalogue holding the read row.
+    target : OperationTarget
+        Target naming the read row.
+    profile : RunProfile
+        Run profile the plan is made for.
+
     Raises
     ------
     OperationRunRefused
@@ -72,6 +81,15 @@ def plan_read(catalogue: Catalogue, target: OperationTarget, profile: RunProfile
 
 def plan_observer(catalogue: Catalogue, row: OperationRow, profile: RunProfile) -> RunPlan:
     """Plan the read row that observes ``row``'s change: the one ``row.observed_by`` names.
+
+    Parameters
+    ----------
+    catalogue : Catalogue
+        Catalogue holding both rows.
+    row : OperationRow
+        Changing row; it must name its observing read row.
+    profile : RunProfile
+        Run profile the plan is made for.
 
     Raises
     ------
@@ -103,6 +121,21 @@ def observe(
 ) -> str:
     """Run the observing read once and return the digest of its projection.
 
+    Parameters
+    ----------
+    read : RunPlan
+        Planned observing read.
+    operation_id : str
+        Id of the run; it must not have started.
+    subject : str
+        Subject whose current grant authorises the run.
+    grants_path : Path
+        The operator's grants file.
+    journal : Path
+        Runner journal directory.
+    timeout : float
+        Finite seconds the program may run.
+
     Raises
     ------
     OperationRunRefused
@@ -132,6 +165,13 @@ def expected_digest(path: Path, read: OperationRow) -> str:
 
     The file is a JSON object whose keys are exactly the read row's projection
     paths and whose values are what each must select after the change.
+
+    Parameters
+    ----------
+    path : Path
+        File holding the expected projection.
+    read : OperationRow
+        Read row whose projection paths the file must name exactly.
 
     Raises
     ------
@@ -177,6 +217,29 @@ def verify_component(
     The evidence names the read operation, the executable's fingerprint and,
     when the read projected, ``observed_sha256``; never the projected value,
     which may name a setting.
+
+    Parameters
+    ----------
+    read : RunPlan
+        Planned observing read.
+    expected_sha256 : str
+        Digest the projection must have.
+    operation_id : str
+        Operation being verified.
+    communication : str
+        Boundary state from the outcome report.
+    read_id : str
+        Id of the observing read's own run.
+    subject : str
+        Subject whose current grant authorises the read.
+    grants_path : Path
+        The operator's grants file.
+    journal : Path
+        Runner journal directory.
+    timeout : float
+        Finite seconds the read may run.
+    attempt_id : str | None, default=None
+        Attempt the verification belongs to; ``None`` for none.
 
     Returns
     -------

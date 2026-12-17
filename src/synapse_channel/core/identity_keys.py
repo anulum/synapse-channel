@@ -66,6 +66,13 @@ def write_signing_key(path: str | Path, private_key: Ed25519PrivateKey) -> None:
     The write is exclusive-create at ``0o600``, so an existing key is never silently
     clobbered — regenerating over a live identity is an error, not a surprise.
 
+    Parameters
+    ----------
+    path : str | Path
+        Key file to create; ``~`` is expanded.
+    private_key : Ed25519PrivateKey
+        Ed25519 signing key to write.
+
     Raises
     ------
     IdentityKeyError
@@ -103,6 +110,11 @@ def load_signing_key(path: str | Path) -> Ed25519PrivateKey:
     (``O_NOFOLLOW``, euid owner, mode without group/other bits) so identity
     and capability-card keys match connect-token and receipt-key discipline.
     Errors never include key material.
+
+    Parameters
+    ----------
+    path : str | Path
+        PKCS#8 PEM key file; ``~`` is expanded.
 
     Raises
     ------

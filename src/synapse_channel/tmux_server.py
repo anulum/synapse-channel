@@ -458,6 +458,21 @@ def move_to_own_scope(
     The server is not restarted and no session is touched. Nothing is done
     when no server answers, or when the server is not in a service unit.
 
+    Parameters
+    ----------
+    tmux_bin : str
+        tmux executable whose server is moved.
+    runner : CommandRunner
+        Command runner for the service manager.
+    proc_root : Path, default=Path("/proc")
+        Root of the ``/proc`` file system; replaced in tests.
+    settle_timeout : float, default=5.0
+        Seconds to wait for the server to reach its scope.
+    clock : Callable[[], float], default=time.monotonic
+        Monotonic time source.
+    sleep : Callable[[float], None], default=time.sleep
+        Sleep function used between checks.
+
     Returns
     -------
     MoveResult

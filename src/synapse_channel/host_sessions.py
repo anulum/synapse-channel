@@ -256,9 +256,12 @@ class HostSessionMonitor:
 
         Parameters
         ----------
-        paths, context : bool, optional
-            Explicit consent to directory or context pathname metadata. HTTP
-            callers must authorise these flags before calling this method.
+        paths : bool, default=False
+            Explicit consent to directory pathname metadata; HTTP callers must
+            authorise it first.
+        context : bool, default=False
+            Explicit consent to context pathname metadata; HTTP callers must
+            authorise it first.
 
         Returns
         -------

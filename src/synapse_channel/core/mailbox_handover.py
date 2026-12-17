@@ -103,6 +103,11 @@ def _local_name(value: object, label: str) -> str:
 def decode_handover_request(data: Mapping[str, Any]) -> HandoverRequest:
     """Validate the ``from``, ``to``, ``through_seq`` and ``reason`` fields of a request.
 
+    Parameters
+    ----------
+    data : Mapping[str, Any]
+        Untrusted request frame.
+
     Raises
     ------
     MailboxHandoverError

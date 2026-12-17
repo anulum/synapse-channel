@@ -83,16 +83,19 @@ async def serve_stdio(
         unreachable. Defaults to ``5.0``.
     roles : Iterable[str], default=()
         Full role identities the bridge answers to.
-    inbox_feed, inbox_cursor : str, pathlib.Path, or None, optional
-        Local durable relay feed and byte cursor overrides for ``synapse_inbox``.
-    agent_factory : AgentFactory, optional
+    inbox_feed : str | Path | None, default=None
+        Local durable relay feed for ``synapse_inbox``; ``None`` uses the
+        default.
+    inbox_cursor : str | Path | None, default=None
+        Byte cursor file of that feed; ``None`` uses the default.
+    agent_factory : AgentFactory, default=SynapseAgent
         Factory for the hub client; injectable for testing.
-    server_builder : Callable, optional
+    server_builder : Callable[[SynapseHubBridge], Any], default=build_mcp_server
         Builds the MCP server from the bridge; injectable for testing.
-    transport_stop_timeout : float, optional
+    transport_stop_timeout : float, default=TRANSPORT_STOP_SECONDS
         Seconds to wait for the stdio transport to stop after the hub refuses the
         registration for good. Defaults to :data:`TRANSPORT_STOP_SECONDS`.
-    exit_process : Callable, optional
+    exit_process : Callable[[int], NoReturn], default=exit_now
         Ends the process with the refusal status when the transport does not stop
         in time; injectable for testing. Defaults to :func:`exit_now`.
 

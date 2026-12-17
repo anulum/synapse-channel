@@ -248,6 +248,13 @@ def authorise(manifest: CapabilityManifest, request: SandboxRequest) -> SandboxD
     writable); every requested host/port must be in the allowlist; and the requested
     memory, fuel, and wall-clock must each fit within the resource grant.
 
+    Parameters
+    ----------
+    manifest : CapabilityManifest
+        Capability manifest of the tool.
+    request : SandboxRequest
+        Requested filesystem, network and resource use.
+
     Returns
     -------
     SandboxDecision
@@ -376,6 +383,11 @@ def manifest_from_dict(raw: object) -> CapabilityManifest:
 
     Only ``tool_id`` and a ``sha256:`` ``content_digest`` are required; every capability
     defaults to empty (deny-by-default) and resources to the default budget.
+
+    Parameters
+    ----------
+    raw : object
+        Untrusted manifest mapping.
 
     Raises
     ------

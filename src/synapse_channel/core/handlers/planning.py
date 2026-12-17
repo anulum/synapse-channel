@@ -413,6 +413,25 @@ async def _append_progress(
 ) -> tuple[AtomicExecution, dict[str, Any]] | None:
     """Append one admitted progress note, with its approval-load row in the same transaction.
 
+    Parameters
+    ----------
+    hub : PlanningContext
+        Hub context holding the board and the journal.
+    data : dict[str, Any]
+        Progress frame, used for the atomic board operation.
+    websocket : Any
+        Connection the result is sent on.
+    sender : str
+        Author of the note.
+    task_id : str
+        Task the note is posted to.
+    kind : str
+        Kind of the note.
+    text : str
+        Note text.
+    admitted : Mapping[str, Any] | None, default=None
+        Approval-load admission journalled with the note; ``None`` for none.
+
     Returns
     -------
     tuple[AtomicExecution, dict[str, Any]] | None

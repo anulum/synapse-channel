@@ -225,6 +225,13 @@ def save_role_grants(path: str | Path, grants: RoleGrants) -> None:
     ``fsync``-ed, then :func:`os.replace`-d over the target so a reader never sees a
     torn or world-readable file. ``~`` is expanded and parent directories are created.
 
+    Parameters
+    ----------
+    path : str | Path
+        Grants file; ``~`` is expanded.
+    grants : RoleGrants
+        Role grants to write.
+
     Raises
     ------
     RoleGrantError

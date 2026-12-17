@@ -60,12 +60,14 @@ def process_metadata(
     ----------
     pid : int
         Same-user process to observe and revalidate.
-    paths, context : bool
-        Explicit consent to inspect cwd or at most 128 descriptor symlinks.
-    context_root : pathlib.Path or None, optional
+    paths : bool
+        Explicit consent to read the process's working directory.
+    context : bool
+        Explicit consent to inspect at most 128 descriptor links.
+    context_root : Path | None, default=None
         Owner-selected metadata root for a non-default Codex installation.
         Only descriptor pathnames below it are considered; files are not opened.
-    expected_start_ticks : int or None, optional
+    expected_start_ticks : int | None, default=None
         Refuse a lifetime different from the discovery observation.
 
     Returns

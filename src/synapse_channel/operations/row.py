@@ -459,6 +459,11 @@ class OperationRow:
         An argument that is not given stays absent: it is not the same as
         ``false`` or as an empty text.
 
+        Parameters
+        ----------
+        raw : Mapping[str, object]
+            Arguments by name; unknown or missing required ones are refused.
+
         Raises
         ------
         OperationSpecError
@@ -480,6 +485,11 @@ class OperationRow:
         The executable, the fixed words, then flags and switches in the order
         the row lists them, then positions. A value that begins with a dash,
         or an empty value, is refused: the component could read it as a flag.
+
+        Parameters
+        ----------
+        raw : Mapping[str, object]
+            Arguments by name.
 
         Raises
         ------
@@ -508,6 +518,11 @@ class OperationRow:
 
     def parameters(self, raw: Mapping[str, object]) -> dict[str, object]:
         """Return the named parameters of this row's request for the given arguments.
+
+        Parameters
+        ----------
+        raw : Mapping[str, object]
+            Arguments by name.
 
         Raises
         ------
@@ -538,6 +553,11 @@ class OperationRow:
     @classmethod
     def from_json(cls, data: object) -> OperationRow:
         """Return the row held in plain data, or refuse it.
+
+        Parameters
+        ----------
+        data : object
+            Plain row data.
 
         Raises
         ------

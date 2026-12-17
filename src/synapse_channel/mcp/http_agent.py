@@ -158,9 +158,11 @@ class HttpHubAgent(SynapseAgent):
         ----------
         msg_type : str
             Native hub protocol verb.
-        target, payload : str
-            Original recipient and content.
-        sign_identity : bool
+        target : str, default="all"
+            Original recipient.
+        payload : str, default=""
+            Original content.
+        sign_identity : bool, default=False
             Native registration identity-signature switch.
         **extra : Any
             Original protocol fields; explicit caller correlation is retained.

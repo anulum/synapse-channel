@@ -284,6 +284,15 @@ class FailureThrottle:
 def resolve_seat(config: GateConfig, presented: bytes, *, now: datetime) -> GateSeat:
     """Return the seat whose bearer digest matches; compare against every seat.
 
+    Parameters
+    ----------
+    config : GateConfig
+        Gate configuration listing the seats.
+    presented : bytes
+        Presented bearer token; empty matches no seat.
+    now : datetime
+        Current time, compared with each token's expiry.
+
     Raises
     ------
     Refusal

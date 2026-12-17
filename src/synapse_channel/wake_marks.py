@@ -156,6 +156,19 @@ def begin(directory: Path, seat: str, wake_id: int, adapter: str, *, now: dateti
 
     Call it before the adapter is asked, with :func:`seat_lock` held.
 
+    Parameters
+    ----------
+    directory : Path
+        Wake marks directory.
+    seat : str
+        Seat being woken.
+    wake_id : int
+        Journal sequence of the wake.
+    adapter : str
+        Adapter kind: lower-case letters, digits and underscores.
+    now : datetime
+        Time recorded on the mark.
+
     Raises
     ------
     WakeMarkError
@@ -252,6 +265,15 @@ def is_uncertain(marks: tuple[Mark, ...]) -> bool:
 
 def resolution(directory: Path, seat: str, wake_id: int) -> dict[str, str] | None:
     """Return the operator's resolution of one wake, or ``None`` when there is none.
+
+    Parameters
+    ----------
+    directory : Path
+        Wake marks directory.
+    seat : str
+        Seat of the wake.
+    wake_id : int
+        Journal sequence of the wake.
 
     Raises
     ------

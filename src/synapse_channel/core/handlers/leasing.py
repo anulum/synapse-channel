@@ -164,6 +164,21 @@ async def _refuse_unfenced(
     keyed release names its operation and request digest, as every other
     release verdict does, so its sender sees a refusal, not an unanswered request.
 
+    Parameters
+    ----------
+    hub : LeasingContext
+        Hub context holding the fencing requirement.
+    sender : str
+        Name of the requesting connection.
+    data : dict[str, Any]
+        Lease mutation frame, checked for an ``epoch``.
+    websocket : Any
+        Connection the refusal is sent on.
+    task_id : str
+        Task the mutation names.
+    msg_type : str
+        Message type of the refusal reply.
+
     Returns
     -------
     bool

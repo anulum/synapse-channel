@@ -165,46 +165,50 @@ async def run_git_claim(
 
     Parameters
     ----------
-    uri, name : str
-        Hub URI and the claiming agent's identity.
+    uri : str
+        Hub endpoint to connect to.
+    name : str
+        Identity of the claiming agent.
     task_id : str
         Identifier of the task to claim.
     paths : list[str]
         File-scope paths to declare on the claim.
-    base : str, optional
+    base : str, default="main"
         The branch the work merges back into. Defaults to ``main``.
-    auto_release_on : str, optional
+    auto_release_on : str, default="merge"
         The declared auto-release trigger (``manual``/``commit``/``merge``) a
         git hook will later enact. Defaults to ``merge``.
-    token : str or None, optional
+    token : str | None, default=None
         Shared-secret token for a secured hub.
-    semantic_selectors : tuple[str, ...], optional
+    semantic_selectors : tuple[str, ...], default=()
         Client-side semantic selectors in ``kind:value`` form. They are resolved
         against the local git root into ordinary ``paths`` before the claim is
         sent; the hub never receives semantic selectors.
-    semantic_diff_base, semantic_diff_head : str or None, optional
-        Optional local Git revisions for tree-sitter diff inference. Omitting
-        ``semantic_diff_head`` compares the base with the working tree.
-    semantic_diff_paths : tuple[str, ...], optional
+    semantic_diff_base : str | None, default=None
+        Local Git revision the semantic diff starts from; ``None`` for none.
+    semantic_diff_head : str | None, default=None
+        Local Git revision the semantic diff ends at; ``None`` compares the
+        base with the working tree.
+    semantic_diff_paths : tuple[str, ...], default=()
         Optional repository-relative path filters for diff inference.
-    semantic_evidence_json : str or None, optional
+    semantic_evidence_json : str | None, default=None
         Optional destination for receipt-ready selector evidence JSON. Relative
         paths are written below the resolved git root.
-    agent_factory : AgentFactory, optional
+    agent_factory : AgentFactory, default=SynapseAgent
         Factory for the hub client; injectable for testing.
-    runner : GitRunner, optional
+    runner : GitRunner, default=_default_git_runner
         The git executor; injectable for testing.
-    ready_timeout : float, optional
+    ready_timeout : float, default=5.0
         Seconds to wait for the hub connection readiness event.
-    attempts : int, optional
+    attempts : int | None, default=None
         Legacy deadline override: ``attempts * poll_interval`` seconds.
         Omit to use ``reply_timeout``. No polling is performed.
-    poll_interval : float, optional
+    poll_interval : float, default=0.05
         Legacy per-attempt duration, used only with ``attempts``.
-    reply_timeout : float, optional
+    reply_timeout : float, default=DEFAULT_CLAIM_REPLY_TIMEOUT
         Deadline for each send/reply exchange, including confirmation. Defaults
         to 30 seconds; must be finite, positive and at most 300 seconds.
-    confirm_only : bool, optional
+    confirm_only : bool, default=False
         Read and verify the existing exact lease without claiming or renewing it.
 
     Returns

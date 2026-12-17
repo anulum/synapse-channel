@@ -246,6 +246,17 @@ class HubFrameGates:
         the caller can route it itself. With no map
         configured the hub owns every namespace it is asked about, preserving single-hub behaviour.
 
+        Parameters
+        ----------
+        sender : str
+            Claimant; its project is the claim's namespace.
+        msg_type : str
+            Frame type; only claims are routed.
+        data : dict[str, Any]
+            Claim frame.
+        websocket : Any
+            Connection the claim arrived on.
+
         Returns
         -------
         bool

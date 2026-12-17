@@ -62,8 +62,10 @@ def compare_and_swap(
         The working copy or bare repository that holds ``ref``.
     ref : str
         The full ref name, for example ``refs/heads/main``.
-    new, expected : str
-        Full commit names: the candidate and the declared pre-state.
+    new : str
+        Full commit name of the candidate.
+    expected : str
+        Full commit name of the declared pre-state.
     git : str
         The ``git`` executable (see :func:`synapse_channel.git.git_runtime.git_executable`).
 

@@ -38,6 +38,11 @@ from synapse_channel.core.numeric_coercion import safe_float, safe_int
 def normalize_transport(config: HubConfig) -> HubConfig:
     """Normalize connection authentication and HTTP exposure settings.
 
+    Parameters
+    ----------
+    config : HubConfig
+        Grouped hub configuration, read for its auth and metrics records.
+
     Raises
     ------
     TypeError
@@ -83,6 +88,12 @@ def normalize_transport(config: HubConfig) -> HubConfig:
 
 def normalize_liveness_and_routing(config: HubConfig) -> HubConfig:
     """Normalize liveness windows and multi-hub routing posture, and check the feed markers.
+
+    Parameters
+    ----------
+    config : HubConfig
+        Grouped hub configuration, read for its liveness, routing and feed
+        markers.
 
     Raises
     ------

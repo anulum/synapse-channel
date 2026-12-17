@@ -78,6 +78,13 @@ def load_limits(path: Path | None, host: str) -> tuple[Limits, list[str]]:
     A missing file gives the defaults. A file that cannot be read as JSON is an
     error: the owner wrote it to make the restore stricter.
 
+    Parameters
+    ----------
+    path : Path | None
+        Limits file; ``None`` or a missing file uses the defaults.
+    host : str
+        Host whose entry is read.
+
     Raises
     ------
     ValueError
@@ -134,6 +141,13 @@ class Reading:
 
 def read_host(proc_root: Path = Path("/proc"), cpus: int | None = None) -> Reading:
     """Read memory, load and memory pressure from ``/proc``.
+
+    Parameters
+    ----------
+    proc_root : Path, default=Path("/proc")
+        Root of the ``/proc`` file system; replaced in tests.
+    cpus : int | None, default=None
+        Number of CPUs; ``None`` asks the operating system.
 
     Raises
     ------

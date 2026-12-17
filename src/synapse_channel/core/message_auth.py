@@ -518,6 +518,21 @@ class MessageReplayCache:
     ) -> VerificationResult | None:
         """Admit one identity or return the stable refusal result.
 
+        Parameters
+        ----------
+        key_id : str
+            Id of the key that authenticated the frame.
+        sender : str
+            Sender the frame authenticated as.
+        nonce : str
+            Frame nonce; a repeat within the window is a replay.
+        sequence : int
+            Per-sender sequence; it must not fall below the floor.
+        timestamp : float
+            Frame timestamp, checked against the freshness window.
+        now : float
+            Current time, in UNIX seconds.
+
         Returns
         -------
         VerificationResult | None

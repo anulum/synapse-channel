@@ -79,6 +79,15 @@ def load_client_certificate_chain(
     The TLS library never reopens the operator paths, so a concurrent rotation
     cannot combine certificate and key bytes from different generations.
 
+    Parameters
+    ----------
+    context : ssl.SSLContext
+        TLS context the identity is loaded into.
+    certfile : str | Path | None
+        Owner-only PEM client certificate; given with ``keyfile``, or neither.
+    keyfile : str | Path | None
+        Owner-only PEM key of that certificate; given with it, or neither.
+
     Raises
     ------
     HubTLSConfigError

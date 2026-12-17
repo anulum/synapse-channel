@@ -155,6 +155,11 @@ class HubConfig:
         and still get a complete record to fingerprint or reconstruct from. On
         the full key set it round-trips with :meth:`to_kwargs`.
 
+        Parameters
+        ----------
+        kwargs : Mapping[str, Any]
+            Flat ``SynapseHub`` keyword arguments.
+
         Raises
         ------
         TypeError

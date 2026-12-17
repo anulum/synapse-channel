@@ -154,6 +154,8 @@ def derive_state(
         Evidence values keyed by task id, then predicate name. A task declaring
         ``evidence_requirements`` is held in ``evidence_blocked`` until all values
         match.
+    guardrails : EvidenceSnapshot | None, default=None
+        Verified guardrail evidence by task; ``None`` for none.
 
     Returns
     -------
@@ -255,6 +257,8 @@ def plan_assignments(
     evidence : EvidenceSnapshot | None, default=None
         Evidence values used to hold proof-carrying tasks until their declared
         predicates match.
+    guardrails : EvidenceSnapshot | None, default=None
+        Verified guardrail evidence by task; ``None`` for none.
 
     Returns
     -------

@@ -113,8 +113,10 @@ def sign_session_frame(
         Identifier of the identity key that proved the connection.
     private_key : Ed25519PrivateKey
         That key.
-    hub_id, session_nonce : str
-        The hub and session named in the connection's welcome.
+    hub_id : str
+        Hub named in the connection's welcome.
+    session_nonce : str
+        Session nonce named in the connection's welcome.
     seq : int
         Sequence of this frame on the connection; at least one and greater
         than every earlier signed frame on it.
@@ -183,8 +185,10 @@ def verify_session_frame(
         The current public key for ``key_id``.
     key_id : str
         The key that proved the connection.
-    hub_id, session_nonce : str
-        This hub and the connection's session nonce.
+    hub_id : str
+        Id of this hub; the frame must name it.
+    session_nonce : str
+        The connection's session nonce; the frame must name it.
     last_seq : int
         Highest sequence already accepted on the connection.
 

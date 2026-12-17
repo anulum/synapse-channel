@@ -675,6 +675,15 @@ async def _forward_once(
 ) -> dict[str, Any]:
     """Forward one synchronous request and return the peer's result payload.
 
+    Parameters
+    ----------
+    hub : ForwardOriginContext
+        Origin hub context holding the message peers and the forwarder.
+    peer_hub : str
+        Id of the peer hub; it must be a configured message peer.
+    request : MessageForwardRequest
+        Request to forward.
+
     Raises
     ------
     DeliveryRefusal

@@ -120,13 +120,25 @@ def build_release_receipt(
 
     Parameters
     ----------
-    task_id, owner : str
-        Released claim id and releasing identity.
-    evidence, artifacts, known_failures, changed_files, generated_artifacts, approvals : object
-        Repeated evidence fields accepted from argparse or JSON payloads.
-    confidence : object, optional
+    task_id : str
+        Id of the released claim; surrounding whitespace is removed.
+    owner : str
+        Releasing identity; surrounding whitespace is removed.
+    evidence : object, default=()
+        Evidence entries, from argparse or a JSON payload.
+    artifacts : object, default=()
+        Artifact entries.
+    known_failures : object, default=()
+        Known failures.
+    changed_files : object, default=()
+        Changed files.
+    generated_artifacts : object, default=()
+        Generated artifacts.
+    approvals : object, default=()
+        Approvals.
+    confidence : object, default=""
         Optional caller-supplied confidence label.
-    freshness_seconds : object, optional
+    freshness_seconds : object, default=None
         Optional age, in seconds, of the newest evidence.
 
     Returns

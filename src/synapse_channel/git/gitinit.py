@@ -111,21 +111,24 @@ def init_repo(
 
     Parameters
     ----------
-    uri, name : str
-        Hub URI and agent identity recorded for this worktree and baked into the
-        installed hooks as the fallback; the hooks prefer the current worktree's
-        recorded identity at run time.
-    base_branch : str, optional
+    uri : str
+        Hub endpoint recorded for this worktree and baked into the hooks.
+    name : str
+        Agent identity recorded for this worktree and baked into the hooks as
+        the fallback; the hooks prefer the worktree's recorded identity.
+    base_branch : str, default="main"
         The integration branch the convention branches off. Defaults to ``main``.
-    token_file : str or None, optional
+    token_file : str | None, default=None
         A token file passed through to the hooks for a secured hub.
-    synapse_bin : str or None, optional
+    synapse_bin : str | None, default=None
         Path to the ``synapse`` executable baked into the hooks; resolved from the
         current ``PATH`` when ``None``.
-    runner : GitRunner, optional
+    runner : GitRunner, default=_default_git_runner
         The git executor; injectable for testing.
-    hooks_dir, scaffold_dir : Path or None, optional
-        Override the hooks / scaffold directories; resolved from git when ``None``.
+    hooks_dir : Path | None, default=None
+        Hooks directory; ``None`` resolves it from Git.
+    scaffold_dir : Path | None, default=None
+        Scaffold directory; ``None`` uses the repository's default one.
 
     Returns
     -------

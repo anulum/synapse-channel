@@ -68,8 +68,10 @@ class ProtectedWriteControlServer:
 
         Parameters
         ----------
-        reader, writer:
-            Actual accepted Unix stream pair, transferred to this owner.
+        reader : asyncio.StreamReader
+            Stream reader of the accepted connection.
+        writer : asyncio.StreamWriter
+            Stream writer of the accepted connection; its peer is verified.
         """
         try:
             if (

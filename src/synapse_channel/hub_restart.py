@@ -110,6 +110,13 @@ def default_lock_path() -> Path:
 def plan_hub_restart(*, runner: CommandRunner, hub_unit: str = HUB_UNIT) -> HubRestartPlan:
     """Observe the hub and every dependent unit without changing anything.
 
+    Parameters
+    ----------
+    runner : CommandRunner
+        Command runner for the service manager queries.
+    hub_unit : str, default=HUB_UNIT
+        Service unit of the hub.
+
     Raises
     ------
     ServiceQueryError
@@ -219,12 +226,17 @@ def restart_hub(
         hub. False refuses and names them.
     hub_unit : str, default=HUB_UNIT
         Exact hub unit name.
-    answer_timeout, settle_timeout, poll_interval : float
-        Waits in seconds: for the hub to answer, for dependents that were
-        running to run again, and between two checks.
-    clock, sleep : callable
-        Monotonic time source and sleep function.
-    platform : str
+    answer_timeout : float, default=DEFAULT_ANSWER_TIMEOUT
+        Seconds to wait for the restarted hub to answer.
+    settle_timeout : float, default=DEFAULT_SETTLE_TIMEOUT
+        Seconds to wait for dependents that were running to run again.
+    poll_interval : float, default=1.0
+        Seconds between two checks.
+    clock : Callable[[], float], default=time.monotonic
+        Monotonic time source.
+    sleep : Callable[[float], None], default=time.sleep
+        Sleep function used between checks.
+    platform : str, default=sys.platform
         Platform selector. Anything but Linux is refused before any query.
 
     Returns

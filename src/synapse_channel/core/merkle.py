@@ -375,6 +375,17 @@ def run_proof(
 ) -> InclusionProof | None:
     """Build an inclusion proof from an existing SQLite event store.
 
+    Parameters
+    ----------
+    db_path : str | Path
+        Event store the proof is built from.
+    seq : int
+        Sequence of the event to prove.
+    through_seq : int | None, default=None
+        Last sequence of the tree; ``None`` covers the whole log.
+    key_file : str | Path | None, default=None
+        Owner-only SQLCipher key for an encrypted event store.
+
     Raises
     ------
     ValueError
@@ -408,6 +419,11 @@ def proof_to_json(proof: InclusionProof) -> dict[str, object]:
 
 def proof_from_json(data: dict[str, object]) -> InclusionProof:
     """Rebuild an inclusion proof from its JSON representation.
+
+    Parameters
+    ----------
+    data : dict[str, object]
+        Decoded proof document.
 
     Raises
     ------

@@ -99,13 +99,15 @@ def run_hook(
     ----------
     raw : bytes
         The hook input as read from standard input.
-    spool_dir, register_dir : pathlib.Path
-        The write-ahead spool and the local seat register.
-    send : callable
+    spool_dir : Path
+        Write-ahead spool directory.
+    register_dir : Path
+        Local seat register directory.
+    send : RecordSender
         Puts one complete record on the hub.
-    max_attempts : int
+    max_attempts : int, default=DEFAULT_MAX_ATTEMPTS
         Attempt limit of the spool.
-    now : callable
+    now : Callable[[], datetime], default=lambda: datetime.now(UTC)
         Source of the current UTC time.
 
     Returns

@@ -287,25 +287,34 @@ def run(
     text : bool, default=False
         Exchange ``str`` instead of ``bytes``, decoded with ``encoding`` and
         ``errors`` (the locale's encoding and ``"strict"`` by default).
-    encoding, errors : str or None, optional
-        Text codec and error handler, only with ``text=True``.
-    input : bytes or str or None, optional
+    encoding : str | None, default=None
+        Text codec, only with ``text=True``; the locale's by default.
+    errors : str | None, default=None
+        Text error handler, only with ``text=True``; ``strict`` by default.
+    input : bytes | str | None, default=None
         Data written to the child's standard input; then ``stdin`` is ignored.
-    stdin, stdout, stderr : Stream, optional
-        Child streams. Standard input is closed by default; output is shared
-        with this process unless captured with :data:`PIPE`.
-    check : bool, optional
+    stdin : Stream, default=DEVNULL
+        Child's standard input; closed by default.
+    stdout : Stream, default=INHERIT
+        Child's standard output; shared with this process unless captured with
+        :data:`PIPE`.
+    stderr : Stream, default=INHERIT
+        Child's standard error; shared with this process unless captured with
+        :data:`PIPE`.
+    check : bool, default=False
         Raise :class:`CalledProcessError` for a non-zero exit status.
-    env : Mapping[str, str] or None, optional
+    env : Mapping[str, str] | None, default=None
         The child's complete environment; this process's when ``None``.
-    cwd : str or os.PathLike[str] or None, optional
+    cwd : PathText | None, default=None
         The child's working directory.
-    start_new_session, process_group : optional
-        Start the child in a new session, or in the given process group (``0``
-        for a new group it leads).
-    pass_fds : Collection[int], optional
+    start_new_session : bool, default=False
+        Start the child in a new session.
+    process_group : int | None, default=None
+        Start the child in this process group, ``0`` for a new group it leads;
+        ``None`` keeps this process's group.
+    pass_fds : Collection[int], default=()
         Descriptors the child keeps open besides its standard streams.
-    creationflags : int, optional
+    creationflags : int, default=0
         Windows process-creation flags; must be ``0`` elsewhere.
 
     Returns
@@ -442,13 +451,34 @@ def spawn(
     ----------
     argv : Sequence[str]
         Executable and arguments; see :func:`resolve_argv`.
-    text, encoding, errors : optional
+    text : bool, default=False
         Exchange ``str`` through pipes, as for :func:`run`.
-    stdin, stdout, stderr : Stream, optional
-        Child streams. Standard input is closed unless it is a pipe, a file or
-        explicitly :data:`INHERIT`.
-    env, cwd, start_new_session, process_group, pass_fds, creationflags : optional
-        As for :func:`run`.
+    encoding : str | None, default=None
+        Text codec, only with ``text=True``.
+    errors : str | None, default=None
+        Text error handler, only with ``text=True``.
+    stdin : Stream, default=DEVNULL
+        Child's standard input; closed unless it is a pipe, a file or
+        :data:`INHERIT`.
+    stdout : Stream, default=INHERIT
+        Child's standard output; shared with this process unless captured with
+        :data:`PIPE`.
+    stderr : Stream, default=INHERIT
+        Child's standard error; shared with this process unless captured with
+        :data:`PIPE`.
+    env : Mapping[str, str] | None, default=None
+        The child's complete environment; this process's when ``None``.
+    cwd : PathText | None, default=None
+        The child's working directory; this process's when ``None``.
+    start_new_session : bool, default=False
+        Start the child in a new session.
+    process_group : int | None, default=None
+        Start the child in this process group, ``0`` for a new group it leads;
+        ``None`` keeps this process's group.
+    pass_fds : Collection[int], default=()
+        Descriptors the child keeps open besides its standard streams.
+    creationflags : int, default=0
+        Windows process-creation flags; must be ``0`` elsewhere.
 
     Returns
     -------
@@ -497,14 +527,30 @@ async def spawn_async(
     ----------
     argv : Sequence[str]
         Executable and arguments; see :func:`resolve_argv`.
-    stdin, stdout, stderr : Stream, optional
-        Child streams, as for :func:`spawn`. Pipes become asyncio streams.
-    env, cwd, start_new_session, process_group, pass_fds : optional
-        As for :func:`run`.
-    limit : int or None, optional
+    stdin : Stream, default=DEVNULL
+        Child's standard input, as for :func:`spawn`; a pipe becomes an asyncio
+        stream.
+    stdout : Stream, default=INHERIT
+        Child's standard output, as for :func:`spawn`; a pipe becomes an
+        asyncio stream.
+    stderr : Stream, default=INHERIT
+        Child's standard error, as for :func:`spawn`; a pipe becomes an asyncio
+        stream.
+    env : Mapping[str, str] | None, default=None
+        The child's complete environment; this process's when ``None``.
+    cwd : PathText | None, default=None
+        The child's working directory; this process's when ``None``.
+    start_new_session : bool, default=False
+        Start the child in a new session.
+    process_group : int | None, default=None
+        Start the child in this process group, ``0`` for a new group it leads;
+        ``None`` keeps this process's group.
+    pass_fds : Collection[int], default=()
+        Descriptors the child keeps open besides its standard streams.
+    limit : int | None, default=None
         Byte ceiling of each piped stream's buffer (asyncio's default when
         ``None``); a longer line raises when read.
-    native_executable_search : bool, optional
+    native_executable_search : bool, default=False
         Let the platform resolve the validated executable. Operator commands
         use this to preserve native launch errors such as permission denied.
 

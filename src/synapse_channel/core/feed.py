@@ -213,6 +213,11 @@ def payload_sha256(payload: Mapping[str, Any]) -> str:
     The payload is encoded as JSON with sorted keys, ``,`` and ``:`` separators,
     ``ensure_ascii`` false and ``allow_nan`` false, then as UTF-8.
 
+    Parameters
+    ----------
+    payload : Mapping[str, Any]
+        Decoded payload to digest.
+
     Raises
     ------
     ValueError
@@ -333,6 +338,15 @@ def read_page(journal: FeedJournal, query: FeedQuery, markers: Sequence[str]) ->
     unserved rows still moves the consumer forward. A row that alone exceeds the
     byte cap is refused rather than split.
 
+    Parameters
+    ----------
+    journal : FeedJournal
+        Journal the page is read from.
+    query : FeedQuery
+        Validated query: start cursor, kinds and page size.
+    markers : Sequence[str]
+        Chat markers whose undirected chat the feed serves.
+
     Raises
     ------
     FeedRefused
@@ -393,6 +407,11 @@ class LegacyBinding:
 def parse_feed_bind(data: Mapping[str, Any]) -> LegacyBinding:
     """Validate a ``feed_bind`` frame.
 
+    Parameters
+    ----------
+    data : Mapping[str, Any]
+        Untrusted ``feed_bind`` frame.
+
     Raises
     ------
     FeedRefused
@@ -443,6 +462,15 @@ def bind_legacy_position(
     proof searches the retained rows of its kind and binds at the one row the
     feed serves with that digest. A row the feed would not serve, such as a
     directed chat or a corrupt row, never proves a position.
+
+    Parameters
+    ----------
+    journal : FeedJournal
+        Journal the proof row must be served from.
+    binding : LegacyBinding
+        Validated legacy binding: position, kind and payload digest.
+    markers : Sequence[str]
+        Chat markers whose undirected chat the feed serves.
 
     Raises
     ------

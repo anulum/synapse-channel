@@ -83,8 +83,10 @@ def read_pending_work(
 
     Parameters
     ----------
-    board, state : Blackboard, SynapseState
-        Native projections whose recipient indexes publish with their effects.
+    board : Blackboard
+        Blackboard whose pending-assignment index is read.
+    state : SynapseState
+        Coordination state whose pending-handoff index is read.
     query : PendingQuery
         Admitted exact identity, hub binding and complete-response limit.
     hub_id : str

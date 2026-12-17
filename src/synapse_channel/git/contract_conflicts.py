@@ -179,6 +179,11 @@ def _contract(entry: object) -> Contract:
 def parse_manifest(text: str) -> tuple[Contract, ...]:
     """Return the contracts a ``contracts.json`` text declares.
 
+    Parameters
+    ----------
+    text : str
+        Text of ``contracts.json``; duplicate members are refused.
+
     Raises
     ------
     ContractError
@@ -214,6 +219,13 @@ def _git(repo: Path, *args: str) -> process_launch.CompletedProcess[bytes]:
 def resolve(repo: Path, revision: str) -> str:
     """Return the commit object id ``revision`` names now, frozen for one report.
 
+    Parameters
+    ----------
+    repo : Path
+        Repository to read.
+    revision : str
+        Revision to resolve; it must name a commit.
+
     Raises
     ------
     ContractError
@@ -241,6 +253,15 @@ def read_at(repo: Path, oid: str, path: str) -> bytes | None:
 
     Only git objects are read, never the working tree. ``None`` means only
     that the commit's tree has no entry at ``path``.
+
+    Parameters
+    ----------
+    repo : Path
+        Repository to read.
+    oid : str
+        Commit object id.
+    path : str
+        Path of the file in the commit's tree.
 
     Raises
     ------
@@ -276,6 +297,17 @@ def digest(data: bytes | None) -> str:
 def recorded(repo: Path, oid: str, contract: Contract, dependent: Dependent) -> str:
     """Return the digest ``dependent`` records for ``contract`` in commit ``oid``.
 
+    Parameters
+    ----------
+    repo : Path
+        Repository to read.
+    oid : str
+        Commit object id.
+    contract : Contract
+        Contract whose recorded digest is read.
+    dependent : Dependent
+        Dependent whose record file holds the digest.
+
     Returns
     -------
     str
@@ -299,6 +331,15 @@ def changed_paths(repo: Path, base_oid: str, oid: str) -> tuple[str, ...]:
     ``base_oid`` must be an ancestor of ``oid``; the comparison is between those
     two trees, without rename detection, so a moved or deleted record shows as
     a change of its old path.
+
+    Parameters
+    ----------
+    repo : Path
+        Repository to read.
+    base_oid : str
+        Commit object id of the base; it must be an ancestor of ``oid``.
+    oid : str
+        Commit object id whose changes are listed.
 
     Raises
     ------
@@ -351,6 +392,15 @@ def check(repo: Path, base: str, branches: Sequence[str]) -> Report:
     The contracts are those ``contracts.json`` declares at the base. A branch
     that changes the manifest is refused rather than read: a dropped
     declaration must not look like the absence of a conflict.
+
+    Parameters
+    ----------
+    repo : Path
+        Repository to read.
+    base : str
+        Revision of the base.
+    branches : Sequence[str]
+        Revisions of the branches to check.
 
     Raises
     ------

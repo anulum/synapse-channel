@@ -487,11 +487,17 @@ def sweep_stale_waiters(
 
     Parameters
     ----------
-    runtime, env, cmdline_reader, killer : optional
-        Injection points mirroring :func:`reap_waiter`.
-    pid_probe : callable, optional
+    runtime : Path | None, default=None
+        Runtime directory override for tests.
+    env : Mapping[str, str] | None, default=None
+        Environment mapping used when ``runtime`` is omitted.
+    cmdline_reader : CmdlineReader, default=read_proc_cmdline
+        Process argv reader.
+    killer : ProcessKiller, default=os.kill
+        Signal sender.
+    pid_probe : Callable[[int], bool], default=_pid_exists
         Liveness probe for owner PIDs.
-    act : bool, optional
+    act : bool, default=True
         When ``False``, report verdicts without signalling or unlinking.
 
     Returns

@@ -177,6 +177,11 @@ def _validate_profile_version(config: WakerConfig) -> None:
 def validate_waker_config(config: WakerConfig) -> WakerConfig:
     """Return ``config`` after validating every persisted execution field.
 
+    Parameters
+    ----------
+    config : WakerConfig
+        Persisted waker configuration.
+
     Raises
     ------
     WakerConfigError

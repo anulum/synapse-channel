@@ -173,6 +173,19 @@ class PayloadReplayGuard:
     ) -> None:
         """Admit one authenticated envelope identity, or raise why it is refused.
 
+        Parameters
+        ----------
+        key_fingerprint : str
+            Fingerprint of the payload key that opened the envelope.
+        sender : str
+            Sender named on the envelope; empty is recorded as ``-``.
+        message_id : str
+            Id of the envelope; a repeat is a replay.
+        created_at_ms : int
+            Creation time of the envelope, in UNIX milliseconds.
+        now : float
+            Current time, in UNIX seconds.
+
         Raises
         ------
         PayloadReplayError

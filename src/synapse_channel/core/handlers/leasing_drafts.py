@@ -137,6 +137,9 @@ def prepare_release(
         Original request with optional fencing or receipt fields.
     prepared_progress : list[ProgressNote]
         Operation-owned progress slot restored only after commit.
+    via : str | None, default=None
+        Path the release arrived through, recorded on the grant; ``None``
+        records none.
 
     Returns
     -------

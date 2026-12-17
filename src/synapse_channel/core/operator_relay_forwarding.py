@@ -139,6 +139,17 @@ class OperatorRelayForwarding:
     async def route(self, sender: str, msg_type: str, data: dict[str, Any], websocket: Any) -> bool:
         """Route an operator-relay frame by namespace ownership before it is dispatched.
 
+        Parameters
+        ----------
+        sender : str
+            Requesting operator connection, who receives the result.
+        msg_type : str
+            Frame type; only operator-relay requests are routed.
+        data : dict[str, Any]
+            Relay request frame.
+        websocket : Any
+            Connection the result is sent on.
+
         Returns
         -------
         bool

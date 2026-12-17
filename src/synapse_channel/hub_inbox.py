@@ -231,21 +231,23 @@ async def read_hub_inbox(
 
     Parameters
     ----------
-    uri, identity : str
-        Hub endpoint and exact connected identity; no existing receiver is
-        displaced. A connection of the same identity that is still closing is
-        waited for within ``timeout``.
+    uri : str
+        Hub endpoint.
+    identity : str
+        Exact identity to connect as; no existing receiver is displaced, and a
+        closing connection of the same identity is waited for within
+        ``timeout``.
     home : Path
         Owner-local coordination home.
-    token : str or None, optional
+    token : str | None, default=None
         Hub secret read at runtime; never stored in a cursor.
-    limit : int, optional
+    limit : int, default=50
         Returned messages per page, from 1 to 100.
-    timeout : float, optional
+    timeout : float, default=INBOX_READY_HANG_GUARD_SECONDS
         Positive welcome and response deadline in seconds. The default is
         :data:`INBOX_READY_HANG_GUARD_SECONDS`. One attempt; a missed welcome
         is a failure, not a second connection.
-    since : int or None, optional
+    since : int | None, default=None
         Explicit journal sequence on the known hub. ``None`` uses the stored
         cursor. Sequence 0 with that hub pages forward; it is not the absent
         cursor.

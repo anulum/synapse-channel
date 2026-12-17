@@ -133,16 +133,24 @@ def run_reputation(
     ----------
     db_path : str | Path
         Existing SQLite or SQLCipher event journal; never created or migrated.
-    as_of, since : float or None, optional
-        Finite reference clock and inclusive evidence timestamp filter.
-    agent : str or None, optional
+    as_of : float | None, default=None
+        Finite reference clock of the ranking; ``None`` for none.
+    agent : str | None, default=None
         Keep this agent's evidence, including both endpoints of shared conflicts.
-    key_file, row_mac_key_file : str or pathlib.Path or None, optional
-        Existing SQLCipher and trusted enrolled row keys. No key is provisioned.
-    through_seq : int or None, optional
+    since : float | None, default=None
+        Inclusive lower timestamp of the evidence considered; ``None`` for all.
+    key_file : str | Path | None, default=None
+        Existing SQLCipher key; no key is provisioned.
+    row_mac_key_file : str | Path | None, default=None
+        Existing trusted enrolled row key; ``None`` checks no row MACs.
+    through_seq : int | None, default=None
         Inclusive snapshot ceiling; zero selects no rows.
-    max_events, max_payload_bytes : int, optional
-        Complete-read budgets. Exhaustion refuses rather than truncating a ranking.
+    max_events : int, default=DEFAULT_MAX_EVENTS
+        Most events the read may take; exhaustion refuses instead of
+        truncating.
+    max_payload_bytes : int, default=DEFAULT_MAX_PAYLOAD_BYTES
+        Most encoded payload bytes the read may take; exhaustion refuses
+        instead of truncating.
 
     Returns
     -------

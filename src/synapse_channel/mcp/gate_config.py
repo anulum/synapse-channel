@@ -244,6 +244,11 @@ def _seats(value: object) -> tuple[GateSeat, ...]:
 def load_gate_config(path: Path) -> GateConfig:
     """Read and validate an owner-only gate configuration.
 
+    Parameters
+    ----------
+    path : Path
+        Owner-only gate configuration file.
+
     Raises
     ------
     GateConfigError
@@ -290,6 +295,11 @@ def grant_file_identity(path: Path) -> tuple[int, int, int] | None:
 
 def check_seat_grants(config: GateConfig) -> None:
     """Refuse a gate whose seat is not granted, or is granted a tool it does not list.
+
+    Parameters
+    ----------
+    config : GateConfig
+        Gate configuration whose seats are checked against the grant file.
 
     Raises
     ------

@@ -97,6 +97,17 @@ def relay_bound_wake(
     deadline mismatch. Successful receipt observation remains transport evidence;
     the binding does not authenticate vendor session liveness or model consumption.
 
+    Parameters
+    ----------
+    binding_file : Path
+        Owner-only binding file of the relay.
+    target : WakeTarget
+        Declared native target; it must match the binding and this host.
+    wake_id : int
+        Journal sequence of the hub message; a positive integer.
+    deadline_seconds : float, default=30.0
+        Finite, non-negative seconds the relay may take.
+
     Raises
     ------
     ValueError, OSError

@@ -50,9 +50,11 @@ def require_protected_writer_mount_abi(
 
     Parameters
     ----------
-    observed_platform, machine:
-        Platform and machine names supplied by the actual host adapter.
-    pointer_bytes:
+    observed_platform : str
+        Observed platform; it must be ``linux``.
+    machine : str
+        Observed machine; ``x86_64`` or ``aarch64``.
+    pointer_bytes : int
         Actual native pointer width in bytes.
 
     Raises
@@ -162,9 +164,10 @@ def inspect_protected_writer_mount_targets(
         Canonical mountpoint paths mapped to borrowed directory descriptors in
         the current namespace, bounded to 64 entries. A subdirectory descriptor
         is refused even if it resides on the same mounted filesystem.
-    owner_uid, owner_gid:
-        Expected actual ownership of each 0700 leaf. Diagnostic observations
-        may use the current shared UID; this does not enroll a dedicated writer.
+    owner_uid : int
+        User id that must own each target directory.
+    owner_gid : int
+        Group id that must own each target directory.
 
     Returns
     -------
@@ -246,9 +249,11 @@ def apply_protected_writer_mount_restrictions(
         opened in THIS namespace, with at most 64 entries. Each leaf must be
         writer-owned 0700 beneath root-owned non-writable ancestors. Every FD
         must name the mountpoint itself, not a directory within another mount.
-    writer_uid, writer_gid:
-        Enrolled dedicated non-root filesystem credentials for all data leaves.
-    shared_uid:
+    writer_uid : int
+        User id of the protected writer; it owns the data mounts.
+    writer_gid : int
+        Group id of the protected writer; it owns the data mounts.
+    shared_uid : int
         Shared agent UID, independently enrolled and distinct from the writer.
 
     Returns

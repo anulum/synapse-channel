@@ -227,11 +227,17 @@ def build_export(
         Existing SQLite or SQLCipher journal.
     through_seq : int | None, default=None
         Inclusive sequence ceiling; zero selects an empty prefix.
-    key_file, row_mac_key_file : str or pathlib.Path or None, optional
-        Existing operator-selected encryption and row-authentication keys.
-        Missing keys are never created. Legacy unverified rows remain explicit.
-    max_events, max_payload_bytes : int, optional
-        Positive caller budgets. Exhaustion refuses rather than truncates.
+    key_file : str | Path | None, default=None
+        Existing operator-selected encryption key; never created.
+    row_mac_key_file : str | Path | None, default=None
+        Existing row-authentication key; never created. ``None`` leaves rows
+        explicitly unverified.
+    max_events : int, default=DEFAULT_MAX_EVENTS
+        Most events the read may take; exhaustion refuses instead of
+        truncating.
+    max_payload_bytes : int, default=DEFAULT_MAX_PAYLOAD_BYTES
+        Most encoded payload bytes the read may take; exhaustion refuses
+        instead of truncating.
 
     Returns
     -------
