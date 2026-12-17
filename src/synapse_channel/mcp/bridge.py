@@ -69,8 +69,7 @@ class SynapseHubBridge(_McpInboxQueries):
     roles : Iterable[str], default=()
         Extra full role names included in the durable inbox filter.
     inbox_feed : str | Path | None, default=None
-        Local durable relay feed for ``synapse_inbox``; ``None`` uses the
-        default.
+        Local durable relay feed; ``None`` uses the default.
     inbox_cursor : str | Path | None, default=None
         Byte cursor file of that feed; ``None`` uses the default.
     """
