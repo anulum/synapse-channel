@@ -576,9 +576,9 @@ docutils==0.23.1 \
     --hash=sha256:08633ce67a7bf227823a363043f0b0e7b6d731e473276349f3a44f5cba39b0e4 \
     --hash=sha256:8a83ac8810e41228b6f20e96a183abd2460a1757f78e2603e3d4b31fe7d29622
     # via readme-renderer
-filelock==4.5.1 \
-    --hash=sha256:12898bdcbcf55f9e8aaca891edb9d8005cec14e6526e5f8e76d35046e168d405 \
-    --hash=sha256:45cc800b5371a30a688357e39462584ea36dfacc1409aa6e9fc384de395922aa
+filelock==4.5.3 \
+    --hash=sha256:06886998a31a109eba424856c325ba935bc3a3d4c78e902b64a0179780f33ea9 \
+    --hash=sha256:d61a1ef06e7eb38e07eff592fc365bbb57e1811fc3f916cd571518a1f2743f60
     # via cachecontrol
 id==1.6.1 \
     --hash=sha256:d0732d624fb46fd4e7bc4e5152f00214450953b9e772c182c1c22964def1a069 \
@@ -1190,9 +1190,9 @@ stevedore==5.10.0 \
     --hash=sha256:47c48dc09e75933106c1bba0a7690eef3b5acecdb807df6d47cc40b2532fa927 \
     --hash=sha256:6005f32c09dc3159802a61c04862770e439e32db22f6da78ba56e8a735466882
     # via bandit
-synapse-channel==0.99.74 \
-    --hash=sha256:02ace8ee06a4991761f60fd710d78836e4e47250fccfdf8bac334d32812f0363 \
-    --hash=sha256:59ad792f39e3af72040841a4009b9d222dab4343ad840e3a74d9abf56e2fa5e7
+synapse-channel==0.99.77 \
+    --hash=sha256:67bd87c6f8ac62990b7c950fefa0d020a0457b080c1816917947cd876bd2b1f1 \
+    --hash=sha256:e587c013f9a35ca57b5c81aaa76a36c25e80fffd77b7e6bbd519d84d2780bb59
     # via synapse-github-app (pyproject.toml)
 tomli==2.5.0 \
     --hash=sha256:069435bd5480429b98c5e5afb02ab21c219b6f0064680671c6dc0d46817346ea \
