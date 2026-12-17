@@ -33,6 +33,8 @@ execution evidence when carrying a release claim forward.
 
 ### Changed
 
+- The GitHub App integration's development lock installs synapse-channel
+  0.99.77 and filelock 4.5.3.
 - Docstrings document defaulted arguments with their defaults:
   `[tool.pydoclint]` sets `check-arg-defaults`, so a defaulted argument is
   documented as `type, default=value` and pydoclint checks both against the
