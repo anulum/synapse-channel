@@ -154,6 +154,13 @@ __all__ = [
 class SynapseHub(HubConfigView):
     """Routing core that maintains presence, history, and coordination state.
 
+    The constructor receives a composed graph or delegates the thin legacy
+    startup boundary.
+
+    The injected path creates no collaborator. The graph must be built for
+    this exact target and requested record; installing it twice is refused.
+    The external composition root owns acquisition and failure cleanup.
+
     Parameters
     ----------
     config : HubConfig or HubComponents or None, optional
@@ -452,12 +459,6 @@ class SynapseHub(HubConfigView):
         config: HubConfig | HubComponents | None = None,
         **legacy: Unpack[HubLegacyOptions],
     ) -> None:
-        """Receive a composed graph or delegate the thin legacy startup boundary.
-
-        The injected path creates no collaborator. The graph must be built for
-        this exact target and requested record; installing it twice is refused.
-        The external composition root owns acquisition and failure cleanup.
-        """
         if "_connection" in vars(self):
             raise ValueError("hub components are already installed")
         if isinstance(config, HubComponents):

@@ -424,7 +424,10 @@ def _int_field(payload: Mapping[str, object], key: str) -> int | None:
 
 
 class CoordinationSettlementLedger:
-    """Durable coordination settlement engine backed by :class:`EventStore`."""
+    """Durable coordination settlement engine backed by :class:`EventStore`.
+
+    The constructor creates and replays a settlement ledger over ``store``.
+    """
 
     def __init__(
         self,
@@ -433,7 +436,6 @@ class CoordinationSettlementLedger:
         shared_limit: int = SHARED_POOL_LIMIT,
         max_attempts: int = MAX_RESERVED_ATTEMPTS,
     ) -> None:
-        """Create and replay a settlement ledger over ``store``."""
         if shared_limit < 1 or max_attempts < 1:
             raise SettlementError("capacity limits must be positive", reason="invalid_request")
         self._store = store

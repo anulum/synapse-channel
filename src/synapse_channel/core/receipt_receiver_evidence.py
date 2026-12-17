@@ -25,6 +25,8 @@ class TransportWrites(frozenset[str]):
     A failed write has ``unknown`` capability evidence: it cannot certify that
     a passive receiver received nothing. Only successful writes retain their
     captured declaration. Equality and iteration retain frozenset semantics.
+
+    The constructor keeps a private immutable copy of concrete writer evidence.
     """
 
     _capabilities: Mapping[str, str]
@@ -35,7 +37,6 @@ class TransportWrites(frozenset[str]):
         return super().__new__(cls, names)
 
     def __init__(self, names: Iterable[str], capabilities: Mapping[str, str]) -> None:
-        """Keep a private immutable copy of concrete writer evidence."""
         del names
         self._capabilities = MappingProxyType(dict(capabilities))
 

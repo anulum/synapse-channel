@@ -77,7 +77,11 @@ class PreparedExchange:
 
 
 class A2AExecution:
-    """Own write-before-send ordering without assuming cancellation stopped work."""
+    """Own write-before-send ordering without assuming cancellation stopped work.
+
+    The constructor binds the existing store and bridge's supported forwarding
+    callbacks.
+    """
 
     def __init__(
         self,
@@ -87,7 +91,6 @@ class A2AExecution:
         publish: PublishTask,
         transition_lock: AbstractContextManager[object],
     ) -> None:
-        """Bind the existing store and bridge's supported forwarding callbacks."""
         self.store = store
         self.forward = forward
         self.write_status = write_status

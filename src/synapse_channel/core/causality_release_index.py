@@ -47,10 +47,11 @@ class ReleasedClaimIndex:
 
     Entries are appended in event order, so every bucket holds ascending
     release sequences and the newest candidate is always at a bucket's end.
+
+    The constructor creates an empty index.
     """
 
     def __init__(self) -> None:
-        """Create an empty index."""
         self._legacy_by_display: defaultdict[str, list[_Entry]] = defaultdict(list)
         self._legacy_by_label: defaultdict[tuple[bool, str], list[_Entry]] = defaultdict(list)
         self._identity_by_folded: defaultdict[str, list[_Entry]] = defaultdict(list)

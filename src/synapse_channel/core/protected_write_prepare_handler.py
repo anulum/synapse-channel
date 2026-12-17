@@ -35,6 +35,15 @@ class ProtectedWritePrepareHandler:
     files or permit a filesystem effect. Admission repeats current checks inside
     its own durable actor transaction.
 
+    The constructor retains the durable hub and exact policy for signed
+    preparation replies.
+
+    The caller owns the enrollment lookup, clock and signer; no proposal is
+    prepared during construction. Construction raises ValueError if the hub has
+    no journal. Each later request rechecks journal completeness and current
+    enrollment inside the authority actor before producing its signed
+    allowance.
+
     Parameters
     ----------
     hub:
@@ -61,13 +70,6 @@ class ProtectedWritePrepareHandler:
         sign_response: Callable[[dict[str, object]], Mapping[str, object]],
         reason_codes: frozenset[str],
     ) -> None:
-        """Retain the durable hub and exact policy for signed preparation replies.
-
-        The caller owns the enrollment lookup, clock and signer; no proposal is
-        prepared during construction. Raise ValueError if the hub has no journal.
-        Each later request rechecks journal completeness and current enrollment
-        inside the authority actor before producing its signed allowance.
-        """
         if hub.journal is None:
             raise ValueError("preparation requires a durable authority")
         self._hub = hub

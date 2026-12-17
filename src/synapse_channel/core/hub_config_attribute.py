@@ -29,6 +29,9 @@ class ConfigAttribute(Generic[Value]):
     Both operations are statically typed callbacks naming exact record fields.
     There is no dynamic attribute lookup, name coercion or untyped escape.
     A write replaces the immutable family/root records of this owner only.
+
+    The constructor binds typed field access and immutable record replacement
+    callbacks.
     """
 
     def __init__(
@@ -36,7 +39,6 @@ class ConfigAttribute(Generic[Value]):
         read: Callable[[HubConfig], Value],
         write: Callable[[HubConfig, Value], HubConfig],
     ) -> None:
-        """Bind typed field access and immutable record replacement callbacks."""
         self._read = read
         self._write = write
 

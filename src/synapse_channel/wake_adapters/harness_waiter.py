@@ -170,7 +170,11 @@ def journal_receipts(
 
 
 class HarnessWaiterAdapter:
-    """Report a wake that the hub's delivery to an armed waiter already was."""
+    """Report a wake that the hub's delivery to an armed waiter already was.
+
+    The constructor keeps the read-only receipt source and optional exact
+    owner-declared target.
+    """
 
     def __init__(
         self,
@@ -180,7 +184,6 @@ class HarnessWaiterAdapter:
         clock: Clock = time.monotonic,
         expected_target: WakeTarget | None = None,
     ) -> None:
-        """Keep the read-only receipt source and optional exact owner-declared target."""
         self._receipt_of = receipt_of
         self._sleeper = sleeper
         self._clock = clock

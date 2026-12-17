@@ -27,10 +27,13 @@ logger = logging.getLogger("synapse_channel.core.persistence")
 
 
 class EventReader:
-    """Own this table family under the shared connection and lock."""
+    """Own this table family under the shared connection and lock.
+
+    The constructor binds the existing owner connection without opening a
+    second one.
+    """
 
     def __init__(self, storage: StoreConnection) -> None:
-        """Bind the existing owner connection without opening a second one."""
         self.storage = storage
 
     def iter_events(

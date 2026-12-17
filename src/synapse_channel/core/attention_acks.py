@@ -66,10 +66,12 @@ class _Request:
 
 
 class AckTracker:
-    """Fold chats and delivery receipts into open and answered reply requests."""
+    """Fold chats and delivery receipts into open and answered reply requests.
+
+    The constructor starts with no tracked request.
+    """
 
     def __init__(self) -> None:
-        """Start with no tracked request."""
         self._requests: dict[int, _Request] = {}
 
     def observe(self, event: StoredEvent) -> None:

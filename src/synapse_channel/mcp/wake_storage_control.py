@@ -116,10 +116,12 @@ class WakeStorageControl:
     owner authority through that private file, never a native seat or Bot token.
     Raw archival preserves pending and uncertain transport state; it neither
     consumes native work nor retracts an HTTP request already in flight.
+
+    The constructor fixes policy and state-root locations outside later
+    operator arguments.
     """
 
     def __init__(self, auth_file: Path) -> None:
-        """Fix policy and state-root locations outside later operator arguments."""
         self.auth_file = auth_file.absolute()
         self.root = self.auth_file.parent / ".synapse-mcp-wake"
 

@@ -52,6 +52,9 @@ def _time(now: int) -> None:
 class WakeLedger(WakeObservation):
     """Own one active delivery, coalesced newer changes and bounded receipt history.
 
+    The constructor binds the durable file without opening any native or HTTP
+    connection.
+
     Parameters
     ----------
     root : Path
@@ -70,7 +73,6 @@ class WakeLedger(WakeObservation):
     """
 
     def __init__(self, root: Path, scope: WakeScope) -> None:
-        """Bind the durable file without opening any native or HTTP connection."""
         super().__init__(root / (scope.key + ".sqlite3"), scope)
 
     def acquire(self, now: int) -> WakeAttempt | None:

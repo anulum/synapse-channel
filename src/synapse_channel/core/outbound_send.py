@@ -60,6 +60,8 @@ def _withdraw(future: asyncio.Future[None]) -> None:
 class OutboundSender:
     """Own finite write and close deadlines without persistent background tasks.
 
+    The constructor validates both finite deadlines before any write can start.
+
     Parameters
     ----------
     send_timeout : float
@@ -76,7 +78,6 @@ class OutboundSender:
         held_frame_cap: int = DEFAULT_HELD_FRAME_CAP,
         replay_budget: float | None = None,
     ) -> None:
-        """Validate both finite deadlines before any write can start."""
         for value in (send_timeout, close_timeout):
             if isinstance(value, bool) or not math.isfinite(value) or value <= 0:
                 raise ValueError("outbound deadlines must be positive and finite")

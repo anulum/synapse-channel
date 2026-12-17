@@ -34,6 +34,13 @@ class ProtectedWriteCurrent:
     must retain descriptors and recheck before each effect; this class neither
     executes an effect nor grants a reusable capability.
 
+    The constructor binds current-begin checks to a complete durable authority.
+
+    The caller retains the hub, enrollment lookup, clock and authorization
+    callback. Construction performs no begin or enrollment mutation.
+    Construction raises ValueError when the journal is missing or has corrupt
+    replay rows.
+
     Parameters
     ----------
     hub:
@@ -54,12 +61,6 @@ class ProtectedWriteCurrent:
         clock: Callable[[], float],
         authorize_current: Callable[[PreparedProtectedWrite, ProtectedWriteReservation], bool],
     ) -> None:
-        """Bind current-begin checks to a complete durable authority.
-
-        The caller retains the hub, enrollment lookup, clock and authorization
-        callback. Construction performs no begin or enrollment mutation. Raise
-        ValueError when the journal is missing or has corrupt replay rows.
-        """
         if hub.journal is None or hub.journal_corrupt_rows:
             raise ValueError("current begin requires a complete durable journal")
         self._hub = hub

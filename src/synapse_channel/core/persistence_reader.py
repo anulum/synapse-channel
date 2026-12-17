@@ -91,6 +91,9 @@ class ReadableEventLog(Protocol):
 class EventLogReader:
     """An existing event log, opened for reading only.
 
+    The constructor opens the file read-only and checks that it is an event
+    log.
+
     Parameters
     ----------
     path : str or Path
@@ -123,7 +126,6 @@ class EventLogReader:
         key_file: str | Path | None = None,
         key: bytes | None = None,
     ) -> None:
-        """Open the file read-only and check that it is an event log."""
         self.path = str(path)
         self._lock = threading.RLock()
         connection, self._encrypted = connect_event_store(

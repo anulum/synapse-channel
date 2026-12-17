@@ -184,10 +184,13 @@ def root_catalogue(root: Path, *, allow_create: bool = False) -> Iterator[RootCa
 
 
 class RootCatalogue:
-    """Keep reservations and permanent finite retired-key fences under one root lock."""
+    """Keep reservations and permanent finite retired-key fences under one root lock.
+
+    The constructor uses the caller-owned transaction without opening another
+    connection.
+    """
 
     def __init__(self, connection: sqlite3.Connection, root: Path) -> None:
-        """Use the caller-owned transaction without opening another connection."""
         self.connection = connection
         self.root = root
 

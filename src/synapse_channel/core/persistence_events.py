@@ -29,10 +29,13 @@ def _encode(stamp: float, kind: str, payload: Mapping[str, Any]) -> tuple[float,
 
 
 class EventWriter:
-    """Own this table family under the shared connection and lock."""
+    """Own this table family under the shared connection and lock.
+
+    The constructor binds the existing owner connection without opening a
+    second one.
+    """
 
     def __init__(self, storage: StoreConnection) -> None:
-        """Bind the existing owner connection without opening a second one."""
         self.storage = storage
 
     def append_batch(

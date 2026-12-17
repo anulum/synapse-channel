@@ -25,10 +25,13 @@ DEFAULT_REQUEST_TIMEOUT = 5.0
 
 
 class McpReplyExchange:
-    """Own waiter registration, reply correlation and bounded send/reply cleanup."""
+    """Own waiter registration, reply correlation and bounded send/reply cleanup.
+
+    The constructor initialises the existing bridge deadline and its ordered
+    waiter list.
+    """
 
     def __init__(self, request_timeout: float) -> None:
-        """Initialise the existing bridge deadline and its ordered waiter list."""
         self.request_timeout = request_timeout
         self._waiters: list[tuple[Matcher, asyncio.Future[dict[str, Any]]]] = []
 

@@ -245,10 +245,11 @@ class ProtectedDescriptorLocks:
     This is resource management, not custody or execution authority. Acquire and
     release require declared inserted steps. close is terminal resource release,
     never a successful substitute for declared reverse-order unlock operations.
+
+    The constructor requires a positive explicit retained-descriptor budget.
     """
 
     def __init__(self, max_locks: int) -> None:
-        """Require a positive explicit retained-descriptor budget."""
         if type(max_locks) is not int or not 0 < max_locks < 2**53:
             raise ValueError("invalid protected lock budget")
         self._max_locks = max_locks

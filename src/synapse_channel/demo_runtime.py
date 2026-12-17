@@ -31,10 +31,12 @@ _TEST_PATH = Path("tests/test_shared.py")
 
 
 class DemoInbox:
-    """Record received messages and wait for predicate matches during demos."""
+    """Record received messages and wait for predicate matches during demos.
+
+    The constructor creates an empty in-memory inbox.
+    """
 
     def __init__(self) -> None:
-        """Create an empty in-memory inbox."""
         self.messages: list[dict[str, Any]] = []
 
     async def __call__(self, data: dict[str, Any]) -> None:

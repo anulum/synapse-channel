@@ -105,6 +105,8 @@ SEPARATE_STORE_CLASSES: Mapping[str, Mapping[str, str]] = MappingProxyType(
 class UnclassifiedTableError(SynapseError, ValueError):
     """A live table has no pinned durability class.
 
+    The constructor records ``names`` and explains the conformance failure.
+
     Parameters
     ----------
     names : tuple of str
@@ -114,7 +116,6 @@ class UnclassifiedTableError(SynapseError, ValueError):
     code = "unclassified_table"
 
     def __init__(self, names: tuple[str, ...]) -> None:
-        """Record ``names`` and explain the conformance failure."""
         self.names = names
         joined = ", ".join(names)
         super().__init__(f"unclassified tables: {joined}")
@@ -122,6 +123,8 @@ class UnclassifiedTableError(SynapseError, ValueError):
 
 class MissingClassifiedTableError(SynapseError, ValueError):
     """A pinned table is absent from the live database.
+
+    The constructor records ``names`` and explains the missing pin.
 
     Parameters
     ----------
@@ -132,7 +135,6 @@ class MissingClassifiedTableError(SynapseError, ValueError):
     code = "missing_classified_table"
 
     def __init__(self, names: tuple[str, ...]) -> None:
-        """Record ``names`` and explain the missing pin."""
         self.names = names
         joined = ", ".join(names)
         super().__init__(f"missing classified tables: {joined}")

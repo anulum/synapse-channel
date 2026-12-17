@@ -108,6 +108,9 @@ def qualify_mutation_result(value: object, *, name: str, task_id: object, seat: 
 class HttpMcpServer(MCPServer[None]):
     """Apply remote authority while preserving the shared tool registration.
 
+    The constructor bounds the remote limits and fills missing instructions
+    from the build identity.
+
     Parameters
     ----------
     policy : HttpOperationPolicy
@@ -137,7 +140,6 @@ class HttpMcpServer(MCPServer[None]):
         reply_bytes: int = 262144,
         **settings: Any,
     ) -> None:
-        """Bound the remote limits and fill instructions from the build identity."""
         if not 0 < operation_timeout <= 60 or not 1024 <= reply_bytes <= 1048576:
             raise ValueError("invalid remote MCP operation limits")
         self.policy = policy

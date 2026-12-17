@@ -56,10 +56,12 @@ class WorkerObservation:
     The record is a same-account runtime observation, not an authenticated
     isolation profile or an execution grant. No argv, credential, prompt or
     returned content is retained. Existing report files are never adopted.
+
+    The constructor allocates one operation before any provider or sidecar is
+    started.
     """
 
     def __init__(self, report_file: Path | None = None) -> None:
-        """Allocate one operation before any provider or sidecar is started."""
         self.path = report_file.absolute() if report_file is not None else None
         self.operation_id = "worker-" + uuid.uuid4().hex
         self.owner = process_identity(os.getpid()) if self.path is not None else None

@@ -54,6 +54,9 @@ def _monotonic() -> float:
 class ReplayClock:
     """Monotonic-anchored eviction clock with a monotone replay floor.
 
+    The constructor starts without an anchor; the first reading anchors the
+    clock.
+
     Parameters
     ----------
     window_seconds : float
@@ -71,7 +74,6 @@ class ReplayClock:
         high_water: float | None = None,
         monotonic: Callable[[], float] | None = None,
     ) -> None:
-        """Start without an anchor; the first reading anchors the clock."""
         self.window_seconds = float(window_seconds)
         self.hold_down = replay_clock_hold_down(self.window_seconds)
         self.high_water = high_water

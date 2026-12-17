@@ -308,7 +308,26 @@ def _check_cancelled(cancel: threading.Event | None) -> None:
 
 
 class ProviderHTTPClient:
-    """Explicit provider HTTP client with bounded responses and secret-safe errors."""
+    """Explicit provider HTTP client with bounded responses and secret-safe errors.
+
+    The constructor configures a provider endpoint without sending a request.
+
+    Parameters
+    ----------
+    profile : ProviderProfile
+        Wire format, default URL and paid-access policy.
+    api_key : str
+        Credential for this provider, required for paid profiles.
+    base_url : str | None, default=None
+        Override the profile endpoint. Paid traffic outside loopback requires HTTPS.
+    timeout : float, default=30.0
+        Maximum wait in seconds for an individual socket operation. Defaults to 30.
+
+    Raises
+    ------
+    ValueError
+        If the endpoint, credentials or socket timeout are invalid.
+    """
 
     def __init__(
         self,
@@ -318,24 +337,6 @@ class ProviderHTTPClient:
         base_url: str | None = None,
         timeout: float = 30.0,
     ) -> None:
-        """Configure a provider endpoint without sending a request.
-
-        Parameters
-        ----------
-        profile : ProviderProfile
-            Wire format, default URL and paid-access policy.
-        api_key : str
-            Credential for this provider, required for paid profiles.
-        base_url : str | None, default=None
-            Override the profile endpoint. Paid traffic outside loopback requires HTTPS.
-        timeout : float, default=30.0
-            Maximum wait in seconds for an individual socket operation. Defaults to 30.
-
-        Raises
-        ------
-        ValueError
-            If the endpoint, credentials or socket timeout are invalid.
-        """
         self.profile = profile
         self.api_key = api_key
         self.base_url = (base_url or profile.base_url).rstrip("/")

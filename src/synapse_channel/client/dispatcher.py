@@ -99,10 +99,11 @@ class DispatchOutbox:
     Retained events reconstruct intent state after a worker restart. Writes
     are closed without an explicit fsync, and a send can precede its attempt
     update; this is neither a durable delivery receipt nor exactly-once work.
+
+    The constructor loads (or creates) the outbox at ``path``.
     """
 
     def __init__(self, path: Path) -> None:
-        """Load (or create) the outbox at ``path``."""
         self.path = path
         self._intents: dict[str, OutboxIntent] = {}
         if path.exists():

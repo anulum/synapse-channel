@@ -57,6 +57,14 @@ _STATE_FIELDS = (
 class ProtectedWriteStatus:
     """Serve status from current actor-owned state, not caller-provided history.
 
+    The constructor binds signed status reads to a durable hub and positive
+    reservation bound.
+
+    Construction retains the caller-owned wire limits, current enrollment
+    lookup, clock, signer and reason codes. Construction neither reads a remote
+    authority nor mutates a reservation. It raises ValueError for a missing
+    journal or a bound that is not a positive native integer.
+
     Parameters
     ----------
     hub:
@@ -95,13 +103,6 @@ class ProtectedWriteStatus:
         reason_codes: frozenset[str],
         max_reservations: int,
     ) -> None:
-        """Bind signed status reads to a durable hub and positive reservation bound.
-
-        Retain the caller-owned wire limits, current enrollment lookup, clock,
-        signer and reason codes. Construction neither reads a remote authority nor
-        mutates a reservation. Raise ValueError for a missing journal or a bound
-        that is not a positive native integer.
-        """
         if hub.journal is None:
             raise ValueError("status requires a durable authority")
         if type(max_reservations) is not int or max_reservations <= 0:

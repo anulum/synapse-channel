@@ -109,6 +109,15 @@ class ProtectedWriteUnixExchange:
     distinct authority/writer UIDs; checking a path cannot prove either fact.
     The signed status client separately verifies authority response bytes.
 
+    The constructor enrolls exact filesystem and kernel-peer identities for
+    bounded exchanges.
+
+    The absolute path, parent/socket device-inode pairs, ownership and modes
+    are independently supplied enrollment facts; construction checks them
+    against the actual filesystem. No connection is made here. It raises
+    ValueError for invalid scope, bounds or changed path metadata, and OSError
+    for unavailable metadata or an unsupported native credential backend.
+
     Parameters
     ----------
     path:
@@ -161,14 +170,6 @@ class ProtectedWriteUnixExchange:
         max_wire_bytes: int,
         timeout_seconds: float,
     ) -> None:
-        """Enroll exact filesystem and kernel-peer identities for bounded exchanges.
-
-        The absolute path, parent/socket device-inode pairs, ownership and modes
-        are independently supplied enrollment facts; construction checks them
-        against the actual filesystem. No connection is made here. Raise
-        ValueError for invalid scope, bounds or changed path metadata; OSError
-        for unavailable metadata or an unsupported native credential backend.
-        """
         if not path.is_absolute() or type(peer_uid) is not int or peer_uid < 0:
             raise ValueError("invalid protected authority socket enrollment")
         _validate_endpoint_identity(parent_identity, parent_uid, parent_gid)

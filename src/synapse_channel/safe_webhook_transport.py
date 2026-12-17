@@ -75,6 +75,8 @@ class RedirectRefusedError(SynapseError, URLError):
     The class also joins the package taxonomy so a boundary can classify it
     without reading the reason text.
 
+    The constructor stores the unchanged reason and the receiver status.
+
     Parameters
     ----------
     reason : str or BaseException
@@ -86,7 +88,6 @@ class RedirectRefusedError(SynapseError, URLError):
     code = "redirect_refused"
 
     def __init__(self, reason: str | BaseException, *, status: int) -> None:
-        """Store the unchanged reason and the receiver status."""
         super().__init__(reason)
         self._status = status
 

@@ -87,6 +87,9 @@ class HubServiceHooks:
 class HubServiceLifetime:
     """Retain and drain the services belonging to one already-composed hub.
 
+    The constructor retains callbacks without starting work or acquiring
+    another store.
+
     Parameters
     ----------
     context:
@@ -102,7 +105,6 @@ class HubServiceLifetime:
     """
 
     def __init__(self, context: DeliveryModesContext, hooks: HubServiceHooks) -> None:
-        """Retain callbacks without starting work or acquiring another store."""
         self._context = context
         self._hooks = hooks
         self._backgrounds: list[asyncio.Task[None]] = []

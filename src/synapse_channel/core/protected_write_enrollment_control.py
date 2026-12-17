@@ -51,6 +51,9 @@ class ProtectedEnrollmentControl:
     control listener must authenticate a distinct UID before calling either
     mutation; constructing this class does not install such a listener.
 
+    The constructor binds the existing durable hub, sealed key set and trusted
+    clock.
+
     Parameters
     ----------
     hub : SynapseHub
@@ -69,7 +72,6 @@ class ProtectedEnrollmentControl:
         sealed_keys: Mapping[str, MessageAuthKey],
         clock: Callable[[], float],
     ) -> None:
-        """Bind the existing durable hub, sealed key set and trusted clock."""
         journal = hub.journal
         if journal is None or hub.journal_corrupt_rows:
             raise ValueError("protected enrollment requires a complete durable journal")

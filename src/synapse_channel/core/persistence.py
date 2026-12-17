@@ -182,6 +182,9 @@ class EventStore:
     original exception, even when the caller retains its traceback. Existing
     rows are not repaired or discarded; schema DDL may already be committed.
 
+    The constructor opens and validates the store, retaining connection
+    ownership on success.
+
     Parameters
     ----------
     path : str or pathlib.Path
@@ -194,6 +197,8 @@ class EventStore:
     key : bytes or None, optional
         Raw 32-byte key material (tests and programmatic callers). When set,
         takes precedence over ``key_file``.
+    cell_id : str | None, default=None
+        Assigned cell, written only when this call creates the store.
     """
 
     def __init__(
@@ -205,13 +210,6 @@ class EventStore:
         aef_outbox_kinds: Iterable[str] = (),
         cell_id: str | None = None,
     ) -> None:
-        """Open and validate the store, retaining connection ownership on success.
-
-        Parameters
-        ----------
-        cell_id : str | None, default=None
-            Assigned cell, written only when this call creates the store.
-        """
         self.path = str(path)
         self._lock = threading.RLock()
         from synapse_channel.core.persistence_sqlcipher import connect_event_store

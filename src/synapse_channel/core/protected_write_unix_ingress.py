@@ -23,6 +23,15 @@ from synapse_channel.core.protected_write_unix_exchange import require_native_un
 class ProtectedWriteUnixIngress:
     """Apply a trusted peer allowlist before signed ingress and own request tasks.
 
+    The constructor retains immutable peer UID policy and a bounded
+    accepted-request capacity.
+
+    The caller owns the protected transport. Construction opens no listener and
+    starts no request tasks. It raises ValueError unless the UID set is a
+    nonempty bounded frozenset of native nonnegative integers and capacity is a
+    native integer from one through 128. It raises OSError unless the actual
+    host supplies Linux SO_PEERCRED, before any listener or task is created.
+
     Parameters
     ----------
     ingress:
@@ -50,14 +59,6 @@ class ProtectedWriteUnixIngress:
         allowed_uids: frozenset[int],
         max_connections: int = 32,
     ) -> None:
-        """Retain immutable peer UID policy and a bounded accepted-request capacity.
-
-        The caller owns the protected transport. Construction opens no listener
-        and starts no request tasks. Raise ValueError unless the UID set is a
-        nonempty bounded frozenset of native nonnegative integers and capacity is
-        a native integer from one through 128. Raise OSError unless the actual
-        host supplies Linux SO_PEERCRED, before any listener or task is created.
-        """
         if (
             type(allowed_uids) is not frozenset
             or not 0 < len(allowed_uids) <= 128

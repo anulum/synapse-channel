@@ -178,10 +178,13 @@ def _check_url(url: str, schemes: tuple[str, ...]) -> None:
 
 
 class _BoundedRedirect(HTTPRedirectHandler):
-    """Discard the intermediate body and validate the next connection."""
+    """Discard the intermediate body and validate the next connection.
+
+    The constructor keeps the caller's explicit HTTP allowance for this
+    request.
+    """
 
     def __init__(self, schemes: tuple[str, ...]) -> None:
-        """Keep the caller's explicit HTTP allowance for this request."""
         super().__init__()
         self._schemes = schemes
 

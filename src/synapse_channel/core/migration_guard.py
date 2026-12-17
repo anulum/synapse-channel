@@ -24,6 +24,8 @@ _EVENTS_TABLE = re.compile(r"\bCREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?EVENTS\
 class UnsafeMigration(ValueError):
     """A declared migration would rewrite the event counter.
 
+    The constructor records ``reason`` and the statement that triggered it.
+
     Parameters
     ----------
     reason : str
@@ -35,7 +37,6 @@ class UnsafeMigration(ValueError):
     """
 
     def __init__(self, reason: str, statement: str) -> None:
-        """Record ``reason`` and the statement that triggered it."""
         self.reason = reason
         self.statement = statement
         super().__init__(f"migration refused ({reason})")

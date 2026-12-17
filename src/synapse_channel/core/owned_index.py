@@ -64,6 +64,9 @@ class _Bucket:
 class OwnedWorkIndex:
     """Seek current assigned work without sorting or scanning a global registry.
 
+    The constructor binds one family and a fresh boot fence, with no historical
+    tombstones.
+
     Parameters
     ----------
     kind : {"tasks", "claims"}
@@ -72,7 +75,6 @@ class OwnedWorkIndex:
     """
 
     def __init__(self, kind: WorkKind) -> None:
-        """Bind one family and a fresh boot fence, with no historical tombstones."""
         if kind not in ("tasks", "claims"):
             raise ValueError("invalid owned work family")
         self.kind = kind

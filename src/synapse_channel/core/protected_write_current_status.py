@@ -53,6 +53,47 @@ class ProtectedWriteCurrentStatus:
     bounded exchange with the separately isolated authority listener. Neither
     this status check nor its result excludes a revoke after the read; the
     supervised writer also requires physical custody and one-time step records.
+
+    The constructor binds status exchange to the exact enrolled durable writer
+    begin.
+
+    Parameters
+    ----------
+    begun : ProtectedWriteReservation
+        Exact retained begin and its original admission.
+    enrollment : ProtectedSessionEnrollment
+        Current writer session with its own request-signing credential.
+    authority_key : MessageAuthKey | EventSignatureKey
+        Explicit response-verification profile. ``MessageAuthKey`` retains
+        a shared HMAC secret; ``EventSignatureKey`` retains only an Ed25519
+        public key and uses the existing event-signature verifier. Neither
+        profile falls back to the other when verification fails.
+        Public-key responses require the current domain-separated signature
+        version; the legacy domain-less event profile is refused.
+    limits : ProtectedWriteProposalLimits
+        Enrolled wire representation bounds.
+    reason_codes : frozenset[str]
+        Enrolled response vocabulary.
+    exchange : Callable[[bytes], bytes | str]
+        Bounded exchange with the separately isolated authority endpoint.
+    next_sequence : Callable[[], int]
+        Writer-owned sequence source retained across requests and restarts.
+    clock : Callable[[], float]
+        Trusted clock for request and response freshness.
+    response_replay : MessageReplayCache
+        Replay cache used by the selected response-verification profile.
+
+    Raises
+    ------
+    ValueError
+        If the begin, admission or writer enrolment scope conflicts.
+
+    Notes
+    -----
+    Construction contacts no authority. Public-key verification removes the
+    need to share the authority signing secret with this client; trusted key
+    enrolment, signer isolation and installed-role custody remain separate
+    deployment obligations.
     """
 
     def __init__(
@@ -68,44 +109,6 @@ class ProtectedWriteCurrentStatus:
         clock: Callable[[], float],
         response_replay: MessageReplayCache,
     ) -> None:
-        """Bind status exchange to the exact enrolled durable writer begin.
-
-        Parameters
-        ----------
-        begun:
-            Exact retained begin and its original admission.
-        enrollment:
-            Current writer session with its own request-signing credential.
-        authority_key:
-            Explicit response-verification profile. ``MessageAuthKey`` retains
-            a shared HMAC secret; ``EventSignatureKey`` retains only an Ed25519
-            public key and uses the existing event-signature verifier. Neither
-            profile falls back to the other when verification fails.
-            Public-key responses require the current domain-separated signature
-            version; the legacy domain-less event profile is refused.
-        limits, reason_codes:
-            Enrolled wire representation bounds and response vocabulary.
-        exchange:
-            Bounded exchange with the separately isolated authority endpoint.
-        next_sequence:
-            Writer-owned sequence source retained across requests and restarts.
-        clock:
-            Trusted clock for request and response freshness.
-        response_replay:
-            Replay cache used by the selected response-verification profile.
-
-        Raises
-        ------
-        ValueError
-            If the begin, admission or writer enrolment scope conflicts.
-
-        Notes
-        -----
-        Construction contacts no authority. Public-key verification removes the
-        need to share the authority signing secret with this client; trusted key
-        enrolment, signer isolation and installed-role custody remain separate
-        deployment obligations.
-        """
         source = cast(dict[str, Any], loads_document(begun.request_bytes))
         body = cast(dict[str, Any], loads_document(begun.result_bytes)["body"])
         admission = cast(dict[str, Any], loads_document(begun.admission.request_bytes))

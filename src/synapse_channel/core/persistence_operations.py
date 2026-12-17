@@ -56,10 +56,13 @@ def decode_operation(row: tuple[object, ...]) -> StoredOperation:
 
 
 class OperationTable:
-    """Own this table family under the shared connection and lock."""
+    """Own this table family under the shared connection and lock.
+
+    The constructor binds the existing owner connection without opening a
+    second one.
+    """
 
     def __init__(self, storage: StoreConnection) -> None:
-        """Bind the existing owner connection without opening a second one."""
         self.storage = storage
 
     def get_operation(self, operation_key: str) -> StoredOperation | None:

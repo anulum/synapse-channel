@@ -104,9 +104,28 @@ class StreamOutcome:
 
 
 class StreamError(SynapseError, ValueError):
-    """Raised when a stream operation violates its declared bounds, lifetime or order."""
+    """Raised when a stream operation violates its declared bounds, lifetime or order.
 
-    code = "stream"
+    The constructor initialises a stream error with a caller-safe reason code
+    and optional outcome.
+
+    Parameters
+    ----------
+    message : str
+        Human-readable refusal detail.
+    reason_code : str, default="stream_error"
+        Stable machine-readable reason code suitable for terminal abort frames.
+    outcome : StreamOutcome | None, default=None
+        Recorded terminal outcome when raised by an outbound stream driver.
+
+    Attributes
+    ----------
+    code : str, default="stream"
+        Stable classification of every stream failure; the specific refusal
+        is carried by ``reason_code``.
+    """
+
+    code: str = "stream"
 
     def __init__(
         self,
@@ -115,17 +134,6 @@ class StreamError(SynapseError, ValueError):
         reason_code: str = "stream_error",
         outcome: StreamOutcome | None = None,
     ) -> None:
-        """Initialise a stream error with a caller-safe reason code and optional outcome.
-
-        Parameters
-        ----------
-        message : str
-            Human-readable refusal detail.
-        reason_code : str, default="stream_error"
-            Stable machine-readable reason code suitable for terminal abort frames.
-        outcome : StreamOutcome | None, default=None
-            Recorded terminal outcome when raised by an outbound stream driver.
-        """
         super().__init__(message)
         self.reason_code = reason_code
         self.outcome = outcome

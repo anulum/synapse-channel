@@ -41,6 +41,8 @@ _MANIFEST_KIND = "synapse-backup-manifest.v1"
 class BackupError(SynapseError, ValueError):
     """A backup could not be written or its manifest does not match the bytes.
 
+    The constructor records ``message`` as the error text.
+
     Parameters
     ----------
     message : str
@@ -50,7 +52,6 @@ class BackupError(SynapseError, ValueError):
     code = "backup_manifest"
 
     def __init__(self, message: str) -> None:
-        """Record ``message`` as the error text."""
         super().__init__(message)
 
 

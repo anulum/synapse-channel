@@ -45,6 +45,14 @@ execution evidence when carrying a release claim forward.
   default would exceed the line length keep their text and stay counted. The
   dashboard modules follow in a change that carries the cockpit gates.
 
+- Constructor documentation moves into the class docstring, as numpydoc
+  expects: 62 classes outside the dashboard modules no longer carry an
+  `__init__` docstring. Each class docstring now states what construction does
+  and holds the constructor's parameters, raised exceptions and notes, so the
+  rendered API page and `help()` show one complete description. `StreamError`
+  annotates its `code` attribute as `str`, as its base class does. The
+  pydoclint budget falls from 2,878 to 2,816 findings.
+
 - The development tools move to the raised versions of the group environment:
   Ruff 0.17.7 (with its pre-commit hook), Hypothesis 6.173.2, pytest-asyncio
   1.5.0 and pip 26.3.1 in `pyproject.toml`, the development lock and

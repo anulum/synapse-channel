@@ -77,10 +77,13 @@ def _advance_watermark_if_contiguous(connection: Any, event_seq: int) -> None:
 
 
 class ReceiptTable:
-    """Own this table family under the shared connection and lock."""
+    """Own this table family under the shared connection and lock.
+
+    The constructor binds the existing owner connection without opening a
+    second one.
+    """
 
     def __init__(self, storage: StoreConnection) -> None:
-        """Bind the existing owner connection without opening a second one."""
         self.storage = storage
 
     def commit_delivery_receipt_request(

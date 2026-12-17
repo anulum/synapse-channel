@@ -122,7 +122,14 @@ def _model_ref(model: str) -> dict[str, str] | None:
 
 
 class OpenCodeApiParticipant:
-    """An OpenCode session driven through the source-pinned server API."""
+    """An OpenCode session driven through the source-pinned server API.
+
+    The constructor configures an API seat with a bounded per-operation socket
+    timeout.
+
+    Each turn owns its cancellation marker. Distinct sessions may run
+    concurrently, while a session with a pending prompt or abort stays busy.
+    """
 
     def __init__(
         self,
@@ -137,11 +144,6 @@ class OpenCodeApiParticipant:
         requester: HttpRequester = _default_requester,
         timeout: float = DEFAULT_TIMEOUT,
     ) -> None:
-        """Configure an API seat with a bounded per-operation socket timeout.
-
-        Each turn owns its cancellation marker. Distinct sessions may run
-        concurrently, while a session with a pending prompt or abort stays busy.
-        """
         if not 0 < timeout <= threading.TIMEOUT_MAX:
             raise ValueError("OpenCode timeout must be positive and within the system limit.")
         self._identity = identity

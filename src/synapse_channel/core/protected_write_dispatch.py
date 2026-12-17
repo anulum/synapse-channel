@@ -34,6 +34,13 @@ _MESSAGE_TYPES = frozenset(
 class ProtectedWriteDispatch:
     """Route all protected verbs through already bound concrete handlers.
 
+    The constructor retains an immutable copy of all seven protected verb
+    handlers.
+
+    Construction raises ValueError for a missing or additional verb before any
+    dispatch. Constructing the dispatcher invokes none of the supplied
+    handlers.
+
     Parameters
     ----------
     handlers : mapping of str to callable
@@ -53,11 +60,6 @@ class ProtectedWriteDispatch:
     """
 
     def __init__(self, handlers: Mapping[str, ProtectedHandler]) -> None:
-        """Retain an immutable copy of all seven protected verb handlers.
-
-        Raise ValueError for a missing or additional verb before any dispatch.
-        Constructing the dispatcher invokes none of the supplied handlers.
-        """
         if frozenset(handlers) != _MESSAGE_TYPES:
             raise ValueError("protected dispatch requires all seven verbs")
         self._handlers: Mapping[str, ProtectedHandler] = MappingProxyType(dict(handlers))

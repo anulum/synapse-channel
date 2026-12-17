@@ -199,12 +199,15 @@ __all__ = [
 
 
 class ApprovalEnvelopeError(SynapseError, ValueError):
-    """Raised when an approval or policy-generation envelope fails validation or verification."""
+    """Raised when an approval or policy-generation envelope fails validation or verification.
+
+    The constructor binds a stable machine-readable refusal ``reason`` and
+    human ``message``.
+    """
 
     code = "approval_envelope"
 
     def __init__(self, reason: str, message: str) -> None:
-        """Bind a stable machine-readable refusal ``reason`` and human ``message``."""
         self.reason = reason
         super().__init__(f"{reason}: {message}")
 
@@ -292,10 +295,13 @@ class VerifiedApproval:
 
 
 class ApprovalReplayLedger:
-    """Single-use replay tracker for consumed ``(subject_digest, key_id, nonce)`` triples."""
+    """Single-use replay tracker for consumed ``(subject_digest, key_id, nonce)`` triples.
+
+    The constructor initialises the ledger with any previously journalled
+    triples.
+    """
 
     def __init__(self, consumed: Iterable[ApprovalTriple] = ()) -> None:
-        """Initialise the ledger with any previously journalled triples."""
         self._consumed: set[ApprovalTriple] = set(consumed)
 
     def is_consumed(self, triple: ApprovalTriple) -> bool:
@@ -357,7 +363,11 @@ class PolicyGenerationOutcome:
 
 
 class PolicyGenerationTracker:
-    """Track the highest verified policy generation and refuse forks or stale permits."""
+    """Track the highest verified policy generation and refuse forks or stale permits.
+
+    The constructor initialises the tracker with no generation or a restored
+    governing pair.
+    """
 
     def __init__(
         self,
@@ -365,7 +375,6 @@ class PolicyGenerationTracker:
         governing_generation: int | None = None,
         governing_digest: str | None = None,
     ) -> None:
-        """Initialise the tracker with no generation or a restored governing pair."""
         if (governing_generation is None) != (governing_digest is None):
             raise ApprovalEnvelopeError(
                 "invalid_policy_generation_state",

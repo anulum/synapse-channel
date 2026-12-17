@@ -96,18 +96,19 @@ class HttpHubAgent(SynapseAgent):
     The configured identity remains a provisioned hub principal. HTTP bearer
     material never enters this client. Chat retains native at-least-once delivery
     with receiver deduplication; board and lease operations use hub idempotency.
+
+    The constructor binds the native transport and its fixed identity's durable
+    retry cache.
+
+    Parameters
+    ----------
+    *args : Any
+        Native SynapseAgent positional arguments, starting with its exact name.
+    **kwargs : Any
+        Native transport and operator signing-key configuration.
     """
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
-        """Bind the native transport and its fixed identity's durable retry cache.
-
-        Parameters
-        ----------
-        *args : Any
-            Native SynapseAgent positional arguments, starting with its exact name.
-        **kwargs : Any
-            Native transport and operator signing-key configuration.
-        """
         super().__init__(*args, **kwargs)
         scope = "\0".join(
             (

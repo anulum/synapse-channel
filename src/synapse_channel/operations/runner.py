@@ -525,10 +525,12 @@ def _run_bounded(argv: tuple[str, ...], timeout: float) -> _Captured:
 
 
 class _Output:
-    """The kept part of a component's output, the digest of all of it, and how it ended."""
+    """The kept part of a component's output, the digest of all of it, and how it ended.
+
+    The constructor starts with nothing kept, an empty digest and no error.
+    """
 
     def __init__(self) -> None:
-        """Start with nothing kept, an empty digest and no error."""
         self.kept = bytearray()
         self.digest = hashlib.sha256()
         self.overflow = False

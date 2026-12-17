@@ -23,10 +23,13 @@ if TYPE_CHECKING:
 
 
 class TaskEventRecorder:
-    """Capture prior assignment inside the mutation and persist its routing event."""
+    """Capture prior assignment inside the mutation and persist its routing event.
+
+    The constructor keeps authenticated actor, causal parent, and the owner and
+    status before the write.
+    """
 
     def __init__(self, actor: str, parent: TaskCausalParent | None) -> None:
-        """Keep authenticated actor, causal parent, and the owner and status before the write."""
         self.actor = actor
         self.parent = parent
         self.previous_owner = ""

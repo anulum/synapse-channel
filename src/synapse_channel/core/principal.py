@@ -109,12 +109,15 @@ __all__ = [
 
 
 class PrincipalError(SynapseError, ValueError):
-    """Raised when a ``synapse.principal.v1`` envelope is malformed or refused."""
+    """Raised when a ``synapse.principal.v1`` envelope is malformed or refused.
+
+    The constructor binds a stable machine-readable refusal ``reason`` and
+    human ``message``.
+    """
 
     code = "principal"
 
     def __init__(self, reason: str, message: str) -> None:
-        """Bind a stable machine-readable refusal ``reason`` and human ``message``."""
         self.reason = reason
         super().__init__(f"{reason}: {message}")
 

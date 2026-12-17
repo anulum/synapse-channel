@@ -45,6 +45,15 @@ _TransitionMutation = tuple[
 class ProtectedWriteTransitionHandler:
     """Apply authenticated transitions without dispatching a writer.
 
+    The constructor binds transitions to durable policy and explicit enrolled
+    principal roles.
+
+    Construction retains the caller-owned hub, replay policy, enrollment
+    lookup, trusted clock and response signer. Construction grants no
+    transition. It raises ValueError for a missing durable journal, empty
+    revision/writer principal, a mutable operator-principal collection or
+    overlapping writer/operator roles.
+
     Parameters
     ----------
     hub:
@@ -85,13 +94,6 @@ class ProtectedWriteTransitionHandler:
         clock: Callable[[], float],
         sign_response: Callable[[dict[str, object]], Mapping[str, object]],
     ) -> None:
-        """Bind transitions to durable policy and explicit enrolled principal roles.
-
-        Retain the caller-owned hub, replay policy, enrollment lookup, trusted
-        clock and response signer. Construction grants no transition. Raise
-        ValueError for a missing durable journal, empty revision/writer principal,
-        a mutable operator-principal collection or overlapping writer/operator roles.
-        """
         if hub.journal is None:
             raise ValueError("transition requires a durable authority")
         if not enrollment_revision or not writer_principal:

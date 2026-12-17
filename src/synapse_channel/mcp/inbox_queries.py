@@ -27,7 +27,11 @@ from synapse_channel.mcp.reply_exchange import McpReplyExchange
 
 
 class _McpInboxQueries(McpReplyExchange):
-    """Own source validation and cursor-safe reads for an attached hub client."""
+    """Own source validation and cursor-safe reads for an attached hub client.
+
+    The constructor configures the existing feed/hub contract before creating a
+    client.
+    """
 
     agent: SynapseAgent
 
@@ -41,7 +45,6 @@ class _McpInboxQueries(McpReplyExchange):
         inbox_feed: str | Path | None,
         inbox_cursor: str | Path | None,
     ) -> None:
-        """Configure the existing feed/hub contract before creating a client."""
         super().__init__(request_timeout)
         self.inbox_source = os.environ.get("SYN_INBOX_SOURCE", "feed")
         if self.inbox_source not in {"feed", "hub"}:

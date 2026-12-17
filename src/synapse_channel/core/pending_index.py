@@ -55,10 +55,12 @@ def scoped_owner(task_id: str, owner: str, project: str) -> bool:
 
 
 class PendingRecipientIndex:
-    """Maintain reverse and recipient indexes as part of one owning projection."""
+    """Maintain reverse and recipient indexes as part of one owning projection.
+
+    The constructor starts with no retained assignment or recipient bucket.
+    """
 
     def __init__(self) -> None:
-        """Start with no retained assignment or recipient bucket."""
         self.entries: dict[str, tuple[str, str]] = {}
         self.recipients: dict[str, dict[str, str]] = {}
 

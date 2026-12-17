@@ -19,10 +19,12 @@ from synapse_channel.demo_runtime import _start_local_hub
 
 
 class CodingFleetInbox:
-    """Record demo messages and wait for expected hub events."""
+    """Record demo messages and wait for expected hub events.
+
+    The constructor creates an empty inbox.
+    """
 
     def __init__(self) -> None:
-        """Create an empty inbox."""
         self.messages: list[dict[str, Any]] = []
 
     async def __call__(self, data: dict[str, Any]) -> None:

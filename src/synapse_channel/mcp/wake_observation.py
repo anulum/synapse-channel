@@ -79,6 +79,8 @@ def _activity_scan(connection: sqlite3.Connection) -> _ActivityScan | None:
 class WakeObservation(WakeStreamObservation, WakePendingObservation):
     """Persist observer progress without consuming native processing receipts.
 
+    The constructor binds the observation state without opening any connection.
+
     Parameters
     ----------
     path : Path
@@ -88,7 +90,6 @@ class WakeObservation(WakeStreamObservation, WakePendingObservation):
     """
 
     def __init__(self, path: Path, scope: WakeScope) -> None:
-        """Bind the observation state without opening any connection."""
         self.path = path
         self.scope = scope
 

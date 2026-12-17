@@ -34,10 +34,13 @@ class OutcomeText(str):
 
 
 class McpOutcomeFailure(ValueError):
-    """A transport failure whose mutation outcome must not be guessed or replayed."""
+    """A transport failure whose mutation outcome must not be guessed or replayed.
+
+    The constructor keeps a fixed caller-safe error and its exact operation
+    observation.
+    """
 
     def __init__(self, outcome: ExecutionOutcome) -> None:
-        """Keep a fixed caller-safe error and its exact operation observation."""
         message = (
             "hub connection unavailable"
             if outcome.state is OutcomeState.NOT_STARTED
@@ -48,10 +51,12 @@ class McpOutcomeFailure(ValueError):
 
 
 class McpMutation:
-    """Identify one exchange independently of the shared bridge's concurrent calls."""
+    """Identify one exchange independently of the shared bridge's concurrent calls.
+
+    The constructor allocates an opaque id before validation or sending begins.
+    """
 
     def __init__(self) -> None:
-        """Allocate an opaque id before validation or sending begins."""
         self.operation_id = MCP_OUTCOME_ID.get() or "mcp-" + uuid.uuid4().hex
 
     def result(

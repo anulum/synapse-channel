@@ -139,10 +139,12 @@ def _cluster_detail(decision: _Decision, other: _Decision) -> str:
 
 
 class ApprovalLoadFlags:
-    """Fold journalled approval rows, in sequence order, into audit flags."""
+    """Fold journalled approval rows, in sequence order, into audit flags.
+
+    The constructor starts with no requests, decisions or batches seen.
+    """
 
     def __init__(self) -> None:
-        """Start with no requests, decisions or batches seen."""
         self._requests: dict[str, _Request] = {}
         self._fast: dict[str, ApprovalLoadFlag] = {}
         self._by_author: dict[str, list[_Decision]] = {}

@@ -54,6 +54,9 @@ class AtomicOperationContext(Protocol):
 class HubAtomicOperations:
     """Execute and settle requests through the hub's existing sole mutation actor.
 
+    The constructor retains the current runtime and ledger without acquiring
+    resources.
+
     Parameters
     ----------
     context:
@@ -63,7 +66,6 @@ class HubAtomicOperations:
     """
 
     def __init__(self, context: AtomicOperationContext, ledger: HubLedgerGuard) -> None:
-        """Retain the current runtime and ledger without acquiring resources."""
         self._context = context
         self._ledger = ledger
 
