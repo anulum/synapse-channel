@@ -192,6 +192,7 @@ dev = [
   "hypothesis==6.173.2",
   "typeguard==4.7.0",
   "mypy==2.4.1",
+  "pydoclint==0.12.0",
   "ruff==0.17.7",
 ]
 assurance = [
@@ -260,6 +261,12 @@ ignore = ["D203", "D212"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "numpy"
+
+# pydoclint checks that each numpy docstring agrees with its signature;
+# tools/check_docstring_budget.py holds its findings to tools/docstring_budget.toml.
+[tool.pydoclint]
+style = "numpy"
+skip-checking-short-docstrings = true
 
 [tool.ruff.lint.per-file-ignores]
 # Tests favour descriptive function names over docstrings on every case.

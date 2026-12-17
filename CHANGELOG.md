@@ -18,6 +18,19 @@ execution evidence when carrying a release claim forward.
 
 ## [Unreleased]
 
+### Added
+
+- A docstring consistency budget. pydoclint 0.12.0 joins the development
+  group and its locks, and `tools/check_docstring_budget.py` counts its
+  findings over `src/` per rule, with the options in `[tool.pydoclint]` (numpy
+  style, short docstrings skipped), against the ceilings in
+  `tools/docstring_budget.toml`: 4,102 findings in 19 rules today. A rise
+  fails, and so does an unrecorded fall, so the ceilings only come down; there
+  is no list of excused findings. The lint job and a commit hook run it, and
+  its tests use real pydoclint runs. Ruff's pydocstyle rules keep public
+  docstring coverage at 100 %. Together they replace interrogate in the
+  repository standard's docstring row, which the owner amended on 2026-12-17.
+
 ### Changed
 
 - The development tools move to the raised versions of the group environment:

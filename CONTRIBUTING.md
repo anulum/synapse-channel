@@ -517,6 +517,16 @@ installed authority, migration exclusion or recovery custody.
   `python -m tools.check_complexity_budget --report` to see the measured scores.
   The commit hook checks the proposed tree, and push CI checks each commit
   against its first parent.
+- **Docstrings.** Every public module, class, function and method needs a
+  numpy-convention docstring; Ruff's pydocstyle rules (`D`) refuse one
+  without. Run `python -m tools.check_docstring_budget` for the second half:
+  it counts pydoclint's findings per rule over `src/` with the options in
+  `[tool.pydoclint]` and compares each count with
+  `tools/docstring_budget.toml`. pydoclint checks that a docstring agrees with
+  its signature: arguments and their types, returns, yields, raised exceptions
+  and class attributes. A new finding fails. When you fix findings, lower the
+  rule's ceiling to the new count in the same commit, and remove the entry at
+  zero; the check fails until you do. The commit hook and the lint job run it.
 - **Test order.** Indexed Linux and Windows runs randomise order within the
   existing shard assignments. CI logs the run-number seed and reuses it on
   retries. To reproduce an order in a dev environment, install

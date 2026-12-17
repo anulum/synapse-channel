@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Commercial license available
+# © Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+# © Code 2020–2026 Miroslav Šotek. All rights reserved.
+# ORCID: 0009-0009-3560-0851
+# Contact: www.anulum.li | protoscience@anulum.li
+# SYNAPSE CHANNEL — recorded pydoclint ceilings
+#
+# The number of pydoclint findings per rule over src, measured with the options
+# in [tool.pydoclint] (tools/check_docstring_budget.py). A count may only fall,
+# and a fall lowers its ceiling in the same change; a rule reaching zero loses
+# its entry. The aim is an empty table.
+
+[ceilings]
+DOC101 = 487
+DOC102 = 3
+DOC103 = 490
+DOC104 = 3
+DOC105 = 915
+DOC109 = 173
+DOC110 = 180
+DOC201 = 268
+DOC203 = 560
+DOC301 = 62
+DOC404 = 7
+DOC501 = 101
+DOC502 = 166
+DOC503 = 253
+DOC601 = 158
+DOC602 = 5
+DOC603 = 165
+DOC604 = 2
+DOC605 = 104

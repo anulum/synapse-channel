@@ -194,6 +194,9 @@ jobs:
             python -m tools.check_complexity_budget --baseline HEAD^
           fi
 
+      - name: Docstring consistency budget (pydoclint)
+        run: python -m tools.check_docstring_budget
+
   dead-code-report:
     name: Python dead-code report
     runs-on: ubuntu-latest
