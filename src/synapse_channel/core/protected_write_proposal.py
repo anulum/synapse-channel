@@ -100,9 +100,9 @@ def parse_protected_write_proposal(
 
     Parameters
     ----------
-    raw:
+    raw : str | bytes
         Strict raw JSON proposal, not an envelope or pre-decoded dictionary.
-    limits:
+    limits : ProtectedWriteProposalLimits
         Explicit representation and claim budgets.
 
     Returns

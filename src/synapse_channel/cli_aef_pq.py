@@ -162,6 +162,16 @@ def check_countersignatures(
     ``--require-countersignature`` is set and some countersignature is not
     ``VALID`` with an ``STH_COMPLETE`` head.
 
+    Parameters
+    ----------
+    args : argparse.Namespace
+        Parsed command line: the countersignature files, their trust file and
+        whether a countersignature is required.
+    heads : Sequence[dict[str, Any]]
+        Signed tree heads, aligned with ``sths``.
+    sths : Sequence[AefSthReport]
+        Verification report of each head in ``heads``.
+
     Raises
     ------
     SignatureSuiteError, OSError, ValueError

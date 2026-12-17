@@ -104,7 +104,7 @@ class HubServer:
 
         Parameters
         ----------
-        timeout:
+        timeout : float, default=3.0
             Maximum seconds to wait for the socket bind.
 
         Returns

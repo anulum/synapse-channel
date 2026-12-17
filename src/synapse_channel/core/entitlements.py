@@ -273,6 +273,11 @@ def validate_event(event: Mapping[str, object]) -> dict[str, object]:
 def active_events(events: Sequence[Mapping[str, object]]) -> tuple[dict[str, object], ...]:
     """Project correction chains while retaining source records in storage.
 
+    Parameters
+    ----------
+    events : Sequence[Mapping[str, object]]
+        Stored entitlement events, corrections included.
+
     Raises
     ------
     EntitlementError

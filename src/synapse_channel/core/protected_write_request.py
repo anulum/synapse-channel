@@ -110,15 +110,15 @@ def protected_write_operation_key(
 
     Parameters
     ----------
-    raw:
+    raw : str | bytes
         Original request JSON, not a caller-constructed parsed value.
-    limits:
+    limits : ProtectedWriteProposalLimits
         Explicit request representation limits.
-    authenticated_principal:
+    authenticated_principal : str
         Principal already authenticated by Core, never copied from raw sender.
-    authority_id:
+    authority_id : str
         Current server authority identifier.
-    authority_continuity:
+    authority_continuity : str
         Current server authority continuity identifier.
 
     Returns
@@ -167,9 +167,9 @@ def parse_protected_write_request(
 
     Parameters
     ----------
-    raw:
+    raw : str | bytes
         Raw UTF-8 JSON request, preserving duplicate-key/numeric token evidence.
-    limits:
+    limits : ProtectedWriteProposalLimits
         Explicit representation budgets and enrolled vocabulary.
 
     Returns

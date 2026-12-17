@@ -46,17 +46,17 @@ class ProtectedWritePrepareHandler:
 
     Parameters
     ----------
-    hub:
+    hub : SynapseHub
         Durable authority with a complete retained journal.
-    policy:
+    policy : ProtectedPreparationPolicy
         Operator-pinned effect enrollment and representation bounds.
-    current_enrollments:
+    current_enrollments : Callable[[], Mapping[str, ProtectedSessionEnrollment]]
         Session registry updated under the same authority actor.
-    clock:
+    clock : Callable[[], float]
         Trusted server clock.
-    sign_response:
+    sign_response : Callable[[dict[str, object]], Mapping[str, object]]
         I/O-free authority signer.
-    reason_codes:
+    reason_codes : frozenset[str]
         Immutable enrolled result vocabulary.
     """
 
@@ -84,7 +84,7 @@ class ProtectedWritePrepareHandler:
 
         Parameters
         ----------
-        authenticated:
+        authenticated : AuthenticatedProtectedRequest
             Server-retained ingress result, never a caller-supplied capability.
 
         Returns

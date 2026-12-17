@@ -27,11 +27,11 @@ class ProtectedWriteControlGateway:
 
     Parameters
     ----------
-    path:
+    path : Path
         Independently enrolled local control endpoint.
-    authority_peer:
+    authority_peer : ProtectedWriteControlPeer
         Actual authority process identity supplied by the supervisor.
-    policy:
+    policy : ProtectedWriteControlPolicy
         Same immutable continuity, incarnation and bounded policy as the authority.
 
     Notes
@@ -60,7 +60,7 @@ class ProtectedWriteControlGateway:
 
         Parameters
         ----------
-        connection:
+        connection : ServerConnection
             Actual accepted external WebSocket, owned by the caller's listener.
         """
         try:

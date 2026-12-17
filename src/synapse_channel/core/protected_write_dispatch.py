@@ -43,7 +43,7 @@ class ProtectedWriteDispatch:
 
     Parameters
     ----------
-    handlers : mapping of str to callable
+    handlers : Mapping[str, ProtectedHandler]
         Complete trusted seven-verb handler set. Construction copies the map
         before retaining it read-only; caller mutation cannot replace a route.
 

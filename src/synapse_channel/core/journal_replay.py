@@ -326,7 +326,7 @@ def replay(
         Ask the event store to decode only these kinds. ``None`` preserves full
         restart replay. Read-side projections may use a proven subset when they
         do not expose chat, idempotency, or memory counters.
-    protected_write_policies:
+    protected_write_policies : Mapping[str, ProtectedAdmissionReplayPolicy] | None, default=None
         Explicit retained enrollment policies. Omitted means protected history
         is unsupported. Authority reconstruction requires unfiltered event kinds.
 

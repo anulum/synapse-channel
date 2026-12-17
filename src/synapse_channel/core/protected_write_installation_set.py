@@ -79,16 +79,16 @@ def capture_protected_install_artifact_set(
 
     Parameters
     ----------
-    pins:
+    pins : tuple[ProtectedInstallArtifactPin, ...]
         Immutable reviewed artifact pins. Duplicate paths are refused even when
         they declare the same digest.
-    expected_paths:
+    expected_paths : frozenset[str]
         Independently retained complete path set from the operator manifest,
         never inferred from the supplied pins.
-    private_paths:
+    private_paths : frozenset[str]
         Independently retained credential/config/trust-secret paths within that
         manifest. Pins cannot override their required private permissions.
-    max_total_bytes:
+    max_total_bytes : int
         Positive aggregate capture budget, at most 1 GiB, counting every artifact.
 
     Returns

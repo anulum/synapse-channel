@@ -60,8 +60,12 @@ def derive_key(passphrase: str, salt: bytes, *, n: int, r: int, p: int) -> bytes
         Human-supplied secret.
     salt : bytes
         Per-store random salt recorded in the key metadata.
-    n, r, p : int
-        scrypt cost, block-size, and parallelisation parameters.
+    n : int
+        scrypt CPU and memory cost.
+    r : int
+        scrypt block size.
+    p : int
+        scrypt parallelisation.
 
     Returns
     -------
@@ -134,8 +138,12 @@ def generate_key_file_from_passphrase(
         Destination key-file path; refused when it already exists.
     passphrase : str
         Non-empty passphrase to derive the key from.
-    n, r, p : int, optional
-        scrypt cost, block-size, and parallelisation parameters.
+    n : int, default=DEFAULT_SCRYPT_N
+        scrypt CPU and memory cost.
+    r : int, default=DEFAULT_SCRYPT_R
+        scrypt block size.
+    p : int, default=DEFAULT_SCRYPT_P
+        scrypt parallelisation.
 
     Returns
     -------
@@ -325,6 +333,11 @@ def _write_wrapped_key_document(*, backend: str, params: dict[str, Any], wrapped
 def _read_wrapped_key_document(path: Path) -> tuple[str, dict[str, Any], bytes]:
     """Read and validate a wrapped-key file, returning ``(backend, params, wrapped_key)``.
 
+    Parameters
+    ----------
+    path : Path
+        Wrapped-key file to read.
+
     Raises
     ------
     ValueError
@@ -346,6 +359,13 @@ def _read_wrapped_key_document(path: Path) -> tuple[str, dict[str, Any], bytes]:
 
 def _load_wrapped_key(path: Path, passphrase: str) -> bytes:
     """Read a passphrase-wrapped key file and return the unwrapped data key.
+
+    Parameters
+    ----------
+    path : Path
+        Wrapped-key file; it must use the passphrase backend.
+    passphrase : str
+        Passphrase the key-encryption key is derived from.
 
     Raises
     ------
@@ -382,8 +402,12 @@ def generate_wrapped_key_file(
         Destination file; refused when it already exists.
     passphrase : str
         Non-empty passphrase whose scrypt-derived key wraps the data key.
-    n, r, p : int, optional
-        scrypt cost, block-size, and parallelisation parameters (``n`` a power of two).
+    n : int, default=DEFAULT_SCRYPT_N
+        scrypt CPU and memory cost; a power of two.
+    r : int, default=DEFAULT_SCRYPT_R
+        scrypt block size.
+    p : int, default=DEFAULT_SCRYPT_P
+        scrypt parallelisation.
 
     Returns
     -------
@@ -429,8 +453,12 @@ def rewrap_wrapped_key_file(
         The current passphrase, used to unwrap the data key.
     new_passphrase : str
         The non-empty replacement passphrase whose derived key re-wraps the same data key.
-    n, r, p : int, optional
-        scrypt cost parameters for the new KEK.
+    n : int, default=DEFAULT_SCRYPT_N
+        scrypt CPU and memory cost of the new key-encryption key.
+    r : int, default=DEFAULT_SCRYPT_R
+        scrypt block size of the new key-encryption key.
+    p : int, default=DEFAULT_SCRYPT_P
+        scrypt parallelisation of the new key-encryption key.
 
     Returns
     -------

@@ -52,7 +52,7 @@ class HubCheckpoint:
 
         Parameters
         ----------
-        journal:
+        journal : EventStore
             Current caller-owned journal to verify against the retained chain.
 
         Returns

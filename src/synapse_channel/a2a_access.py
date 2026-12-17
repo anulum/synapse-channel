@@ -35,6 +35,13 @@ class A2AAccessPolicy:
     ) -> tuple[tuple[str, ...], tuple[str, ...]]:
         """Return normalised origins and authorities, in that order.
 
+        Parameters
+        ----------
+        allowed_origins : Sequence[str]
+            Browser origins to accept; each is normalised.
+        allowed_authorities : Sequence[str]
+            Host authorities to accept; each is normalised.
+
         Raises
         ------
         ValueError

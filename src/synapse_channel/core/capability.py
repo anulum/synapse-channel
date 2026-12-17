@@ -355,6 +355,25 @@ class CapabilityRegistry:
         dispatchable : bool, default=True
             Whether automated dispatchers may consider this seat. Defaults to
             ``True``.
+        description : str, default=""
+            Human-facing summary of the agent.
+        skills : Iterable[str], default=()
+            Skills the agent advertises.
+        task_classes : Iterable[str], default=()
+            Task classes the agent accepts.
+        model : str, default=""
+            Model the agent runs.
+        project : str, default=""
+            Project the card is scoped to.
+        manifest_digest : str, default=""
+            Digest of the agent's capability manifest.
+        contracts : object, default=()
+            Capability contracts the agent offers; validated on registration.
+        meta : dict[str, Any] | None, default=None
+            Extra card metadata; ``None`` records none.
+        signature : object, default=None
+            Card signature verified against the trust bundle; ``None`` when
+            unsigned.
         now : float | None, default=None
             Override for the current wall-clock time, in seconds.
 

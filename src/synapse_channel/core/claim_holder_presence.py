@@ -162,6 +162,8 @@ def abandoned_claims(
         Names with a bound socket.
     now : float
         The current monotonic clock value.
+    subject : Callable[[TaskClaim], str], default=liveness_subject
+        Returns the liveness subject that holds a claim.
 
     Returns
     -------

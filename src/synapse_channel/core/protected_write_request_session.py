@@ -30,17 +30,17 @@ class ProtectedWriteRequestSession:
 
     Parameters
     ----------
-    limits:
+    limits : ProtectedWriteProposalLimits
         Authority-owned representation and proposal limits.
-    current_enrollments:
+    current_enrollments : Callable[[], Mapping[str, ProtectedSessionEnrollment]]
         Live registry shared with the authority's mutation actor.
-    replay_cache:
+    replay_cache : MessageReplayCache
         Shared cache backed by the transport's durable nonce ledger.
-    clock:
+    clock : Callable[[], float]
         Trusted authority clock in Unix seconds.
-    dispatch:
+    dispatch : Callable[[AuthenticatedProtectedRequest], Awaitable[bytes]]
         Existing actor-bound protected handlers, never a frontend callback.
-    reason_codes:
+    reason_codes : frozenset[str]
         Enrolled response vocabulary.
 
     Notes
@@ -75,7 +75,7 @@ class ProtectedWriteRequestSession:
 
         Parameters
         ----------
-        raw:
+        raw : str | bytes
             Original client JSON, independently decoded here before dispatch.
 
         Returns

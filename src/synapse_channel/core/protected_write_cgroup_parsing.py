@@ -25,7 +25,7 @@ def parse_protected_cgroup_events(raw: bytes) -> ProtectedCgroupEvents:
 
     Parameters
     ----------
-    raw:
+    raw : bytes
         Original event bytes, bounded to 4096 bytes. Unknown kernel fields may be
         retained by callers; populated/frozen each require an exact binary value.
 
@@ -63,7 +63,7 @@ def parse_protected_cgroup_type(raw: bytes) -> str:
 
     Parameters
     ----------
-    raw:
+    raw : bytes
         Original nonroot cgroup.type bytes, bounded to 128 bytes.
 
     Returns
@@ -95,7 +95,7 @@ def parse_protected_cgroup_membership(raw: bytes) -> str:
 
     Parameters
     ----------
-    raw:
+    raw : bytes
         Original process membership bytes, bounded to 4096 bytes.
 
     Returns

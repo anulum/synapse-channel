@@ -308,15 +308,15 @@ def verify_protected_execution_observations(
 
     Parameters
     ----------
-    prepared:
+    prepared : PreparedProtectedWrite
         Trusted immutable preparation with enrolled domain verifiers and roots.
-    begun:
+    begun : ProtectedWriteReservation
         Exact retained authority begin binding execution consumption.
-    service_journal:
+    service_journal : EventStore
         Enrolled existing execution journal.
-    read_evidence:
+    read_evidence : Callable[[Mapping[str, object], int], bytes]
         Bounded immutable-store reader receiving a read-only ContentRef and cap.
-    max_total_evidence_bytes:
+    max_total_evidence_bytes : int
         Positive aggregate bound across all referenced observations.
 
     Returns
@@ -362,21 +362,21 @@ def verify_protected_execution_final_state(
 
     Parameters
     ----------
-    prepared:
+    prepared : PreparedProtectedWrite
         Independently verified preparation with enrolled identities and budgets.
-    begun:
+    begun : ProtectedWriteReservation
         Exact trusted begin binding the retained execution, not a fresh permit.
-    service_journal:
+    service_journal : EventStore
         Enrolled journal of the completed execution.
-    read_evidence:
+    read_evidence : Callable[[Mapping[str, object], int], bytes]
         Enrolled bounded immutable evidence reader.
-    max_total_evidence_bytes:
+    max_total_evidence_bytes : int
         Aggregate bound passed to complete observation verification.
-    root_descriptors:
+    root_descriptors : Mapping[str, int]
         Borrowed descriptors for exactly the prepared enrolled roots.
-    owner_uid:
+    owner_uid : int
         Enrolled owner of all traversed directories and objects.
-    max_total_content_bytes:
+    max_total_content_bytes : int
         Positive exact aggregate bound for final file sizes. Aliased declared
         paths count separately because each receives its own descriptor check.
 

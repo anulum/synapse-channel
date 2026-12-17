@@ -107,6 +107,15 @@ async def renew_lock(
     hub has a different welcome session and is refused before mutation. Unknown
     replies are never retried; the supervisor stops its command instead.
 
+    Parameters
+    ----------
+    profile : LockRelease
+        Original authenticated identity and pinned lease generation.
+    hub_id : str
+        Id of the hub that granted the lease; another hub is refused.
+    session : str
+        Renewal session the granting hub advertised in its welcome.
+
     Returns
     -------
     tuple[int, float | None, str]
@@ -172,14 +181,20 @@ async def supervise_locked_command(
 
     Parameters
     ----------
-    command, runner
-        Owned executable arguments and cancellation-safe subprocess runner.
-    profile
+    command : list[str]
+        Owned executable and its arguments.
+    runner : Callable[[list[str]], Awaitable[int]]
+        Cancellation-safe subprocess runner that returns the exit status.
+    profile : LockRelease
         Original authenticated identity and pinned lease generation.
-    hub_id, session
-        Actual acquisition hub and advertised renewal session.
-    duration, acquired_at
-        Confirmed lease duration and conservative monotonic request start.
+    hub_id : str
+        Id of the hub that granted the lease.
+    session : str
+        Renewal session the granting hub advertised.
+    duration : float
+        Confirmed lease duration, in seconds.
+    acquired_at : float
+        Conservative event-loop time at which the acquisition was requested.
 
     Returns
     -------

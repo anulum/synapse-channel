@@ -357,6 +357,15 @@ def _cmd_federated(args: argparse.Namespace) -> int:
 def _federated_stores(primary: str, db: str, peers: list[str]) -> dict[str, str]:
     """Resolve the primary DB plus every ``--peer HUB=PATH`` into hub-keyed stores.
 
+    Parameters
+    ----------
+    primary : str
+        Hub id that keys the primary store.
+    db : str
+        Path of the primary event store.
+    peers : list[str]
+        ``HUB=PATH`` specifications of the peer stores.
+
     Raises
     ------
     ValueError

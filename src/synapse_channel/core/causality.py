@@ -282,6 +282,8 @@ def run_causality(
         Fail-closed ceiling on coordination events folded into the graph;
         exceeding it raises instead of exhausting memory. ``None`` or ``0``
         lifts the ceiling. Defaults to :data:`DEFAULT_MAX_GRAPH_NODES`.
+    key_file : str | Path | None, default=None
+        Owner-only SQLCipher key for an encrypted event store.
 
     Returns
     -------

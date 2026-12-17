@@ -70,11 +70,11 @@ def protected_admission_event_payload(
 
     Parameters
     ----------
-    request:
+    request : str | bytes
         Original admit request already authenticated by the controller.
-    context:
+    context : ProtectedAdmissionContext
         Server-resolved admission context; sequence comes from the journal later.
-    limits:
+    limits : ProtectedWriteProposalLimits
         Explicit enrollment representation limits.
 
     Returns
@@ -116,15 +116,15 @@ def restore_protected_admission(
 
     Parameters
     ----------
-    event:
+    event : StoredEvent
         Admission event from the authoritative journal.
-    store:
+    store : ReadableEventLog
         The same journal containing its completed operation and commit marker.
-    state:
+    state : SynapseState
         Replay candidate containing the historical claim prefix.
-    policies:
+    policies : Mapping[str, ProtectedAdmissionReplayPolicy]
         Server-retained policies keyed by exact enrollment revision.
-    through_seq:
+    through_seq : int | None, default=None
         Optional historical prefix; cannot cut through an atomic admission.
 
     Raises

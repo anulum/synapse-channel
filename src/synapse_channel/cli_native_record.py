@@ -202,15 +202,20 @@ def exchange_record(
     ----------
     record : dict[str, Any]
         The record fields.
-    uri, seat, token : str
-        Hub address, the recording seat the connection is made as, and the
-        shared-secret token of a secured hub.
-    idem_key : str or None
+    uri : str
+        Hub address.
+    seat : str
+        Recording seat the connection is made as.
+    token : str | None
+        Shared-secret token of a secured hub; ``None`` for an open hub.
+    idem_key : str | None, default=None
         Retry key; derived from the record when omitted.
-    agent_factory : callable
+    agent_factory : AgentFactory, default=SynapseAgent
         Client factory.
-    ready_timeout, reply_timeout : float
-        Seconds to wait for the hub's welcome and for its verdict.
+    ready_timeout : float, default=5.0
+        Seconds to wait for the hub's welcome.
+    reply_timeout : float, default=10.0
+        Seconds to wait for the hub's verdict.
 
     Returns
     -------

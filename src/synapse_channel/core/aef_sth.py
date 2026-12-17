@@ -163,6 +163,15 @@ def sign_aef_sth(
     The timestamp is the last receipt's ``issued_at``, so the same log always
     gives the same tree head; it is not a freshness signal.
 
+    Parameters
+    ----------
+    receipts : Sequence[Mapping[str, object]]
+        Every receipt of the log, in order; it must not be empty.
+    hub_id : str
+        Hub whose log the head covers; with the key it derives the log id.
+    signing_key : ReceiptSigningKey
+        The log's receipt signing key.
+
     Raises
     ------
     AefEmissionError

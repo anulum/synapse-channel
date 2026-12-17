@@ -185,9 +185,9 @@ def _add_peer_token_file(hub: argparse.ArgumentParser, stem: str) -> None:
 
     Parameters
     ----------
-    hub:
+    hub : argparse.ArgumentParser
         The ``synapse hub`` parser.
-    stem:
+    stem : str
         The peer kind's option stem, such as ``claim-peer`` or ``multihub-watch``.
     """
     hub.add_argument(
@@ -205,7 +205,7 @@ def _add_hub_journal_args(hub: argparse.ArgumentParser) -> None:
 
     Parameters
     ----------
-    hub:
+    hub : argparse.ArgumentParser
         The ``synapse hub`` parser.
     """
     hub.add_argument(

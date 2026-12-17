@@ -71,6 +71,11 @@ def parse_spec(spec: str) -> tuple[str, str]:
     Only the first colon separates the two, so a model name that itself contains
     colons (``ollama:gemma3:1b``) survives intact.
 
+    Parameters
+    ----------
+    spec : str
+        ``PROVIDER[:MODEL]`` participant specification.
+
     Raises
     ------
     ValueError
@@ -94,6 +99,16 @@ def build_deliberants(
     A provider may appear several times on one panel (two independent ``claude``
     seats, say); the second and later occurrences get ``-2``, ``-3`` … identity
     suffixes so every turn result names a distinct seat.
+
+    Parameters
+    ----------
+    specs : Sequence[str]
+        ``PROVIDER[:MODEL]`` specifications, one per participant.
+    timeout : float
+        Per-turn timeout given to every participant, in seconds.
+    args : argparse.Namespace | None, default=None
+        Parsed command line forwarded to each participant; ``None`` forwards
+        none.
 
     Raises
     ------

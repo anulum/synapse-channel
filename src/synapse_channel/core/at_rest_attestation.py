@@ -206,6 +206,14 @@ def verify_attestation(policy: AttestationPolicy, evidence: AttestationEvidence)
     Success verifies this software statement only. It does not establish
     hardware measurement, quote authenticity or challenge freshness.
 
+    Parameters
+    ----------
+    policy : AttestationPolicy
+        Attestation policy the evidence must match: algorithm, policy id and
+        PCR values.
+    evidence : AttestationEvidence
+        Operator-supplied evidence to verify against ``policy``.
+
     Raises
     ------
     ValueError

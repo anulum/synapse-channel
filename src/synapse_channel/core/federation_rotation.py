@@ -148,10 +148,14 @@ def rotate_bundle(
         POSIX time the fresh lifetime is measured from.
     lifetime_seconds : float
         How long the rotated bundle is valid; must be positive.
-    add_signing_keys, add_pins : iterable of str, optional
-        Fresh signing key ids and certificate pins to introduce (kept alongside the old).
-    retire_signing_keys, retire_pins : iterable of str, optional
-        Signing key ids and certificate pins to drop; each must be present in the bundle.
+    add_signing_keys : Iterable[str], default=()
+        Fresh signing key ids to introduce beside the old ones.
+    add_pins : Iterable[str], default=()
+        Fresh certificate pins to introduce beside the old ones.
+    retire_signing_keys : Iterable[str], default=()
+        Signing key ids to drop; each must be in the bundle.
+    retire_pins : Iterable[str], default=()
+        Certificate pins to drop; each must be in the bundle.
 
     Returns
     -------

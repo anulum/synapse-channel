@@ -58,13 +58,13 @@ def protected_transition_event_payload(
 
     Parameters
     ----------
-    previous:
+    previous : ProtectedWriteReservation
         Exact immutable predecessor.
-    request:
+    request : str | bytes
         Original authenticated transition request.
-    context:
+    context : ProtectedTransitionContext
         Server-resolved principal/session/role; sequence comes from the journal.
-    policy:
+    policy : ProtectedAdmissionReplayPolicy
         Explicit enrollment policy.
 
     Returns
@@ -112,21 +112,21 @@ def finalize_protected_transition(
 
     Parameters
     ----------
-    response:
+    response : dict[str, object]
         Private draft provided by EventStore.
-    sequences:
+    sequences : tuple[int, ...]
         Actual mutation sequences; one transition event is required.
-    candidate:
+    candidate : SynapseState
         Private actor-owned candidate, published only after commit.
-    previous:
+    previous : ProtectedWriteReservation
         Exact predecessor used by the controller.
-    request:
+    request : str | bytes
         Original authenticated transition request.
-    context:
+    context : ProtectedTransitionContext
         Server context; its sequence is replaced with the actual event sequence.
-    policy:
+    policy : ProtectedAdmissionReplayPolicy
         Enrollment and local retained-evidence verifier.
-    sign_response:
+    sign_response : Callable[[dict[str, object]], Mapping[str, object]]
         Trusted local signer without external I/O or live-state mutation.
 
     Returns
@@ -190,15 +190,15 @@ def restore_protected_transition(
 
     Parameters
     ----------
-    event:
+    event : StoredEvent
         Protected transition event from the journal.
-    store:
+    store : ReadableEventLog
         The same authoritative operation journal.
-    state:
+    state : SynapseState
         Replay candidate with the exact predecessor already reconstructed.
-    policies:
+    policies : Mapping[str, ProtectedAdmissionReplayPolicy]
         Retained enrollment policies and local evidence verifiers.
-    through_seq:
+    through_seq : int | None, default=None
         Optional complete historical prefix.
 
     Raises

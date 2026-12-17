@@ -100,13 +100,13 @@ def recheck_authenticated_protected_request(
 
     Parameters
     ----------
-    authenticated:
+    authenticated : AuthenticatedProtectedRequest
         Actual ingress result retained by the server, never deserialized from IPC.
-    enrollments:
+    enrollments : Mapping[str, ProtectedSessionEnrollment]
         Current registry under the authority mutation ordering.
-    authenticated_principal:
+    authenticated_principal : str
         Current authenticated principal.
-    now:
+    now : float
         Fresh trusted clock.
 
     Raises
@@ -137,14 +137,14 @@ def _validate_protected_session_scope(
 
     Parameters
     ----------
-    parsed:
+    parsed : ParsedProtectedWriteRequest
         Previously parsed request, not an authentication capability.
-    enrollments:
+    enrollments : Mapping[str, ProtectedSessionEnrollment]
         Current trusted registry; replacement and revocation must be serialized
         with authority mutation. Never use a captured stale registry snapshot.
-    authenticated_principal:
+    authenticated_principal : str
         Principal resolved by the authenticated ingress.
-    now:
+    now : float
         Fresh trusted server time.
 
     Returns
@@ -205,17 +205,17 @@ def authenticate_protected_request(
 
     Parameters
     ----------
-    raw:
+    raw : str | bytes
         Original bounded wire request; duplicate JSON keys are rejected.
-    limits:
+    limits : ProtectedWriteProposalLimits
         Operator-enrolled protocol representation bounds.
-    enrollments:
+    enrollments : Mapping[str, ProtectedSessionEnrollment]
         Current operator-owned session registry.
-    authenticated_principal:
+    authenticated_principal : str
         Transport-resolved principal; a caller-supplied sender is insufficient.
-    replay_cache:
+    replay_cache : MessageReplayCache
         Authority replay cache; deployed continuity requires its durable store.
-    now:
+    now : float
         Fresh trusted server time.
 
     Returns

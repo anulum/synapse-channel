@@ -140,17 +140,21 @@ def agent_card_from_manifest(
         Hub capability manifest entries.
     endpoint_url : str
         Absolute URL where the A2A bridge endpoint will receive requests.
-    name, description : str, optional
-        Human-facing A2A card identity.
-    documentation_url : str, optional
+    name : str, default="SYNAPSE CHANNEL"
+        Human-facing name of the A2A card.
+    description : str, default=DEFAULT_DESCRIPTION
+        Human-facing summary of what the agent does.
+    documentation_url : str, default="https://anulum.github.io/synapse-channel"
         Public documentation URL.
-    provider_organization, provider_url : str, optional
-        A2A provider metadata.
-    protocol_binding : str, optional
+    provider_organization : str, default="Anulum"
+        Organisation named as the card's provider.
+    provider_url : str, default="https://www.anulum.li"
+        Public URL of that provider organisation.
+    protocol_binding : str, default="HTTP+JSON"
         A2A interface binding; defaults to ``HTTP+JSON``.
-    protocol_version : str, optional
+    protocol_version : str, default=A2A_PROTOCOL_VERSION
         A2A protocol version advertised by this interface.
-    bearer_auth : bool, optional
+    bearer_auth : bool, default=False
         When true, declare HTTP Bearer authentication for bridge calls.
 
     Returns

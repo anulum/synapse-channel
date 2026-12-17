@@ -42,26 +42,26 @@ def execute_kernel_checked_protected_write(
 
     Parameters
     ----------
-    prepared:
+    prepared : PreparedProtectedWrite
         Fully prepared admission, retained content, effects and observations.
-    root_descriptors:
+    root_descriptors : Mapping[str, int]
         Supervisor-enrolled borrowed target directories. The mapping is copied;
         descriptor identity and exclusive custody must outlive this call.
-    subtree_descriptor:
+    subtree_descriptor : int
         Supervisor-retained actual cgroup directory bound to the writer policy.
-    kernel_policy:
+    kernel_policy : ProtectedWriterKernelPolicy
         Independently enrolled dedicated principal, namespace, exact mounts,
         retained roots and cgroup identity. Never derive an accepted policy
         from the writer's own untrusted declaration or current ambient profile.
-    current_status:
+    current_status : ProtectedWriteCurrentStatus
         Signed authority status client bound to the exact retained begin and
         enrolled authority peer. Its transport and persistent sequence source
         must have been enrolled by the trusted launcher.
-    execution_evidence:
+    execution_evidence : ProtectedExecutionEvidenceStore
         Existing private execution journal and immutable content store. Its
         operation vocabulary must match preparation; its own bounded journal
         and blob limits apply to all consumption and step/evidence records.
-    max_locks:
+    max_locks : int
         Positive upper bound on descriptors retained for declared file locks.
 
     Returns

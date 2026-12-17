@@ -43,13 +43,13 @@ class ProtectedWriteCurrent:
 
     Parameters
     ----------
-    hub:
+    hub : SynapseHub
         Durable authority whose actor orders begin checks and revocation.
-    current_enrollments:
+    current_enrollments : Callable[[], Mapping[str, ProtectedSessionEnrollment]]
         Current session registry retained by that authority.
-    clock:
+    clock : Callable[[], float]
         Trusted server clock used to recheck session freshness.
-    authorize_current:
+    authorize_current : Callable[[PreparedProtectedWrite, ProtectedWriteReservation], bool]
         Trusted, I/O-free check of the prepared proposal and current reservation.
     """
 
@@ -77,9 +77,9 @@ class ProtectedWriteCurrent:
 
         Parameters
         ----------
-        prepared:
+        prepared : PreparedProtectedWrite
             Retained proposal, admission and descriptors selected for this execution.
-        authenticated_begin:
+        authenticated_begin : AuthenticatedProtectedRequest
             Actual ingress-authenticated begin bound to its enrolled writer incarnation.
 
         Returns

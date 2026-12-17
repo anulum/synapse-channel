@@ -89,6 +89,11 @@ def normalise_endpoint(url: str) -> tuple[str, str, int, str]:
     The scheme and host are lower-cased, the default port is made explicit and
     a trailing slash is removed from the path.
 
+    Parameters
+    ----------
+    url : str
+        HTTP base URL; surrounding whitespace is ignored.
+
     Raises
     ------
     LocalEndpointError

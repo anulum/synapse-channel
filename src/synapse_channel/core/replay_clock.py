@@ -61,9 +61,9 @@ class ReplayClock:
     ----------
     window_seconds : float
         Replay window; the floor is ``high_water - window_seconds``.
-    high_water : float or None, optional
+    high_water : float | None, default=None
         A high-water mark carried over from a durable store.
-    monotonic : callable, optional
+    monotonic : Callable[[], float] | None, default=None
         Monotonic time source; the process monotonic clock by default.
     """
 

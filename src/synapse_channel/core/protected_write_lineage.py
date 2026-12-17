@@ -44,11 +44,11 @@ def read_protected_lineage(
 
     Parameters
     ----------
-    state:
+    state : SynapseState
         Trusted actor-consistent state snapshot, never concurrently mutable input.
-    reservation_id:
+    reservation_id : str
         Exact authorized reservation identifier, not a broadcast or scope query.
-    max_reservations:
+    max_reservations : int
         Positive enrolled history budget bounding the entire traversal.
 
     Returns

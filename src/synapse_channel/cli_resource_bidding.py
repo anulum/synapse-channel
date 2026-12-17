@@ -157,23 +157,27 @@ async def _resource_bids(
 
     Parameters
     ----------
-    uri, name : str
-        Hub URI and temporary query identity.
+    uri : str
+        Hub endpoint to connect to.
+    name : str
+        Temporary query identity.
     task_id : str
         Board task id to evaluate.
-    token : str or None, optional
+    token : str | None, default=None
         Shared-secret token for a secured hub.
-    agent_factory : AgentFactory, optional
+    agent_factory : AgentFactory, default=SynapseAgent
         Client factory, injectable for tests.
-    ready_timeout, response_timeout : float, optional
-        Hub readiness and snapshot response timeouts.
-    resource_kind : str or None, optional
+    ready_timeout : float, default=5.0
+        Seconds to wait for the hub to become ready.
+    response_timeout : float, default=2.0
+        Seconds to wait for each snapshot.
+    resource_kind : str | None, default=None
         Optional exact resource-kind filter.
-    limit : int, optional
+    limit : int, default=5
         Maximum candidate count.
-    include_zero : bool, optional
+    include_zero : bool, default=False
         Include zero-score resource offers for diagnostics.
-    as_json : bool, optional
+    as_json : bool, default=False
         Print JSON instead of compact text.
 
     Returns

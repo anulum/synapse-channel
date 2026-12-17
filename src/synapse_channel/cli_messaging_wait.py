@@ -505,86 +505,88 @@ async def _wait(
 
     Parameters
     ----------
-    uri, name : str
-        Hub URI and the connecting identity (keep it distinct from the sender
-        name so a waiter and a one-shot ``send`` for the same project never clash).
+    uri : str
+        Hub endpoint to connect to.
+    name : str
+        Identity to connect as. Keep it distinct from the sender name, so a
+        waiter and a one-shot ``send`` for the same project never clash.
     for_name : str
         Whose messages to wake on; a chat matches when its target addresses
         ``for_name`` — one agent, a group glob (``quantum/*``), or a broadcast.
     timeout : float
         Seconds to wait; ``0`` waits indefinitely.
-    directed_only : bool, optional
+    directed_only : bool, default=False
         When ``True``, wake only on messages that name ``for_name`` (or a group it
         is in), not on broadcasts — broadcasts are left for a later ``syn-inbox``.
-    roles : tuple[str, ...], optional
+    roles : tuple[str, ...], default=()
         Full ``<project>/<role>`` names this waiter also answers to, so a message
         addressed to a role it holds wakes it as if addressed by name. Empty by
         default.
-    wake_jitter : float, optional
+    wake_jitter : float, default=0.0
         Seconds of random delay added before exiting on a *broadcast* wake (a
         message to ``all`` or a glob/list that reaches many waiters). A broadcast
         wakes every terminal at once; without jitter their agents all re-invoke in
         the same instant and the provider rate-limits the burst. Jitter spreads the
         wakes over ``[0, wake_jitter]`` so each reacts but not simultaneously. A
         one-to-one directed message wakes immediately (no herd). ``0`` disables it.
-    agent_factory : AgentFactory, optional
+    agent_factory : AgentFactory, default=SynapseAgent
         Factory for the client agent; injectable for testing.
-    jitter_func : JitterFunction, optional
+    jitter_func : JitterFunction, default=random.uniform
         Function used to compute broadcast wake jitter.
-    token : str or None, optional
+    token : str | None, default=None
         Shared-secret token for a secured hub.
-    ready_timeout : float, optional
+    ready_timeout : float, default=5.0
         Seconds to wait for the hub connection readiness event.
-    poll_interval : float, optional
+    poll_interval : float, default=0.1
         Seconds to wait between wake checks.
-    mailbox : bool, optional
+    mailbox : bool, default=False
         When ``True``, the waiter runs in mailbox mode: it declares ``for_name`` as
         the identity to replay for, so a directed message that arrived while it was
         disconnected (a reconnect or re-arm gap) is replayed on connect and wakes it,
         instead of sitting unread until an unrelated wake. Off by default.
-    mailbox_cursor_path : pathlib.Path or None, optional
+    mailbox_cursor_path : Path | None, default=None
         File holding the ``since_seq`` cursor to resume the mailbox from, read on
         entry and rewritten from the agent's advanced cursor on exit. Persisting it
         across re-arms is what stops each fresh waiter process from being replayed —
         and waking on — the whole retained backlog again. A missing file anchors at
         the hub tip. ``None`` disables persistence (the mailbox replays the whole
         window each connect).
-    mailbox_since : int or None, optional
+    mailbox_since : int | None, default=None
         Explicit ``--since`` sequence. It overrides the file, including ``0`` for
         the retained window. ``None`` reads the file.
-    wake_capability : str, optional
+    wake_capability : str, default=WAKE_PASSIVE
         Receiver capability declared to the hub. A bare wait socket defaults to
         ``passive`` because receiving a frame does not prove an agent pane was woken.
-    owner_lease_path : pathlib.Path or None, optional
+    owner_lease_path : Path | None, default=None
         File holding this connection name's hub ownership-lease token (see
         :mod:`synapse_channel.owner_lease`). When set, the waiter opts into the
         hub's ownership lease: it presents the stored token so a re-arm re-takes
         its own name, and persists a freshly granted one, so a stranger cannot
         squat the waiter identity in a re-arm gap. ``None`` disables lease
         participation (classic first-come semantics).
-    identity_key_path : str or None, optional
+    identity_key_path : str | None, default=None
         PEM file of the Ed25519 identity key signing the registration — for the
         production waiter, the auto-provisioned machine key
         (:mod:`synapse_channel.machine_identity`), so a first-use hub pins the
         waiter name to this machine. ``None`` registers unsigned.
-    identity_key_id : str, optional
+    identity_key_id : str, default=""
         Key id carried in the registration signature envelope.
-    capability_card_path : pathlib.Path or None, optional
+    capability_card_path : Path | None, default=None
         JSON dispatch card re-registered for ``for_name`` on every (re)connect
         (persistent advertise), so automated dispatch can discover this seat
         across reconnects and hub restarts. An unreadable or malformed card is
         reported and the wait continues unregistered — registration is
         best-effort and must never silence the waiter.
-    capability_refresh_seconds : float, optional
+    capability_refresh_seconds : float, default=21_600.0
         Re-advertise the card at this interval while the wait blocks (default
         21,600 seconds = 6 hours), so a healthy long-lived waiter never lets
         its 24-hour registration lapse. ``0`` disables periodic refresh.
-    parent_pid : int or None, optional
+    parent_pid : int | None, default=None
         Process that started this wait (a pane bridge). The wait stops with it:
         on Linux the kernel sends ``SIGTERM`` when that process exits, and on
         every platform the wait ends with ``2`` within one poll interval once its
         parent changes. ``None`` (the default) binds to nothing.
-    takeover : bool, optional
+    takeover : bool, default=True
         Whether the connection may take its name over from an earlier holder
         (the default, so a re-arm evicts its own ghost). ``False`` registers
         only a free name: a live holder is never displaced, and the wait ends

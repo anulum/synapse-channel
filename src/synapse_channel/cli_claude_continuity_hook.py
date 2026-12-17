@@ -154,9 +154,11 @@ def run_hook(
     ----------
     args : argparse.Namespace
         Parsed options, including ``--event``.
-    stdin, stdout : TextIO
-        The hook's input and reply streams.
-    launcher : callable, optional
+    stdin : TextIO
+        Stream the lifecycle event is read from.
+    stdout : TextIO
+        Stream the hook's reply is written to.
+    launcher : Launcher, default=process_launch.run
         The process runner; tests replace it.
 
     Returns

@@ -144,19 +144,27 @@ async def _directory(
 
     Parameters
     ----------
-    uri, name : str
-        Hub URI and query identity.
-    token : str or None, optional
+    uri : str
+        Hub endpoint to query.
+    name : str
+        Identity the directory query connects as.
+    token : str | None, default=None
         Shared-secret token for a secured hub.
-    agent_factory : AgentFactory, optional
+    agent_factory : AgentFactory, default=SynapseAgent
         Client factory, injectable for tests.
-    ready_timeout : float, optional
+    ready_timeout : float, default=5.0
         Seconds to wait for the hub welcome handshake.
-    response_timeout : float, optional
+    response_timeout : float, default=2.0
         Seconds to wait for both manifest and state snapshots.
-    filter_agent, task_class, skill, resource_kind : str or None, optional
-        Exact-match filters.
-    as_json : bool, optional
+    filter_agent : str | None, default=None
+        Keep only this exact agent; ``None`` keeps every agent.
+    task_class : str | None, default=None
+        Keep only agents advertising this exact task class.
+    skill : str | None, default=None
+        Keep only agents advertising this exact skill.
+    resource_kind : str | None, default=None
+        Keep only agents offering this exact resource kind.
+    as_json : bool, default=False
         Print stable JSON instead of compact text.
 
     Returns

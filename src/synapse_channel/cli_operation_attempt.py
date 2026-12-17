@@ -61,17 +61,21 @@ async def request_attempt(
 
     Parameters
     ----------
-    uri, actor : str
-        Hub URI and the identity to connect as.
+    uri : str
+        Hub endpoint to connect to.
+    actor : str
+        Identity to connect as.
     fields : dict[str, Any]
         The request fields, ``idem_key`` included.
-    token : str or None
+    token : str | None
         Shared-secret token for a secured hub.
-    ready_timeout, result_timeout : float
-        Seconds to await readiness and the answer.
+    ready_timeout : float
+        Seconds to wait for the hub to become ready.
+    result_timeout : float
+        Seconds to wait for the answer.
     json_output : bool
         Print the answer as JSON.
-    agent_factory : AgentFactory, optional
+    agent_factory : AgentFactory, default=SynapseAgent
         Client factory; injectable for testing.
 
     Returns

@@ -42,6 +42,11 @@ class _DiscardingSink(io.RawIOBase):
     def write(self, data: Any, /) -> int:
         """Accept ``data`` and drop it.
 
+        Parameters
+        ----------
+        data : Any
+            Bytes-like data, counted and discarded.
+
         Returns
         -------
         int

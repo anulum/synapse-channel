@@ -138,29 +138,29 @@ def execute_prepared_protected_write(
 
     Parameters
     ----------
-    prepared:
+    prepared : PreparedProtectedWrite
         Complete trusted admission, immutable bytes, permissions and observations.
-    root_descriptors:
+    root_descriptors : Mapping[str, int]
         Borrowed operator-enrolled root descriptors, copied before execution.
-    owner_uid:
+    owner_uid : int
         Enrolled filesystem writer owner.
-    service_journal:
+    service_journal : EventStore
         Separately enrolled bounded execution-evidence database.
-    max_journal_operations:
+    max_journal_operations : int
         Positive total retained operation budget.
-    max_locks:
+    max_locks : int
         Positive retained lock descriptor budget.
-    max_evidence_bytes:
+    max_evidence_bytes : int
         Positive per-step immutable evidence byte budget.
-    verify_current:
+    verify_current : Callable[[], ProtectedWriteReservation]
         Trusted current authority verifier returning the exact still-open begin.
         Must perform the real actor-consistent begin/custody/trust check.
-    verify_isolation:
+    verify_isolation : Callable[[], bool]
         Enrolled OS-principal/topology verifier; requires exactly True.
-    store_evidence:
+    store_evidence : Callable[[bytes], Mapping[str, object]]
         Enrolled immutable storage writer returning a ContentRef for supplied
         bytes. Its domain verifier must verify those exact bytes and digest.
-    read_evidence:
+    read_evidence : Callable[[Mapping[str, object], int], bytes]
         Enrolled bounded readback of that exact reference. Receives a read-only
         reference and maximum byte count; must return immutable bytes. A writer's
         returned reference alone never proves successful evidence storage.

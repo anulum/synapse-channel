@@ -45,9 +45,9 @@ def capture_protected_cgroup_controls(
 
     Parameters
     ----------
-    directory_fd:
+    directory_fd : int
         Independently retained cgroup v2 subtree directory.
-    max_depth:
+    max_depth : int, default=64
         Positive ancestor budget including subtree and kernel cgroup root.
 
     Returns
@@ -128,7 +128,7 @@ def verify_protected_cgroup_controls(
 
     Parameters
     ----------
-    levels:
+    levels : tuple[ProtectedCgroupControlLevel, ...]
         Trusted retained result of actual complete control ancestry capture.
         Never a caller-deserialised chain or a replacement for namespace enrollment.
 

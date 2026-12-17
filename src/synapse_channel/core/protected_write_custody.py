@@ -39,7 +39,7 @@ class ProtectedClaimCustody:
 
         Parameters
         ----------
-        claim:
+        claim : TaskClaim
             Live authoritative claim validated inside the mutation actor.
 
         Returns
@@ -69,13 +69,13 @@ class ProtectedClaimCustody:
 
         Parameters
         ----------
-        task_id:
+        task_id : str
             Incoming task identity.
-        worktree:
+        worktree : str
             Incoming display worktree.
-        paths:
+        paths : tuple[str, ...]
             Normalized incoming display paths.
-        path_identity:
+        path_identity : ClaimScopeIdentity | None
             Optional incoming canonical identity.
 
         Returns

@@ -222,6 +222,10 @@ def deliver_push_notification(
         UUID is generated when omitted.
     retry_delays_seconds : Sequence[float], default=DEFAULT_PUSH_RETRY_DELAYS_SECONDS
         Finite delays before retries; validated by the bounded retry engine.
+    sleep : Sleeper, default=time.sleep
+        Sleeper that waits out each retry delay; injected in tests.
+    clock : Clock, default=time.time
+        Wall clock that stamps each failed attempt; injected in tests.
 
     Returns
     -------

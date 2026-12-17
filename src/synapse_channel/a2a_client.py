@@ -181,6 +181,15 @@ class A2AOutboundClient:
     ) -> JsonMap:
         """POST ``/message:send`` with a ROLE_USER text part.
 
+        Parameters
+        ----------
+        text : str
+            Plain-text body sent as the message's single text part.
+        message_id : str | None, default=None
+            Message id to send; ``None`` generates an ``outbound-`` id.
+        metadata : Mapping[str, Any] | None, default=None
+            Optional message metadata, copied into the request when non-empty.
+
         Returns
         -------
         JsonMap
@@ -236,6 +245,13 @@ class A2AOutboundClient:
         message_id: str | None = None,
     ) -> JsonMap:
         """Discover Agent Card, send ``text``, then GET the resulting task.
+
+        Parameters
+        ----------
+        text : str
+            Plain-text body of the message to send.
+        message_id : str | None, default=None
+            Message id to send; ``None`` lets the client generate one.
 
         Returns
         -------

@@ -61,21 +61,23 @@ async def _task_action(
 
     Parameters
     ----------
-    uri, name : str
-        Hub URI and the author's display name.
-    token : str or None
+    uri : str
+        Hub endpoint to connect to.
+    name : str
+        Display name of the author.
+    token : str | None
         Shared-secret token for a secured hub.
     confirm_type : str
         Message type the hub broadcasts to confirm the write.
-    send : Callable
+    send : Callable[[SynapseAgent], Awaitable[None]]
         Coroutine that performs the write on the connected agent.
-    render : Callable
+    render : Callable[[dict[str, Any]], str]
         Formats the confirmation message into a line for stdout.
-    agent_factory : AgentFactory, optional
+    agent_factory : AgentFactory, default=SynapseAgent
         Factory for the client agent; injectable for testing.
-    attempts : int, optional
+    attempts : int, default=60
         Number of confirmation polling attempts.
-    ready_timeout : float, optional
+    ready_timeout : float, default=5.0
         Seconds to wait for connection readiness.
 
     Returns

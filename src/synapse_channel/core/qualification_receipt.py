@@ -485,17 +485,17 @@ def verify_receipt(
 
     Parameters
     ----------
-    document:
+    document : object
         Parsed receipt object.
-    artefact:
+    artefact : Path
         Wheel file or git directory the receipt claims.
-    report:
+    report : bytes
         JUnit XML bytes named by the receipt.
-    public_key:
+    public_key : bytes
         Raw signature-suite public key.
-    target_platform:
+    target_platform : str
         Operating system the receipt is being asked to qualify.
-    git_runner:
+    git_runner : _GitRunner | None, default=None
         Command runner used to read a git tree. A wheel receipt does not call it.
     """
     shaped = _shape(document)

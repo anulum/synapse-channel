@@ -35,7 +35,7 @@ class AefDurableReceiptIndex:
 
     Parameters
     ----------
-    path:
+    path : str | Path
         SQLite database path. This may be the hub event-store path: the AEF
         index uses its own table and does not touch legacy event rows.
     key_file, key:

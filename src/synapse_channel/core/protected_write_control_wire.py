@@ -47,7 +47,7 @@ class ProtectedWriteControlBinding:
 
         Parameters
         ----------
-        max_payload_bytes:
+        max_payload_bytes : int
             Authority's positive maximum UTF-8 bytes, including JSON syntax.
 
         Raises
@@ -77,11 +77,11 @@ class ProtectedWriteControlBinding:
 
         Parameters
         ----------
-        kind:
+        kind : str
             ``hello``, ``request``, ``result`` or ``refused``; no ordinary/operator operation.
-        sequence:
+        sequence : int
             Zero for hello; positive monotonic correlation for other messages.
-        data:
+        data : str
             Empty for hello/refused; unchanged raw signed client or authority text.
 
         Returns
@@ -112,7 +112,7 @@ class ProtectedWriteControlBinding:
 
         Parameters
         ----------
-        raw:
+        raw : bytes
             Complete private payload without its already checked length prefix.
         kind, sequence:
             Expected operation and correlation assigned by this channel.
@@ -158,9 +158,9 @@ async def read_protected_write_control_frame(
 
     Parameters
     ----------
-    reader:
+    reader : asyncio.StreamReader
         Actual private stream, owned by the caller.
-    policy:
+    policy : ProtectedWriteControlPolicy
         Enrollment bound checked before allocating or reading the payload.
 
     Returns
@@ -188,9 +188,9 @@ def decode_protected_write_control_hello(
 
     Parameters
     ----------
-    raw:
+    raw : bytes
         Actual authority greeting, without the length prefix.
-    policy:
+    policy : ProtectedWriteControlPolicy
         Independently enrolled expected continuity and frontend incarnation.
 
     Returns

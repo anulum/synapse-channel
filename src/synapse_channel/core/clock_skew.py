@@ -82,6 +82,11 @@ def format_clock_skew(seconds: float) -> str:
 def parse_clock_skew_spec(value: str) -> tuple[str, float]:
     """Parse a ``HUB=SECONDS`` clock-skew CLI value.
 
+    Parameters
+    ----------
+    value : str
+        ``HUB=SECONDS`` command-line value.
+
     Raises
     ------
     ValueError

@@ -64,9 +64,9 @@ class OutboundSender:
 
     Parameters
     ----------
-    send_timeout : float
+    send_timeout : float, default=DEFAULT_SEND_TIMEOUT
         Positive finite write deadline, in seconds.
-    close_timeout : float
+    close_timeout : float, default=DEFAULT_CLOSE_TIMEOUT
         Positive finite graceful close deadline, in seconds.
     """
 

@@ -86,15 +86,15 @@ def make_protected_transition_response(
 
     Parameters
     ----------
-    source:
+    source : Mapping[str, object]
         Canonical already parsed and authenticated request fields.
-    request_digest:
+    request_digest : str
         Digest retained by the request parser, not supplied in the body.
-    disposition:
+    disposition : str
         Actor-selected accepted or conflict disposition.
-    now:
+    now : float
         Trusted authority time sampled under the actor.
-    previous:
+    previous : ProtectedWriteReservation | None
         Eligible current reservation; None only for an identity conflict.
 
     Returns

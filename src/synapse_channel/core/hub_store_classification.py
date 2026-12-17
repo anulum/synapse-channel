@@ -109,7 +109,7 @@ class UnclassifiedTableError(SynapseError, ValueError):
 
     Parameters
     ----------
-    names : tuple of str
+    names : tuple[str, ...]
         Table names the catalogue does not classify, in sorted order.
     """
 
@@ -128,7 +128,7 @@ class MissingClassifiedTableError(SynapseError, ValueError):
 
     Parameters
     ----------
-    names : tuple of str
+    names : tuple[str, ...]
         Pinned table names the live database did not create, in sorted order.
     """
 

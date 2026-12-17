@@ -176,17 +176,27 @@ async def query_status(
 
     Parameters
     ----------
-    uri, name : str
-        Hub URI and the caller's display name; the probe connects as ``<name>-status``.
-    agent_factory : AgentFactory, optional
+    uri : str
+        Hub endpoint to connect to.
+    name : str, default="USER"
+        Display name of the caller; the probe connects as ``<name>-status``.
+    agent_factory : AgentFactory, default=SynapseAgent
         Factory for the client agent; injectable for testing.
-    token : str or None, optional
+    token : str | None, default=None
         Shared-secret token for a secured hub.
-    ready_timeout : float, optional
+    ready_timeout : float, default=5.0
         Seconds to await the welcome handshake before treating the hub as down.
-    attempts : int, optional
+    attempts : int, default=50
         Poll attempts (50 ms each) for both snapshots to arrive. Defaults to ``50``.
-    mailbox_identity : str or None, optional
+    observed_peers : tuple[ObservedPeerSpec, ...], default=()
+        Peer hubs whose observed state is counted beside the local one.
+    observed_token : str | None, default=None
+        Token presented to the observed peers; ``None`` presents none.
+    observed_timeout : float, default=10.0
+        Seconds allowed for each observed peer's read.
+    observed_pins : dict[str, str] | None, default=None
+        Certificate pins of the observed peers, keyed by peer.
+    mailbox_identity : str | None, default=None
         Identity whose pending count is selected from the roster reply. ``None``
         uses ``name``; an empty string suppresses mailbox reporting when no exact
         identity can be resolved safely.
@@ -378,22 +388,36 @@ async def watch_status(
 
     Parameters
     ----------
-    uri, name, token, ready_timeout
-        Passed through to :func:`query_status` unchanged.
-    interval : float, optional
+    uri : str
+        Hub endpoint to connect to.
+    name : str, default="USER"
+        Display name of the caller.
+    token : str | None, default=None
+        Shared-secret token of a secured hub; ``None`` for an open hub.
+    ready_timeout : float, default=5.0
+        Seconds to wait for the hub to become ready.
+    interval : float, default=2.0
         Seconds between refreshes.
-    count : int, optional
+    count : int, default=0
         Refreshes to run; ``0`` means until interrupted.
-    as_json : bool, optional
+    as_json : bool, default=False
         Emit NDJSON instead of the human line.
-    plain : bool, optional
+    plain : bool, default=False
         ASCII-only rendering for the human line.
-    agent_factory : AgentFactory, optional
+    agent_factory : AgentFactory, default=SynapseAgent
         Factory for the probe agent; injectable for testing.
-    out : stream or None, optional
+    out : _StatusStream | None, default=None
         Where each refresh is written. It accepts text, flushes, and reports
         whether it is a TTY. Defaults to ``sys.stdout``.
-    mailbox_identity : str or None, optional
+    observed_peers : tuple[ObservedPeerSpec, ...], default=()
+        Peer hubs whose observed state is counted beside the local one.
+    observed_token : str | None, default=None
+        Token presented to the observed peers; ``None`` presents none.
+    observed_timeout : float, default=10.0
+        Seconds allowed for each observed peer's read.
+    observed_pins : dict[str, str] | None, default=None
+        Certificate pins of the observed peers, keyed by peer.
+    mailbox_identity : str | None, default=None
         Exact identity whose mailbox count is rendered; forwarded to each
         :func:`query_status` refresh.
 

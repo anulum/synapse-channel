@@ -122,6 +122,15 @@ class DeadLetterLedger:
     def record(self, target: str, *, sender: str, ts: float) -> int:
         """Count one directed message that matched no consume-live recipient.
 
+        Parameters
+        ----------
+        target : str
+            Directed target that matched no live recipient.
+        sender : str
+            Sender of the message.
+        ts : float
+            Message timestamp; an invalid value counts as now.
+
         Returns
         -------
         int

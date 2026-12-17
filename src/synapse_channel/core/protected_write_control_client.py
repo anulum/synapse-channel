@@ -65,7 +65,7 @@ class ProtectedWriteControlClient:
 
         Parameters
         ----------
-        raw:
+        raw : str | bytes
             Original external client text or UTF-8 bytes. Only the authority
             decides its canonical interpretation and permission to act.
 
@@ -155,11 +155,11 @@ async def open_protected_write_control(
 
     Parameters
     ----------
-    path:
+    path : Path
         Supervisor-enrolled Unix endpoint with separately retained ancestry/ACLs.
-    authority_peer:
+    authority_peer : ProtectedWriteControlPeer
         Exact expected kernel PID, UID and GID; never supplied by the frontend.
-    policy:
+    policy : ProtectedWriteControlPolicy
         Independently enrolled continuity, incarnation and finite limits.
 
     Yields

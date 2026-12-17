@@ -152,6 +152,11 @@ def _plain_int(value: object, low: int, high: int) -> int | None:
 def parse_feed_query(query: object) -> FeedQuery:
     """Validate a ``feed_query`` mapping.
 
+    Parameters
+    ----------
+    query : object
+        Untrusted ``feed_query`` mapping.
+
     Raises
     ------
     FeedRefused

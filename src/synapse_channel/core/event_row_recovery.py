@@ -194,12 +194,14 @@ def unauthenticated_row(
     ----------
     seq : int
         The row's sequence.
-    kind, payload : object
-        The stored values, reduced to a safe kind and a digest.
+    kind : object
+        Stored kind, reduced to a safe value.
+    payload : object
+        Stored payload, reduced to its digest.
     mac_present : bool
         Whether the row carried a MAC at all (``row_mac_invalid``) or none
         (``row_mac_missing``).
-    detail : str or None, optional
+    detail : str | None, default=None
         Allowlisted non-secret diagnostic detail (such as ``row_mac_unknown_kid``
         or ``row_mac_out_of_window``) attached while keeping ``row_mac_invalid``
         as the quarantine reason.

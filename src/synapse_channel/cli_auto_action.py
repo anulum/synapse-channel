@@ -48,6 +48,11 @@ from synapse_channel.participants.auto_action_store import (
 def _actions_from_tags(raw: str) -> frozenset[AutoAction]:
     """Resolve a comma-separated tag list into a set of actions, skipping empty segments.
 
+    Parameters
+    ----------
+    raw : str
+        Comma-separated action tags; empty segments are skipped.
+
     Raises
     ------
     ValueError
@@ -67,6 +72,13 @@ def _actions_from_tags(raw: str) -> frozenset[AutoAction]:
 
 def _parse_armed(raw: str | None, *, all_on: bool) -> frozenset[AutoAction]:
     """Resolve the ``--arm``/``--all`` preview selection into a set of armed actions.
+
+    Parameters
+    ----------
+    raw : str | None
+        The ``--arm`` tag list; ``None`` or empty arms nothing.
+    all_on : bool
+        Whether ``--all`` arms every action.
 
     Raises
     ------

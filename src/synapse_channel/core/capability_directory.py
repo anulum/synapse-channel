@@ -254,10 +254,14 @@ def filter_capability_directory(
     ----------
     directory : CapabilityDirectory
         Directory to filter.
-    agent, task_class, skill, resource_kind : str or None, optional
-        Exact-match filters. Task-class and skill filters naturally match only
-        agent entries; resource-kind filters naturally match only resource
-        entries.
+    agent : str | None, default=None
+        Keep only entries of this exact agent; ``None`` keeps all.
+    task_class : str | None, default=None
+        Keep only agent entries advertising this exact task class.
+    skill : str | None, default=None
+        Keep only agent entries advertising this exact skill.
+    resource_kind : str | None, default=None
+        Keep only resource entries of this exact kind.
 
     Returns
     -------

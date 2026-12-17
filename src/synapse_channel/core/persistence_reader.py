@@ -96,11 +96,11 @@ class EventLogReader:
 
     Parameters
     ----------
-    path : str or Path
+    path : str | Path
         The store file. It must exist and hold the ``events`` table.
-    key_file : str or Path or None, optional
+    key_file : str | Path | None, default=None
         Owner-only key file of an SQLCipher store.
-    key : bytes or None, optional
+    key : bytes | None, default=None
         Raw key bytes of an SQLCipher store; wins over ``key_file``.
 
     Raises

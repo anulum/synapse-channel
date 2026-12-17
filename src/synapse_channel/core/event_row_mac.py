@@ -119,8 +119,14 @@ class RowMacKey:
         ----------
         seq : int
             Stored signed 64-bit sequence.
-        ts, kind, payload, mac : object
-            Untrusted stored timestamp, kind, encoded payload and MAC.
+        ts : object
+            Untrusted stored timestamp.
+        kind : object
+            Untrusted stored kind.
+        payload : object
+            Untrusted stored encoded payload.
+        mac : object
+            Untrusted stored MAC.
 
         Returns
         -------
@@ -172,6 +178,11 @@ def _parse(text: str, path: Path) -> RowMacAuthenticator:
 def load_row_mac_key(path: str | Path) -> RowMacAuthenticator:
     """Read an existing v1 row key or v1 ring file without ever creating one.
 
+    Parameters
+    ----------
+    path : str | Path
+        Existing v1 row key or ring file.
+
     Raises
     ------
     RowMacError
@@ -186,6 +197,11 @@ def load_row_mac_key(path: str | Path) -> RowMacAuthenticator:
 
 def load_row_mac_ring(path: str | Path) -> RowMacRing:
     """Read an existing ``synapse-row-mac-ring.v1`` file strictly as a :class:`RowMacRing`.
+
+    Parameters
+    ----------
+    path : str | Path
+        Existing ring file.
 
     Raises
     ------

@@ -54,19 +54,21 @@ async def _health(
 
     Parameters
     ----------
-    uri, name : str
-        Hub URI and the probe's display name.
-    agent_factory : AgentFactory, optional
+    uri : str
+        Hub endpoint to probe.
+    name : str, default="HEALTH"
+        Display name the probe connects as.
+    agent_factory : AgentFactory, default=SynapseAgent
         Factory for the client agent; injectable for testing.
-    token : str or None, optional
+    token : str | None, default=None
         Shared-secret token for a secured hub.
-    ready_timeout : float, optional
+    ready_timeout : float, default=5.0
         Seconds to wait for the welcome handshake before treating the hub as
         unreachable. Defaults to ``5.0``.
-    identity_key_path : str or None, optional
+    identity_key_path : str | None, default=None
         Ed25519 identity signing key (PKCS#8 PEM) that signs the registration. When
         omitted the probe presents the machine key, as every client does.
-    identity_key_id : str, optional
+    identity_key_id : str, default=""
         The key id the trust bundle records for ``identity_key_path``.
 
     Returns
@@ -139,17 +141,27 @@ async def _state(
 
     Parameters
     ----------
-    uri, name : str
-        Hub URI and the requester's display name.
-    owner : str or None, optional
+    uri : str
+        Hub endpoint to connect to.
+    name : str
+        Display name of the requester.
+    owner : str | None, default=None
         Keep only claims owned by this name or project (``owner`` or ``owner/...``).
-    agent_factory : AgentFactory, optional
+    agent_factory : AgentFactory, default=SynapseAgent
         Factory for the client agent; injectable for testing.
-    token : str or None, optional
+    token : str | None, default=None
         Shared-secret token for a secured hub.
-    ready_timeout : float, optional
+    ready_timeout : float, default=5.0
         Seconds to wait for the welcome handshake before treating the hub as
         unreachable. Defaults to ``5.0``.
+    observed_peers : tuple[ObservedPeerSpec, ...], default=()
+        Peer hubs whose observed claims are shown beside the local ones.
+    observed_token : str | None, default=None
+        Token presented to the observed peers; ``None`` presents none.
+    observed_timeout : float, default=10.0
+        Seconds allowed for each observed peer's read.
+    observed_pins : dict[str, str] | None, default=None
+        Certificate pins of the observed peers, keyed by peer.
 
     Returns
     -------
@@ -219,13 +231,15 @@ async def _dead_letters(
 
     Parameters
     ----------
-    uri, name : str
-        Hub URI and the requester's display name.
-    agent_factory : AgentFactory, optional
+    uri : str
+        Hub endpoint to connect to.
+    name : str
+        Display name of the requester.
+    agent_factory : AgentFactory, default=SynapseAgent
         Factory for the client agent; injectable for testing.
-    token : str or None, optional
+    token : str | None, default=None
         Shared-secret token for a secured hub.
-    ready_timeout : float, optional
+    ready_timeout : float, default=5.0
         Seconds to wait for the welcome handshake before treating the hub as
         unreachable. Defaults to ``5.0``.
 
@@ -277,13 +291,15 @@ async def _approvals(
 
     Parameters
     ----------
-    uri, name : str
-        Hub URI and the requester's display name.
-    agent_factory : AgentFactory, optional
+    uri : str
+        Hub endpoint to connect to.
+    name : str
+        Display name of the requester.
+    agent_factory : AgentFactory, default=SynapseAgent
         Factory for the client agent; injectable for testing.
-    token : str or None, optional
+    token : str | None, default=None
         Shared-secret token for a secured hub.
-    ready_timeout : float, optional
+    ready_timeout : float, default=5.0
         Seconds to wait for the welcome handshake before treating the hub as
         unreachable. Defaults to ``5.0``.
 
@@ -330,13 +346,15 @@ async def _board(
 
     Parameters
     ----------
-    uri, name : str
-        Hub URI and the requester's display name.
-    agent_factory : AgentFactory, optional
+    uri : str
+        Hub endpoint to connect to.
+    name : str
+        Display name of the requester.
+    agent_factory : AgentFactory, default=SynapseAgent
         Factory for the client agent; injectable for testing.
-    token : str or None, optional
+    token : str | None, default=None
         Shared-secret token for a secured hub.
-    ready_timeout : float, optional
+    ready_timeout : float, default=5.0
         Seconds to wait for the welcome handshake before treating the hub as
         unreachable. Defaults to ``5.0``.
 
@@ -378,13 +396,15 @@ async def _manifest(
 
     Parameters
     ----------
-    uri, name : str
-        Hub URI and the requester's display name.
-    agent_factory : AgentFactory, optional
+    uri : str
+        Hub endpoint to connect to.
+    name : str
+        Display name of the requester.
+    agent_factory : AgentFactory, default=SynapseAgent
         Factory for the client agent; injectable for testing.
-    token : str or None, optional
+    token : str | None, default=None
         Shared-secret token for a secured hub.
-    ready_timeout : float, optional
+    ready_timeout : float, default=5.0
         Seconds to wait for the connection readiness event.
 
     Returns

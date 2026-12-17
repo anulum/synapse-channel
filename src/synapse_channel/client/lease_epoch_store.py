@@ -100,8 +100,10 @@ class LeaseEpochStore:
 
         Parameters
         ----------
-        hub_id, task_id : str
-            The hub the lease lives on and the task it covers.
+        hub_id : str
+            Hub the lease lives on.
+        task_id : str
+            Task the lease covers.
 
         Returns
         -------
@@ -125,8 +127,10 @@ class LeaseEpochStore:
 
         Parameters
         ----------
-        hub_id, task_id : str
-            The hub the lease lives on and the task it covers.
+        hub_id : str
+            Hub the lease lives on.
+        task_id : str
+            Task the lease covers.
         epoch : int
             The non-negative epoch from the grant frame. A negative value is
             not stored.
@@ -156,8 +160,10 @@ class LeaseEpochStore:
 
         Parameters
         ----------
-        hub_id, task_id : str
-            The hub the lease lived on and the task it covered.
+        hub_id : str
+            Hub the lease lived on.
+        task_id : str
+            Task the lease covered.
         """
         path = self._path(hub_id, task_id)
         if path is None:

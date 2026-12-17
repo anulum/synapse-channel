@@ -37,20 +37,20 @@ class ProtectedWriteTransport:
 
     Parameters
     ----------
-    limits:
+    limits : ProtectedWriteProposalLimits
         Explicit wire representation bounds; also configure listener max_size.
-    current_enrollments:
+    current_enrollments : Callable[[], Mapping[str, ProtectedSessionEnrollment]]
         Current operator-owned registry, not connection-time snapshots.
-    replay_store:
+    replay_store : DurableMessageAuthReplayStore
         Open file-backed nonce ledger retained across listener restarts.
-    sequence_floor_mode:
+    sequence_floor_mode : SequenceFloorMode
         Explicit operator choice; never silently enable strict sequence floors.
-    clock:
+    clock : Callable[[], float]
         Trusted server clock.
-    dispatch:
+    dispatch : Callable[[AuthenticatedProtectedRequest], Awaitable[bytes]]
         Real authority handler. Mutations must use the authenticated hub actor
         boundary; reads must enforce their own ordered scope and state checks.
-    reason_codes:
+    reason_codes : frozenset[str]
         Enrolled response vocabulary.
 
     Notes
@@ -119,7 +119,7 @@ class ProtectedWriteTransport:
 
         Parameters
         ----------
-        connection:
+        connection : ServerConnection
             Accepted socket on the separately isolated, bounded listener.
         """
         session = self.open_session()

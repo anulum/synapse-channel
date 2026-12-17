@@ -242,6 +242,11 @@ class AtRestCipher:
     def encrypt(self, plaintext: bytes) -> bytes:
         """Return the AES-GCM envelope for ``plaintext`` with a fresh nonce.
 
+        Parameters
+        ----------
+        plaintext : bytes
+            Bytes to seal.
+
         Raises
         ------
         AtRestKeyExhausted
@@ -270,6 +275,11 @@ class AtRestCipher:
 
     def decrypt(self, blob: bytes) -> bytes:
         """Return the plaintext for an AES-GCM envelope, verifying the header.
+
+        Parameters
+        ----------
+        blob : bytes
+            Envelope to open: header, nonce and sealed bytes.
 
         Raises
         ------

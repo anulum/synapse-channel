@@ -154,7 +154,7 @@ def apply_sqlcipher_key(conn: Any, key: bytes) -> None:
 
     Parameters
     ----------
-    conn :
+    conn : Any
         An open SQLCipher connection.
     key : bytes
         Raw 32-byte key material.

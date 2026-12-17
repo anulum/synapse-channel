@@ -161,6 +161,10 @@ def _render_who_me(
     name : str
         Identity being inspected. The query connection must use a different
         connection name so this report does not create the presence it describes.
+    mailbox_pending : dict[str, int] | None, default=None
+        Pending mailbox counts by identity; ``None`` when not fetched.
+    show_mailbox_pending : bool, default=False
+        Print the identity's pending mailbox line.
     """
     agents = set(roster)
     mailbox_waiter = waiter_name(name)

@@ -49,7 +49,7 @@ def protected_write_pre_commit(
 
     Parameters
     ----------
-    action:
+    action : Callable[_Arguments, _Result]
         Trusted pre-mutation validation or I/O-free pre-commit builder. Async
         execution is not enclosed: a returned awaitable is passed through and
         its later failures are never labelled effect-free by this adapter.

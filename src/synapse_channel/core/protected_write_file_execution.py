@@ -27,11 +27,11 @@ def overwrite_retained_protected_file(
 
     Parameters
     ----------
-    target:
+    target : ProtectedPathDescriptors
         Live writable descriptor context for the exact declared before-state.
-    content:
+    content : bytes
         Immutable already verified operation bytes.
-    max_bytes:
+    max_bytes : int
         Positive enrolled byte budget.
 
     Raises
@@ -87,15 +87,15 @@ def create_retained_protected_entry(
 
     Parameters
     ----------
-    target:
+    target : ProtectedPathDescriptors
         Live retained absent target and its pinned parent.
-    kind:
+    kind : Literal["file", "directory"]
         Explicit file or directory operation, never inferred from pathname.
-    mode:
+    mode : int
         Enrolled permission bits; special and group/other-write bits unsupported.
-    content:
+    content : bytes
         Verified immutable file bytes; must be empty for directory creation.
-    max_bytes:
+    max_bytes : int
         Positive content budget, also required for empty directory content.
 
     Raises
@@ -151,9 +151,9 @@ def rename_retained_protected_file(
 
     Parameters
     ----------
-    source:
+    source : ProtectedPathDescriptors
         Retained existing source file with its declared before-state.
-    destination:
+    destination : ProtectedPathDescriptors
         Retained absent/file destination on the same device.
 
     Raises
@@ -192,7 +192,7 @@ def unlink_retained_protected_file(target: ProtectedPathDescriptors) -> None:
 
     Parameters
     ----------
-    target:
+    target : ProtectedPathDescriptors
         Retained existing regular target.
 
     Raises
@@ -218,7 +218,7 @@ def fsync_retained_protected_object(target: ProtectedPathDescriptors) -> None:
 
     Parameters
     ----------
-    target:
+    target : ProtectedPathDescriptors
         Retained target matching the current declared state.
 
     Raises
@@ -261,7 +261,7 @@ class ProtectedDescriptorLocks:
 
         Parameters
         ----------
-        target:
+        target : ProtectedPathDescriptors
             Live retained existing file/directory.
 
         Raises
@@ -293,7 +293,7 @@ class ProtectedDescriptorLocks:
 
         Parameters
         ----------
-        target:
+        target : ProtectedPathDescriptors
             Current retained observation of the exact last locked inode.
 
         Raises

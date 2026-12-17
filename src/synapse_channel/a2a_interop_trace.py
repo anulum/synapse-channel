@@ -148,26 +148,28 @@ def run_local_interop_trace(
 
     Parameters
     ----------
-    host, port : str, int
-        Bridge listen address.
-    path_prefix : str, optional
+    host : str, default="127.0.0.1"
+        Interface the bridge listens on.
+    port : int, default=8877
+        TCP port the bridge listens on.
+    path_prefix : str, default=""
         Optional URL path prefix before A2A routes.
-    token : str or None, optional
+    token : str | None, default=None
         Bearer token when the bridge requires auth on protected routes.
-    message_text : str, optional
+    message_text : str, default="synapse interop probe"
         Text part sent via ``POST /message:send``.
-    timeout : float, optional
+    timeout : float, default=5.0
         Per-request timeout in seconds.
-    scheme : str, optional
+    scheme : str, default="http"
         ``http`` (default) or ``https`` for native TLS bridges.
-    ssl_context : ssl.SSLContext or None, optional
+    ssl_context : ssl.SSLContext | None, default=None
         Explicit TLS context. When omitted and ``scheme`` is ``https``, a
         default context is built from ``ca_file`` / ``tls_insecure``.
-    ca_file : str or pathlib.Path or None, optional
+    ca_file : str | Path | None, default=None
         PEM trust anchor for server certificate verification.
-    tls_insecure : bool, optional
+    tls_insecure : bool, default=False
         When true, skip certificate verification (local self-signed drills only).
-    allow_insecure_http : bool, optional
+    allow_insecure_http : bool, default=False
         Explicitly accept sending ``token`` over plaintext HTTP outside a
         literal loopback IP. Disabled by default.
 

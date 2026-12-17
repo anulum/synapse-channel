@@ -205,6 +205,15 @@ def _signature_decision(
 ) -> tuple[PolicyDecision, MerkleSignatureCheck]:
     """Verify the receipt's commitment signature as a policy decision.
 
+    Parameters
+    ----------
+    receipt : dict[str, Any]
+        Receipt whose commitment signature is verified.
+    key_paths : list[str]
+        Trusted hub verification key files (``.pub``).
+    subject : str
+        Subject named in the resulting policy decision.
+
     Raises
     ------
     ReceiptSigningError

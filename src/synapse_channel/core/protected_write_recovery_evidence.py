@@ -95,19 +95,19 @@ def collect_protected_recovery_evidence(
 
     Parameters
     ----------
-    prepared:
+    prepared : PreparedProtectedWrite
         Trusted original preparation and exact enrolled roots.
-    begun:
+    begun : ProtectedWriteReservation
         Retained original durable begin, never a retry permit.
-    evidence_store:
+    evidence_store : ProtectedExecutionEvidenceStore
         Existing operator-enrolled immutable execution store and journal.
-    root_descriptors:
+    root_descriptors : Mapping[str, int]
         Borrowed exact enrolled roots retained throughout collection.
-    owner_uid:
+    owner_uid : int
         Required owner for every inspected path component.
-    max_total_evidence_bytes:
+    max_total_evidence_bytes : int
         Aggregate bound on historical completed-prefix observation reads.
-    max_total_content_bytes:
+    max_total_content_bytes : int
         Aggregate bound on live descriptor-verified file contents.
 
     Returns
@@ -178,17 +178,17 @@ def read_protected_recovery_evidence(
 
     Parameters
     ----------
-    reference:
+    reference : Mapping[str, object]
         Exact previously collected ContentRef in the enrolled evidence store.
-    prepared:
+    prepared : PreparedProtectedWrite
         Retained original preparation, independent of the reference.
-    begun:
+    begun : ProtectedWriteReservation
         Exact original begin retained by the supervisor.
-    evidence_store:
+    evidence_store : ProtectedExecutionEvidenceStore
         Trusted immutable store; reads perform I/O outside the authority lock.
-    max_bytes:
+    max_bytes : int
         Positive bounded packet read allowance, also limited by the store's blob cap.
-    max_total_evidence_bytes:
+    max_total_evidence_bytes : int
         Independent aggregate cap for immutable historical prefix verification.
 
     Returns

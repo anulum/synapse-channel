@@ -154,12 +154,15 @@ def plan_team(
         Hub port; the worker URI is derived from it.
     no_workers : bool, default=False
         When ``True`` only the hub is planned. Defaults to ``False``.
-    fast_model, reason_model : str or None, optional
-        Explicit model overrides; when ``None`` they are auto-detected.
-    prefix : str, optional
+    fast_model : str | None, default=None
+        Fast model override; ``None`` auto-detects one.
+    reason_model : str | None, default=None
+        Reasoning model override; ``None`` auto-detects one, falling back to
+        the fast model.
+    prefix : str, default=""
         Namespace prepended to every worker name, so a team can run per project
         without clashing with another project's roster. Defaults to ``""``.
-    detect : ModelDetector, optional
+    detect : ModelDetector, default=detect_model
         Model-detection callable, injectable for testing.
 
     Returns
@@ -279,21 +282,23 @@ def run_team(
         Hub port. Defaults to ``8876``.
     no_workers : bool, default=False
         When ``True`` only the hub is started. Defaults to ``False``.
-    fast_model, reason_model : str or None, optional
-        Explicit model overrides; auto-detected when ``None``.
-    prefix : str, optional
+    fast_model : str | None, default=None
+        Fast model override; ``None`` auto-detects one.
+    reason_model : str | None, default=None
+        Reasoning model override; ``None`` auto-detects one.
+    prefix : str, default=""
         Namespace prepended to every worker name. Defaults to ``""``.
-    popen : Callable, optional
+    popen : Callable[..., process_launch.Popen[str]], default=process_launch.spawn
         ``subprocess.Popen``-compatible spawner. The default closes child stdin
         and inherits stdout and stderr.
-    sleep : Callable, optional
+    sleep : Callable[[float], None], default=time.sleep
         ``time.sleep``-compatible delay, injectable for testing.
-    detect : ModelDetector, optional
+    detect : ModelDetector, default=detect_model
         Model-detection callable, injectable for testing.
-    is_hub_ready : Callable, optional
+    is_hub_ready : Callable[[int], bool], default=_hub_is_listening
         Predicate that reports whether the hub is accepting connections on the
         port, injectable for testing. Defaults to a real TCP probe.
-    shutdown_timeout_seconds : float, optional
+    shutdown_timeout_seconds : float, default=SHUTDOWN_TIMEOUT_SECONDS
         Seconds to wait during shutdown before killing a child process.
 
     Returns

@@ -80,11 +80,11 @@ def validate_protected_write_operations(
 
     Parameters
     ----------
-    operations:
+    operations : object
         Nonempty JSON array of non-executable create/replace final effects.
-    auxiliary_operations:
+    auxiliary_operations : object
         Nonempty JSON array containing every declared executable operation.
-    limits:
+    limits : ProtectedWriteOperationLimits
         Explicit enrolled vocabulary and representation budgets.
 
     Raises
@@ -196,9 +196,9 @@ def validate_protected_write_content_reference(
 
     Parameters
     ----------
-    reference:
+    reference : object
         Exact domain, handle, sha256 and size_bytes JSON object.
-    limits:
+    limits : ProtectedWriteOperationLimits
         Enrolled domain vocabulary and representation budgets.
 
     Returns

@@ -67,19 +67,19 @@ class ProtectedWriteStatus:
 
     Parameters
     ----------
-    hub:
+    hub : SynapseHub
         Durable authority hub with validated replay policy and state.
-    limits:
+    limits : ProtectedWriteProposalLimits
         Enrolled wire bounds.
-    current_enrollments:
+    current_enrollments : Callable[[], Mapping[str, ProtectedSessionEnrollment]]
         Current operator registry, updated under the same actor.
-    clock:
+    clock : Callable[[], float]
         Trusted server clock.
-    sign_response:
+    sign_response : Callable[[dict[str, object]], Mapping[str, object]]
         Trusted I/O-free authority signer; clients independently verify replies.
-    reason_codes:
+    reason_codes : frozenset[str]
         Enrolled result vocabulary.
-    max_reservations:
+    max_reservations : int
         Explicit bound on state inspected for transaction-based lookup.
 
     Notes
@@ -120,7 +120,7 @@ class ProtectedWriteStatus:
 
         Parameters
         ----------
-        authenticated:
+        authenticated : AuthenticatedProtectedRequest
             Actual server-retained ingress result, never a supplied capability.
 
         Returns

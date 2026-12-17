@@ -34,11 +34,11 @@ class ProtectedWriteControlServer:
 
     Parameters
     ----------
-    ingress:
+    ingress : ProtectedWriteTransport
         Existing authority ingress sharing its actor, registry and replay ledger.
-    frontend_peer:
+    frontend_peer : ProtectedWriteControlPeer
         Supervisor-enrolled expected PID, UID and GID, checked by the kernel.
-    policy:
+    policy : ProtectedWriteControlPolicy
         Immutable continuity, incarnation, wire, deadline and aggregate ceilings.
 
     Notes
@@ -138,7 +138,7 @@ class ProtectedWriteControlServer:
 
         Parameters
         ----------
-        listener:
+        listener : socket.socket
             Supervisor-owned native Unix socket, bound but not yet listening,
             transferred on server creation. Listening starts in the authority
             process so the connecting frontend observes its native credentials.

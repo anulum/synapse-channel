@@ -36,6 +36,11 @@ from synapse_channel.core.protocol import loads_document
 def load_trust_bundle(path: str | Path) -> dict[str, Any]:
     """Load a policy trust bundle JSON object.
 
+    Parameters
+    ----------
+    path : str | Path
+        Trust bundle JSON file.
+
     Raises
     ------
     PolicyError

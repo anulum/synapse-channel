@@ -70,23 +70,23 @@ def finalize_protected_write_admission(
 
     Parameters
     ----------
-    response:
+    response : dict[str, object]
         Private response draft supplied by EventStore, never a live shared dict.
-    sequences:
+    sequences : tuple[int, ...]
         Actual journal mutation sequences; ordinary admission requires one event.
-    candidate:
+    candidate : SynapseState
         Private state copy owned by the mutation actor, not the live hub state.
-    request:
+    request : str | bytes
         Original authenticated admit request.
-    context:
+    context : ProtectedAdmissionContext
         Server context; its sequence is replaced by the actual journal sequence.
-    limits:
+    limits : ProtectedWriteProposalLimits
         Explicit enrolled representation limits.
-    reason_codes:
+    reason_codes : frozenset[str]
         Explicit enrolled result reason codes.
-    max_reservations:
+    max_reservations : int
         Explicit retained-reservation budget.
-    sign_response:
+    sign_response : Callable[[dict[str, object]], Mapping[str, object]]
         Trusted local signer; no external I/O or live-state mutation permitted.
 
     Returns
@@ -136,17 +136,17 @@ def bind_protected_write_admission(
 
     Parameters
     ----------
-    request:
+    request : str | bytes
         Original admit request JSON, already cryptographically authenticated.
-    result:
+    result : str | bytes
         Final response JSON, signed by the trusted authority.
-    context:
+    context : ProtectedAdmissionContext
         Server-resolved identities, actual journal sequence and current clock.
-    claims:
+    claims : Mapping[str, TaskClaim]
         Authoritative candidate claims accessed within the mutation actor.
-    limits:
+    limits : ProtectedWriteProposalLimits
         Explicit enrolled representation budgets.
-    reason_codes:
+    reason_codes : frozenset[str]
         Explicit enrolled response reason vocabulary.
 
     Returns

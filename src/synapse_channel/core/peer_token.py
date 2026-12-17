@@ -30,9 +30,9 @@ class PeerTokenFile:
 
     Parameters
     ----------
-    path:
+    path : str | Path
         The file; it must stay owner-only, as every secret file.
-    flag:
+    flag : str
         The option that named it, quoted in every error.
 
     Notes
@@ -106,7 +106,7 @@ def current_peer_token(token: PeerToken) -> str | None:
 
     Parameters
     ----------
-    token:
+    token : PeerToken
         A fixed value, a token file or ``None``.
 
     Returns

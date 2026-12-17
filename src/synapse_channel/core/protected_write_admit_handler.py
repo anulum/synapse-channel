@@ -41,21 +41,21 @@ class ProtectedWriteAdmitHandler:
 
     Parameters
     ----------
-    hub:
+    hub : SynapseHub
         Durable authority with protected replay policy configured.
-    policy:
+    policy : ProtectedPreparationPolicy
         Trusted immutable preparation/effect enrollment, not client maps.
-    current_enrollments:
+    current_enrollments : Callable[[], Mapping[str, ProtectedSessionEnrollment]]
         Current session registry updated through the authority actor.
-    writer:
+    writer : tuple[str, str]
         Operator-pinned writer principal and incarnation, not an author field.
-    clock:
+    clock : Callable[[], float]
         Trusted server clock.
-    sign_response:
+    sign_response : Callable[[dict[str, object]], Mapping[str, object]]
         I/O-free authority signer retained by the trusted service.
-    reason_codes:
+    reason_codes : frozenset[str]
         Enrolled response vocabulary.
-    max_reservations:
+    max_reservations : int
         Explicit retained custody bound.
     """
 
@@ -85,7 +85,7 @@ class ProtectedWriteAdmitHandler:
 
         Parameters
         ----------
-        authenticated:
+        authenticated : AuthenticatedProtectedRequest
             Actual retained ingress result; never accept a client-supplied DTO.
 
         Returns

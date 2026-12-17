@@ -29,9 +29,9 @@ def validate_authority_role_policy(
 
     Parameters
     ----------
-    operator_uid:
+    operator_uid : int
         Independently selected operator role UID.
-    forbidden_uids:
+    forbidden_uids : frozenset[int], default=DEFAULT_FORBIDDEN_UIDS
         Explicit deployment exclusions. Root must remain excluded; the default
         also excludes the workstation account UID1000. No observed UID is supplied.
 
@@ -91,16 +91,16 @@ def validate_protected_authority_listener(
 
     Parameters
     ----------
-    listener:
+    listener : socket.socket
         Independently retained root-bound Unix stream socket under immutable
         root-owned ancestry. The supervisor binds but does not call listen.
-    operator_uid:
+    operator_uid : int
         Dedicated operator role distinct from this process and forbidden UIDs.
-    forbidden_uids:
+    forbidden_uids : frozenset[int], default=DEFAULT_FORBIDDEN_UIDS
         Explicit deployment exclusions passed to the real role-policy check.
-    endpoint:
+    endpoint : Literal["operator", "request"], default="operator"
         Operator or protected-request endpoint used in refusal messages.
-    listening:
+    listening : bool, default=False
         False checks the bound, not-yet-listening handoff. True additionally
         requires actual SO_PEERCRED to identify this authority as the listen caller.
 

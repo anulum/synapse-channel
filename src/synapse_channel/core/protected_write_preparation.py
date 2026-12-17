@@ -91,17 +91,17 @@ def prepare_protected_writer_input(
 
     Parameters
     ----------
-    admission:
+    admission : ProtectedWriteAdmission
         Trusted immutable authority admission, not a client-constructed object.
-    proposal:
+    proposal : str | bytes
         Original proposal wire text; canonical bytes must match the admission.
-    policy:
+    policy : ProtectedPreparationPolicy
         Pinned operator enrollment with immutable permission/root/domain values.
-    authenticated_writer:
+    authenticated_writer : tuple[str, str]
         Server-resolved principal/incarnation pair from authenticated service context.
-    artifacts:
+    artifacts : Mapping[PathKey, bytes]
         Immutable local artifact snapshot; no remote fetching.
-    inspections:
+    inspections : Mapping[PathKey, ProtectedFileInspection]
         Trusted actor-consistent descriptor observation snapshot, gathered outside
         the authority lock. None in output denotes absence proven by prior mkdir.
 
@@ -177,15 +177,15 @@ def verify_prepared_begin(
 
     Parameters
     ----------
-    prepared:
+    prepared : PreparedProtectedWrite
         Complete immutable inputs from the mandatory preparation entry point.
-    state:
+    state : SynapseState
         Current authoritative state read while holding the existing actor lock.
-    store:
+    store : EventStore
         Same authoritative operation journal.
-    authenticated_writer:
+    authenticated_writer : tuple[str, str]
         Server-authenticated current principal/incarnation, never a client string.
-    authorize_current:
+    authorize_current : Callable[[PreparedProtectedWrite, ProtectedWriteReservation], bool]
         Trusted local check of current session/trust/ACL/enrollment and execution
         policy, returning exactly True. No external I/O or waiting under the lock.
 

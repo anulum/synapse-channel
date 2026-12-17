@@ -157,9 +157,9 @@ def capture_protected_writer_kernel_evidence(
 
     Parameters
     ----------
-    root_descriptors:
+    root_descriptors : Mapping[str, int]
         Enrolled directory descriptors held open for the whole capture.
-    subtree_descriptor:
+    subtree_descriptor : int | None, default=None
         Independently supervisor-retained cgroup descriptor. When absent, capture
         observes current membership for diagnostics, without proving custody.
 

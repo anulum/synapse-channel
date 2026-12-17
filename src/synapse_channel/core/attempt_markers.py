@@ -55,9 +55,11 @@ def commit_id_length(commit: str, base: str) -> int:
 
     Parameters
     ----------
-    commit, base : str
-        Full commit names in one repository. Passing the same name twice checks
-        that one name on its own.
+    commit : str
+        Full commit name in the repository.
+    base : str
+        Full commit name in the same repository; passing ``commit`` again
+        checks that one name on its own.
 
     Returns
     -------
@@ -80,6 +82,11 @@ def commit_id_length(commit: str, base: str) -> int:
 
 def commit_object_format(length: int) -> str:
     """Return ``sha1`` or ``sha256`` for an object-id length from :data:`OBJECT_ID_LENGTHS`.
+
+    Parameters
+    ----------
+    length : int
+        Object id length, in hexadecimal digits.
 
     Raises
     ------
@@ -198,6 +205,13 @@ def blob_object_id(data: bytes, object_format: str) -> str:
     The id is the object format's hash of ``blob``, a space, the length in
     decimal, a NUL byte, then ``data``.
 
+    Parameters
+    ----------
+    data : bytes
+        Blob contents.
+    object_format : str
+        ``sha1`` or ``sha256``.
+
     Raises
     ------
     AttemptMarkerError
@@ -228,9 +242,12 @@ def change_result(
     ----------
     succeeded : bool
         Whether the command exited 0. It never decides on its own.
-    marker, branch : str or None
-        The object the marker ref holds and the commit the branch holds, read
-        back after the change; ``None`` when the ref does not exist.
+    marker : str | None
+        Object the marker ref holds, read back after the change; ``None`` when
+        the ref does not exist.
+    branch : str | None
+        Commit the branch holds, read back after the change; ``None`` when the
+        ref does not exist.
     objects : MarkerObjects
         The attempt's two marker blobs.
     kind : str
@@ -238,7 +255,7 @@ def change_result(
         for the seal.
     base : str
         The declared base the effect moves the branch from.
-    branch_set_to : str or None
+    branch_set_to : str | None
         The commit the effect sets the branch to; ``None`` for a seal, which
         does not move the branch.
     """

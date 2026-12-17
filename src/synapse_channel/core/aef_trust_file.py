@@ -166,6 +166,11 @@ def parse_aef_trust(raw: bytes) -> AefTrustStore:
 def load_aef_trust(path: str | Path) -> AefTrustStore:
     """Read and parse an AEF trust file.
 
+    Parameters
+    ----------
+    path : str | Path
+        Trust file to read.
+
     Raises
     ------
     AefTrustFileError

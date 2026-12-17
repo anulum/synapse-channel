@@ -58,10 +58,10 @@ class ProtectedEnrollmentControl:
     ----------
     hub : SynapseHub
         Existing authority hub with a complete journal and its mutation actor.
-    sealed_keys : Mapping of str to MessageAuthKey
+    sealed_keys : Mapping[str, MessageAuthKey]
         Operator-held keys indexed by exact session ID. No secret is accepted
         through metadata or written into enrollment events.
-    clock : Callable
+    clock : Callable[[], float]
         Trusted current wall-clock seconds, re-read under the mutation actor.
     """
 

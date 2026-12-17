@@ -46,21 +46,21 @@ def bind_protected_recovery(
 
     Parameters
     ----------
-    parent:
+    parent : ProtectedWriteReservation
         Immutable current parent from the authoritative actor candidate.
-    request:
+    request : str | bytes
         Authenticated recovery request under separately authorized service credentials.
-    result:
+    result : str | bytes
         Authority-signed child admission response with its actual journal sequence.
-    context:
+    context : ProtectedAdmissionContext
         Server-resolved recovery-service and writer identities and current time.
-    claims:
+    claims : Mapping[str, TaskClaim]
         Current independently issued recovery claims, not renewed parent leases.
-    limits:
+    limits : ProtectedWriteProposalLimits
         Explicit enrollment representation budgets.
-    reason_codes:
+    reason_codes : frozenset[str]
         Enrolled result vocabulary.
-    verify_recovery:
+    verify_recovery : Callable[[ProtectedWriteReservation, ProtectedWriteAdmission], bool]
         Trusted local retained-evidence verifier. It must prove old-writer
         quiescence, recovery-policy authority, known observed before states,
         immutable content and every primary/auxiliary effect within the existing

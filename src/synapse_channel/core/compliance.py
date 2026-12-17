@@ -93,10 +93,14 @@ def build_report(
         Finite reference Unix timestamp for the calendar comparison.
     through_seq : int | None, default=None
         Inclusive sequence ceiling passed to the snapshot reader.
-    key_file, row_mac_key_file : str or pathlib.Path or None, optional
-        Existing operator-selected storage and row-authentication keys.
-    max_events, max_payload_bytes : int, optional
-        Complete export budgets; exhaustion refuses the report.
+    key_file : str | Path | None, default=None
+        Existing operator-selected storage key; ``None`` for a plaintext store.
+    row_mac_key_file : str | Path | None, default=None
+        Existing row-authentication key; ``None`` checks no row MACs.
+    max_events : int, default=DEFAULT_MAX_EVENTS
+        Most events the export may read; exhaustion refuses the report.
+    max_payload_bytes : int, default=DEFAULT_MAX_PAYLOAD_BYTES
+        Most payload bytes the export may read; exhaustion refuses the report.
 
     Returns
     -------

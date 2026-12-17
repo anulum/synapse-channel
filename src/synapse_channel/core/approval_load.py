@@ -172,6 +172,13 @@ class ApprovalLoad:
         An ordinary place needs both a free slot in the window and a free
         unreserved place. An emergency place needs only a free slot.
 
+        Parameters
+        ----------
+        matched : Iterable[tuple[LimitKey, ApprovalLoadRule]]
+            Windows the request matched, with their rules.
+        emergency : bool, default=False
+            Whether the request uses the emergency lane.
+
         Returns
         -------
         tuple[ApprovalLoadReservation | None, str | None]

@@ -588,17 +588,17 @@ def read_owner_only_file_bytes(
 
     Parameters
     ----------
-    path :
+    path : str | Path
         Secret file path (must be a regular file, not a symlink leaf).
-    purpose :
+    purpose : str
         Short label for error messages (for example ``key file``).
-    expected_size :
+    expected_size : int | None, default=None
         When set, the file must hold exactly this many bytes.
-    max_bytes :
+    max_bytes : int | None, default=None
         When set without ``expected_size``, refuse files larger than this.
         When neither size bound is set, the whole file is read (callers that
         need a hard cap must pass one).
-    require_single_link :
+    require_single_link : bool, default=False
         Refuse a policy inode with additional hard links, retaining the
         existing permissive default for ordinary key-byte callers.
 

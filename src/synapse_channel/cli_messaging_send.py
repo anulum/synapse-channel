@@ -75,8 +75,10 @@ def _unknown_write_result(agent: SynapseAgent, target: str, client_msg_id: str) 
     ----------
     agent : SynapseAgent
         Client that attempted the write; its socket may already be closed.
-    target, client_msg_id : str
-        Original recipient and message identity for journal reconciliation.
+    target : str
+        Original recipient, named for journal reconciliation.
+    client_msg_id : str
+        Message identity, named for journal reconciliation.
 
     Returns
     -------
@@ -139,8 +141,12 @@ def undelivered_hook(
     ----------
     folder : str | None
         The records folder (``--undelivered-dir`` or ``SYNAPSE_UNDELIVERED_DIR``).
-    target, message, channel : str
-        The send's recipient, text and channel.
+    target : str
+        Recipient of the send.
+    message : str
+        Text of the send.
+    channel : str
+        Channel of the send.
     encrypted : bool
         Whether the message is sent encrypted; its text is then withheld.
 
@@ -172,6 +178,24 @@ def _encrypted_envelope(
     channel: str,
 ) -> PayloadEnvelope:
     """Return the encrypted envelope of one chat message.
+
+    Parameters
+    ----------
+    message : str
+        Plain chat text to encrypt.
+    key_file : str
+        Payload key file used for encryption.
+    key_id : str
+        Key id recorded on the envelope; empty derives one from the key.
+    recipients : list[str] | None
+        Recipients able to decrypt; ``None`` means ``target``, or everyone for
+        ``all``.
+    sender : str
+        Sender bound into the envelope.
+    target : str
+        Recipient bound into the envelope.
+    channel : str
+        Channel bound into the envelope.
 
     Raises
     ------
@@ -236,38 +260,44 @@ async def _send(
 
     Parameters
     ----------
-    uri, name, target, message : str
-        Hub URI, sender name, recipient, and message body.
+    uri : str
+        Hub endpoint to connect to.
+    name : str
+        Sender name; a one-shot connection name is derived from it.
+    target : str
+        Recipient of the message.
+    message : str
+        Message body.
     wait_seconds : float
         Seconds to keep listening for replies after sending (``0`` to skip).
-    channel : str, optional
+    channel : str, default=""
         Private channel to route through. Without ``require_recipient``, channel
         sends report submission rather than confirmed recipient delivery.
-    priority : bool, optional
+    priority : bool, default=False
         Mark the message as priority so it wakes even directed-only waiters.
-    require_recipient : bool, optional
+    require_recipient : bool, default=False
         Request and print a positive hub receipt, including for broadcasts and
         channels. Directed sends already request receipts by default.
-    receipt_timeout : float, optional
+    receipt_timeout : float, default=2.0
         Finite positive deadline for the entire send and receipt exchange,
         at most 300 seconds. Missing confirmation returns ``3`` on every hub.
-    encrypt_key_file : str or None, optional
+    encrypt_key_file : str | None, default=None
         Local 32-byte payload key file used to encrypt ``message`` before send.
-    encrypt_key_id : str, optional
+    encrypt_key_id : str, default=""
         Visible key id carried in the encrypted payload envelope.
-    encrypt_recipients : list[str] or None, optional
+    encrypt_recipients : list[str] | None, default=None
         Intended recipient identities bound into encrypted payload AAD.
-    agent_factory : AgentFactory, optional
+    agent_factory : AgentFactory, default=SynapseAgent
         Factory for the client agent; injectable for testing.
-    token : str or None, optional
+    token : str | None, default=None
         Shared-secret token for a secured hub.
-    ready_timeout : float, optional
+    ready_timeout : float, default=5.0
         Seconds to wait for the hub connection readiness event.
-    on_refusal : callable or None, optional
+    on_refusal : RefusalHook | None, default=None
         Called with a negative receipt; :func:`undelivered_hook` builds the one that
         writes a file record (see :mod:`synapse_channel.undelivered_records`). The
         exit status stays ``1``: a file record is not a delivery.
-    expect_ack : bool, optional
+    expect_ack : bool, default=False
         Mark a directed message as a request that needs a reply (``ack_requested``).
 
     Returns

@@ -321,6 +321,11 @@ def _selective_read_args(query: EventQuery) -> dict[str, Any]:
     The window is a guaranteed superset of the events :func:`execute_query` keeps
     for ``query``, so a selective read yields results identical to a full scan.
 
+    Parameters
+    ----------
+    query : EventQuery
+        Query whose kind and bounds select the window.
+
     Raises
     ------
     ValueError

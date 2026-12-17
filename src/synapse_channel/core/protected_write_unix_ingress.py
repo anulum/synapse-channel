@@ -34,13 +34,13 @@ class ProtectedWriteUnixIngress:
 
     Parameters
     ----------
-    ingress:
+    ingress : ProtectedWriteTransport
         Real protected transport sharing the authority actor and current registry.
-    allowed_uids:
+    allowed_uids : frozenset[int]
         Immutable independently selected peer UID set. This component checks
         actual SO_PEERCRED; the deployment lifecycle additionally requires
         dedicated roles, root listener custody and private credential sources.
-    max_connections:
+    max_connections : int, default=32
         Positive concurrent request bound, at most 128.
 
     Notes
@@ -128,7 +128,7 @@ class ProtectedWriteUnixIngress:
 
         Parameters
         ----------
-        connection:
+        connection : ServerConnection
             Accepted WebSocket connection; identity comes from its kernel socket.
         """
         if self._closing or len(self._tasks) >= self._maximum:

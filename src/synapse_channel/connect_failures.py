@@ -468,9 +468,11 @@ def explain_silent_outcome(
 
     Parameters
     ----------
-    name, uri : str
-        Client identity and hub URI, forwarded to :func:`describe_connect_failure`.
-    close_code : int or None
+    name : str
+        Client identity, forwarded to :func:`describe_connect_failure`.
+    uri : str
+        Hub endpoint, forwarded to :func:`describe_connect_failure`.
+    close_code : int | None
         Close code the client recorded, or ``None`` when the socket stayed open
         (a genuine no-reply that the fallback already describes).
     close_reason : str

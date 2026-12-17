@@ -37,7 +37,7 @@ def validate_epoch_ms(timestamp_ms: object) -> int:
 
     Parameters
     ----------
-    timestamp_ms:
+    timestamp_ms : object
         Candidate integer Unix epoch milliseconds.
 
     Returns
@@ -68,7 +68,7 @@ def current_epoch_ms(*, clock_ns: Callable[[], int] | None = None) -> int:
 
     Other Parameters
     ----------------
-    clock_ns:
+    clock_ns : Callable[[], int] | None, default=None
         Nanosecond clock provider used by deterministic callers and tests.
         ``None`` selects :func:`time.time_ns`.
 
@@ -91,7 +91,7 @@ def legacy_seconds_to_epoch_ms(seconds: int | float) -> int:
 
     Parameters
     ----------
-    seconds:
+    seconds : int | float
         Legacy Unix epoch seconds represented as an integer or finite float.
 
     Returns
@@ -124,7 +124,7 @@ def epoch_ms_to_legacy_seconds(timestamp_ms: int) -> float:
 
     Parameters
     ----------
-    timestamp_ms:
+    timestamp_ms : int
         Canonical AEF Unix epoch milliseconds.
 
     Returns

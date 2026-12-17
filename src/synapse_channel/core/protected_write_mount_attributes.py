@@ -158,7 +158,7 @@ def inspect_protected_writer_mount_targets(
 
     Parameters
     ----------
-    targets:
+    targets : Mapping[str, int]
         Canonical mountpoint paths mapped to borrowed directory descriptors in
         the current namespace, bounded to 64 entries. A subdirectory descriptor
         is refused even if it resides on the same mounted filesystem.
@@ -235,13 +235,13 @@ def apply_protected_writer_mount_restrictions(
 
     Parameters
     ----------
-    host_mount_namespace:
+    host_mount_namespace : tuple[int, int]
         Independently retained original host device/inode pin, captured before
         namespace construction and validated by the trusted host wrapper against
         the supervisor's retained reference. That reference stays outside this
         child. The pin must differ from the current namespace; never derive it
         from an untrusted request or a namespace selected inside the sandbox.
-    writable_mount_descriptors:
+    writable_mount_descriptors : Mapping[str, int]
         Exact canonical namespace mountpoints mapped to borrowed directory FDs
         opened in THIS namespace, with at most 64 entries. Each leaf must be
         writer-owned 0700 beneath root-owned non-writable ancestors. Every FD

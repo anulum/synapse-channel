@@ -215,8 +215,10 @@ def build_completed_task_with_artifact(
         Original user message retained in history.
     kind : ScenarioKind
         Artifact scenario.
-    task_id, context_id : str
-        Task identifiers.
+    task_id : str
+        Id of the completed task.
+    context_id : str
+        Id of the conversation context the task belongs to.
     target : str
         SYNAPSE target recorded in metadata (not contacted for scenarios).
     now : float

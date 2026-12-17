@@ -77,19 +77,27 @@ async def _run_channel_command(
 
     Parameters
     ----------
-    uri, name : str
-        Hub URI and the requesting agent identity.
-    token : str or None
+    uri : str
+        Hub endpoint to connect to.
+    name : str
+        Identity of the requesting agent.
+    token : str | None
         Shared-secret token for a secured hub.
     command : str
         One of ``create``, ``invite``, ``join``, ``leave``, or ``list``.
-    channel, label : str
-        Channel id and display label (label is used only by ``create``).
-    invitee : str
+    channel : str
+        Id of the channel the operation acts on.
+    label : str
+        Display label; used only by ``create``.
+    ready_timeout : float
+        Seconds to wait for the hub to become ready.
+    response_timeout : float
+        Seconds to wait for the hub's reply.
+    invitee : str, default=""
         Agent identity to invite (used only by ``invite``).
-    ready_timeout, response_timeout : float
-        Seconds to await hub readiness and the reply.
-    agent_factory : AgentFactory, optional
+    limit : int, default=20
+        Most messages ``history`` returns.
+    agent_factory : AgentFactory, default=SynapseAgent
         Client factory; injectable for testing.
 
     Returns

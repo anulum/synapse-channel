@@ -267,6 +267,8 @@ async def diagnose_federation(
         ``PEER=URI`` values naming peers to probe.
     cursor_specs : Sequence[str]
         ``PEER=SEQ`` values giving local consumed cursors for lag checks.
+    path_specs : Sequence[str], default=()
+        ``PEER=PATH`` values naming peer stores to check offline.
     local_id : str
         Sender identity used for peer log requests.
     token : str | None

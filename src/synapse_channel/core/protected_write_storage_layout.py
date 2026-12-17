@@ -36,17 +36,17 @@ def inspect_protected_journal_layout(
 
     Parameters
     ----------
-    root_descriptor:
+    root_descriptor : int
         Borrowed enrolled directory descriptor, never closed here.
-    database_name:
+    database_name : str
         Exact simple database basename; no path or URI resolution is accepted.
-    root_identity:
+    root_identity : tuple[int, int]
         Operator-pinned directory device/inode tuple.
-    owner_uid:
+    owner_uid : int
         Enrolled filesystem owner.
-    max_file_bytes:
+    max_file_bytes : int
         Positive per-file size cap covering database and each optional sidecar.
-    max_total_bytes:
+    max_total_bytes : int
         Positive aggregate cap for database, WAL and SHM bytes.
 
     Returns

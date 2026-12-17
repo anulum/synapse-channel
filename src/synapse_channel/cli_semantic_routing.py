@@ -162,26 +162,30 @@ async def _route_task(
 
     Parameters
     ----------
-    uri, name : str
-        Hub URI and temporary query identity.
+    uri : str
+        Hub endpoint to connect to.
+    name : str
+        Temporary query identity.
     task_id : str
         Board task id to route.
-    token : str or None, optional
+    token : str | None, default=None
         Shared-secret token for a secured hub.
-    agent_factory : AgentFactory, optional
+    agent_factory : AgentFactory, default=SynapseAgent
         Client factory, injectable for tests.
-    ready_timeout, response_timeout : float, optional
-        Hub readiness and snapshot response timeouts.
-    limit : int, optional
+    ready_timeout : float, default=5.0
+        Seconds to wait for the hub to become ready.
+    response_timeout : float, default=2.0
+        Seconds to wait for each snapshot.
+    limit : int, default=5
         Maximum candidate count.
-    include_zero : bool, optional
+    include_zero : bool, default=False
         Include zero-score agents for diagnostic output.
-    event_store : str or None, optional
+    event_store : str | None, default=None
         Optional hub event-store path used to add observed release-receipt
         evidence to the advisory ranking.
-    event_store_key_file : str or None, optional
+    event_store_key_file : str | None, default=None
         Owner-only SQLCipher key when ``event_store`` is encrypted.
-    as_json : bool, optional
+    as_json : bool, default=False
         Print JSON instead of compact text.
 
     Returns

@@ -73,13 +73,13 @@ def capture_protected_install_artifact(
 
     Parameters
     ----------
-    path:
+    path : str
         Exact absolute operator-enrolled path without symlinks or dot traversal.
-    expected_sha256:
+    expected_sha256 : str
         Independently reviewed lowercase raw-byte SHA256 of the artifact.
-    max_bytes:
+    max_bytes : int
         Positive exact read budget, at most 64 MiB.
-    require_private:
+    require_private : bool
         Require no group/other access for config, credentials or trust secrets.
         Readable executable and wheel artifacts use False.
 

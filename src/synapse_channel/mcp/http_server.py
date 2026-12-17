@@ -117,9 +117,9 @@ class HttpMcpServer(MCPServer[None]):
         Current issuer and operator admission for the bound seat.
     views : ProjectMcpViews
         Project-filtered public reads.
-    operation_timeout : float
+    operation_timeout : float, default=15.0
         Upper bound including waiting for the single bridge dispatcher.
-    reply_bytes : int
+    reply_bytes : int, default=262144
         Maximum serialized content returned by an action or resource.
     **settings : Any
         Native SDK authentication settings (``token_verifier``, ``auth``). The

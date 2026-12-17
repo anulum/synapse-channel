@@ -62,25 +62,29 @@ async def _listen(
 
     Parameters
     ----------
-    uri, name : str
-        Hub URI and the listener's display name.
-    agent_factory : AgentFactory, optional
+    uri : str
+        Hub endpoint to connect to.
+    name : str
+        Display name the listener connects as.
+    agent_factory : AgentFactory, default=SynapseAgent
         Factory for the client agent; injectable for testing.
-    for_name : str or None, optional
+    token : str | None, default=None
+        Shared-secret token of a secured hub; ``None`` for an open hub.
+    for_name : str | None, default=None
         When set, show only chats addressed to that name (or broadcast) and
         suppress presence updates — a focused per-agent inbox view.
-    ready_timeout : float, optional
+    ready_timeout : float, default=5.0
         Seconds to wait for the hub connection readiness event.
-    max_messages : int or None, optional
+    max_messages : int | None, default=None
         Stop after printing this many messages; ``None`` listens until the
         connection ends. Zero checks readiness through the post-welcome
         interval without rendering chat or presence.
-    decrypt_key_file : str or None, optional
+    decrypt_key_file : str | None, default=None
         Local 32-byte payload key used to decrypt encrypted chat envelopes.
-    replay_ledger : str or None, optional
+    replay_ledger : str | None, default=None
         Replay ledger for decrypted envelopes; ``None`` uses the per-listener
         default under ``$XDG_DATA_HOME``. Used only with ``decrypt_key_file``.
-    require_replay_protection : bool, optional
+    require_replay_protection : bool, default=False
         Refuse version 1 envelopes, which carry no replay identity.
 
     Returns

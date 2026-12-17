@@ -69,7 +69,7 @@ class OwnedWorkIndex:
 
     Parameters
     ----------
-    kind : {"tasks", "claims"}
+    kind : WorkKind
         Native record family. Each entry belongs to both its exact owner's
         all-work bucket and its owner's explicit project bucket.
     """

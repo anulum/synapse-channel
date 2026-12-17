@@ -56,21 +56,21 @@ class ProtectedWriteTransitionHandler:
 
     Parameters
     ----------
-    hub:
+    hub : SynapseHub
         Durable authority using the same retained replay policy.
-    policy:
+    policy : ProtectedAdmissionReplayPolicy
         Exact historical enrollment and evidence-verification policy.
-    enrollment_revision:
+    enrollment_revision : str
         Revision selected by the operator for this handler.
-    current_enrollments:
+    current_enrollments : Callable[[], Mapping[str, ProtectedSessionEnrollment]]
         Current registry ordered with authority mutations.
-    writer_principal:
+    writer_principal : str
         Pinned writer principal, separate from the author.
-    operator_principals:
+    operator_principals : frozenset[str]
         Independently authenticated principals allowed to request revocation.
-    clock:
+    clock : Callable[[], float]
         Trusted current server clock.
-    sign_response:
+    sign_response : Callable[[dict[str, object]], Mapping[str, object]]
         I/O-free authority signer for the durable response.
 
     Notes
@@ -116,7 +116,7 @@ class ProtectedWriteTransitionHandler:
 
         Parameters
         ----------
-        authenticated:
+        authenticated : AuthenticatedProtectedRequest
             Server-retained parsed request and enrollment from real ingress.
 
         Returns

@@ -125,6 +125,17 @@ def build_advert(
 ) -> dict[str, Any]:
     """Return the redacted advertisement for one pool of the private ledger.
 
+    Parameters
+    ----------
+    events : Sequence[Mapping[str, object]]
+        Events of the private entitlement ledger.
+    pool_id : str
+        Private id of the pool to advertise.
+    alias : str
+        Public alias of the pool: 1-64 letters, digits, ``.``, ``_`` or ``-``.
+    as_of : datetime
+        Instant the advertisement describes.
+
     Raises
     ------
     EntitlementAdvertError
@@ -173,6 +184,11 @@ def build_advert(
 
 def validate_advert(advert: object) -> dict[str, Any]:
     """Return ``advert`` when it has exactly the advertisement shape.
+
+    Parameters
+    ----------
+    advert : object
+        Untrusted advertisement document.
 
     Raises
     ------

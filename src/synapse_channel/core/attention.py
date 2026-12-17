@@ -339,8 +339,10 @@ def project_hub_attention(
         Wall time used only to label overdue requests; never to decide them.
     approval_ttl_seconds : float, default=86400.0
         Time after which an undecided request is marked overdue.
-    ack_seconds, ack_escalate_seconds : float
-        Reply windows of :mod:`synapse_channel.core.attention_acks`.
+    ack_seconds : float, default=DEFAULT_ACK_SECONDS
+        Reply window of :mod:`synapse_channel.core.attention_acks`, in seconds.
+    ack_escalate_seconds : float, default=DEFAULT_ACK_ESCALATE_SECONDS
+        Window after which an unanswered request escalates, in seconds.
 
     Returns
     -------

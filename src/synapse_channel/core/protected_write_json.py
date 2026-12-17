@@ -86,9 +86,9 @@ def decode_protected_write_json(
 
     Parameters
     ----------
-    raw:
+    raw : str | bytes
         Raw text or UTF-8 bytes, not an already decoded transport dictionary.
-    limits:
+    limits : ProtectedWriteJsonLimits
         Explicit positive limits from the configured enrollment.
 
     Returns

@@ -111,7 +111,7 @@ def parse_protected_writer_mounts(raw: bytes) -> tuple[ProtectedWriterMount, ...
 
     Parameters
     ----------
-    raw:
+    raw : bytes
         Exact bytes read from the writer's own /proc/self/mountinfo.
 
     Returns
@@ -165,9 +165,9 @@ def verify_protected_writer_mounts(
 
     Parameters
     ----------
-    mounts:
+    mounts : tuple[ProtectedWriterMount, ...]
         Trusted records parsed from the complete current namespace mount table.
-    writable_targets:
+    writable_targets : frozenset[str]
         Owner-enrolled exact mountpoints for target data and private journal/runtime
         state. No prefix inheritance; the base root can never be writable.
 

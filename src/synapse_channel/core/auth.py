@@ -109,6 +109,13 @@ class TokenAuthenticator:
         logged. Callers must keep the fingerprint internal; it is persisted only in
         private claim snapshots so a restart preserves the same budget.
 
+        Parameters
+        ----------
+        token : str
+            Presented credential; empty is refused.
+        agent : str
+            Agent name the credential must be authorised for.
+
         Returns
         -------
         tuple[bool, str, str | None]

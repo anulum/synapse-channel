@@ -54,13 +54,15 @@ async def fetch_state_snapshot(
 
     Parameters
     ----------
-    uri, requester : str
-        Hub endpoint and short-lived query identity.
-    token : str or None
+    uri : str
+        Hub endpoint to query.
+    requester : str
+        Short-lived identity the query connects as.
+    token : str | None
         Optional secured-hub token.
     timeout : float
         Per-phase deadline for connection readiness and the state reply.
-    agent_factory : AgentFactory, optional
+    agent_factory : AgentFactory, default=SynapseAgent
         Injectable client factory for focused timeout and connection tests.
 
     Returns

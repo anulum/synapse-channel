@@ -32,16 +32,16 @@ def verify_protected_effects(
 
     Parameters
     ----------
-    proposal:
+    proposal : str | bytes
         Original complete success-only proposal, strictly validated on entry.
-    limits:
+    limits : ProtectedWriteProposalLimits
         Explicit representation limits.
-    primary_claims:
+    primary_claims : Mapping[PathKey, frozenset[str]]
         Operator-enrolled exact target paths and separately authorized claim IDs.
         No prefix inheritance, wildcard expansion or implicit whole-root authority.
-    auxiliary_opcodes:
+    auxiliary_opcodes : Mapping[PathKey, frozenset[str]]
         Operator-enrolled exact paths and permitted executable opcodes.
-    enrolled_parents:
+    enrolled_parents : Mapping[PathKey, PathKey]
         Actual canonical immediate-parent bindings established by the trusted
         descriptor enrollment layer, not client-selected textual parent guesses.
         Root-level targets may bind a parent exposed through another enrolled root.

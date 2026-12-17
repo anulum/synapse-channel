@@ -44,7 +44,7 @@ def inspect_protected_writer_subtree(directory_fd: int) -> ProtectedWriterSubtre
 
     Parameters
     ----------
-    directory_fd:
+    directory_fd : int
         Supervisor-held cgroup v2 directory descriptor. Acquisition, root-owned
         control and writer membership must be enrolled independently.
 
@@ -121,7 +121,7 @@ def capture_protected_writer_subtree(
 
     Parameters
     ----------
-    directory_fd:
+    directory_fd : int | None, default=None
         Independently supervisor-retained descriptor when supplied. Without it,
         open the actual current cgroup for diagnostic capture only; its identity
         must still match independently enrolled policy before boundary acceptance.

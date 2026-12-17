@@ -301,13 +301,15 @@ def build_a2a_grpc_server(
 
     Parameters
     ----------
-    bridge :
+    bridge : SupportsA2AGrpcOps
         Production :class:`~synapse_channel.a2a_server.A2ABridge` (or test double).
-    host, port :
-        Bind address.
-    server_credentials :
+    host : str, default="127.0.0.1"
+        Interface the server binds to.
+    port : int, default=50051
+        TCP port the server binds to.
+    server_credentials : Any | None, default=None
         Optional ``grpc.ServerCredentials`` for TLS/mTLS.
-    policy :
+    policy : A2AGrpcPolicy | None, default=None
         Authentication, message, concurrency, deadline, and error policy.
 
     Returns
@@ -429,6 +431,11 @@ class A2AGrpcClient:
     def send_message(self, payload: JsonMap) -> JsonMap:
         """Send an A2A message and require a non-empty JSON object in reply.
 
+        Parameters
+        ----------
+        payload : JsonMap
+            A2A ``SendMessage`` request body, sent as JSON.
+
         Raises
         ------
         TypeError
@@ -445,6 +452,14 @@ class A2AGrpcClient:
 
     def get_task(self, task_id: str, *, history_length: int | None = None) -> JsonMap:
         """Fetch the task with the requested history window.
+
+        Parameters
+        ----------
+        task_id : str
+            Id of the task to fetch.
+        history_length : int | None, default=None
+            Most recent history messages to include; ``None`` leaves the
+            server's default window.
 
         Raises
         ------

@@ -166,21 +166,21 @@ def inspect_protected_recovery_snapshot(
 
     Parameters
     ----------
-    prepared:
+    prepared : PreparedProtectedWrite
         Trusted original preparation with exact enrolled paths and initial states.
-    begun:
+    begun : ProtectedWriteReservation
         Retained original authority begin, not a current retry permit.
-    service_journal:
+    service_journal : EventStore
         Enrolled retained execution journal, read outside the authority lock.
-    read_evidence:
+    read_evidence : Callable[[Mapping[str, object], int], bytes]
         Bounded immutable-store reader for completed-prefix observations.
-    max_total_evidence_bytes:
+    max_total_evidence_bytes : int
         Positive aggregate cap for verified historical observation bytes.
-    root_descriptors:
+    root_descriptors : Mapping[str, int]
         Borrowed descriptors for exactly the enrolled roots.
-    owner_uid:
+    owner_uid : int
         Enrolled filesystem owner required for every retained path component.
-    max_total_content_bytes:
+    max_total_content_bytes : int
         Positive aggregate live-file byte cap, counting each declared path.
 
     Returns

@@ -52,23 +52,33 @@ async def _who(
 
     Parameters
     ----------
-    uri, name : str
-        Hub URI and the requester's display name.
-    project : str or None, optional
+    uri : str
+        Hub endpoint to connect to.
+    name : str
+        Display name of the requester.
+    project : str | None, default=None
         When set, keep only agents named ``project`` or ``project/...``.
-    me : bool, optional
+    me : bool, default=False
         Inspect ``name`` and either of its receiver sidecars instead of printing the
         full roster.
-    all_mailbox_pending : bool, optional
+    all_mailbox_pending : bool, default=False
         Show every positive mailbox identity. The default full-roster view is
         bounded to the largest counts; ``--me`` always shows only ``name``.
-    agent_factory : AgentFactory, optional
+    agent_factory : AgentFactory, default=SynapseAgent
         Factory for the client agent; injectable for testing.
-    token : str or None, optional
+    token : str | None, default=None
         Shared-secret token for a secured hub.
-    ready_timeout : float, optional
+    ready_timeout : float, default=5.0
         Seconds to wait for the welcome handshake.
-    remote_hub : str or None, optional
+    observed_peers : tuple[ObservedPeerSpec, ...], default=()
+        Peer hubs whose observed presence is shown beside the local roster.
+    observed_token : str | None, default=None
+        Token presented to the observed peers; ``None`` presents none.
+    observed_timeout : float, default=10.0
+        Seconds allowed for each observed peer's read.
+    observed_pins : dict[str, str] | None, default=None
+        Certificate pins of the observed peers, keyed by peer.
+    remote_hub : str | None, default=None
         A message peer's hub id: print that peer's roster (as ``seat@hub``) as relayed by
         the connected hub, and surface the hub's error when the peer cannot be asked.
 

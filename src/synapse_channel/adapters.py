@@ -236,9 +236,11 @@ def resolve_root(
     ----------
     tool : AdapterTool
         Catalogue entry whose scope selects the configuration root.
-    home, project : pathlib.Path
-        Explicit home and workspace roots.
-    environ : Mapping[str, str] or None
+    home : Path
+        Explicit home directory, used by home-scoped catalogues.
+    project : Path
+        Explicit workspace root, used by project-scoped catalogues.
+    environ : Mapping[str, str] | None
         Kimi path overrides, or None to use the current process environment.
 
     Returns

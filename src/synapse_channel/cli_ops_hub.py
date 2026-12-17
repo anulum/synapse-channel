@@ -68,6 +68,11 @@ _ANSWER_SECONDS = 10.0
 def file_state(path: Path) -> str:
     """Return the content SHA-256 of the file at ``path``, or ``absent`` when there is none.
 
+    Parameters
+    ----------
+    path : Path
+        File whose content is hashed.
+
     Raises
     ------
     OperationRunRefused
@@ -345,6 +350,21 @@ def run_attempt(
     because the attempt then stays open until the outcome is published or the
     attempt is sealed; 2 when the run was refused; the attempt's status when it
     did not open.
+
+    Parameters
+    ----------
+    args : argparse.Namespace
+        Parsed command line of the run, including its idempotency key.
+    run : RunPlan
+        Run plan whose components execute inside the attempt.
+    verifier : Verifier | None
+        Verifier of the run's outcome; ``None`` runs without one.
+    journal : Path
+        Runner journal recording the attempt and its components.
+    status : Callable[[RunReport], int]
+        Maps the finished run report to the command's exit status.
+    observer : RunPlan | None, default=None
+        Observer plan checked before the attempt; ``None`` checks none.
 
     Raises
     ------

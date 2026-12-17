@@ -629,10 +629,10 @@ class SynapseState:
 
         Parameters
         ----------
-        admission:
+        admission : ProtectedWriteAdmission
             Record freshly bound by the trusted admission finalizer. This method
             must never accept a DTO supplied directly by a client.
-        max_reservations:
+        max_reservations : int
             Explicit enrolled limit, including retained admission records.
 
         Raises
@@ -657,10 +657,10 @@ class SynapseState:
 
         Parameters
         ----------
-        recovery:
+        recovery : ProtectedRecoveryAdmission
             Freshly bound recovery pair with verified quiescence/domain evidence,
             never a client DTO. The parent must still be the exact actor value.
-        max_reservations:
+        max_reservations : int
             Enrolled retained-history limit, counting ancestors and children.
 
         Raises
@@ -686,9 +686,9 @@ class SynapseState:
 
         Parameters
         ----------
-        previous:
+        previous : ProtectedWriteReservation
             Exact authoritative predecessor used during transition validation.
-        updated:
+        updated : ProtectedWriteReservation
             New value returned by the trusted lifecycle validator, never client JSON.
 
         Raises

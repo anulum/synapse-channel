@@ -78,19 +78,19 @@ def prepare_protected_recovery_candidate(
 
     Parameters
     ----------
-    proposal:
+    proposal : str | bytes
         Complete recovery proposal with independently issued fresh claim IDs.
-    parent:
+    parent : ProtectedWriteReservation
         Server-retained immutable reservation snapshot for subsequent actor CAS.
-    original:
+    original : PreparedProtectedWrite
         Trusted original prepared inputs, independent of the proposed recovery.
-    evidence:
+    evidence : FrozenProtectedRecoveryEvidence
         Server-retained result of bounded immutable recovery evidence prefetch.
         Never a caller-deserialised object or a client-provided observation map.
-    policy:
+    policy : ProtectedPreparationPolicy
         Independently operator-enrolled recovery effect/content/claim policy.
         Roots, limits and revision must preserve the parent's reserved domain.
-    artifacts:
+    artifacts : Mapping[PathKey, bytes]
         Already prefetched immutable candidate bytes in enrolled content domains.
 
     Returns

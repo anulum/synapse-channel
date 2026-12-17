@@ -308,6 +308,8 @@ def run_causal_health(
         window is not assessed at all, and a task whose earlier events fall
         outside it is judged on the window's evidence only (a claim inside
         the window with its release outside reads as unreleased).
+    key_file : str | Path | None, default=None
+        Owner-only SQLCipher key for an encrypted event store.
 
     Returns
     -------

@@ -59,9 +59,9 @@ class HubAtomicOperations:
 
     Parameters
     ----------
-    context:
+    context : AtomicOperationContext
         Live bindings owned by the composed hub, without copying state.
-    ledger:
+    ledger : HubLedgerGuard
         The same resumed idempotency ledger used by ordinary handlers.
     """
 
@@ -184,7 +184,7 @@ class HubAtomicOperations:
 
         Parameters
         ----------
-        authenticated:
+        authenticated : AuthenticatedProtectedRequest
             Server-retained ingress result, never a deserialised client object.
         mutate, prepare:
             Synchronous private-state transition and durable response/event builder.

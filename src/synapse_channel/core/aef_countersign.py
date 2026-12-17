@@ -103,6 +103,15 @@ def countersign_sth(
 ) -> dict[str, object]:
     """Return a countersignature of a tree head that verifies under ``trust_store``.
 
+    Parameters
+    ----------
+    sth : Mapping[str, object]
+        Signed tree head to countersign; it must verify first.
+    trust_store : AefTrustStore
+        Trust store the tree head must verify under.
+    key : SuiteKey
+        Countersigning key; it must use the hybrid suite.
+
     Raises
     ------
     AefCountersignError
@@ -177,6 +186,15 @@ def verify_countersignature(
 
     The verdict says nothing about whether ``sth`` itself is authentic or
     whether an export is complete up to it; a caller checks that separately.
+
+    Parameters
+    ----------
+    document : Mapping[str, object]
+        Countersignature document to check.
+    sth : Mapping[str, object]
+        Tree head the countersignature must bind: digest, log, size and root.
+    trust : Mapping[str, TrustedKey]
+        Trusted countersigning keys by key id.
 
     Raises
     ------

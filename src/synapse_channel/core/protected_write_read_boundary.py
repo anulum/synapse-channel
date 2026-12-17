@@ -243,11 +243,11 @@ async def read_at_protected_write_boundary(
 
     Parameters
     ----------
-    hub:
+    hub : SynapseHub
         Trusted sole authority with complete protected history and mutation actor.
-    limits:
+    limits : ProtectedReadLimits
         Explicit finite content, history, traffic and asynchronous time bounds.
-    collect:
+    collect : Callable[[], Awaitable[Mapping[str, bytes]]]
         Trusted cancellation-aware service collector. It must authorize the caller,
         read through retained descriptors and verify the complete domain snapshot,
         registry/consumer closure and authority settlement. It returns immutable

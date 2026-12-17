@@ -115,8 +115,10 @@ async def _lock(
 
     Parameters
     ----------
-    uri, name : str
-        Hub URI and the connecting identity.
+    uri : str
+        Hub endpoint to connect to.
+    name : str
+        Identity that acquires and releases the lock.
     task_id : str
         The lease key, e.g. ``"quantum:git"``.
     command : list[str]
@@ -125,21 +127,21 @@ async def _lock(
         Optional file-scope paths to lock alongside the id.
     wait_timeout : float
         Seconds to keep retrying while another agent holds the lease; ``0`` fails fast.
-    agent_factory : AgentFactory, optional
+    agent_factory : AgentFactory, default=SynapseAgent
         Factory for the client agent; injectable for testing.
-    token : str or None, optional
+    token : str | None, default=None
         Shared-secret token for a secured hub.
-    runner : LockRunner, optional
+    runner : LockRunner, default=_run_subprocess
         Coroutine that runs the command; injectable for testing.
-    retry_interval : float, optional
+    retry_interval : float, default=1.0
         Seconds to wait between denied claim attempts.
-    ready_timeout : float, optional
+    ready_timeout : float, default=5.0
         Seconds to wait for the hub connection readiness event.
-    attempts : int, optional
+    attempts : int, default=40
         Claim verdict polling attempts per claim request.
-    poll_interval : float, optional
+    poll_interval : float, default=0.05
         Seconds to wait between verdict polls.
-    release_timeout : float or None, optional
+    release_timeout : float | None, default=None
         Seconds per renewal or release confirmation exchange; ``None`` keeps
         the default bound (``attempts`` polls). Renewal is additionally capped
         by the remaining confirmed lifetime and termination allowance.

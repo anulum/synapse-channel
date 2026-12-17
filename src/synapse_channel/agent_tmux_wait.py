@@ -97,6 +97,15 @@ def _first_registration(
     wait with a takeover. Once a wait has held the name, later waits re-arm with
     a takeover as before: they meet only this waiter's own stale socket.
 
+    Parameters
+    ----------
+    config : AgentTmuxConfig
+        The pane's agent-tmux configuration.
+    wait_proc : CompletedProcess[str]
+        Completed first wait whose exit status and error text are inspected.
+    refusal : int
+        Refusal code already decided for this cycle; zero when none.
+
     Returns
     -------
     tuple[AgentTmuxConfig, CompletedProcess[str], int]
@@ -148,11 +157,13 @@ def _backoff_delay(
     ----------
     failures : int
         Number of consecutive failures so far (``1`` for the first retry).
-    base, cap : float
-        Base delay and ceiling, in seconds, for the exponential schedule.
-    jitter : float, optional
+    base : float
+        Delay before the first retry, in seconds.
+    cap : float
+        Ceiling of the exponential schedule, in seconds.
+    jitter : float, default=0.0
         Fraction of the capped delay added as random spread in ``[0, jitter]``.
-    rng : Callable[[], float], optional
+    rng : Callable[[], float], default=random.random
         Returns a float in ``[0, 1)``; injectable so tests stay deterministic.
 
     Returns
@@ -293,6 +304,17 @@ def _pending_step(
     the already durable routing hint instead of disappearing into the passive
     mailbox sidecar alone. The long bridge wait retries the staged wake every
     probe interval instead of starting a new wait process each time.
+
+    Parameters
+    ----------
+    config : AgentTmuxConfig
+        The pane's agent-tmux configuration.
+    runner : CommandRunner
+        Command runner for the probe, the wake and the wait.
+    sleeper : Sleeper
+        Sleeper used between wake retries.
+    heartbeat : Callable[[], None] | None
+        Callback run while the bridge wait is open; ``None`` runs none.
 
     Returns
     -------
@@ -603,15 +625,16 @@ def wait_and_wake(
         failures. ``None`` (the default) retries indefinitely, which is what a
         supervised daemon wants. A successful wait or delivery of a pending
         wake resets the counter.
-    retry_base, retry_cap : float, optional
-        Base and ceiling, in seconds, for the exponential backoff between
-        consecutive failed waits.
-    retry_jitter : float, optional
+    retry_base : float, default=DEFAULT_WAIT_RETRY_BASE
+        Backoff after the first failed wait, in seconds.
+    retry_cap : float, default=DEFAULT_WAIT_RETRY_CAP
+        Ceiling of the backoff between consecutive failed waits, in seconds.
+    retry_jitter : float, default=DEFAULT_WAIT_RETRY_JITTER
         Fraction of each backoff added as random spread so a fleet of wakers does
         not reconnect in a synchronised burst after a shared hub outage.
-    rng : Callable[[], float], optional
+    rng : Callable[[], float], default=random.random
         Returns a float in ``[0, 1)`` for the jitter; injectable for tests.
-    heartbeat : Callable[[], None] or None, optional
+    heartbeat : Callable[[], None] | None, default=None
         Called before each bounded wait/injection cycle. A systemd supervisor
         uses this to prove that the main delivery loop, rather than a detached
         helper thread, is still advancing.

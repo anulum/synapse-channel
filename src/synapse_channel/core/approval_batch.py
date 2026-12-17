@@ -240,8 +240,10 @@ def decide_homogeneous_batch(
         Item digests in the signed order.
     lookup : Mapping[str, OpenApproval]
         Open approvals keyed by subject digest.
-    signature, public_key : bytes
-        The Ed25519 signature and raw public key over the ordered digests.
+    signature : bytes
+        Ed25519 signature over the ordered item digests.
+    public_key : bytes
+        Raw Ed25519 public key the signature verifies under.
     max_batch_size : int
         The most items one batch may hold.
     min_review_seconds : float

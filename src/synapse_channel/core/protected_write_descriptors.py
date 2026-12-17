@@ -229,18 +229,18 @@ def hold_protected_path(
 
     Parameters
     ----------
-    root_descriptor:
+    root_descriptor : int
         Borrowed enrolled directory descriptor; never closed here.
-    expected:
+    expected : ProtectedFileInspection
         Trusted observation from the enrolled root, not a client-selected path.
-    owner_uid:
+    owner_uid : int
         Explicit enrolled filesystem owner for every ancestor and target.
-    max_bytes:
+    max_bytes : int
         Positive bounded byte budget for repeated exact content observations.
-    writable:
+    writable : bool, default=False
         Open an existing regular target read/write without truncation. Directories
         and absent targets must use False. This does not authorize a later write.
-    require_openat2:
+    require_openat2 : bool, default=False
         Verify each revalidation through Linux openat2 with beneath, no-symlink
         and no-mount-crossing resolution. Unsupported native profiles refuse.
 

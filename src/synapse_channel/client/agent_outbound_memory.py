@@ -89,24 +89,40 @@ class AgentMemoryMixin:
         idem_key : str | None, default=None
             Caller-retained retry key. A journal-backed hub applies one admitted
             finding once and replays its exact recorded verdict after restart.
-        evidence_kind, claim_status, freshness, evidence_ref : str or None, optional
-            Evidence and epistemic metadata carried to the hub emit gate.
-        project, session, source_ref : str, optional
-            Provenance and checked-source context.
-        source_event_seq : int or None, optional
+        evidence_kind : str | None, default=None
+            Kind of the supporting evidence; ``None`` omits it.
+        claim_status : str | None, default=None
+            Epistemic status of the claim; ``None`` omits it.
+        freshness : str | None, default=None
+            Freshness of the evidence; ``None`` omits it.
+        evidence_ref : str | None, default=None
+            Reference to the evidence; ``None`` omits it.
+        project : str, default=""
+            Project the finding belongs to.
+        session : str, default=""
+            Session that produced the finding.
+        source_event_seq : int | None, default=None
             Hub-log sequence of the carrying message, when known.
-        valid_from, valid_to : float or None, optional
-            Validity interval for the finding.
-        lifecycle, supersedes : str or None, optional
-            Lifecycle status and superseded finding id.
-        checked_this_session : bool, optional
+        valid_from : float | None, default=None
+            Start of the finding's validity; ``None`` leaves it open.
+        valid_to : float | None, default=None
+            End of the finding's validity; ``None`` leaves it open.
+        lifecycle : str | None, default=None
+            Lifecycle status of the finding; ``None`` omits it.
+        supersedes : str | None, default=None
+            Id of the finding this one supersedes; ``None`` omits it.
+        checked_this_session : bool, default=False
             Whether the source was re-checked this session.
-        producer_confidence : float or None, optional
+        source_ref : str, default=""
+            Reference to the checked source.
+        producer_confidence : float | None, default=None
             Advisory producer confidence.
-        execution_substrate : str or None, optional
+        execution_substrate : str | None, default=None
             Runtime or host context for the result.
-        entities, tags : tuple[str, ...] or list[str], optional
-            Entity and tag metadata.
+        entities : tuple[str, ...] | list[str], default=()
+            Entities the finding concerns.
+        tags : tuple[str, ...] | list[str], default=()
+            Tags attached to the finding.
         """
         extra: dict[str, Any] = {
             "statement": statement,

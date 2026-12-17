@@ -361,9 +361,12 @@ def _declared_profile_fields(
 
     Parameters
     ----------
-    profile, profile_source : str or None
-        Both omitted reads :func:`declared_profile`. Both supplied record
-        that pair. One without the other is refused.
+    profile : str | None
+        Declared profile name. With ``profile_source`` it records that pair;
+        both omitted reads :func:`declared_profile`; one without the other is
+        refused.
+    profile_source : str | None
+        Where the declared profile name came from; given with ``profile``.
 
     Returns
     -------
@@ -451,8 +454,19 @@ def identity_lines(
 
     Parameters
     ----------
-    version, commit, wheel, discover_wheel, profile, profile_source
-        Forwarded to :func:`identity_mapping`.
+    version : str, default=__version__
+        Package version.
+    commit : str | None, default=None
+        Source commit. ``None`` reads the checkout.
+    wheel : str | None, default=None
+        Wheel digest used when ``discover_wheel`` is false.
+    discover_wheel : bool, default=True
+        Read the installed distribution when true.
+    profile : str | None, default=None
+        Declared profile name. ``None`` reads the environment together with
+        ``profile_source``.
+    profile_source : str | None, default=None
+        ``environment`` or ``package default`` when ``profile`` is set.
 
     Returns
     -------

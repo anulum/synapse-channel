@@ -180,17 +180,17 @@ class OperationTable:
 
         Parameters
         ----------
-        operation_key:
+        operation_key : str
             Already authenticated and namespaced idempotency key.
-        request_digest:
+        request_digest : str
             Exact semantic request SHA-256.
-        response:
+        response : Mapping[str, Any]
             JSON response draft, unchanged by this method.
-        events:
+        events : Iterable[tuple[str, Mapping[str, Any]]]
             Nonempty ordered mutation events committed with the response.
-        intent:
+        intent : Mapping[str, Any]
             Evidence-outbox payload committed in the same transaction.
-        response_event_seq_field:
+        response_event_seq_field : str | None, default=None
             Legacy top-level response field receiving the first event sequence.
         finalize_response:
             Optional trusted synchronous builder called with a private JSON copy
@@ -199,13 +199,13 @@ class OperationTable:
             perform external I/O, re-enter this store or mutate live state.
             Exceptions roll back all pending rows. It is never called on replay
             or conflict and cannot accompany ``response_event_seq_field``.
-        stage_hook:
+        stage_hook : Callable[[str], None] | None, default=None
             Optional transaction-boundary observer used by failure tests.
-        max_retained_operations:
+        max_retained_operations : int | None, default=None
             Optional explicit store-wide cap checked under BEGIN IMMEDIATE before
             inserting new history. Existing replay/conflict remains readable when
             the cap is full; no retained operation is evicted to make room.
-        required_predecessor:
+        required_predecessor : OperationRecord | None, default=None
             Optional exact completed operation required for a new insertion.
             Key, non-legacy digest, canonical response and hash are checked in
             the same transaction before any event insertion. Replay remains a

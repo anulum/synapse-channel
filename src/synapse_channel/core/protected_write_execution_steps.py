@@ -72,23 +72,23 @@ def record_protected_execution_step(
 
     Parameters
     ----------
-    prepared:
+    prepared : PreparedProtectedWrite
         Complete immutable writer input.
-    execution:
+    execution : OperationCommitResult
         This live invocation's newly inserted execution-consumption result.
         A replayed consumption never permits a new step after restart.
-    predecessor:
+    predecessor : StoredOperation
         Exact prior completed operation from this same service journal.
-    step_index:
+    step_index : int
         Zero-based index in the declared auxiliary sequence.
-    phase:
+    phase : Literal["started", "completed", "failed", "unknown"]
         started before syscall; completed only after trusted observed success.
         failed/unknown are terminal outcomes, never predecessors for another step.
-    service_journal:
+    service_journal : EventStore
         Separately enrolled execution-evidence journal, not authority ledger.
-    max_journal_operations:
+    max_journal_operations : int
         Positive retained operation budget including start AND all step records.
-    evidence_reference:
+    evidence_reference : Mapping[str, object] | None, default=None
         Enrolled immutable result-evidence reference, absent for started records.
     verify_completed:
         Trusted local verifier of exact operation postconditions/evidence.

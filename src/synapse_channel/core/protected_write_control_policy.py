@@ -52,7 +52,7 @@ class ProtectedWriteControlPeer:
 
         Parameters
         ----------
-        writer:
+        writer : asyncio.StreamWriter
             Actual connected Unix stream; JSON never supplies its credentials.
 
         Raises

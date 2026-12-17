@@ -52,6 +52,11 @@ def default_catalogue_path() -> Path:
 def load_catalogue(path: Path) -> Catalogue | LegacyInventory:
     """Read a catalogue file of the current or of the earlier schema.
 
+    Parameters
+    ----------
+    path : Path
+        Catalogue file to read.
+
     Raises
     ------
     OperationSpecError

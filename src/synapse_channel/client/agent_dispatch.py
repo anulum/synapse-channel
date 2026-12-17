@@ -88,7 +88,7 @@ async def invoke_message_callback(
 
     Parameters
     ----------
-    callback :
+    callback : MessageCallback | Callable[[dict[str, Any]], None]
         Preferred async coroutine callback, or a sync callable returning ``None``.
     data : dict[str, Any]
         The decoded inbound message.

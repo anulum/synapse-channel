@@ -59,13 +59,13 @@ def protected_recovery_event_payload(
 
     Parameters
     ----------
-    parent:
+    parent : ProtectedWriteReservation
         Exact current predecessor.
-    request:
+    request : str | bytes
         Original authenticated service request.
-    context:
+    context : ProtectedAdmissionContext
         Server-resolved identities and time; sequence is assigned at commit.
-    policy:
+    policy : ProtectedAdmissionReplayPolicy
         Explicit retained enrollment policy.
 
     Returns
@@ -113,21 +113,21 @@ def finalize_protected_recovery(
 
     Parameters
     ----------
-    response:
+    response : dict[str, object]
         Private journal response draft.
-    sequences:
+    sequences : tuple[int, ...]
         Actual mutation sequences; exactly one recovery event.
-    candidate:
+    candidate : SynapseState
         Actor-private state, published only after successful commit.
-    parent:
+    parent : ProtectedWriteReservation
         Exact predecessor verified before commit.
-    request:
+    request : str | bytes
         Original authenticated recovery request.
-    context:
+    context : ProtectedAdmissionContext
         Server context; the journal supplies the admission sequence.
-    policy:
+    policy : ProtectedAdmissionReplayPolicy
         Explicit enrollment and immutable recovery-evidence verifier.
-    sign_response:
+    sign_response : Callable[[dict[str, object]], Mapping[str, object]]
         Trusted local signer, with no I/O or live-state mutation.
 
     Returns
@@ -173,15 +173,15 @@ def restore_protected_recovery(
 
     Parameters
     ----------
-    event:
+    event : StoredEvent
         Recovery event from the authoritative journal.
-    store:
+    store : ReadableEventLog
         Same operation journal.
-    state:
+    state : SynapseState
         Private replay candidate with historical parent and service claims.
-    policies:
+    policies : Mapping[str, ProtectedAdmissionReplayPolicy]
         Retained enrollment policies with local immutable-evidence verifiers.
-    through_seq:
+    through_seq : int | None, default=None
         Optional complete historical prefix.
 
     Raises

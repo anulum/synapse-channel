@@ -187,14 +187,14 @@ class EventStore:
 
     Parameters
     ----------
-    path : str or pathlib.Path
+    path : str | Path
         Database file path. ``":memory:"`` is accepted for ephemeral use, but
         only a file path survives a restart.
-    key_file : str or pathlib.Path or None, optional
+    key_file : str | Path | None, default=None
         Owner-only 32-byte key file. When set, the store opens through SQLCipher
         (``pip install synapse-channel[sqlcipher]``) so every page is encrypted
         at rest. Omit for the default plaintext :mod:`sqlite3` path.
-    key : bytes or None, optional
+    key : bytes | None, default=None
         Raw 32-byte key material (tests and programmatic callers). When set,
         takes precedence over ``key_file``.
     cell_id : str | None, default=None

@@ -78,19 +78,19 @@ def advance_protected_write_reservation(
 
     Parameters
     ----------
-    previous:
+    previous : ProtectedWriteReservation
         Current immutable reservation from authoritative state.
-    request:
+    request : str | bytes
         Original authenticated transition request.
-    result:
+    result : str | bytes
         Authority result, with its actual journal sequence already bound.
-    context:
+    context : ProtectedTransitionContext
         Server-resolved identity and role, never copied from client metadata.
-    limits:
+    limits : ProtectedWriteProposalLimits
         Exact enrolled representation budgets.
-    reason_codes:
+    reason_codes : frozenset[str]
         Enrolled result vocabulary.
-    verify_quiescence:
+    verify_quiescence : Callable[[ProtectedWriteAdmission, bytes, bytes], bool] | None, default=None
         Trusted local verifier of immutable settlement evidence bound to the
         admission and canonical request/result. Must return exactly True for known
         settlement. No filesystem/network work or waiting under the actor lock.

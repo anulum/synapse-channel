@@ -92,10 +92,10 @@ class HubServiceLifetime:
 
     Parameters
     ----------
-    context:
+    context : DeliveryModesContext
         The same live structural context used by delivery and forwarding.
         Registries and peer configuration are read at start, not copied.
-    hooks:
+    hooks : HubServiceHooks
         Actual bound callbacks for current monitors and owned checkpoints.
 
     Notes
@@ -118,7 +118,7 @@ class HubServiceLifetime:
 
         Parameters
         ----------
-        stop:
+        stop : asyncio.Event
             Enclosing runtime's stop event. Any completed background task
             requests stop; the runtime then calls ``check_completed`` to
             propagate its original failure before finalisation.
@@ -169,7 +169,7 @@ class HubServiceLifetime:
 
         Parameters
         ----------
-        started:
+        started : bool
             Whether enclosing runtime startup completed. A failed listener
             start retains its caller-owned checkpoint exactly as before.
 

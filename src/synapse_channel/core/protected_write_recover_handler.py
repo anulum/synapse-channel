@@ -48,22 +48,22 @@ class ProtectedWriteRecoverHandler:
 
     Parameters
     ----------
-    hub:
+    hub : SynapseHub
         Durable authority with complete retained admission/transition history.
-    policy:
+    policy : ProtectedAdmissionReplayPolicy
         Retained replay policy including a real immutable recovery-evidence
         verifier. The verifier must refuse unknown bytes and old-writer activity.
-    effects:
+    effects : ProtectedPreparationPolicy
         Current operator-enrolled scope for the child proposal.
-    current_enrollments:
+    current_enrollments : Callable[[], Mapping[str, ProtectedSessionEnrollment]]
         Actor-ordered current service and writer session registry.
-    recovery_principals:
+    recovery_principals : frozenset[str]
         Independently enrolled service principals permitted to recover.
-    writer:
+    writer : tuple[str, str]
         New, distinct writer principal and incarnation selected by the operator.
-    clock:
+    clock : Callable[[], float]
         Trusted server time.
-    sign_response:
+    sign_response : Callable[[dict[str, object]], Mapping[str, object]]
         I/O-free trusted authority signer.
 
     Notes
@@ -115,7 +115,7 @@ class ProtectedWriteRecoverHandler:
 
         Parameters
         ----------
-        authenticated:
+        authenticated : AuthenticatedProtectedRequest
             Server-retained ingress result, never deserialized from service IPC.
 
         Returns

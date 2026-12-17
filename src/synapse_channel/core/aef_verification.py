@@ -314,6 +314,11 @@ def verified_sth(
 def aef_leaf_hash(receipt: Mapping[str, object]) -> bytes:
     """Return the Merkle leaf hash of a receipt: SHA-256(0x00 || JCS(receipt)).
 
+    Parameters
+    ----------
+    receipt : Mapping[str, object]
+        Receipt to hash.
+
     Raises
     ------
     AefCanonicalizationError

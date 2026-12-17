@@ -30,12 +30,12 @@ def stop_protected_writer_subtree(
 
     Parameters
     ----------
-    directory_fd:
+    directory_fd : int
         Supervisor-retained kernel cgroup v2 directory. The supervisor must have
         independently bound launch membership and migration controls before use.
-    expected_identity:
+    expected_identity : tuple[int, int]
         Operator-enrolled device/inode identity; never resolved from a client path.
-    timeout_seconds:
+    timeout_seconds : float
         Finite positive deadline up to 30 seconds, covering verification and wait.
 
     Returns

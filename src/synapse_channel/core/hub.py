@@ -163,7 +163,7 @@ class SynapseHub(HubConfigView):
 
     Parameters
     ----------
-    config : HubConfig or HubComponents or None, optional
+    config : HubConfig | HubComponents | None, default=None
         Canonical grouped construction input. Family records own defaults and
         normalized writable settings. Supply either this record or the legacy
         keyword options below; combining them raises ``TypeError``. A supplied
@@ -742,7 +742,7 @@ class SynapseHub(HubConfigView):
 
         Parameters
         ----------
-        authenticated:
+        authenticated : AuthenticatedProtectedRequest
             Server-retained ingress result, never a deserialized client object.
         mutate, prepare:
             Synchronous private-state transition and durable response/event builder.

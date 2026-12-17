@@ -149,26 +149,32 @@ def watch_cross_repo(
 
     Parameters
     ----------
-    root, db, focus
-        Passed through to :func:`run_cross_repo_graph` unchanged.
+    root : str
+        Directory of repository checkouts to scan.
+    db : str | None
+        Hub event store used to join live claims; ``None`` joins none.
+    focus : str | None
+        Focus repository for claim-relation scoring; ``None`` scores none.
     as_json : bool
         Emit NDJSON instead of the human report.
     interval : float
         Seconds between refreshes.
     count : int
         Refreshes to run; ``0`` means until interrupted.
-    notify_cmd : str or None, optional
+    notify_cmd : str | None, default=None
         Operator command run via :func:`run_notify_command` whenever the
         coordination facts (:func:`coordination_facts`) CHANGE between two
         consecutive refreshes. Fires on transitions only — never on the
         first refresh, which establishes the baseline, and never on a
         steady state, so a quiet fleet stays quiet.
-    out : typing.TextIO or None, optional
+    out : TextIO | None, default=None
         Output stream; defaults to ``sys.stdout``.
-    sleeper : Callable[[float], None] or None, optional
+    sleeper : Callable[[float], None] | None, default=None
         Sleep function between refreshes; ``None`` uses :func:`time.sleep`
         (resolved per call, so a patched clock takes effect). Injectable
         for testing.
+    key_file : str | None, default=None
+        Owner-only SQLCipher key for an encrypted event store.
 
     Returns
     -------

@@ -123,6 +123,57 @@ async def _release(
     A fresh release first requires a correlated exact-query response. A legacy,
     malformed or missing response refuses the operation before any mutation.
 
+    Parameters
+    ----------
+    uri : str
+        Hub endpoint to connect to.
+    name : str
+        Lease holder the release is sent as.
+    task_id : str
+        Task whose lease is released.
+    evidence : list[str] | None, default=None
+        Evidence entries, appended to the receipt's.
+    artifacts : list[str] | None, default=None
+        Artifact entries, appended to the receipt's.
+    known_failures : list[str] | None, default=None
+        Known failures, appended to the receipt's.
+    changed_files : list[str] | None, default=None
+        Changed files, appended to the receipt's.
+    generated_artifacts : list[str] | None, default=None
+        Generated artifacts, appended to the receipt's.
+    approvals : list[str] | None, default=None
+        Approvals, appended to the receipt's.
+    confidence : str, default=""
+        Confidence statement; empty keeps the receipt's.
+    freshness_seconds : float | None, default=None
+        Freshness of the evidence, in seconds; ``None`` keeps the receipt's.
+    receipt : str | Path | None, default=None
+        Release receipt file seeding the fields; ``None`` starts empty.
+    receipt_json : bool, default=False
+        Print the release receipt as JSON.
+    agent_factory : AgentFactory, default=SynapseAgent
+        Builds the hub client.
+    token : str | None, default=None
+        Shared-secret token of a secured hub; ``None`` for an open hub.
+    ready_timeout : float, default=5.0
+        Seconds to wait for the hub to become ready; at most 300.
+    attempts : int, default=40
+        Polls in the legacy deadline; used when ``reply_timeout`` is ``None``.
+    poll_interval : float, default=0.05
+        Seconds between polls in the legacy deadline.
+    reply_timeout : float | None, default=None
+        Seconds bounding the complete send and response; at most 300. ``None``
+        uses ``attempts`` times ``poll_interval``.
+    idem_key : str | None, default=None
+        Idempotency key of the release; ``None`` generates one. Required with
+        ``confirm_only``.
+    request_digest : str | None, default=None
+        Request digest printed on an uncertain result; only with
+        ``confirm_only``.
+    confirm_only : bool, default=False
+        Confirm an earlier uncertain release from durable reads; nothing is
+        sent.
+
     Returns
     -------
     int

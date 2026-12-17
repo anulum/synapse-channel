@@ -370,8 +370,12 @@ def compose_intent(
     ----------
     statement : IntentStatement
         A validated statement.
-    task_id, operation_id, effect : str
-        The declaration's task, operation and effect.
+    task_id : str
+        Task of the declaration.
+    operation_id : str
+        Operation of the declaration.
+    effect : str
+        Effect of the declaration, such as ``git_publication``.
     target : Mapping[str, str]
         The declaration's validated effect identifiers.
     actor : str

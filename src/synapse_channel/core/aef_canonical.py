@@ -47,7 +47,7 @@ def canonical_json(value: object) -> bytes:
 
     Parameters
     ----------
-    value:
+    value : object
         A JSON value composed only of dictionaries with string keys, lists,
         strings, booleans, null, and integers in the I-JSON exact range.
 
@@ -77,7 +77,7 @@ def canonicalize_json(raw: str | bytes) -> bytes:
 
     Parameters
     ----------
-    raw:
+    raw : str | bytes
         A Unicode JSON document or strict UTF-8 bytes without a BOM.
 
     Returns
@@ -189,6 +189,11 @@ def _utf16_sort_key(value: str) -> bytes:
 def jcs_member_key(value: str) -> bytes:
     """Return the RFC 8785 sort key of an object member name (UTF-16 code units).
 
+    Parameters
+    ----------
+    value : str
+        Object member name; it must be Unicode scalar text.
+
     Raises
     ------
     AefCanonicalizationError
@@ -200,6 +205,11 @@ def jcs_member_key(value: str) -> bytes:
 
 def jcs_string(value: str) -> str:
     """Return ``value`` as an RFC 8785 JSON string literal.
+
+    Parameters
+    ----------
+    value : str
+        Text to encode.
 
     Raises
     ------

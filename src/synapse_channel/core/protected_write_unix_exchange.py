@@ -27,9 +27,9 @@ def require_native_unix_credentials(
 
     Parameters
     ----------
-    observed_platform:
+    observed_platform : str
         Platform name observed by the host adapter, normally sys.platform.
-    peer_credentials_available:
+    peer_credentials_available : bool
         Whether that host exposes the kernel SO_PEERCRED socket option.
 
     Raises
@@ -120,7 +120,7 @@ class ProtectedWriteUnixExchange:
 
     Parameters
     ----------
-    path:
+    path : Path
         Absolute path to the enrolled Unix WebSocket listener.
     parent_identity, socket_identity:
         Exact device/inode pairs of the private parent directory and socket.
@@ -214,7 +214,7 @@ class ProtectedWriteUnixExchange:
 
         Parameters
         ----------
-        request:
+        request : bytes
             One nonempty binary request within the enrolled wire byte bound.
 
         Returns

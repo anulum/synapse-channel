@@ -22,15 +22,15 @@ def read_operation_keys(
 
     Parameters
     ----------
-    store:
+    store : EventStore
         Existing EventStore and its shared connection lock; no connection is opened.
-    prefix:
+    prefix : str
         Nonempty printable ASCII namespace prefix, interpreted literally. Key
         suffixes may contain Unicode; percent and underscore are not wildcards.
-    max_entries:
+    max_entries : int
         Positive complete-result row budget, below 2**53. Overflow refuses the
         whole read rather than returning a truncated namespace.
-    max_key_bytes:
+    max_key_bytes : int
         Positive per-key budget below 2**53, applied to both SQLite's native
         encoded bytes and the returned UTF-8 bytes. The prefix must also fit.
 

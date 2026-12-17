@@ -73,11 +73,11 @@ def account_fingerprint(key: bytes, vendor: str, identity: tuple[str, ...]) -> s
 
     Parameters
     ----------
-    key :
+    key : bytes
         The owner's fingerprint key.
-    vendor :
+    vendor : str
         Vendor identifier, as in allowance snapshots.
-    identity :
+    identity : tuple[str, ...]
         Stable, non-secret account identifiers read from the vendor tool.
 
     Returns
@@ -125,6 +125,11 @@ def create_fingerprint_key(path: Path) -> str:
     into place, so the key file either does not exist or is complete. A
     missing directory is created owner-only; an existing one must already be
     owner-only and is never changed.
+
+    Parameters
+    ----------
+    path : Path
+        Key file to create; its parent directory is kept owner-only.
 
     Returns
     -------

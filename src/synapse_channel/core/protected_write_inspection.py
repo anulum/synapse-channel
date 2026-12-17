@@ -65,13 +65,13 @@ def verify_protected_primary_before_states(
 
     Parameters
     ----------
-    proposal:
+    proposal : str | bytes
         Original complete proposal, strictly parsed before inspecting effects.
-    limits:
+    limits : ProtectedWriteProposalLimits
         Explicit enrolled representation limits.
-    inspections:
+    inspections : Mapping[tuple[str, str], ProtectedFileInspection]
         Trusted descriptor observations keyed by root ID and exact relative path.
-    enrolled_roots:
+    enrolled_roots : Mapping[str, tuple[int, int]]
         Operator-pinned device/inode identities for the allowed root IDs.
 
     Returns
@@ -123,13 +123,13 @@ def verify_protected_auxiliary_before_states(
 
     Parameters
     ----------
-    proposal:
+    proposal : str | bytes
         Complete strictly validated success-only operation chain.
-    limits:
+    limits : ProtectedWriteProposalLimits
         Explicit enrolled representation limits.
-    inspections:
+    inspections : Mapping[tuple[str, str], ProtectedFileInspection]
         Trusted initial descriptor observations, not speculative future states.
-    enrolled_roots:
+    enrolled_roots : Mapping[str, tuple[int, int]]
         Operator-pinned root identities, independent of proposal declarations.
 
     Returns
@@ -194,15 +194,15 @@ def verify_protected_parent_bindings(
 
     Parameters
     ----------
-    proposal:
+    proposal : str | bytes
         Complete strictly validated success-only proposal.
-    limits:
+    limits : ProtectedWriteProposalLimits
         Explicit enrolled representation limits.
-    inspections:
+    inspections : Mapping[tuple[str, str], ProtectedFileInspection]
         Trusted nofollow initial object/directory observations.
-    enrolled_roots:
+    enrolled_roots : Mapping[str, tuple[int, int]]
         Pinned device/inode identities.
-    enrolled_parents:
+    enrolled_parents : Mapping[tuple[str, str], tuple[str, str]]
         Declared exact target-to-parent keys, verified against physical identities.
 
     Returns
@@ -276,17 +276,17 @@ def inspect_protected_file(
 
     Parameters
     ----------
-    root_descriptor:
+    root_descriptor : int
         Borrowed already enrolled directory descriptor, never closed by this API.
-    relative_path:
+    relative_path : str
         Strict relative POSIX path beneath that descriptor.
-    root_identity:
+    root_identity : tuple[int, int]
         Operator-pinned device/inode identity, not selected by a client.
-    max_bytes:
+    max_bytes : int
         Positive explicit byte budget for bounded inspection.
-    allow_directory:
+    allow_directory : bool, default=False
         Explicitly permit directory identity/mode observations, never child access.
-    require_openat2:
+    require_openat2 : bool, default=False
         Require Linux BENEATH, NO_SYMLINKS and NO_XDEV resolution before reading
         any object bytes. Unsupported kernels refuse without a weaker fallback.
 

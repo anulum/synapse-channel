@@ -90,13 +90,13 @@ def parse_protected_write_result(
 
     Parameters
     ----------
-    raw:
+    raw : str | bytes
         Raw UTF-8 result message.
-    request:
+    request : str | bytes
         Exact original raw request, independently parsed and hashed here.
-    limits:
+    limits : ProtectedWriteProposalLimits
         Explicit representation and claim budgets.
-    reason_codes:
+    reason_codes : frozenset[str]
         Immutable enrolled error-code vocabulary; never private free-text errors.
 
     Returns

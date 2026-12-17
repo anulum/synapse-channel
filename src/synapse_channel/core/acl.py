@@ -365,6 +365,19 @@ def evaluate_access(
     The first rule that matches the permission, target kind and pattern, and
     namespace allows the access; if none match, the access would be denied.
 
+    Parameters
+    ----------
+    subject : str
+        Identity requesting the access.
+    project : str
+        Project the access is requested in.
+    permission : str
+        Requested permission; an unknown one is denied.
+    target : Target
+        Resource the permission applies to.
+    policy : AclPolicy
+        Rules evaluated in order; no matching rule denies.
+
     Returns
     -------
     AclDecision

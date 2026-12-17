@@ -41,18 +41,18 @@ def bind_protected_write_content(
 
     Parameters
     ----------
-    proposal:
+    proposal : str | bytes
         Original complete proposal; strict representation validation precedes use.
-    limits:
+    limits : ProtectedWriteProposalLimits
         Explicit enrolled proposal limits.
-    artifacts:
+    artifacts : Mapping[tuple[str, str], bytes]
         Trusted immutable in-memory snapshot keyed by exact domain and handle.
         No network/filesystem resolver or mutable byte buffers may be supplied.
-    domain_verifiers:
+    domain_verifiers : Mapping[str, Callable[[bytes, str], bool]]
         Enrolled local verifiers of artifact schema AND domain-specific digest.
         Each receives actual bytes and the expected reference digest and must
         return exactly True. Reference digests are not implicitly raw SHA-256.
-    max_artifact_bytes:
+    max_artifact_bytes : int
         Positive explicit budget for unique referenced artifact bytes in total.
 
     Returns

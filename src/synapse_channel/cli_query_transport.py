@@ -176,32 +176,36 @@ async def _query_hub(
 
     Parameters
     ----------
-    uri, name : str
-        Hub URI and the requester's display name.
-    token : str or None
+    uri : str
+        Hub endpoint to connect to.
+    name : str
+        Display name of the requester.
+    token : str | None
         Shared-secret token for a secured hub.
     response_type : str
         The inbound message type that answers the request.
-    request : Callable
+    request : Callable[[SynapseAgent], Awaitable[None]]
         Coroutine that issues the request on the connected agent.
-    render : Callable
+    render : Callable[[Any], None]
         Renders the latest (transformed) reply; it prints and returns nothing.
-    transform : Callable, optional
+    transform : Callable[[dict[str, Any]], Any], default=_identity
         Maps the raw reply to the value handed to ``render``. Identity by default.
-    agent_factory : AgentFactory, optional
+    agent_factory : AgentFactory, default=SynapseAgent
         Factory for the client agent; injectable for testing.
-    attempts : int, optional
+    attempts : int, default=50
         Poll attempts (50 ms each) for the reply before giving up. Defaults to ``50``.
-    ready_timeout : float, optional
+    ready_timeout : float, default=5.0
         Seconds to wait for the welcome handshake before treating the hub as
         unreachable. Defaults to ``5.0``.
-    identity_fallback_name : str or None, optional
+    identity_fallback_name : str | None, default=None
         A separately scoped signed identity used only when the primary name is
         refused with the exact identity-binding close class. Network, capacity,
         ownership, and protocol failures never trigger the fallback.
-    surface_error : bool, optional
+    surface_error : bool, default=False
         When ``True``, a hub ``error`` reply to the request is printed and the
         command exits ``1`` instead of falling through to a silent ``0``.
+    report_connect_failure : Callable[[str], None], default=print
+        Callback that reports a connection failure.
 
     Returns
     -------

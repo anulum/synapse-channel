@@ -117,6 +117,11 @@ def metric_direction(name: str) -> str:
 def load_baseline(path: Path) -> dict[str, Any]:
     """Load and validate a scorecard JSON written by ``--results``.
 
+    Parameters
+    ----------
+    path : Path
+        Scorecard file written by ``--results``.
+
     Raises
     ------
     ValueError

@@ -25,12 +25,12 @@ def verify_protected_recovery_admission_inputs(
 
     Parameters
     ----------
-    candidate:
+    candidate : ProtectedRecoveryCandidate
         Server-retained result of pure known-state candidate preparation. Never
         construct this from an incoming request or untrusted serialized record.
-    parent:
+    parent : ProtectedWriteReservation
         Exact immutable current reservation read by the authority actor.
-    admission:
+    admission : ProtectedWriteAdmission
         Child already bound to authenticated service, fresh claims, writer and
         journal sequence by the ordinary internal recovery admission checks.
 

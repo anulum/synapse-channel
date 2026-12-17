@@ -35,13 +35,13 @@ async def retain_operator_connections(
 
     Parameters
     ----------
-    control:
+    control : ProtectedEnrollmentControl
         Enrollment control bound to the sole durable authority actor.
-    operator_uid:
+    operator_uid : int
         Independently selected peer UID checked by the real connection handler.
         Dedicated deployment roles and root listener custody are enforced by
         ``serve_operator_listener`` before it opens this context.
-    max_connections:
+    max_connections : int, default=32
         Positive concurrent request bound, at most 128. Excess connections close
         before reading a command or issuing an enrollment mutation.
 

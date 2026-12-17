@@ -43,23 +43,25 @@ async def _a2a_card(
 
     Parameters
     ----------
-    uri, name : str
-        Hub URI and query agent name.
+    uri : str
+        Hub endpoint to read the manifest from.
+    name : str
+        Agent name the manifest query connects as.
     endpoint_url : str
         Absolute A2A bridge endpoint URL to advertise.
-    token : str or None, optional
+    token : str | None, default=None
         Shared-secret token for a secured SYNAPSE hub.
-    bridge_name : str, optional
+    bridge_name : str, default="SYNAPSE CHANNEL"
         Human-facing A2A card name.
-    description : str or None, optional
+    description : str | None, default=None
         A2A card description; ``None`` uses the mapper default.
-    documentation_url : str, optional
+    documentation_url : str, default="https://anulum.github.io/synapse-channel"
         Public documentation URL.
-    bearer_auth : bool, optional
+    bearer_auth : bool, default=False
         Declare HTTP Bearer authentication on the advertised A2A endpoint.
-    agent_factory : Any, optional
+    agent_factory : Any, default=SynapseAgent
         Test seam for the SYNAPSE client factory.
-    ready_timeout : float, optional
+    ready_timeout : float, default=5.0
         Seconds to wait for connection readiness.
 
     Returns

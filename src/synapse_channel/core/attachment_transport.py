@@ -157,20 +157,22 @@ async def request_attachment(
         Exact recipient hub id configured by the source owner.
     source_hub_id : str
         Expected source hub id, checked on every received frame.
-    scope, digest : str
-        Exact project and canonical SHA-256 digest granted by the source owner.
-    offset : int or None
+    scope : str
+        Exact project the source owner granted.
+    digest : str
+        Canonical SHA-256 digest of the granted attachment.
+    offset : int | None, default=None
         Byte offset for a chunk read; absent for metadata.
-    token : str or None
+    token : str | None, default=None
         Source connection credential.
-    signer : PeerRegistrationSigner or None
+    signer : PeerRegistrationSigner | None, default=None
         Identity registration proof for an identity-key serving grant.
-    ssl_context : ssl.SSLContext or None
+    ssl_context : ssl.SSLContext | None, default=None
         Verifying TLS context, including the recipient client certificate for mTLS.
-    source_certificate_pin : str or None
+    source_certificate_pin : str | None, default=None
         Exact ``sha256:<hex>`` source certificate pin, checked before registration.
         Required when the supplied TLS context disables CA or hostname verification.
-    timeout : float
+    timeout : float, default=10.0
         Finite positive deadline covering connect, registration and the request.
 
     Returns

@@ -52,6 +52,14 @@ def _peer_token(ctx: HubStartup, option: str) -> PeerToken:
     fixed. A token file is read once here, so an unreadable file refuses startup,
     and again at every connection attempt, so replacing it rotates the token.
 
+    Parameters
+    ----------
+    ctx : HubStartup
+        Hub startup context holding the parsed command line.
+    option : str
+        Option name of the peer kind; its ``_file`` variant names the token
+        file.
+
     Raises
     ------
     SecretFileError
@@ -83,6 +91,11 @@ def check_peer_token_files(ctx: HubStartup) -> None:
     Every configured token file is read once here, ahead of the journal and the
     listeners, so a bad file leaves no database behind. The files are read again
     at every connection attempt once the hub runs.
+
+    Parameters
+    ----------
+    ctx : HubStartup
+        Hub startup context holding the parsed command line.
 
     Raises
     ------

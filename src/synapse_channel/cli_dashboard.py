@@ -51,6 +51,13 @@ _STORE_FEED_LINES: tuple[tuple[str, str], ...] = (
 def _start(args: argparse.Namespace, cockpit_dist: Path | None) -> DashboardServer:
     """Start the dashboard server from the command line's options.
 
+    Parameters
+    ----------
+    args : argparse.Namespace
+        Parsed command line: bind address, hub endpoint, identity and token.
+    cockpit_dist : Path | None
+        Built cockpit assets to serve; ``None`` serves none.
+
     Raises
     ------
     ValueError

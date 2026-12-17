@@ -84,6 +84,12 @@ def _run_stdio(args: argparse.Namespace, identity: McpIdentityResolution) -> int
 def _stdio_identity(args: argparse.Namespace) -> McpIdentityResolution:
     """Resolve the stdio bridge name from ``--name``, ``--native-client`` and ``--name-suffix``.
 
+    Parameters
+    ----------
+    args : argparse.Namespace
+        Parsed command line carrying ``--name``, ``--native-client`` and
+        ``--name-suffix``.
+
     Raises
     ------
     ValueError

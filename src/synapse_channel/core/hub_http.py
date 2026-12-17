@@ -122,9 +122,9 @@ def http_request_response(
 
     Parameters
     ----------
-    hub:
+    hub : SynapseHub
         Current runtime configuration and live metrics source.
-    request:
+    request : Request
         Original HTTP request, including its unmodified headers.
     bind_host, bind_port:
         The listener's actual address, including a kernel-assigned port.

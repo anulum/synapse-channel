@@ -93,6 +93,17 @@ class AgentLedgerMixin:
     ) -> None:
         """Append a structured progress note to the progress ledger.
 
+        Parameters
+        ----------
+        task_id : str
+            Task the note belongs to.
+        text : str
+            Note text; an over-long note is refused.
+        kind : str, default="note"
+            Kind of the note.
+        idem_key : str | None, default=None
+            Idempotency key; ``None`` or empty sends none.
+
         Raises
         ------
         ValueError

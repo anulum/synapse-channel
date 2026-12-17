@@ -53,6 +53,15 @@ execution evidence when carrying a release claim forward.
   annotates its `code` attribute as `str`, as its base class does. The
   pydoclint budget falls from 2,878 to 2,816 findings.
 
+- 129 functions document every argument they take: each missing entry now
+  has its own description under `Parameters` (a section is added where there
+  was none), and combined entries such as `uri, name : str` are split into
+  one entry per argument with its own description. Parameter headers that had
+  no type, or a type other than the signature's, now carry the signature's
+  annotation and default, unless that would exceed the line length. The
+  dashboard modules follow with the cockpit gates. The pydoclint budget falls
+  from 2,816 to 2,117 findings.
+
 - The development tools move to the raised versions of the group environment:
   Ruff 0.17.7 (with its pre-commit hook), Hypothesis 6.173.2, pytest-asyncio
   1.5.0 and pip 26.3.1 in `pyproject.toml`, the development lock and

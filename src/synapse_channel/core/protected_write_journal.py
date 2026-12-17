@@ -27,15 +27,15 @@ def protected_operation_response(
 
     Parameters
     ----------
-    store:
+    store : ReadableEventLog
         Authoritative journal containing the mutation and operation.
-    operation_key:
+    operation_key : str
         Already bound principal/authority/request namespace.
-    request_digest:
+    request_digest : str
         Semantic digest recomputed from the validated original request.
-    mutation_sequence:
+    mutation_sequence : int
         Actual event sequence for this single-mutation operation.
-    through_seq:
+    through_seq : int | None, default=None
         Optional replay prefix, which cannot split the atomic operation.
 
     Returns

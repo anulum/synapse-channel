@@ -89,13 +89,13 @@ async def handle_operator_connection(
 
     Parameters
     ----------
-    reader:
+    reader : asyncio.StreamReader
         Accepted connection supplying one bounded length-prefixed JSON command.
-    writer:
+    writer : asyncio.StreamWriter
         Same connection; its Unix socket supplies the actual kernel peer UID.
-    control:
+    control : ProtectedEnrollmentControl
         Enrollment mutations bound to the retained durable authority actor.
-    operator_uid:
+    operator_uid : int
         Independently enrolled UID permitted to issue or revoke enrollments.
 
     Raises
@@ -173,18 +173,18 @@ async def serve_operator_listener(
 
     Parameters
     ----------
-    listener:
+    listener : socket.socket
         Independently retained root-bound Unix stream socket, not yet listening,
         under a root-owned non-writable parent chain.
-    control:
+    control : ProtectedEnrollmentControl
         Enrollment control bound to the sole durable authority actor.
-    operator_uid:
+    operator_uid : int
         Dedicated operator peer UID, distinct from root, UID1000 and this
         authority's effective UID.
-    start_serving:
+    start_serving : bool, default=True
         Start accepts immediately. False lets the paired authority lifecycle
         construct both servers before enabling either acceptor.
-    forbidden_uids:
+    forbidden_uids : frozenset[int], default=DEFAULT_FORBIDDEN_UIDS
         Explicit deployment exclusions; root remains forbidden. The default
         also excludes UID1000. Actual process credentials are always observed.
 

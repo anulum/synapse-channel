@@ -177,9 +177,9 @@ def wrap_a2a_server_socket(
 
     Parameters
     ----------
-    server :
+    server : A2AHTTPServer
         Bound A2A HTTP server (plaintext until wrapped).
-    ssl_context :
+    ssl_context : ssl.SSLContext | None
         Server-side TLS context from :func:`build_server_ssl_context`, or
         ``None`` to leave the socket plaintext.
 

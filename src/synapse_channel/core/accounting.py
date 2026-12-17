@@ -263,9 +263,11 @@ def format_usage_note(
         Model identifier; must be non-empty and contain no spaces.
     calls : int, default=1
         Number of model calls represented, by default 1.
-    input_tokens, output_tokens : int, optional
-        Token split for the record, by default 0.
-    cost : float or None, optional
+    input_tokens : int, default=0
+        Input tokens of the record; must not be negative.
+    output_tokens : int, default=0
+        Output tokens of the record; must not be negative.
+    cost : float | None, default=None
         Recorder-supplied cost; omitted from the body when ``None``.
 
     Returns
@@ -355,6 +357,8 @@ def run_accounting_report(
         Local per-model price table for cost estimation.
     budgets : Mapping[str, float] | None, default=None
         Local per-agent spend ceilings for budget evidence.
+    key_file : str | Path | None, default=None
+        Owner-only SQLCipher key for an encrypted event store.
 
     Returns
     -------

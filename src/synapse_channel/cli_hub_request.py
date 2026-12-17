@@ -92,17 +92,23 @@ async def ask_hub(
 
     Parameters
     ----------
-    uri, actor, message_type : str
-        Hub URI, the identity to connect as, and the request's message type.
+    uri : str
+        Hub endpoint to connect to.
+    actor : str
+        Identity to connect as.
+    message_type : str
+        Message type of the single request frame.
     fields : dict[str, Any]
         The request's fields.
     answers : Callable[[dict[str, Any]], bool]
         Whether an incoming frame is this request's answer; a hub error always is.
-    token : str or None
+    token : str | None
         Shared-secret token for a secured hub.
-    ready_timeout, result_timeout : float
-        Seconds to await readiness and the answer.
-    agent_factory : AgentFactory, optional
+    ready_timeout : float
+        Seconds to wait for the hub to become ready.
+    result_timeout : float
+        Seconds to wait for the first answer.
+    agent_factory : AgentFactory, default=SynapseAgent
         Client factory; injectable for testing.
     """
     replies: list[dict[str, Any]] = []

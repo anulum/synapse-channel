@@ -88,7 +88,7 @@ class ProtectedExecutionEvidenceStore:
 
         Parameters
         ----------
-        content:
+        content : bytes
             Immutable observation bytes within the explicit blob budget.
 
         Returns
@@ -133,9 +133,9 @@ class ProtectedExecutionEvidenceStore:
 
         Parameters
         ----------
-        reference:
+        reference : Mapping[str, object]
             Closed reference in this exact raw-SHA domain.
-        max_bytes:
+        max_bytes : int
             Positive caller read cap, including its overflow-probe byte if any.
 
         Returns

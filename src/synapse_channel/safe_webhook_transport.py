@@ -79,7 +79,7 @@ class RedirectRefusedError(SynapseError, URLError):
 
     Parameters
     ----------
-    reason : str or BaseException
+    reason : str | BaseException
         The existing policy sentence. It is not rewritten.
     status : int
         HTTP status of the redirect that was refused.

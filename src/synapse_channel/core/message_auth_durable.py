@@ -113,15 +113,15 @@ class DurableMessageAuthReplayStore:
 
     Parameters
     ----------
-    path :
+    path : str | Path
         SQLite database path. Use a dedicated file; do not share table names
         with the legacy event journal or AEF index (this module creates its own
         tables only).
-    max_entries :
+    max_entries : int
         Maximum retained nonce rows after timestamp eviction. When the live
         window is full, new nonces are refused rather than evicting in-window
         identities (same capacity policy as the in-memory cache).
-    window_seconds :
+    window_seconds : float
         Nonce retention age matched to the verification timestamp window.
     key_file, key :
         Optional SQLCipher key material. The replay ledger follows the same

@@ -82,29 +82,29 @@ def assemble_protected_write_authority(
 
     Parameters
     ----------
-    hub:
+    hub : SynapseHub
         Sole durable authority actor with complete protected replay history.
-    sealed_keys:
+    sealed_keys : Mapping[str, MessageAuthKey]
         Independently retained session key material from the trusted launcher.
         This function does not seal or authenticate its source.
-    effects:
+    effects : ProtectedPreparationPolicy
         Exact operator-enrolled proposal and filesystem effect scope.
-    replay_policy:
+    replay_policy : ProtectedAdmissionReplayPolicy
         Matching retained admission policy with a real recovery verifier.
-    writer:
+    writer : tuple[str, str]
         Independently enrolled writer principal and incarnation.
-    operator_principals:
+    operator_principals : frozenset[str]
         Protected protocol principals permitted to revoke reservations; these
         do not confer access to the separate OS-authenticated enrollment socket.
-    recovery_principals:
+    recovery_principals : frozenset[str]
         Independently enrolled recovery service principals.
-    clock:
+    clock : Callable[[], float]
         Trusted clock shared by enrollment, ingress and every verb handler.
-    sign_response:
+    sign_response : Callable[[dict[str, object]], Mapping[str, object]]
         Trusted I/O-free signer for all authority responses.
-    replay_store:
+    replay_store : DurableMessageAuthReplayStore
         Caller-owned file-backed nonce ledger retained across listener restarts.
-    sequence_floor_mode:
+    sequence_floor_mode : SequenceFloorMode
         Explicit operator-selected sequence profile.
 
     Returns
@@ -167,18 +167,18 @@ async def serve_protected_write_authority(
 
     Parameters
     ----------
-    authority:
+    authority : ProtectedWriteAuthority
         Trusted assembled actor/control/ingress with its exact wire byte bound.
-    operator_listener:
+    operator_listener : socket.socket
         Independently retained root-owned Unix enrollment listener.
-    request_listener:
+    request_listener : socket.socket
         Distinct root-owned Unix protected request listener.
-    operator_uid:
+    operator_uid : int
         Dedicated operator UID distinct from this authority process.
-    request_uids:
+    request_uids : frozenset[int]
         Immutable independently enrolled dedicated client/writer/service UIDs.
         The authority, operator and deployment-forbidden UIDs are refused.
-    forbidden_uids:
+    forbidden_uids : frozenset[int], default=DEFAULT_FORBIDDEN_UIDS
         Explicit deployment exclusions; root must remain excluded. Defaults
         additionally exclude workstation UID1000 without fabricating any identity.
 

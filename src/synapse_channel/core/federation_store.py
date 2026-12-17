@@ -348,6 +348,13 @@ def save_store(path: str | Path, records: Iterable[FederationRecord]) -> None:
     temporary file, then the parent directory is synced so a power loss cannot
     expose a partial policy or lose the completed rename.
 
+    Parameters
+    ----------
+    path : str | Path
+        Store file to write; ``~`` is expanded.
+    records : Iterable[FederationRecord]
+        Federation records to store.
+
     Raises
     ------
     FederationStoreError

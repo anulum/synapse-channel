@@ -37,14 +37,14 @@ def record_protected_execution_start(
 
     Parameters
     ----------
-    prepared:
+    prepared : PreparedProtectedWrite
         Complete mandatory preparation result.
-    begun:
+    begun : ProtectedWriteReservation
         Exact reservation just returned by verify_prepared_begin under current trust.
-    service_journal:
+    service_journal : EventStore
         Separately operator-enrolled execution-evidence store, never the Core grant
         journal. Its database/sidecar paths and ownership must be enrolled before use.
-    max_journal_operations:
+    max_journal_operations : int
         Positive total retained operation cap, including execution and step records;
         no deletion or eviction on overflow.
 
@@ -273,11 +273,11 @@ def inspect_protected_execution_frontier(
 
     Parameters
     ----------
-    prepared:
+    prepared : PreparedProtectedWrite
         Trusted immutable preparation for the exact admitted proposal.
-    begun:
+    begun : ProtectedWriteReservation
         Retained authority begin whose request/result digests bind consumption.
-    service_journal:
+    service_journal : EventStore
         Enrolled existing execution journal, read outside the authority lock.
 
     Returns
@@ -365,11 +365,11 @@ def verify_protected_execution_records(
 
     Parameters
     ----------
-    prepared:
+    prepared : PreparedProtectedWrite
         Independently verified immutable preparation, never client metadata.
-    begun:
+    begun : ProtectedWriteReservation
         Exact trusted begin whose request/result digests bind the consumption.
-    service_journal:
+    service_journal : EventStore
         Enrolled existing service journal; this operation performs no writes.
 
     Returns

@@ -33,13 +33,13 @@ def retain_sealed_installation_artifacts(
 
     Parameters
     ----------
-    pins:
+    pins : tuple[ProtectedInstallArtifactPin, ...]
         Independently reviewed exact root artifact pins.
-    expected_paths:
+    expected_paths : frozenset[str]
         Complete independently retained declared installation path set.
-    private_paths:
+    private_paths : frozenset[str]
         Independently retained private permission scope within that path set.
-    max_total_bytes:
+    max_total_bytes : int
         Whole-set byte bound passed to actual root installation capture.
 
     Yields
