@@ -183,6 +183,11 @@ def load_row_mac_key(path: str | Path) -> RowMacAuthenticator:
     path : str | Path
         Existing v1 row key or ring file.
 
+    Returns
+    -------
+    RowMacAuthenticator
+        The row authenticator the file holds.
+
     Raises
     ------
     RowMacError
@@ -202,6 +207,11 @@ def load_row_mac_ring(path: str | Path) -> RowMacRing:
     ----------
     path : str | Path
         Existing ring file.
+
+    Returns
+    -------
+    RowMacRing
+        The ring the file holds.
 
     Raises
     ------

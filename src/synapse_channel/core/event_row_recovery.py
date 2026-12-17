@@ -205,6 +205,11 @@ def unauthenticated_row(
         Allowlisted non-secret diagnostic detail (such as ``row_mac_unknown_kid``
         or ``row_mac_out_of_window``) attached while keeping ``row_mac_invalid``
         as the quarantine reason.
+
+    Returns
+    -------
+    CorruptEventRow
+        The quarantine marker of the row.
     """
     reason = (
         CorruptEventReason.ROW_MAC_INVALID if mac_present else CorruptEventReason.ROW_MAC_MISSING

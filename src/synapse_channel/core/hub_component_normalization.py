@@ -43,6 +43,11 @@ def normalize_transport(config: HubConfig) -> HubConfig:
     config : HubConfig
         Grouped hub configuration, read for its auth and metrics records.
 
+    Returns
+    -------
+    HubConfig
+        The configuration with normalised authentication and HTTP settings.
+
     Raises
     ------
     TypeError
@@ -94,6 +99,11 @@ def normalize_liveness_and_routing(config: HubConfig) -> HubConfig:
     config : HubConfig
         Grouped hub configuration, read for its liveness, routing and feed
         markers.
+
+    Returns
+    -------
+    HubConfig
+        The configuration with normalised liveness, routing and feed markers.
 
     Raises
     ------

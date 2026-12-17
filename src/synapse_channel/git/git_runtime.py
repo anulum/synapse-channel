@@ -49,6 +49,11 @@ class GitError(SynapseError, RuntimeError):
 def git_executable() -> str:
     """Return the path of ``git`` for the bounded runner.
 
+    Returns
+    -------
+    str
+        The path of ``git``.
+
     Raises
     ------
     GitError
@@ -79,6 +84,11 @@ def run_git(
     input_text : str | None, default=None
         Text given to the command's standard input, for example the lines of an
         ``update-ref --stdin`` transaction; ``None`` gives it none.
+
+    Returns
+    -------
+    process_launch.CompletedProcess[str]
+        The completed process, with captured text output.
 
     Raises
     ------

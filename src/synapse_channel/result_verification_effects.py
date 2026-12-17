@@ -109,6 +109,11 @@ def _read_regular(path: Path, limit: int) -> tuple[bytes, str, str]:
     limit : int
         Most bytes to read; a larger file is refused.
 
+    Returns
+    -------
+    tuple[bytes, str, str]
+        The bytes, their lower-case hex SHA-256 and the mtime in nanoseconds.
+
     Raises
     ------
     PermissionError

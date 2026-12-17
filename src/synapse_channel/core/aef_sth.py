@@ -172,6 +172,11 @@ def sign_aef_sth(
     signing_key : ReceiptSigningKey
         The log's receipt signing key.
 
+    Returns
+    -------
+    dict[str, object]
+        The signed tree head.
+
     Raises
     ------
     AefEmissionError

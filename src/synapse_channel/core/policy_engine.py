@@ -108,6 +108,11 @@ def read_policy_mapping(path: str | Path) -> dict[str, Any]:
     path : str | Path
         Policy file.
 
+    Returns
+    -------
+    dict[str, Any]
+        The policy mapping.
+
     Raises
     ------
     PolicyError
@@ -157,6 +162,11 @@ def policy_config_from_mapping(data: dict[str, Any]) -> PolicyConfig:
     ----------
     data : dict[str, Any]
         Policy mapping read once from the file.
+
+    Returns
+    -------
+    PolicyConfig
+        The validated configuration.
 
     Raises
     ------

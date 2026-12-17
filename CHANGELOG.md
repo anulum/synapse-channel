@@ -68,6 +68,12 @@ execution evidence when carrying a release claim forward.
   removed. `SynapseState.renew_claim` lists its arguments in signature order.
   The pydoclint budget falls from 2,117 to 1,489 findings.
 
+- 235 functions that return a value and had sections but no `Returns` section
+  now have one: the return annotation as its type, and a description of what
+  is returned, written from the code. A tuple is documented as one entry
+  carrying the whole annotation. The pydoclint budget falls from 1,489 to
+  1,019 findings.
+
 - The development tools move to the raised versions of the group environment:
   Ruff 0.17.7 (with its pre-commit hook), Hypothesis 6.173.2, pytest-asyncio
   1.5.0 and pip 26.3.1 in `pyproject.toml`, the development lock and

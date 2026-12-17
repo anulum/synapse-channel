@@ -257,6 +257,11 @@ def compare_states(
     after : Mapping[str, UnitState]
         Unit states of the second observation; the same units.
 
+    Returns
+    -------
+    tuple[StateChange, ...]
+        One change per unit.
+
     Raises
     ------
     ServiceQueryError

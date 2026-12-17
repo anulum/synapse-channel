@@ -108,6 +108,11 @@ def decode_handover_request(data: Mapping[str, Any]) -> HandoverRequest:
     data : Mapping[str, Any]
         Untrusted request frame.
 
+    Returns
+    -------
+    HandoverRequest
+        The validated request.
+
     Raises
     ------
     MailboxHandoverError

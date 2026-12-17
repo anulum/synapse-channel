@@ -180,6 +180,11 @@ def _write_new_key_file(target: Path, key_bytes: bytes) -> Path:
 def _require_key_wrap() -> tuple[Any, Any, type[Exception]]:
     """Return the RFC 3394 AES-KW wrap/unwrap callables and the unwrap-failure type.
 
+    Returns
+    -------
+    tuple[Any, Any, type[Exception]]
+        The wrap function, the unwrap function and the unwrap failure type.
+
     Raises
     ------
     RuntimeError
@@ -338,6 +343,11 @@ def _read_wrapped_key_document(path: Path) -> tuple[str, dict[str, Any], bytes]:
     path : Path
         Wrapped-key file to read.
 
+    Returns
+    -------
+    tuple[str, dict[str, Any], bytes]
+        The backend name, its parameters and the wrapped key.
+
     Raises
     ------
     ValueError
@@ -366,6 +376,11 @@ def _load_wrapped_key(path: Path, passphrase: str) -> bytes:
         Wrapped-key file; it must use the passphrase backend.
     passphrase : str
         Passphrase the key-encryption key is derived from.
+
+    Returns
+    -------
+    bytes
+        The unwrapped data key.
 
     Raises
     ------

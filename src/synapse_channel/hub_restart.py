@@ -96,6 +96,11 @@ class HubRestartReport:
 def default_lock_path() -> Path:
     """Return the host-local lock path under the user's runtime directory.
 
+    Returns
+    -------
+    Path
+        The lock file path.
+
     Raises
     ------
     ServiceQueryError
@@ -116,6 +121,11 @@ def plan_hub_restart(*, runner: CommandRunner, hub_unit: str = HUB_UNIT) -> HubR
         Command runner for the service manager queries.
     hub_unit : str, default=HUB_UNIT
         Service unit of the hub.
+
+    Returns
+    -------
+    HubRestartPlan
+        The hub's state, its dependents and their states.
 
     Raises
     ------

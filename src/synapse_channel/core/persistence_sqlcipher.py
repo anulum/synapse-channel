@@ -83,6 +83,11 @@ def _read_only_uri(path: str | Path) -> str:
     path : str | Path
         Existing store file.
 
+    Returns
+    -------
+    str
+        The read-only ``file:`` URI.
+
     Raises
     ------
     ReadOnlyOpenRefused

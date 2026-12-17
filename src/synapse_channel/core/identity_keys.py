@@ -116,6 +116,11 @@ def load_signing_key(path: str | Path) -> Ed25519PrivateKey:
     path : str | Path
         PKCS#8 PEM key file; ``~`` is expanded.
 
+    Returns
+    -------
+    Ed25519PrivateKey
+        The signing key.
+
     Raises
     ------
     IdentityKeyError

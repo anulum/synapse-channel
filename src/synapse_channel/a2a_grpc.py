@@ -436,6 +436,11 @@ class A2AGrpcClient:
         payload : JsonMap
             A2A ``SendMessage`` request body, sent as JSON.
 
+        Returns
+        -------
+        JsonMap
+            The peer's non-empty result object.
+
         Raises
         ------
         TypeError
@@ -460,6 +465,11 @@ class A2AGrpcClient:
         history_length : int | None, default=None
             Most recent history messages to include; ``None`` leaves the
             server's default window.
+
+        Returns
+        -------
+        JsonMap
+            The peer's non-empty task object.
 
         Raises
         ------

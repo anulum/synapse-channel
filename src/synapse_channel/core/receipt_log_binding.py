@@ -152,6 +152,11 @@ def canonical_receipt_content_bytes(receipt: Mapping[str, object]) -> bytes:
     receipt : Mapping[str, object]
         Receipt whose content is canonicalised; it is not modified.
 
+    Returns
+    -------
+    bytes
+        The domain label followed by the canonical content.
+
     Raises
     ------
     ReceiptSigningError

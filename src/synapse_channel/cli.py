@@ -478,6 +478,11 @@ def build_parser(*, command: str | None = None) -> argparse.ArgumentParser:
         unrecognised name registers every unit and allowlisted plugin — the
         full parser then renders ``--help`` and the canonical unknown-command
         error.
+
+    Returns
+    -------
+    argparse.ArgumentParser
+        The parser with every subcommand registered.
     """
     parser = _root_parser()
     sub = parser.add_subparsers(dest="command")

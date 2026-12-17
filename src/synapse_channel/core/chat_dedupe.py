@@ -157,6 +157,11 @@ class ChatDedupe:
             :func:`chat_digest` of the incoming frame, taken before routing stamps it.
         now : float
             Wall-clock time, compared with each entry's acceptance time.
+
+        Returns
+        -------
+        ChatDedupeVerdict
+            New, a duplicate carrying the frame first sent, or a conflict.
         """
         key = (sender, client_msg_id)
         entry = self._entries.get(key)

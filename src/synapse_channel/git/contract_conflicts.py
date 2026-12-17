@@ -184,6 +184,11 @@ def parse_manifest(text: str) -> tuple[Contract, ...]:
     text : str
         Text of ``contracts.json``; duplicate members are refused.
 
+    Returns
+    -------
+    tuple[Contract, ...]
+        The declared contracts.
+
     Raises
     ------
     ContractError
@@ -226,6 +231,11 @@ def resolve(repo: Path, revision: str) -> str:
     revision : str
         Revision to resolve; it must name a commit.
 
+    Returns
+    -------
+    str
+        The commit object id.
+
     Raises
     ------
     ContractError
@@ -262,6 +272,11 @@ def read_at(repo: Path, oid: str, path: str) -> bytes | None:
         Commit object id.
     path : str
         Path of the file in the commit's tree.
+
+    Returns
+    -------
+    bytes | None
+        The file's bytes, or ``None`` when the commit has no such file.
 
     Raises
     ------
@@ -341,6 +356,11 @@ def changed_paths(repo: Path, base_oid: str, oid: str) -> tuple[str, ...]:
     oid : str
         Commit object id whose changes are listed.
 
+    Returns
+    -------
+    tuple[str, ...]
+        The changed paths.
+
     Raises
     ------
     ContractError
@@ -401,6 +421,12 @@ def check(repo: Path, base: str, branches: Sequence[str]) -> Report:
         Revision of the base.
     branches : Sequence[str]
         Revisions of the branches to check.
+
+    Returns
+    -------
+    Report
+        Whether a manifest exists, the frozen commit ids, the manifest digest
+        and the conflicts found.
 
     Raises
     ------

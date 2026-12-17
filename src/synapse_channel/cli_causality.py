@@ -259,6 +259,11 @@ def _watch_otel(args: argparse.Namespace, *, sleeper: Callable[[float], None] | 
     sleeper : Callable[[float], None] | None, default=None
         Sleep function between ticks; ``None`` uses :func:`time.sleep`.
         Injectable for testing.
+
+    Returns
+    -------
+    int
+        Exit status of the last export, or zero.
     """
     sleep = time.sleep if sleeper is None else sleeper
     ticks = 0
@@ -365,6 +370,11 @@ def _federated_stores(primary: str, db: str, peers: list[str]) -> dict[str, str]
         Path of the primary event store.
     peers : list[str]
         ``HUB=PATH`` specifications of the peer stores.
+
+    Returns
+    -------
+    dict[str, str]
+        Store paths keyed by hub id.
 
     Raises
     ------
@@ -519,6 +529,12 @@ def _watch_health(
     sleeper : Callable[[float], None] | None, default=None
         Sleep function between ticks; ``None`` uses :func:`time.sleep`.
         Injectable for testing.
+
+    Returns
+    -------
+    int
+        1 when the last assessment found anomalies, 0 when it found none, 2
+        when the log could not be assessed.
     """
     sleep = time.sleep if sleeper is None else sleeper
     ticks = 0

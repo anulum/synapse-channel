@@ -148,6 +148,11 @@ def build_scoped_studio_snapshot(dashboard: Mapping[str, Any]) -> dict[str, Any]
     ----------
     dashboard : Mapping[str, Any]
         The document :func:`synapse_channel.dashboard_scope.scoped_document` built.
+
+    Returns
+    -------
+    dict[str, Any]
+        The scoped projection.
     """
     projection = build_studio_snapshot(dashboard)
     if dashboard.get("advisory") is True:

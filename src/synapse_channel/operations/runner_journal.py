@@ -60,6 +60,11 @@ def run_directory(journal: Path, operation_id: str) -> Path:
     operation_id : str
         Id of the run; it must be a plain name.
 
+    Returns
+    -------
+    Path
+        The run's directory.
+
     Raises
     ------
     RunJournalError
@@ -141,6 +146,11 @@ def read_record(directory: Path, name: str) -> dict[str, Any] | None:
         Run directory.
     name : str
         Record file name.
+
+    Returns
+    -------
+    dict[str, Any] | None
+        The record, or ``None`` when it does not exist.
 
     Raises
     ------

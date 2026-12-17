@@ -158,6 +158,11 @@ def scan_repositories(root: Path) -> tuple[RepoManifest, ...]:
         A directory of repository checkouts (each immediate subdirectory
         holding a recognised manifest, CODEOWNERS, or ``.git`` qualifies).
 
+    Returns
+    -------
+    tuple[RepoManifest, ...]
+        One manifest record per repository found.
+
     Raises
     ------
     ValueError
@@ -352,6 +357,11 @@ def join_claims(
         relation. Without one, keep every claim whose ``worktree`` is a
         scanned repository, labelled ``self``.
 
+    Returns
+    -------
+    CrossRepoGraph
+        The graph with the claim signals and the focus.
+
     Raises
     ------
     ValueError
@@ -409,6 +419,11 @@ def run_cross_repo_graph(
         Focus repository for claim-relation scoring.
     key_file : str | Path | None, default=None
         Owner-only SQLCipher key for an encrypted event store.
+
+    Returns
+    -------
+    CrossRepoGraph
+        The graph, with claims joined when a log is given.
 
     Raises
     ------

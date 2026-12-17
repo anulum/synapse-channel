@@ -238,6 +238,11 @@ def run_trust_graph(
     key_file : str | Path | None, default=None
         Owner-only SQLCipher key for an encrypted event store.
 
+    Returns
+    -------
+    TrustGraph
+        The evidence graph.
+
     Raises
     ------
     ValueError
@@ -277,6 +282,11 @@ def graph_involving(
         Keep edges whose event timestamp is at or after this value: the
         operator's decay window, so aged-out evidence stops dominating a
         review without being deleted from the log.
+
+    Returns
+    -------
+    TrustGraph
+        The subgraph of the matching edges and their nodes.
     """
     agent_node = _agent_id(agent) if agent is not None else None
     edges = tuple(

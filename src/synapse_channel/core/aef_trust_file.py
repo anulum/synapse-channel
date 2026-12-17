@@ -171,6 +171,11 @@ def load_aef_trust(path: str | Path) -> AefTrustStore:
     path : str | Path
         Trust file to read.
 
+    Returns
+    -------
+    AefTrustStore
+        The parsed trust store.
+
     Raises
     ------
     AefTrustFileError

@@ -157,6 +157,11 @@ def build_participant(
         A health probe never takes a turn, so it skips the model requirement —
         binary presence is checkable without knowing which model would run.
 
+    Returns
+    -------
+    Participant
+        The provider's participant.
+
     Raises
     ------
     ValueError

@@ -497,6 +497,11 @@ def verify_receipt(
         Operating system the receipt is being asked to qualify.
     git_runner : _GitRunner | None, default=None
         Command runner used to read a git tree. A wheel receipt does not call it.
+
+    Returns
+    -------
+    QualificationVerdict
+        Acceptance, or the first refusal and its reason.
     """
     shaped = _shape(document)
     if isinstance(shaped, str):

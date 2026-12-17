@@ -214,6 +214,11 @@ def _signature_decision(
     subject : str
         Subject named in the resulting policy decision.
 
+    Returns
+    -------
+    tuple[PolicyDecision, MerkleSignatureCheck]
+        The policy decision and the signature check it was made from.
+
     Raises
     ------
     ReceiptSigningError

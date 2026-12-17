@@ -76,6 +76,11 @@ def parse_spec(spec: str) -> tuple[str, str]:
     spec : str
         ``PROVIDER[:MODEL]`` participant specification.
 
+    Returns
+    -------
+    tuple[str, str]
+        The provider key and the model.
+
     Raises
     ------
     ValueError
@@ -109,6 +114,11 @@ def build_deliberants(
     args : argparse.Namespace | None, default=None
         Parsed command line forwarded to each participant; ``None`` forwards
         none.
+
+    Returns
+    -------
+    list[Participant]
+        One participant per spec, in order.
 
     Raises
     ------

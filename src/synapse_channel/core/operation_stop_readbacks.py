@@ -145,6 +145,11 @@ def decode_stop_readback(value: object) -> StopReadback:
     value : object
         Untrusted ``readback`` object.
 
+    Returns
+    -------
+    StopReadback
+        The decoded readback.
+
     Raises
     ------
     ValueError

@@ -120,6 +120,11 @@ def decode_level_request(data: Mapping[str, Any], effects: Collection[str]) -> L
     effects : Collection[str]
         Effect vocabulary the scope must use.
 
+    Returns
+    -------
+    LevelRequest
+        The decoded request.
+
     Raises
     ------
     OperationLevelError

@@ -91,6 +91,11 @@ def register(
     now : datetime | None, default=None
         Registration time; ``None`` reads the clock.
 
+    Returns
+    -------
+    Path
+        Path of the written file.
+
     Raises
     ------
     SeatRegisterError

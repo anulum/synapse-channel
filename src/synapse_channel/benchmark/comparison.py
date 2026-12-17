@@ -122,6 +122,11 @@ def load_baseline(path: Path) -> dict[str, Any]:
     path : Path
         Scorecard file written by ``--results``.
 
+    Returns
+    -------
+    dict[str, Any]
+        The validated scorecard.
+
     Raises
     ------
     ValueError
@@ -185,6 +190,12 @@ def compare_scorecards(
     tolerance_pct : float, default=DEFAULT_TOLERANCE_PCT
         Allowed drift in percent before a gated metric counts as a
         regression.
+
+    Returns
+    -------
+    ScorecardComparison
+        Per-probe deltas, the probes missing on either side and any context
+        warnings.
 
     Raises
     ------

@@ -131,6 +131,11 @@ def validate_deadline(seconds: float) -> float:
     seconds : float
         Timeout to check, in seconds.
 
+    Returns
+    -------
+    float
+        The timeout, in seconds.
+
     Raises
     ------
     ValueError

@@ -273,6 +273,11 @@ async def _await_result(socket: _Socket) -> dict[str, Any]:
     socket : _Socket
         Open connection to the owning hub.
 
+    Returns
+    -------
+    dict[str, Any]
+        The relay result frame.
+
     Raises
     ------
     RelayTransportError

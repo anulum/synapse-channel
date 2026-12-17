@@ -386,6 +386,11 @@ def run_proof(
     key_file : str | Path | None, default=None
         Owner-only SQLCipher key for an encrypted event store.
 
+    Returns
+    -------
+    InclusionProof | None
+        The inclusion proof, or ``None`` when the log holds no such event.
+
     Raises
     ------
     ValueError
@@ -424,6 +429,11 @@ def proof_from_json(data: dict[str, object]) -> InclusionProof:
     ----------
     data : dict[str, object]
         Decoded proof document.
+
+    Returns
+    -------
+    InclusionProof
+        The rebuilt proof.
 
     Raises
     ------

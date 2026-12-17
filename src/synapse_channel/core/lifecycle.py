@@ -64,6 +64,11 @@ def is_known(status: str) -> bool:
     status : str
         Status to check.
 
+    Returns
+    -------
+    bool
+        Whether the status is recognised.
+
     Examples
     --------
     >>> is_known("input_required")
@@ -81,6 +86,11 @@ def is_terminal(status: str) -> bool:
     ----------
     status : str
         Status to check.
+
+    Returns
+    -------
+    bool
+        Whether the status is terminal.
 
     Examples
     --------

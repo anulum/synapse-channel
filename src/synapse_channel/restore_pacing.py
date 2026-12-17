@@ -85,6 +85,11 @@ def load_limits(path: Path | None, host: str) -> tuple[Limits, list[str]]:
     host : str
         Host whose entry is read.
 
+    Returns
+    -------
+    tuple[Limits, list[str]]
+        The limits, and a note for each value that was not applied.
+
     Raises
     ------
     ValueError
@@ -148,6 +153,12 @@ def read_host(proc_root: Path = Path("/proc"), cpus: int | None = None) -> Readi
         Root of the ``/proc`` file system; replaced in tests.
     cpus : int | None, default=None
         Number of CPUs; ``None`` asks the operating system.
+
+    Returns
+    -------
+    Reading
+        Available and total memory, the one-minute load, the CPU count and the
+        memory pressure.
 
     Raises
     ------

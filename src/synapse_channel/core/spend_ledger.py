@@ -599,6 +599,11 @@ class SpendLedger:
         now : datetime
             Current time; it must be timezone-aware.
 
+        Returns
+        -------
+        dict[str, object]
+            The pool id and its new revision.
+
         Raises
         ------
         SpendLedgerError
@@ -836,6 +841,11 @@ class SpendLedger:
             Untrusted reconciliation: pool, reservation, amount and evidence.
         now : datetime
             Current time; it must be timezone-aware.
+
+        Returns
+        -------
+        dict[str, object]
+            Confirmation naming the closed reservation.
 
         Raises
         ------
@@ -1090,6 +1100,11 @@ class SpendLedger:
         now : datetime
             Current time; it must be timezone-aware.
 
+        Returns
+        -------
+        dict[str, object]
+            The pool's bound, charged, held and headroom amounts.
+
         Raises
         ------
         SpendLedgerError
@@ -1174,6 +1189,11 @@ class SpendLedger:
         pool_id : str
             Pool to report.
 
+        Returns
+        -------
+        dict[str, object]
+            The pool id, its epoch, its last sequence and the chain digest.
+
         Raises
         ------
         SpendLedgerError
@@ -1234,6 +1254,11 @@ class SpendLedger:
         now : datetime
             Current time; it must be timezone-aware.
 
+        Returns
+        -------
+        dict[str, object]
+            The pool id, the revoked epoch and whether this call recorded it.
+
         Raises
         ------
         SpendLedgerError
@@ -1283,6 +1308,11 @@ class SpendLedger:
             Signed revocation of the old owner's epoch; it must verify.
         now : datetime
             Current time; it must be timezone-aware.
+
+        Returns
+        -------
+        dict[str, object]
+            The pool id, the new epoch and the new revision.
 
         Raises
         ------

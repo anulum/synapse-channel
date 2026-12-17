@@ -197,6 +197,11 @@ def _encrypted_envelope(
     channel : str
         Channel bound into the envelope.
 
+    Returns
+    -------
+    PayloadEnvelope
+        The encrypted envelope.
+
     Raises
     ------
     OSError, PayloadCryptoError, RuntimeError

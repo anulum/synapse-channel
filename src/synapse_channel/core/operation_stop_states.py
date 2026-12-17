@@ -136,6 +136,12 @@ def compute_stop_state(
         The read-back results that close an attempt for its stop.
     profile : str
         The profile the report states.
+
+    Returns
+    -------
+    StopState
+        The stop's state, its profile, the attempts still blocking it and the
+        counts by fact.
     """
     attempts = list(listed)
     counts = dict.fromkeys(COUNT_NAMES, 0)

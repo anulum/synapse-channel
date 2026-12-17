@@ -247,6 +247,11 @@ class AtRestCipher:
         plaintext : bytes
             Bytes to seal.
 
+        Returns
+        -------
+        bytes
+            Header, nonce and sealed bytes.
+
         Raises
         ------
         AtRestKeyExhausted
@@ -280,6 +285,11 @@ class AtRestCipher:
         ----------
         blob : bytes
             Envelope to open: header, nonce and sealed bytes.
+
+        Returns
+        -------
+        bytes
+            The verified plaintext.
 
         Raises
         ------

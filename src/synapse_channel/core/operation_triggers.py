@@ -126,6 +126,12 @@ def scopes_for_trigger(
         The operation the trigger is about.
     declarer : str | None
         The operation's declarer; ``None`` when the hub has no declaration.
+
+    Returns
+    -------
+    tuple[str, ...]
+        The scopes the cause may lower, the narrowest first; empty when it may
+        lower none.
     """
     if cause == CAUSE_DEADLINE_UNVERIFIED:
         if not declarer:

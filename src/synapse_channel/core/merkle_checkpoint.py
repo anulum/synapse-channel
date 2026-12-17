@@ -286,6 +286,12 @@ class LiveCheckpoint:
             readers via ``PRAGMA wal_checkpoint(FULL)``. When ``False``, run a
             non-blocking ``PASSIVE`` checkpoint and defer cleanly if a reader
             pins an older WAL snapshot.
+
+        Returns
+        -------
+        MerkleCheckpoint | None
+            The new checkpoint, or the latest one when nothing new is durable;
+            ``None`` when there is none.
         """
         latest = self.store.latest()
         if (

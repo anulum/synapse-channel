@@ -326,6 +326,11 @@ def _selective_read_args(query: EventQuery) -> dict[str, Any]:
     query : EventQuery
         Query whose kind and bounds select the window.
 
+    Returns
+    -------
+    dict[str, Any]
+        Keyword bounds for the window read.
+
     Raises
     ------
     ValueError

@@ -237,6 +237,11 @@ def check_disk_space(
         Warn when used space is greater than or equal to this percentage.
     warn_free_mib : int
         Warn when free space is below this many MiB.
+
+    Returns
+    -------
+    Diagnosis
+        A pass, or a warning when pressure is high or cannot be computed.
     """
     free_mib = free_bytes / (1024 * 1024)
     if total_bytes <= 0:
@@ -476,6 +481,11 @@ def check_mcp_posture(
         Injected ``git rev-parse --show-toplevel`` result for tests.
     mcp_extra_available : bool | None, default=None
         Injected MCP SDK availability; when ``None``, probe the optional import.
+
+    Returns
+    -------
+    Diagnosis
+        The posture findings and their remedies.
     """
     findings, remedies, status = _assemble_mcp_posture(
         cwd=cwd,

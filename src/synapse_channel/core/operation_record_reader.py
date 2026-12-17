@@ -626,6 +626,11 @@ class OperationRecordReader:
             the reader's task and raises :class:`ValueError` if a different
             task is requested.
 
+        Returns
+        -------
+        OperationEvidenceSnapshot
+            The task's operations and the standing stops, frozen.
+
         Raises
         ------
         ValueError

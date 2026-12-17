@@ -113,6 +113,11 @@ def parse_mailbox_custodians(data: object) -> MailboxCustodians:
     data : object
         Decoded custodian map.
 
+    Returns
+    -------
+    MailboxCustodians
+        The validated custodian map.
+
     Raises
     ------
     MailboxCustodianError
@@ -136,6 +141,11 @@ def load_mailbox_custodians(path: str | Path) -> MailboxCustodians:
     ----------
     path : str | Path
         Custodian map file; ``~`` is expanded.
+
+    Returns
+    -------
+    MailboxCustodians
+        The custodian map; empty when the file is missing.
 
     Raises
     ------

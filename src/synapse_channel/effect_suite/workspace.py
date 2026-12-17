@@ -80,6 +80,11 @@ def git_out(repository: Path, args: list[str], *, git: str) -> str:
     git : str
         Git executable to run.
 
+    Returns
+    -------
+    str
+        The command's standard output, stripped.
+
     Raises
     ------
     GitError

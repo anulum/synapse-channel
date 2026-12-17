@@ -123,6 +123,11 @@ def load_relay_binding(path: Path) -> RelayBinding:
     path : Path
         Owner-only binding file.
 
+    Returns
+    -------
+    RelayBinding
+        The decoded binding.
+
     Raises
     ------
     ValueError, OSError

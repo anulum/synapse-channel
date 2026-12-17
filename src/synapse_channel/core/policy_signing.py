@@ -107,6 +107,11 @@ def load_policy_document(path: str | Path) -> dict[str, Any]:
     path : str | Path
         JSON policy file.
 
+    Returns
+    -------
+    dict[str, Any]
+        The policy document.
+
     Raises
     ------
     PolicySigningError
@@ -194,6 +199,11 @@ def sign_policy_document(
     key_id : str
         Id recorded in the envelope; non-empty, without surrounding whitespace.
 
+    Returns
+    -------
+    dict[str, Any]
+        A copy of the document carrying the new signature envelope.
+
     Raises
     ------
     PolicySigningError
@@ -251,6 +261,11 @@ def verify_policy_document(document: Mapping[str, Any], trust_document: Mapping[
         Signed policy document.
     trust_document : Mapping[str, Any]
         Trust bundle of Ed25519 policy keys.
+
+    Returns
+    -------
+    str
+        The id of the key that signed it.
 
     Raises
     ------
@@ -317,6 +332,11 @@ def policy_provenance(
     min_policy_version : int | None, default=None
         Lowest accepted policy version; requires ``trust_document``. ``None``
         accepts any version.
+
+    Returns
+    -------
+    PolicyProvenance
+        Digest, version and signing facts; verified only when trust was given.
 
     Raises
     ------

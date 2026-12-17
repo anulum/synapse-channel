@@ -96,6 +96,11 @@ def ledger_dir(environ: Mapping[str, str] | None = None) -> Path:
     environ : Mapping[str, str] | None, default=None
         Environment read for the location; ``None`` reads this process's.
 
+    Returns
+    -------
+    Path
+        The ledger directory.
+
     Raises
     ------
     NoLedger
@@ -271,6 +276,11 @@ def append_event(
         process's.
     amend : Callable[[Path], Mapping[str, Any]] | None, default=None
         Returns extra fields to merge, given the directory; ``None`` adds none.
+
+    Returns
+    -------
+    int
+        The event's ``seq``.
 
     Raises
     ------

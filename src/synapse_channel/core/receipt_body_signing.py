@@ -80,6 +80,11 @@ def canonical_receipt_body_bytes(receipt: Mapping[str, object]) -> bytes:
     receipt : Mapping[str, object]
         Receipt whose body is canonicalised; it is not modified.
 
+    Returns
+    -------
+    bytes
+        The domain label followed by the canonical body.
+
     Raises
     ------
     ReceiptSigningError

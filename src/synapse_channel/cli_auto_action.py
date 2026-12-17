@@ -53,6 +53,11 @@ def _actions_from_tags(raw: str) -> frozenset[AutoAction]:
     raw : str
         Comma-separated action tags; empty segments are skipped.
 
+    Returns
+    -------
+    frozenset[AutoAction]
+        The actions the tags name.
+
     Raises
     ------
     ValueError
@@ -79,6 +84,12 @@ def _parse_armed(raw: str | None, *, all_on: bool) -> frozenset[AutoAction]:
         The ``--arm`` tag list; ``None`` or empty arms nothing.
     all_on : bool
         Whether ``--all`` arms every action.
+
+    Returns
+    -------
+    frozenset[AutoAction]
+        Every action with ``--all``, the tagged ones with ``--arm``, otherwise
+        none.
 
     Raises
     ------

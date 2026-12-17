@@ -124,6 +124,11 @@ def variant_named(name: str) -> Variant:
     name : str
         Name of the variant.
 
+    Returns
+    -------
+    Variant
+        The variant.
+
     Raises
     ------
     KeyError

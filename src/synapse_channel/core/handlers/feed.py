@@ -61,6 +61,11 @@ def _owned_journal(hub: FeedContext, sender: str, consumer: str) -> EventStore:
     consumer : str
         Feed consumer the request names.
 
+    Returns
+    -------
+    EventStore
+        The hub's durable journal.
+
     Raises
     ------
     FeedRefused

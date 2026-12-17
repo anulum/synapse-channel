@@ -90,6 +90,11 @@ def parse_verdict_authority(specs: Iterable[str]) -> dict[str, frozenset[str]]:
     specs : Iterable[str]
         Repeated ``NAMESPACE=SEAT`` option values.
 
+    Returns
+    -------
+    dict[str, frozenset[str]]
+        The seats allowed to record verdicts, by namespace.
+
     Raises
     ------
     ValueError

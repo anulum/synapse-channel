@@ -73,6 +73,11 @@ def file_state(path: Path) -> str:
     path : Path
         File whose content is hashed.
 
+    Returns
+    -------
+    str
+        The lower-case hex SHA-256 of the content, or ``absent``.
+
     Raises
     ------
     OperationRunRefused
@@ -365,6 +370,12 @@ def run_attempt(
         Maps the finished run report to the command's exit status.
     observer : RunPlan | None, default=None
         Observer plan checked before the attempt; ``None`` checks none.
+
+    Returns
+    -------
+    int
+        The run's exit status, or the refusal's status when no attempt was
+        granted.
 
     Raises
     ------

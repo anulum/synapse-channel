@@ -160,6 +160,11 @@ class HubConfig:
         kwargs : Mapping[str, Any]
             Flat ``SynapseHub`` keyword arguments.
 
+        Returns
+        -------
+        HubConfig
+            The grouped configuration record.
+
         Raises
         ------
         TypeError

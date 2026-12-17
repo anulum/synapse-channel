@@ -125,6 +125,11 @@ class HubSession:
         what : str
             Description of the expected frame, used in the timeout error.
 
+        Returns
+        -------
+        dict[str, Any]
+            The first accepted frame.
+
         Raises
         ------
         SuiteSessionError
@@ -164,6 +169,11 @@ class HubSession:
             Number of frames to return.
         what : str
             Description of the expected frames, used in the timeout error.
+
+        Returns
+        -------
+        list[dict[str, Any]]
+            The accepted frames, in order.
 
         Raises
         ------

@@ -230,6 +230,11 @@ def load_receipt_signing_key(path: str | Path) -> ReceiptSigningKey:
     path : str | Path
         Private key file written by ``merkle keygen``.
 
+    Returns
+    -------
+    ReceiptSigningKey
+        The signing key and its key id.
+
     Raises
     ------
     ReceiptSigningError
@@ -275,6 +280,11 @@ def load_receipt_verification_key(path: str | Path) -> ReceiptVerificationKey:
     ----------
     path : str | Path
         ``.pub`` verification-key document.
+
+    Returns
+    -------
+    ReceiptVerificationKey
+        The public key and its key id.
 
     Raises
     ------

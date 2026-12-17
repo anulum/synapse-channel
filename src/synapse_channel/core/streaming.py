@@ -522,6 +522,11 @@ class StreamConsumer:
         frame : StreamFrame
             Next frame of this stream; it must carry the expected sequence.
 
+        Returns
+        -------
+        str
+            The type of the accepted frame.
+
         Raises
         ------
         StreamError

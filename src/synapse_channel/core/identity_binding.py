@@ -185,6 +185,11 @@ def parse_identity_trust_document(data: object) -> dict[str, EventSignatureKey]:
     data : object
         Decoded trust document; it must hold a ``keys`` list.
 
+    Returns
+    -------
+    dict[str, EventSignatureKey]
+        The keys by id.
+
     Raises
     ------
     IdentityBindingError

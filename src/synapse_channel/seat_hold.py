@@ -459,6 +459,11 @@ async def _read_report(descriptor: int, timeout: float) -> bytes:
     timeout : float
         Seconds to wait for the pipe to close.
 
+    Returns
+    -------
+    bytes
+        The report's bytes.
+
     Raises
     ------
     TimeoutError
@@ -542,6 +547,11 @@ async def spawn_agent(
         Seconds to wait for the fence's report.
     exit_grace : float, default=FENCE_EXIT_SECONDS
         Seconds the fence may take to exit after a failed start.
+
+    Returns
+    -------
+    _Child
+        The fenced child.
 
     Raises
     ------

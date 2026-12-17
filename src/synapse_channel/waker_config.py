@@ -182,6 +182,11 @@ def validate_waker_config(config: WakerConfig) -> WakerConfig:
     config : WakerConfig
         Persisted waker configuration.
 
+    Returns
+    -------
+    WakerConfig
+        The same configuration.
+
     Raises
     ------
     WakerConfigError

@@ -110,6 +110,11 @@ def repository_commit(repo: Path) -> str:
     repo : Path
         Git repository whose ``HEAD`` is read.
 
+    Returns
+    -------
+    str
+        The full commit name.
+
     Raises
     ------
     WorkStateError
@@ -247,6 +252,11 @@ def validate_packet(packet: Mapping[str, Any]) -> dict[str, Any]:
     ----------
     packet : Mapping[str, Any]
         Decoded packet; it may carry no authority field.
+
+    Returns
+    -------
+    dict[str, Any]
+        A copy of the packet with its fields normalised.
 
     Raises
     ------

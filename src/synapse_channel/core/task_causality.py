@@ -111,6 +111,11 @@ class TaskCausalParent:
             Strict mapping, or an already validated reference returned
             unchanged.
 
+        Returns
+        -------
+        TaskCausalParent
+            The validated parent reference.
+
         Raises
         ------
         TaskCausalParentInputError
@@ -152,6 +157,11 @@ def parse_task_causal_parent_ref(value: str) -> TaskCausalParent:
     ----------
     value : str
         ``HUB_ID:SEQ:SHA256`` reference.
+
+    Returns
+    -------
+    TaskCausalParent
+        The parsed parent reference.
 
     Raises
     ------

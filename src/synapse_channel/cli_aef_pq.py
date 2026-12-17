@@ -172,6 +172,12 @@ def check_countersignatures(
     sths : Sequence[AefSthReport]
         Verification report of each head in ``heads``.
 
+    Returns
+    -------
+    tuple[list[tuple[CountersignReport, str]], bool]
+        Each countersignature's report with its head's verdict, and whether the
+        check passed; empty and passing when none was given.
+
     Raises
     ------
     SignatureSuiteError, OSError, ValueError

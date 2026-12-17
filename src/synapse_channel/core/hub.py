@@ -630,6 +630,11 @@ class SynapseHub(HubConfigView):
             Embedding subclasses receive the original keyword options to
             preserve their existing keyword-only constructors. This factory
             always stamps the configuration fingerprint.
+
+        Returns
+        -------
+        SynapseHub
+            The constructed hub.
         """
         resolved = config if config is not None else HubConfig()
         # The base hub receives records directly. Existing subclasses may still

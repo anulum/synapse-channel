@@ -185,6 +185,11 @@ def load_profile(path: Path | None = None) -> tuple[Group, ...]:
     path : Path | None, default=None
         Profile file; ``None`` uses the default path.
 
+    Returns
+    -------
+    tuple[Group, ...]
+        The groups; none when the file is missing.
+
     Raises
     ------
     ProfileError

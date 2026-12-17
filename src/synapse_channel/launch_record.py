@@ -252,6 +252,12 @@ def process_identity(pid: int) -> ProcessIdentity:
     pid : int
         Positive id of the running process.
 
+    Returns
+    -------
+    ProcessIdentity
+        The process's start identity and its image's identity, or why they are
+        unavailable on this platform.
+
     Raises
     ------
     LaunchRecordError
@@ -388,6 +394,11 @@ def make_record(
         A reference to the seat's public key as the caller states it, or an
         empty text. Possession of the key is not checked.
 
+    Returns
+    -------
+    LaunchRecord
+        The launch record.
+
     Raises
     ------
     LaunchRecordError
@@ -447,6 +458,11 @@ def write_record(directory: Path, record: LaunchRecord) -> Path:
         Private launch-record directory; created when absent.
     record : LaunchRecord
         Record to write.
+
+    Returns
+    -------
+    Path
+        Path of the written file.
 
     Raises
     ------

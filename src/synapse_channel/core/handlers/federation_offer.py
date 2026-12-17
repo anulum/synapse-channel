@@ -104,6 +104,11 @@ def _read_offer(path: Path) -> FederationPeer:
     path : Path
         Configured file holding the offered bundle material.
 
+    Returns
+    -------
+    FederationPeer
+        The offered federation peer.
+
     Raises
     ------
     OSError

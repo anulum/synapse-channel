@@ -170,6 +170,11 @@ def sign_owner_revocation(
     key_id : str
         Id recorded with the signature.
 
+    Returns
+    -------
+    dict[str, object]
+        The revocation, the key id and the base64 signature.
+
     Raises
     ------
     SpendEpochError
@@ -204,6 +209,11 @@ def verify_owner_revocation(document: object, keys: Mapping[str, str]) -> OwnerR
     keys : Mapping[str, str]
         Trusted operator keys, key id to base64 raw Ed25519 public key; normally the
         pool configuration's ``revocation_keys``.
+
+    Returns
+    -------
+    OwnerRevocation
+        The verified revocation.
 
     Raises
     ------

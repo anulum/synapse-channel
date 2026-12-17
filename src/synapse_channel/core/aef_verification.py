@@ -319,6 +319,11 @@ def aef_leaf_hash(receipt: Mapping[str, object]) -> bytes:
     receipt : Mapping[str, object]
         Receipt to hash.
 
+    Returns
+    -------
+    bytes
+        The 32-byte leaf hash.
+
     Raises
     ------
     AefCanonicalizationError

@@ -146,6 +146,11 @@ def decode_stop_request(data: Mapping[str, Any], effects: Collection[str]) -> St
     effects : Collection[str]
         Effect vocabulary the scope must use.
 
+    Returns
+    -------
+    StopRequest
+        The decoded request.
+
     Raises
     ------
     OperationStopError
@@ -167,6 +172,11 @@ def decode_resume_request(data: Mapping[str, Any], effects: Collection[str]) -> 
         Untrusted ``operation_resume`` frame.
     effects : Collection[str]
         Effect vocabulary the scope must use.
+
+    Returns
+    -------
+    ResumeRequest
+        The decoded request.
 
     Raises
     ------

@@ -684,6 +684,11 @@ async def _forward_once(
     request : MessageForwardRequest
         Request to forward.
 
+    Returns
+    -------
+    dict[str, Any]
+        The peer's result payload.
+
     Raises
     ------
     DeliveryRefusal

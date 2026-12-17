@@ -112,6 +112,11 @@ def countersign_sth(
     key : SuiteKey
         Countersigning key; it must use the hybrid suite.
 
+    Returns
+    -------
+    dict[str, object]
+        The countersignature document.
+
     Raises
     ------
     AefCountersignError
@@ -195,6 +200,11 @@ def verify_countersignature(
         Tree head the countersignature must bind: digest, log, size and root.
     trust : Mapping[str, TrustedKey]
         Trusted countersigning keys by key id.
+
+    Returns
+    -------
+    CountersignReport
+        The verdict, the key id used and the tree head the document names.
 
     Raises
     ------

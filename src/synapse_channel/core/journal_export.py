@@ -200,6 +200,11 @@ def export_store(
     between_reads : Callable[[], None] | None, default=None
         Called between the snapshot's reads; injected in tests.
 
+    Returns
+    -------
+    dict[str, Any]
+        The export's manifest.
+
     Raises
     ------
     ExportError
@@ -395,6 +400,11 @@ def verify_export(out_dir: str | Path) -> VerifiedExport:
     out_dir : str | Path
         Export directory to check.
 
+    Returns
+    -------
+    VerifiedExport
+        What was checked.
+
     Raises
     ------
     ExportError
@@ -429,6 +439,11 @@ def export_to_sqlite(out_dir: str | Path, sqlite_path: str | Path) -> VerifiedEx
         Export directory to verify and copy.
     sqlite_path : str | Path
         New plain SQLite file.
+
+    Returns
+    -------
+    VerifiedExport
+        What was verified and copied.
 
     Raises
     ------

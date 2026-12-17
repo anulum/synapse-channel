@@ -249,6 +249,11 @@ def load_gate_config(path: Path) -> GateConfig:
     path : Path
         Owner-only gate configuration file.
 
+    Returns
+    -------
+    GateConfig
+        The validated configuration.
+
     Raises
     ------
     GateConfigError

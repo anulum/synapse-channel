@@ -77,6 +77,11 @@ def load_enrolled_keys(path: str | Path) -> dict[str, EventSignatureKey]:
     path : str | Path
         Overlay store file; ``~`` is expanded.
 
+    Returns
+    -------
+    dict[str, EventSignatureKey]
+        The enrolled keys by id; empty when the file is absent.
+
     Raises
     ------
     IdentityEnrollmentError
@@ -108,6 +113,11 @@ def merge_enrolled_keys(
         The operator's identity trust bundle.
     enrolled : Mapping[str, EventSignatureKey]
         Online-enrolled keys by id; they may not shadow the operator's.
+
+    Returns
+    -------
+    EventSignatureTrustBundle
+        The operator's bundle extended with the enrolled keys.
 
     Raises
     ------

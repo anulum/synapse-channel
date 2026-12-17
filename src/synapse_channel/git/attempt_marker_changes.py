@@ -103,6 +103,11 @@ def object_format(target: Target, *, git: str) -> str:
     git : str
         Git executable to run.
 
+    Returns
+    -------
+    str
+        ``sha1`` or ``sha256``.
+
     Raises
     ------
     GitError
@@ -142,6 +147,11 @@ def write_marker_objects(target: Target, marker: AttemptMarker, *, git: str) -> 
         The attempt's marker.
     git : str
         Git executable to run.
+
+    Returns
+    -------
+    MarkerObjects
+        The ids of both marker blobs.
 
     Raises
     ------
@@ -242,6 +252,11 @@ def apply_effect(
     git : str
         Git executable to run.
 
+    Returns
+    -------
+    ChangeOutcome
+        What the change did, read back.
+
     Raises
     ------
     GitError
@@ -267,6 +282,11 @@ def seal(target: Target, marker: AttemptMarker, *, git: str) -> ChangeOutcome:
     git : str
         Git executable to run.
 
+    Returns
+    -------
+    ChangeOutcome
+        What the change did, read back.
+
     Raises
     ------
     GitError
@@ -290,6 +310,11 @@ def observe(target: Target, marker: AttemptMarker, *, candidate: str, git: str) 
         Full commit name the attempt would land.
     git : str
         Git executable to run.
+
+    Returns
+    -------
+    str
+        What the branch and the marker say about the attempt.
 
     Raises
     ------

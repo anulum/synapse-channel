@@ -55,6 +55,11 @@ DEFAULT_KEK_LABEL = "synapse-at-rest-kek"
 def require_pkcs11() -> Any:
     """Return the ``pkcs11`` module, raising a clear error when it is not installed.
 
+    Returns
+    -------
+    Any
+        The imported ``pkcs11`` module.
+
     Raises
     ------
     RuntimeError

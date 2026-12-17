@@ -60,6 +60,11 @@ def decode_spend_request(data: Mapping[str, Any]) -> tuple[str, Mapping[str, Any
     data : Mapping[str, Any]
         Untrusted ``spend_request`` frame.
 
+    Returns
+    -------
+    tuple[str, Mapping[str, Any]]
+        The action and its document.
+
     Raises
     ------
     SpendWireError
@@ -86,6 +91,11 @@ def decode_spend_result(data: Mapping[str, Any], action: str) -> dict[str, Any]:
         Untrusted ``spend_result`` frame.
     action : str
         Action the request named; the result must answer it.
+
+    Returns
+    -------
+    dict[str, Any]
+        The owner's response.
 
     Raises
     ------

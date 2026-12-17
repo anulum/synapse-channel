@@ -168,6 +168,11 @@ def fingerprint_executable(name: str) -> tuple[str, str]:
     name : str
         Executable name to resolve on ``PATH``.
 
+    Returns
+    -------
+    tuple[str, str]
+        The executable's real path and its ``sha256:`` digest.
+
     Raises
     ------
     OperationRunRefused
@@ -229,6 +234,11 @@ def _plan_cli(
         Run profile the plan is made for.
     clock : Callable[[], float], default=time.time
         Wall clock sampled for the gate basis.
+
+    Returns
+    -------
+    RunPlan
+        The planned run.
 
     Raises
     ------
@@ -385,6 +395,11 @@ def load_grants(path: Path, *, owner_only: bool = False) -> list[dict[str, Any]]
     owner_only : bool, default=False
         Require an owner-only file holding exactly a ``grants`` object.
 
+    Returns
+    -------
+    list[dict[str, Any]]
+        The grants.
+
     Raises
     ------
     OperationRunRefused
@@ -466,6 +481,11 @@ def execute(
         Verifier of the outcome; ``None`` records none.
     clock : Callable[[], float], default=time.time
         Wall clock sampled for the grant check and the records.
+
+    Returns
+    -------
+    RunReport
+        The recorded outcome of the run.
 
     Raises
     ------

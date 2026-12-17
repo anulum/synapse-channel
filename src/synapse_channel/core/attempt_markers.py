@@ -88,6 +88,11 @@ def commit_object_format(length: int) -> str:
     length : int
         Object id length, in hexadecimal digits.
 
+    Returns
+    -------
+    str
+        ``sha1`` or ``sha256``.
+
     Raises
     ------
     ValueError
@@ -212,6 +217,11 @@ def blob_object_id(data: bytes, object_format: str) -> str:
     object_format : str
         ``sha1`` or ``sha256``.
 
+    Returns
+    -------
+    str
+        The blob's object id in hexadecimal.
+
     Raises
     ------
     AttemptMarkerError
@@ -258,6 +268,12 @@ def change_result(
     branch_set_to : str | None
         The commit the effect sets the branch to; ``None`` for a seal, which
         does not move the branch.
+
+    Returns
+    -------
+    str
+        What the change did: landed, landed earlier, the other party first, not
+        reached, or unknown.
     """
     mine = objects.applied if kind == APPLIED else objects.sealed
     other = objects.sealed if kind == APPLIED else objects.applied

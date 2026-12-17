@@ -157,6 +157,11 @@ def parse_feed_query(query: object) -> FeedQuery:
     query : object
         Untrusted ``feed_query`` mapping.
 
+    Returns
+    -------
+    FeedQuery
+        The validated query.
+
     Raises
     ------
     FeedRefused
@@ -217,6 +222,11 @@ def payload_sha256(payload: Mapping[str, Any]) -> str:
     ----------
     payload : Mapping[str, Any]
         Decoded payload to digest.
+
+    Returns
+    -------
+    str
+        The lower-case hex SHA-256 of the canonical encoding.
 
     Raises
     ------
@@ -347,6 +357,11 @@ def read_page(journal: FeedJournal, query: FeedQuery, markers: Sequence[str]) ->
     markers : Sequence[str]
         Chat markers whose undirected chat the feed serves.
 
+    Returns
+    -------
+    FeedPage
+        The page's rows, its cursor and whether more rows remain.
+
     Raises
     ------
     FeedRefused
@@ -412,6 +427,11 @@ def parse_feed_bind(data: Mapping[str, Any]) -> LegacyBinding:
     data : Mapping[str, Any]
         Untrusted ``feed_bind`` frame.
 
+    Returns
+    -------
+    LegacyBinding
+        The validated binding.
+
     Raises
     ------
     FeedRefused
@@ -471,6 +491,11 @@ def bind_legacy_position(
         Validated legacy binding: position, kind and payload digest.
     markers : Sequence[str]
         Chat markers whose undirected chat the feed serves.
+
+    Returns
+    -------
+    int
+        The journal sequence the position binds to.
 
     Raises
     ------

@@ -283,6 +283,11 @@ async def diagnose_federation(
         Async peer probe. Defaults to :func:`probe_federation_peer`.
     now : Callable[[], float], default=time.time
         Wall-clock source for deterministic tests.
+
+    Returns
+    -------
+    list[Diagnosis]
+        One diagnosis per check.
     """
     peers, peer_diagnoses = parse_peer_specs(peer_specs)
     cursors, cursor_diagnoses = parse_cursor_specs(cursor_specs)

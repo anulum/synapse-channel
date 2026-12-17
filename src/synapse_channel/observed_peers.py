@@ -139,6 +139,11 @@ def parse_observed_peer(value: str) -> ObservedPeerSpec:
     value : str
         ``HUB=URI`` command-line value.
 
+    Returns
+    -------
+    ObservedPeerSpec
+        The parsed peer specification.
+
     Raises
     ------
     ValueError
@@ -164,6 +169,11 @@ def parse_observed_pin(value: str) -> tuple[str, str]:
     ----------
     value : str
         ``HUB=sha256:<hex>`` command-line value.
+
+    Returns
+    -------
+    tuple[str, str]
+        The hub id and its pin.
 
     Raises
     ------
@@ -196,6 +206,11 @@ def resolve_observed_pins(
         Parsed ``--observed-pin`` pairs; ``None`` for none.
     specs : Sequence[ObservedPeerSpec]
         Observed-peer specifications the pins must name.
+
+    Returns
+    -------
+    dict[str, str]
+        Pins by hub id.
 
     Raises
     ------
@@ -237,6 +252,11 @@ def network_observed_fetcher_factory(
         :func:`resolve_observed_pins`). A pinned hub's ``wss://`` pull is trusted
         by live certificate pin instead of CA chain and fails closed on mismatch;
         hubs absent from the map use the default transport.
+
+    Returns
+    -------
+    ObservedFetcherFactory
+        The factory that builds one network fetcher per peer.
     """
 
     def build(spec: ObservedPeerSpec) -> ObservedFetcher:

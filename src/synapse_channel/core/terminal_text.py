@@ -79,6 +79,11 @@ def shell_long_option(name: str, value: object) -> str:
     value : object
         Value, quoted for the shell.
 
+    Returns
+    -------
+    str
+        The quoted ``--name=value`` word.
+
     Raises
     ------
     ValueError

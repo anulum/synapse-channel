@@ -396,6 +396,11 @@ def check_mcp_claim_guard(
         Every Synapse-named definition found.
     guard_states : Mapping[str, tuple[str, str]]
         Per host, the mutation-governance configuration state and its detail.
+
+    Returns
+    -------
+    Diagnosis
+        A warning naming the unguarded hosts, or a pass.
     """
     hosts = sorted({item.definition.host for item in classified})
     if not hosts:

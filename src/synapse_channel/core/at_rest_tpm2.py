@@ -90,6 +90,11 @@ def _prepare_tpm2_cryptography_compat() -> None:
 def require_tpm2() -> Any:
     """Return the ``tpm2_pytss`` module, raising a clear error when it is not installed.
 
+    Returns
+    -------
+    Any
+        The imported ``tpm2_pytss`` module.
+
     Raises
     ------
     RuntimeError

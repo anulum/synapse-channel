@@ -464,6 +464,11 @@ class OperationRow:
         raw : Mapping[str, object]
             Arguments by name; unknown or missing required ones are refused.
 
+        Returns
+        -------
+        dict[str, object]
+            The typed arguments by name.
+
         Raises
         ------
         OperationSpecError
@@ -490,6 +495,11 @@ class OperationRow:
         ----------
         raw : Mapping[str, object]
             Arguments by name.
+
+        Returns
+        -------
+        tuple[str, ...]
+            The command line.
 
         Raises
         ------
@@ -523,6 +533,11 @@ class OperationRow:
         ----------
         raw : Mapping[str, object]
             Arguments by name.
+
+        Returns
+        -------
+        dict[str, object]
+            The request's parameters by native name.
 
         Raises
         ------
@@ -558,6 +573,11 @@ class OperationRow:
         ----------
         data : object
             Plain row data.
+
+        Returns
+        -------
+        OperationRow
+            The row.
 
         Raises
         ------

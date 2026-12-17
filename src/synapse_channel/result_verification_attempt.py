@@ -90,6 +90,11 @@ class AttemptCheck:
         operation_id : str
             Operation the marker belongs to.
 
+        Returns
+        -------
+        AttemptMarker
+            The attempt's marker.
+
         Raises
         ------
         AttemptMarkerError
@@ -107,6 +112,11 @@ def identifier_length(commit: str, base: str) -> int:
         Full commit name in the repository.
     base : str
         Full commit name of the base in the same repository.
+
+    Returns
+    -------
+    int
+        40 or 64.
 
     Raises
     ------

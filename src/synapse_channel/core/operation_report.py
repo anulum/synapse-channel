@@ -208,6 +208,11 @@ def run_operation_report(
     key_file : str | Path | None, default=None
         Owner-only SQLCipher key for an encrypted event store.
 
+    Returns
+    -------
+    OperationReport
+        The operation's report.
+
     Raises
     ------
     ValueError
@@ -227,6 +232,11 @@ def run_operation_reports(
         Hub event store to read.
     key_file : str | Path | None, default=None
         Owner-only SQLCipher key for an encrypted event store.
+
+    Returns
+    -------
+    tuple[OperationReport, ...]
+        One report per declared operation.
 
     Raises
     ------

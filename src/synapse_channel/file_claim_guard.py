@@ -327,6 +327,11 @@ def requester_name(request: ClaimRequest, identity: str) -> str:
     identity : str
         Claim owner the identities are derived from.
 
+    Returns
+    -------
+    str
+        The state-query identity.
+
     Raises
     ------
     ClaimStateError

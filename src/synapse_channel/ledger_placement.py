@@ -105,6 +105,11 @@ def load_placement(path: Path | None, host: str) -> Placement:
     host : str
         Host whose entry is read.
 
+    Returns
+    -------
+    Placement
+        The host's placement adapter, or no placement when none is configured.
+
     Raises
     ------
     ValueError

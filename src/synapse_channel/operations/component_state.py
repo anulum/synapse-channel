@@ -66,6 +66,11 @@ def plan_read(catalogue: Catalogue, target: OperationTarget, profile: RunProfile
     profile : RunProfile
         Run profile the plan is made for.
 
+    Returns
+    -------
+    RunPlan
+        The planned read.
+
     Raises
     ------
     OperationRunRefused
@@ -90,6 +95,11 @@ def plan_observer(catalogue: Catalogue, row: OperationRow, profile: RunProfile) 
         Changing row; it must name its observing read row.
     profile : RunProfile
         Run profile the plan is made for.
+
+    Returns
+    -------
+    RunPlan
+        The planned observing read.
 
     Raises
     ------
@@ -136,6 +146,11 @@ def observe(
     timeout : float
         Finite seconds the program may run.
 
+    Returns
+    -------
+    str
+        The digest of the read's projection.
+
     Raises
     ------
     OperationRunRefused
@@ -172,6 +187,11 @@ def expected_digest(path: Path, read: OperationRow) -> str:
         File holding the expected projection.
     read : OperationRow
         Read row whose projection paths the file must name exactly.
+
+    Returns
+    -------
+    str
+        The digest of the expected projection.
 
     Raises
     ------

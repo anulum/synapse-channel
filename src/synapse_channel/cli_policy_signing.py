@@ -41,6 +41,11 @@ def load_trust_bundle(path: str | Path) -> dict[str, Any]:
     path : str | Path
         Trust bundle JSON file.
 
+    Returns
+    -------
+    dict[str, Any]
+        The decoded trust bundle.
+
     Raises
     ------
     PolicyError

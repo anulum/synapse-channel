@@ -227,6 +227,11 @@ class OperationSpec:
         raw : Mapping[str, str]
             Arguments by name; unknown or missing required ones are refused.
 
+        Returns
+        -------
+        dict[str, object]
+            The typed arguments by name.
+
         Raises
         ------
         OperationSpecError
@@ -261,6 +266,11 @@ class OperationSpec:
         ----------
         data : object
             Plain description data.
+
+        Returns
+        -------
+        OperationSpec
+            The description.
 
         Raises
         ------

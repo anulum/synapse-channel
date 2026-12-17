@@ -71,6 +71,11 @@ class Vocabulary:
         name : object
             Dotted operation name: object, optional aspect and action.
 
+        Returns
+        -------
+        tuple[str, str, str]
+            The object, the aspect (empty when there is none) and the action.
+
         Raises
         ------
         OperationSpecError
@@ -98,6 +103,11 @@ class Vocabulary:
         ----------
         data : object
             Plain vocabulary data.
+
+        Returns
+        -------
+        Vocabulary
+            The vocabulary.
 
         Raises
         ------

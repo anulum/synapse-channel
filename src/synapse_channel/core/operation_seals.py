@@ -104,6 +104,11 @@ def decode_seal(value: object) -> SealRecord:
     value : object
         Untrusted ``seal`` object.
 
+    Returns
+    -------
+    SealRecord
+        The decoded seal.
+
     Raises
     ------
     ValueError

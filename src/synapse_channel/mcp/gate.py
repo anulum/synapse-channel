@@ -293,6 +293,11 @@ def resolve_seat(config: GateConfig, presented: bytes, *, now: datetime) -> Gate
     now : datetime
         Current time, compared with each token's expiry.
 
+    Returns
+    -------
+    GateSeat
+        The matching seat.
+
     Raises
     ------
     Refusal

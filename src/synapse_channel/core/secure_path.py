@@ -138,6 +138,11 @@ def owner_only_floor_available() -> bool:
 def current_user_key() -> PortableUserKey:
     """Return the portable identity of the effective process user.
 
+    Returns
+    -------
+    PortableUserKey
+        The effective POSIX user id, or the Windows security identifier.
+
     Raises
     ------
     SecurePathError

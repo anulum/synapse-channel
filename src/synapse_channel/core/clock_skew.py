@@ -87,6 +87,11 @@ def parse_clock_skew_spec(value: str) -> tuple[str, float]:
     value : str
         ``HUB=SECONDS`` command-line value.
 
+    Returns
+    -------
+    tuple[str, float]
+        The hub id and the skew, in seconds.
+
     Raises
     ------
     ValueError

@@ -153,6 +153,11 @@ def parse_instant(text: str) -> float:
     text : str
         ``YYYY-MM-DDTHH:MM:SSZ`` instant.
 
+    Returns
+    -------
+    float
+        The instant, in POSIX seconds.
+
     Raises
     ------
     TokenSetError
@@ -195,6 +200,11 @@ def render_token_set(entries: Iterable[TokenEntry]) -> str:
     ----------
     entries : Iterable[TokenEntry]
         Token entries of the set.
+
+    Returns
+    -------
+    str
+        The document the hub accepts.
 
     Raises
     ------

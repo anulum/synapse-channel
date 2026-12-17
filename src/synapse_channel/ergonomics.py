@@ -166,6 +166,12 @@ def is_plausible_project(project: str, *, home_basename: str) -> bool:
     home_basename : str
         The basename of the home directory; a project equal to it almost always
         means the identity was derived from ``$HOME`` by accident.
+
+    Returns
+    -------
+    bool
+        Whether the name is non-empty, not a known non-repository name and not
+        the home directory's name.
     """
     name = project.strip()
     return bool(name) and name not in IMPLAUSIBLE_PROJECTS and name != home_basename.strip()

@@ -464,6 +464,11 @@ def render_ledger_timer(*, interval: int = 60) -> str:
     interval : int, default=60
         Whole seconds between snapshots, within the accepted range.
 
+    Returns
+    -------
+    str
+        The timer unit's text.
+
     Raises
     ------
     ValueError

@@ -432,6 +432,11 @@ def observe_host(host: Host) -> dict[str, dict[str, Any]]:
     host : Host
         Host view: processes, tmux executable and command runner.
 
+    Returns
+    -------
+    dict[str, dict[str, Any]]
+        Each session's facts, keyed by row.
+
     Raises
     ------
     CollectError
@@ -619,6 +624,11 @@ def survey(directory: Path, host: Host) -> tuple[list[dict[str, Any]], dict[str,
     host : Host
         Host view to observe.
 
+    Returns
+    -------
+    tuple[list[dict[str, Any]], dict[str, Any]]
+        The events a snapshot would write, and the view it would keep.
+
     Raises
     ------
     CollectError
@@ -645,6 +655,12 @@ def collect(directory: Path, host: Host) -> Collected:
         Ledger directory; created private when absent.
     host : Host
         Host view to observe.
+
+    Returns
+    -------
+    Collected
+        The rows in the view, the starts, observations and unobserved ends
+        written, and the identities seen running.
 
     Raises
     ------

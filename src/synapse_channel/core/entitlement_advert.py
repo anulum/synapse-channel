@@ -136,6 +136,11 @@ def build_advert(
     as_of : datetime
         Instant the advertisement describes.
 
+    Returns
+    -------
+    dict[str, Any]
+        The validated redacted advertisement.
+
     Raises
     ------
     EntitlementAdvertError
@@ -189,6 +194,11 @@ def validate_advert(advert: object) -> dict[str, Any]:
     ----------
     advert : object
         Untrusted advertisement document.
+
+    Returns
+    -------
+    dict[str, Any]
+        A copy of the advertisement.
 
     Raises
     ------

@@ -108,6 +108,11 @@ def relay_bound_wake(
     deadline_seconds : float, default=30.0
         Finite, non-negative seconds the relay may take.
 
+    Returns
+    -------
+    RelayResult
+        The relay's result.
+
     Raises
     ------
     ValueError, OSError

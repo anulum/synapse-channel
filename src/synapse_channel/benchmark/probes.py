@@ -507,6 +507,11 @@ def run_probes(names: list[str], *, iterations: int | None = None) -> tuple[Prob
     iterations : int | None, default=None
         Override every probe's default iteration count; must be positive.
 
+    Returns
+    -------
+    tuple[ProbeResult, ...]
+        One result per probe, in the order run.
+
     Raises
     ------
     ValueError

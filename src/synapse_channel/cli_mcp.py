@@ -90,6 +90,11 @@ def _stdio_identity(args: argparse.Namespace) -> McpIdentityResolution:
         Parsed command line carrying ``--name``, ``--native-client`` and
         ``--name-suffix``.
 
+    Returns
+    -------
+    McpIdentityResolution
+        The resolved bridge identity and how it was chosen.
+
     Raises
     ------
     ValueError

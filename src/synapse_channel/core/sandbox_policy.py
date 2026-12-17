@@ -389,6 +389,11 @@ def manifest_from_dict(raw: object) -> CapabilityManifest:
     raw : object
         Untrusted manifest mapping.
 
+    Returns
+    -------
+    CapabilityManifest
+        The validated manifest.
+
     Raises
     ------
     SandboxManifestError

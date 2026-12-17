@@ -206,6 +206,12 @@ def sparkline(values: list[float], levels: str = SPARK_LEVELS) -> str:
         The glyph ramp, lowest to highest; :data:`SPARK_LEVELS` by
         default, :data:`ASCII_SPARK_LEVELS` for pure-ASCII output.
 
+    Returns
+    -------
+    str
+        One glyph per value; empty for no values, all mid-level for a flat
+        series.
+
     Raises
     ------
     ValueError
@@ -301,6 +307,11 @@ def render_trend_human(runs: tuple[StoredRun, ...], *, ascii_glyphs: bool = Fals
         :data:`ASCII_SPARK_LEVELS` ramp replaces the Unicode blocks and
         the arrow and dash punctuation degrade to ``->`` and ``--``, so
         the output survives consoles and CI log viewers without UTF-8.
+
+    Returns
+    -------
+    str
+        One trend line per metric, or a note that no runs are stored.
     """
     levels = ASCII_SPARK_LEVELS if ascii_glyphs else SPARK_LEVELS
     arrow = "->" if ascii_glyphs else "→"

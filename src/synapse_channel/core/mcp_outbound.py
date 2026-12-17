@@ -522,6 +522,11 @@ class OutboundMcpClient:
         arguments : dict[str, Any] | None, default=None
             Tool arguments; ``None`` sends none.
 
+        Returns
+        -------
+        str
+            The tool's text result, joined.
+
         Raises
         ------
         McpAccessError

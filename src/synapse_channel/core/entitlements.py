@@ -278,6 +278,11 @@ def active_events(events: Sequence[Mapping[str, object]]) -> tuple[dict[str, obj
     events : Sequence[Mapping[str, object]]
         Stored entitlement events, corrections included.
 
+    Returns
+    -------
+    tuple[dict[str, object], ...]
+        The events still in force after corrections.
+
     Raises
     ------
     EntitlementError

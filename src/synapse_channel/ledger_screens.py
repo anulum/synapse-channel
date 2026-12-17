@@ -95,6 +95,11 @@ def load_screens(path: Path | None, host: str) -> Screens | None:
     host : str
         Host whose entry is read.
 
+    Returns
+    -------
+    Screens | None
+        The host's screen settings, or ``None`` when it keeps no screens.
+
     Raises
     ------
     ValueError

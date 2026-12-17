@@ -150,6 +150,11 @@ def preimage(suite: str, domain: str, message: bytes) -> bytes:
     message : bytes
         Message to sign.
 
+    Returns
+    -------
+    bytes
+        The bytes to sign.
+
     Raises
     ------
     SignatureSuiteError
@@ -284,6 +289,11 @@ def verify(suite: str, public: bytes, domain: str, message: bytes, signature: by
         Signed message.
     signature : bytes
         Signature to check; a composite one carries both signatures.
+
+    Returns
+    -------
+    bool
+        Whether every signature of the suite verifies.
 
     Raises
     ------

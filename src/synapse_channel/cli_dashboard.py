@@ -58,6 +58,11 @@ def _start(args: argparse.Namespace, cockpit_dist: Path | None) -> DashboardServ
     cockpit_dist : Path | None
         Built cockpit assets to serve; ``None`` serves none.
 
+    Returns
+    -------
+    DashboardServer
+        The started dashboard server.
+
     Raises
     ------
     ValueError

@@ -169,6 +169,11 @@ def begin(directory: Path, seat: str, wake_id: int, adapter: str, *, now: dateti
     now : datetime
         Time recorded on the mark.
 
+    Returns
+    -------
+    int
+        The attempt's order, starting at 1.
+
     Raises
     ------
     WakeMarkError
@@ -274,6 +279,11 @@ def resolution(directory: Path, seat: str, wake_id: int) -> dict[str, str] | Non
         Seat of the wake.
     wake_id : int
         Journal sequence of the wake.
+
+    Returns
+    -------
+    dict[str, str] | None
+        The resolution's fields, or ``None`` when there is none.
 
     Raises
     ------

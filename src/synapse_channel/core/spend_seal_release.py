@@ -66,6 +66,11 @@ def parse_seal_release_request(document: object) -> SealReleaseRequest:
     document : object
         Untrusted release request document.
 
+    Returns
+    -------
+    SealReleaseRequest
+        The verified request.
+
     Raises
     ------
     ValueError

@@ -65,6 +65,11 @@ class AttachmentServingPolicy:
     def load(self) -> tuple[AttachmentRecipientGrant, ...]:
         """Validate the entire bounded policy and return its exact object permissions.
 
+        Returns
+        -------
+        tuple[AttachmentRecipientGrant, ...]
+            Every grant of the policy, validated.
+
         Raises
         ------
         AttachmentError

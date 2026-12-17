@@ -42,6 +42,11 @@ class A2AAccessPolicy:
         allowed_authorities : Sequence[str]
             Host authorities to accept; each is normalised.
 
+        Returns
+        -------
+        tuple[tuple[str, ...], tuple[str, ...]]
+            The normalised origins and the normalised authorities.
+
         Raises
         ------
         ValueError

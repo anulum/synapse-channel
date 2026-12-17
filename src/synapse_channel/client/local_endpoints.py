@@ -94,6 +94,12 @@ def normalise_endpoint(url: str) -> tuple[str, str, int, str]:
     url : str
         HTTP base URL; surrounding whitespace is ignored.
 
+    Returns
+    -------
+    tuple[str, str, int, str]
+        Scheme, lower-case host, explicit or default port, and path without a
+        trailing slash.
+
     Raises
     ------
     LocalEndpointError

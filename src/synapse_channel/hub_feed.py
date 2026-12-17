@@ -130,6 +130,11 @@ async def request_feed_page(
     timeout : float, default=10.0
         Seconds to wait for the connection and for the answer.
 
+    Returns
+    -------
+    dict[str, Any]
+        The page, or the hub's refusal under ``error``.
+
     Raises
     ------
     FeedUnavailable
@@ -196,6 +201,11 @@ async def send_feed_ack(
         Last acknowledged sequence; every row through it is acknowledged.
     timeout : float, default=10.0
         Seconds to wait for the hub's answer.
+
+    Returns
+    -------
+    dict[str, Any]
+        The hub's record of the acknowledgement.
 
     Raises
     ------
@@ -264,6 +274,11 @@ async def send_feed_bind(
         The hub the consumer believes it read; empty when it does not know.
     timeout : float, default=10.0
         Seconds to wait for the connection and for the answer.
+
+    Returns
+    -------
+    dict[str, Any]
+        The hub's answer.
 
     Raises
     ------

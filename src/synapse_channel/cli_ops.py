@@ -57,6 +57,11 @@ def load_catalogue(path: Path) -> Catalogue | LegacyInventory:
     path : Path
         Catalogue file to read.
 
+    Returns
+    -------
+    Catalogue | LegacyInventory
+        The catalogue, or the legacy inventory.
+
     Raises
     ------
     OperationSpecError

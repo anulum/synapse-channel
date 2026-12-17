@@ -83,6 +83,11 @@ def classify_federation_lifecycle(
     max_age_days : float | None, default=None
         Optional operator freshness policy. When provided, only active peerings
         older than this many days are marked stale.
+
+    Returns
+    -------
+    FederationLifecycle
+        The record's state, rotation state and expiry facts.
     """
     peer = record.peer
     if peer.revoked:

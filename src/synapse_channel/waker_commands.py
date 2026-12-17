@@ -28,6 +28,11 @@ def command_timeout(value: float) -> float:
     value : float
         Wait to check, in seconds.
 
+    Returns
+    -------
+    float
+        The wait, in seconds.
+
     Raises
     ------
     ValueError

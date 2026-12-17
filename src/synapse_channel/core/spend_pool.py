@@ -231,6 +231,11 @@ def validate_config(document: object) -> PoolConfig:
     document : object
         Untrusted configuration document.
 
+    Returns
+    -------
+    PoolConfig
+        The validated configuration.
+
     Raises
     ------
     SpendPoolError
@@ -369,6 +374,11 @@ def validate_request(document: object) -> ReservationRequest:
     ----------
     document : object
         Untrusted request document.
+
+    Returns
+    -------
+    ReservationRequest
+        The validated request.
 
     Raises
     ------

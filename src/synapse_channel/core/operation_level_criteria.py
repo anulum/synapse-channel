@@ -182,6 +182,11 @@ def decode_criteria_request(data: Mapping[str, Any], effects: Collection[str]) -
     effects : Collection[str]
         Effect vocabulary the scope and items must use.
 
+    Returns
+    -------
+    CriteriaRequest
+        The decoded request.
+
     Raises
     ------
     LevelCriteriaError

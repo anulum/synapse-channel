@@ -131,6 +131,12 @@ def shell_rc_path(shell: str, *, home: Path | None = None, env_shell: str | None
         Home directory override for tests.
     env_shell : str | None, default=None
         Shell path used for ``auto`` detection.
+
+    Returns
+    -------
+    Path
+        ``.bashrc``, ``.zshrc`` or fish's ``config.fish`` under the home
+        directory.
     """
     resolved = normalise_shell(shell, env_shell=env_shell)
     root = Path.home() if home is None else home

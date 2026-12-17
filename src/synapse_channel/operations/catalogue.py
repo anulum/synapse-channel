@@ -150,6 +150,11 @@ class Catalogue:
         variant : str, default="default"
             Variant of the row.
 
+        Returns
+        -------
+        OperationRow
+            The admitted row.
+
         Raises
         ------
         OperationRefusedError
@@ -195,6 +200,11 @@ class Catalogue:
             Changing row whose observing read row is looked up.
         fingerprint : str
             Fingerprint the observing row must match.
+
+        Returns
+        -------
+        OperationRow
+            The observing read row.
 
         Raises
         ------
@@ -271,6 +281,11 @@ class Catalogue:
         vocabulary : Vocabulary | None, default=None
             Vocabulary the catalogue must use; ``None`` uses the packaged one.
 
+        Returns
+        -------
+        Catalogue
+            The catalogue.
+
         Raises
         ------
         OperationSpecError
@@ -329,6 +344,11 @@ class LegacyInventory:
         data : object
             Plain legacy inventory data.
 
+        Returns
+        -------
+        LegacyInventory
+            The legacy inventory.
+
         Raises
         ------
         OperationSpecError
@@ -351,6 +371,11 @@ def read_catalogue(data: object) -> Catalogue | LegacyInventory:
     ----------
     data : object
         Plain data whose ``schema`` selects the reader.
+
+    Returns
+    -------
+    Catalogue | LegacyInventory
+        The catalogue, or the legacy inventory.
 
     Raises
     ------

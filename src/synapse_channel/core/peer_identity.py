@@ -74,6 +74,11 @@ def load_peer_registration_signer(path: str | Path, key_id: str) -> PeerRegistra
     key_id : str
         Id the registrations are signed under.
 
+    Returns
+    -------
+    PeerRegistrationSigner
+        The signer.
+
     Raises
     ------
     IdentityKeyError

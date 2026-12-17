@@ -194,6 +194,11 @@ def jcs_member_key(value: str) -> bytes:
     value : str
         Object member name; it must be Unicode scalar text.
 
+    Returns
+    -------
+    bytes
+        The name's UTF-16 code units, for sorting.
+
     Raises
     ------
     AefCanonicalizationError
@@ -210,6 +215,11 @@ def jcs_string(value: str) -> str:
     ----------
     value : str
         Text to encode.
+
+    Returns
+    -------
+    str
+        The quoted, escaped literal.
 
     Raises
     ------

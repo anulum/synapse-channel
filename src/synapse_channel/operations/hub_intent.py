@@ -174,6 +174,11 @@ def component_hub_intent(
     deadline : int
         The intent's deadline, in whole UNIX seconds.
 
+    Returns
+    -------
+    HubIntent
+        The intent statement and the ``component_state`` target.
+
     Raises
     ------
     OperationRunRefused
@@ -203,6 +208,11 @@ def hub_intent(
         The content SHA-256 the file must hold after the run.
     deadline : int
         The intent's deadline, in whole UNIX seconds.
+
+    Returns
+    -------
+    HubIntent
+        The intent statement and the file target.
 
     Raises
     ------

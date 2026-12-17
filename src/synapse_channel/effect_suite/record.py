@@ -83,6 +83,11 @@ def load_signing_key(path: Path) -> SigningKey:
     path : Path
         The operator's private key file.
 
+    Returns
+    -------
+    SigningKey
+        The key and its key id.
+
     Raises
     ------
     EffectSuiteKeyError

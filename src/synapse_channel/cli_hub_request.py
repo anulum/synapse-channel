@@ -110,6 +110,11 @@ async def ask_hub(
         Seconds to wait for the first answer.
     agent_factory : AgentFactory, default=SynapseAgent
         Client factory; injectable for testing.
+
+    Returns
+    -------
+    HubReply
+        The first answer, or no answer and why the connection failed.
     """
     replies: list[dict[str, Any]] = []
 

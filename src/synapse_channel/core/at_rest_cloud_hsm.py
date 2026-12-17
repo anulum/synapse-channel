@@ -394,6 +394,11 @@ class CloudHsmKeyEncryptionKey:
 def require_boto3() -> Any:
     """Return the ``boto3`` module, raising a clear error when it is not installed.
 
+    Returns
+    -------
+    Any
+        The imported ``boto3`` module.
+
     Raises
     ------
     RuntimeError

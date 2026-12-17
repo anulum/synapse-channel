@@ -60,6 +60,11 @@ def _peer_token(ctx: HubStartup, option: str) -> PeerToken:
         Option name of the peer kind; its ``_file`` variant names the token
         file.
 
+    Returns
+    -------
+    PeerToken
+        The inline token, a token file, or ``None`` when neither is configured.
+
     Raises
     ------
     SecretFileError
