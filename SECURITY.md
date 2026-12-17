@@ -1282,7 +1282,7 @@ entries fails with it. OSV-Scanner leaves a lock with such entries to the gate,
 which audits it against OSV in the same CI step.
 
 The current entries cover Semgrep's own lock, which only the CI Semgrep step
-installs. Semgrep 1.188.0, the newest release, pins `mcp==1.29.0` and requires
+installs. Semgrep 1.189.0, the newest release, pins `mcp==1.29.0` and requires
 `wcmatch~=8.3`. Five advisories affect mcp's client and server transports,
 which only Semgrep's MCP server uses, and CI never starts it. One is a wcmatch
 ReDoS that needs untrusted names; CI matches only this repository's paths. The

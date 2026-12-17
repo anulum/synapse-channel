@@ -18,6 +18,20 @@ execution evidence when carrying a release claim forward.
 
 ## [Unreleased]
 
+### Changed
+
+- The development tools move to the raised versions of the group environment:
+  Ruff 0.17.7 (with its pre-commit hook), Hypothesis 6.173.2, pytest-asyncio
+  1.5.0 and pip 26.3.1 in `pyproject.toml`, the development lock and
+  `pylock.toml`; idna 3.22, platformdirs 4.14.10 and filelock 4.5.1 wherever
+  the audit, tools, SBOM and GitHub App locks carry them. Nothing else in the
+  locks changed. The interop client lock keeps idna 3.21, because its versions
+  must be 14 days old and idna 3.22 is seven.
+- The Semgrep lock moves to Semgrep 1.189.0, the newest release, which moves
+  pywin32 to 312 and idna to 3.22. It still pins mcp 1.29.0 and wcmatch 8.5.2,
+  so the owner's exception for their six advisories, until 2027-01-07, still
+  applies.
+
 ## [0.99.78] - 2026-12-15
 
 Synapse Channel 0.99.78 helps a seat keep its work across a compaction and
