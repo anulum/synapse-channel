@@ -198,10 +198,12 @@ async def test_a_lost_close_verdict_preserves_only_confirmed_progress(
                 "--close",
                 "--execute",
                 "--json",
+                # The first verdict must arrive inside this bound, and the lost second one
+                # costs it once; a loaded runner has taken more than 1 s for the first.
                 "--timeout",
-                "1",
+                "5",
             ]
-            code = await asyncio.wait_for(asyncio.to_thread(main, args), timeout=15)
+            code = await asyncio.wait_for(asyncio.to_thread(main, args), timeout=30)
         records = store.read_since(0, kinds=(EventKind.MAILBOX_HANDOVER,))
         marks = store.read_since(0, kinds=(EventKind.MAILBOX_WATERMARK,))
 
