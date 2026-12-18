@@ -353,7 +353,10 @@ jobs:
           cosign generate-key-pair
           printf '%s' '{"buildDefinition":{"buildType":"https://example.test/smoke"},"runDetails":{"builder":{"id":"https://example.test/smoke"}}}' > provenance.json
           printf '%s' '{"spdxVersion":"SPDX-2.3","SPDXID":"SPDXRef-DOCUMENT","name":"smoke","dataLicense":"CC0-1.0","documentNamespace":"https://example.test/smoke","creationInfo":{"created":"2026-01-01T00:00:00Z","creators":["Tool: smoke"]}}' > sbom.spdx.json
-          common=(--key cosign.key --yes --no-signing-config --allow-http-registry)
+          # cosign 3.1.6 signs offline with a key only without a signing config and
+          # without a transparency log upload; both flags are deprecated there in favour
+          # of an offline flag still to come.
+          common=(--key cosign.key --yes --use-signing-config=false --tlog-upload=false --allow-http-registry)
           cosign sign "${common[@]}" "$IMAGE_REF"
           cosign attest "${common[@]}" --type slsaprovenance1 --predicate provenance.json "$IMAGE_REF"
           cosign attest "${common[@]}" --type spdxjson --predicate sbom.spdx.json "$IMAGE_REF"

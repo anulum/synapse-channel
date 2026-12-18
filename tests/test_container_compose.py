@@ -405,7 +405,7 @@ def test_image_signing_is_proved_on_real_registries_before_any_release() -> None
     images = job["strategy"]["matrix"]["registry"]
     assert [image.split("@")[0] for image in images] == ["registry:2", "registry:3"]
     assert all(re.fullmatch(r"registry:\d@sha256:[0-9a-f]{64}", image) for image in images)
-    assert "--no-signing-config" in run
+    assert "--use-signing-config=false --tlog-upload=false" in run
     assert "--type slsaprovenance1" in run and "--type spdxjson" in run
     assert "cosign verify --key" in run
     for kind in ("provenance", "sbom", "signature"):
