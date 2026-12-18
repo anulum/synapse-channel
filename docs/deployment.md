@@ -560,7 +560,10 @@ After the verified GitHub Release is created, the release workflow dispatches th
 `docker` workflow with its immutable `vX.Y.Z` tag. The image is published as that tag
 and `latest` at `ghcr.io/anulum/synapse-channel`. The dispatch is also the bounded
 recovery path if registry publication needs to be retried. Every change to the image
-or compose file runs a compose smoke that waits for the container to report healthy.
+or compose file runs a compose smoke that waits for the container to report healthy,
+and a grype scan of the built image: every vulnerability that has a fix is reported
+to code scanning, and a critical one fails the build, so a stale base image or
+package is replaced before it is published.
 
 The image build uses the same hash-locked build frontend/backend inputs as the
 distribution workflow, disables isolated backend resolution, installs an exact

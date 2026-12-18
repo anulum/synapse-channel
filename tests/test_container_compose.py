@@ -164,6 +164,34 @@ def test_docker_workflow_can_publish_an_immutable_release_tag_after_automation()
     assert "type=raw,value=latest" in source
 
 
+def test_docker_workflow_scans_every_built_image_for_fixable_vulnerabilities() -> None:
+    """The image job loads the built image and grype fails it on a fixable critical finding."""
+    image = _load(DOCKER_WORKFLOW)["jobs"]["image"]
+    steps = image["steps"]
+    build = next(
+        step for step in steps if step.get("name") == "Build the pull-request or main image"
+    )
+    scan = next(
+        step for step in steps if str(step.get("uses", "")).startswith("anchore/scan-action@")
+    )
+    report = next(
+        step
+        for step in steps
+        if str(step.get("uses", "")).startswith("github/codeql-action/upload-sarif@")
+    )
+
+    assert build["with"]["load"] is True
+    assert scan["with"]["image"] == build["with"]["tags"]
+    assert scan["with"]["only-fixed"] is True
+    assert scan["with"]["severity-cutoff"] == "critical"
+    assert scan["with"]["fail-build"] is True
+    assert scan["with"]["grype-version"].startswith("v")
+    assert steps.index(build) < steps.index(scan) < steps.index(report)
+    assert report["with"]["sarif_file"] == "${{ steps.scan.outputs.sarif }}"
+    assert "github.event_name == 'push'" in report["if"]
+    assert image["permissions"] == {"contents": "read", "security-events": "write"}
+
+
 def test_dockerfile_installs_only_hash_locked_build_and_runtime_inputs() -> None:
     """The image must never resolve build backends or wheel dependencies live."""
     dockerfile = DOCKERFILE.read_text(encoding="utf-8")

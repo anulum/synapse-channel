@@ -51,6 +51,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      # The image's vulnerability findings go to code scanning on pushes.
+      security-events: write
     steps:
       - name: Harden the runner (egress audit)
         uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
@@ -68,11 +70,31 @@ jobs:
         with:
           context: .
           push: false
+          load: true
+          tags: synapse-channel:scan
           provenance: false
           sbom: false
           build-args: SOURCE_DATE_EPOCH=${{ steps.source.outputs.epoch }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      # grype reports every vulnerability of the image that has a fix and fails the
+      # job on a critical one; a base image or package update clears it.
+      - name: Scan the image for fixable vulnerabilities (grype)
+        id: scan
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          image: synapse-channel:scan
+          grype-version: v0.122.1
+          only-fixed: true
+          severity-cutoff: critical
+          fail-build: true
+          output-format: sarif
+      - name: Report the image findings to code scanning
+        if: ${{ always() && github.event_name == 'push' && steps.scan.outputs.sarif != '' }}
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4
+        with:
+          sarif_file: ${{ steps.scan.outputs.sarif }}
+          category: container-image
 
   release-image:
     if: >-
