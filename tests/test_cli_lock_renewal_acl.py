@@ -78,8 +78,11 @@ async def test_renewal_cannot_omit_revoked_path_permission_after_restart(
                     renew_epoch=granted["epoch"],
                     renewal_id="omitted-path",
                 )
+                # After a restart the hub replays its journal before it answers; a loaded
+                # Windows runner has taken more than the default 3 s, so each wait here has
+                # 10 s and still returns as soon as the reply arrives.
                 missing = await owner.recorder.wait_for(
-                    lambda row: row.get("renewal_id") == "omitted-path"
+                    lambda row: row.get("renewal_id") == "omitted-path", timeout=10.0
                 )
                 assert missing["type"] == MessageType.CLAIM_DENIED
                 await owner.agent.send_message(
@@ -92,12 +95,14 @@ async def test_renewal_cannot_omit_revoked_path_permission_after_restart(
                     renewal_id="revoked-path",
                 )
                 denied = await owner.recorder.wait_for(
-                    lambda row: row.get("payload") == "access denied: claim on path:src"
+                    lambda row: row.get("payload") == "access denied: claim on path:src",
+                    timeout=10.0,
                 )
                 assert denied["type"] == MessageType.ERROR
                 await owner.agent.claim("whole-worktree", worktree="repo", paths=[root_path])
                 whole = await owner.recorder.wait_for(
-                    lambda row: row.get("payload") == "access denied: claim on path:"
+                    lambda row: row.get("payload") == "access denied: claim on path:",
+                    timeout=10.0,
                 )
                 assert whole["type"] == MessageType.ERROR
                 assert "whole-worktree" not in restricted.state.claims
