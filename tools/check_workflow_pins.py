@@ -38,6 +38,7 @@ _SHA40 = re.compile(r"[0-9a-f]{40}\Z")
 _SHA256 = re.compile(r"[0-9a-f]{64}\Z")
 _REMOTE_PATH = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*\Z")
 _IMAGE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:/-]*\Z")
+_MATRIX_IMAGE = re.compile(r"\$\{\{\s*matrix\.([A-Za-z_][A-Za-z0-9_-]*)\s*\}\}\Z")
 _CHECKOUT = "actions/checkout"
 
 
@@ -171,6 +172,22 @@ def _step_findings(name: str, job_name: str, steps: object) -> list[PinFinding]:
     return findings
 
 
+def _matrix_images(image: str, job: Mapping[str, Any]) -> list[str]:
+    """Return the values a ``${{ matrix.<key> }}`` image takes, or the image itself.
+
+    Only a literal ``strategy.matrix.<key>`` list of strings is read; any other shape
+    (a missing key, ``fromJSON``, ``include`` rows) leaves the expression unresolved, so
+    it is reported as an unpinned image rather than trusted.
+    """
+    reference = _MATRIX_IMAGE.fullmatch(image)
+    strategy = job.get("strategy")
+    matrix = strategy.get("matrix") if isinstance(strategy, Mapping) else None
+    values = matrix.get(reference.group(1)) if reference and isinstance(matrix, Mapping) else None
+    if isinstance(values, list) and values and all(isinstance(value, str) for value in values):
+        return list(values)
+    return [image]
+
+
 def _images(job_name: str, job: Mapping[str, Any]) -> tuple[list[str], list[str]]:
     """Return the job's container and service images, and problems with their shapes."""
     found: list[str] = []
@@ -193,7 +210,7 @@ def _images(job_name: str, job: Mapping[str, Any]) -> tuple[list[str], list[str]
         for service, spec in services.items():
             image = spec.get("image") if isinstance(spec, Mapping) else None
             if isinstance(image, str):
-                found.append(image)
+                found.extend(_matrix_images(image, job))
             elif not isinstance(spec, Mapping):
                 problems.append(f"{job_name} service {service} is not a mapping")
             elif image is not None:

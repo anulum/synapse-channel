@@ -20,6 +20,7 @@ on:
       - .github/requirements/requirements-container-build.txt
       - .github/requirements/requirements-container.txt
       - tools/container_release_manifest.py
+      - tools/check_image_referrers.py
       - .github/workflows/docker.yml
   pull_request:
     paths:
@@ -32,6 +33,7 @@ on:
       - .github/requirements/requirements-container-build.txt
       - .github/requirements/requirements-container.txt
       - tools/container_release_manifest.py
+      - tools/check_image_referrers.py
       - .github/workflows/docker.yml
   release:
     types: [published]
@@ -91,7 +93,7 @@ jobs:
           output-format: sarif
       - name: Report the image findings to code scanning
         if: ${{ always() && github.event_name == 'push' && steps.scan.outputs.sarif != '' }}
-        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           sarif_file: ${{ steps.scan.outputs.sarif }}
           category: container-image
@@ -200,6 +202,50 @@ jobs:
           subject-digest: ${{ steps.build.outputs.digest }}
           sbom-path: container-release/synapse-channel-${{ steps.release.outputs.tag }}-image.spdx.json
           push-to-registry: true
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.6
+      - name: Sign the published image with cosign
+        id: signature
+        env:
+          IMAGE_DIGEST: ${{ steps.build.outputs.digest }}
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          # The release workflow dispatches this job on main; a release published by hand
+          # runs it on its tag. The keyless certificate names that ref, and the next step
+          # verifies against it, so a run from any other ref signs nothing.
+          case "$GITHUB_EVENT_NAME:$GITHUB_REF" in
+            "workflow_dispatch:refs/heads/main" | "release:refs/tags/$RELEASE_TAG") ;;
+            *)
+              echo "refusing to sign from $GITHUB_EVENT_NAME at $GITHUB_REF" >&2
+              exit 1
+              ;;
+          esac
+          cosign sign --yes "$IMAGE_NAME@$IMAGE_DIGEST"
+          echo "identity=https://github.com/$GITHUB_REPOSITORY/.github/workflows/docker.yml@$GITHUB_REF" \
+            >> "$GITHUB_OUTPUT"
+      - name: Verify the image signature against this workflow's identity
+        env:
+          IMAGE_DIGEST: ${{ steps.build.outputs.digest }}
+          SIGNER_IDENTITY: ${{ steps.signature.outputs.identity }}
+        run: >-
+          cosign verify "$IMAGE_NAME@$IMAGE_DIGEST"
+          --certificate-identity "$SIGNER_IDENTITY"
+          --certificate-oidc-issuer https://token.actions.githubusercontent.com
+          > /dev/null
+      - name: Require the signature and both attestations among the image's OCI referrers
+        env:
+          IMAGE_DIGEST: ${{ steps.build.outputs.digest }}
+          RELEASE_TAG: ${{ steps.release.outputs.tag }}
+          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+        run: >-
+          python tools/check_image_referrers.py --registry https://ghcr.io
+          --repository "${IMAGE_NAME#ghcr.io/}" --digest "$IMAGE_DIGEST"
+          --require provenance --require sbom --require signature
+          --username-env REGISTRY_USER --password-env REGISTRY_PASSWORD
+          --output "container-release/synapse-channel-${RELEASE_TAG}-image-referrers.json"
       - name: Bind image, SBOM, and attestations into the release manifest
         env:
           IMAGE_DIGEST: ${{ steps.build.outputs.digest }}
@@ -227,6 +273,7 @@ jobs:
             "synapse-channel-${RELEASE_TAG}-image.spdx.json" \
             "synapse-channel-${RELEASE_TAG}-image-provenance.sigstore.json" \
             "synapse-channel-${RELEASE_TAG}-image-sbom.sigstore.json" \
+            "synapse-channel-${RELEASE_TAG}-image-referrers.json" \
             "synapse-channel-${RELEASE_TAG}-container-release-manifest.json" \
             > "synapse-channel-${RELEASE_TAG}-container-SHA256SUMS"
       - name: Preserve the container release evidence
@@ -255,6 +302,71 @@ jobs:
               gh release upload "$RELEASE_TAG" "$asset"
             fi
           done
+
+  image-signing:
+    # Prove the release job's signing and referrers check on a real registry before any
+    # release: a throwaway image is signed and attested with an ephemeral key, with no
+    # transparency log and nothing published, then verified and checked exactly as the
+    # release image is. registry:2 has no referrers API, so cosign and the check use the
+    # sha256-<hex> fallback tag, as on GHCR; registry:3 answers the API.
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        registry:
+          - registry:2@sha256:a3d8aaa63ed8681a604f1dea0aa03f100d5895b6a58ace528858a7b332415373
+          - registry:3@sha256:5899cc96578f6bebce9d7cf8a910ced5f15b42ca5914544d2552ba8e89cfb92a
+    services:
+      registry:
+        image: ${{ matrix.registry }}
+        ports:
+          - 5000:5000
+    steps:
+      - name: Harden the runner (egress audit)
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.6
+      - name: Push a throwaway image to the local registry
+        id: image
+        run: |
+          printf 'FROM scratch\nCOPY LICENSE /LICENSE\n' > "$RUNNER_TEMP/Containerfile"
+          docker build --file "$RUNNER_TEMP/Containerfile" --tag localhost:5000/anulum/referrers-smoke:1 .
+          docker push localhost:5000/anulum/referrers-smoke:1
+          reference="$(docker inspect --format '{{index .RepoDigests 0}}' localhost:5000/anulum/referrers-smoke:1)"
+          echo "digest=${reference#*@}" >> "$GITHUB_OUTPUT"
+      - name: Sign and attest it with an ephemeral key, publishing nothing
+        env:
+          COSIGN_PASSWORD: ""
+          IMAGE_REF: localhost:5000/anulum/referrers-smoke@${{ steps.image.outputs.digest }}
+        working-directory: ${{ runner.temp }}
+        run: |
+          cosign generate-key-pair
+          printf '%s' '{"buildDefinition":{"buildType":"https://example.test/smoke"},"runDetails":{"builder":{"id":"https://example.test/smoke"}}}' > provenance.json
+          printf '%s' '{"spdxVersion":"SPDX-2.3","SPDXID":"SPDXRef-DOCUMENT","name":"smoke","dataLicense":"CC0-1.0","documentNamespace":"https://example.test/smoke","creationInfo":{"created":"2026-01-01T00:00:00Z","creators":["Tool: smoke"]}}' > sbom.spdx.json
+          common=(--key cosign.key --yes --no-signing-config --allow-http-registry)
+          cosign sign "${common[@]}" "$IMAGE_REF"
+          cosign attest "${common[@]}" --type slsaprovenance1 --predicate provenance.json "$IMAGE_REF"
+          cosign attest "${common[@]}" --type spdxjson --predicate sbom.spdx.json "$IMAGE_REF"
+      - name: Verify the signature and require all three referrers
+        env:
+          IMAGE_DIGEST: ${{ steps.image.outputs.digest }}
+          COSIGN_PUBLIC_KEY: ${{ runner.temp }}/cosign.pub
+        run: |
+          cosign verify --key "$COSIGN_PUBLIC_KEY" --allow-http-registry --insecure-ignore-tlog=true \
+            "localhost:5000/anulum/referrers-smoke@$IMAGE_DIGEST" > /dev/null
+          python3 tools/check_image_referrers.py --registry http://localhost:5000 \
+            --repository anulum/referrers-smoke --digest "$IMAGE_DIGEST" \
+            --require provenance --require sbom --require signature
 
   compose-smoke:
     # Exercise the shipped docker-compose.yml exactly as an operator would: build

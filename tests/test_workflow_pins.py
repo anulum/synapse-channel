@@ -86,6 +86,51 @@ def test_an_unpinned_service_image_fails(tmp_path: Path) -> None:
     assert findings[0].detail == "build image is not pinned: redis:7"
 
 
+_DIGEST = "a3d8aaa63ed8681a604f1dea0aa03f100d5895b6a58ace528858a7b332415373"
+
+
+def _matrix_service(values: str) -> str:
+    return (
+        "jobs:\n  smoke:\n    strategy:\n      matrix:\n"
+        f"        registry: {values}\n"
+        "    services:\n      registry:\n        image: ${{ matrix.registry }}\n"
+    )
+
+
+def test_a_matrix_service_image_is_held_to_every_value_it_takes(tmp_path: Path) -> None:
+    """A service image named by a matrix key passes only when every listed value is pinned."""
+    pinned = f"[registry:2@sha256:{_DIGEST}, registry:3@sha256:{_DIGEST}]"
+    _write(tmp_path, "matrix.yml", _matrix_service(pinned))
+    assert check_directory(tmp_path) == []
+    _write(tmp_path, "matrix.yml", _matrix_service(f"[registry:2@sha256:{_DIGEST}, registry:3]"))
+    assert [finding.detail for finding in check_directory(tmp_path)] == [
+        "smoke image is not pinned: registry:3"
+    ]
+
+
+@pytest.mark.parametrize(
+    "values", ["${{ fromJSON(needs.plan.outputs.images) }}", "[]", "[1]", "{a: b}"]
+)
+def test_a_matrix_service_image_that_cannot_be_read_is_refused(tmp_path: Path, values: str) -> None:
+    """A computed, empty, non-text or non-list matrix value is not trusted as pinned."""
+    _write(tmp_path, "matrix.yml", _matrix_service(values))
+    assert [finding.detail for finding in check_directory(tmp_path)] == [
+        "smoke image is not pinned: ${{ matrix.registry }}"
+    ]
+
+
+def test_a_matrix_service_image_without_its_matrix_is_refused(tmp_path: Path) -> None:
+    """A matrix reference in a job with no strategy, or another key, stays unresolved."""
+    _write(
+        tmp_path,
+        "matrix.yml",
+        "jobs:\n  smoke:\n    services:\n      registry:\n        image: ${{ matrix.registry }}\n",
+    )
+    assert [finding.detail for finding in check_directory(tmp_path)] == [
+        "smoke image is not pinned: ${{ matrix.registry }}"
+    ]
+
+
 def test_a_bare_checkout_fails_and_a_named_reason_allows_it(tmp_path: Path) -> None:
     """A checkout keeps credentials unless that job is named with a reason."""
     _write(

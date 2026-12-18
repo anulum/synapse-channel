@@ -352,3 +352,66 @@ def test_release_image_is_attested_and_bound_to_release_assets() -> None:
     assert release_source.index("tools/container_release_manifest.py") < release_source.index(
         'gh release upload "$RELEASE_TAG" "$asset"'
     )
+
+
+def test_release_image_is_signed_verified_and_its_referrers_are_required() -> None:
+    """The digest is signed after its attestations, verified, then held to its referrers."""
+    source = DOCKER_WORKFLOW.read_text(encoding="utf-8")
+    release_source = source.split("\n  release-image:", maxsplit=1)[1].split("\n  image-signing:")[
+        0
+    ]
+    installer = "sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4"
+
+    assert release_source.count(installer) == 1
+    assert "cosign-release: v3.1.6" in release_source
+    assert '"workflow_dispatch:refs/heads/main" | "release:refs/tags/$RELEASE_TAG") ;;' in (
+        release_source
+    )
+    assert 'cosign sign --yes "$IMAGE_NAME@$IMAGE_DIGEST"' in release_source
+    assert (
+        "identity=https://github.com/$GITHUB_REPOSITORY/.github/workflows/docker.yml@$GITHUB_REF"
+        in release_source
+    )
+    assert '--certificate-identity "$SIGNER_IDENTITY"' in release_source
+    assert "--certificate-oidc-issuer https://token.actions.githubusercontent.com" in (
+        release_source
+    )
+    for kind in ("provenance", "sbom", "signature"):
+        assert f"--require {kind}" in release_source
+    listing = "synapse-channel-${RELEASE_TAG}-image-referrers.json"
+    assert f'--output "container-release/{listing}"' in release_source
+    assert f'"{listing}" \\' in release_source
+    order = [
+        "name: Attest the image SBOM",
+        "name: Sign the published image with cosign",
+        "name: Verify the image signature against this workflow's identity",
+        "tools/check_image_referrers.py",
+        "tools/container_release_manifest.py",
+        "-container-SHA256SUMS",
+    ]
+    positions = [release_source.index(marker) for marker in order]
+    assert positions == sorted(positions)
+
+
+def test_image_signing_is_proved_on_real_registries_before_any_release() -> None:
+    """Both registry generations run the same signing, verification and referrers check."""
+    workflow = _load(DOCKER_WORKFLOW)
+    job = workflow["jobs"]["image-signing"]
+    run = "\n".join(str(step.get("run", "")) for step in job["steps"])
+
+    assert job["if"] == "github.event_name == 'push' || github.event_name == 'pull_request'"
+    assert job["permissions"] == {"contents": "read"}
+    assert job["services"]["registry"]["image"] == "${{ matrix.registry }}"
+    images = job["strategy"]["matrix"]["registry"]
+    assert [image.split("@")[0] for image in images] == ["registry:2", "registry:3"]
+    assert all(re.fullmatch(r"registry:\d@sha256:[0-9a-f]{64}", image) for image in images)
+    assert "--no-signing-config" in run
+    assert "--type slsaprovenance1" in run and "--type spdxjson" in run
+    assert "cosign verify --key" in run
+    for kind in ("provenance", "sbom", "signature"):
+        assert f"--require {kind}" in run
+    # PyYAML reads the bare key ``on`` as the boolean True.
+    raw = cast("dict[object, Any]", yaml.safe_load(DOCKER_WORKFLOW.read_text(encoding="utf-8")))
+    triggers = raw[True]
+    for trigger in ("push", "pull_request"):
+        assert "tools/check_image_referrers.py" in triggers[trigger]["paths"]

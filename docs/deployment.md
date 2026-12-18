@@ -573,14 +573,30 @@ installed from dated snapshots of Debian's archive and security feed on
 `snapshot.debian.org`, so every build of one commit gets the same package
 versions; moving the snapshot dates is how the image takes newer fixes. The release job then generates an SPDX 2.3 SBOM from the published
 digest and records two GitHub attestations against that digest: build provenance and
-the SBOM binding. Five release assets preserve the portable evidence:
+the SBOM binding. It then signs the digest with cosign (keyless, so the certificate
+names this workflow and the ref it ran on), verifies that signature against the same
+identity, and requires the signature and both attestations among the image's OCI
+referrers. GHCR has no referrers API, so they live under the fallback tag
+`sha256-<hex>`; `tools/check_image_referrers.py` reads the API first and the tag on a
+404, as the OCI distribution specification says. On every change to the workflow or
+the tool, the `image-signing` job runs the same signing, verification and check against
+real `registry:2` (fallback tag) and `registry:3` (referrers API) services, with an
+ephemeral key and nothing published. Six release assets preserve the portable evidence:
 
 - `synapse-channel-vX.Y.Z-container-release-manifest.json` binds source tag and
   commit, immutable image reference, SBOM digest, and both attestation bundles;
 - `synapse-channel-vX.Y.Z-image.spdx.json` is the image SBOM;
 - `synapse-channel-vX.Y.Z-image-{provenance,sbom}.sigstore.json` are the portable
   attestation bundles;
-- `synapse-channel-vX.Y.Z-container-SHA256SUMS` covers the four files above.
+- `synapse-channel-vX.Y.Z-image-referrers.json` lists the image's referrers as the
+  release job found them: each one's digest, type and, for an attestation, predicate;
+- `synapse-channel-vX.Y.Z-container-SHA256SUMS` covers the five files above.
+
+The release workflow publishes the image by dispatching `docker.yml` on `main`, so the
+attestations and the signature name `refs/heads/main` as the ref they were made on; a
+release published by hand runs the job on its tag and names `refs/tags/vX.Y.Z` instead.
+The tag itself is bound by the release manifest, which records the tag, its commit and
+the digest.
 
 Verify the release evidence before pulling by mutable tag:
 
@@ -595,11 +611,16 @@ image="$(jq -r '.image.reference' "$manifest")"
 sbom="$(jq -r '.sbom.name' "$manifest")"
 test "sha256:$(sha256sum "$sbom" | cut -d' ' -f1)" = \
   "$(jq -r '.sbom.digest' "$manifest")"
+test "$(jq -r '.image.tag' "$manifest")" = "$tag"
+ref=refs/heads/main   # refs/tags/${tag} for a release published by hand
 gh attestation verify "oci://${image}" \
   --repo anulum/synapse-channel \
   --signer-workflow anulum/synapse-channel/.github/workflows/docker.yml \
-  --source-ref "refs/tags/${tag}" \
+  --source-ref "$ref" \
   --deny-self-hosted-runners
+cosign verify "$image" \
+  --certificate-identity "https://github.com/anulum/synapse-channel/.github/workflows/docker.yml@${ref}" \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
 docker pull "$image"
 ```
 
