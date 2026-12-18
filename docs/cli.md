@@ -4332,7 +4332,9 @@ startup code is printed.
 Governance commands are advisory by default — they report, they do not block —
 so a rollout can observe before it enforces. `identity audit` inventories
 declared identities for enforcement-rollout blockers; `identity machine-key`
-prints or enrols a machine key's trust-bundle entry. The Python client's
+prints or enrols a machine key's trust-bundle entry, and `identity git-key`
+issues the separate SSH keys seats sign git commits with (see
+[Identity and ACL](identity-and-acl.md#git-commit-signing-keys)). The Python client's
 configured identity setup can use that key without per-command key flags;
 other clients need their own supported signing configuration. Enrol the key
 and sender names that the selected client actually uses. `acl shadow` evaluates
@@ -4457,6 +4459,11 @@ synapse identity machine-key --sender proj/alice --sender proj/alice-rx   # prin
 synapse identity machine-key --sender proj/alice --trust ./trust.json     # or enrol it directly (once per bundle)
 synapse identity enroll proj/bob --operator ops/admin --key-id machine-… --public-key … --reason "new laptop"  # governed online enrolment on a hub with --identity-enrollments
 synapse identity revoke proj/bob --operator ops/admin --key-id machine-… --reason "laptop lost"  # revoke an enrolled key
+synapse identity git-key issue --registry ./git-keys.json --seat proj/alice --key-id alice-git-1 --private-out ~/.ssh/alice-git  # issue a seat's git commit signing key
+synapse identity git-key allowed-signers --registry ./git-keys.json --out .github/allowed_signers  # git's allowed_signers from the registry
+synapse identity git-key retire --registry ./git-keys.json --key-id alice-git-1   # rotation: what it signed before stays verifiable
+synapse identity git-key revoke --registry ./git-keys.json --key-id alice-git-1   # compromise: the key leaves allowed_signers
+synapse identity git-key list --registry ./git-keys.json --json
 synapse acl shadow --policy ./acl.json --requests ./requests.json   # non-blocking deny-by-default evaluation
 synapse policy-check --policy ./policy.json --receipt-json ./receipt.json   # advisory; --enforce to gate
 synapse federation offer ./my-domain.json                      # validate own material; print fingerprints

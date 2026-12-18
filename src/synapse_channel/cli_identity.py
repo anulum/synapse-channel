@@ -21,6 +21,9 @@ client signs its registration with the auto-provisioned machine key
 seat uses lets the seat join an identity-bound hub without per-command key
 flags. None of these three commands talks to a running hub.
 
+``git-key`` issues the separate SSH keys seats sign their git commits with and writes
+git's ``allowed_signers`` from their registry (:mod:`synapse_channel.cli_git_keys`).
+
 ``reclaim`` is the deliberately narrow live-hub recovery path for a stale
 trust-on-first-use pin. It names the exact key the operator inspected, requires
 an ACL grant and durable hub journal, and never replaces the key in place: after
@@ -35,6 +38,7 @@ import contextlib
 import json
 from typing import Any
 
+from synapse_channel.cli_git_keys import add_git_key_parser
 from synapse_channel.cli_messaging_types import AgentFactory
 from synapse_channel.cli_parser_types import SubParsers as _SubParsers
 from synapse_channel.client.agent import SynapseAgent, default_hub_uri
@@ -477,6 +481,30 @@ def _cmd_identity_reclaim(args: argparse.Namespace) -> int:
     )
 
 
+def _add_governed_hub_arguments(parser: argparse.ArgumentParser) -> None:
+    """Add the hub connection and verdict options every governed identity command takes.
+
+    Parameters
+    ----------
+    parser : argparse.ArgumentParser
+        The ``reclaim``, ``enroll`` or ``revoke`` parser.
+    """
+    parser.add_argument("--uri", default=default_hub_uri())
+    parser.add_argument("--token", default=None, help="Shared-secret token for a secured hub.")
+    parser.add_argument(
+        "--token-file",
+        default=None,
+        help="Read the shared-secret token from this file instead of --token.",
+    )
+    parser.add_argument(
+        "--ready-timeout", type=float, default=5.0, help="Seconds to await hub readiness."
+    )
+    parser.add_argument(
+        "--timeout", type=float, default=5.0, help="Seconds to await the governed verdict."
+    )
+    parser.add_argument("--json", action="store_true", help="Emit the verdict as JSON.")
+
+
 def add_parsers(subparsers: _SubParsers) -> None:
     """Register the ``identity`` subparser group."""
     identity = subparsers.add_parser(
@@ -570,20 +598,7 @@ def add_parsers(subparsers: _SubParsers) -> None:
         action="store_true",
         help="Explicitly evict a live or still-leased holder; loudly marked in the audit.",
     )
-    reclaim.add_argument("--uri", default=default_hub_uri())
-    reclaim.add_argument("--token", default=None, help="Shared-secret token for a secured hub.")
-    reclaim.add_argument(
-        "--token-file",
-        default=None,
-        help="Read the shared-secret token from this file instead of --token.",
-    )
-    reclaim.add_argument(
-        "--ready-timeout", type=float, default=5.0, help="Seconds to await hub readiness."
-    )
-    reclaim.add_argument(
-        "--timeout", type=float, default=5.0, help="Seconds to await the governed verdict."
-    )
-    reclaim.add_argument("--json", action="store_true", help="Emit the verdict as JSON.")
+    _add_governed_hub_arguments(reclaim)
     reclaim.set_defaults(func=_cmd_identity_reclaim)
 
     enroll = nested.add_parser(
@@ -619,20 +634,7 @@ def add_parsers(subparsers: _SubParsers) -> None:
         metavar="TS",
         help="Optional key expiry as wall-clock seconds since the epoch.",
     )
-    enroll.add_argument("--uri", default=default_hub_uri())
-    enroll.add_argument("--token", default=None, help="Shared-secret token for a secured hub.")
-    enroll.add_argument(
-        "--token-file",
-        default=None,
-        help="Read the shared-secret token from this file instead of --token.",
-    )
-    enroll.add_argument(
-        "--ready-timeout", type=float, default=5.0, help="Seconds to await hub readiness."
-    )
-    enroll.add_argument(
-        "--timeout", type=float, default=5.0, help="Seconds to await the governed verdict."
-    )
-    enroll.add_argument("--json", action="store_true", help="Emit the verdict as JSON.")
+    _add_governed_hub_arguments(enroll)
     enroll.set_defaults(func=_cmd_identity_enroll)
 
     revoke = nested.add_parser(
@@ -649,18 +651,7 @@ def add_parsers(subparsers: _SubParsers) -> None:
     revoke.add_argument(
         "--reason", required=True, help="Operator reason written to the durable audit event."
     )
-    revoke.add_argument("--uri", default=default_hub_uri())
-    revoke.add_argument("--token", default=None, help="Shared-secret token for a secured hub.")
-    revoke.add_argument(
-        "--token-file",
-        default=None,
-        help="Read the shared-secret token from this file instead of --token.",
-    )
-    revoke.add_argument(
-        "--ready-timeout", type=float, default=5.0, help="Seconds to await hub readiness."
-    )
-    revoke.add_argument(
-        "--timeout", type=float, default=5.0, help="Seconds to await the governed verdict."
-    )
-    revoke.add_argument("--json", action="store_true", help="Emit the verdict as JSON.")
+    _add_governed_hub_arguments(revoke)
     revoke.set_defaults(func=_cmd_identity_revoke)
+
+    add_git_key_parser(nested)

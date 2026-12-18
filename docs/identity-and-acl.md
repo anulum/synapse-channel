@@ -330,6 +330,41 @@ performs a silent key rotation or lets a name self-reclaim. This recovers a
 lost or rotated key, not a compromised one — a real credential leak is out of
 scope and must be handled by revocation, not reclaim.
 
+## Git commit signing keys
+
+A seat signs its git commits with an SSH key (`gpg.format=ssh`), and a repository
+checks those signatures against git's `allowed_signers` file. Synapse issues these
+keys so they are governed like the other seat credentials rather than made by hand.
+A git signing key is a separate key from the seat's hub identity key: proving who a
+connection is and signing commits are different credentials.
+
+```bash
+synapse identity git-key issue --registry ./git-keys.json --seat proj/alice \
+  --key-id alice-git-1 --private-out ~/.ssh/alice-git --valid-days 365
+synapse identity git-key allowed-signers --registry ./git-keys.json --out .github/allowed_signers
+git config user.signingkey ~/.ssh/alice-git && git config gpg.format ssh && git config commit.gpgsign true
+git config gpg.ssh.allowedSignersFile .github/allowed_signers
+```
+
+- `issue` writes a fresh Ed25519 private key in OpenSSH format, owner-only and never
+  over an existing file, records its public half in the registry, and prints the public
+  line. Register that line on GitHub as a **signing** key so GitHub marks the commits
+  verified; Synapse does not call GitHub. A seat holds one active key at a time; the
+  signer name (principal) is the seat unless `--principal` names another, and
+  `--valid-days` gives the key an end (without it the key has none).
+- `allowed-signers` renders the registry as git's file: one line per key that is not
+  revoked, `namespaces="git"`, `valid-after` at the issue time and `valid-before` when
+  the key has an end, all in UTC. Commit the file in each repository that verifies its
+  history, and regenerate it after every issue, retirement or revocation.
+- `retire` is for rotation: the key's line gains `valid-before` at the retirement, so
+  git still verifies the commits it signed before and refuses later ones. Issue the
+  seat's next key after retiring the old one.
+- `revoke` is for a compromise: the key leaves `allowed_signers`, so nothing it signed
+  verifies any more. A signer chooses its commit dates, so a stolen key could sign a
+  commit dated inside the old window; after a compromise none of its signatures is
+  trusted. A retired key can still be revoked; an end is never undone.
+- `list` prints the registry, which holds only public keys and their history.
+
 ## Identity model and remaining unified design
 
 An identity record should separate the stable actor from the terminal, process,

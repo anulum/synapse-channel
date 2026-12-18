@@ -550,6 +550,11 @@ FROZEN_ERROR_CODES: dict[str, tuple[str, str, type[BaseException]]] = {
     ),
     "IdentityError": ("synapse_channel.core.identity", "identity", ValueError),
     "IdentityKeyError": ("synapse_channel.core.identity_keys", "identity_key", ValueError),
+    "GitSigningKeyError": (
+        "synapse_channel.core.git_signing_keys",
+        "git_signing_key",
+        ValueError,
+    ),
     "InsecureBindError": ("synapse_channel.core.hub_exposure", "insecure_bind", RuntimeError),
     "KimiClaimGuardError": (
         "synapse_channel.kimi_claim_guard",
