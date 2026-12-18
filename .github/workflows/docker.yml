@@ -307,8 +307,9 @@ jobs:
     # Prove the release job's signing and referrers check on a real registry before any
     # release: a throwaway image is signed and attested with an ephemeral key, with no
     # transparency log and nothing published, then verified and checked exactly as the
-    # release image is. registry:2 has no referrers API, so cosign and the check use the
-    # sha256-<hex> fallback tag, as on GHCR; registry:3 answers the API.
+    # release image is. Neither registry:2 nor registry:3 serves the referrers API (both
+    # answer 404, as GHCR does), so cosign and the check use the sha256-<hex> fallback
+    # tag on two registry generations; the API path is covered by the tool's tests.
     if: github.event_name == 'push' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     permissions:

@@ -30,6 +30,7 @@ from pathlib import Path
 import pytest
 from tools.check_image_referrers import (
     BUNDLE,
+    COSIGN_SIGN,
     INDEX,
     MANIFEST,
     MAX_DOCUMENT_BYTES,
@@ -95,8 +96,15 @@ class Origin:
             self.routes[f"manifests/{IMAGE.replace(':', '-')}"] = (200, index)
 
 
-def _statement(predicate: str) -> dict[str, object]:
-    payload = _json({"_type": "https://in-toto.io/Statement/v1", "predicateType": predicate})
+def _statement(predicate: str, subject: str = IMAGE) -> dict[str, object]:
+    algorithm, _, value = subject.partition(":")
+    payload = _json(
+        {
+            "_type": "https://in-toto.io/Statement/v1",
+            "subject": [{"name": "image", "digest": {algorithm: value}}],
+            "predicateType": predicate,
+        }
+    )
     return {
         "mediaType": BUNDLE,
         "dsseEnvelope": {
@@ -107,7 +115,8 @@ def _statement(predicate: str) -> dict[str, object]:
     }
 
 
-SIGNATURE: dict[str, object] = {
+SIGNATURE = _statement(COSIGN_SIGN)
+MESSAGE_SIGNATURE: dict[str, object] = {
     "mediaType": BUNDLE,
     "messageSignature": {"messageDigest": {"algorithm": "SHA2_256"}, "signature": "c2ln"},
 }
@@ -187,9 +196,19 @@ def test_the_three_release_referrers_are_found_through_either_path(
     assert {entry.get("predicateType") for entry in referrers} == {
         PROVENANCE,
         "https://spdx.dev/Document/v2.3",
-        None,
+        COSIGN_SIGN,
     }
     assert summary(listing) == f"provenance, sbom, signature through the {through}"
+
+
+def test_a_bare_message_signature_bundle_counts_as_a_signature(served: tuple[Origin, str]) -> None:
+    """A bundle holding a message signature instead of a DSSE statement is a signature."""
+    origin, base = served
+    origin.publish([origin.add_referrer(MESSAGE_SIGNATURE)], through="api")
+    listing = check(Registry(base, REPOSITORY), IMAGE, ["signature"])
+    referrers = listing["referrers"]
+    assert isinstance(referrers, list)
+    assert [entry.get("predicateType") for entry in referrers] == [None]
 
 
 def test_a_missing_kind_is_named_and_other_artifacts_do_not_count(
@@ -254,6 +273,13 @@ def _tampered(origin: Origin, case: str) -> None:
     elif case == "payload not base64":
         bundle = {"dsseEnvelope": {"payload": "not base64!"}}
         origin.publish([origin.add_referrer(bundle)], through="api")
+    elif case == "statement about another image":
+        other = _statement(COSIGN_SIGN, subject=_digest(b"other image"))
+        origin.publish([origin.add_referrer(other)], through="api")
+    elif case == "statement without subjects":
+        payload = _json({"predicateType": COSIGN_SIGN, "subject": "image"})
+        bundle = {"dsseEnvelope": {"payload": base64.b64encode(payload).decode("ascii")}}
+        origin.publish([origin.add_referrer(bundle)], through="api")
     elif case == "payload not an object":
         bundle = {"dsseEnvelope": {"payload": base64.b64encode(b"[1]").decode("ascii")}}
         origin.publish([origin.add_referrer(bundle)], through="api")
@@ -285,6 +311,8 @@ _TAMPERING = {
     "neither signature nor DSSE": "neither a signature nor DSSE",
     "payload not base64": "is not base64",
     "payload not an object": "is not a JSON object",
+    "statement about another image": "is not about",
+    "statement without subjects": "is not about",
     "layer without digest": "has no sha256 bundle layer",
     "index not json": "is not JSON",
     "index not an object": "is not a JSON object",

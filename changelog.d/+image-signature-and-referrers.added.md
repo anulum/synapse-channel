@@ -5,4 +5,5 @@ referrers, reading GHCR's `sha256-<hex>` fallback tag as the OCI distribution
 specification says. The listing is a new release asset,
 `synapse-channel-vX.Y.Z-image-referrers.json`, covered by the container SHA256SUMS. A
 new `image-signing` job proves the same steps on real `registry:2` and `registry:3`
-services on every change, with an ephemeral key and nothing published.
+services (both, like GHCR, without the referrers API) on every change, with an
+ephemeral key and nothing published.

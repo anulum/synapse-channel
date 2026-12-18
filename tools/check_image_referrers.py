@@ -16,11 +16,13 @@ distribution specification says a client must:
   referrers API (GHCR is one), so the referrers are read from the fallback tag
   ``sha256-<hex>`` instead;
 - each referrer manifest must name the image digest as its ``subject``, and its layer
-  is read as a Sigstore bundle: a DSSE envelope is an attestation, classified by its
-  in-toto ``predicateType``; a message signature is an image signature.
+  is read as a Sigstore bundle. A DSSE envelope holds an in-toto statement whose
+  subject must be the image digest; its ``predicateType`` says what it is. Cosign 3
+  stores an image signature that way, with the predicate ``COSIGN_SIGN``; a bundle
+  carrying a bare message signature is read as a signature too.
 
 It refuses the listing unless every required kind is present (``provenance``: SLSA build
-provenance, ``sbom``: an SPDX document, ``signature``: a message signature), and writes
+provenance, ``sbom``: an SPDX document, ``signature``: a cosign image signature), and writes
 the listing as JSON for the release evidence. It never verifies a signature itself;
 ``cosign verify`` and ``gh attestation verify`` do that against the signer's identity.
 Registry tokens are fetched the standard way (``WWW-Authenticate: Bearer``), with basic
@@ -46,6 +48,7 @@ BUNDLE = "application/vnd.dev.sigstore.bundle.v0.3+json"
 INDEX = "application/vnd.oci.image.index.v1+json"
 MANIFEST = "application/vnd.oci.image.manifest.v1+json"
 PROVENANCE = "https://slsa.dev/provenance/v1"
+COSIGN_SIGN = "https://sigstore.dev/cosign/sign/v1"
 SPDX_PREFIX = "https://spdx.dev/Document"
 KINDS = ("provenance", "sbom", "signature")
 MAX_DOCUMENT_BYTES = 4 << 20
@@ -251,14 +254,16 @@ def classify(registry: Registry, image_digest: str, entry: Mapping[str, object])
     layers = manifest.get("layers")
     if artifact_type != BUNDLE or not isinstance(layers, list) or not layers:
         return found
-    kind, predicate = _bundle_kind(registry, digest, layers[0])
+    kind, predicate = _bundle_kind(registry, digest, image_digest, layers[0])
     found["kind"] = kind
     if predicate is not None:
         found["predicateType"] = predicate
     return found
 
 
-def _bundle_kind(registry: Registry, referrer: str, layer: object) -> tuple[str, str | None]:
+def _bundle_kind(
+    registry: Registry, referrer: str, image_digest: str, layer: object
+) -> tuple[str, str | None]:
     """Read the Sigstore bundle in ``layer`` and return its kind and in-toto predicate."""
     blob = layer.get("digest") if isinstance(layer, dict) else None
     if not isinstance(blob, str) or _DIGEST.fullmatch(blob) is None:
@@ -274,12 +279,27 @@ def _bundle_kind(registry: Registry, referrer: str, layer: object) -> tuple[str,
         statement = _document(base64.b64decode(payload, validate=True), "a DSSE payload")
     except ValueError as error:
         raise ReferrerError(f"the DSSE payload of referrer {referrer} is not base64") from error
+    _require_subject(statement, image_digest, referrer)
     predicate = str(statement.get("predicateType", ""))
+    if predicate == COSIGN_SIGN:
+        return "signature", predicate
     if predicate == PROVENANCE:
         return "provenance", predicate
     if predicate.startswith(SPDX_PREFIX):
         return "sbom", predicate
     return "attestation", predicate
+
+
+def _require_subject(statement: Mapping[str, object], image_digest: str, referrer: str) -> None:
+    """Refuse an in-toto statement none of whose subjects is the image digest."""
+    algorithm, _, value = image_digest.partition(":")
+    subjects = statement.get("subject")
+    entries = subjects if isinstance(subjects, list) else []
+    for entry in entries:
+        digests = entry.get("digest") if isinstance(entry, dict) else None
+        if isinstance(digests, dict) and digests.get(algorithm) == value:
+            return
+    raise ReferrerError(f"the statement in referrer {referrer} is not about {image_digest}")
 
 
 def check(registry: Registry, digest: str, required: Sequence[str]) -> dict[str, object]:

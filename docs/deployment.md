@@ -580,7 +580,8 @@ referrers. GHCR has no referrers API, so they live under the fallback tag
 `sha256-<hex>`; `tools/check_image_referrers.py` reads the API first and the tag on a
 404, as the OCI distribution specification says. On every change to the workflow or
 the tool, the `image-signing` job runs the same signing, verification and check against
-real `registry:2` (fallback tag) and `registry:3` (referrers API) services, with an
+real `registry:2` and `registry:3` services, which like GHCR answer the referrers API
+with 404 and keep referrers under the fallback tag, with an
 ephemeral key and nothing published. Six release assets preserve the portable evidence:
 
 - `synapse-channel-vX.Y.Z-container-release-manifest.json` binds source tag and
