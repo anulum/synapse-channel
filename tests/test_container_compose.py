@@ -214,6 +214,22 @@ def test_dockerfile_installs_only_hash_locked_build_and_runtime_inputs() -> None
     )
 
 
+def test_dockerfile_takes_debian_fixes_from_pinned_snapshots() -> None:
+    """Debian updates come from dated snapshots of both feeds, never the moving mirror."""
+    runtime_stage = DOCKERFILE.read_text(encoding="utf-8").split("FROM python:3.13-slim@")[2]
+    upgrade = runtime_stage.index("apt-get upgrade -y")
+    for feed in ("debian", "debian-security"):
+        pin = re.search(
+            rf"URIs: https://snapshot\.debian\.org/archive/{feed}/(\d{{8}}T\d{{6}}Z)\|g",
+            runtime_stage,
+        )
+        assert pin is not None, feed
+        assert pin.start() < upgrade
+    assert 'Acquire::Check-Valid-Until "false";' in runtime_stage
+    assert "rm -rf /var/lib/apt/lists/*" in runtime_stage
+    assert upgrade < runtime_stage.index("useradd")
+
+
 def test_container_runtime_lock_matches_the_base_project_dependency() -> None:
     """The base image closure stays exact, hashed, and aligned with metadata.
 

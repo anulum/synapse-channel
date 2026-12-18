@@ -27,6 +27,20 @@ LABEL org.opencontainers.image.title="synapse-channel" \
       org.opencontainers.image.licenses="AGPL-3.0-or-later" \
       org.opencontainers.image.source="https://github.com/anulum/synapse-channel"
 
+# Debian's fixes published after the base image was built come from pinned
+# snapshots of its archive and security feed, so every build of one commit
+# installs the same package versions; the upgrade's logs and caches leave.
+RUN sed -i \
+        -e 's|URIs: http://deb.debian.org/debian$|URIs: https://snapshot.debian.org/archive/debian/20261218T000000Z|g' \
+        -e 's|URIs: http://deb.debian.org/debian-security$|URIs: https://snapshot.debian.org/archive/debian-security/20261218T000000Z|g' \
+        /etc/apt/sources.list.d/debian.sources \
+    && printf 'Acquire::Check-Valid-Until "false";\n' > /etc/apt/apt.conf.d/99snapshot \
+    && apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y \
+    && rm -rf /var/lib/apt/lists/* \
+    && rm -f /var/cache/ldconfig/aux-cache /var/log/apt/history.log \
+        /var/log/apt/term.log /var/log/dpkg.log
+
 # Run as an unprivileged user; persist the durable log under /data.
 RUN useradd --create-home --uid 10001 synapse && mkdir /data && chown synapse /data
 COPY .github/requirements/requirements-container.txt /tmp/requirements-container.txt

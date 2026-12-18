@@ -568,7 +568,10 @@ package is replaced before it is published.
 The image build uses the same hash-locked build frontend/backend inputs as the
 distribution workflow, disables isolated backend resolution, installs an exact
 hashed base-runtime closure, and installs the locally built wheel with `--no-deps`
-and `--no-index`. The release job then generates an SPDX 2.3 SBOM from the published
+and `--no-index`. Debian fixes published after the base image was built are
+installed from dated snapshots of Debian's archive and security feed on
+`snapshot.debian.org`, so every build of one commit gets the same package
+versions; moving the snapshot dates is how the image takes newer fixes. The release job then generates an SPDX 2.3 SBOM from the published
 digest and records two GitHub attestations against that digest: build provenance and
 the SBOM binding. Five release assets preserve the portable evidence:
 
