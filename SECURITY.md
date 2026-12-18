@@ -845,7 +845,10 @@ worth stating plainly:
   `supported` receipt into independent proof of correctness.
 - **Published distribution provenance.** Beginning with the first release after
   0.99.3, each GitHub Release carries `SHA256SUMS` and a portable Sigstore bundle
-  for the exact wheel, source archive, and SBOM published from the tag workflow.
+  for the exact wheel, source archive, and SBOM published from the tag workflow;
+  from the first release after 0.99.79 the bundle also covers the VEX and
+  lifecycle documents ([Release SBOM, VEX and lifecycle
+  documents](#release-sbom-vex-and-lifecycle-documents)).
   With a current GitHub CLI, verify the downloaded bytes and their GitHub-hosted
   SLSA provenance before installing them:
 
@@ -1289,6 +1292,58 @@ ReDoS that needs untrusted names; CI matches only this repository's paths. The
 owner granted these six on 2026-12-08, to expire on 2027-01-07. No other
 lock carries them: the package's `mcp` extra and the development lock pin
 mcp 2.3.0, and no other lock pins wcmatch.
+
+## Security advisories
+
+A confirmed vulnerability in SYNAPSE CHANNEL itself is published as a GitHub
+repository security advisory when its fix is released. Each advisory carries:
+
+- **Severity in CVSS v4.0:** the full vector and the base score (CVSS-B), and
+  the threat-adjusted score (CVSS-BT) when exploitation is known.
+- **An SSVC decision** on CISA's tree, with the four decision points it rests
+  on: exploitation, automatable, technical impact, and mission and well-being,
+  and the outcome Track, Track\*, Attend or Act.
+- **The affected and fixed versions** as package URL version ranges for
+  `pkg:pypi/synapse-channel`, the same component the release SBOM, VEX and
+  lifecycle documents name.
+
+The fixing release also carries the advisory as a CSAF document beside its VEX
+document, covered by `SHA256SUMS` and the release's provenance. CSAF 2.0 is the
+ratified OASIS Standard and has no CVSS v4.0 or SSVC fields, so until CSAF 2.1
+is approved the document carries the CVSS v4.0 vector and the SSVC decision in
+its notes, beside the CVSS v3.1 score CSAF 2.0 can hold; it moves to CSAF 2.1's
+own fields once that version is an OASIS Standard. The VEX document covers the
+shipped dependencies, so a vulnerability in SYNAPSE CHANNEL itself is stated by
+its advisory and CSAF document. No advisory has been published so far.
+
+## Release SBOM, VEX and lifecycle documents
+
+Every GitHub release carries three machine-readable documents beside the wheel
+and the sdist, each listed in `SHA256SUMS` and covered by the release's SLSA
+provenance:
+
+- **`synapse-channel-vX.Y.Z-sbom.cdx.json`**, a CycloneDX 1.6 SBOM of the
+  environment the wheel installs into with the hash-locked base runtime
+  dependencies. The root component is `pkg:pypi/synapse-channel@X.Y.Z`, every
+  component carries its own `pkg:pypi` package URL, and the serial number is
+  derived from the root's package URL, the same for every build of one release.
+- **`synapse-channel-vX.Y.Z-vex.cdx.json`**, a CycloneDX 1.6 VEX document that
+  states, for every known vulnerability of a shipped component, whether the
+  release is affected. The release build audits the base runtime lock with
+  pip-audit; a reported vulnerability ships only with a reviewed analysis in
+  [`.github/vex-analyses.json`](.github/vex-analyses.json) (`not_affected` with
+  its CycloneDX justification, `false_positive` or `resolved`), and the
+  document names each one's aliases and refers to its component in the SBOM by
+  BOM-Link. An empty `vulnerabilities` list means that no vulnerability was
+  known for any shipped component when the release was built.
+- **`synapse-channel-vX.Y.Z-cle.json`**, an ECMA-428 Common Lifecycle
+  Enumeration document for `pkg:pypi/synapse-channel`: the release's `released`
+  event and, under the policy in [Supported versions](#supported-versions), the
+  end of support of every earlier version, effective when the release is made.
+
+The release build validates the SBOM and the VEX document against the
+CycloneDX 1.6 schema, and the lifecycle document against the CLE 1.0.0 schema,
+whose SHA-256 is pinned in the workflow.
 
 ## Licensing
 

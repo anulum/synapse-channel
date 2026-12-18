@@ -55,8 +55,21 @@ def test_publish_and_release_reuse_one_digest_verified_artifact() -> None:
     assert build.index(pinned_tools) < build.index(recipe)
     assert build.index("tools/capability_manifest.py --check") < build.index(recipe)
     assert "--output-reproducible" in build
-    assert "sha256sum -- *.whl *.tar.gz *-sbom.cdx.json > SHA256SUMS" in build
-    assert "release-artifact/synapse-channel-${GITHUB_REF_NAME}-sbom.cdx.json" in build
+    assert (
+        "sha256sum -- *.whl *.tar.gz *-sbom.cdx.json *-vex.cdx.json *-cle.json > SHA256SUMS"
+        in build
+    )
+    for document in ("sbom.cdx.json", "vex.cdx.json", "cle.json"):
+        assert f"release-artifact/synapse-channel-${{GITHUB_REF_NAME}}-{document}" in build
+    # pip leaves the SBOM environment before it is described; the finisher, the VEX
+    # builder and the lifecycle builder run before the payload is recorded, and the
+    # documents are validated against their schemas.
+    assert ".sbom-venv/bin/python -m pip uninstall --yes pip" in build
+    assert build.index("tools/finish_release_sbom.py") < build.index("tools/build_release_vex.py")
+    assert build.index("tools/build_release_cle.py") < build.index("> SHA256SUMS")
+    assert "--analyses .github/vex-analyses.json" in build
+    assert "JsonStrictValidator(SchemaVersion.V1_6)" in build
+    assert "sha256sum --check --strict" in build.split("ECMA-428 CLE", 1)[1]
     assert "name: release-dist" in build
     assert "actions/upload-artifact@" in build
     assert "id-token: write" not in build
@@ -264,7 +277,13 @@ def test_the_signer_boundary_takes_nothing_from_its_caller() -> None:
         assert isinstance(steps, list)
         for step in steps:
             if str(step.get("uses", "")).startswith("actions/checkout@"):
-                assert step["with"] == {"ref": "${{ github.sha }}", "persist-credentials": False}
+                # Only the build job reads the release tags, for the lifecycle document.
+                history = {"fetch-depth": 0, "fetch-tags": True} if name == "build" else {}
+                assert step["with"] == {
+                    "ref": "${{ github.sha }}",
+                    "persist-credentials": False,
+                    **history,
+                }, name
     for name, job in jobs.items():
         expected = ATTEST_PERMISSIONS if name == "attest" else {"contents": "read"}
         assert job["permissions"] == expected, name
