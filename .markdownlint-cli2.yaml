@@ -30,6 +30,11 @@ overrides:
     combine: merge
     config:
       MD041: false
+  # A news fragment is the text of one changelog bullet; towncrier writes its heading.
+  - filter: ["changelog.d/+*.md"]
+    combine: merge
+    config:
+      MD041: false
   # GitHub supplies the title and places the form beneath it.
   - filter: [".github/PULL_REQUEST_TEMPLATE.md"]
     combine: merge

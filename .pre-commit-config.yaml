@@ -142,6 +142,13 @@ repos:
         stages: [pre-commit]
         always_run: true
         pass_filenames: false
+      - id: changelog-fragments
+        name: changelog news fragments are well formed
+        entry: python tools/check_changelog_fragments.py
+        language: system
+        stages: [pre-commit]
+        pass_filenames: false
+        files: ^(?:changelog\.d/.*|CHANGELOG\.md|pyproject\.toml)$
       - id: docstring-budget
         name: pydoclint findings equal their recorded ceilings
         entry: python -m tools.check_docstring_budget

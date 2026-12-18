@@ -586,9 +586,9 @@ installed authority, migration exclusion or recovery custody.
 - **Public API breaks.** The CI lint job runs `tools/check_api_breaks.py`, which
   compares the package with the push's previous tip (or a pull request's base)
   through griffe. A removed public object, a removed or newly required
-  parameter or a changed default passes only when `CHANGELOG.md` names the
-  object's exact dotted path under `## [Unreleased]`, in `### Changed` or
-  `### Removed`, with what a caller must change. Run it locally with
+  parameter or a changed default passes only when a `changed` or `removed`
+  news fragment in `changelog.d/` names the object's exact dotted path, with
+  what a caller must change. Run it locally with
   `python tools/check_api_breaks.py --base origin/main`.
 - **Semgrep.** `tools/semgrep/synapse.yml` holds invariants the code keeps:
   no shell, no `eval`, no pickle-style loading, no switched-off TLS
@@ -625,8 +625,12 @@ installed authority, migration exclusion or recovery custody.
   grow a module that does two things.
 - **No fabricated data.** Every benchmark number in the docs comes from a
   committed, runnable script under `benchmarks/` with results checked in.
-- **Changelog.** A user-visible change adds a `CHANGELOG.md` `[Unreleased]`
-  fragment under the right heading (`Added`, `Changed`, `Fixed`, `Security`).
+- **Changelog.** A user-visible change adds one news fragment to
+  [`changelog.d/`](changelog.d/README.md), named `+<slug>.<type>.md` with a
+  Keep a Changelog type (`added`, `changed`, `deprecated`, `removed`, `fixed`,
+  `security`). `python tools/check_changelog_fragments.py` checks every name and
+  entry, as a commit hook and in CI; towncrier writes the fragments into
+  `CHANGELOG.md` at a release.
 - **Backward compatibility.** Current `0.x` releases do not promise backward
   compatibility across minor releases. A change to the wire protocol, a CLI
   flag's meaning, or a public function's signature states its compatibility
@@ -1009,8 +1013,12 @@ Cutting a release is owner-gated and runs the mandatory release gate:
    `src/synapse_channel/__init__.py`, `CITATION.cff`, `.zenodo.json`,
    `codemeta.json`, `server.json`, and the `README.md` citation — until
    `python tools/check_version_sync.py` reports a single in-sync version;
-   regenerate the capability snapshot and open the `CHANGELOG.md` `[X.Y.Z]`
-   section. Land the bump on a CI-green base.
+   regenerate the capability snapshot, and build the `CHANGELOG.md` `[X.Y.Z]`
+   section from the news fragments with
+   `towncrier build --version X.Y.Z --date YYYY-MM-DD --yes` (then add the
+   release's summary paragraph above its first heading), until
+   `python tools/check_changelog_fragments.py --release X.Y.Z` passes. Land the
+   bump on a CI-green base.
 2. **Gate.** Run the seven-phase release certification (code hygiene, security
    `0/0/0`, metadata and version-consistency, git hygiene, build plus clean-env
    install smoke, release mechanics, post-tag plan). For this public repository

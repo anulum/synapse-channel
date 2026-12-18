@@ -142,9 +142,21 @@ jobs:
           mapfile -t modules < <(grep -v '^#' tools/doctest_modules.txt)
           [ "${#modules[@]}" -gt 0 ] || { echo "::error::tools/doctest_modules.txt lists no module"; exit 1; }
           python -m pytest --doctest-modules -p no:cacheprovider -o addopts= "${modules[@]}"
+      - name: Changelog news fragments are well formed
+        # Every unreleased change is a towncrier fragment in changelog.d; the check
+        # reads [tool.towncrier] and needs no towncrier itself.
+        run: python tools/check_changelog_fragments.py
+      - name: The news fragments render through the release template
+        # towncrier from the hash-locked tools lock, in its own environment, renders
+        # the fragments as the next release's section without writing anything.
+        run: |
+          python -m venv "$RUNNER_TEMP/towncrier"
+          "$RUNNER_TEMP/towncrier/bin/python" -m pip install --require-hashes -r .github/requirements/requirements-tools.txt
+          "$RUNNER_TEMP/towncrier/bin/towncrier" build --draft --version 0.0.0 --date 2000-01-01
       - name: Public API breaks are declared in the changelog
         # griffe compares the package with the push's previous tip, or with HEAD^ (a
-        # pull request's base); a break must be named under [Unreleased] Changed or Removed.
+        # pull request's base); a break must be named in a changed or removed news
+        # fragment, or under [Unreleased] Changed or Removed.
         env:
           EVENT_NAME: ${{ github.event_name }}
           PUSH_BEFORE: ${{ github.event.before }}

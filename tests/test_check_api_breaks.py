@@ -9,8 +9,9 @@
 
 Each case builds a small Git repository with a package under ``src/``, commits a
 base, changes the package, and runs the gate against the base: an undeclared
-break fails, a break named whole under ``[Unreleased]`` Changed or Removed passes,
-and a base or package that cannot be compared refuses with status 2.
+break fails, a break named whole in a changed or removed news fragment, or under
+``[Unreleased]`` Changed or Removed, passes, and a base, package or fragment that
+cannot be read refuses with status 2.
 """
 
 from __future__ import annotations
@@ -149,6 +150,49 @@ def test_a_break_declared_under_changed_or_removed_passes(
 def test_a_declaration_elsewhere_does_not_count(tmp_path: Path, changelog: str) -> None:
     root, base = _repository(tmp_path, changelog)
     assert _run(root, base) == gate.EXIT_UNDECLARED
+
+
+def _fragment(root: Path, name: str, text: str | bytes) -> None:
+    """Write one news fragment into the working tree's ``changelog.d``."""
+    directory = root / gate.FRAGMENTS
+    directory.mkdir(exist_ok=True)
+    if isinstance(text, bytes):
+        (directory / name).write_bytes(text)
+    else:
+        (directory / name).write_text(text, encoding="utf-8")
+
+
+@pytest.mark.parametrize("kind", ["changed", "removed"])
+def test_a_break_declared_in_a_changed_or_removed_fragment_passes(
+    tmp_path: Path, kind: str
+) -> None:
+    """An unreleased news fragment of a declaring type declares the break."""
+    root, base = _repository(tmp_path, "# Changelog\n\n## [Unreleased]\n")
+    _fragment(root, f"+default.{kind}.md", "`pkg.mod.f` defaults b to 2.\n")
+    assert _run(root, base) == gate.EXIT_DECLARED
+
+
+def test_a_fragment_of_another_type_does_not_declare(tmp_path: Path) -> None:
+    """Only changed and removed fragments count, as only those sections do."""
+    root, base = _repository(tmp_path, "# Changelog\n\n## [Unreleased]\n")
+    _fragment(root, "+default.added.md", "`pkg.mod.f` defaults b to 2.\n")
+    (root / gate.FRAGMENTS / "+nested.changed.md").mkdir()
+    assert _run(root, base) == gate.EXIT_UNDECLARED
+
+
+def test_fragment_text_of_a_missing_directory_is_empty(tmp_path: Path) -> None:
+    """A repository without a fragment directory declares nothing through fragments."""
+    assert gate.fragment_text(tmp_path / "changelog.d") == ""
+
+
+def test_a_fragment_that_is_not_utf8_refuses(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """An unreadable declaration fails closed, never as an undeclared or declared break."""
+    root, base = _repository(tmp_path, "# Changelog\n\n## [Unreleased]\n")
+    _fragment(root, "+default.changed.md", b"\xff\xfe")
+    assert _run(root, base) == gate.EXIT_REFUSED
+    assert "api-breaks: refused:" in capsys.readouterr().err
 
 
 def test_a_removed_object_must_be_declared_by_its_own_path(tmp_path: Path) -> None:

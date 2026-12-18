@@ -5,16 +5,17 @@
 # ORCID: 0009-0009-3560-0851
 # Contact: www.anulum.li | protoscience@anulum.li
 # SYNAPSE CHANNEL — refuse a public API break that the changelog does not declare
-"""Refuse a public Python API break that ``CHANGELOG.md`` does not declare.
+"""Refuse a public Python API break that the changelog does not declare.
 
 griffe reads the ``synapse_channel`` package statically at a base commit and in
 the working tree and lists what breaks a caller: a removed object, a removed or
 newly required parameter, a changed default, and so on. Before 1.0 a break may
 land, but only as a declared change (``docs/api-stability.md``): the broken
-object's exact dotted path must appear under ``## [Unreleased]`` in its
-``### Changed`` or ``### Removed`` section. The path is matched whole, so naming
-a module does not cover its members, and no other section or released version
-counts. Nothing is waived by a comment or a configuration list.
+object's exact dotted path must appear in an unreleased ``changed`` or ``removed``
+news fragment in ``changelog.d``, or under ``## [Unreleased]`` in ``### Changed``
+or ``### Removed`` of ``CHANGELOG.md``. The path is matched whole, so naming a
+module does not cover its members, and no other fragment type, section or
+released version counts. Nothing is waived by a comment or a configuration list.
 
 The base is the push's previous tip, or ``HEAD^`` for a pull request's merge
 commit. An all-zero base (a newly created branch) is anchored at the merge base
@@ -44,6 +45,10 @@ EXIT_UNDECLARED = 1
 EXIT_REFUSED = 2
 DECLARING_SECTIONS = frozenset({"Changed", "Removed"})
 """The ``[Unreleased]`` subsections whose text can declare a break."""
+FRAGMENTS = "changelog.d"
+"""The towncrier news fragment directory."""
+DECLARING_FRAGMENTS = (".changed.md", ".removed.md")
+"""The fragment name endings whose text can declare a break."""
 
 _RELEASE_HEADING = re.compile(r"^## \[")
 _SECTION_HEADING = re.compile(r"^### (?P<name>.+?)\s*$")
@@ -112,6 +117,36 @@ def declaring_text(changelog: str) -> str:
         if declaring:
             kept.append(line)
     return "\n".join(kept)
+
+
+def fragment_text(directory: Path) -> str:
+    """Return the text of the unreleased ``changed`` and ``removed`` fragments.
+
+    Parameters
+    ----------
+    directory : Path
+        The news fragment directory.
+
+    Returns
+    -------
+    str
+        The fragments' text in name order, joined; empty when the directory
+        holds none or does not exist.
+
+    Raises
+    ------
+    OSError
+        When a fragment cannot be read.
+    UnicodeDecodeError
+        When a fragment is not UTF-8 text.
+    """
+    if not directory.is_dir():
+        return ""
+    return "\n".join(
+        path.read_text(encoding="utf-8")
+        for path in sorted(directory.iterdir())
+        if path.is_file() and path.name.endswith(DECLARING_FRAGMENTS)
+    )
 
 
 def is_declared(path: str, text: str) -> bool:
@@ -278,10 +313,11 @@ def check(root: Path, base: str, default_branch: str, package: str, search: str)
         base_commit = resolve_base(root, base, default_branch)
         breaks = find_breaks(root, base_commit, package, search)
         changelog = (root / "CHANGELOG.md").read_text(encoding="utf-8")
-    except (ApiBreakRefusal, OSError) as error:
+        fragments = fragment_text(root / FRAGMENTS)
+    except (ApiBreakRefusal, OSError, UnicodeDecodeError) as error:
         print(f"api-breaks: refused: {error}", file=sys.stderr)
         return EXIT_REFUSED
-    text = declaring_text(changelog)
+    text = declaring_text(changelog) + "\n" + fragments
     undeclared = [item for item in breaks if not is_declared(item.path, text)]
     print(f"api-breaks: {package} against {base_commit[:12]}: {len(breaks)} break(s)")
     for item in breaks:
@@ -289,8 +325,8 @@ def check(root: Path, base: str, default_branch: str, package: str, search: str)
         print(f"  {state}: {item.path}: {item.kind}: {item.old} -> {item.new}")
     if undeclared:
         print(
-            "api-breaks: name each undeclared path under ## [Unreleased] -> ### Changed or "
-            "### Removed in CHANGELOG.md, with what a caller must change",
+            "api-breaks: name each undeclared path in a changelog.d fragment of type changed "
+            "or removed, with what a caller must change",
             file=sys.stderr,
         )
         return EXIT_UNDECLARED

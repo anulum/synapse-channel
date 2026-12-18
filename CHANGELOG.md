@@ -18,6 +18,12 @@ execution evidence when carrying a release claim forward.
 
 ## [Unreleased]
 
+Changes not yet released are news fragments in
+[`changelog.d/`](changelog.d/README.md); at a release, `towncrier build`
+writes them here as the new version's section.
+
+<!-- towncrier release notes start -->
+
 ## [0.99.79] - 2026-12-17
 
 Synapse Channel 0.99.79 keeps federation working on CPython 3.14.11, where a
