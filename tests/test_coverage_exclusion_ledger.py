@@ -313,6 +313,8 @@ SKIP_LEDGER: dict[str, tuple[int, str]] = {
     # The stand-in git that keeps its pipes open is a POSIX shell script.
     "tests/test_semantic_diff.py": (1, "platform-guard"),
     "tests/test_service_status.py": (1, "platform-guard"),
+    # Scratch key files require Linux mount information and descriptor-relative file access.
+    "tests/test_rehearsal_identity.py": (1, "platform-guard"),
     "tests/test_service_templates.py": (2, "platform-guard"),
     "tests/test_session_capability_sqlcipher.py": (1, "optional-dep-guard"),
     # One non-Linux contract, the fake service manager's Linux guard, and two root guards:

@@ -41,6 +41,7 @@ from typing import Any
 from synapse_channel.cli_git_keys import add_git_key_parser
 from synapse_channel.cli_messaging_types import AgentFactory
 from synapse_channel.cli_parser_types import SubParsers as _SubParsers
+from synapse_channel.cli_rehearsal import add_rehearsal, run_rehearsal
 from synapse_channel.client.agent import SynapseAgent, default_hub_uri
 from synapse_channel.connect_failures import closed_after_ready, describe_connect_failure
 from synapse_channel.core.identity import IdentityError, IdentityInventory
@@ -101,6 +102,11 @@ def _cmd_identity_keygen(args: argparse.Namespace) -> int:
     Returns ``2`` when the private key or trust bundle cannot be written (for example
     the key file already exists, or the key id is already enrolled), else ``0``.
     """
+    if args.hybrid or args.dry_run or args.role or args.out is not None or args.epoch is not None:
+        return run_rehearsal(args)
+    if not all((args.sender, args.key_id, args.private_out)):
+        print("identity keygen requires --sender, --key-id and --private-out")
+        return 2
     try:
         private_key = generate_signing_key()
         write_signing_key(args.private_out, private_key)
@@ -520,15 +526,10 @@ def add_parsers(subparsers: _SubParsers) -> None:
     keygen = nested.add_parser(
         "keygen", help="Generate an Ed25519 identity key and its trust-bundle entry."
     )
-    keygen.add_argument(
-        "--sender", required=True, help="Audit subject the key proves, e.g. PROJECT/agent-id."
-    )
-    keygen.add_argument(
-        "--key-id", required=True, help="Public key id recorded in the trust bundle."
-    )
+    keygen.add_argument("--sender", help="Audit subject the key proves, e.g. PROJECT/agent-id.")
+    keygen.add_argument("--key-id", help="Public key id recorded in the trust bundle.")
     keygen.add_argument(
         "--private-out",
-        required=True,
         metavar="FILE",
         help="Where to write the private key (owner-only PEM; never overwritten).",
     )
@@ -545,6 +546,7 @@ def add_parsers(subparsers: _SubParsers) -> None:
         metavar="TS",
         help="Optional key expiry as wall-clock seconds since the epoch.",
     )
+    add_rehearsal(nested, keygen)
     keygen.set_defaults(func=_cmd_identity_keygen)
 
     machine_key = nested.add_parser(

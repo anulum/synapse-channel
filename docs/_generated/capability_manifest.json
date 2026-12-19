@@ -148,12 +148,12 @@
   "metrics": {
     "benchmark_harnesses": 17,
     "classes": 1860,
-    "cli_subcommands": 383,
+    "cli_subcommands": 385,
     "documentation_pages": 109,
     "optional_dependency_groups": 14,
-    "package_modules": 1271,
+    "package_modules": 1274,
     "public_api_exports": 70,
-    "tests": 18101,
+    "tests": 18106,
     "version": "0.99.79",
     "wire_message_types": 149,
     "workflows": 34
