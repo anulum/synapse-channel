@@ -208,7 +208,7 @@ sys.exit(1)
 
 
 @linux_scratch
-@pytest.mark.parametrize("failure", ["limit", "checkpoint", "second", "publish"])
+@pytest.mark.parametrize("failure", ["limit", "linked", "checkpoint", "second", "publish"])
 def test_cleanup_recovery(tmp_path: Path, failure: str, capsys: pytest.CaptureFixture[str]) -> None:
     """Interrupt real filesystem operations and resume in a fresh invocation."""
     import subprocess
@@ -220,12 +220,14 @@ def test_cleanup_recovery(tmp_path: Path, failure: str, capsys: pytest.CaptureFi
     details = json.loads(capsys.readouterr().out)
     names = {item.name for item in folder.iterdir()}
     script = """
-import errno,resource,signal,sys
+import errno,os,resource,signal,sys
 from pathlib import Path
 from synapse_channel.core.rehearsal_store import destroy
 mode = sys.argv[2]
 before = resource.getrlimit(resource.RLIMIT_FSIZE)
 def interrupt(event, args):
+    if mode == "linked" and event=="os.remove" and args[0].startswith(".rehearsal-"):
+        os._exit(77)
     if ((mode == "checkpoint" and event == "os.rename")
         or (mode == "second" and event == "os.remove" and args[0]=="ml-dsa-87.dry-run.key.pem")
         or (mode == "publish" and event=="os.link" and str(args[1]).endswith(".unlinked.json"))):
@@ -244,7 +246,8 @@ finally:
     resource.setrlimit(resource.RLIMIT_FSIZE,before)
 sys.exit(1)
 """
-    subprocess.run([sys.executable, "-c", script, str(folder), failure], check=True)
+    child = subprocess.run([sys.executable, "-c", script, str(folder), failure], check=False)
+    assert child.returncode == (77 if failure == "linked" else 0)
     assert not receipt.exists()
     if failure == "publish":
         assert _run(*_args(folder)) == 2
@@ -257,7 +260,19 @@ sys.exit(1)
         plan = json.loads(pending.read_bytes())
         assert plan["digest64"] == details["digest64"] and set(plan["sizes"]) == names
         assert "PRIVATE KEY" not in pending.read_text()
-        if failure == "publish":
+        if failure == "linked":
+            stage = next(tmp_path.glob(".rehearsal-*"))
+            assert pending.stat().st_nlink == 2 and pending.samefile(stage)
+            other = stage.rename(tmp_path / "unrelated")
+            decoy = tmp_path / (".rehearsal-" + "0" * 32)
+            decoy.symlink_to(pending)
+            assert _run("destroy-dry-run", str(folder)) == 2
+            capsys.readouterr()
+            assert other.exists() and decoy.is_symlink()
+            assert {item.name for item in folder.iterdir()} == names
+            other.rename(stage)
+            decoy.unlink()
+        elif failure == "publish":
             assert not folder.exists() and set(plan["unlinked"]) == names
         else:
             assert not (folder / first).exists()
@@ -268,6 +283,7 @@ sys.exit(1)
     assert set(result["observed_absent"]) == absent
     assert set(result["unlinked"]) == names - absent
     assert not pending.exists() and not folder.exists()
+    assert not list(tmp_path.glob(".rehearsal-*"))
     assert result == json.loads(capsys.readouterr().out)
     assert _run("destroy-dry-run", str(folder)) == 2
     assert json.loads(receipt.read_bytes()) == result

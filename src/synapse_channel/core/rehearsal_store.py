@@ -14,6 +14,7 @@ An unlink receipt makes no claim about erasure from disk, snapshots or swap.
 from __future__ import annotations
 
 import os
+import re
 import secrets
 import socket
 import stat
@@ -194,13 +195,13 @@ def _check(folder: int) -> tuple[dict[str, object], list[str]]:
     return public, names
 
 
-def _stamp(folder: int, name: str) -> str:
+def _stamp(folder: int, name: str, *, links: int = 1) -> str:
     info = os.stat(name, dir_fd=folder, follow_symlinks=False)
     mode = 0o644 if name in _PUBLIC else 0o600
     if (
         not stat.S_ISREG(info.st_mode)
         or info.st_uid != os.getuid()
-        or info.st_nlink != 1
+        or info.st_nlink != links
         or stat.S_IMODE(info.st_mode) != mode
     ):
         raise ValueError("unsafe file")
@@ -224,6 +225,18 @@ def _save(parent: int, name: str, record: dict[str, object], *, replace: bool) -
     os.fsync(parent)
 
 
+def _recover_link(parent: int, info: os.stat_result) -> None:
+    # Only the initial no-replace publication can leave two names for the plan.
+    for name in os.listdir(parent):
+        if re.fullmatch(r"[.]rehearsal-[0-9a-f]{32}", name):
+            candidate = os.stat(name, dir_fd=parent, follow_symlinks=False)
+            if os.path.samestat(info, candidate):
+                os.unlink(name, dir_fd=parent)
+                os.fsync(parent)
+                return
+    raise ValueError("unexpected link to pending plan")
+
+
 def _plan(parent: int, directory: str, pending: str) -> dict[str, object]:
     from synapse_channel.core.protected_write_json import (
         ProtectedWriteJsonLimits,
@@ -231,7 +244,7 @@ def _plan(parent: int, directory: str, pending: str) -> dict[str, object]:
     )
 
     try:
-        os.stat(pending, dir_fd=parent, follow_symlinks=False)
+        info = os.stat(pending, dir_fd=parent, follow_symlinks=False)
     except FileNotFoundError:
         with _directory(parent, directory) as folder:
             public, names = _check(folder)
@@ -249,10 +262,15 @@ def _plan(parent: int, directory: str, pending: str) -> dict[str, object]:
             )
             _save(parent, pending, record, replace=False)
             return record
-    _stamp(parent, pending)
-    return decode_protected_write_json(
+    _stamp(parent, pending, links=2 if info.st_nlink == 2 else 1)
+    record = decode_protected_write_json(
         _read(parent, pending), limits=ProtectedWriteJsonLimits(8192, 4, 4096, 96)
     )
+    if info.st_nlink == 2:
+        _validate_plan(parent, directory, record)
+        _recover_link(parent, info)
+        _stamp(parent, pending)
+    return record
 
 
 def _entries(record: dict[str, object], field: str) -> dict[str, str]:
