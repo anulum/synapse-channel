@@ -14,6 +14,7 @@ An unlink receipt makes no claim about erasure from disk, snapshots or swap.
 from __future__ import annotations
 
 import os
+import secrets
 import socket
 import stat
 import sys
@@ -64,6 +65,8 @@ def _validate(path: Path) -> None:
 @contextmanager
 def _parent(path: Path) -> Iterator[int]:
     _validate(path)
+    import fcntl
+
     flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_DIRECTORY
     fd = os.open("/", flags)
     try:
@@ -71,6 +74,7 @@ def _parent(path: Path) -> Iterator[int]:
             child = os.open(part, flags, dir_fd=fd)
             os.close(fd)
             fd = child
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         yield fd
     finally:
         os.close(fd)
@@ -138,9 +142,17 @@ def create(path: Path, role: str, epoch: int) -> dict[str, object]:
     -------
     dict[str, object]
         Public identifiers only.
+
+    Raises
+    ------
+    FileExistsError
+        If the directory, receipt or pending plan already exists.
     """
     path = path.absolute()
     with _parent(path) as parent:
+        receipt = path.name + ".unlinked.json"
+        if {receipt, receipt + ".pending"}.intersection(os.listdir(parent)):
+            raise FileExistsError(receipt)
         raw, keys = generate(role, epoch)
         public = identity(raw)
         with ExitStack() as rollback:
@@ -176,14 +188,13 @@ def _check(folder: int) -> tuple[dict[str, object], list[str]]:
         raise ValueError("unknown directory")
     if _read(folder, "identity.json") != frame_canonical_json(public):
         raise ValueError("identity mismatch")
-    pq = "ml-dsa-87" if str(public["stem"]).startswith("gotm:key:root:") else "ml-dsa-65"
-    names = ["ed25519.dry-run.key.pem", f"{pq}.dry-run.key.pem", *_PUBLIC]
+    names = _names(public)
     if set(os.listdir(folder)) != set(names):
         raise ValueError("unexpected contents")
     return public, names
 
 
-def _size(folder: int, name: str) -> int:
+def _stamp(folder: int, name: str) -> str:
     info = os.stat(name, dir_fd=folder, follow_symlinks=False)
     mode = 0o644 if name in _PUBLIC else 0o600
     if (
@@ -193,44 +204,171 @@ def _size(folder: int, name: str) -> int:
         or stat.S_IMODE(info.st_mode) != mode
     ):
         raise ValueError("unsafe file")
-    return info.st_size
+    return f"{info.st_ino}:{info.st_ctime_ns}:{info.st_size}"
+
+
+def _names(public: dict[str, object]) -> list[str]:
+    pq = "ml-dsa-87" if str(public["stem"]).startswith("gotm:key:root:") else "ml-dsa-65"
+    return ["ed25519.dry-run.key.pem", f"{pq}.dry-run.key.pem", *_PUBLIC]
+
+
+def _save(parent: int, name: str, record: dict[str, object], *, replace: bool) -> None:
+    stage = ".rehearsal-" + secrets.token_hex(16)
+    with ExitStack() as cleanup:
+        _write(cleanup, parent, stage, frame_canonical_json(record), 0o600)
+        if replace:
+            os.replace(stage, name, src_dir_fd=parent, dst_dir_fd=parent)
+            cleanup.pop_all()
+        else:
+            os.link(stage, name, src_dir_fd=parent, dst_dir_fd=parent, follow_symlinks=False)
+    os.fsync(parent)
+
+
+def _plan(parent: int, directory: str, pending: str) -> dict[str, object]:
+    from synapse_channel.core.protected_write_json import (
+        ProtectedWriteJsonLimits,
+        decode_protected_write_json,
+    )
+
+    try:
+        os.stat(pending, dir_fd=parent, follow_symlinks=False)
+    except FileNotFoundError:
+        with _directory(parent, directory) as folder:
+            public, names = _check(folder)
+            stamps = {name: _stamp(folder, name) for name in names}
+            record = _metadata(folder, public["stem"])
+            record.update(
+                directory=directory,
+                bundle=_read(folder, "bundle.json").decode(),
+                digest64=public["digest64"],
+                stamps=stamps,
+                sizes={name: int(value.split(":")[-1]) for name, value in stamps.items()},
+                unlinked={},
+                observed_absent={},
+                assurance="unlinked, not erased",
+            )
+            _save(parent, pending, record, replace=False)
+            return record
+    _stamp(parent, pending)
+    return decode_protected_write_json(
+        _read(parent, pending), limits=ProtectedWriteJsonLimits(8192, 4, 4096, 96)
+    )
+
+
+def _entries(record: dict[str, object], field: str) -> dict[str, str]:
+    values = record.get(field)
+    if not isinstance(values, dict) or not all(isinstance(v, str) for v in values.values()):
+        raise ValueError("invalid recovery entries")
+    return values
+
+
+def _validate_plan(parent: int, directory: str, record: dict[str, object]) -> list[str]:
+    public = identity(str(record.get("bundle")).encode())
+    names = _names(public)
+    stamps = _entries(record, "stamps")
+    actions = _entries(record, "unlinked")
+    missing = _entries(record, "observed_absent")
+    done = actions.keys() | missing.keys()
+    if (
+        record.get("directory") != directory
+        or record.get("digest64") != public["digest64"]
+        or stamps.keys() != set(names)
+        or not done <= set(names)
+        or actions.keys() & missing.keys()
+        or record.get("sizes")
+        != {name: int(stamp.split(":")[-1]) for name, stamp in stamps.items()}
+    ):
+        raise ValueError("invalid recovery plan")
+    header = _metadata(parent, public["stem"])
+    header["inode"] = record.get("inode")
+    fields = {
+        "directory",
+        "digest64",
+        "bundle",
+        "sizes",
+        "stamps",
+        "unlinked",
+        "observed_absent",
+        "assurance",
+    }
+    if (
+        not header.items() <= record.items()
+        or record.keys() != header.keys() | fields
+        or type(header["inode"]) is not int
+        or record["assurance"] != "unlinked, not erased"
+        or done != set(names[: len(done)])
+    ):
+        raise ValueError("invalid recovery metadata")
+    for value in (*actions.values(), *missing.values()):
+        datetime.fromisoformat(value)
+    return names
+
+
+def _resume(parent: int, directory: str, pending: str, record: dict[str, object]) -> None:
+    names = _validate_plan(parent, directory, record)
+    actions = _entries(record, "unlinked")
+    missing = _entries(record, "observed_absent")
+    stamps = _entries(record, "stamps")
+    done = actions.keys() | missing.keys()
+    try:
+        os.stat(directory, dir_fd=parent, follow_symlinks=False)
+    except FileNotFoundError:
+        if done != set(names):
+            raise ValueError("incomplete recovery plan") from None
+        return
+    with _directory(parent, directory) as folder:
+        if os.fstat(folder).st_ino != record["inode"]:
+            raise ValueError("directory changed")
+        remaining = set(os.listdir(folder))
+        if remaining not in (set(names[len(done) :]), set(names[len(done) + 1 :])):
+            raise ValueError("unexpected recovery files")
+        for name in remaining:
+            if _stamp(folder, name) != stamps[name]:
+                raise ValueError("file changed")
+        for name in names:
+            if name in done:
+                continue
+            if name in remaining:
+                os.unlink(name, dir_fd=folder)
+                actions[name] = datetime.now(UTC).isoformat()
+            else:
+                missing[name] = datetime.now(UTC).isoformat()
+            os.fsync(folder)
+            _save(parent, pending, record, replace=True)
+        os.rmdir(directory, dir_fd=parent)
 
 
 def destroy(path: Path) -> dict[str, object]:
-    """Remove only known rehearsal files and record completed unlink operations.
+    """Resume a marked rehearsal cleanup and publish its receipt once.
 
     Parameters
     ----------
     path : Path
-        Intact directory produced by this host.
+        Original directory produced by this host.
 
     Returns
     -------
     dict[str, object]
-        Public destruction record, also written alongside the original folder.
+        Public record distinguishing unlinks from observed absences.
+
+    Raises
+    ------
+    FileExistsError
+        If a final receipt already exists.
     """
     path = path.absolute()
-    with _parent(path) as parent, _directory(parent, path.name) as folder:
-        public, names = _check(folder)
-        sizes = {name: _size(folder, name) for name in names}
-        record = _metadata(folder, public["stem"])
+    with _parent(path) as parent:
         receipt = path.name + ".unlinked.json"
-        actions: dict[str, str] = {}
-        record.update(
-            digest64=public["digest64"],
-            sizes=sizes,
-            unlinked=actions,
-            assurance="unlinked, not erased",
-        )
-        fd = os.open(
-            receipt, os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW, 0o600, dir_fd=parent
-        )
-        with os.fdopen(fd, "wb") as output:
-            for name in names:
-                os.unlink(name, dir_fd=folder)
-                actions[name] = datetime.now(UTC).isoformat()
-            os.rmdir(path.name, dir_fd=parent)
-            output.write(frame_canonical_json(record))
-            output.flush()
-            os.fsync(fd)
+        pending = receipt + ".pending"
+        if receipt in os.listdir(parent):
+            raise FileExistsError(receipt)
+        record = _plan(parent, path.name, pending)
+        os.fsync(parent)
+        _resume(parent, path.name, pending, record)
+        os.fsync(parent)
+        for field in ("bundle", "stamps", "directory"):
+            record.pop(field)
+        _save(parent, receipt, record, replace=False)
+        os.unlink(pending, dir_fd=parent)
+        os.fsync(parent)
     return record

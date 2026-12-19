@@ -205,3 +205,113 @@ sys.exit(1)
     target = tmp_path / "dry-run-incomplete"
     subprocess.run([sys.executable, "-c", script, str(target)], check=True)
     assert not target.exists()
+
+
+@linux_scratch
+@pytest.mark.parametrize("failure", ["limit", "checkpoint", "second", "publish"])
+def test_cleanup_recovery(tmp_path: Path, failure: str, capsys: pytest.CaptureFixture[str]) -> None:
+    """Interrupt real filesystem operations and resume in a fresh invocation."""
+    import subprocess
+
+    folder = tmp_path / "dry-run-recover"
+    receipt = tmp_path / "dry-run-recover.unlinked.json"
+    pending = tmp_path / "dry-run-recover.unlinked.json.pending"
+    assert _run(*_args(folder)) == 0
+    details = json.loads(capsys.readouterr().out)
+    names = {item.name for item in folder.iterdir()}
+    script = """
+import errno,resource,signal,sys
+from pathlib import Path
+from synapse_channel.core.rehearsal_store import destroy
+mode = sys.argv[2]
+before = resource.getrlimit(resource.RLIMIT_FSIZE)
+def interrupt(event, args):
+    if ((mode == "checkpoint" and event == "os.rename")
+        or (mode == "second" and event == "os.remove" and args[0]=="ml-dsa-87.dry-run.key.pem")
+        or (mode == "publish" and event=="os.link" and str(args[1]).endswith(".unlinked.json"))):
+        raise OSError(errno.ENOSPC,"interrupted")
+sys.addaudithook(interrupt)
+if mode == "limit":
+    signal.signal(signal.SIGXFSZ,signal.SIG_IGN)
+    resource.setrlimit(resource.RLIMIT_FSIZE,(0,resource.getrlimit(resource.RLIMIT_FSIZE)[1]))
+try:
+    destroy(Path(sys.argv[1]))
+except OSError as exc:
+    if exc.errno == (errno.EFBIG if mode=="limit" else errno.ENOSPC):
+        sys.exit(0)
+    raise
+finally:
+    resource.setrlimit(resource.RLIMIT_FSIZE,before)
+sys.exit(1)
+"""
+    subprocess.run([sys.executable, "-c", script, str(folder), failure], check=True)
+    assert not receipt.exists()
+    if failure == "publish":
+        assert _run(*_args(folder)) == 2
+        capsys.readouterr()
+    first = "ed25519.dry-run.key.pem"
+    if failure == "limit":
+        assert not pending.exists()
+        assert {item.name for item in folder.iterdir()} == names
+    else:
+        plan = json.loads(pending.read_bytes())
+        assert plan["digest64"] == details["digest64"] and set(plan["sizes"]) == names
+        assert "PRIVATE KEY" not in pending.read_text()
+        if failure == "publish":
+            assert not folder.exists() and set(plan["unlinked"]) == names
+        else:
+            assert not (folder / first).exists()
+            assert set(plan["unlinked"]) == ({first} if failure == "second" else set())
+    assert _run("destroy-dry-run", str(folder)) == 0
+    result = json.loads(receipt.read_bytes())
+    absent = {first} if failure == "checkpoint" else set()
+    assert set(result["observed_absent"]) == absent
+    assert set(result["unlinked"]) == names - absent
+    assert not pending.exists() and not folder.exists()
+    assert result == json.loads(capsys.readouterr().out)
+    assert _run("destroy-dry-run", str(folder)) == 2
+    assert json.loads(receipt.read_bytes()) == result
+
+
+@linux_scratch
+def test_cleanup_rejects_changed_plan_and_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Refuse inconsistent checkpoints and changed files before further removal."""
+    folder = tmp_path / "dry-run-changed"
+    pending = tmp_path / "dry-run-changed.unlinked.json.pending"
+    assert _run(*_args(folder)) == 0
+    with monkeypatch.context() as patch:
+        original = os.unlink
+
+        def interrupt(name: str, *, dir_fd: int) -> None:
+            if name.endswith(".pem"):
+                raise OSError("stop")
+            original(name, dir_fd=dir_fd)
+
+        patch.setattr(os, "unlink", interrupt)
+        assert _run("destroy-dry-run", str(folder)) == 2
+    plan = json.loads(pending.read_bytes())
+    change: Mapping[str, object]
+    for change in (
+        {"unlinked": []},
+        {"sizes": {}},
+        {"inode": 0},
+        {"extra": 1},
+        {"unlinked": {"ed25519.dry-run.key.pem": "bad"}},
+    ):
+        pending.write_bytes(frame_canonical_json({**plan, **change}))
+        assert _run("destroy-dry-run", str(folder)) == 2
+    pending.write_bytes(frame_canonical_json(plan))
+    moved = folder.rename(tmp_path / "dry-run-other")
+    assert _run("destroy-dry-run", str(folder)) == 2
+    moved.rename(folder)
+    extra = folder / "other"
+    extra.touch()
+    assert _run("destroy-dry-run", str(folder)) == 2
+    extra.unlink()
+    (folder / "identity.json").write_text("{}")
+    assert _run("destroy-dry-run", str(folder)) == 2
+    assert (folder / "ed25519.dry-run.key.pem").exists()
+    for key in folder.glob("*.dry-run.key.pem"):
+        key.unlink()
