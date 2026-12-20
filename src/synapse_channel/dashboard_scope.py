@@ -63,19 +63,19 @@ _MAX_NAMESPACE = 256
 class DashboardScope:
     """One scope of the dashboard: the whole hub, one namespace, a declared group, none, or a peer.
 
-    Parameters
+    Attributes
     ----------
-    kind : {"all", "none", "project", "group", "peer"}
+    kind : ScopeKind
         Which part of the fleet the scope keeps; ``peer`` shows an observed hub instead.
-    namespace : str, optional
+    namespace : str, default=""
         The namespace of a ``project`` scope; empty for the other kinds.
-    peer : str, optional
+    peer : str, default=""
         The hub id of a ``peer`` scope; empty for the other kinds.
-    group : str, optional
+    group : str, default=""
         The name of a ``group`` scope; empty for the other kinds.
-    members : frozenset[str], optional
+    members : frozenset[str], default=frozenset()
         The namespaces a ``group`` scope keeps; empty for the other kinds.
-    declared : ScopeGroups or None, optional
+    declared : ScopeGroups | None, default=field(default=None, compare=False)
         The groups the dashboard declares, which the ``scope`` block lists; not part
         of what the scope keeps, so two scopes compare by their kind and names alone.
     """
@@ -112,6 +112,18 @@ WHOLE_HUB = DashboardScope("all")
 def _group_scope(name: str, groups: ScopeGroups | None) -> DashboardScope:
     """Return the scope of the declared group ``name``.
 
+    Parameters
+    ----------
+    name : str
+        The group name a ``group:`` scope gives.
+    groups : ScopeGroups | None
+        The groups the dashboard declares; ``None`` when it declares none.
+
+    Returns
+    -------
+    DashboardScope
+        The group scope, with the group's member namespaces and the declared groups.
+
     Raises
     ------
     ValueError
@@ -135,9 +147,14 @@ def parse_scope(values: list[str], groups: ScopeGroups | None = None) -> Dashboa
     ----------
     values : list[str]
         Every ``scope`` value of the request's query.
-    groups : ScopeGroups or None, optional
+    groups : ScopeGroups | None, default=None
         The groups the dashboard declares (``--scope-groups``); ``None`` when it
         declares none, and then a ``group:`` scope is refused.
+
+    Returns
+    -------
+    DashboardScope
+        The requested scope; the whole hub when the query gives no value.
 
     Raises
     ------
@@ -242,6 +259,11 @@ def scope_snapshot(snapshot: DashboardSnapshot, scope: DashboardScope) -> Dashbo
         The whole snapshot fetched from the hub.
     scope : DashboardScope
         The scope to keep.
+
+    Returns
+    -------
+    DashboardSnapshot
+        The snapshot narrowed to ``scope``, or ``snapshot`` itself for the whole hub.
     """
     if scope.kind == "all":
         return snapshot
@@ -322,6 +344,12 @@ def scope_summary(
         The same snapshot narrowed to ``scope`` by :func:`scope_snapshot`.
     scope : DashboardScope
         The scope that was applied.
+
+    Returns
+    -------
+    dict[str, Any]
+        The ``scope`` block: the scope, its counts beside the hub's, and the namespaces,
+        groups and peers that can be scoped.
     """
     all_tasks = _records(whole.board.get("tasks"))
     return {
@@ -363,10 +391,15 @@ def scoped_document(
         The whole snapshot fetched from the hub.
     scope : DashboardScope
         The scope to serve.
-    a2a_state_file : str, pathlib.Path, or None, optional
+    a2a_state_file : str | Path | None, default=None
         The A2A bridge state the fleet summary reads.
-    closed : bool, optional
+    closed : bool, default=False
         Keep closed tasks as well (``?closed=1``).
+
+    Returns
+    -------
+    dict[str, Any]
+        The bounded JSON document of the scoped snapshot, with its ``scope`` block.
     """
     if scope.kind == "peer":
         # The local A2A bridge is not the peer's; its state stays out of a peer's document.

@@ -87,11 +87,11 @@ class SetupWriteRequest:
 
     Attributes
     ----------
-    authorization : str or None
+    authorization : str | None
         The ``Authorization`` header.
     host : str
         The request's single ``Host``, which the dashboard's host guard admitted.
-    origins : tuple of str
+    origins : tuple[str, ...]
         Every ``Origin`` header the request carried.
     content_type : str
         The ``Content-Type`` header.
@@ -233,9 +233,16 @@ def effect_receipts(
 def record_receipt(receipts: Path, build: Callable[[], SetupReceiptDraft]) -> SetupReceipt | None:
     """Append one receipt to the chain in ``receipts``, opened for this write alone.
 
+    Parameters
+    ----------
+    receipts : Path
+        Directory of the setup receipt chain.
+    build : Callable[[], SetupReceiptDraft]
+        Builds the receipt draft once the chain is open.
+
     Returns
     -------
-    SetupReceipt or None
+    SetupReceipt | None
         The committed receipt, or ``None`` when the draft or the chain refused it.
     """
     try:

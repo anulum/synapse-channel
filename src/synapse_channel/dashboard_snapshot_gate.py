@@ -25,7 +25,7 @@ class DashboardSnapshotGate(Generic[SnapshotT]):
 
     Parameters
     ----------
-    fetcher : collections.abc.Callable[[], SnapshotT]
+    fetcher : Callable[[], SnapshotT]
         Complete synchronous snapshot operation guarded by the gate.
     """
 
@@ -43,9 +43,9 @@ class DashboardSnapshotGate(Generic[SnapshotT]):
 
         Parameters
         ----------
-        wait_timeout : float or None, optional
+        wait_timeout : float | None, default=None
             Maximum seconds awaiting the identity; none preserves blocking reads.
-        fetcher : callable or None, optional
+        fetcher : Callable[[], SnapshotT] | None, default=None
             Same-identity fetch with a caller-specific response budget.
 
         Returns

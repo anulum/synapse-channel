@@ -50,7 +50,7 @@ _MAX_NAME = 256
 class ScopeGroups:
     """The groups one dashboard declares, each a non-empty set of namespaces.
 
-    Parameters
+    Attributes
     ----------
     groups : Mapping[str, frozenset[str]]
         Each group's name and the namespaces it gathers.
@@ -117,6 +117,11 @@ def parse_scope_groups(text: str) -> ScopeGroups:
     text : str
         The file's JSON text.
 
+    Returns
+    -------
+    ScopeGroups
+        The declared groups.
+
     Raises
     ------
     ValueError
@@ -150,8 +155,13 @@ def load_scope_groups(path: str | Path) -> ScopeGroups:
 
     Parameters
     ----------
-    path : str or pathlib.Path
+    path : str | Path
         The file ``--scope-groups`` names.
+
+    Returns
+    -------
+    ScopeGroups
+        The declared groups.
 
     Raises
     ------

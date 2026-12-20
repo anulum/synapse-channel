@@ -78,13 +78,15 @@ class ApprovalDecision:
 class ApprovalDecideBindings:
     """What one dashboard start lends the route.
 
-    Parameters
+    Attributes
     ----------
-    feeds_db, key_file : pathlib.Path or None
-        The event store the declaration is read from, and its key when encrypted.
-    online_agents : callable
+    feeds_db : Path | None
+        The event store the declaration is read from.
+    key_file : Path | None
+        The event store's key, when it is encrypted.
+    online_agents : Callable[[], Sequence[str]]
         Returns the hub's live agent names; raises when the roster cannot be read.
-    relay : callable
+    relay : Callable[[RelayPlan, str], FeedResponse]
         Runs one relay plan under the given relay identity and answers it.
     """
 
@@ -181,7 +183,7 @@ def decide_approval(
 
     Parameters
     ----------
-    body : Mapping
+    body : Mapping[str, Any]
         The request's JSON object.
     relay_identity : str
         The authenticated principal's ``operator_name``; the note's author.

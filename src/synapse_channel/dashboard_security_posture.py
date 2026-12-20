@@ -50,7 +50,7 @@ _LEVEL_RANK = {RED: 0, AMBER: 1, UNKNOWN: 2, GREEN: 3}
 class SecurityPostureRow:
     """One row in the Studio security-posture panel.
 
-    Parameters
+    Attributes
     ----------
     surface : str
         Short label for the safety surface.
@@ -85,7 +85,7 @@ class SecurityPostureRow:
 class SecurityPosture:
     """The derived security posture for the Studio snapshot.
 
-    Parameters
+    Attributes
     ----------
     level : str
         Worst row level, or ``green`` when every row is green.

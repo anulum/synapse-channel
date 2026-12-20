@@ -61,14 +61,14 @@ _OUTCOME_STATUS: Final[dict[str, HTTPStatus]] = {
 class RelayPlan:
     """One validated operator write, ready to run against the hub.
 
-    Parameters
+    Attributes
     ----------
     action : str
         Verb echoed into the response document (``message``, ``task``,
         ``task_update``).
     extra : dict[str, object]
         Action-specific fields echoed into the response document.
-    run : Callable
+    run : Callable[[OperatorRelay], Coroutine[Any, Any, RelayOutcome]]
         Coroutine factory the executor awaits with a connected relay.
     """
 

@@ -68,18 +68,18 @@ def build_operations_feed(
 
     Parameters
     ----------
-    db_path : str or pathlib.Path
+    db_path : str | Path
         The hub event store.
-    before : int or None, optional
+    before : int | None, default=None
         An exclusive declaration-sequence cursor; ``None`` starts at the newest.
-    limit : int, optional
+    limit : int, default=DEFAULT_OPERATIONS_LIMIT
         The page size, held between 1 and :data:`MAX_OPERATIONS_LIMIT`.
-    key_file : str, pathlib.Path or None, optional
+    key_file : str | Path | None, default=None
         The owner-only key of an encrypted store.
 
     Returns
     -------
-    dict
+    dict[str, object]
         ``operations`` (the page), ``total`` (every declared operation),
         ``next_before`` (the cursor of the next page, or ``None``), ``limit``,
         ``as_of_seq`` and ``custody``.

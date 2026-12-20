@@ -44,7 +44,7 @@ def derived_views(
         The whole snapshot fetched from the hub.
     observed_peers : Sequence[dict[str, Any]]
         The snapshot's observed peers, already serialised.
-    a2a_state_file : str, pathlib.Path, or None, optional
+    a2a_state_file : str | Path | None, default=None
         Optional persisted A2A bridge state for the fleet's A2A summary.
 
     Returns

@@ -47,6 +47,18 @@ def bearer_directory(environ: Mapping[str, str] | None = None) -> Path:
 def write_generated_bearer(token: str, directory: Path | None = None) -> Path:
     """Write ``token`` owner-only into ``directory`` in one step; return the file's path.
 
+    Parameters
+    ----------
+    token : str
+        Generated bearer to keep.
+    directory : Path | None, default=None
+        Owner-only directory for the file; the default is :func:`bearer_directory`.
+
+    Returns
+    -------
+    Path
+        Path of the written bearer file.
+
     Raises
     ------
     synapse_channel.core.secure_path.SecurePathError

@@ -49,19 +49,25 @@ if TYPE_CHECKING:
 class DashboardServer:
     """Running local dashboard server handle.
 
-    Parameters
+    Attributes
     ----------
     server : ThreadingHTTPServer
         Bound stdlib HTTP server.
     thread : threading.Thread
         Background thread running ``serve_forever``.
-    dashboard_token : str or None
+    dashboard_token : str | None, default=None
         Bearer token required by the dashboard HTTP surface. ``None`` means the
         HTTP surface is unauthenticated, which is allowed only for loopback
         binds.
-    dashboard_token_generated : bool
+    dashboard_token_generated : bool, default=False
         Whether ``dashboard_token`` was generated at startup because the
         dashboard was explicitly exposed without a caller-provided token.
+    heavy_feed_cache : DashboardFeedCache | None, default=None
+        Heavy-feed cache the handler owns, closed by :meth:`close`.
+    state_feed_cache : DashboardFeedCache | None, default=None
+        State-feed cache the handler owns, closed by :meth:`close`.
+    stop_event : threading.Event | None, default=None
+        Event set by :meth:`close` before shutdown.
     """
 
     server: ThreadingHTTPServer
@@ -111,6 +117,19 @@ def _bind_local_files(
     scope_groups_file: str | Path | None,
 ) -> None:
     """Bind the start's owner-only local files to its handler, refusing any the start cannot use.
+
+    Parameters
+    ----------
+    handler : type[_DashboardHandler]
+        The start's handler class, which receives the bound files.
+    fleet_observed_file : str | Path | None
+        Versioned Fleet export; required together with its access file.
+    fleet_observed_access_file : str | Path | None
+        Explicit observer policy for the Fleet export.
+    host_sessions_access_file : str | Path | None
+        Owner-only policy file for host session observation.
+    scope_groups_file : str | Path | None
+        Owner-only groups file a ``group:<name>`` scope may name.
 
     Raises
     ------
@@ -170,6 +189,29 @@ def _resolve_access(
     and :func:`~synapse_channel.dashboard_setup_http.setup_serving` decides
     whether setup is served at all.
 
+    Parameters
+    ----------
+    name : str
+        Dashboard client identity.
+    host : str
+        HTTP bind address.
+    dashboard_token : str | None
+        Bearer given for the start, or ``None`` to generate one.
+    dashboard_access_file : str | Path | None
+        Versioned access file carrying each principal; it stands alone.
+    operator : bool
+        Whether the operator's writes are armed.
+    operator_name : str | None
+        Name the operator's writes are attributed to, as ``operator:<name>``.
+    setup : tuple[bool, str | Path | None]
+        ``(setup_apply, setup_receipts)``, the setup options of the start.
+
+    Returns
+    -------
+    _StartAccess
+        The access policy, the effective bearer, whether it was generated, and the setup
+        decision.
+
     Raises
     ------
     ValueError
@@ -214,6 +256,17 @@ def _bind_host_monitor(
     context_root: str | Path | None,
 ) -> None:
     """Scope the handler's host observation to the start's processes, tmux socket and context root.
+
+    Parameters
+    ----------
+    handler : type[_DashboardHandler]
+        The start's handler class, whose host observation is scoped.
+    pids : tuple[int, ...]
+        Process ids to observe, at most 256 positive integers.
+    tmux_socket : str | None
+        Explicit local tmux socket, or ``None``.
+    context_root : str | Path | None
+        Root of the observed sessions' context files, or ``None``.
 
     Raises
     ------
@@ -290,75 +343,96 @@ def start_dashboard_server(
 
     Parameters
     ----------
-    host, port : str, int
-        HTTP bind address. Port ``0`` asks the OS for a free local port.
-    uri, name : str
-        Hub URI and dashboard client identity used for read-side queries.
-    token : str or None
+    host : str
+        HTTP bind address.
+    port : int
+        HTTP port; ``0`` asks the OS for a free local port.
+    uri : str
+        Hub URI used for read-side queries.
+    name : str
+        Dashboard client identity used for read-side queries.
+    token : str | None
         Shared-secret token for a secured hub.
-    ready_timeout, response_timeout : float
-        Hub connection and snapshot wait bounds.
+    ready_timeout : float
+        Seconds to wait for the hub connection.
+    response_timeout : float
+        Seconds to wait for each snapshot response.
     refresh_seconds : int
         HTML browser refresh interval.
     allow_non_loopback : bool
         Whether to permit non-loopback HTTP binds.
-    a2a_state_file : str, pathlib.Path, or None, optional
+    a2a_state_file : str | Path | None, default=None
         Optional persisted A2A bridge state file to summarise in the dashboard
         fleet section.
-    dashboard_token : str or None, optional
+    dashboard_token : str | None, default=None
         Optional HTTP bearer token for dashboard browser and JSON requests. When the
         caller provides none, the server generates one — printed by the CLI so the
         cockpit unlock veil can present it — and it gates every live/page read (and
         operator writes when armed), even on loopback, so a same-host process cannot
         read the cockpit's live data unbidden. The validated React shell stays the
         one public exception so its unlock veil can load.
-    dashboard_access_file : str, pathlib.Path, or None, optional
+    dashboard_access_file : str | Path | None, default=None
         Strict owner-only principal/token-file policy. Mutually exclusive with
         ``dashboard_token`` and the legacy global ``operator_name``.
-    host_sessions_access_file : str, pathlib.Path, or None, optional
+    host_sessions_access_file : str | Path | None, default=None
         Owner-only explicit host observation grants, reloaded per request.
-    allowances_store : str, pathlib.Path, or None, optional
+    allowances_store : str | Path | None, default=None
         Owner-local entitlement ledger for operator-only allowance reads on
         loopback. None uses the normal owner-local default. The ledger is
         opened read-only after request authorisation.
-    fleet_observed_file, fleet_observed_access_file : str, pathlib.Path, or None, optional
-        Optional versioned Fleet export and explicit observer policy; both are
-        required together. No Fleet package or journal reader is imported.
-    scope_groups_file : str, pathlib.Path, or None, optional
+    fleet_observed_file : str | Path | None, default=None
+        Optional versioned Fleet export; required together with its access file. No
+        Fleet package or journal reader is imported.
+    fleet_observed_access_file : str | Path | None, default=None
+        Explicit observer policy for the Fleet export; required together with it.
+    scope_groups_file : str | Path | None, default=None
         Owner-only groups of namespaces a ``group:<name>`` scope may name
         (:mod:`synapse_channel.dashboard_scope_groups`); read and checked once here.
-    host_session_pids : tuple of int, optional
+    host_session_pids : tuple[int, ...], default=()
         Explicit process scope for host observation; empty discovers candidates.
-    host_session_context_root : str, pathlib.Path, or None, optional
+    host_session_tmux_socket : str | None, default=None
+        Explicit local tmux socket for host observation.
+    host_session_context_root : str | Path | None, default=None
         Allowed context pathname root for a non-default installation. Context
         disclosure still requires an explicit grant; no transcript body is read.
-    host_session_tmux_socket : str or None, optional
-        Explicit local tmux socket for host observation.
-    reliability_db : str, pathlib.Path, or None, optional
+    reliability_db : str | Path | None, default=None
         Hub event store powering the store-backed feeds —
         ``/reliability.json``, ``/events.json``, ``/causality.json``,
         ``/receipts.json``, ``/operator-actions.json``, and ``/sessions.json``;
         without it each endpoint reports its absence with 404.
-    federation_store : str, pathlib.Path, or None, optional
-        Operator federation store powering ``/federation.json``.
-    attention_store : str, pathlib.Path, or None, optional
+    reliability_db_key_file : str | Path | None, default=None
+        Owner-only SQLCipher key for ``reliability_db`` when the hub event store is
+        encrypted.
+    attention_store : str | Path | None, default=None
         Explicit owner-local queue powering authenticated ``/attention.json``.
-    cockpit_dist : str, pathlib.Path, or None, optional
+    federation_store : str | Path | None, default=None
+        Operator federation store powering ``/federation.json``.
+    cockpit_dist : str | Path | None, default=None
         Built cockpit directory served under ``/cockpit/``.
-    operator : bool, optional
+    operator : bool, default=False
         Arm the operator write-path (``POST /message``). Off by default; when off,
         every write route is a 404 and the server stays a read-only observer.
-    operator_name : str or None, optional
+    operator_name : str | None, default=None
         Sender identity for relayed operator actions; ``operator:<name>`` when
         omitted, so operator writes are attributed and never impersonate an agent.
-    setup_apply : bool, optional
+    setup_apply : bool, default=False
         Arm setup from the dashboard (``--setup-apply``); it needs ``operator``,
         and only an access file's ``admin`` principals then hold the setup
         capabilities.
-    setup_receipts : str, pathlib.Path, or None, optional
+    setup_receipts : str | Path | None, default=None
         Existing owner-only directory of the setup receipt chain
         (``--setup-receipts``); without it, setup is not served.
-    allow_hosts : tuple of str, optional
+    observed_peers : tuple[ObservedPeerSpec, ...], default=()
+        Peer hubs to fetch through the multi-hub log path and render as advisory
+        observed state.
+    observed_token : str | None, default=None
+        Token for the observed peer hubs.
+    observed_timeout : float, default=10.0
+        Seconds allowed for each observed peer pull.
+    observed_pins : dict[str, str] | None, default=None
+        Per-hub ``sha256:<hex>`` certificate pins for self-signed ``wss://`` observed
+        peers.
+    allow_hosts : tuple[str, ...], default=()
         Extra ``Host`` authorities admitted by the always-on DNS-rebinding
         boundary, for a deliberate LAN or reverse-proxy exposure. The loopback
         names and the concrete bind host at the served port are always admitted;

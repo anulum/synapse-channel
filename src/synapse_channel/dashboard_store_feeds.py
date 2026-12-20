@@ -155,11 +155,11 @@ def build_events_tail(
 
     Parameters
     ----------
-    db_path : str or pathlib.Path
+    db_path : str | Path
         The hub event store.
-    since : int
+    since : int, default=0
         Exclusive sequence cursor; ``0`` starts at the log's beginning.
-    limit : int
+    limit : int, default=DEFAULT_EVENTS_LIMIT
         Batch cap, clamped to ``1..MAX_EVENTS_LIMIT``.
 
     Returns
@@ -235,6 +235,19 @@ def build_state_at_feed(db_path: str | Path, *, seq: int) -> dict[str, object]:
     board*, not who was online. ``seq`` is clamped into ``0..log_end_seq``; a
     seq at or past the end yields the current reconstructed state.
 
+    Parameters
+    ----------
+    db_path : str | Path
+        Durable event store to replay.
+    seq : int
+        Event sequence to reconstruct state at; clamped into ``0..log_end_seq``.
+
+    Returns
+    -------
+    dict[str, object]
+        The reconstructed state and board in the live snapshot shapes, with
+        ``as_of_seq`` and ``log_end_seq``.
+
     Raises
     ------
     ValueError
@@ -277,6 +290,16 @@ def build_state_at_feed(db_path: str | Path, *, seq: int) -> dict[str, object]:
 def _store_board(db_path: str | Path) -> tuple[Blackboard, int]:
     """Rebuild the board from the durable log as of its last event; return it and that sequence.
 
+    Parameters
+    ----------
+    db_path : str | Path
+        Durable event store to replay.
+
+    Returns
+    -------
+    tuple[Blackboard, int]
+        The board as of the log's last event, and that event's sequence.
+
     Raises
     ------
     ValueError
@@ -306,6 +329,17 @@ def store_task_projects(db_path: str | Path) -> dict[str, str]:
     """Return each task the durable log declared, with its ``project`` field (empty for none).
 
     A dashboard scope places a feed row that names a task by this field only.
+
+    Parameters
+    ----------
+    db_path : str | Path
+        Durable event store to read.
+
+    Returns
+    -------
+    dict[str, str]
+        Each declared task id mapped to its ``project`` field, empty when it declared
+        none.
 
     Raises
     ------
@@ -355,6 +389,17 @@ def build_waits_feed(db_path: str | Path) -> dict[str, object]:
     state, never journalled, so they are omitted — this is the *coordination*
     gates the durable plan can prove, not who currently holds a socket open.
 
+    Parameters
+    ----------
+    db_path : str | Path
+        Durable event store to replay.
+
+    Returns
+    -------
+    dict[str, object]
+        The waits feed document: each pending gate with who waits, the dependency ids it
+        waits on, and since when.
+
     Raises
     ------
     ValueError
@@ -390,11 +435,11 @@ def build_operator_actions_feed(
 
     Parameters
     ----------
-    db_path : str or pathlib.Path
+    db_path : str | Path
         Hub event store containing operator relay audit events.
-    since : int, optional
+    since : int, default=0
         Exclusive sequence cursor. Defaults to ``0``.
-    limit : int, optional
+    limit : int, default=DEFAULT_OPERATOR_ACTIONS_LIMIT
         Maximum action rows to return, clamped to ``1..MAX_EVENTS_LIMIT``.
 
     Returns
@@ -455,11 +500,11 @@ def build_receipts_feed(
 
     Parameters
     ----------
-    db_path : str or pathlib.Path
+    db_path : str | Path
         Hub event store.
-    since : int, optional
+    since : int, default=0
         Exclusive sequence cursor. Defaults to ``0``.
-    limit : int, optional
+    limit : int, default=DEFAULT_RECEIPTS_LIMIT
         Maximum receipt rows to return, clamped to ``1..MAX_EVENTS_LIMIT``.
 
     Returns
@@ -555,6 +600,17 @@ def build_metrics_feed(db_path: str | Path) -> dict[str, object]:
     gauges, handler timings) is served by the hub's own ``/metrics`` endpoint
     and is deliberately not duplicated here — the ``note`` says so.
 
+    Parameters
+    ----------
+    db_path : str | Path
+        Durable event store to aggregate.
+
+    Returns
+    -------
+    dict[str, object]
+        The metrics document: total and per-kind event counts, overall and over trailing
+        windows, with its ``note``.
+
     Raises
     ------
     ValueError
@@ -597,6 +653,19 @@ def build_merkle_proof_feed(db_path: str | Path, *, seq: int) -> dict[str, objec
     scope: a ``seq`` with no event in the committed log returns
     ``{"present": False}`` with a note rather than a fabricated proof — the
     tree can only attest sequences it actually holds.
+
+    Parameters
+    ----------
+    db_path : str | Path
+        Durable event store whose committed leaves form the tree.
+    seq : int
+        Sequence of the event to prove.
+
+    Returns
+    -------
+    dict[str, object]
+        The inclusion proof in the ``synapse debug merkle`` JSON shape, or ``{"present":
+        False}`` with a note when the log holds no event at ``seq``.
 
     Raises
     ------
@@ -682,11 +751,11 @@ def build_findings_feed(
 
     Parameters
     ----------
-    db_path : str or pathlib.Path
+    db_path : str | Path
         The hub event store.
-    before : int or None, optional
+    before : int | None, default=None
         Exclusive sequence cursor; ``None`` starts at the newest finding.
-    limit : int, optional
+    limit : int, default=DEFAULT_FINDINGS_LIMIT
         Page size, clamped to ``1..MAX_FINDINGS_LIMIT``.
 
     Returns
@@ -740,6 +809,17 @@ def build_sessions_feed(db_path: str | Path) -> dict[str, object]:
     with no ``session_metric`` notes yields empty ``sessions`` and zeroed
     ``totals`` rather than a fabricated cost.
 
+    Parameters
+    ----------
+    db_path : str | Path
+        Durable event store to read.
+
+    Returns
+    -------
+    dict[str, object]
+        The sessions report in the ``synapse participants costs`` JSON shape, each
+        record carrying the ``seq`` of its snapshot.
+
     Raises
     ------
     ValueError
@@ -769,6 +849,19 @@ def build_health_anomalies_feed(
     contention and dead-letter evidence. It is computed on demand from the
     retained local store and available with the hub down like every store feed.
 
+    Parameters
+    ----------
+    db_path : str | Path
+        Durable event store to assess.
+    stale_after : float, default=DEFAULT_STALE_AFTER
+        Seconds of silence after which an unreleased claim counts as stale.
+
+    Returns
+    -------
+    dict[str, object]
+        The anomaly report in the ``synapse causality --health`` JSON shape, with
+        ``anomaly_count`` and the nested local fleet report.
+
     Raises
     ------
     ValueError
@@ -789,6 +882,16 @@ def latest_cursor(db_path: str | Path) -> int:
 
     A client that only wants "now onwards" on a large log starts here
     instead of walking the whole history to catch up.
+
+    Parameters
+    ----------
+    db_path : str | Path
+        Durable event store to read.
+
+    Returns
+    -------
+    int
+        The highest recorded sequence.
 
     Raises
     ------
@@ -823,6 +926,19 @@ def resolve_task_last_seq(db_path: str | Path, task_id: str) -> int | None:
     cockpit uses to hop from a task name to its causal cone. A task the log
     never recorded resolves to ``None`` rather than an invented sequence.
 
+    Parameters
+    ----------
+    db_path : str | Path
+        Durable event store to walk.
+    task_id : str
+        Task whose last recorded event is wanted.
+
+    Returns
+    -------
+    int | None
+        The sequence of that task's most recent event, or ``None`` when the log never
+        recorded it.
+
     Raises
     ------
     ValueError
@@ -856,6 +972,25 @@ def build_causality_feed(
     Exactly one of ``seq`` and ``task`` selects the anchor event; ``task``
     resolves to the task's most recent recorded event first, so a client can
     hop from a log row without knowing sequences.
+
+    Parameters
+    ----------
+    db_path : str | Path
+        Durable event store to query.
+    direction : str
+        Either ``"causes"`` or ``"effects"`` of the anchor event.
+    seq : int | None, default=None
+        Anchor event sequence; give exactly one of ``seq`` and ``task``.
+    task : str | None, default=None
+        Task whose most recent recorded event is the anchor.
+    max_nodes : int, default=DEFAULT_MAX_GRAPH_NODES
+        Upper bound on the causal graph nodes walked.
+
+    Returns
+    -------
+    dict[str, object]
+        The causality answer in the CLI's JSON shape, with a ``note`` when the anchor is
+        outside the causal graph or absent.
 
     Raises
     ------
@@ -907,6 +1042,19 @@ def build_federation_feed(store_path: str | Path, *, clock: Clock = time.time) -
     whole-bundle fingerprint operators compared in the exchange ceremony.
     Namespace outcomes are hub-runtime state no durable store carries, so
     ``namespaces`` ships empty and the note says why.
+
+    Parameters
+    ----------
+    store_path : str | Path
+        Durable federation store of imported peerings.
+    clock : Clock, default=time.time
+        Wall-clock source used to classify each peering's lifecycle.
+
+    Returns
+    -------
+    dict[str, object]
+        The federation document: each peering's state, rotation state, provenance and
+        bundle fingerprint, with empty ``namespaces`` and a note.
 
     Raises
     ------

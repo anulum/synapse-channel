@@ -121,14 +121,14 @@ def allowed_host_authorities(
         ``0.0.0.0`` or ``::`` contributes no bind authority.
     port : int
         Concrete TCP port the server is served on.
-    extra_hosts : tuple of str, optional
+    extra_hosts : tuple[str, ...], default=()
         Operator-approved additional hosts for a deliberate LAN or reverse-proxy
         exposure. Each is a host name or ``host[:port]`` authority; an IPv6
         literal must be bracketed.
 
     Returns
     -------
-    frozenset of str
+    frozenset[str]
         The normalised authorities admitted in the ``Host`` header, each host in
         both its bare and served-port form.
 
@@ -155,9 +155,9 @@ def host_allowed(host_header: str | None, allowed: frozenset[str]) -> bool:
 
     Parameters
     ----------
-    host_header : str or None
+    host_header : str | None
         The request's ``Host`` header, or ``None`` when absent.
-    allowed : frozenset of str
+    allowed : frozenset[str]
         Authorities from :func:`allowed_host_authorities`.
 
     Returns

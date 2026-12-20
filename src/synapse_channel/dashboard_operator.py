@@ -70,7 +70,7 @@ class WriteRateLimiter:
 
         Parameters
         ----------
-        now : float or None, optional
+        now : float | None, default=None
             Monotonic timestamp to judge against; the current monotonic time when
             omitted. Injectable so tests are deterministic.
 
@@ -157,7 +157,7 @@ class RelayOutcome:
         :data:`DENIED`, :data:`REJECTED`, or :data:`UNREACHABLE`.
     detail : str
         A short human-readable explanation, safe to surface to the operator.
-    confirm : dict
+    confirm : dict[str, Any], default=field(default_factory=dict)
         The hub message that decided the outcome (delivery receipt, board
         confirmation, or error), empty when none arrived.
     """
@@ -187,14 +187,14 @@ class OperatorRelay:
     operator_name : str
         Sender identity for relayed frames. Distinct from any agent so operator
         actions are attributed, never spoofed.
-    token : str or None, optional
+    token : str | None, default=None
         Shared-secret token for a secured hub.
-    ready_timeout : float, optional
+    ready_timeout : float, default=5.0
         Seconds to await hub connection readiness.
-    response_timeout : float, optional
+    response_timeout : float, default=2.0
         Seconds to await the hub's outcome (delivery receipt or ACL error) after
         sending.
-    agent_factory : AgentFactory, optional
+    agent_factory : AgentFactory, default=SynapseAgent
         Factory for the client agent; injectable so tests need no live hub.
     """
 
@@ -340,7 +340,7 @@ class OperatorRelay:
             Identifier of the task to declare or re-declare.
         title : str
             Human title for the task.
-        depends_on : tuple of str or list of str, optional
+        depends_on : tuple[str, ...] | list[str], default=()
             Task ids this task depends on; the hub rejects a dependency cycle.
 
         Returns
@@ -390,9 +390,9 @@ class OperatorRelay:
         ----------
         task_id : str
             Identifier of the task to update.
-        status : str or None, optional
+        status : str | None, default=None
             New planning status (for example ``done`` or ``blocked``).
-        note : str or None, optional
+        note : str | None, default=None
             Progress note text appended to the task's ledger.
 
         Returns
@@ -498,8 +498,12 @@ class OperatorRelay:
 
         Parameters
         ----------
-        scope, reason, idem_key : str
-            The scope, the reason, and the request key the handler journals.
+        scope : str
+            The scope to stop.
+        reason : str
+            The reason the handler journals.
+        idem_key : str
+            The request key the handler journals.
 
         Returns
         -------

@@ -123,6 +123,16 @@ def open_setup_receipts(directory: str | Path) -> Path:
 
     The chain is opened, which checks its integrity, and closed again at once.
 
+    Parameters
+    ----------
+    directory : str | Path
+        Receipt directory named by the start.
+
+    Returns
+    -------
+    Path
+        The proved directory; no chain is left open.
+
     Raises
     ------
     ValueError
@@ -150,6 +160,26 @@ def setup_serving(
     policy: DashboardAccessPolicy,
 ) -> SetupServing:
     """Decide at start whether this dashboard serves setup.
+
+    Parameters
+    ----------
+    host : str
+        Address the dashboard binds; the posture asks whether it is a loopback host.
+    operator : bool
+        Whether the start armed operator writes (``--operator``).
+    setup_apply : bool
+        Whether the start armed setup (``--setup-apply``).
+    setup_receipts : str | Path | None
+        Receipt directory named by ``--setup-receipts``, or ``None``.
+    policy : DashboardAccessPolicy
+        The start's dashboard access policy; the posture reads whether it is
+        compatibility access or a versioned access file.
+
+    Returns
+    -------
+    SetupServing
+        The posture decision, with the proved receipt directory, and the served profile
+        and a one-use plan store when setup is advertised.
 
     Raises
     ------
@@ -223,6 +253,17 @@ def setup_preflight_response(
 ) -> AccessHttpDecision:
     """Answer ``GET /setup/preflight.json``.
 
+    Parameters
+    ----------
+    authorization : str | None
+        Request bearer; never returned.
+    policy : DashboardAccessPolicy
+        Current dashboard credentials.
+    serving : SetupServing
+        The start's setup decision.
+    inspect : Inspection
+        Reads the served profile's preflight from the hub.
+
     Returns
     -------
     AccessHttpDecision
@@ -249,6 +290,16 @@ def setup_preflight_response(
 def _sequence(query: str) -> int | None:
     """Return ``?sequence=N`` as a positive integer, or ``None`` when the query names none.
 
+    Parameters
+    ----------
+    query : str
+        Raw query string of the request.
+
+    Returns
+    -------
+    int | None
+        The requested sequence, or ``None`` when the query names none.
+
     Raises
     ------
     ValueError
@@ -272,6 +323,17 @@ def setup_receipts_response(
     serving: SetupServing,
 ) -> AccessHttpDecision:
     """Answer ``GET /setup/receipts.json``, the newest receipts, or one by ``?sequence=N``.
+
+    Parameters
+    ----------
+    authorization : str | None
+        Request bearer; never returned.
+    query : str
+        Raw query string, which may name ``sequence``.
+    policy : DashboardAccessPolicy
+        Current dashboard credentials.
+    serving : SetupServing
+        The start's setup decision and receipt directory.
 
     Returns
     -------

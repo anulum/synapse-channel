@@ -69,7 +69,7 @@ _FEED_UNAVAILABLE = "dashboard feed unavailable; check server diagnostics"
 class FeedResponse:
     """One computed HTTP response: status, body, and bare content type.
 
-    Parameters
+    Attributes
     ----------
     status : HTTPStatus
         Status code the handler writes.
@@ -107,6 +107,16 @@ _SQLITE_INT_MAX: Final = 2**63 - 1
 
 def bounded_query_int(raw: str) -> int:
     """Parse a query integer, rejecting values outside SQLite's 64-bit range.
+
+    Parameters
+    ----------
+    raw : str
+        Query value to parse.
+
+    Returns
+    -------
+    int
+        The parsed integer, within SQLite's signed 64-bit range.
 
     Raises
     ------

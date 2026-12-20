@@ -72,18 +72,30 @@ every ordinary response end quietly on these, rather than printing a traceback.
 class LiveStreamBindings:
     """Bounded collection and HTTP I/O owned by one admitted live request.
 
-    Parameters
+    Attributes
     ----------
-    fetch, unavailable_error, feed, feed_specs
-        Existing snapshot/feed callbacks and late-bound channel paths.
-    a2a_state_file
+    fetch : Callable[[], DashboardSnapshot]
+        Existing snapshot callback.
+    unavailable_error : type[Exception]
+        Existing authored snapshot failure type.
+    feed : Callable[[str, str], FeedResponse | None]
+        Existing feed callback.
+    feed_specs : Callable[[], tuple[tuple[str, str], ...]]
+        Late-bound channel paths.
+    a2a_state_file : Path | None
         Optional existing read-side A2A projection input.
-    start, write, flush, refuse
-        Owner callbacks for headers, bytes, flush and pre-stream HTTP refusal.
-    scope_groups
+    start : Callable[[], None]
+        Owner callback that writes the headers.
+    write : Callable[[bytes], object]
+        Owner callback that writes bytes.
+    flush : Callable[[], None]
+        Owner callback that flushes the stream.
+    refuse : ResponseWriter
+        Owner writer for a pre-stream HTTP refusal.
+    scope_groups : ScopeGroups | None, default=None
         The groups the dashboard declares, which a ``group:`` scope names; ``None``
         when the start named no groups file.
-    wait_next
+    wait_next : Callable[[float], bool] | None, default=None
         Optional shutdown-aware cadence waiter receiving the pause duration in
         seconds and returning ``True`` when the owning server is shutting down so
         the stream stops promptly instead of blocking the full cadence.
@@ -177,11 +189,11 @@ def serve_dashboard_live(query: str, ports: LiveStreamBindings) -> None:
 
     Parameters
     ----------
-    query
+    query : str
         Admitted query string: an optional diagnostic cycle limit and an optional
         ``scope`` (:mod:`synapse_channel.dashboard_scope`) for the snapshot and
         the event-backed feed channels.
-    ports
+    ports : LiveStreamBindings
         Existing response, snapshot and durable-feed owners for this request.
     """
     try:

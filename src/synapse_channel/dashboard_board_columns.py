@@ -291,19 +291,19 @@ def build_board_columns(
         Blackboard snapshot containing task rows and ready task ids.
     state : Mapping[str, object]
         Claim-state snapshot containing active claims and its generation time.
-    now : float or None, optional
+    now : float | None, default=None
         Explicit lease comparison time. When omitted, the state's finite
         ``generated_at`` value is used. No local clock is consulted.
-    closed_omitted : int, optional
+    closed_omitted : int, default=0
         Closed tasks the bounded snapshot left out; the closed column counts
         them and reports them as ``omitted`` without cards.
-    task_graph : Mapping[str, object] or None, optional
+    task_graph : Mapping[str, object] | None, default=None
         Graph from the same snapshot. When closed rows are omitted, its retained
         edges distinguish completed or cancelled prerequisites from missing ones.
 
     Returns
     -------
-    dict[str, object]
+    JsonDict
         Every stable column, joined cards, and source-completeness metadata.
     """
     tasks_by_id = _index_rows(_mappings(board.get("tasks")))

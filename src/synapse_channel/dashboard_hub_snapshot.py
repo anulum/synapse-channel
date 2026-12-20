@@ -51,43 +51,43 @@ class DashboardUnavailable(RuntimeError):
 class DashboardSnapshot:
     """Read-side data rendered by the local dashboard.
 
-    Parameters
+    Attributes
     ----------
     online_agents : list[str]
         Agent names currently present in the hub roster.
-    state : dict[str, Any]
+    state : SnapshotMapping
         Raw state snapshot returned by the hub.
-    board : dict[str, Any]
+    board : SnapshotMapping
         Raw shared-board snapshot returned by the hub.
-    manifest : list[dict[str, Any]]
+    manifest : ManifestCards
         Capability cards returned by the hub.
-    hub_version : str
+    hub_version : str, default=""
         Package version the live hub reports, for a cockpit pinning indicator.
         Empty when the hub predates the field.
-    hub_id : str
+    hub_id : str, default=""
         Hub identifier reported by the welcome frame. Empty only if the client
         connects to a hub old enough not to send the field.
-    config_epoch : str
+    config_epoch : str, default=""
         Fingerprint of the hub's configuration posture, for the same indicator.
         Empty when the hub predates the field or was built without a config.
-    agent_roles : dict[str, list[str]]
+    agent_roles : dict[str, list[str]], default=field(default_factory=dict)
         The ``<project>/<role>`` roles each online agent answers to, mirrored from
         the hub's ``who`` snapshot so the cockpit can show role bindings alongside
         the roster. Empty for an agent that declared none, or for a hub that
         predates role addressing.
-    observed_peers : tuple[ObservedPeerSnapshot, ...]
+    observed_peers : tuple[ObservedPeerSnapshot, ...], default=()
         Optional advisory peer snapshots fetched through the multi-hub log
         request path. Empty unless the dashboard was started with observed peers.
-    agent_liveness : dict[str, Any]
+    agent_liveness : dict[str, Any], default=field(default_factory=dict)
         The ``who`` snapshot's ``agent_liveness`` as the hub sent it: whether each
         online agent is proven live, has a live waiter, and how long ago it last
         reacted. Empty when the hub tracks no reactions. The seat projection reads
         it; the document leaves it out, because its ages change on every fetch.
-    wake_capabilities : dict[str, Any]
+    wake_capabilities : dict[str, Any], default=field(default_factory=dict)
         The ``who`` snapshot's ``wake_capabilities``: the capability each online
         name declared. The fleet and seat projections read it to leave presence
         holders out; the document carries only their count (``headline``).
-    observed_from : str
+    observed_from : str, default=""
         The observed peer hub this snapshot shows (:mod:`synapse_channel.dashboard_peer_scope`);
         empty for this hub's own. The seat projection reads it, so a peer's seats
         claim no listening state; the document leaves it out, because a peer's
@@ -112,9 +112,14 @@ class DashboardSnapshot:
 
         Parameters
         ----------
-        a2a_state_file : str, pathlib.Path, or None, optional
+        a2a_state_file : str | Path | None, default=None
             Optional persisted A2A bridge state file used to populate the
             derived ``fleet.a2a`` summary.
+
+        Returns
+        -------
+        dict[str, Any]
+            The snapshot as a JSON-serialisable dictionary, with derived views.
         """
         payload = asdict(self)
         # Each seat row carries its own part of the hub's proof (fleet.seats[].reaction).
@@ -182,18 +187,24 @@ async def fetch_dashboard_snapshot(
 
     Parameters
     ----------
-    uri, name : str
-        Hub URI and dashboard client identity.
-    token : str or None
+    uri : str
+        Hub URI.
+    name : str
+        Dashboard client identity.
+    token : str | None
         Shared-secret token for a secured hub.
-    ready_timeout : float, optional
+    ready_timeout : float, default=5.0
         Seconds to wait for the hub welcome handshake.
-    response_timeout : float, optional
+    response_timeout : float, default=2.0
         Seconds to wait for every read-side snapshot response.
-    observed_peers : tuple[ObservedPeerSpec, ...], optional
+    observed_peers : tuple[ObservedPeerSpec, ...], default=()
         Peer hubs to fetch through the multi-hub log path and render as
         advisory observed state.
-    observed_pins : dict[str, str] or None, optional
+    observed_token : str | None, default=None
+        Token for the observed peer hubs.
+    observed_timeout : float, default=10.0
+        Seconds allowed for each observed peer pull.
+    observed_pins : dict[str, str] | None, default=None
         Per-hub ``sha256:<hex>`` certificate pins for self-signed ``wss://``
         observed peers; a pinned pull fails closed on any mismatch.
 

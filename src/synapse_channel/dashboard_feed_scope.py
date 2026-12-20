@@ -103,6 +103,18 @@ def feed_scope(query: str, groups: ScopeGroups | None = None) -> DashboardScope:
 
     ``groups`` are the groups the dashboard declares, which a ``group:`` scope names.
 
+    Parameters
+    ----------
+    query : str
+        Raw query string of the feed request.
+    groups : ScopeGroups | None, default=None
+        Groups the dashboard declares, which a ``group:`` scope names.
+
+    Returns
+    -------
+    DashboardScope
+        The requested scope; the whole hub when the query names no ``scope``.
+
     Raises
     ------
     ValueError
@@ -153,13 +165,19 @@ def scoped_feed(
     ----------
     path : str
         The feed's route.
-    response : FeedResponse or None
+    response : FeedResponse | None
         The feed's unscoped answer; ``None``, for a path no feed serves, passes through.
     scope : DashboardScope
         The scope the request asked for.
-    db : pathlib.Path or None
+    db : Path | None
         The durable event store that places a task by its ``project`` field;
         without one, a filtered feed says that the scope was not applied.
+
+    Returns
+    -------
+    FeedResponse | None
+        The answer filtered to ``scope``, or ``response`` unchanged when it is not a
+        JSON object or the scope is the whole hub.
     """
     if (
         response is None

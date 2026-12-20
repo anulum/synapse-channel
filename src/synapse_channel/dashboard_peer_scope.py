@@ -59,6 +59,12 @@ def peer_snapshot(snapshot: DashboardSnapshot, hub_id: str) -> DashboardSnapshot
         The whole snapshot the dashboard fetched, with its observed peers.
     hub_id : str
         The peer hub to show.
+
+    Returns
+    -------
+    DashboardSnapshot
+        A snapshot holding only the peer's board, observed claims and progress, all
+        marked advisory.
     """
     peer = observed_peer(snapshot, hub_id)
     state = peer.state if peer is not None and peer.reachable else ObservedState()
@@ -93,6 +99,13 @@ def peer_block(snapshot: DashboardSnapshot, hub_id: str) -> dict[str, Any]:
         The whole snapshot the dashboard fetched, with its observed peers.
     hub_id : str
         The peer hub the scope names.
+
+    Returns
+    -------
+    dict[str, Any]
+        The ``peer`` block: the hub id, whether it is observed and reachable, and for an
+        observed peer its cursor, lag, clock skew, observed agents, board conflicts and
+        error.
     """
     peer = observed_peer(snapshot, hub_id)
     if peer is None:

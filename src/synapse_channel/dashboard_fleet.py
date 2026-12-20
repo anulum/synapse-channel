@@ -52,7 +52,7 @@ class FleetAgents:
         Online identities ending in ``-rx``.
     missing_waiters : list[str]
         Expected ``-rx`` waiter names missing for online non-waiter agents.
-    presence_holders : int
+    presence_holders : int, default=0
         Online names that only hold presence (:func:`presence_holders`): counted
         here, and left out of ``live`` and ``missing_waiters``.
     """
@@ -82,9 +82,9 @@ class FleetClaims:
         Number of claims whose lease expiry is after ``now``.
     stale : int
         Number of claims whose lease expiry is at or before ``now``.
-    active_claims : list[dict[str, Any]]
+    active_claims : list[JsonDict]
         Bounded claim records still within their lease.
-    stale_claims : list[dict[str, Any]]
+    stale_claims : list[JsonDict]
         Bounded claim records past their lease.
     """
 
@@ -111,7 +111,7 @@ class FleetTasks:
     ----------
     ready : list[str]
         Task ids reported ready by the blackboard snapshot.
-    blocked : list[dict[str, Any]]
+    blocked : list[JsonDict]
         Blocked task ids with unmet dependency ids.
     """
 
@@ -137,7 +137,7 @@ class FleetA2A:
         Task counts by A2A status state.
     push_configs : int
         Persisted push-notification configuration count.
-    error : str
+    error : str, default=""
         Error text when ``source`` is ``error``; empty otherwise.
     """
 
@@ -174,9 +174,9 @@ class FleetVisibility:
         Ready and blocked blackboard task summary.
     task_graph : TaskDependencyGraph
         Read-only dependency graph derived from blackboard task edges.
-    receipts : list[dict[str, Any]]
+    receipts : list[JsonDict]
         Release receipt progress notes from the blackboard snapshot.
-    branch_conflicts : list[dict[str, Any]]
+    branch_conflicts : list[JsonDict]
         Advisory cross-branch conflict candidates derived from active claims.
     a2a : FleetA2A
         Optional persisted A2A task summary.
@@ -379,9 +379,9 @@ def build_fleet_visibility(
     ----------
     snapshot : DashboardSnapshot
         Live read-side dashboard snapshot fetched from the hub.
-    now : float or None, optional
+    now : float | None, default=None
         Wall-clock seconds for lease freshness. Defaults to ``time.time()``.
-    a2a_state_file : str, pathlib.Path, or None, optional
+    a2a_state_file : str | Path | None, default=None
         Persisted A2A bridge state file to summarise. ``None`` disables A2A
         state loading while still returning an explicit empty summary.
 
@@ -470,7 +470,7 @@ def render_fleet_visibility_html(
     ----------
     snapshot : DashboardSnapshot
         Read-side dashboard snapshot fetched from the live hub.
-    a2a_state_file : str, pathlib.Path, or None, optional
+    a2a_state_file : str | Path | None, default=None
         Optional persisted A2A bridge state file used to populate A2A task and
         push-configuration counts.
 

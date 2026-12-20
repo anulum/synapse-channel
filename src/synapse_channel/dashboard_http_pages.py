@@ -63,15 +63,17 @@ if TYPE_CHECKING:
 class SnapshotPageBindings:
     """Existing snapshot collection and rendering callbacks for one request.
 
-    Parameters
+    Attributes
     ----------
-    fetch, unavailable_error
-        Existing bounded snapshot fetch and its precise authored failure type.
-    html
+    fetch : Callable[[], DashboardSnapshot]
+        Existing bounded snapshot fetch.
+    unavailable_error : type[Exception]
+        Its precise authored failure type.
+    html : Callable[[DashboardSnapshot], str]
         Late-bound owner renderer, preserving facade overrides.
-    a2a_state_file
+    a2a_state_file : Path | None
         Existing optional A2A read-side state source.
-    scope_groups
+    scope_groups : ScopeGroups | None, default=None
         The groups the dashboard declares, which a ``group:`` scope names; ``None``
         when the start named no groups file.
     """
@@ -94,11 +96,13 @@ def serve_page_shell(
 
     Parameters
     ----------
-    path
+    path : str
         Admitted URL path; authentication remains with the HTTP handler.
-    refresh_seconds, snapshot_timeout_seconds
-        Existing rendering settings for the Studio command shell.
-    write
+    refresh_seconds : int
+        Existing refresh setting for the Studio command shell.
+    snapshot_timeout_seconds : float
+        Existing snapshot timeout for the Studio command shell.
+    write : ResponseWriter
         Owner response writer preserving all browser headers.
 
     Returns
@@ -201,17 +205,17 @@ def serve_snapshot_page(
 
     Parameters
     ----------
-    path
+    path : str
         Snapshot, Studio snapshot or classic page path already selected by the owner.
-    ports
+    ports : SnapshotPageBindings
         Existing per-server collection and rendering callbacks.
-    write
+    write : TaggedResponseWriter
         Owner response writer retaining the original status and media type.
-    query
+    query : str, default=""
         The request's query; ``closed=1`` adds closed tasks to ``/snapshot.json``, and
         ``scope`` narrows ``/snapshot.json`` and the Studio snapshot
         (:mod:`synapse_channel.dashboard_scope`).
-    if_none_match
+    if_none_match : str | None, default=None
         The request's ``If-None-Match`` header, if any.
     """
     parameters = parse_qs(query, keep_blank_values=True)

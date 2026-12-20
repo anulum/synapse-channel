@@ -190,14 +190,14 @@ def build_seats(
         The whole board (its ``progress`` notes), before any bound.
     now : float
         The snapshot's own time, in epoch seconds.
-    liveness : Mapping[str, Any] or None, optional
+    liveness : Mapping[str, Any] | None, default=None
         The ``who`` snapshot's ``agent_liveness``; empty or ``None`` when the hub
         tracks no reactions.
-    wake_capabilities : Mapping[str, object] or None, optional
+    wake_capabilities : Mapping[str, object] | None, default=None
         The ``who`` snapshot's ``wake_capabilities``. A connected presence holder
         (:func:`~synapse_channel.core.waiter_identity.presence_holders`) adds no
         seat; ``None`` or empty when the hub reports none.
-    observed : bool, optional
+    observed : bool, default=False
         Whether the snapshot is an observed peer hub's fold. Every seat is then
         ``observed``: the peer's log names it, and no socket here can show
         whether it listens.

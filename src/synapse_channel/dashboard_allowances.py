@@ -33,12 +33,12 @@ def allowance_reader(
 
     Parameters
     ----------
-    store : pathlib.Path or None
+    store : Path | None
         Owner ledger selected by this dashboard start, or its normal default.
 
     Returns
     -------
-    Callable
+    Callable[[str, str, str | None, DashboardAccessPolicy, str], AccessHttpDecision | None]
         Dispatcher accepting path, query, authorization, current access policy
         and actual bound host. It returns None for routes outside this adapter.
     """
@@ -78,11 +78,11 @@ def allowance_response(
     ----------
     query : str
         Optional days=7 or days=30 query, without duplicate or unknown keys.
-    authorization : str or None
+    authorization : str | None
         Request bearer, resolved independently of open read principals.
     policy : DashboardAccessPolicy
         The server-authored credential and role policy.
-    store : pathlib.Path or None
+    store : Path | None
         Explicit ledger override, or the normal owner-local default.
     local : bool
         Whether the actual server bind is a loopback address.

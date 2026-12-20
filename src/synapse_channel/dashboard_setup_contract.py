@@ -96,11 +96,15 @@ class SetupPlanEffect:
     ----------
     effect_id : str
         The command line's effect id.
-    disposition, authority, disruption : str
-        The command line's decision fields for the effect.
+    disposition : SetupEffectDisposition
+        The command line's disposition of the effect.
+    authority : SetupEffectAuthority
+        The authority the command line requires for the effect.
+    disruption : SetupEffectDisruption
+        The disruption the command line declares for the effect.
     reversible : bool
         Whether the command line can undo the effect.
-    process_id : int or None
+    process_id : int | None
         The running hub's process id when the effect restarts it, else ``None``.
     """
 
@@ -268,6 +272,16 @@ def parse_setup_apply_request(body: bytes) -> SetupApplyRequest | SetupContractR
 def setup_generation_digest(cli_plan: Mapping[str, object]) -> str:
     """Return the digest of a command-line plan's generation, which never leaves the server.
 
+    Parameters
+    ----------
+    cli_plan : Mapping[str, object]
+        The command-line plan whose ``generation`` object is digested.
+
+    Returns
+    -------
+    str
+        The digest of the plan's ``generation`` object.
+
     Raises
     ------
     ValueError
@@ -291,11 +305,17 @@ def build_setup_plan(
     ----------
     request : SetupPlanRequest
         The browser's validated request.
-    cli_plan : Mapping
+    cli_plan : Mapping[str, object]
         The document :func:`synapse_channel.setup_planner.build_setup_plan`
         returned for the request's profile.
     expires_at : int
         The plan's expiry, in seconds since the epoch.
+
+    Returns
+    -------
+    SetupPlan
+        The deterministic dashboard plan, bound to ``cli_plan`` and expiring at
+        ``expires_at``.
 
     Raises
     ------

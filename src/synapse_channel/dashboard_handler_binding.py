@@ -33,14 +33,26 @@ if TYPE_CHECKING:
 class DashboardSnapshotSource:
     """Existing live and observed-hub inputs for one independent server.
 
-    Parameters
+    Attributes
     ----------
-    uri, name, token
-        Exact hub and dashboard identity inputs.
-    ready_timeout, response_timeout
-        Existing readiness and response bounds.
-    observed_peers, observed_token, observed_timeout, observed_pins
+    uri : str
+        Exact hub URI.
+    name : str
+        Exact dashboard client identity.
+    token : str | None
+        Exact hub token input.
+    ready_timeout : float
+        Existing readiness bound.
+    response_timeout : float
+        Existing response bound.
+    observed_peers : tuple[ObservedPeerSpec, ...]
         Existing optional observed-hub configuration; no authority is derived from it.
+    observed_token : str | None
+        Existing optional observed-hub token; no authority is derived from it.
+    observed_timeout : float
+        Existing optional observed-hub pull bound.
+    observed_pins : dict[str, str] | None
+        Existing optional observed-hub certificate pins.
     """
 
     uri: str
@@ -61,14 +73,14 @@ def bind_snapshot_gate(
 
     Parameters
     ----------
-    source
+    source : DashboardSnapshotSource
         Exact per-server live and observed-hub inputs.
-    fetcher
+    fetcher : Callable[[], SnapshotFetcher]
         Owner snapshot callable, preserving existing facade substitutions.
 
     Returns
     -------
-    DashboardSnapshotGate
+    DashboardSnapshotGate[DashboardSnapshot]
         Existing bounded gate with its original default policy.
     """
 
@@ -106,9 +118,13 @@ def bind_host_monitor(
 
     Parameters
     ----------
-    source, gate, fetcher
-        Same server snapshot source, shared gate and owning async fetcher.
-    unavailable_error
+    source : DashboardSnapshotSource
+        Same server snapshot source.
+    gate : DashboardSnapshotGate[DashboardSnapshot]
+        Shared snapshot gate.
+    fetcher : Callable[[], SnapshotFetcher]
+        Owning asynchronous fetcher.
+    unavailable_error : type[Exception]
         Existing authored refusal type for oversized host observations.
 
     Returns
@@ -159,14 +175,28 @@ def bind_host_monitor(
 class DashboardViewSettings:
     """Existing page, feed and operator settings of one bound server.
 
-    Parameters
+    Attributes
     ----------
-    refresh_seconds, a2a_state_file
-        Existing page refresh and optional read-side A2A input.
-    access_policy, operator_rate_limiter, allow_hosts
-        Existing request admission inputs; this record grants nothing.
-    reliability_db, reliability_db_key_file, attention_store, federation_store, cockpit_dist
-        Existing local read-side sources and static build directory.
+    refresh_seconds : int
+        Existing page refresh.
+    a2a_state_file : Path | None
+        Optional read-side A2A input.
+    access_policy : DashboardAccessPolicy
+        Existing request admission input; this record grants nothing.
+    reliability_db : Path | None
+        Existing local read-side event store.
+    reliability_db_key_file : Path | None
+        Key of that event store, when it is encrypted.
+    attention_store : Path | None
+        Existing local read-side attention queue.
+    federation_store : Path | None
+        Existing local read-side federation store.
+    cockpit_dist : Path | None
+        Existing static cockpit build directory.
+    operator_rate_limiter : WriteRateLimiter
+        Existing operator write admission limiter; this record grants nothing.
+    allow_hosts : tuple[str, ...]
+        Existing extra admitted ``Host`` authorities; this record grants nothing.
     """
 
     refresh_seconds: int
@@ -185,12 +215,16 @@ class DashboardViewSettings:
 class DashboardReaders:
     """Independently owned caches, snapshot gate and host monitor for one server.
 
-    Parameters
+    Attributes
     ----------
-    heavy_feed_cache, state_feed_cache
-        Existing cache configurations and process-isolation choices.
-    snapshot_gate, host_session_monitor
-        Existing bounded snapshot and host-coordination owners.
+    heavy_feed_cache : DashboardFeedCache
+        Existing heavy-feed cache configuration and process-isolation choice.
+    state_feed_cache : DashboardFeedCache
+        Existing state-feed cache configuration and process-isolation choice.
+    snapshot_gate : DashboardSnapshotGate[DashboardSnapshot]
+        Existing bounded snapshot owner.
+    host_session_monitor : HostSessionMonitor
+        Existing bounded host-coordination owner.
     """
 
     heavy_feed_cache: DashboardFeedCache
@@ -211,12 +245,16 @@ def bind_dashboard_readers(
 
     Parameters
     ----------
-    source, view
-        Exact independent per-server inputs; no global or shared cache state.
-    fetcher
+    source : DashboardSnapshotSource
+        Exact per-server snapshot inputs; no global or shared cache state.
+    view : DashboardViewSettings
+        Exact per-server view settings.
+    fetcher : Callable[[], SnapshotFetcher]
         Getter for the owner callable, preserving its request-time late lookup.
-    cache_factory, unavailable_error
-        Existing owner cache constructor and precise authored refusal type.
+    cache_factory : type[DashboardFeedCache]
+        Existing owner cache constructor.
+    unavailable_error : type[Exception]
+        Precise authored refusal type.
 
     Returns
     -------

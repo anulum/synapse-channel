@@ -260,12 +260,12 @@ def render_dashboard_html(
     ----------
     snapshot : DashboardSnapshot
         Read-side snapshot fetched from the hub.
-    refresh_seconds : int, optional
+    refresh_seconds : int, default=5
         Browser refresh interval. Values below one are coerced to one second.
-    a2a_state_file : str, pathlib.Path, or None, optional
+    a2a_state_file : str | Path | None, default=None
         Optional persisted A2A bridge state file used to populate the fleet
         visibility section.
-    static : bool, optional
+    static : bool, default=False
         Emit one dependency-free evidence document without live polling or
         authentication controls. The default renders the live dashboard shell.
 

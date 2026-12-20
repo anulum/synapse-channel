@@ -93,7 +93,7 @@ def bound_snapshot(document: Mapping[str, Any], *, closed: bool = False) -> dict
     ----------
     document : Mapping[str, Any]
         The full snapshot document.
-    closed : bool, optional
+    closed : bool, default=False
         Keep closed tasks as well (``/snapshot.json?closed=1``).
 
     Returns

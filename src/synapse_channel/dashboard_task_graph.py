@@ -96,7 +96,7 @@ class TaskDependencyGraph:
         Known board tasks in deterministic order.
     edges : list[TaskGraphEdge]
         Dependency edges from prerequisite to dependent task.
-    blocked : list[dict[str, Any]]
+    blocked : list[JsonDict]
         Blocked task ids and the dependency ids that currently block them.
     ready : list[str]
         Ready task ids reported by the board snapshot.

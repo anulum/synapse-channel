@@ -37,13 +37,13 @@ def load_host_grants(path: Path) -> dict[str, tuple[bool, bool]]:
 
     Parameters
     ----------
-    path : pathlib.Path
+    path : Path
         Policy with version 1 and observers mapping principal IDs to exactly
         paths/context booleans. Presence grants observation; omission revokes it.
 
     Returns
     -------
-    dict
+    dict[str, tuple[bool, bool]]
         Principal IDs mapped to path and context disclosure grants.
 
     Raises
@@ -87,11 +87,11 @@ def host_session_response(
     ----------
     path : str
         One of HOST_SESSION_PATHS, dispatched by the dashboard router.
-    authorization : str or None
+    authorization : str | None
         Incoming bearer header. It is never included in observation data.
     policy : DashboardAccessPolicy
         Current credential resolver; read capability alone is insufficient.
-    grants_file : pathlib.Path or None
+    grants_file : Path | None
         Explicit principal disclosure policy; none disables both routes.
     monitor : HostSessionMonitor
         Dashboard-owned shared collector, invoked only after authorisation.

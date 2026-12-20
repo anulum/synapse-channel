@@ -76,7 +76,7 @@ def _resolve_dashboard_token(
 
     Parameters
     ----------
-    dashboard_token : str or None
+    dashboard_token : str | None
         Caller-provided dashboard HTTP bearer token. When ``None`` the server
         generates a read-gating token and reports it as generated.
 

@@ -77,9 +77,9 @@ def render_studio_command_html(
 
     Parameters
     ----------
-    poll_seconds : int, optional
+    poll_seconds : int, default=DEFAULT_POLL_SECONDS
         Snapshot and optional-feed refresh interval, floored at one second.
-    snapshot_timeout_seconds : float, optional
+    snapshot_timeout_seconds : float, default=10.0
         Positive finite browser request budget, including server queue and transport reserve.
 
     Returns

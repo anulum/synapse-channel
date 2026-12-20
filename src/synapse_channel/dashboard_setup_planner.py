@@ -145,12 +145,12 @@ def build_setup_preflight(
     ----------
     profile : SetupProfile
         The command line's profile the inspection was made for.
-    inspection : Mapping
+    inspection : Mapping[str, object]
         The document :func:`~synapse_channel.setup_inspector.inspect_setup` returned.
 
     Returns
     -------
-    dict
+    dict[str, object]
         Each requirement of ``profile`` with its fixed description, evidence
         source and remedy (the desired state) and the status the inspection
         observed for it (the effective state), ``unavailable`` where the
@@ -217,6 +217,25 @@ class SetupPlanStore:
         now: int,
     ) -> IssuedSetupPlan | SetupPlanStoreRefusal:
         """Issue one expiring plan bound to ``cli_plan``, or refuse without evicting a record.
+
+        Parameters
+        ----------
+        request : SetupPlanRequest
+            The browser's validated request.
+        binding : SetupPlanBinding
+            Request context the plan is bound to, including its configuration
+            generation.
+        cli_plan : Mapping[str, object]
+            The command-line plan the dashboard plan is built from.
+        now : int
+            Current time, in seconds since the epoch; the plan expires one time-to-live
+            later.
+
+        Returns
+        -------
+        IssuedSetupPlan | SetupPlanStoreRefusal
+            The issued plan with its one-use nonce, or a stable refusal (a duplicate
+            request, a full store, or an unusable token) that evicts no record.
 
         Raises
         ------

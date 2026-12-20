@@ -29,7 +29,7 @@ def serve_attention(path: Path | None) -> FeedResponse:
 
     Parameters
     ----------
-    path : pathlib.Path or None
+    path : Path | None
         Explicit owner-local attention store configured for this dashboard.
 
     Returns

@@ -37,12 +37,12 @@ def load_mirror_grants(path: Path) -> set[str]:
 
     Parameters
     ----------
-    path : pathlib.Path
+    path : Path
         JSON containing version=1 and observers, a list of principal IDs.
 
     Returns
     -------
-    set of str
+    set[str]
         Explicit observers; omission revokes permission.
 
     Raises
@@ -84,12 +84,14 @@ def fleet_mirror_response(
     ----------
     path : str
         One of FLEET_MIRROR_PATHS.
-    authorization : str or None
+    authorization : str | None
         Request bearer; never returned.
     policy : DashboardAccessPolicy
         Current dashboard credentials.
-    export_file, grants_file : pathlib.Path or None
-        Both explicit paths are required; absence disables this feed.
+    export_file : Path | None
+        Explicit mirror export file; without it this feed is disabled.
+    grants_file : Path | None
+        Explicit grants file; without it this feed is disabled.
 
     Returns
     -------
