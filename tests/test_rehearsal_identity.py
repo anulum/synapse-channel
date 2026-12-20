@@ -75,7 +75,86 @@ def test_vector_and_public_refusals() -> None:
         identity(frame_canonical_json(doc) + b" ")
 
 
-@pytest.mark.parametrize("role,pq", [("root", "ml-dsa-87"), ("uwg_service", "ml-dsa-65")])
+# identity() of _role_bundle(role) for the nine roles that predate uwg_witness; adding a
+# role must leave every existing identifier byte for byte unchanged.
+EXISTING_ROLE_DIGESTS = {
+    "root": "0e2e49bb737af3f6582e739d110aea7128b87ff762a472f7b1234ca4d8e01df4",
+    "group_intermediate": "76ce60f9729bda4035ddcf01b4be66e7c569bb12772e84095629ad72f4b26b1e",
+    "committer_seat": "ea2232619e532a4c02425b7742e484d7e8d7893df23182a6045e6ce7450a458e",
+    "reviewer": "01f3c23eaeaa5f2519ef8d9218d35d9ef5310e13f34590f2aa359b246d098604",
+    "release": "15d54d9204e7a3e39232820d64f7147c29ea8c4b3aa3b480212578e80613e299",
+    "rigor_gate": "e48a69366620b844aab4baf061f60d7242f229225f90549bbcee2cb93b201c87",
+    "hub_sequencer": "5a3c81e77210a9a94429ed072deac7ec54488f0358f5fc032e19eebeeda1e16c",
+    "uwg_service": "43094f8166ab42a0881adfea90a90a396e402ef612916db7cd6507a5dba0b5a8",
+    "revocation_delegate": "f9969cbf427afca24579ed804971051446d52ed052e41f995c73790856c59368",
+}
+
+
+def _role_bundle(role: str, pq: str | None = None) -> bytes:
+    """Return a deterministic canonical public bundle for ``role``.
+
+    Parameters
+    ----------
+    role : str
+        The bundle's role.
+    pq : str | None, default=None
+        The post-quantum algorithm; by default the one the role requires.
+
+    Returns
+    -------
+    bytes
+        The canonical bundle, with keys derived from the role name.
+    """
+    chosen = pq or ("ml-dsa-87" if role == "root" else "ml-dsa-65")
+    size = 2592 if chosen == "ml-dsa-87" else 1952
+    seed = hashlib.sha256(role.encode()).digest()
+    key = (hashlib.sha256(seed).digest() * (size // 32 + 1))[:size]
+    public = {"ed25519": base64.b64encode(seed).decode(), chosen: base64.b64encode(key).decode()}
+    return frame_canonical_json(
+        {
+            "schema": "gotm-key-bundle.v1",
+            "role": role,
+            "epoch": 1,
+            "algs": ["ed25519", chosen],
+            "pubkeys": public,
+        }
+    )
+
+
+@pytest.mark.parametrize("role", sorted(EXISTING_ROLE_DIGESTS))
+def test_existing_role_identifiers_are_unchanged(role: str) -> None:
+    """Pin every existing role's public identifiers, byte for byte."""
+    digest = EXISTING_ROLE_DIGESTS[role]
+    pq = "ml-dsa-87" if role == "root" else "ml-dsa-65"
+    stem = f"gotm:key:{role}:e1:{digest}"
+    assert identity(_role_bundle(role)) == {
+        "dry_run": True,
+        "digest64": digest,
+        "stem": stem,
+        "keyids": [f"{stem}:ed25519", f"{stem}:{pq}"],
+    }
+
+
+def test_the_witness_role_is_a_dry_run_ml_dsa_65_role() -> None:
+    """Admit uwg_witness for the dry run only, with ML-DSA-65, as other operational roles."""
+    raw = _role_bundle("uwg_witness")
+    digest = hashlib.sha256(raw).hexdigest()
+    stem = f"gotm:key:uwg_witness:e1:{digest}"
+    assert identity(raw) == {
+        "dry_run": True,
+        "digest64": digest,
+        "stem": stem,
+        "keyids": [f"{stem}:ed25519", f"{stem}:ml-dsa-65"],
+    }
+    with pytest.raises(ValueError, match="invalid algorithms"):
+        identity(_role_bundle("uwg_witness", "ml-dsa-87"))
+    with pytest.raises(ValueError, match="invalid schema or role"):
+        identity(_role_bundle("uwg_witnesses"))
+
+
+@pytest.mark.parametrize(
+    "role,pq", [("root", "ml-dsa-87"), ("uwg_service", "ml-dsa-65"), ("uwg_witness", "ml-dsa-65")]
+)
 @linux_scratch
 def test_rehearsal(tmp_path: Path, capsys: pytest.CaptureFixture[str], role: str, pq: str) -> None:
     """Generate both profiles, reproduce their IDs, and check actual unlink receipts."""

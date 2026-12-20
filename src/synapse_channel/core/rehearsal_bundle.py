@@ -28,6 +28,7 @@ ROLES = (
     "hub_sequencer",
     "uwg_service",
     "revocation_delegate",
+    "uwg_witness",
 )
 LIMITS = ProtectedWriteJsonLimits(8192, 4, 4096, 64)
 

@@ -335,7 +335,9 @@ scope and must be handled by revocation, not reclaim.
 The [Linux rehearsal](cli.md#rehearse-a-hybrid-identity-on-linux) exercises
 key creation without enrolling an identity. Keep the throwaway keys out of
 trust stores. The root role pairs Ed25519 with ML-DSA-87. Other supported
-roles pair Ed25519 with ML-DSA-65.
+roles pair Ed25519 with ML-DSA-65. The `uwg_witness` role exists here only so
+that a witness bundle can be rehearsed: nothing in Synapse Channel enrols,
+delegates or verifies a witness key, and the rehearsal still grants no trust.
 
 `identity keygen --hybrid --dry-run` creates a private directory (0700)
 and unencrypted private files (0600). The custody note in `DRY-RUN.json`
