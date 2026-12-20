@@ -154,7 +154,7 @@
     "package_modules": 1271,
     "public_api_exports": 70,
     "tests": 18101,
-    "version": "0.99.79",
+    "version": "0.99.80",
     "wire_message_types": 149,
     "workflows": 34
   },

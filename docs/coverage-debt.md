@@ -8,17 +8,17 @@ Contact: www.anulum.li | protoscience@anulum.li
 SYNAPSE CHANNEL — files below 100 % real coverage
 -->
 
-# SYNAPSE CHANNEL main at 9d34b412: files below 100 % real coverage
+# SYNAPSE CHANNEL main at 19c43925: files below 100 % real coverage
 
 This page lists every file of SYNAPSE CHANNEL main below 100 % real coverage, as measured by the hosted coverage report.
 
-- **Source:** `9d34b412e4b27b65208cfc3145b7fe57f6e7abf0`.
-- **Measured by:** the hosted combined Linux and Windows coverage report. [CI run 50004372105](https://github.com/anulum/synapse-channel/actions/runs/50004372105)
-- **Report SHA-256:** `81e29d9b0afe3969582d86c15458c06c7e7be3da805a7dc6d9c95aa1f4c7af11` for `coverage.json`.
-- **Totals:** 99.93963 % covered.
-  - Statements: 120538, of which 63 are missing.
-  - Branches: 33532, of which 30 are missing and 16 are partial.
-- **Files below 100 %:** 17.
+- **Source:** `19c43925f97f37f5ef661dc2d1932910b79cabe0`.
+- **Measured by:** the hosted combined Linux and Windows coverage report. [CI run 50364100084](https://github.com/anulum/synapse-channel/actions/runs/50364100084)
+- **Report SHA-256:** `d14985128cf17ce1856006c7379480d9aff17fcde600dc68fa0ec8717f857982` for `coverage.json`.
+- **Totals:** 99.94041 % covered.
+  - Statements: 120800, of which 63 are missing.
+  - Branches: 33592, of which 29 are missing and 15 are partial.
+- **Files below 100 %:** 16.
 
 Each publication updates this list from the complete hosted report. The
 coverage floor rises through tests that exercise real behavior.
@@ -40,5 +40,4 @@ coverage floor rises through tests that exercise real behavior.
 | 1 | 98.68 | `src/synapse_channel/hub_identity_paths.py` | 0 | 1 | 1 |
 | 1 | 98.90 | `src/synapse_channel/mcp/wake_http.py` | 1 | 0 | 0 |
 | 1 | 96.00 | `src/synapse_channel/parent_binding.py` | 0 | 1 | 1 |
-| 1 | 99.61 | `src/synapse_channel/participants/pi_process.py` | 0 | 1 | 1 |
 | 1 | 98.30 | `src/synapse_channel/participants/routing_journal.py` | 0 | 1 | 1 |
