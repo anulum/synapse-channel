@@ -93,17 +93,19 @@ jobs:
       - name: Publish server metadata
         if: steps.existing.outputs.published != 'true'
         run: ./mcp-publisher publish server.json
+      # A new record can take more than a minute to appear (0.99.80 did); retry
+      # the exact-version endpoint for up to twenty attempts, about ten minutes.
       - name: Verify the public registry record
         env:
           RELEASE_VERSION: ${{ steps.release.outputs.version }}
         run: |
-          for attempt in 1 2 3 4 5 6; do
+          for attempt in $(seq 1 20); do
             if PYTHONPATH=. python tools/verify_mcp_registry_release.py \
               --phase registry --expect-version "$RELEASE_VERSION" --json; then
               exit 0
             fi
-            if [[ "$attempt" -lt 6 ]]; then
-              sleep 10
+            if [[ "$attempt" -lt 20 ]]; then
+              sleep 30
             fi
           done
           exit 1

@@ -13,6 +13,11 @@ therefore has two ordered gates: the exact PyPI package must exist first, then t
 registry must expose an active latest record whose server and package versions
 match ``server.json``. This command checks those public boundaries without
 publishing or authenticating.
+
+The registry record is read from its exact-version endpoint,
+``/v0.1/servers/{serverName}/versions/{version}``, which answers 404 until the
+record exists. The registry's search listing can trail a publication by more than
+a minute, so it is not used as evidence.
 """
 
 from __future__ import annotations
@@ -24,7 +29,7 @@ from dataclasses import dataclass
 from http.client import HTTPConnection, HTTPException, HTTPSConnection
 from pathlib import Path
 from typing import Literal, cast
-from urllib.parse import quote, urlencode, urlsplit
+from urllib.parse import quote, urlsplit
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 REGISTRY_NAME = "io.github.anulum/synapse-channel"
@@ -33,9 +38,6 @@ PYPI_PACKAGE = "synapse-channel"
 OWNERSHIP_MARKER = f"mcp-name: {REGISTRY_NAME}"
 OFFICIAL_PYPI_API = "https://pypi.org/pypi"
 OFFICIAL_REGISTRY_API = "https://registry.modelcontextprotocol.io/v0.1/servers"
-# The registry pages search results (30 per page today); a long version history
-# moves the newest record off the first page, so the search follows the cursor.
-REGISTRY_MAX_PAGES = 100
 
 Phase = Literal["package", "registry"]
 JsonFetcher = Callable[[str, float], Mapping[str, object]]
@@ -47,6 +49,14 @@ class ReleaseContractError(ValueError):
 
 class VerificationUnavailable(RuntimeError):
     """Raised when public verification evidence cannot be retrieved or decoded."""
+
+
+class EvidenceNotFound(VerificationUnavailable):
+    """Raised when a public endpoint answers that the requested record does not exist.
+
+    The registry phase reads this HTTP 404 as "not published yet"; every other
+    caller still treats it as unavailable evidence.
+    """
 
 
 @dataclass(frozen=True)
@@ -178,6 +188,8 @@ def fetch_json(url: str, timeout: float) -> Mapping[str, object]:
         )
         response = connection.getresponse()
         payload = response.read()
+        if response.status == 404:
+            raise EvidenceNotFound(f"HTTP 404 from {url}")
         if not 200 <= response.status < 300:
             raise VerificationUnavailable(f"HTTP {response.status} from {url}")
     except VerificationUnavailable:
@@ -203,72 +215,11 @@ def _pypi_url(base: str, contract: ReleaseContract) -> str:
     return f"{base.rstrip('/')}/{package}/{version}/json"
 
 
-def _registry_url(endpoint: str, contract: ReleaseContract, cursor: str | None = None) -> str:
-    """Return the official registry search endpoint for the exact server name."""
-    separator = "&" if "?" in endpoint else "?"
-    query = {"search": contract.name}
-    if cursor is not None:
-        query["cursor"] = cursor
-    return f"{endpoint}{separator}{urlencode(query)}"
-
-
-def _exact_registry_entry(
-    payload: Mapping[str, object], contract: ReleaseContract, url: str
-) -> Mapping[str, object] | None:
-    """Return the record on one search page whose name and version both match."""
-    servers = payload.get("servers")
-    if not isinstance(servers, list):
-        raise VerificationUnavailable(f"registry page from {url} has no server list")
-    for value in servers:
-        entry = _mapping(value)
-        server = _mapping(entry.get("server")) if entry is not None else None
-        if (
-            server is not None
-            and server.get("name") == contract.name
-            and server.get("version") == contract.version
-        ):
-            return entry
-    return None
-
-
-def _next_registry_cursor(payload: Mapping[str, object], url: str) -> str | None:
-    """Return the opaque next-page cursor, or None on the last page."""
-    metadata = _mapping(payload.get("metadata"))
-    cursor = metadata.get("nextCursor") if metadata is not None else None
-    if cursor is None:
-        return None
-    if not isinstance(cursor, str) or not cursor:
-        raise VerificationUnavailable(f"invalid registry page cursor from {url}")
-    return cursor
-
-
-def _find_registry_entry(
-    contract: ReleaseContract,
-    *,
-    endpoint: str,
-    timeout: float,
-    fetcher: JsonFetcher,
-) -> tuple[str, Mapping[str, object] | None]:
-    """Search every result page for the exact record; fail loudly on a cursor loop.
-
-    Returns the URL of the page that holds the record, or of the last page read
-    when no page holds it, together with the record or ``None``.
-    """
-    cursor: str | None = None
-    seen: set[str] = set()
-    for _page in range(REGISTRY_MAX_PAGES):
-        url = _registry_url(endpoint, contract, cursor)
-        payload = fetcher(url, timeout)
-        exact = _exact_registry_entry(payload, contract, url)
-        if exact is not None:
-            return url, exact
-        cursor = _next_registry_cursor(payload, url)
-        if cursor is None:
-            return url, None
-        if cursor in seen:
-            raise VerificationUnavailable(f"registry pagination repeated cursor {cursor!r}")
-        seen.add(cursor)
-    raise VerificationUnavailable(f"registry search exceeded {REGISTRY_MAX_PAGES} result pages")
+def _registry_url(endpoint: str, contract: ReleaseContract) -> str:
+    """Return the official registry endpoint of the exact server name and version."""
+    name = quote(contract.name, safe="")
+    version = quote(contract.version, safe="")
+    return f"{endpoint.rstrip('/')}/{name}/versions/{version}"
 
 
 def _verify_pypi(
@@ -310,6 +261,30 @@ def _verify_pypi(
     return url, file_types, errors
 
 
+def _official_state(record: Mapping[str, object]) -> tuple[str | None, bool | None, str | None]:
+    """Return the registry's status, latest flag and publication time for one record.
+
+    Each value is ``None`` when the record's official metadata does not carry it in
+    the expected type, so the caller reports it as missing rather than inferring it.
+    """
+    meta = _mapping(record.get("_meta"))
+    official = (
+        _mapping(meta.get("io.modelcontextprotocol.registry/official"))
+        if meta is not None
+        else None
+    )
+    if official is None:
+        return None, None, None
+    status = official.get("status")
+    is_latest = official.get("isLatest")
+    published = official.get("publishedAt")
+    return (
+        str(status) if status is not None else None,
+        is_latest if isinstance(is_latest, bool) else None,
+        str(published) if published is not None else None,
+    )
+
+
 def _verify_registry(
     contract: ReleaseContract,
     *,
@@ -318,30 +293,21 @@ def _verify_registry(
     fetcher: JsonFetcher,
 ) -> tuple[str, str | None, bool | None, str | None, list[str]]:
     """Return official-registry evidence and exact immutable-record mismatches."""
-    url, exact = _find_registry_entry(contract, endpoint=endpoint, timeout=timeout, fetcher=fetcher)
-    if exact is None:
+    url = _registry_url(endpoint, contract)
+    try:
+        exact = fetcher(url, timeout)
+    except EvidenceNotFound:
         return url, None, None, None, ["official registry has no exact-version server record"]
 
     server = _mapping(exact.get("server"))
-    meta = _mapping(exact.get("_meta"))
-    official = (
-        _mapping(meta.get("io.modelcontextprotocol.registry/official"))
-        if meta is not None
-        else None
-    )
-    packages = server.get("packages") if server is not None else None
+    if server is None:
+        raise VerificationUnavailable(f"registry record from {url} has no server object")
+    packages = server.get("packages")
     package = _mapping(packages[0]) if isinstance(packages, list) and len(packages) == 1 else None
-    status = (
-        str(official.get("status")) if official and official.get("status") is not None else None
-    )
-    is_latest = official.get("isLatest") if official is not None else None
-    latest = is_latest if isinstance(is_latest, bool) else None
-    published = (
-        str(official.get("publishedAt"))
-        if official and official.get("publishedAt") is not None
-        else None
-    )
+    status, latest, published = _official_state(exact)
     errors: list[str] = []
+    if server.get("name") != contract.name or server.get("version") != contract.version:
+        errors.append("official registry answered with another server name or version")
     if package is None or (
         package.get("registryType") != "pypi"
         or package.get("identifier") != contract.package

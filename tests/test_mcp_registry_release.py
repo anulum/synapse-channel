@@ -18,8 +18,8 @@ from threading import Thread
 import pytest
 from tools.mcp_registry_release import (
     OWNERSHIP_MARKER,
-    REGISTRY_MAX_PAGES,
     REGISTRY_NAME,
+    EvidenceNotFound,
     ReleaseContractError,
     VerificationUnavailable,
     fetch_json,
@@ -29,6 +29,8 @@ from tools.mcp_registry_release import (
 from tools.verify_mcp_registry_release import main
 
 _VERSION = "0.99.7"
+# The registry's exact-version endpoint, with the server name's slash encoded.
+_RECORD = "/v0.1/servers/io.github.anulum%2Fsynapse-channel/versions/"
 
 
 class _FixtureServer(ThreadingHTTPServer):
@@ -121,38 +123,39 @@ def _pypi(
 
 def _registry(
     *,
+    name: str = REGISTRY_NAME,
     version: str = _VERSION,
     status: str = "active",
     latest: bool = True,
     package: str = "synapse-channel",
     published: str | None = "2026-07-14T10:00:00Z",
 ) -> object:
+    """Return one record in the shape of the registry's exact-version endpoint."""
     official: dict[str, object] = {"status": status, "isLatest": latest}
     if published is not None:
         official["publishedAt"] = published
     return {
-        "servers": [
-            {
-                "server": {
-                    "name": REGISTRY_NAME,
+        "server": {
+            "name": name,
+            "version": version,
+            "packages": [
+                {
+                    "registryType": "pypi",
+                    "identifier": package,
                     "version": version,
-                    "packages": [
-                        {
-                            "registryType": "pypi",
-                            "identifier": package,
-                            "version": version,
-                            "transport": {"type": "stdio"},
-                        }
-                    ],
-                },
-                "_meta": {"io.modelcontextprotocol.registry/official": official},
-            }
-        ]
+                    "transport": {"type": "stdio"},
+                }
+            ],
+        },
+        "_meta": {"io.modelcontextprotocol.registry/official": official},
     }
 
 
 def _routes(
-    *, pypi: object | None = None, registry: object | None = None
+    *,
+    pypi: object | None = None,
+    registry: object | None = None,
+    registry_path_version: str = _VERSION,
 ) -> dict[str, tuple[int, bytes]]:
     routes = {
         f"/pypi/synapse-channel/{_VERSION}/json": (
@@ -161,10 +164,7 @@ def _routes(
         )
     }
     if registry is not None:
-        routes["/v0.1/servers?search=io.github.anulum%2Fsynapse-channel"] = (
-            200,
-            _json_payload(registry),
-        )
+        routes[f"{_RECORD}{registry_path_version}"] = (200, _json_payload(registry))
     return routes
 
 
@@ -261,6 +261,7 @@ def test_registry_phase_verifies_active_latest_exact_version_over_http(tmp_path:
     assert result.registry_status == "active"
     assert result.registry_is_latest is True
     assert result.registry_published_at == "2026-07-14T10:00:00Z"
+    assert result.registry_url == f"{base}{_RECORD}{_VERSION}"
     assert result.as_json()["ok"] is True
 
 
@@ -288,6 +289,36 @@ def test_verifier_reports_package_and_registry_contract_mismatches(tmp_path: Pat
     assert "publication timestamp" in joined
 
 
+@pytest.mark.parametrize(
+    "meta",
+    (
+        {},
+        {"io.modelcontextprotocol.registry/official": {"status": "active", "isLatest": "true"}},
+    ),
+)
+def test_registry_record_without_typed_official_metadata_is_not_published(
+    tmp_path: Path, meta: object
+) -> None:
+    # Missing or mistyped official metadata is reported, never read as active and latest.
+    _write_contract(tmp_path)
+    contract = load_contract(tmp_path)
+    record = _registry()
+    assert isinstance(record, dict)
+    record["_meta"] = meta
+    with _serve(_routes(registry=record)) as base:
+        result = verify_distribution(
+            contract,
+            phase="registry",
+            pypi_api_base=f"{base}/pypi",
+            registry_api=f"{base}/v0.1/servers",
+        )
+
+    assert result.registry_is_latest is None
+    assert result.registry_published_at is None
+    assert "official registry record is not marked latest" in result.errors
+    assert "official registry record lacks its publication timestamp" in result.errors
+
+
 def test_pypi_response_without_info_or_files_fails_closed(tmp_path: Path) -> None:
     _write_contract(tmp_path)
     contract = load_contract(tmp_path)
@@ -306,85 +337,10 @@ def test_pypi_response_without_info_or_files_fails_closed(tmp_path: Path) -> Non
 
 
 def test_registry_phase_refuses_to_infer_publication_from_an_older_record(tmp_path: Path) -> None:
+    # Only 0.99.2 exists, so the exact endpoint for 0.99.7 answers 404.
     _write_contract(tmp_path)
     contract = load_contract(tmp_path)
-    with _serve(_routes(registry=_registry(version="0.99.2"))) as base:
-        result = verify_distribution(
-            contract,
-            phase="registry",
-            pypi_api_base=f"{base}/pypi",
-            registry_api=f"{base}/v0.1/servers",
-        )
-
-    assert result.errors == ("official registry has no exact-version server record",)
-
-
-def test_registry_response_without_a_server_list_is_unavailable_evidence(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    # A malformed page proves nothing about the record, so it is not reported as absent.
-    _write_contract(tmp_path)
-    with _serve(_routes(registry={"metadata": {"count": 0}})) as base:
-        code = main(
-            ["--phase", "registry"],
-            root=tmp_path,
-            pypi_api_base=f"{base}/pypi",
-            registry_api=f"{base}/v0.1/servers",
-        )
-
-    assert code == 2
-    assert "has no server list" in capsys.readouterr().err
-
-
-_SEARCH = "/v0.1/servers?search=io.github.anulum%2Fsynapse-channel"
-
-
-def _page(servers: object, cursor: object | None = None) -> bytes:
-    metadata: dict[str, object] = {"count": len(servers) if isinstance(servers, list) else 0}
-    if cursor is not None:
-        metadata["nextCursor"] = cursor
-    return _json_payload({"servers": servers, "metadata": metadata})
-
-
-def _servers(registry: object) -> object:
-    assert isinstance(registry, dict)
-    return registry["servers"]
-
-
-def test_registry_phase_follows_the_cursor_to_a_record_beyond_the_first_page(
-    tmp_path: Path,
-) -> None:
-    # The live registry returns 30 records per page; release 31 sits on page two.
-    _write_contract(tmp_path)
-    contract = load_contract(tmp_path)
-    routes = _routes()
-    cursor = f"{REGISTRY_NAME}:0.99.6"
-    routes[_SEARCH] = (200, _page(_servers(_registry(version="0.99.6")), cursor))
-    routes[f"{_SEARCH}&cursor=io.github.anulum%2Fsynapse-channel%3A0.99.6"] = (
-        200,
-        _page(_servers(_registry())),
-    )
-    with _serve(routes) as base:
-        result = verify_distribution(
-            contract,
-            phase="registry",
-            pypi_api_base=f"{base}/pypi",
-            registry_api=f"{base}/v0.1/servers",
-        )
-
-    assert result.ok is True
-    assert result.registry_status == "active"
-    assert result.registry_url.endswith(
-        f"{_SEARCH}&cursor=io.github.anulum%2Fsynapse-channel%3A0.99.6"
-    )
-
-
-def test_registry_phase_reports_absence_only_after_the_last_page(tmp_path: Path) -> None:
-    _write_contract(tmp_path)
-    contract = load_contract(tmp_path)
-    routes = _routes()
-    routes[_SEARCH] = (200, _page(_servers(_registry(version="0.99.5")), "page-2"))
-    routes[f"{_SEARCH}&cursor=page-2"] = (200, _page(_servers(_registry(version="0.99.6"))))
+    routes = _routes(registry=_registry(version="0.99.2"), registry_path_version="0.99.2")
     with _serve(routes) as base:
         result = verify_distribution(
             contract,
@@ -394,43 +350,53 @@ def test_registry_phase_reports_absence_only_after_the_last_page(tmp_path: Path)
         )
 
     assert result.errors == ("official registry has no exact-version server record",)
-    assert result.registry_url.endswith(f"{_SEARCH}&cursor=page-2")
+    assert result.registry_url == f"{base}{_RECORD}{_VERSION}"
+    assert result.registry_status is None
 
 
 @pytest.mark.parametrize(
-    ("second_page", "message"),
-    (
-        (_page([], "page-2"), "repeated cursor"),
-        (_page([], 7), "invalid registry page cursor"),
-        (_page([], ""), "invalid registry page cursor"),
-    ),
+    ("name", "version"),
+    ((REGISTRY_NAME, "0.99.6"), ("io.github.other/server", _VERSION)),
 )
-def test_registry_pagination_faults_are_unavailable_evidence(
-    tmp_path: Path, second_page: bytes, message: str
+def test_registry_record_for_another_server_or_version_is_drift(
+    tmp_path: Path, name: str, version: str
 ) -> None:
     _write_contract(tmp_path)
     contract = load_contract(tmp_path)
-    routes = _routes()
-    routes[_SEARCH] = (200, _page([], "page-2"))
-    routes[f"{_SEARCH}&cursor=page-2"] = (200, second_page)
-    with _serve(routes) as base:
-        with pytest.raises(VerificationUnavailable, match=message):
-            verify_distribution(
-                contract,
-                phase="registry",
-                pypi_api_base=f"{base}/pypi",
-                registry_api=f"{base}/v0.1/servers",
-            )
+    with _serve(_routes(registry=_registry(name=name, version=version))) as base:
+        result = verify_distribution(
+            contract,
+            phase="registry",
+            pypi_api_base=f"{base}/pypi",
+            registry_api=f"{base}/v0.1/servers",
+        )
+
+    assert "official registry answered with another server name or version" in result.errors
 
 
-def test_registry_search_stops_at_the_page_bound(
+def test_registry_record_without_a_server_object_is_unavailable_evidence(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # A malformed record proves nothing about publication, so it is not reported as absent.
+    _write_contract(tmp_path)
+    with _serve(_routes(registry={"_meta": {}})) as base:
+        code = main(
+            ["--phase", "registry"],
+            root=tmp_path,
+            pypi_api_base=f"{base}/pypi",
+            registry_api=f"{base}/v0.1/servers",
+        )
+
+    assert code == 2
+    assert "has no server object" in capsys.readouterr().err
+
+
+def test_registry_failure_other_than_absence_is_unavailable_evidence(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     _write_contract(tmp_path)
     routes = _routes()
-    routes[_SEARCH] = (200, _page([], "c0"))
-    for index in range(REGISTRY_MAX_PAGES):
-        routes[f"{_SEARCH}&cursor=c{index}"] = (200, _page([], f"c{index + 1}"))
+    routes[f"{_RECORD}{_VERSION}"] = (503, b'{"error":"down"}')
     with _serve(routes) as base:
         code = main(
             ["--phase", "registry"],
@@ -440,7 +406,7 @@ def test_registry_search_stops_at_the_page_bound(
         )
 
     assert code == 2
-    assert f"exceeded {REGISTRY_MAX_PAGES} result pages" in capsys.readouterr().err
+    assert "HTTP 503" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize(
@@ -449,8 +415,33 @@ def test_registry_search_stops_at_the_page_bound(
 )
 def test_fetch_json_reports_public_evidence_as_unavailable(status: int, payload: bytes) -> None:
     with _serve({"/evidence": (status, payload)}) as base:
-        with pytest.raises(VerificationUnavailable):
+        with pytest.raises(VerificationUnavailable) as raised:
             fetch_json(f"{base}/evidence", 2.0)
+
+    assert not isinstance(raised.value, EvidenceNotFound)
+
+
+def test_fetch_json_sends_the_query_string_with_the_path() -> None:
+    with _serve({"/evidence?page=2&name=a%2Fb": (200, b'{"page": 2}')}) as base:
+        assert fetch_json(f"{base}/evidence?page=2&name=a%2Fb", 2.0) == {"page": 2}
+
+
+def test_fetch_json_names_a_missing_record_as_not_found() -> None:
+    with _serve({}) as base:
+        with pytest.raises(EvidenceNotFound, match="HTTP 404"):
+            fetch_json(f"{base}/missing", 2.0)
+
+
+def test_a_missing_pypi_release_stays_unavailable_evidence(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Only the registry phase reads 404 as "not yet published"; PyPI is a precondition.
+    _write_contract(tmp_path)
+    with _serve({}) as base:
+        code = main(["--phase", "package"], root=tmp_path, pypi_api_base=f"{base}/pypi")
+
+    assert code == 2
+    assert "HTTP 404" in capsys.readouterr().err
 
 
 def test_fetch_json_refuses_non_http_urls_and_connection_failures() -> None:
@@ -479,7 +470,7 @@ def test_cli_exit_codes_separate_match_drift_and_unavailable(
         evidence = json.loads(capsys.readouterr().out)
         assert evidence["ok"] is True
 
-    with _serve(_routes(registry={"servers": []})) as base:
+    with _serve(_routes()) as base:
         assert (
             main(
                 ["--phase", "registry"],

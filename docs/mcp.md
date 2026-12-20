@@ -623,13 +623,15 @@ action: preparation and validation do not authorise it.
    ```
 
 The verifier exits `0` only when the requested boundary matches, `1` for public
-metadata drift, and `2` when local metadata or public evidence is unavailable.
-The underlying exact-name query remains useful for independent inspection:
+metadata drift (including a record that does not exist yet), and `2` when local
+metadata or public evidence is unavailable. It reads the registry's exact-version
+endpoint, which answers `404` until the record exists. The registry's search
+listing can trail a publication by more than a minute, so the verifier does not
+use it, and the workflow keeps retrying the exact record for up to ten minutes.
+The same endpoint serves independent inspection:
 
 ```bash
-curl --get --data-urlencode \
-  'search=io.github.anulum/synapse-channel' \
-  https://registry.modelcontextprotocol.io/v0.1/servers
+curl "https://registry.modelcontextprotocol.io/v0.1/servers/io.github.anulum%2Fsynapse-channel/versions/$RELEASE_VERSION"
 ```
 
 ## Surface audit

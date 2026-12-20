@@ -1,0 +1,1 @@
+The MCP registry release check now reads the registry's exact-version record instead of its search listing, which trailed the 0.99.80 publication by more than a minute. The publication workflow retries that record for up to ten minutes.
