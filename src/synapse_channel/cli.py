@@ -324,6 +324,20 @@ _ALLOWED_CLI_PLUGINS: dict[str, str] = {
 }
 
 
+def allowlisted_plugin_commands() -> frozenset[str]:
+    """Return the top-level commands an approved external plugin may provide.
+
+    Each command is live only while its approved distribution is installed; the
+    command-line reference documents it either way.
+
+    Returns
+    -------
+    frozenset[str]
+        The allowlisted plugin command names, such as ``work``.
+    """
+    return frozenset(_ALLOWED_CLI_PLUGINS)
+
+
 def _builtin_commands() -> frozenset[str]:
     """Return the complete set of built-in top-level command names."""
     return frozenset(command for _spec, commands in _REGISTRATION_UNITS for command in commands)

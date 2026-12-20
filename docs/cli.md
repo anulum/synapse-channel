@@ -82,6 +82,7 @@ and unknown commands still load the whole command table.
 | `synapse route-task` | Recommend agents for a board task using local capability signals. |
 | `synapse resource-bids` | Rank live resource offers for a board task without reserving capacity. |
 | `synapse memory-recall` | Recall matching durable memory records from a local event store. |
+| `synapse work` | Optional: offline work-graph planning, validation and draft review, served by the separately installed `ordinantia` package; see [Offline work-graph review](#offline-work-graph-review-optional). |
 | `synapse feed` | `read` prints one page of the hub's forward event feed (findings and marked chat) after a cursor bound to the hub and its journal instance; `ack` records, durably, the highest sequence a consumer has ingested; `bind` moves a legacy, sequence-only position onto a bound cursor once, by proof of its last row. Needs the `feed-read` grant. Experimental. See [The forward event feed](protocol.md#the-forward-event-feed). |
 | `synapse send` | Connect, send one message, optionally await replies, and exit. |
 | `synapse wait` | Block until a message addressed to you arrives, then exit (a wake trigger). |
@@ -3963,6 +3964,35 @@ same `--idem-key` and unchanged request if an explicit retry is required.
 
 These are per-request results; `synapse health` remains a welcome-handshake
 liveness probe. Doctor's roster query also treats a missing reply as unavailable.
+
+## Offline work-graph review (optional)
+
+`synapse work` exists only when the `ordinantia` package is installed. Synapse
+loads it through an explicit allowlist that names both the command and the
+distribution, checks the distribution before importing anything, and never lets
+it replace a built-in command. Without the package, `synapse work` is an unknown
+command and every other command works as before. Its subcommands are offline:
+they read local files and write a report to standard output.
+
+`review-drafts` checks a JSON array of up to 1000 draft work definitions for
+gaps without admitting any of them. Pin the exact draft bytes, and for a closed
+migration also the registry snapshot the drafts are checked against:
+
+```bash
+synapse work review-drafts --file drafts.json \
+  --expect-source-sha256 <sha256 of drafts.json> \
+  --closed-migration registries/ \
+  --expect-registry-sha256 <registry snapshot sha256>
+```
+
+The report is canonical JSON with `mode: offline`, `draft_only: true`, an empty
+`permitted_effects` list, the source and registry digests and the findings by
+one-based position, without the drafts' values. `--closed-migration` checks the
+drafts against the registries and requires a closed dependency graph. A changed
+draft file or registry snapshot refuses the run; `--expect-registry-sha256`
+without `--closed-migration` is refused. The command exits `2` when any finding
+remains. A clean report is still only a draft review: nothing is admitted,
+claimed or written to the hub.
 
 ## Managing the task plan
 

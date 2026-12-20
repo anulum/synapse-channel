@@ -20,7 +20,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from synapse_channel.cli import build_parser
+from synapse_channel.cli import allowlisted_plugin_commands, build_parser
 
 ROOT = Path(__file__).resolve().parents[1]
 _CLI_DOC = ROOT / "docs" / "cli.md"
@@ -50,9 +50,19 @@ def test_every_live_command_is_documented_in_the_cli_reference() -> None:
 
 
 def test_cli_reference_mentions_no_unknown_command() -> None:
-    # the reverse guard: a removed/typo'd command cannot linger in cli.md
-    stale = sorted(_documented_commands() - _live_commands())
+    # the reverse guard: a removed/typo'd command cannot linger in cli.md; an
+    # allowlisted plugin command stays documented while its package is absent
+    known = _live_commands() | allowlisted_plugin_commands()
+    stale = sorted(_documented_commands() - known)
     assert stale == [], f"docs/cli.md names non-existent commands: {stale}"
+
+
+def test_every_allowlisted_plugin_command_is_documented_installed_or_not() -> None:
+    # an optional command is user-visible once its package is installed, so the
+    # reference must cover it even where that package is missing, as in CI
+    assert allowlisted_plugin_commands() == {"work"}
+    missing = sorted(allowlisted_plugin_commands() - _documented_commands())
+    assert missing == [], f"docs/cli.md lacks allowlisted plugin commands: {missing}"
 
 
 def test_cli_reference_states_the_auth_timeout_reap_window() -> None:
