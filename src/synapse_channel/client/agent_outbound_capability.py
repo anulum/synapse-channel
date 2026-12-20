@@ -10,10 +10,15 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, TypeAlias
 
 from synapse_channel.client.agent_outbound_types import _OutboundAgent
 from synapse_channel.core.protocol import MessageType
+
+CapabilityContracts: TypeAlias = (
+    tuple[Mapping[str, Any], ...] | list[Mapping[str, Any]] | Mapping[str, Mapping[str, Any]]
+)
+"""Declarative task-class contracts: a sequence of contracts, or one mapping."""
 
 __all__ = ["AgentCapabilityMixin"]
 
@@ -28,10 +33,7 @@ class AgentCapabilityMixin:
         skills: tuple[str, ...] | list[str] = (),
         task_classes: tuple[str, ...] | list[str] = (),
         model: str = "",
-        contracts: tuple[Mapping[str, Any], ...]
-        | list[Mapping[str, Any]]
-        | Mapping[str, Mapping[str, Any]]
-        | None = None,
+        contracts: CapabilityContracts | None = None,
         meta: dict[str, Any] | None = None,
         manifest_digest: str = "",
         persist: bool = False,
@@ -50,7 +52,7 @@ class AgentCapabilityMixin:
             Routing classes this agent can serve.
         model : str, default=""
             Backing model or runtime label.
-        contracts : tuple, list, mapping, or None, optional
+        contracts : CapabilityContracts | None, default=None
             Declarative task-class contracts. Lists are forwarded as JSON arrays;
             mappings may either be one contract or a task-class keyed mapping.
         meta : dict[str, Any] | None, default=None

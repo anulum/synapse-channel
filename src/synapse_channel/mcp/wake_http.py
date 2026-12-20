@@ -24,6 +24,7 @@ import threading
 import time
 from os import _exit
 from pathlib import Path
+from typing import ClassVar
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request
@@ -39,11 +40,18 @@ MAX_WAKE_INPUT_BYTES = 65536
 """Maximum private pipe input, including endpoint paths and exact pointer body."""
 
 
+STRICT_FROZEN_MODEL = ConfigDict(extra="forbid", frozen=True, strict=True)
+"""Pydantic settings of the remote HTTP models: no unknown fields, immutable, no coercion."""
+
+
 class WakeEndpoint(BaseModel):
     """Hold one operator-owned webhook target and private signing-key location.
 
     Attributes
     ----------
+    model_config : ClassVar[ConfigDict], default=STRICT_FROZEN_MODEL
+        Pydantic settings: unknown fields are refused, instances are immutable
+        and values are never coerced.
     url : str, default=Field(min_length=1, max_length=2048, repr=False)
         HTTPS destination; query credentials, userinfo and fragments are refused.
     signing_key_file : str, default=Field(min_length=1, max_length=4096, repr=False)
@@ -54,7 +62,7 @@ class WakeEndpoint(BaseModel):
         Explicit private-network and plaintext opt-in for local test receivers.
     """
 
-    model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
+    model_config: ClassVar[ConfigDict] = STRICT_FROZEN_MODEL
     url: str = Field(min_length=1, max_length=2048, repr=False)
     signing_key_file: str = Field(min_length=1, max_length=4096, repr=False)
     ca_file: str | None = Field(default=None, min_length=1, max_length=4096, repr=False)
@@ -80,7 +88,7 @@ class WakeEndpoint(BaseModel):
 class WakeHttpRequest(BaseModel):
     """Validate the bounded, credential-free envelope passed over the private pipe."""
 
-    model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
+    model_config: ClassVar[ConfigDict] = STRICT_FROZEN_MODEL
     endpoint: WakeEndpoint
     delivery_id: str = Field(pattern=r"^msg_[0-9a-f]{32}$")
     body: str = Field(min_length=1, max_length=MAX_WAKE_BODY_BYTES, repr=False)

@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import ClassVar
 from urllib.parse import urlsplit
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
@@ -19,7 +20,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 from synapse_channel.core.errors import SynapseError
 from synapse_channel.core.protocol import loads_document
 from synapse_channel.core.secret_files import SecretFileError, read_secret_file
-from synapse_channel.mcp.wake_http import WakeEndpoint
+from synapse_channel.mcp.wake_http import STRICT_FROZEN_MODEL, WakeEndpoint
 
 READ_TOOLS = frozenset(
     {"synapse_board", "synapse_state", "synapse_manifest", "synapse_directory", "synapse_status"}
@@ -54,6 +55,9 @@ class RemoteSeat(BaseModel):
 
     Attributes
     ----------
+    model_config : ClassVar[ConfigDict], default=STRICT_FROZEN_MODEL
+        Pydantic settings: unknown fields are refused, instances are immutable
+        and values are never coerced.
     seat : str, default=Field(min_length=3, max_length=256)
         Exact project-qualified hub identity; never selected by the client.
     identity_key_file : str, default=Field(min_length=1, max_length=4096)
@@ -69,7 +73,7 @@ class RemoteSeat(BaseModel):
         grant is also required; no HTTP client may supply this profile.
     """
 
-    model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
+    model_config: ClassVar[ConfigDict] = STRICT_FROZEN_MODEL
     seat: str = Field(min_length=3, max_length=256)
     identity_key_file: str = Field(min_length=1, max_length=4096)
     identity_key_id: str = Field(min_length=1, max_length=256)
@@ -92,6 +96,9 @@ class RemoteSubject(BaseModel):
 
     Attributes
     ----------
+    model_config : ClassVar[ConfigDict], default=STRICT_FROZEN_MODEL
+        Pydantic settings: unknown fields are refused, instances are immutable
+        and values are never coerced.
     projects : dict[str, RemoteSeat], default=Field(min_length=1, max_length=16)
         Project-specific identities and action grants.
     enabled : bool, default=True
@@ -100,7 +107,7 @@ class RemoteSubject(BaseModel):
         Tokens issued at or before this UTC epoch are revoked.
     """
 
-    model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
+    model_config: ClassVar[ConfigDict] = STRICT_FROZEN_MODEL
     projects: dict[str, RemoteSeat] = Field(min_length=1, max_length=16)
     enabled: bool = True
     revoked_before: int = Field(default=0, ge=0)
@@ -123,6 +130,9 @@ class HttpAuthConfig(BaseModel):
 
     Attributes
     ----------
+    model_config : ClassVar[ConfigDict], default=STRICT_FROZEN_MODEL
+        Pydantic settings: unknown fields are refused, instances are immutable
+        and values are never coerced.
     issuer : str, default=Field(max_length=2048)
         Exact HTTPS issuer, without query or fragment.
     resource : str, default=Field(max_length=2048)
@@ -137,7 +147,7 @@ class HttpAuthConfig(BaseModel):
         Maximum lifetime and age accepted for an access token.
     """
 
-    model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
+    model_config: ClassVar[ConfigDict] = STRICT_FROZEN_MODEL
     issuer: str = Field(max_length=2048)
     resource: str = Field(max_length=2048)
     public_keys: dict[str, str] = Field(min_length=1, max_length=8)
