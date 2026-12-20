@@ -72,6 +72,11 @@ class OwnedWorkIndex:
     kind : WorkKind
         Native record family. Each entry belongs to both its exact owner's
         all-work bucket and its owner's explicit project bucket.
+
+    Raises
+    ------
+    ValueError
+        If ``kind`` is neither ``"tasks"`` nor ``"claims"``.
     """
 
     def __init__(self, kind: WorkKind) -> None:

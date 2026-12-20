@@ -73,6 +73,13 @@ class ProtectedWriteTransitionHandler:
     sign_response : Callable[[dict[str, object]], Mapping[str, object]]
         I/O-free authority signer for the durable response.
 
+    Raises
+    ------
+    ValueError
+        If ``hub`` has no durable journal, ``enrollment_revision`` or
+        ``writer_principal`` is empty, ``operator_principals`` is not a
+        frozenset, or ``writer_principal`` is one of the operator principals.
+
     Notes
     -----
     A prebegin revoke is effective because the authority has accepted no begin.

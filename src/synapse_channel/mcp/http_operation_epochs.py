@@ -63,6 +63,12 @@ class HttpOperationEpochStore:
     limit : int, default=MAX_OPERATION_EPOCHS
         Retained operation fences, from one through 1024, oldest evicted first.
 
+    Raises
+    ------
+    ValueError
+        If ``scope`` is empty or longer than 8192 characters, or ``limit`` is not an
+        integer from 1 through 1024.
+
     Notes
     -----
     Keys hash hub identity and native operation identity; no token, message body

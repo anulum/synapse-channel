@@ -43,6 +43,12 @@ class ProtectedWriteUnixIngress:
     max_connections : int, default=32
         Positive concurrent request bound, at most 128.
 
+    Raises
+    ------
+    ValueError
+        If ``allowed_uids`` is not a frozenset of 1 through 128 non-negative
+        integers, or ``max_connections`` is not an integer from 1 through 128.
+
     Notes
     -----
     Peer UID permission does not replace per-frame signatures, current session

@@ -66,6 +66,15 @@ class ProtectedWriteRecoverHandler:
     sign_response : Callable[[dict[str, object]], Mapping[str, object]]
         I/O-free trusted authority signer.
 
+    Raises
+    ------
+    ValueError
+        If ``hub`` has no durable journal, ``policy`` has no recovery evidence
+        verifier, ``effects`` and ``policy`` carry different limits,
+        ``recovery_principals`` is not a non-empty frozenset, or ``writer`` is
+        not a pair of non-empty strings whose principal is outside
+        ``recovery_principals``.
+
     Notes
     -----
     This handler transfers journal custody, not physical execution authority.

@@ -82,6 +82,12 @@ class ProtectedWriteStatus:
     max_reservations : int
         Explicit bound on state inspected for transaction-based lookup.
 
+    Raises
+    ------
+    ValueError
+        If ``hub`` has no durable journal, or ``max_reservations`` is not a
+        positive integer.
+
     Notes
     -----
     Visibility belongs to the enrolled transaction scope, shared by its authorized

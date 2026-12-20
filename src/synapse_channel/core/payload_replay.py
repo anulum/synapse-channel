@@ -150,6 +150,12 @@ class PayloadReplayGuard:
         Ledger capacity; see :data:`DEFAULT_PAYLOAD_REPLAY_CAPACITY`.
     future_skew_seconds : float, default=DEFAULT_PAYLOAD_FUTURE_SKEW_SECONDS
         Allowed sender-clock lead; see :data:`DEFAULT_PAYLOAD_FUTURE_SKEW_SECONDS`.
+
+    Raises
+    ------
+    ValueError
+        If ``window_seconds`` is not finite and positive, or
+        ``future_skew_seconds`` is not finite and non-negative.
     """
 
     def __init__(

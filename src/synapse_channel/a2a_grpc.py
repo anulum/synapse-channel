@@ -393,6 +393,12 @@ class A2AGrpcClient:
         Shared bearer sent in ``authorization`` request metadata.
     timeout_seconds : float, default=DEFAULT_GRPC_TIMEOUT_SECONDS
         Finite deadline applied to every call.
+
+    Raises
+    ------
+    ValueError
+        If ``timeout_seconds`` is not finite and positive, or ``bearer_token``
+        is an empty string.
     """
 
     def __init__(

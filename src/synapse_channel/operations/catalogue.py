@@ -68,6 +68,11 @@ class Catalogue:
         second row with the same identity, are refused.
     vocabulary : Vocabulary | None, default=None
         The registered words; the vocabulary shipped with the package by default.
+
+    Raises
+    ------
+    OperationSpecError
+        If ``rows`` lists the same operation key twice.
     """
 
     def __init__(

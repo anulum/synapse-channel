@@ -243,6 +243,11 @@ class DispatcherWorker:
         Seconds to await each snapshot set per pass.
     clock : Callable[[], float], default=time.time
         Wall-clock source; injectable for deterministic tests.
+
+    Raises
+    ------
+    ValueError
+        If ``project`` is empty or only whitespace.
     """
 
     def __init__(

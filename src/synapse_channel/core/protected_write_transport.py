@@ -53,6 +53,14 @@ class ProtectedWriteTransport:
     reason_codes : frozenset[str]
         Enrolled response vocabulary.
 
+    Raises
+    ------
+    ValueError
+        If ``replay_store`` is in memory or opened from a ``file:`` URI rather
+        than a file path, its replay window is not finite and positive,
+        ``sequence_floor_mode`` is not a ``SequenceFloorMode``, or
+        ``reason_codes`` is not a frozenset.
+
     Notes
     -----
     Handler output is validated for representation and request binding, not

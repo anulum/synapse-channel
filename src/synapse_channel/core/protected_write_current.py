@@ -51,6 +51,11 @@ class ProtectedWriteCurrent:
         Trusted server clock used to recheck session freshness.
     authorize_current : Callable[[PreparedProtectedWrite, ProtectedWriteReservation], bool]
         Trusted, I/O-free check of the prepared proposal and current reservation.
+
+    Raises
+    ------
+    ValueError
+        If ``hub`` has no durable journal, or its journal holds corrupt rows.
     """
 
     def __init__(

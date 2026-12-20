@@ -58,6 +58,11 @@ class ProtectedWritePrepareHandler:
         I/O-free authority signer.
     reason_codes : frozenset[str]
         Immutable enrolled result vocabulary.
+
+    Raises
+    ------
+    ValueError
+        If ``hub`` has no durable journal.
     """
 
     def __init__(

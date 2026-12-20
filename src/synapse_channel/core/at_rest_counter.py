@@ -88,6 +88,11 @@ class PersistentMessageCounter:
         Messages reserved per persisted write. Larger trades a bigger post-crash over-count for
         fewer writes. Defaults to :data:`DEFAULT_COUNTER_BATCH`.
 
+    Raises
+    ------
+    ValueError
+        If ``batch_size`` is less than 1.
+
     Notes
     -----
     This counter is **single-writer**: it holds no inter-process lock, reads the sidecar once at

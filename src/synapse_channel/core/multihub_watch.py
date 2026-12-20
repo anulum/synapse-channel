@@ -191,6 +191,13 @@ class MultiHubWatch:
         Signs every pull with this hub's identity key, so a peer that requires identity
         binding admits it without a client certificate (for example behind a
         TLS-terminating proxy). ``None`` pulls unsigned.
+
+    Raises
+    ------
+    ValueError
+        If only one of ``client_certificate_file`` and ``client_key_file`` is
+        given, or a client identity is configured without a certificate pin in
+        ``pins`` for every peer in ``peers``.
     """
 
     def __init__(

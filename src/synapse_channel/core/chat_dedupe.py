@@ -122,6 +122,11 @@ class ChatDedupe:
         Most pairs remembered; the oldest is forgotten first.
     window_seconds : float, default=DEFAULT_CHAT_DEDUPE_WINDOW
         Age after which a remembered chat no longer answers a retry.
+
+    Raises
+    ------
+    ValueError
+        If ``capacity`` is less than 1, or ``window_seconds`` is not positive.
     """
 
     def __init__(

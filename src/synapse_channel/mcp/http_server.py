@@ -125,6 +125,12 @@ class HttpMcpServer(MCPServer[None]):
         Native SDK authentication settings (``token_verifier``, ``auth``). The
         transport and session limits belong to :meth:`streamable_http_app`.
 
+    Raises
+    ------
+    ValueError
+        If ``operation_timeout`` is not above 0 and at most 60 seconds, or
+        ``reply_bytes`` is not from 1024 through 1048576.
+
     Notes
     -----
     One dispatcher serializes bridge correlation. The application also bounds

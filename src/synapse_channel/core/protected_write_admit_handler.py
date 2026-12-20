@@ -57,6 +57,12 @@ class ProtectedWriteAdmitHandler:
         Enrolled response vocabulary.
     max_reservations : int
         Explicit retained custody bound.
+
+    Raises
+    ------
+    ValueError
+        If ``hub`` has no durable journal, or ``max_reservations`` is not a
+        positive integer.
     """
 
     def __init__(

@@ -74,6 +74,14 @@ class OutboundSender:
     replay_budget : float | None, default=None
         Seconds a whole replay may take; ``None`` uses a multiple of
         ``send_timeout``.
+
+    Raises
+    ------
+    ValueError
+        If ``send_timeout`` or ``close_timeout`` is not finite and positive,
+        ``held_frame_cap`` is not a positive integer, or the replay budget
+        (``replay_budget``, or its default derived from ``send_timeout``) is
+        not finite and positive.
     """
 
     def __init__(

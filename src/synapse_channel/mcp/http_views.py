@@ -54,6 +54,12 @@ class ProjectMcpViews:
     project : str
         Operator-granted project, never selected from tool arguments.
 
+    Raises
+    ------
+    ValueError
+        If ``project`` is empty or contains ``/``, or the bridge's identity is
+        not inside the project's namespace (``<project>/...``).
+
     Notes
     -----
     A task needs both explicit hub project scope and a project-qualified creator.

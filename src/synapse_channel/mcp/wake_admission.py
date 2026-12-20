@@ -33,6 +33,13 @@ class WakeAdmission:
         Original validated policy. Changing its grant, target or signing-key
         path requires reprovisioning; rotating key contents at the same secure
         path preserves the immutable delivery identity.
+
+    Raises
+    ------
+    WakeLedgerError
+        If ``subject`` is unknown or disabled, holds no grant for ``project``,
+        or that grant has no wake policy or lacks the ``synapse_inbox_page`` or
+        ``synapse_owned_work`` tool.
     """
 
     def __init__(self, auth_file: Path, subject: str, project: str, config: HttpAuthConfig) -> None:

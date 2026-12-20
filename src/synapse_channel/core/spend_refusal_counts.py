@@ -59,6 +59,11 @@ class UnrecordedRefusals:
         The shortest time, in seconds, between two log lines for one reason.
     clock : Callable[[], float], default=time.monotonic
         A monotonic clock; injectable for tests.
+
+    Raises
+    ------
+    ValueError
+        If ``interval`` is not finite and positive.
     """
 
     def __init__(

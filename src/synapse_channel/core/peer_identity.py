@@ -39,6 +39,11 @@ class PeerRegistrationSigner:
         The hub's identity signing key.
     key_id : str
         The key id the peers' trust bundles know it by.
+
+    Raises
+    ------
+    ValueError
+        If ``key_id`` is empty or only whitespace.
     """
 
     def __init__(self, private_key: Ed25519PrivateKey, key_id: str) -> None:

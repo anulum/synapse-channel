@@ -63,6 +63,11 @@ class ProtectedEnrollmentControl:
         through metadata or written into enrollment events.
     clock : Callable[[], float]
         Trusted current wall-clock seconds, re-read under the mutation actor.
+
+    Raises
+    ------
+    ValueError
+        If ``hub`` has no durable journal, or its journal holds corrupt rows.
     """
 
     def __init__(
