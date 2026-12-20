@@ -47,7 +47,9 @@ async def wait_started(started: Path, operation: asyncio.Task[_Result]) -> None:
         await asyncio.sleep(0.02)
 
 
-def locked_command(uri: str, root: Path, *, timeout: float = 50) -> CliResult:
+def locked_command(
+    uri: str, root: Path, *, timeout: float = 50, connection_timeout: float = 1
+) -> CliResult:
     return run_cli(
         "lock",
         "supervised",
@@ -56,9 +58,9 @@ def locked_command(uri: str, root: Path, *, timeout: float = 50) -> CliResult:
         "--wait-timeout",
         "0",
         "--ready-timeout",
-        "1",
+        str(connection_timeout),
         "--release-timeout",
-        "1",
+        str(connection_timeout),
         "--",
         sys.executable,
         "-c",
@@ -75,12 +77,17 @@ async def test_long_command_excludes_successor_past_original_expiry(tmp_path: Pa
     journal = EventStore(tmp_path / "hub.db")
     try:
         async with running_hub(SynapseHub(default_ttl_seconds=30, journal=journal)) as (hub, uri):
-            command = asyncio.create_task(asyncio.to_thread(locked_command, uri, tmp_path))
+            # Every renewal connects afresh within --ready-timeout and the supervisor
+            # stops its command on an unknown answer, so a 1 s bound turned a slow
+            # runner into a stopped command; this test proves exclusion, not speed.
+            command = asyncio.create_task(
+                asyncio.to_thread(locked_command, uri, tmp_path, connection_timeout=10)
+            )
             try:
                 await wait_started(tmp_path / "started", command)
                 original = hub.state.claims["supervised"]
                 await asyncio.sleep(32)
-                assert not command.done()
+                assert not command.done(), command.result()
                 renewed = hub.state.claims["supervised"]
                 assert renewed.epoch == original.epoch
                 assert renewed.lease_expires_at > original.lease_expires_at + 20
