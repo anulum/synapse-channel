@@ -191,6 +191,73 @@ def test_a_negative_header_value_is_refused_as_a_damaged_store(tmp_path: Path) -
     assert _snapshot(db) == before
 
 
+def _instance_record(path: Path) -> tuple[object, object]:
+    """Return the stored journal instance and floor exactly as SQLite holds them."""
+    with closing(sqlite3.connect(path)) as connection:
+        row = connection.execute(
+            "SELECT journal_instance, instance_floor FROM store_format WHERE id = 1"
+        ).fetchone()
+    return row[0], row[1]
+
+
+def test_the_journal_instance_is_read_exactly_as_stored(tmp_path: Path) -> None:
+    db = tmp_path / "hub.db"
+    EventStore(db).close()
+    instance, floor = _instance_record(db)
+    assert type(instance) is str and type(floor) is int
+
+    with closing(sqlite3.connect(db)) as connection:
+        record = read_journal_instance(connection)
+    assert record is not None
+    assert (record.instance, record.floor) == (instance, floor)
+
+
+@pytest.mark.parametrize(
+    ("assignment", "refusal"),
+    [
+        ("instance_floor = 17.5", "floor is not a non-negative integer"),
+        ("instance_floor = 'seventeen'", "floor is not a non-negative integer"),
+        ("instance_floor = -1", "floor is not a non-negative integer"),
+        ("instance_floor = NULL", "floor is not a non-negative integer"),
+        ("journal_instance = upper(journal_instance)", "not 32 lower-case hexadecimal"),
+        ("journal_instance = substr(journal_instance, 2)", "not 32 lower-case hexadecimal"),
+        ("journal_instance = journal_instance || '0'", "not 32 lower-case hexadecimal"),
+        ("journal_instance = CAST(journal_instance AS BLOB)", "not 32 lower-case hexadecimal"),
+        ("journal_instance = 17", "not 32 lower-case hexadecimal"),
+    ],
+)
+def test_a_damaged_journal_instance_record_is_refused_not_coerced(
+    tmp_path: Path, assignment: str, refusal: str
+) -> None:
+    db = tmp_path / "hub.db"
+    EventStore(db).close()
+    _rewrite_plain(db, f"UPDATE store_format SET {assignment} WHERE id = 1")
+
+    before = _snapshot(db)
+
+    with closing(sqlite3.connect(db)) as connection, pytest.raises(ValueError, match=refusal):
+        read_journal_instance(connection)
+    with pytest.raises(ValueError, match=refusal):
+        EventStore(db)
+    assert _snapshot(db) == before
+
+
+@pytest.mark.parametrize("floor", ["NULL", "17.5", "'seventeen'"])
+def test_a_record_without_an_instance_still_reads_as_no_instance(
+    tmp_path: Path, floor: str
+) -> None:
+    """A cleared or lost instance is absent, whatever the floor beside it holds."""
+    db = tmp_path / "hub.db"
+    EventStore(db).close()
+    _rewrite_plain(
+        db,
+        f"UPDATE store_format SET journal_instance = NULL, instance_floor = {floor} WHERE id = 1",
+    )
+
+    with closing(sqlite3.connect(db)) as connection:
+        assert read_journal_instance(connection) is None
+
+
 def _hub_environment(home: Path) -> dict[str, str]:
     environment = redirect_home(os.environ, home)
     environment["XDG_DATA_HOME"] = str(home / "data")

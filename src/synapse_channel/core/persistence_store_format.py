@@ -29,6 +29,7 @@ ordinary open never rewrites it, and a reader never writes it.
 
 from __future__ import annotations
 
+import re
 import secrets
 from dataclasses import dataclass
 from pathlib import Path
@@ -45,6 +46,7 @@ with no cell is unassigned. This release still reads a floor-1 store.
 # The statements below name this table literally: SQL built from it would be flagged as
 # string-built (bandit B608), and the name is fixed.
 _RECORD_TABLE = "store_format"
+_INSTANCE = re.compile("[0-9a-f]{32}")
 
 
 @dataclass(frozen=True)
@@ -157,6 +159,14 @@ def read_journal_instance(connection: Any) -> JournalInstance | None:
     JournalInstance | None
         The recorded instance, or ``None`` for a store that has none yet: no record
         table, a record from before the instance columns, or no value written.
+
+    Raises
+    ------
+    ValueError
+        When the record holds an instance that is not 32 lower-case hexadecimal digits
+        stored as text, or a floor that is not a non-negative integer stored as an
+        integer. The stored values are checked as they are, before any conversion: a
+        floor of 17.5 is refused, not read as 17.
     """
     if not {"journal_instance", "instance_floor"} <= _record_columns(connection):
         return None
@@ -165,7 +175,12 @@ def read_journal_instance(connection: Any) -> JournalInstance | None:
     ).fetchone()
     if row is None or row[0] is None:
         return None
-    return JournalInstance(instance=str(row[0]), floor=int(row[1]))
+    instance, floor = row
+    if type(instance) is not str or _INSTANCE.fullmatch(instance) is None:
+        raise ValueError("event store journal instance is not 32 lower-case hexadecimal digits")
+    if type(floor) is not int or floor < 0:
+        raise ValueError("event store journal instance floor is not a non-negative integer")
+    return JournalInstance(instance=instance, floor=floor)
 
 
 def _assign_journal_instance(connection: Any) -> None:
