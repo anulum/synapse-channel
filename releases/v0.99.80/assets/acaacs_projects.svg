@@ -1,0 +1,100 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- Commercial license available -->
+<!-- © Concepts 1996–2026 Miroslav Šotek. All rights reserved. -->
+<!-- © Code 2020–2026 Miroslav Šotek. All rights reserved. -->
+<!-- ORCID: 0009-0009-3560-0851 -->
+<!-- Contact: www.anulum.li | protoscience@anulum.li -->
+<!-- ACAACS — projects -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1420" viewBox="0 0 1200 1420" role="img" aria-labelledby="title desc">
+<title id="title">Twelve projects, five responsibilities</title><desc id="desc">Each project owns its releases. Read the right column for availability.</desc>
+<rect x="0" y="0" width="1200" height="1420" rx="0" fill="#f2f6fb" stroke="none"/>
+<rect x="0" y="0" width="1200" height="168" rx="0" fill="#112c45" stroke="none"/>
+<rect x="40" y="33" width="48" height="5" rx="2" fill="#65e6d4" stroke="none"/>
+<text x="104" y="42" font-family="DejaVu Sans Mono,sans-serif" font-size="22" font-weight="700" fill="#65e6d4" text-anchor="start" data-limit="920">ACAACS   /   01   /   PORTFOLIO</text>
+<text x="40" y="99" font-family="DejaVu Sans,sans-serif" font-size="43" font-weight="700" fill="#ffffff" text-anchor="start" data-limit="995">Twelve projects, five responsibilities</text>
+<text x="42" y="141" font-family="DejaVu Sans,sans-serif" font-size="23" font-weight="400" fill="#d5e6f4" text-anchor="start" data-limit="1020">Each project owns its releases. Read the right column for availability.</text>
+<path d="M1080 45 L1080 123" fill="none" stroke="#658ca4" stroke-width="3" /><rect x="1072" y="51" width="16" height="16" rx="8" fill="#65e6d4" stroke="none"/>
+<path d="M1108 45 L1108 123" fill="none" stroke="#658ca4" stroke-width="3" /><rect x="1100" y="90" width="16" height="16" rx="8" fill="#65e6d4" stroke="none"/>
+<path d="M1136 45 L1136 123" fill="none" stroke="#658ca4" stroke-width="3" /><rect x="1128" y="68" width="16" height="16" rx="8" fill="#65e6d4" stroke="none"/>
+<rect x="32" y="194" width="1136" height="311" rx="10" fill="#e5f1ff" stroke="none"/>
+<rect x="32" y="194" width="7" height="311" rx="3" fill="#165b96" stroke="none"/>
+<text x="56" y="229" font-family="DejaVu Sans,sans-serif" font-size="25" font-weight="700" fill="#165b96" text-anchor="start" data-limit="1104">Coordination</text>
+<text x="1136" y="228" font-family="DejaVu Sans Mono,sans-serif" font-size="22" font-weight="700" fill="#165b96" text-anchor="end" data-limit="80">04</text>
+<rect x="48" y="245" width="1106" height="60" rx="6" fill="#ffffff" stroke="none"/>
+<text x="61" y="283" font-family="DejaVu Sans,sans-serif" font-size="23" font-weight="700" fill="#112c45" text-anchor="start" data-limit="431">SYNAPSE-CHANNEL</text>
+<text x="506" y="283" font-family="DejaVu Sans,sans-serif" font-size="22" font-weight="400" fill="#41586d" text-anchor="start" data-limit="362">Claims and event history</text>
+<rect x="880" y="257" width="256" height="36" rx="18" fill="#e5f1ff" stroke="none"/>
+<text x="1008" y="282" font-family="DejaVu Sans,sans-serif" font-size="19" font-weight="700" fill="#165b96" text-anchor="middle" data-limit="238">Public  0.99.80</text>
+<rect x="48" y="310" width="1106" height="60" rx="6" fill="#ffffff" stroke="none"/>
+<text x="61" y="348" font-family="DejaVu Sans,sans-serif" font-size="23" font-weight="700" fill="#112c45" text-anchor="start" data-limit="431">SYNAPSE-CHANNEL-FLEET</text>
+<text x="506" y="348" font-family="DejaVu Sans,sans-serif" font-size="22" font-weight="400" fill="#41586d" text-anchor="start" data-limit="362">Multi-host operation</text>
+<rect x="880" y="322" width="256" height="36" rx="18" fill="#e5f1ff" stroke="none"/>
+<text x="1008" y="347" font-family="DejaVu Sans,sans-serif" font-size="19" font-weight="700" fill="#165b96" text-anchor="middle" data-limit="238">Private  0.14.0</text>
+<rect x="48" y="375" width="1106" height="60" rx="6" fill="#ffffff" stroke="none"/>
+<text x="61" y="413" font-family="DejaVu Sans,sans-serif" font-size="23" font-weight="700" fill="#112c45" text-anchor="start" data-limit="431">SYNAPSE-POLICY-CHECK-ACTION</text>
+<text x="506" y="413" font-family="DejaVu Sans,sans-serif" font-size="22" font-weight="400" fill="#41586d" text-anchor="start" data-limit="362">Release policy in CI</text>
+<rect x="880" y="387" width="256" height="36" rx="18" fill="#e5f1ff" stroke="none"/>
+<text x="1008" y="412" font-family="DejaVu Sans,sans-serif" font-size="19" font-weight="700" fill="#165b96" text-anchor="middle" data-limit="238">Commit pin</text>
+<rect x="48" y="440" width="1106" height="60" rx="6" fill="#ffffff" stroke="none"/>
+<text x="61" y="478" font-family="DejaVu Sans,sans-serif" font-size="23" font-weight="700" fill="#112c45" text-anchor="start" data-limit="431">ORDINANTIA</text>
+<text x="506" y="478" font-family="DejaVu Sans,sans-serif" font-size="22" font-weight="400" fill="#41586d" text-anchor="start" data-limit="362">Local work selection</text>
+<rect x="880" y="452" width="256" height="36" rx="18" fill="#e5f1ff" stroke="none"/>
+<text x="1008" y="477" font-family="DejaVu Sans,sans-serif" font-size="19" font-weight="700" fill="#165b96" text-anchor="middle" data-limit="238">Local</text>
+<rect x="32" y="523" width="1136" height="311" rx="10" fill="#dcf5ef" stroke="none"/>
+<rect x="32" y="523" width="7" height="311" rx="3" fill="#007263" stroke="none"/>
+<text x="56" y="558" font-family="DejaVu Sans,sans-serif" font-size="25" font-weight="700" fill="#007263" text-anchor="start" data-limit="1104">Assurance</text>
+<text x="1136" y="557" font-family="DejaVu Sans Mono,sans-serif" font-size="22" font-weight="700" fill="#007263" text-anchor="end" data-limit="80">04</text>
+<rect x="48" y="574" width="1106" height="60" rx="6" fill="#ffffff" stroke="none"/>
+<text x="61" y="612" font-family="DejaVu Sans,sans-serif" font-size="23" font-weight="700" fill="#112c45" text-anchor="start" data-limit="431">DIRECTOR-AI</text>
+<text x="506" y="612" font-family="DejaVu Sans,sans-serif" font-size="22" font-weight="400" fill="#41586d" text-anchor="start" data-limit="362">Answer grounding</text>
+<rect x="880" y="586" width="256" height="36" rx="18" fill="#dcf5ef" stroke="none"/>
+<text x="1008" y="611" font-family="DejaVu Sans,sans-serif" font-size="19" font-weight="700" fill="#007263" text-anchor="middle" data-limit="238">Public  4.0.0</text>
+<rect x="48" y="639" width="1106" height="60" rx="6" fill="#ffffff" stroke="none"/>
+<text x="61" y="677" font-family="DejaVu Sans,sans-serif" font-size="23" font-weight="700" fill="#112c45" text-anchor="start" data-limit="431">DIRECTOR-CLASS-AI</text>
+<text x="506" y="677" font-family="DejaVu Sans,sans-serif" font-size="22" font-weight="400" fill="#41586d" text-anchor="start" data-limit="362">Action control</text>
+<rect x="880" y="651" width="256" height="36" rx="18" fill="#dcf5ef" stroke="none"/>
+<text x="1008" y="676" font-family="DejaVu Sans,sans-serif" font-size="19" font-weight="700" fill="#007263" text-anchor="middle" data-limit="238">Private  0.1.0</text>
+<rect x="48" y="704" width="1106" height="60" rx="6" fill="#ffffff" stroke="none"/>
+<text x="61" y="742" font-family="DejaVu Sans,sans-serif" font-size="23" font-weight="700" fill="#112c45" text-anchor="start" data-limit="431">DIRECTOR-AI-CLOUD</text>
+<text x="506" y="742" font-family="DejaVu Sans,sans-serif" font-size="22" font-weight="400" fill="#41586d" text-anchor="start" data-limit="362">Hosted control plane</text>
+<rect x="880" y="716" width="256" height="36" rx="18" fill="#dcf5ef" stroke="none"/>
+<text x="1008" y="741" font-family="DejaVu Sans,sans-serif" font-size="19" font-weight="700" fill="#007263" text-anchor="middle" data-limit="238">Private</text>
+<rect x="48" y="769" width="1106" height="60" rx="6" fill="#ffffff" stroke="none"/>
+<text x="61" y="807" font-family="DejaVu Sans,sans-serif" font-size="23" font-weight="700" fill="#112c45" text-anchor="start" data-limit="431">RIGOR-FOUNDRY</text>
+<text x="506" y="807" font-family="DejaVu Sans,sans-serif" font-size="22" font-weight="400" fill="#41586d" text-anchor="start" data-limit="362">Repository audits</text>
+<rect x="880" y="781" width="256" height="36" rx="18" fill="#dcf5ef" stroke="none"/>
+<text x="1008" y="806" font-family="DejaVu Sans,sans-serif" font-size="19" font-weight="700" fill="#007263" text-anchor="middle" data-limit="238">Public  1.0.0</text>
+<rect x="32" y="852" width="1136" height="181" rx="10" fill="#fff0d9" stroke="none"/>
+<rect x="32" y="852" width="7" height="181" rx="3" fill="#98531a" stroke="none"/>
+<text x="56" y="887" font-family="DejaVu Sans,sans-serif" font-size="25" font-weight="700" fill="#98531a" text-anchor="start" data-limit="1104">Continuity</text>
+<text x="1136" y="886" font-family="DejaVu Sans Mono,sans-serif" font-size="22" font-weight="700" fill="#98531a" text-anchor="end" data-limit="80">02</text>
+<rect x="48" y="903" width="1106" height="60" rx="6" fill="#ffffff" stroke="none"/>
+<text x="61" y="941" font-family="DejaVu Sans,sans-serif" font-size="23" font-weight="700" fill="#112c45" text-anchor="start" data-limit="431">REMANENTIA</text>
+<text x="506" y="941" font-family="DejaVu Sans,sans-serif" font-size="22" font-weight="400" fill="#41586d" text-anchor="start" data-limit="362">Recall with provenance</text>
+<rect x="880" y="915" width="256" height="36" rx="18" fill="#fff0d9" stroke="none"/>
+<text x="1008" y="940" font-family="DejaVu Sans,sans-serif" font-size="19" font-weight="700" fill="#98531a" text-anchor="middle" data-limit="238">Public  0.6.0</text>
+<rect x="48" y="968" width="1106" height="60" rx="6" fill="#ffffff" stroke="none"/>
+<text x="61" y="1006" font-family="DejaVu Sans,sans-serif" font-size="23" font-weight="700" fill="#112c45" text-anchor="start" data-limit="431">REMANENTIA-PORTAL</text>
+<text x="506" y="1006" font-family="DejaVu Sans,sans-serif" font-size="22" font-weight="400" fill="#41586d" text-anchor="start" data-limit="362">Identity and entitlements</text>
+<rect x="880" y="980" width="256" height="36" rx="18" fill="#fff0d9" stroke="none"/>
+<text x="1008" y="1005" font-family="DejaVu Sans,sans-serif" font-size="19" font-weight="700" fill="#98531a" text-anchor="middle" data-limit="238">Private</text>
+<rect x="32" y="1051" width="1136" height="116" rx="10" fill="#e8edf4" stroke="none"/>
+<rect x="32" y="1051" width="7" height="116" rx="3" fill="#54647a" stroke="none"/>
+<text x="56" y="1086" font-family="DejaVu Sans,sans-serif" font-size="25" font-weight="700" fill="#54647a" text-anchor="start" data-limit="1104">Supporting tools</text>
+<text x="1136" y="1085" font-family="DejaVu Sans Mono,sans-serif" font-size="22" font-weight="700" fill="#54647a" text-anchor="end" data-limit="80">01</text>
+<rect x="48" y="1102" width="1106" height="60" rx="6" fill="#ffffff" stroke="none"/>
+<text x="61" y="1140" font-family="DejaVu Sans,sans-serif" font-size="23" font-weight="700" fill="#112c45" text-anchor="start" data-limit="431">HushLine</text>
+<text x="506" y="1140" font-family="DejaVu Sans,sans-serif" font-size="22" font-weight="400" fill="#41586d" text-anchor="start" data-limit="362">Command output filtering</text>
+<rect x="880" y="1114" width="256" height="36" rx="18" fill="#e8edf4" stroke="none"/>
+<text x="1008" y="1139" font-family="DejaVu Sans,sans-serif" font-size="19" font-weight="700" fill="#54647a" text-anchor="middle" data-limit="238">Public  0.1.7</text>
+<rect x="32" y="1185" width="1136" height="116" rx="10" fill="#f2e9ff" stroke="none"/>
+<rect x="32" y="1185" width="7" height="116" rx="3" fill="#70429b" stroke="none"/>
+<text x="56" y="1220" font-family="DejaVu Sans,sans-serif" font-size="25" font-weight="700" fill="#70429b" text-anchor="start" data-limit="1104">Specialist review</text>
+<text x="1136" y="1219" font-family="DejaVu Sans Mono,sans-serif" font-size="22" font-weight="700" fill="#70429b" text-anchor="end" data-limit="80">01</text>
+<rect x="48" y="1236" width="1106" height="60" rx="6" fill="#ffffff" stroke="none"/>
+<text x="61" y="1274" font-family="DejaVu Sans,sans-serif" font-size="23" font-weight="700" fill="#112c45" text-anchor="start" data-limit="431">IURISPRUDENTIA</text>
+<text x="506" y="1274" font-family="DejaVu Sans,sans-serif" font-size="22" font-weight="400" fill="#41586d" text-anchor="start" data-limit="362">Legal research and referral</text>
+<rect x="880" y="1248" width="256" height="36" rx="18" fill="#f2e9ff" stroke="none"/>
+<text x="1008" y="1273" font-family="DejaVu Sans,sans-serif" font-size="19" font-weight="700" fill="#70429b" text-anchor="middle" data-limit="238">Design only</text>
+<path d="M40 1344 L1160 1344" fill="none" stroke="#ceddea" stroke-width="3" /><text x="40" y="1389" font-family="DejaVu Sans,sans-serif" font-size="22" font-weight="700" fill="#41586d" text-anchor="start" data-limit="1118">Local work selection is available. Specialist review remains a proposal.</text>
+</svg>

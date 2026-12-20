@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://anulum.li/schemas/synapse/waist/synapse.spend.v1.schema.json",
+  "title": "synapse.spend.v1",
+  "description": "Narrow-waist contract envelope for spend-ledger reservations, settlements, reconciliations, and verifications.",
+  "type": "object",
+  "required": ["contract", "pool_id", "action"],
+  "properties": {
+    "contract": {
+      "const": "synapse.spend.v1"
+    },
+    "critical": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
+    },
+    "pool_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "action": {
+      "enum": ["reserve", "settle", "query", "status", "verify"]
+    },
+    "adapter_ref": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "additionalProperties": true
+}
