@@ -393,6 +393,25 @@ def test_release_image_is_signed_verified_and_its_referrers_are_required() -> No
     assert positions == sorted(positions)
 
 
+def test_the_image_scan_reads_the_vex_and_the_release_ships_it() -> None:
+    """grype sets aside only the assessed not_affected findings; the VEX is a release asset."""
+    source = DOCKER_WORKFLOW.read_text(encoding="utf-8")
+    image = source.split("\n  image:", maxsplit=1)[1].split("\n  release-image:")[0]
+    release = source.split("\n  release-image:", maxsplit=1)[1].split("\n  image-signing:")[0]
+    asset = "synapse-channel-${RELEASE_TAG}-image-vex.openvex.json"
+
+    assert "vex: .github/container-vex.openvex.json" in image
+    assert (
+        f'cp .github/container-vex.openvex.json \\\n            "container-release/{asset}"'
+        in release
+    )
+    assert f'"{asset}" \\' in release
+    assert release.index(asset) < release.index("-container-SHA256SUMS")
+    triggers = cast("dict[object, Any]", yaml.safe_load(source))[True]
+    for trigger in ("push", "pull_request"):
+        assert ".github/container-vex.openvex.json" in triggers[trigger]["paths"]
+
+
 def test_image_signing_is_proved_on_real_registries_before_any_release() -> None:
     """Both registry generations run the same signing, verification and referrers check."""
     workflow = _load(DOCKER_WORKFLOW)

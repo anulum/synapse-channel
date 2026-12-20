@@ -563,7 +563,12 @@ recovery path if registry publication needs to be retried. Every change to the i
 or compose file runs a compose smoke that waits for the container to report healthy,
 and a grype scan of the built image: every vulnerability that has a fix is reported
 to code scanning, and a critical one fails the build, so a stale base image or
-package is replaced before it is published.
+package is replaced before it is published. The scan reads the image's OpenVEX
+document, `.github/container-vex.openvex.json`: a CPython finding assessed as
+`not_affected` (the vulnerable module is imported neither by `synapse_channel` nor by
+its runtime dependencies, which `tests/test_container_vex.py` keeps true) is set aside
+with its justification, and a finding assessed as `affected` stays reported until the
+base image takes the CPython release that fixes it.
 
 The image build uses the same hash-locked build frontend/backend inputs as the
 distribution workflow, disables isolated backend resolution, installs an exact
@@ -582,7 +587,7 @@ referrers. GHCR has no referrers API, so they live under the fallback tag
 the tool, the `image-signing` job runs the same signing, verification and check against
 real `registry:2` and `registry:3` services, which like GHCR answer the referrers API
 with 404 and keep referrers under the fallback tag, with an
-ephemeral key and nothing published. Six release assets preserve the portable evidence:
+ephemeral key and nothing published. Seven release assets preserve the portable evidence:
 
 - `synapse-channel-vX.Y.Z-container-release-manifest.json` binds source tag and
   commit, immutable image reference, SBOM digest, and both attestation bundles;
@@ -591,7 +596,9 @@ ephemeral key and nothing published. Six release assets preserve the portable ev
   attestation bundles;
 - `synapse-channel-vX.Y.Z-image-referrers.json` lists the image's referrers as the
   release job found them: each one's digest, type and, for an attestation, predicate;
-- `synapse-channel-vX.Y.Z-container-SHA256SUMS` covers the five files above.
+- `synapse-channel-vX.Y.Z-image-vex.openvex.json` is the image's OpenVEX document, the
+  assessment the release's scan used;
+- `synapse-channel-vX.Y.Z-container-SHA256SUMS` covers the six files above.
 
 The release workflow publishes the image by dispatching `docker.yml` on `main`, so the
 attestations and the signature name `refs/heads/main` as the ref they were made on; a
