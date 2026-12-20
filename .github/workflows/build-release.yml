@@ -84,7 +84,7 @@ jobs:
       - name: Write the release VEX document
         run: |
           set -euo pipefail
-          pip-audit --require-hashes --disable-pip --no-deps \
+          pip-audit --require-hashes --disable-pip --no-deps --timeout 60 \
             -r .github/requirements/requirements-base-runtime.txt \
             --format json --output .runtime-audit.json || true
           python tools/build_release_vex.py \
