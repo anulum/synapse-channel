@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable, Iterable, Mapping
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, TypeAlias
 
 from synapse_channel.core.atomic_operations import OperationRecord
 from synapse_channel.core.persistence_connection import StoreConnection
@@ -24,6 +24,9 @@ if TYPE_CHECKING:
         StoredOperation,
     )
 logger = logging.getLogger("synapse_channel.core.persistence")
+
+ResponseFinalizer: TypeAlias = Callable[[dict[str, Any], tuple[int, ...]], Mapping[str, Any]]
+"""Build the final response from a private draft copy and the committed event sequences."""
 
 
 def decode_operation(row: tuple[object, ...]) -> StoredOperation:
@@ -175,8 +178,7 @@ class OperationTable:
         events: Iterable[tuple[str, Mapping[str, Any]]],
         intent: Mapping[str, Any],
         response_event_seq_field: str | None = None,
-        finalize_response: Callable[[dict[str, Any], tuple[int, ...]], Mapping[str, Any]]
-        | None = None,
+        finalize_response: ResponseFinalizer | None = None,
         max_retained_operations: int | None = None,
         required_predecessor: OperationRecord | None = None,
         stage_hook: Callable[[str], None] | None = None,
@@ -197,15 +199,13 @@ class OperationTable:
             Evidence-outbox payload committed in the same transaction.
         response_event_seq_field : str | None, default=None
             Legacy top-level response field receiving the first event sequence.
-        finalize_response:
+        finalize_response : ResponseFinalizer | None, default=None
             Optional trusted synchronous builder called with a private JSON copy
             of the draft and actual mutation-event sequences. It can bind nested
             fields and sign the final response before persistence. It must not
             perform external I/O, re-enter this store or mutate live state.
             Exceptions roll back all pending rows. It is never called on replay
             or conflict and cannot accompany ``response_event_seq_field``.
-        stage_hook : Callable[[str], None] | None, default=None
-            Optional transaction-boundary observer used by failure tests.
         max_retained_operations : int | None, default=None
             Optional explicit store-wide cap checked under BEGIN IMMEDIATE before
             inserting new history. Existing replay/conflict remains readable when
@@ -215,6 +215,8 @@ class OperationTable:
             Key, non-legacy digest, canonical response and hash are checked in
             the same transaction before any event insertion. Replay remains a
             historical response, not renewed authorization under this condition.
+        stage_hook : Callable[[str], None] | None, default=None
+            Optional transaction-boundary observer used by failure tests.
 
         Returns
         -------

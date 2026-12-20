@@ -106,14 +106,14 @@ if TYPE_CHECKING:
             Parameters
             ----------
             enrolled : dict[str, EventSignatureKey]
-            Every enrolled key by key id, revoked ones included.
+                Every enrolled key by key id, revoked ones included.
 
             Raises
             ------
             ValueError
-            When the hub has no static identity trust bundle to merge with.
+                When the hub has no static identity trust bundle to merge with.
             IdentityEnrollmentError
-            When the merge is refused; nothing has changed in that case.
+                When the merge is refused; nothing has changed in that case.
             """
             ...
 

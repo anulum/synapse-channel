@@ -135,25 +135,17 @@ class SynapseAgent(AgentLifecycleMixin, AgentDispatchMixin, AgentOutboundMixin, 
         Called with the token the moment the hub grants a lease, so the caller
         can persist it before the process exits. ``None`` (the default) only
         records the token on :attr:`owner_lease`.
-    identity_key_path : str | None, default=None
-        Ed25519 identity key that signs the registration; ``None`` registers
-        unsigned.
-    identity_key_id : str, default=""
-        Trust-bundle id of that identity key.
-    machine_identity : bool, default=True
-        Present the zero-config trust-on-first-use machine key when no explicit
-        ``identity_key_path`` is given (the default). Resolution is best-effort:
-        a core-only install or an unreadable key degrades to an unsigned
-        connection with the module's stated one-time warning. Pass ``False``
-        for a deliberately unsigned agent — a hub enforcing an identity pin for
-        the name will then refuse the connection, by design. An explicit
-        ``identity_key_path`` always wins over the machine default.
     per_message_auth_key_id : str | None, default=None
         Key id used to sign mutating frames with per-message authentication.
         ``None`` leaves frame signing off.
     per_message_auth_secret : str | bytes | None, default=None
         HMAC secret paired with ``per_message_auth_key_id``. Both fields must be
         set to sign frames.
+    identity_key_path : str | None, default=None
+        Ed25519 identity key that signs the registration; ``None`` registers
+        unsigned.
+    identity_key_id : str, default=""
+        Trust-bundle id of that identity key.
     capability_card_key_path : str | None, default=None
         Owner-only Ed25519 PEM used only to sign capability advertisements.
     capability_card_key_id : str, default=""
@@ -164,6 +156,14 @@ class SynapseAgent(AgentLifecycleMixin, AgentDispatchMixin, AgentOutboundMixin, 
         require a namespaced agent, and this value must match that hub-resolved prefix.
     capability_card_lifetime_seconds : float, default=DEFAULT_CAPABILITY_CARD_LIFETIME_SECONDS
         Lifetime recorded in each signed advertisement.
+    machine_identity : bool, default=True
+        Present the zero-config trust-on-first-use machine key when no explicit
+        ``identity_key_path`` is given (the default). Resolution is best-effort:
+        a core-only install or an unreadable key degrades to an unsigned
+        connection with the module's stated one-time warning. Pass ``False``
+        for a deliberately unsigned agent — a hub enforcing an identity pin for
+        the name will then refuse the connection, by design. An explicit
+        ``identity_key_path`` always wins over the machine default.
     ping_interval : float, default=20.0
         Seconds between client keepalive pings, so a half-open connection — a hub
         that was killed, an ungraceful restart, or an eviction whose close frame

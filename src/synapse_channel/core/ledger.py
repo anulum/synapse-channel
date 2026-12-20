@@ -121,6 +121,10 @@ class LedgerTask:
         Stable identifier, shared with any claim taken on the task.
     title : str
         Short human-readable name of the work.
+    created_at : float
+        Wall-clock seconds when the task was first declared.
+    updated_at : float
+        Wall-clock seconds when the task was last changed.
     description : str, default=""
         Optional longer description or acceptance notes.
     depends_on : tuple[str, ...], default=()
@@ -136,14 +140,10 @@ class LedgerTask:
         Monotonic mutation counter: ``1`` at declaration, ``+1`` on every
         accepted re-declare or update. Enables compare-and-set via
         ``expected_version``.
-    assignment_origin : AssignmentOrigin | None, default=None
-        Trusted event-only recovery provenance, excluded from public task dictionaries.
     created_by : str, default=""
         Agent that first declared the task.
-    created_at : float
-        Wall-clock seconds when the task was first declared.
-    updated_at : float
-        Wall-clock seconds when the task was last changed.
+    assignment_origin : AssignmentOrigin | None, default=None
+        Trusted event-only recovery provenance, excluded from public task dictionaries.
     plan_item : str, default=""
         Opaque plan reference. Empty means this task has no spine, and the
         public dictionary omits it.

@@ -465,6 +465,9 @@ class SynapseState:
             ``default_ttl_seconds``.
         now : float | None, default=None
             Override for the current wall-clock time, in seconds.
+        quota_principal : str | None, default=None
+            Stable server-derived identity bucket charged for the claim. ``None``
+            preserves the direct-call compatibility behaviour by using ``agent``.
         worktree : str, default=DEFAULT_WORKTREE
             Worktree label; different worktree identities do not contend.
         paths : tuple[str, ...] | list[str], default=()
@@ -476,9 +479,6 @@ class SynapseState:
             Branch context to attach to the claim; ``None`` leaves it unset. A
             renewal replaces it with the supplied value, so a git-aware client
             keeps the branch current by passing it on every claim.
-        quota_principal : str | None, default=None
-            Stable server-derived identity bucket charged for the claim. ``None``
-            preserves the direct-call compatibility behaviour by using ``agent``.
         require_unclaimed : bool, default=False
             Refuse an existing lease even for the same owner when starting a supervised command.
         via_peer : str, default=""

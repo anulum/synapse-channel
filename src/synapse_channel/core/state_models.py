@@ -126,15 +126,15 @@ class TaskClaim:
         Opaque resume token the owner saves so the work can continue from where
         it stopped. It survives lease expiry: a later claimant of the same task
         inherits the last checkpoint instead of restarting.
-    ownership_epoch : int, default=0
-        Anchor of uninterrupted ownership with identical scope. Zero uses the
-        current epoch for historical claims. Release, expiry, handoff and scope
-        change start a new anchor; ordinary same-owner renewal retains it.
     git : GitContext | None, default=None
         The branch context the claim is scoped to, set by a git-aware client;
         ``None`` for a plain claim, which a narrowed sidecar treats as manual.
         The hub runs no git. It reads ``auto_release_on`` only to refuse a
         sidecar release on a shared-token or no-token hub.
+    ownership_epoch : int, default=0
+        Anchor of uninterrupted ownership with identical scope. Zero uses the
+        current epoch for historical claims. Release, expiry, handoff and scope
+        change start a new anchor; ordinary same-owner renewal retains it.
     via_peer : str, default=""
         The peer hub that forwarded this claim, set by the owning hub when it grants
         a forwarded claim; empty for a claim made on this hub. The claimant of a
