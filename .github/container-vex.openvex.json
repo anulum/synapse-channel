@@ -3,8 +3,8 @@
   "@id": "https://github.com/anulum/synapse-channel/blob/main/.github/container-vex.openvex.json",
   "author": "ANULUM, maintainers of SYNAPSE CHANNEL",
   "role": "Document Creator",
-  "timestamp": "2026-12-20T09:00:00Z",
-  "version": 1,
+  "timestamp": "2026-12-20T11:30:00Z",
+  "version": 2,
   "tooling": "Assessed by hand; tests/test_container_vex.py keeps the not_affected statements true.",
   "statements": [
     {
@@ -69,6 +69,13 @@
       "status": "affected",
       "action_statement": "http.client parses the responses of the HTTP participant clients (model and tool endpoints the operator configures), so a hostile endpoint could have a response read differently. Take the CPython release that fixes it at the next base image refresh.",
       "action_statement_timestamp": "2026-12-20T09:00:00Z"
+    },
+    {
+      "vulnerability": {"name": "CVE-2026-147483"},
+      "products": [{"@id": "pkg:generic/python@3.13.18"}],
+      "status": "affected",
+      "action_statement": "http.client chooses one of several Content-Length headers in a response. It parses the responses of the HTTP participant clients (model and tool endpoints the operator configures), so a hostile endpoint or a proxy in front of it could split a response. Take the CPython release that fixes it at the next base image refresh.",
+      "action_statement_timestamp": "2026-12-20T11:30:00Z"
     }
   ]
 }
