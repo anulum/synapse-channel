@@ -95,7 +95,7 @@ def hold_hub_writer_lock(
 
     Yields
     ------
-    pathlib.Path
+    Path
         Path to the held ``<db>.writer.lock`` file.
 
     Raises
@@ -147,7 +147,7 @@ def hold_hub_writer_locks(
 
     Yields
     ------
-    tuple of pathlib.Path
+    tuple[Path, ...]
         Canonical lock paths held for the duration of the block.
     """
     canonical: list[tuple[str, Path]] = []

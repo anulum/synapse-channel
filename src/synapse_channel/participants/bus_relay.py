@@ -108,7 +108,7 @@ class _BusPublisher:
 
         Yields
         ------
-        SynapseAgent or None
+        SynapseAgent | None
             The connected client, or ``None`` when readiness was not reached before
             ``ready_timeout``.
         """
@@ -148,7 +148,7 @@ class _BusPublisher:
 
         Yields
         ------
-        ResultSink or None
+        ResultSink | None
             A coroutine that publishes a result as a topic-stamped chat message, or ``None``
             when the connection did not become ready before ``ready_timeout``.
         """
@@ -166,7 +166,7 @@ class _BusPublisher:
 
         Yields
         ------
-        tuple[ResultSink, ProgressPoster] or None
+        tuple[ResultSink, ProgressPoster] | None
             The result sink and the bus client's progress poster, or ``None`` when the connection
             did not become ready before ``ready_timeout``.
         """

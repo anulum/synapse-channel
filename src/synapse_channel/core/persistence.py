@@ -549,7 +549,7 @@ class EventStore:
 
         Yields
         ------
-        collections.abc.Iterator of StoredEvent
+        Iterator[StoredEvent]
             One decoded row at a time. Exiting the context closes the generator
             and releases its cursor and store lock, including after a break or
             exception. Do not await while holding this synchronous read scope.

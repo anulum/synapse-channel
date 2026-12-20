@@ -13,7 +13,7 @@ import hashlib
 import json
 from collections.abc import Callable, Mapping
 from types import MappingProxyType
-from typing import Literal
+from typing import Literal, TypeAlias
 
 from synapse_channel.core.atomic_operations import OperationRecord
 from synapse_channel.core.persistence import EventStore, OperationCommitResult, StoredOperation
@@ -22,6 +22,9 @@ from synapse_channel.core.protected_write_operations import (
 )
 from synapse_channel.core.protected_write_preparation import PreparedProtectedWrite
 from synapse_channel.core.protocol import loads_document
+
+CompletionVerifier: TypeAlias = Callable[[PreparedProtectedWrite, int, Mapping[str, object]], bool]
+"""Check one completed step's exact postconditions; True only for verified evidence."""
 
 
 def _canonical(value: Mapping[str, object]) -> str:
@@ -35,7 +38,7 @@ def _step_evidence(
     step_index: int,
     phase: str,
     evidence_reference: Mapping[str, object] | None,
-    verify_completed: Callable[[PreparedProtectedWrite, int, Mapping[str, object]], bool] | None,
+    verify_completed: CompletionVerifier | None,
 ) -> dict[str, object] | None:
     """Validate a private copy of the reference and require proof for a completed step."""
     reference: dict[str, object] | None = None
@@ -65,8 +68,7 @@ def record_protected_execution_step(
     service_journal: EventStore,
     max_journal_operations: int,
     evidence_reference: Mapping[str, object] | None = None,
-    verify_completed: Callable[[PreparedProtectedWrite, int, Mapping[str, object]], bool]
-    | None = None,
+    verify_completed: CompletionVerifier | None = None,
 ) -> OperationCommitResult:
     """Record one attempted step or its exact verified outcome.
 
@@ -90,7 +92,7 @@ def record_protected_execution_step(
         Positive retained operation budget including start AND all step records.
     evidence_reference : Mapping[str, object] | None, default=None
         Enrolled immutable result-evidence reference, absent for started records.
-    verify_completed:
+    verify_completed : CompletionVerifier | None, default=None
         Trusted local verifier of exact operation postconditions/evidence.
         Required for completed, must return exactly True, no external I/O.
 
