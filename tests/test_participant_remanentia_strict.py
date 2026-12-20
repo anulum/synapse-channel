@@ -261,6 +261,8 @@ async def test_each_revocation_of_the_live_replay_abstains(server: _Server, stag
         {"original_query": "other"},
         {"querying_by": "agent-b"},
         {"found": False},
+        {"found": 1},
+        {"found": 1.0},
         {"source_snapshot_status": "qualified"},
         {"principal": {"querying_by": "agent-b", "source_ids": ["docs"]}},
         {"principal": {"querying_by": "agent-a", "source_ids": ["other"]}},

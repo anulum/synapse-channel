@@ -241,8 +241,9 @@ def event_matches(
     -------
     bool
         ``True`` only for the expected event kind and contract, all five binding
-        fields equal, the same served response in canonical form, and a principal
-        of the same querying identity whose scope names every source id.
+        fields and the served response equal in canonical JSON (so ``1`` or ``1.0``
+        never stands for ``true``), and a principal of the same querying identity
+        whose scope names every source id.
     """
     if not isinstance(event, dict):
         return False
@@ -251,7 +252,10 @@ def event_matches(
     if (
         stored.get("kind") != RECALL_EVENT_KIND
         or stored.get("contract_version") != RECALL_CONTRACT_VERSION
-        or any(stored.get(key) != binding[key] for key in BINDING_FIELDS)
+        or any(
+            canonical_json(stored.get(key)) != canonical_json(binding[key])
+            for key in BINDING_FIELDS
+        )
         or canonical_json(stored.get("served_response")) != canonical_json(served)
         or not isinstance(principal, dict)
     ):
