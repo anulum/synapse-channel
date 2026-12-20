@@ -123,7 +123,7 @@ if TYPE_CHECKING:
             Returns
             -------
             int
-            The number of connections closed.
+                The number of connections closed.
             """
             ...
 

@@ -205,7 +205,8 @@ async def _query_hub(
         When ``True``, a hub ``error`` reply to the request is printed and the
         command exits ``1`` instead of falling through to a silent ``0``.
     report_connect_failure : Callable[[str], None], default=print
-        Callback that reports a connection failure.
+        Callback that reports a connection failure; the default writes the
+        diagnostic to stdout, as direct queries do.
 
     Returns
     -------
@@ -215,8 +216,6 @@ async def _query_hub(
         arrives before the response deadline. A missing reply leaves the request
         outcome unconfirmed: a write may have committed. It is never retried
         automatically or treated as an identity refusal.
-    report_connect_failure : Callable[[str], None], optional
-        Writes the connection diagnostic. Defaults to stdout for direct queries.
     """
     fallback = str(identity_fallback_name or "").strip()
     primary_code, identity_refused = await _query_attempt(
