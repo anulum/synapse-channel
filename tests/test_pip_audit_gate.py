@@ -194,6 +194,8 @@ def test_the_command_reads_pins_as_json_from_the_chosen_service() -> None:
         "-r",
         LOCK,
         "--progress-spinner=off",
+        "--timeout",
+        "60",
         "--format",
         "json",
         "--vulnerability-service",

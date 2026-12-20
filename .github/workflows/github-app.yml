@@ -72,7 +72,7 @@ jobs:
       - name: Audit hash-locked dependencies
         if: matrix.python == '3.12'
         working-directory: integrations/github-app
-        run: python -m pip_audit -r requirements-dev.txt
+        run: python -m pip_audit -r requirements-dev.txt --timeout 60
       - name: Build and validate independent package
         if: matrix.python == '3.12'
         working-directory: integrations/github-app

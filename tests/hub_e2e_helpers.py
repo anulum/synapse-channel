@@ -226,8 +226,12 @@ class Recorder:
         self.messages.append(data)
 
     async def wait_for(
-        self, predicate: Callable[[dict[str, Any]], bool], timeout: float = 3.0
+        self, predicate: Callable[[dict[str, Any]], bool], timeout: float = 10.0
     ) -> dict[str, Any]:
+        # A wait returns as soon as the message is there; the bound only decides how
+        # long a missing message takes to fail. Loaded hosted runners have taken more
+        # than 3 s to deliver a hub reply, so the default is 10 s, and a test that
+        # proves a message stays absent passes its own short timeout.
         loop = asyncio.get_event_loop()
         deadline = loop.time() + timeout
         with watch_stall("Recorder.wait_for"):

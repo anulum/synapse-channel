@@ -126,7 +126,7 @@ Check the dependency selected by the consumer before combining releases.
 
 | Project | Visibility | Latest release | Maturity | How far it is proven |
 | --- | --- | --- | --- | --- |
-| SYNAPSE-CHANNEL | Public | 0.99.79 | Beta, before 1.0 | Per capability in the [guarantee register](guarantee-register.md): ten capabilities are wired and one is implemented; none is yet qualified, because no qualification receipt has been committed. CI runs on Linux, macOS and Windows. |
+| SYNAPSE-CHANNEL | Public | 0.99.80 | Beta, before 1.0 | Per capability in the [guarantee register](guarantee-register.md): ten capabilities are wired and one is implemented; none is yet qualified, because no qualification receipt has been committed. CI runs on Linux, macOS and Windows. |
 | SYNAPSE-CHANNEL-FLEET | Private delivery | 0.14.0 | Alpha | Fleet 0.14.0 requires Core 0.99.74. A newer Core release needs its own compatibility checks. |
 | ORDINANTIA | Local | none (0.1.0 in source) | Pre-alpha | Offline work selection, reviewed handoffs and release checks exercised locally. |
 | IURISPRUDENTIA | Design only | none | Architecture documented | Proposed research and referral workflow. No product or operational service. |
@@ -385,7 +385,7 @@ only through its delivery agreement.
   and the standing multi-hub watch. The public multi-hub view is now
   `public-v3`, and every released view stays available by version.
 
-#### Released through 0.99.79
+#### Released through 0.99.80
 
 - The session ledger can restore seats across supported agent clients.
   Version 0.99.76 uses a shared process launcher with deadlines and bounds
@@ -394,7 +394,9 @@ only through its delivery agreement.
   and receipt checks. Version 0.99.78 adds continuity hooks for Claude Code,
   requests that expect a reply, and enforced stream lifetimes. Version
   0.99.79 routes signed calls to operator-enrolled services and keeps
-  federation working on CPython 3.14.11. See the
+  federation working on CPython 3.14.11. Version 0.99.80 replaces a
+  vulnerable container base, signs the release image, issues seats' git
+  signing keys and carries VEX and lifecycle documents. See the
   [release history](https://github.com/anulum/synapse-channel/blob/main/CHANGELOG.md)
   for the changes between the earlier milestones and this release.
 

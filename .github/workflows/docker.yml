@@ -21,6 +21,7 @@ on:
       - .github/requirements/requirements-container.txt
       - tools/container_release_manifest.py
       - tools/check_image_referrers.py
+      - .github/container-vex.openvex.json
       - .github/workflows/docker.yml
   pull_request:
     paths:
@@ -34,6 +35,7 @@ on:
       - .github/requirements/requirements-container.txt
       - tools/container_release_manifest.py
       - tools/check_image_referrers.py
+      - .github/container-vex.openvex.json
       - .github/workflows/docker.yml
   release:
     types: [published]
@@ -87,6 +89,9 @@ jobs:
         with:
           image: synapse-channel:scan
           grype-version: v0.122.1
+          # Findings assessed as not_affected in the image's OpenVEX document are set
+          # aside with their justification; affected ones stay reported.
+          vex: .github/container-vex.openvex.json
           only-fixed: true
           severity-cutoff: critical
           fail-build: true
@@ -258,6 +263,8 @@ jobs:
           sbom_attestation_asset="container-release/synapse-channel-${RELEASE_TAG}-image-sbom.sigstore.json"
           cp "$PROVENANCE_BUNDLE" "$provenance_asset"
           cp "$SBOM_ATTESTATION_BUNDLE" "$sbom_attestation_asset"
+          cp .github/container-vex.openvex.json \
+            "container-release/synapse-channel-${RELEASE_TAG}-image-vex.openvex.json"
           python tools/container_release_manifest.py \
             --image "$IMAGE_NAME" \
             --tag "$RELEASE_TAG" \
@@ -274,6 +281,7 @@ jobs:
             "synapse-channel-${RELEASE_TAG}-image-provenance.sigstore.json" \
             "synapse-channel-${RELEASE_TAG}-image-sbom.sigstore.json" \
             "synapse-channel-${RELEASE_TAG}-image-referrers.json" \
+            "synapse-channel-${RELEASE_TAG}-image-vex.openvex.json" \
             "synapse-channel-${RELEASE_TAG}-container-release-manifest.json" \
             > "synapse-channel-${RELEASE_TAG}-container-SHA256SUMS"
       - name: Preserve the container release evidence

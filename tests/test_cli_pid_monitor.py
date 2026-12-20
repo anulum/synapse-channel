@@ -10,6 +10,7 @@
 import json
 import os
 import re
+import select
 import shutil
 import signal
 import subprocess
@@ -24,6 +25,7 @@ import pytest
 
 from _platform_caps import PROC_AVAILABLE, requires_proc
 from _sandbox_coverage import coverage_data_bind
+from cli_e2e_helpers import start_cli
 from invalid_arguments import invalid_arguments
 from synapse_channel import cli
 from synapse_channel.cli_pid_monitor import format_runtime, render_host_observation
@@ -392,26 +394,33 @@ def test_in_process_connected_mode_refuses_an_incompatible_feed_version(
 
 
 @requires_proc
-def test_in_process_interrupt_between_samples_exits_130(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
-) -> None:
-    interrupt = threading.Timer(0.3, os.kill, args=(os.getpid(), signal.SIGINT))
-    interrupt.start()
+def test_an_interrupt_between_samples_exits_130_after_one_sample(tmp_path: Path) -> None:
+    """SIGINT after the first printed sample ends the monitor with 130 before the second.
+
+    The interrupt follows the first line itself rather than a fixed delay, so a slow
+    first sample on a loaded runner cannot move it before that line.
+    """
+    monitor = start_cli(
+        "pid-monitor",
+        "--pid",
+        str(os.getpid()),
+        "--tmux-socket",
+        str(tmp_path / "absent"),
+        "--samples",
+        "2",
+        "--json",
+    )
     try:
-        result = cli.main(
-            [
-                "pid-monitor",
-                "--pid",
-                str(os.getpid()),
-                "--tmux-socket",
-                str(tmp_path / "absent"),
-                "--samples",
-                "2",
-                "--json",
-            ]
-        )
+        assert monitor.stdout is not None
+        ready, _, _ = select.select([monitor.stdout], [], [], 60)
+        assert ready, "the monitor printed no first sample within 60 s"
+        first = monitor.stdout.readline()
+        monitor.send_signal(signal.SIGINT)
+        rest, errors = monitor.communicate(timeout=60)
     finally:
-        interrupt.cancel()
-    assert result == 130
-    printed = capsys.readouterr().out.strip().splitlines()
-    assert len(printed) == 1 and json.loads(printed[0])["version"] == 1
+        if monitor.poll() is None:
+            monitor.kill()
+            monitor.wait()
+    assert monitor.returncode == 130, errors
+    assert json.loads(first)["version"] == 1
+    assert rest == ""

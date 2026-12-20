@@ -95,6 +95,12 @@ HISTORY_EXEMPTIONS = {
     "cea5ef2a7ca947471ff5300ef0d1a72686833662": (
         "dependabot squash-merge (#53 github-app-minor-patch), authored by dependabot[bot]"
     ),
+    # The Core 0.99.80 release preparation was committed in a clone of GitHub main
+    # (canonical main held unreleased local commits), so the commit-msg hook did not
+    # stamp it, and its body named a seat; main is never rewritten.
+    "bbb5bbd4fb05336859eb2860a61be80c96837e2f": (
+        "release preparation committed outside canonical: no hooks stamp, a seat named"
+    ),
     # Published before the seat rule named this vendor; main is never rewritten.
     "3ecbbdbb97d87cf79ec9c8717b6ddd68c308c23b": "published with a vendor-named Seat trailer",
     "80d831a8245dce6235b11d96d1386d7648aa0295": "published with a vendor-named Seat trailer",

@@ -73,6 +73,34 @@ def _candidate_environment(overrides: Mapping[str, str] | None) -> dict[str, str
     return environment
 
 
+def start_cli(*args: str, env: Mapping[str, str] | None = None) -> subprocess.Popen[str]:
+    """Start ``synapse <args>`` with piped standard streams and return the process.
+
+    For a test that must act on the command's output while it still runs, such as
+    interrupting it after its first line; the caller reads, signals and waits.
+
+    Parameters
+    ----------
+    args : str
+        CLI arguments after ``synapse``.
+    env : Mapping[str, str] or None, optional
+        Extra environment variables layered over the inherited environment.
+
+    Returns
+    -------
+    subprocess.Popen[str]
+        The running command, its streams in text mode.
+    """
+    return subprocess.Popen(  # fixed interpreter, test-only
+        [*_CLI, *args],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        encoding="utf-8",
+        env=_candidate_environment(env),
+    )
+
+
 def free_port() -> int:
     """Return a currently-free localhost TCP port."""
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:

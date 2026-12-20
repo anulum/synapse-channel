@@ -24,6 +24,84 @@ writes them here as the new version's section.
 
 <!-- towncrier release notes start -->
 
+## [0.99.80] - 2026-12-20
+
+Synapse Channel 0.99.80 replaces a container image that carried two critical and
+55 high vulnerabilities with fixes: the image now builds on the current
+`python:3.13-slim` with Debian's fixes from pinned snapshots, every built image is
+scanned with grype, and the release image is signed with cosign and held to its
+signature and attestations among its OCI referrers. `synapse identity git-key`
+issues the SSH keys seats sign their commits with and writes git's
+`allowed_signers`. Every release now carries a VEX and an ECMA-428 lifecycle
+document beside its SBOM, unreleased changes are towncrier fragments, and the
+container verification commands in the deployment guide accept a genuine release.
+
+### Added
+
+- **Every built container image is scanned with grype.** The image job of the
+  `docker` workflow now loads the image it builds for a pull request or a push
+  to `main` and scans it with grype 0.122.1: every vulnerability that has a
+  fix is reported to code scanning, and a critical one fails the job, so a
+  stale base image or package is replaced before it is published.
+- **Every release carries a VEX and a lifecycle document beside its SBOM.**
+  The release build now audits the base runtime lock with pip-audit and writes
+  `synapse-channel-vX.Y.Z-vex.cdx.json`, a CycloneDX 1.6 VEX document whose
+  vulnerabilities each need a reviewed analysis in
+  `.github/vex-analyses.json`, and `synapse-channel-vX.Y.Z-cle.json`, an
+  ECMA-428 lifecycle document that records the release and ends support of
+  every earlier version, as `SECURITY.md` states. The SBOM's root is now
+  `pkg:pypi/synapse-channel@X.Y.Z` with a serial number derived from it, every
+  component must carry its own package URL, and pip no longer appears in it,
+  since it is not installed with the wheel. All three are listed in
+  `SHA256SUMS`, covered by the release provenance and checked against their
+  schemas. `SECURITY.md` also states the advisory format: CVSS v4.0, an SSVC
+  decision and a CSAF document beside the VEX.
+- The release container image is now signed with cosign (keyless, the certificate names
+  `docker.yml` and the ref it ran on), the signature is verified against that identity,
+  and the release job requires the signature and both attestations among the image's OCI
+  referrers, reading GHCR's `sha256-<hex>` fallback tag as the OCI distribution
+  specification says. The listing is a new release asset,
+  `synapse-channel-vX.Y.Z-image-referrers.json`, covered by the container SHA256SUMS. A
+  new `image-signing` job proves the same steps on real `registry:2` and `registry:3`
+  services (both, like GHCR, without the referrers API) on every change, with an
+  ephemeral key and nothing published.
+- `synapse identity git-key` issues the SSH keys seats sign their git commits with:
+  `issue` writes a separate Ed25519 key in OpenSSH format, owner-only, and records its
+  public half in a registry; `allowed-signers` renders git's `allowed_signers` file from
+  it; `retire` ends a key at rotation while what it signed before stays verifiable, and
+  `revoke` drops a compromised key entirely.
+
+### Changed
+
+- **Unreleased changes are towncrier news fragments.** Each change a user or
+  operator would notice is now one file in `changelog.d/`, named
+  `+<slug>.<type>.md`, and towncrier writes the fragments into this changelog
+  at a release. `tools/check_changelog_fragments.py` checks their names and
+  text as a commit hook and in CI, and the release build checks that the
+  tagged version's section was built. A public API break may be declared in a
+  `changed` or `removed` fragment, which `tools/check_api_breaks.py` now
+  reads.
+
+### Fixed
+
+- The container verification commands in `docs/deployment.md` named `refs/tags/vX.Y.Z` as
+  the attestations' source ref, so `gh attestation verify` refused a genuine release: the
+  release workflow publishes the image by dispatching `docker.yml` on `main`, and the
+  attestations name `refs/heads/main`. The commands now use that ref (and the tag ref for
+  a release published by hand) and check the tag through the release manifest instead.
+
+### Security
+
+- **The container image is rebased on the current `python:3.13-slim` and takes
+  Debian's newer fixes from pinned snapshots.** The pinned base digest dated
+  from October and carried CPython 3.13.15 and OpenSSL 3.5.7, with two
+  critical and 55 high vulnerabilities that already had fixes, among them in
+  CPython itself, OpenSSL and glibc. The image now builds on CPython 3.13.18,
+  and the runtime stage upgrades its Debian packages from the 2026-12-18
+  snapshots of Debian's archive and security feed, which brings OpenSSL
+  3.5.10, glibc 2.41-12+deb13u6 and shadow 1:4.17.5. A grype scan of the image
+  finds no critical or high vulnerability with a fix.
+
 ## [0.99.79] - 2026-12-17
 
 Synapse Channel 0.99.79 keeps federation working on CPython 3.14.11, where a

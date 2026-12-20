@@ -126,6 +126,10 @@ def load_exceptions(path: Path) -> tuple[AdvisoryException, ...]:
     return exceptions
 
 
+AUDIT_TIMEOUT_SECONDS = "60"
+"""Socket timeout, in seconds, pip-audit gets for each vulnerability service request."""
+
+
 def audit_command(lock: Path, *, hashed: bool, service: str) -> list[str]:
     """Return the pip-audit command that reads one lock's pins as JSON."""
     return [
@@ -136,6 +140,10 @@ def audit_command(lock: Path, *, hashed: bool, service: str) -> list[str]:
         "-r",
         str(lock),
         "--progress-spinner=off",
+        # pip-audit's per-request socket timeout defaults to 15 s, which a slow
+        # vulnerability service has exceeded on hosted runners.
+        "--timeout",
+        AUDIT_TIMEOUT_SECONDS,
         "--format",
         "json",
         "--vulnerability-service",

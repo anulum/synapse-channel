@@ -971,7 +971,7 @@ jobs:
           python-version: "3.12"
       - run: python -m pip install --require-hashes -r .github/requirements/requirements.txt
       - name: Audit dependencies for known vulnerabilities
-        run: python -m pip_audit . --desc --progress-spinner=off
+        run: python -m pip_audit . --desc --progress-spinner=off --timeout 60
 
   git-hooks:
     runs-on: ubuntu-latest

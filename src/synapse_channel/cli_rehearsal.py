@@ -44,6 +44,7 @@ def run_rehearsal(args: argparse.Namespace) -> int:
             result = destroy(Path(args.directory))
         else:
             result = _generate(args)
+    # test_backend_refusal runs with -I -S, so site never loads the coverage subprocess hook.
     except ImportError:
         print("Hybrid rehearsal requires cryptography with ML-DSA and OpenSSL 3.5 or later.")
         return 2
