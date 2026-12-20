@@ -15,6 +15,7 @@ from collections.abc import Sequence
 from synapse_channel.participants.memory_contract import MemoryPolicy
 from synapse_channel.participants.memory_participant import MemoryAugmentedParticipant
 from synapse_channel.participants.participant import Participant
+from synapse_channel.participants.remanentia_custody import SourceMapping
 from synapse_channel.participants.remanentia_http import RemanentiaHttpRecall
 
 DEFAULT_MEMORY_TIMEOUT = 2.0
@@ -59,6 +60,31 @@ def add_memory_arguments(parser: argparse.ArgumentParser) -> None:
         metavar="N",
         help=f"Maximum rendered memory characters (default {DEFAULT_MEMORY_MAX_CHARS}).",
     )
+    parser.add_argument(
+        "--memory-dialect",
+        choices=("stdlib", "fastapi"),
+        default=None,
+        help="REMANENTIA response shape: the stdlib server (default) or the FastAPI server.",
+    )
+    parser.add_argument(
+        "--memory-mode",
+        choices=("strict", "advisory"),
+        default=None,
+        help=(
+            "strict (default) admits only hits whose recall event and pinned original "
+            "pass under current rights; advisory passes served hits unverified."
+        ),
+    )
+    parser.add_argument(
+        "--memory-source",
+        action="append",
+        default=None,
+        metavar="KIND:NAME=SOURCE_ID@sha256:HEX",
+        help=(
+            "Pin the original a served entry of KIND and NAME may come from; "
+            "repeat for each entry identity. Strict mode needs at least one."
+        ),
+    )
 
 
 def wrap_participants(
@@ -71,7 +97,10 @@ def wrap_participants(
     timeout = getattr(args, "memory_timeout", None)
     top_k = getattr(args, "memory_top_k", None)
     max_chars = getattr(args, "memory_max_chars", None)
-    tuning = (token_file, timeout, top_k, max_chars)
+    dialect = getattr(args, "memory_dialect", None)
+    mode = getattr(args, "memory_mode", None)
+    sources = getattr(args, "memory_source", None)
+    tuning = (token_file, timeout, top_k, max_chars, dialect, mode, sources)
     if not url:
         if any(value is not None for value in tuning):
             raise ValueError("memory tuning flags require --memory-url")
@@ -86,5 +115,8 @@ def wrap_participants(
         base_url=url,
         token_file=token_file,
         timeout_seconds=policy.timeout_seconds,
+        dialect="stdlib" if dialect is None else dialect,
+        mode="strict" if mode is None else mode,
+        sources=tuple(SourceMapping.parse(text) for text in sources or ()),
     )
     return [MemoryAugmentedParticipant(participant, recall, policy) for participant in participants]

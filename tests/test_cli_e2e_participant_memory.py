@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import socket
 import threading
@@ -16,6 +17,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import cast
 
 import pytest
 
@@ -24,16 +26,23 @@ from synapse_channel.cli_participants import PROVIDERS
 from synapse_channel.participants.envelope import TurnRequest, TurnResult
 from synapse_channel.participants.participant import ParticipantChannel, ParticipantHealth
 
+_EVENT_ID = "recall-00000000-0000-4000-8000-000000000001"
+_ORIGINAL = b"Indexed notes.\nKnown REMANENTIA memory\nEnd of notes.\n"
+_SOURCE = "semantic:known-memory.md=docs@sha256:" + hashlib.sha256(_ORIGINAL).hexdigest()
+
 
 @dataclass
 class _MemoryService:
     url: str
     requests: list[dict[str, object]]
+    custody_reads: list[str]
 
 
 @pytest.fixture
 def memory_service() -> Iterator[_MemoryService]:
     requests: list[dict[str, object]] = []
+    custody_reads: list[str] = []
+    served: dict[str, object] = {}
 
     class _Handler(BaseHTTPRequestHandler):
         def do_POST(self) -> None:
@@ -51,7 +60,7 @@ def memory_service() -> Iterator[_MemoryService]:
                 payload = {"error": "authentication required"}
                 status = 401
             else:
-                payload = {
+                selected: dict[str, object] = {
                     "query": body["query"],
                     "results": [
                         {
@@ -62,10 +71,42 @@ def memory_service() -> Iterator[_MemoryService]:
                         }
                     ],
                 }
+                binding = {
+                    "recall_event_id": _EVENT_ID,
+                    "original_query": body["query"],
+                    "querying_by": "memory-reader",
+                    "found": True,
+                    "source_snapshot_status": "unqualified",
+                }
+                served.update(selected=selected, binding=binding)
+                payload = {
+                    **selected,
+                    "recall_contract": "source-bound-recall-v3",
+                    "recall_recording": "recorded",
+                    "recall_binding": binding,
+                }
                 status = 200
-            encoded = json.dumps(payload).encode("utf-8")
+            self._send(status, json.dumps(payload).encode("utf-8"), "application/json")
+
+        def do_GET(self) -> None:
+            # The custody reads of strict recall: the recorded event, then the original.
+            custody_reads.append(self.path)
+            if self.path == f"/recall/events/{_EVENT_ID}":
+                event = {
+                    "kind": "served_recall_v3",
+                    "contract_version": "source-bound-recall-v3",
+                    **cast(dict[str, object], served["binding"]),
+                    "principal": {"querying_by": "memory-reader", "source_ids": ["docs"]},
+                    "served_response": served["selected"],
+                    "recorded_at": "2026-12-20T00:00:00+00:00",
+                }
+                self._send(200, json.dumps(event).encode("utf-8"), "application/json")
+            else:
+                self._send(200, _ORIGINAL, "application/octet-stream")
+
+        def _send(self, status: int, encoded: bytes, content_type: str) -> None:
             self.send_response(status)
-            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(encoded)))
             self.end_headers()
             self.wfile.write(encoded)
@@ -77,7 +118,7 @@ def memory_service() -> Iterator[_MemoryService]:
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
-        yield _MemoryService(f"http://127.0.0.1:{server.server_port}", requests)
+        yield _MemoryService(f"http://127.0.0.1:{server.server_port}", requests, custody_reads)
     finally:
         server.shutdown()
         server.server_close()
@@ -145,6 +186,8 @@ def _memory_flags(service: _MemoryService, token_file: Path) -> list[str]:
         "1",
         "--memory-max-chars",
         "1024",
+        "--memory-source",
+        _SOURCE,
     ]
 
 
@@ -209,6 +252,11 @@ def test_ask_preserves_prompt_and_json_shape_while_fencing_memory(
             "authorization": "Bearer memory-secret",
             "body": {"query": "operator prompt", "top_k": 1},
         }
+    ]
+    assert memory_service.custody_reads == [
+        f"/recall/events/{_EVENT_ID}",
+        "/recall/sources?source_id=docs&source_version=sha256%3A"
+        + hashlib.sha256(_ORIGINAL).hexdigest(),
     ]
 
 
@@ -362,6 +410,8 @@ def test_unreachable_memory_continues_the_provider_turn_with_visible_marker(
                 str(token_file),
                 "--memory-timeout",
                 "0.1",
+                "--memory-source",
+                _SOURCE,
             ]
         )
         == 0

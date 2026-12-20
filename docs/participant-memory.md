@@ -14,6 +14,9 @@ Fabric and REMANENTIA. Before a seat takes a turn, SYNAPSE can query the
 lightweight REMANENTIA HTTP API and place bounded results in
 `TurnRequest.context`. Recall is off unless the operator supplies
 `--memory-url`; SYNAPSE does not start or discover a memory service implicitly.
+By default recall is strict: a hit reaches the context only after its recall
+event and its pinned original pass under the caller's current rights (see
+[Strict recall](#strict-recall)).
 
 The operator prompt (`TurnRequest.prompt`) is the only recall query and remains
 unchanged when the provider turn is delegated. Peer contributions, prior
@@ -45,15 +48,18 @@ The same flags are available on `ask`, `exchange`, and `convene`:
 ```bash
 synapse participant ask claude "review this design" \
   --memory-url http://127.0.0.1:8001 \
-  --memory-token-file /run/secrets/remanentia
+  --memory-token-file /run/secrets/remanentia \
+  --memory-source semantic:memory/semantic/design.md=docs-index@sha256:<digest>
 
 synapse participant exchange "is this design sound?" claude codex \
   --memory-url http://127.0.0.1:8001 \
-  --memory-token-file /run/secrets/remanentia
+  --memory-token-file /run/secrets/remanentia \
+  --memory-source semantic:memory/semantic/design.md=docs-index@sha256:<digest>
 
 synapse participant convene "choose the safest migration" claude codex \
   --memory-url http://127.0.0.1:8001 \
-  --memory-token-file /run/secrets/remanentia
+  --memory-token-file /run/secrets/remanentia \
+  --memory-source semantic:memory/semantic/design.md=docs-index@sha256:<digest>
 ```
 
 | Flag | Default when enabled | Contract |
@@ -63,9 +69,12 @@ synapse participant convene "choose the safest migration" claude codex \
 | `--memory-timeout SECONDS` | `2` | Configured recall-wait timeout; accepted interval `(0, 30]`. |
 | `--memory-top-k N` | `3` | Maximum hits per turn; accepted range `1`–`20`. |
 | `--memory-max-chars N` | `4096` | Maximum rendered memory block passed to the participant. |
+| `--memory-dialect {stdlib,fastapi}` | `stdlib` | The response shape of the REMANENTIA server: the stdlib `results` list or the FastAPI summary. The shape is never guessed. |
+| `--memory-mode {strict,advisory}` | `strict` | `strict` admits only rights-verified hits; `advisory` passes the served hits unverified and labels them so. |
+| `--memory-source KIND:NAME=SOURCE_ID@sha256:HEX` | none | Pins the one original a served entry of that kind and name may come from. Repeat for each identity; strict mode needs at least one, advisory mode accepts none. |
 
-Supplying token, timeout, hit, or rendering flags without `--memory-url` is a
-configuration error. Option abbreviation is disabled for these commands, so a
+Supplying token, timeout, hit, rendering, dialect, mode or source flags without
+`--memory-url` is a configuration error. Option abbreviation is disabled for these commands, so a
 token cannot be smuggled through a shortened option name.
 
 ## What reaches the provider
@@ -76,12 +85,46 @@ control characters are neutralised before truncation, and the closing fence is
 preserved within the configured size limit. Existing request context is kept in
 its own preceding block.
 
-The current REMANENTIA HTTP response contains `name`, `type`, `score`, and
-`snippet`, but no admission verdict, freshness, evidence kind, provenance, or
-presentation field. SYNAPSE therefore labels every current HTTP hit
-`boundary`. A similarity score indicates retrieval relevance; it does not
-certify that the content is true. A future response may carry stronger honesty
-axes only after its contract and conformance vectors are pinned.
+The current REMANENTIA HTTP responses carry no admission verdict, freshness,
+evidence kind or presentation field. SYNAPSE therefore labels every HTTP hit
+`boundary`, in both modes. A rights-verified hit is still not truth-validated.
+A similarity score indicates retrieval relevance; it does not certify that the
+content is true. No hit grants any permission. A future response may carry stronger honesty axes only after its
+contract and conformance vectors are pinned.
+
+## Strict recall
+
+REMANENTIA's `POST /recall` is advisory: it can still answer after a caller's
+project identity, scope or source grant has been removed, and it calls every
+served event `unqualified`. In the default strict mode SYNAPSE admits a hit only
+when all three checks hold at the time of the turn:
+
+1. **The event is current.** The response says `recall_recording: recorded`
+   with a well-formed five-field binding of the same query and `found: true`.
+   `GET /recall/events/{id}` must still answer: event kind `served_recall_v3`,
+   contract `source-bound-recall-v3`, the same five binding fields, the same
+   served response in sorted compact JSON (an integer and a float differ), and a
+   principal of the same querying identity whose `source_ids` name the source.
+2. **The pinned original is readable.** The entry's kind and name must map, through
+   `--memory-source`, to exactly one pinned original, and
+   `GET /recall/sources?source_id=…&source_version=…` must return bytes with the
+   pinned SHA-256. SYNAPSE pins the version to the content digest
+   (`sha256:` and 64 lowercase hex digits), so the server is never the only
+   witness of the bytes.
+3. **The binding is unique.** The entry's snippet must occur exactly once in the
+   original's bytes. That fixes the byte range the hit names in its provenance;
+   an absent or repeated snippet is ambiguous and the entry is dropped.
+
+An unmapped or ambiguous entry is dropped. A recall that is not recorded, whose
+event no longer matches, or whose event or original is refused under current
+rights renders `STATUS: ABSTAINED` with that reason. Advisory mode
+(`--memory-mode advisory`) skips these checks and labels each hit "advisory, not
+rights-verified"; strict mode never falls back to it.
+
+The FastAPI dialect reads the best trace (`trace` and `snippet`) as a `trace`
+entry and each `semantic_memories` item (`path` and `key_point`) as a `semantic`
+entry; items without text are left out. Its `format: context` response carries
+no entries and is refused.
 
 No-hit recall renders `STATUS: ABSTAINED`. A timeout, authorization failure,
 transport failure, oversized body, or malformed response renders `STATUS:
@@ -93,8 +136,9 @@ In both states the underlying provider still takes the turn.
 
 ## Transport and resource boundaries
 
-The adapter binds the supplied origin to `POST /recall`, refuses redirects, and
-uses only Python's standard library. Its default request cap is 16 KiB and its
+The adapter binds the supplied origin to `POST /recall` and, in strict mode, to
+`GET /recall/events/{id}` and `GET /recall/sources`. It refuses redirects, rejects
+duplicate JSON members, and uses only Python's standard library. Its default request cap is 16 KiB and its
 default response cap is 1 MiB. The memory policy separately caps hit count,
 elapsed time, and rendered characters. The adapter never calls `/remember`,
 `/consolidate`, or any operator action.
@@ -114,7 +158,8 @@ REMANENTIA service within the intended network boundary.
 The wrapper implements the same `Participant` protocol as the underlying seat,
 so it composes with exchange, convene, continuity, and orchestration without a
 provider-specific branch. Assuming `base_participant` is any existing
-`Participant`:
+`Participant` and `pinned_version` is `sha256:` followed by the hex digest of
+the registered original:
 
 <!-- example: illustrates fragment -->
 ```python
@@ -123,11 +168,14 @@ from synapse_channel.participants import (
     MemoryPolicy,
     RemanentiaHttpRecall,
 )
+from synapse_channel.participants.remanentia_custody import OriginalSourceRef, SourceMapping
 
+design_notes = OriginalSourceRef("docs-index", pinned_version)
 recall = RemanentiaHttpRecall(
     base_url="http://127.0.0.1:8001",
     token_file="/run/secrets/remanentia",
     timeout_seconds=2.0,
+    sources=(SourceMapping("semantic", "memory/semantic/design.md", design_notes),),
 )
 participant = MemoryAugmentedParticipant(
     participant=base_participant,

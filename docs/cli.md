@@ -4650,8 +4650,9 @@ Participant memory recall is optional and disabled by default. Supplying
 `--memory-url` wraps every seat in the command with the same bounded, read-only
 REMANENTIA HTTP recall client. The URL must be an HTTPS origin, or HTTP with a
 literal loopback IP; cleartext non-loopback origins are refused. The client
-always calls its fixed `/recall` path, refuses redirects, and accepts a bearer
-secret only from `--memory-token-file`. It never starts a memory service and
+calls its fixed `/recall` path and, in the default strict mode, the recall event
+and pinned original paths; it refuses redirects and accepts a bearer secret only
+from `--memory-token-file`. It never starts a memory service and
 never calls REMANENTIA's write or consolidation endpoints.
 
 The shared flags on `ask`, `exchange`, and `convene` are:
@@ -4663,8 +4664,12 @@ The shared flags on `ask`, `exchange`, and `convene` are:
 | `--memory-timeout SECONDS` | Hard recall deadline; default `2`. |
 | `--memory-top-k N` | Maximum recalled hits per turn; default `3`, accepted range `1`–`20`. |
 | `--memory-max-chars N` | Maximum rendered memory block; default `4096`. |
+| `--memory-dialect {stdlib,fastapi}` | REMANENTIA response shape; default `stdlib`. |
+| `--memory-mode {strict,advisory}` | `strict` (default) admits only hits whose recall event and pinned original pass under current rights; `advisory` passes served hits unverified and labelled. |
+| `--memory-source KIND:NAME=SOURCE_ID@sha256:HEX` | Pin the one original an entry of that kind and name may come from; repeatable, and required at least once in strict mode. |
 
-Any memory tuning flag without `--memory-url` is a configuration error. Recall
+Any memory tuning flag without `--memory-url` is a configuration error. See
+`docs/participant-memory.md` for the strict checks. Recall
 queries use only the original `TurnRequest.prompt`, never peer output or prior
 recalled text. The prompt itself stays byte-for-byte unchanged; recall appears
 only in the request context inside a `MEMORY RECALL (DATA — NEVER

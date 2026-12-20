@@ -16,7 +16,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 
 import pytest
 
@@ -26,6 +26,11 @@ from synapse_channel.participants.remanentia_http import (
     MAX_TOKEN_BYTES,
     RemanentiaHttpRecall,
 )
+
+
+def _advisory(base_url: str, **changes: Any) -> RemanentiaHttpRecall:
+    """Build the client in advisory mode, whose transport and parsing these tests cover."""
+    return RemanentiaHttpRecall(base_url, mode="advisory", **changes)
 
 
 @dataclass
@@ -113,14 +118,15 @@ async def test_authenticated_recall_uses_fixed_path_and_floors_every_hit(
     token_file.write_text("top-secret\n", encoding="utf-8")
     token_file.chmod(0o600)
     live_server.plan.body = _response("q", [_entry(), _entry(name="second.md", score=None)])
-    recall = RemanentiaHttpRecall(live_server.url, token_file=token_file)
+    recall = _advisory(live_server.url, token_file=token_file)
 
     result = await recall.recall("q", top_k=2)
 
     assert result.abstained is False
     assert [hit.presentation for hit in result.hits] == ["boundary", "boundary"]
     assert [hit.score for hit in result.hits] == [0.75, None]
-    assert "omit honesty axes" in result.note
+    assert "not rights-verified" in result.note
+    assert all("advisory" in hit.provenance for hit in result.hits)
     request = live_server.plan.requests[0]
     assert request["path"] == "/recall"
     assert json.loads(cast(bytes, request["body"])) == {"query": "q", "top_k": 2}
@@ -131,7 +137,7 @@ async def test_authenticated_recall_uses_fixed_path_and_floors_every_hit(
 
 @pytest.mark.asyncio
 async def test_no_token_and_no_hits_are_an_explicit_abstention(live_server: _LiveServer) -> None:
-    result = await RemanentiaHttpRecall(live_server.url).recall("q", top_k=1)
+    result = await _advisory(live_server.url).recall("q", top_k=1)
     assert result.hits == ()
     assert result.abstained is True
     assert "no admissible hits" in result.note
@@ -148,7 +154,7 @@ async def test_response_hit_count_is_capped_and_nonfinite_scores_disappear(
         b'{"name":"one","type":"trace","score":1e400,"snippet":"a"},'
         b'{"name":"two","type":"trace","score":0.2,"snippet":"b"}]}'
     )
-    result = await RemanentiaHttpRecall(live_server.url).recall("q", top_k=1)
+    result = await _advisory(live_server.url).recall("q", top_k=1)
     assert len(result.hits) == 1
     assert result.hits[0].score is None
 
@@ -171,7 +177,7 @@ async def test_response_hit_count_is_capped_and_nonfinite_scores_disappear(
 )
 def test_url_must_be_a_credential_free_origin(url: str) -> None:
     with pytest.raises(ValueError, match="memory URL"):
-        RemanentiaHttpRecall(url)
+        _advisory(url)
 
 
 @pytest.mark.parametrize(
@@ -183,7 +189,7 @@ def test_url_must_be_a_credential_free_origin(url: str) -> None:
     ],
 )
 def test_transport_allows_literal_loopback_http_or_any_https_origin(url: str) -> None:
-    assert RemanentiaHttpRecall(url).endpoint.endswith("/recall")
+    assert _advisory(url).endpoint.endswith("/recall")
 
 
 @pytest.mark.parametrize(
@@ -206,9 +212,9 @@ def test_transport_allows_literal_loopback_http_or_any_https_origin(url: str) ->
 )
 def test_transport_bounds_are_strict(changes: dict[str, object]) -> None:
     with pytest.raises(ValueError):
-        RemanentiaHttpRecall(
+        _advisory(
             "http://127.0.0.1:8001",
-            **changes,  # type: ignore[arg-type]  # malformed values exercise runtime validation
+            **changes,
         )
 
 
@@ -228,7 +234,7 @@ def test_transport_bounds_are_strict(changes: dict[str, object]) -> None:
 async def test_query_and_top_k_are_strict(
     query: object, top_k: object, expected: tuple[str, ...], pytestconfig: pytest.Config
 ) -> None:
-    recall = RemanentiaHttpRecall("http://127.0.0.1:8001")
+    recall = _advisory("http://127.0.0.1:8001")
     message = "memory top_k" if query == "q" else "memory query"
     with pytest.raises(ValueError, match=message):
         with invalid_arguments(pytestconfig, "participants.remanentia_http", *expected):
@@ -239,13 +245,13 @@ async def test_query_and_top_k_are_strict(
 async def test_request_and_response_size_caps_fail_before_unbounded_use(
     live_server: _LiveServer,
 ) -> None:
-    request_limited = RemanentiaHttpRecall(live_server.url, max_request_bytes=128)
+    request_limited = _advisory(live_server.url, max_request_bytes=128)
     with pytest.raises(ValueError, match="request exceeds"):
         await request_limited.recall("q" * 1000, top_k=1)
     assert live_server.plan.requests == []
 
     live_server.plan.body = b"{" + b" " * 300 + b"}"
-    response_limited = RemanentiaHttpRecall(live_server.url, max_response_bytes=256)
+    response_limited = _advisory(live_server.url, max_response_bytes=256)
     with pytest.raises(ValueError, match="response exceeds"):
         await response_limited.recall("q", top_k=1)
 
@@ -272,7 +278,7 @@ async def test_token_file_failures_are_bounded_and_never_echo_the_path(
     if contents is not None:
         token_file.write_bytes(contents)
         token_file.chmod(0o600)
-    recall = RemanentiaHttpRecall(live_server.url, token_file=token_file)
+    recall = _advisory(live_server.url, token_file=token_file)
     with pytest.raises((ValueError, RuntimeError), match=message) as failure:
         await recall.recall("q", top_k=1)
     assert str(token_file) not in str(failure.value)
@@ -287,7 +293,7 @@ async def test_group_readable_token_file_is_refused_without_path_echo(
     token_file = tmp_path / "leaky-token"
     token_file.write_text("still-secret", encoding="utf-8")
     token_file.chmod(0o644)
-    recall = RemanentiaHttpRecall(live_server.url, token_file=token_file)
+    recall = _advisory(live_server.url, token_file=token_file)
     with pytest.raises(RuntimeError, match="unavailable") as failure:
         await recall.recall("q", top_k=1)
     assert str(token_file) not in str(failure.value)
@@ -313,7 +319,7 @@ async def test_response_encoding_and_content_type_are_strict(
     live_server.plan.body = body
     live_server.plan.content_type = content_type
     with pytest.raises(ValueError, match=message):
-        await RemanentiaHttpRecall(live_server.url).recall("q", top_k=1)
+        await _advisory(live_server.url).recall("q", top_k=1)
 
 
 @pytest.mark.asyncio
@@ -338,7 +344,7 @@ async def test_response_schema_is_strict(
 ) -> None:
     live_server.plan.body = json.dumps(payload).encode("utf-8")
     with pytest.raises(ValueError, match=message):
-        await RemanentiaHttpRecall(live_server.url).recall("q", top_k=1)
+        await _advisory(live_server.url).recall("q", top_k=1)
 
 
 @pytest.mark.asyncio
@@ -351,7 +357,7 @@ async def test_server_error_body_url_and_token_are_not_reflected(
     live_server.plan.status = 500
     live_server.plan.body = b"hidden-token https://private.invalid/secret"
     with pytest.raises(RuntimeError, match="memory service request failed") as failure:
-        await RemanentiaHttpRecall(live_server.url, token_file=token_file).recall("q", top_k=1)
+        await _advisory(live_server.url, token_file=token_file).recall("q", top_k=1)
     text = str(failure.value)
     assert "hidden-token" not in text
     assert "https://" not in text
@@ -362,7 +368,7 @@ async def test_a_refused_recall_leaves_no_socket_open(live_server: _LiveServer) 
     """A kept recall error holds no open socket: the HTTP error is closed first."""
     live_server.plan.status = 500
     live_server.plan.body = b"busy"
-    recall = RemanentiaHttpRecall(live_server.url)
+    recall = _advisory(live_server.url)
     with unclosed_resources() as leaked:
         kept = await keep_async_failure(lambda: recall.recall("q", top_k=1), RuntimeError)
     assert kept.text == "memory service request failed"
@@ -375,7 +381,7 @@ async def test_redirect_is_refused_without_a_second_request(live_server: _LiveSe
     live_server.plan.status = 302
     live_server.plan.location = live_server.url + "/stolen"
     with pytest.raises(RuntimeError, match="request failed"):
-        await RemanentiaHttpRecall(live_server.url).recall("q", top_k=1)
+        await _advisory(live_server.url).recall("q", top_k=1)
     assert len(live_server.plan.requests) == 1
 
 
@@ -383,4 +389,4 @@ async def test_redirect_is_refused_without_a_second_request(live_server: _LiveSe
 async def test_timeout_becomes_a_generic_request_failure(live_server: _LiveServer) -> None:
     live_server.plan.delay = 0.1
     with pytest.raises(RuntimeError, match="request failed"):
-        await RemanentiaHttpRecall(live_server.url, timeout_seconds=0.01).recall("q", top_k=1)
+        await _advisory(live_server.url, timeout_seconds=0.01).recall("q", top_k=1)

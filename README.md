@@ -2041,11 +2041,11 @@ an installed protected runtime or revocation fencing.
 |---|---:|
 | Package version | 0.99.80 |
 | Public API exports | 70 |
-| Package modules | 1274 |
-| Classes | 1860 |
+| Package modules | 1276 |
+| Classes | 1864 |
 | Wire message types | 149 |
 | CLI subcommands | 385 |
-| Test functions | 18116 |
+| Test functions | 18142 |
 | Benchmark harnesses | 17 |
 | Documentation pages | 109 |
 | GitHub Actions workflows | 34 |
