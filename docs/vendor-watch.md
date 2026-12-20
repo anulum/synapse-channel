@@ -167,3 +167,25 @@ The review also covered Claude Code 2.1.346, Codex CLI 0.177.3, Gemini CLI
 0.73.0 and OpenCode 2.5.1. The MCP 2026-07-28 release notes were unchanged.
 The compatibility matrix records the checks needed for each migration.
 All previously verified versions remain unchanged.
+
+## Review on 2026-12-20
+
+[Claude Code 2.1.353](https://github.com/anthropics/claude-code/releases/tag/v2.1.353)
+changes two things that touch the Synapse plugin. An `mcp_tool` hook now blocks
+the action it guards when its server's connection or session is lost, unless the
+hook sets `"onFailure": "continue"`. `disableAllHooks` in user settings now wins
+over a project's `.claude/settings.json`, so a user setting can turn off the
+coordination hooks a project installs. Before adopting the host, run
+`claude plugin validate --strict` on the exact version and check the hooks with
+and without a user-level `disableAllHooks`.
+
+[Codex CLI 0.179.0](https://github.com/openai/codex/releases/tag/rust-v0.179.0)
+handles oversized and malformed MCP responses with rmcp 3.14.0 and reuses MCP
+tool catalogs across turns. Before adopting it, verify the app-server stdio tool
+inventory with an oversized hub reply.
+
+The review also covered Gemini CLI 0.74.1, a single patch on 0.74.0, and
+OpenCode 2.6.6, whose GUI plugin changes leave JSONL, ACP and server
+authentication as they were. The MCP 2026-07-28 and Pi 1.10.0 release notes were
+unchanged. The compatibility matrix records the checks needed for each migration.
+All previously verified versions remain unchanged.

@@ -1,0 +1,1 @@
+The weekly vendor review of 2026-12-20 covers Claude Code 2.1.353, Codex CLI 0.179.0, Gemini CLI 0.74.1 and OpenCode 2.6.6. The verified host versions are unchanged, and the compatibility matrix lists the checks each migration needs.
