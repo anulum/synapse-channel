@@ -16,6 +16,7 @@ from pathlib import Path
 from synapse_channel.cli_parser_types import SubParsers
 from synapse_channel.core.rehearsal_bundle import ROLES, identity
 from synapse_channel.core.rehearsal_store import create, destroy
+from synapse_channel.terminal_text import terminal_text
 
 
 def _generate(args: argparse.Namespace) -> dict[str, object]:
@@ -27,6 +28,8 @@ def _generate(args: argparse.Namespace) -> dict[str, object]:
 
     try:
         return create(Path(args.out), args.role, args.epoch)
+    # §8: the pinned CI wheels ship ML-DSA with OpenSSL >= 3.5. Only a
+    # backend exposing the API without the algorithm can raise this here.
     except UnsupportedAlgorithm as exc:
         raise ImportError("missing ML-DSA backend") from exc
 
@@ -44,8 +47,8 @@ def run_rehearsal(args: argparse.Namespace) -> int:
     except ImportError:
         print("Hybrid rehearsal requires cryptography with ML-DSA and OpenSSL 3.5 or later.")
         return 2
-    except (ValueError, OSError, OverflowError):
-        print("Identity rehearsal refused. Check --hybrid --dry-run and the scratch files.")
+    except (ValueError, OSError, OverflowError) as exc:
+        print(f"identity {args.identity_command} error: {terminal_text(exc)}")
         return 2
     print(json.dumps(result, sort_keys=True))
     return 0

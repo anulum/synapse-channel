@@ -14,6 +14,7 @@ import hashlib
 import json
 import os
 import stat
+import subprocess
 import sys
 from collections.abc import Mapping
 from pathlib import Path
@@ -131,8 +132,8 @@ def test_rehearsal(tmp_path: Path, capsys: pytest.CaptureFixture[str], role: str
 
 
 @linux_scratch
-def test_refuse_unsafe_paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Reject protected stores, indirect paths, mixed flags and backend absence."""
+def test_refuse_unsafe_paths(tmp_path: Path) -> None:
+    """Reject protected stores, indirect paths, and mixed flags."""
     target = tmp_path / "dry-run-example"
     assert _run("keygen") == 2
     assert _run(*_args(target)[:-1]) == 2
@@ -141,11 +142,16 @@ def test_refuse_unsafe_paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
     link = tmp_path / "link"
     link.symlink_to(tmp_path)
     assert _run(*_args(link / target.name)) == 2
-    monkeypatch.setenv("SYN_HOME", str(target))
-    assert _run(*_args(target)) == 2
-    monkeypatch.setenv("SYN_HOME", str(tmp_path))
-    assert _run(*_args(target)) == 2
-    monkeypatch.delenv("SYN_HOME")
+    for store in (target, tmp_path):
+        child = subprocess.run(
+            [sys.executable, "-m", "synapse_channel.cli", "identity", *_args(target)],
+            env={**os.environ, "SYN_HOME": str(store)},
+            capture_output=True,
+            check=False,
+        )
+        assert child.returncode == 2
+        assert b"protected" in child.stdout
+        assert not target.exists()
     (tmp_path / ".git").mkdir()
     assert _run(*_args(target)) == 2
     (tmp_path / ".git").rmdir()
@@ -159,31 +165,48 @@ def test_refuse_unsafe_paths(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
     assert target.read_text() == "keep"
     target.unlink()
     assert _run("destroy-dry-run", str(target)) == 2
-    monkeypatch.setitem(sys.modules, "cryptography.exceptions", None)
-    assert _run(*_args(target)) == 2
+
+
+@linux_scratch
+def test_backend_refusal(tmp_path: Path) -> None:
+    """Run the handler with only the standard library and the source package."""
+    target = tmp_path / "dry-run-backend"
+    script = """
+import argparse, sys
+sys.path.insert(0, sys.argv[1])
+from synapse_channel.cli_rehearsal import run_rehearsal
+args = argparse.Namespace(identity_command="keygen", hybrid=True, dry_run=True,
+    role="root", epoch=1, out=sys.argv[2], sender=None, key_id=None,
+    private_out=None, trust=None, expires_at=None)
+sys.exit(run_rehearsal(args))
+"""
+    source = Path(cli.__file__).resolve().parents[1]
+    child = subprocess.run(
+        [sys.executable, "-IS", "-c", script, str(source), str(target)],
+        capture_output=True,
+        check=False,
+    )
+    assert child.returncode == 2
+    assert b"requires cryptography" in child.stdout
     assert not target.exists()
 
 
 @linux_scratch
-def test_backend_refusal(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Propagate the backend's unsupported algorithm error without a fallback."""
-    from cryptography.exceptions import UnsupportedAlgorithm
-    from cryptography.hazmat.primitives.asymmetric import mldsa
-
-    def unavailable() -> None:
-        raise UnsupportedAlgorithm("ML-DSA disabled")
-
-    target = tmp_path / "dry-run-backend"
-    monkeypatch.setattr(mldsa.MLDSA87PrivateKey, "generate", unavailable)
-    assert _run(*_args(target)) == 2
+def test_refusal_reason(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Disambiguate invalid epochs from missing scratch parents."""
+    target = tmp_path / "dry-run-invalid"
+    args = _args(target)
+    args[args.index("--epoch") + 1] = str(2**53)
+    assert _run(*args) == 2
+    assert "I-JSON" in capsys.readouterr().out
+    assert _run(*_args(tmp_path / "missing" / target.name)) == 2
+    assert "missing" in capsys.readouterr().out
     assert not target.exists()
 
 
 @linux_scratch
 def test_failed_write_rolls_back(tmp_path: Path) -> None:
     """Apply a process-local file size limit to fail actual scratch writes."""
-    import subprocess
-
     script = """
 import resource,signal,sys
 from pathlib import Path
@@ -207,18 +230,7 @@ sys.exit(1)
     assert not target.exists()
 
 
-@linux_scratch
-@pytest.mark.parametrize("failure", ["limit", "linked", "checkpoint", "second", "publish"])
-def test_cleanup_recovery(tmp_path: Path, failure: str, capsys: pytest.CaptureFixture[str]) -> None:
-    """Interrupt real filesystem operations and resume in a fresh invocation."""
-    import subprocess
-
-    folder = tmp_path / "dry-run-recover"
-    receipt = tmp_path / "dry-run-recover.unlinked.json"
-    pending = tmp_path / "dry-run-recover.unlinked.json.pending"
-    assert _run(*_args(folder)) == 0
-    details = json.loads(capsys.readouterr().out)
-    names = {item.name for item in folder.iterdir()}
+def _interrupt_cleanup(folder: Path, failure: str) -> None:
     script = """
 import errno,os,resource,signal,sys
 from pathlib import Path
@@ -228,10 +240,12 @@ before = resource.getrlimit(resource.RLIMIT_FSIZE)
 def interrupt(event, args):
     if mode == "linked" and event=="os.remove" and args[0].startswith(".rehearsal-"):
         os._exit(77)
+    if mode == "first" and event == "os.remove" and args[0]=="ed25519.dry-run.key.pem":
+        os._exit(77)
     if ((mode == "checkpoint" and event == "os.rename")
         or (mode == "second" and event == "os.remove" and args[0]=="ml-dsa-87.dry-run.key.pem")
         or (mode == "publish" and event=="os.link" and str(args[1]).endswith(".unlinked.json"))):
-        raise OSError(errno.ENOSPC,"interrupted")
+        os._exit(77)
 sys.addaudithook(interrupt)
 if mode == "limit":
     signal.signal(signal.SIGXFSZ,signal.SIG_IGN)
@@ -239,7 +253,7 @@ if mode == "limit":
 try:
     destroy(Path(sys.argv[1]))
 except OSError as exc:
-    if exc.errno == (errno.EFBIG if mode=="limit" else errno.ENOSPC):
+    if mode == "limit" and exc.errno == errno.EFBIG:
         sys.exit(0)
     raise
 finally:
@@ -247,7 +261,20 @@ finally:
 sys.exit(1)
 """
     child = subprocess.run([sys.executable, "-c", script, str(folder), failure], check=False)
-    assert child.returncode == (77 if failure == "linked" else 0)
+    assert child.returncode == (0 if failure == "limit" else 77)
+
+
+@linux_scratch
+@pytest.mark.parametrize("failure", ["limit", "linked", "checkpoint", "second", "publish"])
+def test_cleanup_recovery(tmp_path: Path, failure: str, capsys: pytest.CaptureFixture[str]) -> None:
+    """Interrupt real filesystem operations and resume in a fresh invocation."""
+    folder = tmp_path / "dry-run-recover"
+    receipt = tmp_path / "dry-run-recover.unlinked.json"
+    pending = tmp_path / "dry-run-recover.unlinked.json.pending"
+    assert _run(*_args(folder)) == 0
+    details = json.loads(capsys.readouterr().out)
+    names = {item.name for item in folder.iterdir()}
+    _interrupt_cleanup(folder, failure)
     assert not receipt.exists()
     if failure == "publish":
         assert _run(*_args(folder)) == 2
@@ -283,7 +310,13 @@ sys.exit(1)
     assert set(result["observed_absent"]) == absent
     assert set(result["unlinked"]) == names - absent
     assert not pending.exists() and not folder.exists()
-    assert not list(tmp_path.glob(".rehearsal-*"))
+    # An abrupt exit before replace/link leaves a private uncommitted stage.
+    # Recovery may only remove a stage proved to alias the pending plan.
+    stages = list(tmp_path.glob(".rehearsal-*"))
+    assert len(stages) == int(failure in {"checkpoint", "publish"})
+    for stage in stages:
+        assert stat.S_IMODE(stage.stat().st_mode) == 0o600
+        assert json.loads(stage.read_bytes())["digest64"] == details["digest64"]
     assert result == json.loads(capsys.readouterr().out)
     assert _run("destroy-dry-run", str(folder)) == 2
     assert json.loads(receipt.read_bytes()) == result
@@ -291,22 +324,13 @@ sys.exit(1)
 
 @linux_scratch
 def test_cleanup_rejects_changed_plan_and_files(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
 ) -> None:
     """Refuse inconsistent checkpoints and changed files before further removal."""
     folder = tmp_path / "dry-run-changed"
     pending = tmp_path / "dry-run-changed.unlinked.json.pending"
     assert _run(*_args(folder)) == 0
-    with monkeypatch.context() as patch:
-        original = os.unlink
-
-        def interrupt(name: str, *, dir_fd: int) -> None:
-            if name.endswith(".pem"):
-                raise OSError("stop")
-            original(name, dir_fd=dir_fd)
-
-        patch.setattr(os, "unlink", interrupt)
-        assert _run("destroy-dry-run", str(folder)) == 2
+    _interrupt_cleanup(folder, "first")
     plan = json.loads(pending.read_bytes())
     change: Mapping[str, object]
     for change in (

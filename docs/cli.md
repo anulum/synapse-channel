@@ -1069,6 +1069,27 @@ carries browser-hardening headers (`X-Content-Type-Options: nosniff`,
 `Content-Security-Policy`), so the page cannot be framed and pulls no remote
 resources.
 
+## Rehearse a hybrid identity on Linux
+
+Use a private scratch parent outside a repository, hub or identity store.
+Prefer a private tmpfs. Generation requires cryptography with ML-DSA and
+OpenSSL 3.5 or later. Run the three commands in order, checking the result
+of each before continuing.
+
+```sh
+scratch=$(mktemp -d /dev/shm/synapse.XXXXXXXX)
+dir="$scratch/dry-run-example"
+synapse identity keygen --hybrid --dry-run --role root --epoch 1 --out "$dir"
+synapse identity bundle-digest "$dir/bundle.json"
+synapse identity destroy-dry-run "$dir"
+```
+
+Use a new `dry-run-*` directory and an epoch from 1 through 9007199254740991.
+The first two commands print the same public identifiers. The last writes
+`$dir.unlinked.json` beside the directory. On refusal, read the diagnostic
+and check the path before retrying. See the [identity guide](identity-and-acl.md#hybrid-key-rehearsal)
+for custody and recovery.
+
 ## Identities and groups
 
 An identity is a name; when several agents share a project they use composite

@@ -330,6 +330,33 @@ performs a silent key rotation or lets a name self-reclaim. This recovers a
 lost or rotated key, not a compromised one — a real credential leak is out of
 scope and must be handled by revocation, not reclaim.
 
+## Hybrid key rehearsal
+
+The [Linux rehearsal](cli.md#rehearse-a-hybrid-identity-on-linux) exercises
+key creation without enrolling an identity. Keep the throwaway keys out of
+trust stores. The root role pairs Ed25519 with ML-DSA-87. Other supported
+roles pair Ed25519 with ML-DSA-65.
+
+`identity keygen --hybrid --dry-run` creates a private directory (0700)
+and unencrypted private files (0600). The custody note in `DRY-RUN.json`
+means every process running under your account can read them. Use a private
+tmpfs where available to reduce disk persistence. Avoid backups and shared
+scratch directories. `identity bundle-digest` reads only the public bundle.
+A matching digest does not grant trust.
+
+`identity destroy-dry-run` records its plan in a sibling
+`.unlinked.json.pending` file before unlinking keys. After an interruption,
+check for the final receipt first. If only the pending plan exists, leave
+the files in place and repeat the command with the original directory path,
+even if the directory is gone. The command can recover a temporary hard link
+to that plan. Separate `.rehearsal-*` files from interrupted writes can
+remain. Inspect those individually in the private parent. Never sweep by
+prefix. If a final receipt exists, preserve it and investigate any remaining
+plan separately. The command refuses to overwrite the receipt.
+
+The receipt distinguishes confirmed unlinks from files already absent on
+recovery. It cannot prove erasure from disk, swap or snapshots.
+
 ## Git commit signing keys
 
 A seat signs its git commits with an SSH key (`gpg.format=ssh`), and a repository
