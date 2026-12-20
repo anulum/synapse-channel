@@ -3979,20 +3979,23 @@ gaps without admitting any of them. Pin the exact draft bytes, and for a closed
 migration also the registry snapshot the drafts are checked against:
 
 ```bash
+source_sha256=$(sha256sum drafts.json | cut -d ' ' -f 1)
+registry_sha256=...  # registry_sha256 of a reviewed earlier report
 synapse work review-drafts --file drafts.json \
-  --expect-source-sha256 <sha256 of drafts.json> \
+  --expect-source-sha256 "$source_sha256" \
   --closed-migration registries/ \
-  --expect-registry-sha256 <registry snapshot sha256>
+  --expect-registry-sha256 "$registry_sha256"
 ```
 
 The report is canonical JSON with `mode: offline`, `draft_only: true`, an empty
 `permitted_effects` list, the source and registry digests and the findings by
 one-based position, without the drafts' values. `--closed-migration` checks the
-drafts against the registries and requires a closed dependency graph. A changed
-draft file or registry snapshot refuses the run; `--expect-registry-sha256`
-without `--closed-migration` is refused. The command exits `2` when any finding
-remains. A clean report is still only a draft review: nothing is admitted,
-claimed or written to the hub.
+drafts against the registries and requires a closed dependency graph. The
+command exits `0` for a clean report and `2` when any finding remains. A changed
+draft file or registry snapshot, or `--expect-registry-sha256` without
+`--closed-migration`, refuses the run with exit `4` and a value-free
+`status: invalid_input` report. A clean report is still only a draft review:
+nothing is admitted, claimed or written to the hub.
 
 ## Managing the task plan
 
