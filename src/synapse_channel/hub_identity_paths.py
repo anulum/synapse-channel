@@ -17,6 +17,7 @@ from pathlib import Path
 
 from synapse_channel.cli_hub_startup import HubStartup, HubStartupRefused
 from synapse_channel.core.identity_pins import IdentityPinStore
+from synapse_channel.durable_dir import sync_directory
 
 
 def _journal_exists(path: Path) -> bool:
@@ -33,16 +34,6 @@ def _journal_exists(path: Path) -> bool:
     if not stat.S_ISREG(metadata.st_mode):
         raise ValueError("journal path must be a regular file")
     return True
-
-
-def _sync_parent(directory: Path) -> None:
-    """Flush the published directory entry on platforms with directory descriptors."""
-    if os.name == "posix":
-        descriptor = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
-        try:
-            os.fsync(descriptor)
-        finally:
-            os.close(descriptor)
 
 
 def _initialise_companion(path: Path) -> None:
@@ -67,7 +58,7 @@ def _initialise_companion(path: Path) -> None:
         if path.is_symlink() or not path.is_file():
             raise ValueError("identity pin path must be a regular file without a symlink")
         IdentityPinStore(path=path)
-        _sync_parent(path.parent)
+        sync_directory(path.parent)
     finally:
         temporary.unlink(missing_ok=True)
 

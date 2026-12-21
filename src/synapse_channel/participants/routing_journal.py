@@ -20,6 +20,7 @@ from synapse_channel.core.secure_path import (
     assert_owner_only_dir_path,
     create_owner_only_file,
 )
+from synapse_channel.durable_dir import sync_directory
 from synapse_channel.participants.routing_policy import RoutingError
 from synapse_channel.participants.routing_recommend import Recommendation
 
@@ -35,13 +36,9 @@ def _make_journal(journal: Path) -> None:
 
 
 def _sync_entries(root: Path, event: Path) -> None:
-    if os.name == "posix":
-        for directory in (event, root, root.parent):
-            descriptor = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
-            try:
-                os.fsync(descriptor)
-            finally:
-                os.close(descriptor)
+    """Make the event, the journal and the journal's own entry durable, in that order."""
+    for directory in (event, root, root.parent):
+        sync_directory(directory)
 
 
 def _publish(root: Path, event_id: str, content: dict[str, object]) -> None:
