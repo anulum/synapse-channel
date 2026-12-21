@@ -13,9 +13,12 @@ import functools
 import importlib.util
 import logging
 import os
+import shutil
 import socket
 import sqlite3
+import subprocess
 import sys
+import tempfile
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from types import ModuleType
@@ -186,6 +189,47 @@ def _isolated_state_home(tmp_path_factory: pytest.TempPathFactory) -> Iterator[N
             os.environ.pop("XDG_STATE_HOME", None)
         else:
             os.environ["XDG_STATE_HOME"] = previous
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _isolated_tmux_server() -> Iterator[None]:
+    """Give the session a private tmux server instead of the shell's own.
+
+    Tests that drive a real tmux use its default socket. From a pane of a
+    shared workstation server, ``$TMUX`` sends their commands to that server;
+    with it unset, the default socket under ``/tmp`` is still that server. A
+    run stopped part-way then leaves its test sessions among the seats' own.
+    The session drops ``TMUX`` and ``TMUX_PANE`` and points ``TMUX_TMPDIR`` at
+    a fresh owner-only directory under ``/tmp``, short enough for a socket
+    path. Every test and every subprocess then reaches a private server, which
+    is stopped at the end. Tests that need their own ``TMUX_TMPDIR`` still set
+    it per test. Windows has no tmux, so nothing changes there.
+    """
+    if os.name != "posix":
+        yield
+        return
+    names = ("TMUX", "TMUX_PANE", "TMUX_TMPDIR")
+    previous = {name: os.environ.pop(name, None) for name in names}
+    private = Path(tempfile.mkdtemp(prefix="syn-tmux-", dir="/tmp"))
+    os.environ["TMUX_TMPDIR"] = str(private)
+    try:
+        yield
+    finally:
+        tmux = shutil.which("tmux")
+        server = private / f"tmux-{os.getuid()}" / "default"
+        if tmux is not None and server.exists():
+            subprocess.run(
+                [tmux, "-S", str(server), "kill-server"],
+                capture_output=True,
+                check=False,
+                timeout=10,
+            )
+        shutil.rmtree(private, ignore_errors=True)
+        for name, value in previous.items():
+            if value is None:
+                os.environ.pop(name, None)
+            else:
+                os.environ[name] = value
 
 
 @pytest.fixture(autouse=True, scope="session")
