@@ -84,10 +84,16 @@ class Rig:
         """Run ``code`` as a service unit that stays active after it exits.
 
         ``properties`` are extra unit properties, such as a sandbox. The unit
-        imports the same Synapse source as the test (``PYTHONPATH``).
+        imports the same Synapse source as the test (``PYTHONPATH``) and finds
+        the same tmux socket directory (``TMUX_TMPDIR``, which the test session
+        points at a private directory).
         """
         unit = f"synapse-test-{self.tag}-{name}.service"
-        source = ["--setenv=PYTHONPATH"] if os.environ.get("PYTHONPATH") else []
+        source = [
+            f"--setenv={variable}"
+            for variable in ("PYTHONPATH", "TMUX_TMPDIR")
+            if os.environ.get(variable)
+        ]
         completed = subprocess.run(
             [
                 "systemd-run",
