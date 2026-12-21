@@ -343,13 +343,18 @@ async def test_expired_content_and_missing_objects_share_the_same_refusal(source
         length=len(body),
         media_type="text/plain",
         provenance="claim:expired",
-        expires_at=time.time() + 0.1,
+        expires_at=time.time() + 3600,
     )
     source.store.chunk(token, "PROJECT/alice", 0, body)
     source.store.commit(token, "PROJECT/alice")
     source.store.reference(SCOPE, digest, "claim:expired")
     source.write_grants([source.grant(digest=digest), source.grant(digest="b" * 64)])
-    await asyncio.sleep(0.12)
+    # Expire the referenced object after setup. A short real deadline let a
+    # loaded host expire it before reference() and fail the setup itself.
+    source.store.db.execute(
+        "UPDATE objects SET expires_at=? WHERE scope=? AND digest=?",
+        (time.time() - 1, SCOPE, digest),
+    )
     async with running_hub(source.hub) as (_, uri):
         for object_digest in (digest, "b" * 64):
             with pytest.raises(AttachmentError, match="attachment unavailable"):
