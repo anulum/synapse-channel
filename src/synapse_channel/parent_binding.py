@@ -10,9 +10,16 @@
 A pane bridge keeps one ``synapse wait`` child connected for a long time. If the
 bridge dies, that child must not stay connected and keep advertising a pane
 receiver that nobody serves. On Linux the kernel delivers ``SIGTERM`` to the
-child when its parent exits (``PR_SET_PDEATHSIG``); on every platform the child
-also compares its current parent with the expected one, so an orphan notices
-within one poll interval even without the kernel signal.
+child when its parent exits (``PR_SET_PDEATHSIG``). On every platform the child
+also checks its expected parent in its loop, so an orphan notices within one
+poll interval even without the kernel signal.
+
+On POSIX an orphan is re-parented, so the check compares the current parent
+with the expected one. Windows never re-parents: ``os.getppid()`` keeps naming a
+parent that has exited, the id can be reused by a later process, and a virtual
+environment's launcher sits between a script and the interpreter it starts.
+There the check asks instead whether the expected process still runs and
+started before this one, comparing the two start times.
 """
 
 from __future__ import annotations
@@ -22,6 +29,8 @@ import logging
 import os
 import signal
 import sys
+
+from synapse_channel.launch_record import process_identity
 
 _PR_SET_PDEATHSIG = 1
 """``prctl`` option that asks the kernel to signal this process when its parent exits."""
@@ -44,9 +53,10 @@ def bind_to_parent(parent_pid: int | None, *, signal_number: int = signal.SIGTER
     Returns
     -------
     bool
-        ``True`` when no binding was requested or ``parent_pid`` is still the
-        parent. ``False`` when the parent already changed, for example because it
-        exited before this call; the caller must then stop at once.
+        ``True`` when no binding was requested or ``parent_pid`` is still alive
+        as this process's parent (see :func:`parent_alive`). ``False`` when it is
+        not, for example because it exited before this call; the caller must
+        then stop at once.
     """
     if parent_pid is None:
         return True
@@ -61,7 +71,7 @@ def bind_to_parent(parent_pid: int | None, *, signal_number: int = signal.SIGTER
 
 
 def parent_alive(parent_pid: int | None) -> bool:
-    """Return whether ``parent_pid`` is still this process's parent.
+    """Return whether ``parent_pid`` is still alive as this process's parent.
 
     Parameters
     ----------
@@ -71,6 +81,28 @@ def parent_alive(parent_pid: int | None) -> bool:
     Returns
     -------
     bool
-        ``True`` when no binding was requested or the parent is unchanged.
+        ``True`` when no binding was requested or the parent is unchanged. On
+        POSIX the parent is unchanged while ``os.getppid()`` still names it. On
+        Windows it is unchanged while that process still runs and started
+        before this one; a process that cannot be read counts as gone.
     """
-    return parent_pid is None or os.getppid() == parent_pid
+    if parent_pid is None:
+        return True
+    if sys.platform == "win32":
+        return _started_before_this_process(parent_pid)
+    return os.getppid() == parent_pid
+
+
+def _started_before_this_process(pid: int) -> bool:
+    """Return whether process ``pid`` still runs and started before this process.
+
+    A later process that reuses the id of an exited parent started after this
+    one, so it is not taken for the parent.
+    """
+    if pid <= 0:
+        return False
+    other = process_identity(pid)
+    this = process_identity(os.getpid())
+    if not other.started or not this.started:
+        return False
+    return int(other.started) <= int(this.started)
