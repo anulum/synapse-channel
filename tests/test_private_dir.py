@@ -60,6 +60,33 @@ def test_a_refused_regular_file_keeps_its_content_and_its_access(tmp_path: Path)
     assert target.read_text(encoding="utf-8") == "not a dir"
 
 
+def test_a_refused_link_leaves_its_target_and_its_access_unchanged(tmp_path: Path) -> None:
+    """A link at the path is refused before any owner or access change can reach its target."""
+    parent = tmp_path / "open"
+    parent.mkdir()
+    if os.name == "nt":
+        # Readable by the local users group through inheritance, so that an
+        # owner-only access list written through the link would show.
+        subprocess.run(
+            ["icacls", str(parent), "/grant", "*S-1-5-32-545:(OI)(CI)(RX)"],
+            check=True,
+            capture_output=True,
+        )
+    real = parent / "real"
+    real.mkdir()
+    real.chmod(0o755)
+    link = parent / "link"
+    link.symlink_to(real, target_is_directory=True)
+    before = _access(real)
+
+    with pytest.raises(PrivateDirError, match="hijacked link"):
+        ensure_private_dir(link, purpose="hijacked link")
+
+    assert _access(real) == before
+    assert link.is_symlink()
+    assert link.resolve() == real.resolve()
+
+
 @_POSIX_ONLY
 def test_creates_a_fresh_directory_owner_only(tmp_path: Path) -> None:
     target = tmp_path / "fresh"
