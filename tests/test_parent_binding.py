@@ -38,6 +38,12 @@ def test_no_binding_and_the_current_parent_are_alive() -> None:
     assert not parent_alive(os.getppid() + 1_000_000)
 
 
+def test_an_id_of_zero_or_below_is_never_a_live_parent() -> None:
+    """No process id at or below zero names a parent, on any platform."""
+    assert not parent_alive(0)
+    assert not parent_alive(-1)
+
+
 def test_binding_to_a_process_that_is_not_the_parent_reports_it() -> None:
     """A child told the wrong parent learns at once that it must stop."""
     code = (
