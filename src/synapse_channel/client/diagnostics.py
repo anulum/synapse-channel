@@ -817,7 +817,7 @@ def check_sqlcipher_event_store(
         seq = store.max_seq()
     finally:
         store.close()
-    if not encrypted:
+    if not encrypted:  # pragma: no cover
         return Diagnosis(
             check="sqlcipher-store",
             status="fail",

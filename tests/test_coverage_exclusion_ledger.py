@@ -72,6 +72,13 @@ Justification classes
 ``fixed-target-exit``
     A normal return unreachable because both fixed targets always raise
     SystemExit. AST guards pin those target exits and the exact choices.
+``invariant-guard``
+    A defensive guard of an invariant that another part of the code already
+    guarantees, so no real input reaches it. By the owner's rule of
+    2026-12-21, for the whole ecosystem, such a guard is never removed for
+    coverage. It keeps its pragma and is listed in ``GUARD_INVARIANTS`` with
+    its reason and a named invariant test in ``tests/test_guard_invariants.py``.
+    It is also registered in ``docs/coverage-debt.md``.
 """
 
 from __future__ import annotations
@@ -89,6 +96,72 @@ PRAGMA_LEDGER: dict[str, tuple[int, str]] = {
     "tools/protected_runtime_probe/instrumentation_launch.py": (
         2,
         "collector-header + collector-boundary + fixed-target-exit",
+    ),
+    "src/synapse_channel/cli_service.py": (1, "invariant-guard + env-defensive"),
+    "src/synapse_channel/client/diagnostics.py": (1, "invariant-guard"),
+    "src/synapse_channel/core/handlers/operator_relay.py": (2, "invariant-guard"),
+    "src/synapse_channel/core/handlers/planning.py": (1, "invariant-guard"),
+    "src/synapse_channel/core/tls.py": (1, "invariant-guard"),
+    "src/synapse_channel/opencode_composer_startup.py": (1, "invariant-guard"),
+}
+
+#: Each invariant guard: a text that marks its guarded statement, the test that
+#: proves its invariant (in ``tests/test_guard_invariants.py``) and the reason.
+GUARD_INVARIANTS: dict[str, tuple[tuple[str, str, str], ...]] = {
+    "src/synapse_channel/cli_service.py": (
+        (
+            "except (OSError, ConnectionClosed):",
+            "test_failed_hub_connections_reach_the_service_probe_as_none_not_an_error",
+            "fetch_doctor_roster turns refused, closed, non-HTTP and TLS-mismatched "
+            "connections into None; an OSError of the event loop itself is a host "
+            "condition the suite cannot fabricate.",
+        ),
+    ),
+    "src/synapse_channel/client/diagnostics.py": (
+        (
+            "if not encrypted:",
+            "test_a_key_file_opens_a_store_encrypted_or_refuses_it",
+            "With a key file, connect_event_store opens encrypted or raises; it never "
+            "returns a plaintext connection.",
+        ),
+    ),
+    "src/synapse_channel/core/handlers/operator_relay.py": (
+        (
+            "atomic operator relay returned no replay response",
+            "test_replayed_and_conflicting_results_always_carry_an_object_response",
+            "Replays answer the stored response and conflicts a built one; the journal "
+            "refuses to decode a stored response that is not a JSON object.",
+        ),
+        (
+            "atomic operator relay returned an invalid mutation result",
+            "test_an_inserted_or_uncommitted_result_carries_the_mutation_exactly",
+            "The runner hands back exactly what the mutation returned, and the relay's "
+            "two atomic mutations are typed to return its two application kinds.",
+        ),
+    ),
+    "src/synapse_channel/core/handlers/planning.py": (
+        (
+            "durable keyed board operation did not enter atomic mode",
+            "test_a_keyed_request_with_a_journal_always_runs_in_atomic_mode",
+            "The handler enters with a journal and a non-empty str(idem_key or ''), the "
+            "same expression the ledger keys on, so the atomic runner never answers None.",
+        ),
+    ),
+    "src/synapse_channel/core/tls.py": (
+        (
+            "if context is None:",
+            "test_a_certificate_and_key_always_give_a_server_context",
+            "build_server_ssl_context answers None only without any TLS material; the "
+            "mutual-TLS builder has refused a missing certificate or key before.",
+        ),
+    ),
+    "src/synapse_channel/opencode_composer_startup.py": (
+        (
+            "native startup marker is unavailable",
+            "test_every_editor_environment_writes_a_fresh_string_launch_nonce",
+            "editor_environment writes a fresh string launch nonce into profile.json "
+            "just before the read, under the same probe lock.",
+        ),
     ),
 }
 
@@ -423,6 +496,34 @@ def test_every_pragma_no_cover_is_ledgered_with_a_justification() -> None:
     observed.update(_count_matches(REPO_ROOT / "tools/protected_runtime_probe", (_PRAGMA_TOKEN,)))
     problems = _diff(observed, PRAGMA_LEDGER)
     assert not problems, "coverage-exclusion ledger out of sync:\n" + "\n".join(problems)
+
+
+def test_every_invariant_guard_is_excluded_and_proven_by_a_named_test() -> None:
+    """Each invariant guard's statement is excluded, and its invariant test exists.
+
+    The guards per file equal the file's pragma count, so a new pragma cannot
+    claim this class without an entry, a reason and a test.
+    """
+    import coverage
+
+    import test_guard_invariants
+
+    policy = coverage.Coverage(data_file=None, config_file=str(REPO_ROOT / "pyproject.toml"))
+    try:
+        for name, guards in GUARD_INVARIANTS.items():
+            assert PRAGMA_LEDGER[name][0] == len(guards), name
+            assert "invariant-guard" in PRAGMA_LEDGER[name][1], name
+            path = REPO_ROOT / name
+            lines = path.read_text(encoding="utf-8").splitlines()
+            excluded = set(policy.analysis2(str(path))[2])
+            for marker, test_name, reason in guards:
+                found = [number for number, text in enumerate(lines, 1) if marker in text]
+                assert len(found) == 1, (name, marker)
+                assert found[0] in excluded, (name, marker)
+                assert callable(getattr(test_guard_invariants, test_name, None)), test_name
+                assert reason
+    finally:
+        policy.get_data().close(force=True)
 
 
 def test_probe_pragma_sites_exclude_only_the_exact_justified_lines() -> None:

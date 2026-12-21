@@ -515,7 +515,7 @@ def build_mutual_tls_server_ssl_context(
         keyfile=keyfile,
         client_ca_file=client_ca_file,
     )
-    if context is None:
+    if context is None:  # pragma: no cover
         raise HubTLSConfigError("mutual TLS requires --tls-certfile and --tls-keyfile")
     context.verify_mode = ssl.CERT_REQUIRED
     context.check_hostname = False

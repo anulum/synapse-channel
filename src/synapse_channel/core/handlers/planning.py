@@ -85,7 +85,7 @@ async def _run_board_operation(
             subject=hub.blackboard,
             publish_candidate=hub.blackboard.publish_from,
         )
-        if execution is None:
+        if execution is None:  # pragma: no cover
             raise RuntimeError("durable keyed board operation did not enter atomic mode")
         return execution
 

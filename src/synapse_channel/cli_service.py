@@ -69,7 +69,7 @@ def hub_answers(*, uri: str, token: str | None, ready_timeout: float = 5.0) -> b
                 ready_timeout=ready_timeout,
             )
         )
-    except (OSError, ConnectionClosed):
+    except (OSError, ConnectionClosed):  # pragma: no cover
         return False
     return roster is not None
 

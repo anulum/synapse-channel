@@ -19,7 +19,10 @@ shows how to read the measured figure from CI and how to measure it again. The g
 - **Scope.** Every module under `src/synapse_channel`, with branch coverage
   on. Exclusions are limited to the patterns in `pyproject.toml`, and every
   `pragma: no cover` is listed with a reason in
-  `tests/test_coverage_exclusion_ledger.py`.
+  `tests/test_coverage_exclusion_ledger.py`. A defensive guard that no real
+  input reaches is never removed for coverage. It keeps its pragma, a test that
+  proves its invariant, and an entry in the
+  [coverage debt list](coverage-debt.md#defensive-guards-excluded-with-a-reason).
 - **Population.** On every push to main and every pull request, the `ci`
   workflow runs the whole test inventory in eleven shards on Python 3.12
   and eight each on Python 3.11, 3.13, 3.14 and 3.15.

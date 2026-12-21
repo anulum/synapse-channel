@@ -219,14 +219,16 @@ async def _send_atomic_execution(
 ) -> None:
     """Deliver one keyed relay outcome and settle evidence only after successful transport."""
     if execution.outcome in {"replayed", "conflict"}:
-        if execution.response is None:
+        if execution.response is None:  # pragma: no cover
             raise RuntimeError("atomic operator relay returned no replay response")
         await hub.send_json(websocket, execution.response)
         if execution.outcome == "replayed":
             await hub.settle_atomic_operation(data)
         return
     application = execution.mutation
-    if not isinstance(application, (_ReleaseApplication, _TwoPersonApplication)):
+    if not isinstance(
+        application, (_ReleaseApplication, _TwoPersonApplication)
+    ):  # pragma: no cover
         raise RuntimeError("atomic operator relay returned an invalid mutation result")
     await _send_result(
         hub,

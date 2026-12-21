@@ -239,7 +239,7 @@ def launch_editor_session(
             native_environment = [*environment, *editor_environment(config)]
             profile = read_document(root / "profile.json")
             value = profile.get("launch_nonce")
-            if not isinstance(value, str):
+            if not isinstance(value, str):  # pragma: no cover
                 raise ComposerError("native startup marker is unavailable")
             nonce = value
             target = "synapse-native-start-" + nonce

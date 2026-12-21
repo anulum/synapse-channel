@@ -41,3 +41,23 @@ coverage floor rises through tests that exercise real behavior.
 | 1 | 98.90 | `src/synapse_channel/mcp/wake_http.py` | 1 | 0 | 0 |
 | 1 | 96.00 | `src/synapse_channel/parent_binding.py` | 0 | 1 | 1 |
 | 1 | 98.30 | `src/synapse_channel/participants/routing_journal.py` | 0 | 1 | 1 |
+
+## Defensive guards excluded with a reason
+
+No real input reaches these guards, because another part of the code already
+guarantees what they check. They are kept, never removed for coverage. Each one
+carries a `pragma: no cover`, an entry in `tests/test_coverage_exclusion_ledger.py`
+(`GUARD_INVARIANTS`, class `invariant-guard`), and a test in
+`tests/test_guard_invariants.py` that proves its invariant. The hosted report
+above predates them: from the next publication their lines count as excluded,
+not missing.
+
+| File | Guard | Why no input reaches it | Invariant test |
+|---|---|---|---|
+| `src/synapse_channel/cli_service.py` | `except (OSError, ConnectionClosed)` in `hub_answers` | `fetch_doctor_roster` turns refused, closed, non-HTTP and TLS-mismatched connections into `None`. An `OSError` of the event loop itself is a host condition the suite cannot fabricate. | `test_failed_hub_connections_reach_the_service_probe_as_none_not_an_error` |
+| `src/synapse_channel/client/diagnostics.py` | `if not encrypted` in `check_sqlcipher_event_store` | With a key file, `connect_event_store` opens the store encrypted or raises; it never returns a plaintext connection. | `test_a_key_file_opens_a_store_encrypted_or_refuses_it` |
+| `src/synapse_channel/core/handlers/operator_relay.py` | replayed or conflicting result without a response | A replay answers the stored response and a conflict a built one. The journal refuses to decode a stored response that is not a JSON object. | `test_replayed_and_conflicting_results_always_carry_an_object_response` |
+| `src/synapse_channel/core/handlers/operator_relay.py` | mutation of neither application kind | The atomic runner hands back exactly what the mutation returned, and the relay's two atomic mutations are typed to return its two application kinds. | `test_an_inserted_or_uncommitted_result_carries_the_mutation_exactly` |
+| `src/synapse_channel/core/handlers/planning.py` | keyed board operation outside atomic mode | The handler enters only with a journal and a non-empty `str(idem_key or "")`. The ledger keys on that same expression, so the atomic runner never answers `None` there. | `test_a_keyed_request_with_a_journal_always_runs_in_atomic_mode` |
+| `src/synapse_channel/core/tls.py` | `if context is None` in `build_mutual_tls_server_ssl_context` | `build_server_ssl_context` answers `None` only without any TLS material. The mutual-TLS builder has already refused a missing certificate or key. | `test_a_certificate_and_key_always_give_a_server_context` |
+| `src/synapse_channel/opencode_composer_startup.py` | `launch_nonce` that is not a string | `editor_environment` writes a fresh string nonce into `profile.json` just before the read, under the same probe lock. | `test_every_editor_environment_writes_a_fresh_string_launch_nonce` |
