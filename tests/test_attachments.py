@@ -53,9 +53,12 @@ KEY = MessageAuthKey("hmac", b"test-secret", frozenset({SENDER, OTHER, SAME_PROJ
 
 
 def _make_hub(
-    tmp_path: Path, attachment_store: AttachmentStore
+    tmp_path: Path, attachment_store: AttachmentStore, *, grants: RoleGrants | None = None
 ) -> tuple[SynapseHub, EventStore, DurableMessageAuthReplayStore, Ed25519PrivateKey]:
-    """Create a real hub with the complete attachment security posture."""
+    """Create a real hub with the complete attachment security posture.
+
+    Without ``grants`` only ``SENDER`` holds the read, write and admin roles.
+    """
     identity = Ed25519PrivateKey.generate()
     trust = EventSignatureTrustBundle(
         keys={
@@ -85,7 +88,9 @@ def _make_hub(
             [AclRule(p, "attachment", "*", namespace="proj") for p in permissions]
         ),
         require_acl=True,
-        role_grants=RoleGrants({f"proj/{p}": frozenset({SENDER}) for p in permissions}),
+        role_grants=grants
+        if grants is not None
+        else RoleGrants({f"proj/{p}": frozenset({SENDER}) for p in permissions}),
     )
     return hub, journal, replay, identity
 
@@ -339,6 +344,75 @@ async def test_governed_upload_read_preview_reference_and_gc(tmp_path: Path) -> 
                 )
                 denied = await read_until_type(ws, MessageType.ERROR)
                 assert "access denied" in denied["payload"]
+    finally:
+        store.close()
+        replay.close()
+        journal.close()
+
+
+async def test_collection_needs_the_admin_role_and_deletes_only_on_false(tmp_path: Path) -> None:
+    """Write access cannot collect; collection deletes only when ``dry_run`` is exactly false."""
+    store = AttachmentStore(tmp_path / "attachments")
+    writers = frozenset({SENDER, SAME_PROJECT_OTHER})
+    grants = RoleGrants(
+        {
+            f"proj/{ATTACHMENT_READ}": writers,
+            f"proj/{ATTACHMENT_WRITE}": writers,
+            f"proj/{ATTACHMENT_ADMIN}": frozenset({SENDER}),
+        }
+    )
+    hub, journal, replay, identity = _make_hub(tmp_path, store, grants=grants)
+    body = b"expired and unreferenced"
+    digest = hashlib.sha256(body).hexdigest()
+    try:
+        async with running_hub(hub) as (_live_hub, uri):
+            async with connect(uri) as ws:
+                await _register(ws, identity, SAME_PROJECT_OTHER)
+                began = await _request(
+                    ws,
+                    SAME_PROJECT_OTHER,
+                    MessageType.ATTACHMENT_BEGIN,
+                    digest=digest,
+                    length=len(body),
+                    media_type="text/plain",
+                    provenance="claim:ATTACH-GC",
+                    expires_at=time.time() + 60,
+                )
+                upload_id = began["upload_id"]
+                await _request(
+                    ws,
+                    SAME_PROJECT_OTHER,
+                    MessageType.ATTACHMENT_CHUNK,
+                    upload_id=upload_id,
+                    offset=0,
+                    body=base64.b64encode(body).decode(),
+                )
+                committed = await _request(
+                    ws, SAME_PROJECT_OTHER, MessageType.ATTACHMENT_COMMIT, upload_id=upload_id
+                )
+                assert committed["metadata"]["digest"] == digest
+                store.db.execute(
+                    "UPDATE objects SET expires_at=? WHERE scope=? AND digest=?",
+                    (time.time() - 1, "proj", digest),
+                )
+                refused = await _request(
+                    ws, SAME_PROJECT_OTHER, MessageType.ATTACHMENT_GC, dry_run=False
+                )
+                assert refused["ok"] is False
+                assert refused["error"] == "attachment access denied"
+                assert "digests" not in refused
+            assert store.info("proj", digest)["length"] == len(body)
+            async with connect(uri) as ws:
+                await _register(ws, identity, SENDER)
+                for flag in ({}, {"dry_run": True}, {"dry_run": 0}, {"dry_run": None}):
+                    previewed = await _request(ws, SENDER, MessageType.ATTACHMENT_GC, **flag)
+                    assert previewed["digests"] == [digest], flag
+                    assert store.info("proj", digest)["length"] == len(body), flag
+                collected = await _request(ws, SENDER, MessageType.ATTACHMENT_GC, dry_run=False)
+                assert collected["digests"] == [digest]
+                gone = await _request(ws, SENDER, MessageType.ATTACHMENT_INFO, digest=digest)
+                assert gone["ok"] is False
+                assert store.db.execute("SELECT COUNT(*) FROM objects").fetchone()[0] == 0
     finally:
         store.close()
         replay.close()

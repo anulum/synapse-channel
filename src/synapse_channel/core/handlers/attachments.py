@@ -13,7 +13,8 @@ import base64
 import binascii
 import html
 import sqlite3
-from typing import TYPE_CHECKING, Any
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any, Final
 
 from synapse_channel.core.acl import (
     ATTACHMENT_ADMIN,
@@ -23,7 +24,7 @@ from synapse_channel.core.acl import (
     Target,
     evaluate_access,
 )
-from synapse_channel.core.attachment_store import MAX_CHUNK_BYTES, AttachmentError
+from synapse_channel.core.attachment_store import MAX_CHUNK_BYTES, AttachmentError, AttachmentStore
 from synapse_channel.core.identity_namespace import project_of
 from synapse_channel.core.protocol import MIN_ATTACHMENT_PROTOCOL_VERSION, MessageType
 from synapse_channel.core.verb_access import field_access
@@ -33,16 +34,104 @@ if TYPE_CHECKING:
     from synapse_channel.core.handlers.peer_contexts import AttachmentsContext as AttachmentsContext
 
 
-_PERMISSIONS = {
-    MessageType.ATTACHMENT_BEGIN: ATTACHMENT_WRITE,
-    MessageType.ATTACHMENT_CHUNK: ATTACHMENT_WRITE,
-    MessageType.ATTACHMENT_COMMIT: ATTACHMENT_WRITE,
-    MessageType.ATTACHMENT_ABORT: ATTACHMENT_WRITE,
-    MessageType.ATTACHMENT_REF: ATTACHMENT_WRITE,
-    MessageType.ATTACHMENT_INFO: ATTACHMENT_READ,
-    MessageType.ATTACHMENT_READ: ATTACHMENT_READ,
-    MessageType.ATTACHMENT_GC: ATTACHMENT_ADMIN,
+Operation = Callable[[AttachmentStore, str, str, dict[str, Any], dict[str, Any]], None]
+"""One attachment operation: store, project scope, session owner, request and result."""
+
+
+def _begin(
+    store: AttachmentStore, scope: str, owner: str, data: dict[str, Any], result: dict[str, Any]
+) -> None:
+    """Open an upload session and return its token."""
+    token = store.begin(
+        scope=scope,
+        sender=owner,
+        digest=data["digest"],
+        length=data["length"],
+        media_type=data["media_type"],
+        provenance=data["provenance"],
+        expires_at=data["expires_at"],
+    )
+    result.update(upload_id=token)
+
+
+def _chunk(
+    store: AttachmentStore, scope: str, owner: str, data: dict[str, Any], result: dict[str, Any]
+) -> None:
+    """Append one bounded base64 chunk to the session's upload."""
+    encoded = data.get("body")
+    if not isinstance(encoded, str) or len(encoded) > 4 * ((MAX_CHUNK_BYTES + 2) // 3):
+        raise AttachmentError("invalid attachment chunk")
+    try:
+        body = base64.b64decode(encoded, validate=True)
+    except binascii.Error as exc:
+        raise AttachmentError("invalid attachment chunk") from exc
+    result["received"] = store.chunk(data["upload_id"], owner, data["offset"], body)
+
+
+def _commit(
+    store: AttachmentStore, scope: str, owner: str, data: dict[str, Any], result: dict[str, Any]
+) -> None:
+    """Commit the session's upload and return its metadata."""
+    result["metadata"] = store.commit(data["upload_id"], owner)
+
+
+def _abort(
+    store: AttachmentStore, scope: str, owner: str, data: dict[str, Any], result: dict[str, Any]
+) -> None:
+    """Abort the session's upload."""
+    store.abort(data["upload_id"], owner)
+
+
+def _info(
+    store: AttachmentStore, scope: str, owner: str, data: dict[str, Any], result: dict[str, Any]
+) -> None:
+    """Return one stored attachment's metadata."""
+    result["metadata"] = store.info(scope, data["digest"])
+
+
+def _read(
+    store: AttachmentStore, scope: str, owner: str, data: dict[str, Any], result: dict[str, Any]
+) -> None:
+    """Return one chunk of a stored attachment, with an escaped text preview when asked."""
+    digest = data["digest"]
+    chunk, eof = store.read(scope, digest, data["offset"])
+    result.update(
+        body=base64.b64encode(chunk).decode("ascii"),
+        eof=eof,
+        offset=data.get("offset"),
+        digest=digest,
+    )
+    if data.get("preview") is True and data.get("offset") == 0:
+        metadata = store.info(scope, digest)
+        if metadata["media_type"] == "text/plain":
+            result["preview_html"] = html.escape(chunk[:512].decode("utf-8", errors="replace"))
+
+
+def _reference(
+    store: AttachmentStore, scope: str, owner: str, data: dict[str, Any], result: dict[str, Any]
+) -> None:
+    """Add or remove one reference to a stored attachment."""
+    store.reference(scope, data["digest"], data["ref"], remove=data.get("remove") is True)
+
+
+def _gc(
+    store: AttachmentStore, scope: str, owner: str, data: dict[str, Any], result: dict[str, Any]
+) -> None:
+    """Collect unreferenced attachments, as a dry run unless ``dry_run`` is exactly false."""
+    result["digests"] = store.gc(scope, dry_run=data.get("dry_run") is not False)
+
+
+_OPERATIONS: Final[dict[str, tuple[str, Operation]]] = {
+    MessageType.ATTACHMENT_BEGIN: (ATTACHMENT_WRITE, _begin),
+    MessageType.ATTACHMENT_CHUNK: (ATTACHMENT_WRITE, _chunk),
+    MessageType.ATTACHMENT_COMMIT: (ATTACHMENT_WRITE, _commit),
+    MessageType.ATTACHMENT_ABORT: (ATTACHMENT_WRITE, _abort),
+    MessageType.ATTACHMENT_REF: (ATTACHMENT_WRITE, _reference),
+    MessageType.ATTACHMENT_INFO: (ATTACHMENT_READ, _info),
+    MessageType.ATTACHMENT_READ: (ATTACHMENT_READ, _read),
+    MessageType.ATTACHMENT_GC: (ATTACHMENT_ADMIN, _gc),
 }
+"""Each attachment verb's required permission and operation, in one table."""
 
 
 async def handle_attachment(
@@ -61,7 +150,7 @@ async def handle_attachment(
         project = project_of(sender)
         if not isinstance(scope, str) or scope != project:
             raise AttachmentError("attachment access denied")
-        permission = _PERMISSIONS[kind]
+        permission, operation = _OPERATIONS[kind]
         role = f"{scope}/{permission}"
         grants = hub.role_grants
         policy = hub.acl_policy
@@ -83,51 +172,7 @@ async def handle_attachment(
             raise AttachmentError("attachment access denied")
         # No digest, upload token, or file is inspected before the above checks.
         session_owner = f"{sender}@{id(websocket)}"
-        if kind == MessageType.ATTACHMENT_BEGIN:
-            token = store.begin(
-                scope=scope,
-                sender=session_owner,
-                digest=data["digest"],
-                length=data["length"],
-                media_type=data["media_type"],
-                provenance=data["provenance"],
-                expires_at=data["expires_at"],
-            )
-            result.update(upload_id=token)
-        elif kind == MessageType.ATTACHMENT_CHUNK:
-            encoded = data.get("body")
-            if not isinstance(encoded, str) or len(encoded) > 4 * ((MAX_CHUNK_BYTES + 2) // 3):
-                raise AttachmentError("invalid attachment chunk")
-            try:
-                body = base64.b64decode(encoded, validate=True)
-            except binascii.Error as exc:
-                raise AttachmentError("invalid attachment chunk") from exc
-            result["received"] = store.chunk(data["upload_id"], session_owner, data["offset"], body)
-        elif kind == MessageType.ATTACHMENT_COMMIT:
-            result["metadata"] = store.commit(data["upload_id"], session_owner)
-        elif kind == MessageType.ATTACHMENT_ABORT:
-            store.abort(data["upload_id"], session_owner)
-        elif kind == MessageType.ATTACHMENT_INFO:
-            result["metadata"] = store.info(scope, data["digest"])
-        elif kind == MessageType.ATTACHMENT_READ:
-            digest = data["digest"]
-            chunk, eof = store.read(scope, digest, data["offset"])
-            result.update(
-                body=base64.b64encode(chunk).decode("ascii"),
-                eof=eof,
-                offset=data.get("offset"),
-                digest=digest,
-            )
-            if data.get("preview") is True and data.get("offset") == 0:
-                metadata = store.info(scope, digest)
-                if metadata["media_type"] == "text/plain":
-                    result["preview_html"] = html.escape(
-                        chunk[:512].decode("utf-8", errors="replace")
-                    )
-        elif kind == MessageType.ATTACHMENT_REF:
-            store.reference(scope, data["digest"], data["ref"], remove=data.get("remove") is True)
-        elif kind == MessageType.ATTACHMENT_GC:
-            result["digests"] = store.gc(scope, dry_run=data.get("dry_run") is not False)
+        operation(store, scope, session_owner, data, result)
         result["ok"] = True
     except (
         AttachmentError,
@@ -157,5 +202,5 @@ VERB_SPECS = tuple(
         minimum_wire_version=MIN_ATTACHMENT_PROTOCOL_VERSION,
         commands=(),
     )
-    for request, permission in _PERMISSIONS.items()
+    for request, (permission, _operation) in _OPERATIONS.items()
 )
