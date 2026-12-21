@@ -134,5 +134,21 @@ The queue contained 424 new signals, 146 changes, four explicit withdrawals
 and one new provenance hold. The review retained all four withdrawals and
 both the previous and new holds. No publisher conflicts were found.
 Withdrawn records and publisher conflicts no longer receive integration
-suggestions. The public baseline contains 1,147 observations, 810 MCP and
-337 provider records. No integration was admitted.
+suggestions. The December 12 baseline contained 1,147 observations, 810 MCP
+and 337 provider records. No integration was admitted.
+
+The 2026-12-21 weekly review was two days late and used the authenticated
+workflow snapshot of the same day. Models.dev supplied 330 providers. The MCP
+registry and GitHub search returned partial results with 300 and 183 entries.
+Of the 183 hosts, 40 were inspected and 143 were not. Three of the 40 had a
+tree too large to read; none of them was a lure candidate. Thirty were Pages
+sites without source code or a licence and get no integration lane. All host
+observations remain private.
+
+The queue contained 401 new signals, 202 changes, four explicit withdrawals
+and one new provenance hold. The review retained all of them, together with
+the earlier withdrawals and holds. No record changed its publisher, no
+publisher conflict was found and no MCP identifier was quarantined. One new
+provider signal, Respan, is unreviewed like the rest. The public baseline
+contains 1,370 observations, 1,032 MCP and 338 provider records. No
+integration was admitted.
