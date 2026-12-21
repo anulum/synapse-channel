@@ -24,6 +24,83 @@ writes them here as the new version's section.
 
 <!-- towncrier release notes start -->
 
+## [0.99.81] - 2026-12-21
+
+Synapse Channel 0.99.81 tightens participant memory recall. A REMANENTIA hit now
+enters a turn's memory only when it is rights-verified against a pinned source, the
+recall event's binding fields compare by JSON type, and `RemanentiaHttpRecall` is
+strict by default and names its response dialect. The event store reads its journal
+instance exactly as stored, a parent-bound `synapse wait` ends with its parent on
+Windows, the MCP registry check reads the exact-version record, and the container
+image carries an OpenVEX document. `synapse identity` rehearses hybrid key generation
+in dry runs, including the `uwg_witness` role, and the command-line reference
+documents the optional `synapse work` command.
+
+### Added
+
+- **The command-line reference documents the optional `synapse work` command**, served by the separately installed `ordinantia` package, with an offline `review-drafts --closed-migration` example that pins both the draft bytes and the registry snapshot and admits nothing. `synapse_channel.cli.allowlisted_plugin_commands()` returns the allowlisted plugin commands, so the documentation checks hold with and without the package installed.
+- The container image has an OpenVEX document, `.github/container-vex.openvex.json`,
+  that the grype scan reads: the seven CPython 3.13.18 findings in modules nothing in the
+  image imports (poplib, imaplib, tarfile, zipfile, http.cookies, http.cookiejar,
+  `ssl.get_server_certificate`) are assessed `not_affected` and set aside with their
+  justification, while the two in code the image does run (`socket.getaddrinfo` and
+  `http.client` response parsing) stay reported as `affected` until the base image takes
+  the CPython release that fixes them. `tests/test_container_vex.py` reads the source of
+  `synapse_channel` and of every runtime dependency the image installs and fails as soon
+  as one imports a module a `not_affected` statement names. Each release attaches the
+  document as `synapse-channel-vX.Y.Z-image-vex.openvex.json`, covered by the container
+  SHA256SUMS.
+- `synapse identity keygen --hybrid --dry-run` and `identity bundle-digest` accept the
+  `uwg_witness` role (Ed25519 with ML-DSA-65) for rehearsal only. Nothing enrols,
+  delegates or verifies a witness key, and the identifiers of the nine existing roles are
+  unchanged.
+- `synapse identity keygen --hybrid --dry-run` creates throwaway signing keys in a
+  new Linux scratch directory. Use `synapse identity bundle-digest` to check the
+  public bundle and `synapse identity destroy-dry-run` to unlink the files and
+  record what was removed. These commands never enrol a key.
+  After an interruption, repeat cleanup on the original path if the pending
+  plan exists without a final receipt. Cleanup checks temporary links to the
+  plan, distinguishes confirmed removals from files already absent and
+  preserves existing receipts.
+
+### Changed
+
+- **The `synapse work review-drafts` example uses quoted shell variables for its pins**, so pasting it cannot turn a placeholder into a shell redirect, and the reference states the command's exit codes (0 clean, 2 findings, 4 refused input).
+- **`synapse_channel.participants.RemanentiaHttpRecall` is strict by default and
+  names its response dialect.** A caller that constructed it with only an origin
+  must now pass `sources` (a tuple of `SourceMapping`, one per entry identity) or
+  `mode="advisory"`; on the command line that is `--memory-source` or
+  `--memory-mode advisory`. `dialect="fastapi"` (`--memory-dialect fastapi`)
+  reads the FastAPI summary, which the client used to refuse as a malformed
+  results list; `stdlib` stays the default.
+- The weekly vendor review of 2026-12-20 covers Claude Code 2.1.353, Codex CLI 0.179.0, Gemini CLI 0.74.1 and OpenCode 2.6.6. The verified host versions are unchanged, and the compatibility matrix lists the checks each migration needs.
+
+### Fixed
+
+- On Windows, a `synapse wait` bound to its parent with `--exit-with-parent` now ends
+  when that parent exits. Windows never re-parents an orphan, so the old check of
+  `os.getppid()` could not see the exit. The check now asks whether the parent still
+  runs and started before the waiter. Comparing start times keeps a later process that
+  reuses the parent's id from passing.
+- The MCP registry release check now reads the registry's exact-version record instead of its search listing, which trailed the 0.99.80 publication by more than a minute. The publication workflow retries that record for up to ten minutes.
+- The event store's journal instance record is read exactly as stored: a floor that is
+  not a non-negative integer (for example 17.5, which was read as 17), an instance that
+  is not 32 lower-case hexadecimal digits, or a floor without an instance is refused
+  instead of being converted.
+
+### Security
+
+- **Participant memory recall admits only rights-verified REMANENTIA hits by
+  default.** REMANENTIA's `POST /recall` kept serving advisory hits after a
+  caller's project identity, scope or source grant was removed, and SYNAPSE placed
+  them in the turn's memory context. Strict recall now admits a hit only when its
+  recall event still matches under current rights, its kind and name map through
+  `--memory-source` to one pinned original whose bytes match the pinned SHA-256,
+  and its snippet occurs exactly once in that original; otherwise the recall
+  abstains and says why. `--memory-mode advisory` keeps the old unverified
+  behaviour, labelled as such.
+- **Strict REMANENTIA recall compares the recall event's binding fields by JSON type.** A stored event whose `found` was `1` or `1.0` matched the binding's `true` through Python equality, so a strict recall admitted a hit for it; the five binding fields are now compared in canonical JSON, as the served response already was.
+
 ## [0.99.80] - 2026-12-20
 
 Synapse Channel 0.99.80 replaces a container image that carried two critical and

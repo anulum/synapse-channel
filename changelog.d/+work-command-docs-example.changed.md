@@ -1,1 +1,0 @@
-**The `synapse work review-drafts` example uses quoted shell variables for its pins**, so pasting it cannot turn a placeholder into a shell redirect, and the reference states the command's exit codes (0 clean, 2 findings, 4 refused input).

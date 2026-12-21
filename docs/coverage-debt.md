@@ -8,17 +8,17 @@ Contact: www.anulum.li | protoscience@anulum.li
 SYNAPSE CHANNEL — files below 100 % real coverage
 -->
 
-# SYNAPSE CHANNEL main at 19c43925: files below 100 % real coverage
+# SYNAPSE CHANNEL main at f5c49c0d: files below 100 % real coverage
 
 This page lists every file of SYNAPSE CHANNEL main below 100 % real coverage, as measured by the hosted coverage report.
 
-- **Source:** `19c43925f97f37f5ef661dc2d1932910b79cabe0`.
-- **Measured by:** the hosted combined Linux and Windows coverage report. [CI run 50364100084](https://github.com/anulum/synapse-channel/actions/runs/50364100084)
-- **Report SHA-256:** `d14985128cf17ce1856006c7379480d9aff17fcde600dc68fa0ec8717f857982` for `coverage.json`.
-- **Totals:** 99.94041 % covered.
-  - Statements: 120800, of which 63 are missing.
-  - Branches: 33592, of which 29 are missing and 15 are partial.
-- **Files below 100 %:** 16.
+- **Source:** `f5c49c0d75cd9bb84a660a2700d950dfdc5772e5`.
+- **Measured by:** the hosted combined Linux and Windows coverage report. [CI run 50868489561](https://github.com/anulum/synapse-channel/actions/runs/50868489561)
+- **Report SHA-256:** `20ef0842c265734135d387d5da7696bc3f1c7c40d6889a8b865ef1d9fbd2fdc4` for `coverage.json`.
+- **Totals:** 99.95100 % covered.
+  - Statements: 121384, of which 57 are missing.
+  - Branches: 33748, of which 19 are missing and 5 are partial.
+- **Files below 100 %:** 6.
 
 Each publication updates this list from the complete hosted report. The
 coverage floor rises through tests that exercise real behavior.
@@ -29,18 +29,8 @@ coverage floor rises through tests that exercise real behavior.
 | 17 | 84.68 | `src/synapse_channel/core/protected_write_operator_socket.py` | 13 | 4 | 0 |
 | 16 | 73.77 | `src/synapse_channel/core/protected_write_authority.py` | 15 | 1 | 1 |
 | 13 | 80.00 | `src/synapse_channel/core/protected_write_listener.py` | 6 | 7 | 3 |
-| 4 | 98.24 | `src/synapse_channel/core/handlers/operator_relay.py` | 2 | 2 | 2 |
-| 2 | 98.36 | `src/synapse_channel/cli_service.py` | 2 | 0 | 0 |
-| 2 | 99.51 | `src/synapse_channel/client/diagnostics.py` | 1 | 1 | 1 |
-| 2 | 99.30 | `src/synapse_channel/core/handlers/planning.py` | 1 | 1 | 1 |
-| 2 | 98.55 | `src/synapse_channel/core/private_dir.py` | 1 | 1 | 1 |
-| 2 | 99.09 | `src/synapse_channel/core/tls.py` | 1 | 1 | 1 |
-| 2 | 98.85 | `src/synapse_channel/opencode_composer_startup.py` | 1 | 1 | 1 |
-| 1 | 98.97 | `src/synapse_channel/core/handlers/attachments.py` | 0 | 1 | 1 |
-| 1 | 98.68 | `src/synapse_channel/hub_identity_paths.py` | 0 | 1 | 1 |
-| 1 | 98.90 | `src/synapse_channel/mcp/wake_http.py` | 1 | 0 | 0 |
-| 1 | 96.00 | `src/synapse_channel/parent_binding.py` | 0 | 1 | 1 |
-| 1 | 98.30 | `src/synapse_channel/participants/routing_journal.py` | 0 | 1 | 1 |
+| 3 | 94.44 | `src/synapse_channel/cli_rehearsal.py` | 3 | 0 | 0 |
+| 2 | 95.65 | `src/synapse_channel/parent_binding.py` | 1 | 1 | 1 |
 
 ## Defensive guards excluded with a reason
 
@@ -49,8 +39,7 @@ guarantees what they check. They are kept, never removed for coverage. Each one
 carries a `pragma: no cover`, an entry in `tests/test_coverage_exclusion_ledger.py`
 (`GUARD_INVARIANTS`, class `invariant-guard`), and a test in
 `tests/test_guard_invariants.py` that proves its invariant. The hosted report
-above predates them: from the next publication their lines count as excluded,
-not missing.
+above already counts their lines as excluded, not missing.
 
 | File | Guard | Why no input reaches it | Invariant test |
 |---|---|---|---|

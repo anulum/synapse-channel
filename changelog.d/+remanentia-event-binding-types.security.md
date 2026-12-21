@@ -1,1 +1,0 @@
-**Strict REMANENTIA recall compares the recall event's binding fields by JSON type.** A stored event whose `found` was `1` or `1.0` matched the binding's `true` through Python equality, so a strict recall admitted a hit for it; the five binding fields are now compared in canonical JSON, as the served response already was.
