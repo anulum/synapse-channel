@@ -90,6 +90,10 @@ documents the optional `synapse work` command.
 
 ### Security
 
+- The VS Code client's packaging tooling takes parse5 8.1.1 and entities 9.0.0. parse5
+  8.0.1, which `@vscode/vsce` pulls in as a development dependency, is affected by
+  GHSA-wp8c-jm64-5g84 (CVSS 8.7). The extension package and the Python package do not
+  contain it.
 - **Participant memory recall admits only rights-verified REMANENTIA hits by
   default.** REMANENTIA's `POST /recall` kept serving advisory hits after a
   caller's project identity, scope or source grant was removed, and SYNAPSE placed
