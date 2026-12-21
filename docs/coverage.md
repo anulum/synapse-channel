@@ -24,7 +24,9 @@ shows how to read the measured figure from CI and how to measure it again. The g
   workflow runs the whole test inventory in eleven shards on Python 3.12
   and eight each on Python 3.11, 3.13, 3.14 and 3.15.
   The Python 3.12 shards record coverage, including
-  subprocesses and the native Linux profiles listed in `CONTRIBUTING.md`.
+  subprocesses, code that ends its process with `os._exit` (coverage's
+  `subprocess` and `_exit` patches) and the native Linux profiles listed in
+  `CONTRIBUTING.md`.
 - **Gate.** `tools/ci_shard_artifacts.py verify` checks that the shards
   together ran every collected test exactly once. It then combines their
   coverage and fails the run below 99.90 % before rounding for display.

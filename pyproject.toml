@@ -342,7 +342,7 @@ markers = [
 [tool.coverage.run]
 source = ["synapse_channel"]
 branch = true
-patch = ["subprocess"]
+patch = ["subprocess", "_exit"]
 omit = ["*/site-packages/synapse_channel/*"]
 
 [tool.coverage.paths]
