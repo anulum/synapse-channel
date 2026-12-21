@@ -178,7 +178,8 @@ def _roster_after_welcome(delay: float) -> Iterator[str]:
 
     The delay is how long the peer withholds the welcome. The TCP listener is
     up before the caller connects, which is the shape a loaded hub already
-    has when the roster query starts.
+    has when the roster query starts. Leaving the block ends the wait at once,
+    so the peer's thread and tasks are gone before the next test runs.
     """
     port = free_port()
     started = threading.Event()
@@ -187,7 +188,12 @@ def _roster_after_welcome(delay: float) -> Iterator[str]:
 
     async def handler(websocket: ServerConnection) -> None:
         try:
-            await asyncio.sleep(delay)
+            loop = asyncio.get_running_loop()
+            welcome_at = loop.time() + delay
+            while (remaining := welcome_at - loop.time()) > 0:
+                if stop.is_set():
+                    return
+                await asyncio.sleep(min(remaining, 0.05))
             await websocket.send(json.dumps({"type": "welcome", "hub_id": "late-welcome"}))
             async for raw in websocket:
                 message = json.loads(raw)
@@ -230,6 +236,7 @@ def _roster_after_welcome(delay: float) -> Iterator[str]:
     finally:
         stop.set()
         thread.join(timeout=5)
+    assert not thread.is_alive(), "the late welcome peer did not stop"
 
 
 def pin_names(path: Path) -> set[str]:
