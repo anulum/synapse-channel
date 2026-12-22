@@ -19,6 +19,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.core.protected_write_mount_attributes import (
     apply_protected_writer_mount_restrictions,
     inspect_protected_writer_mount_targets,
@@ -238,7 +239,9 @@ finally:
                 coverage_dir,
             )
         )
-        child = subprocess.run(command, capture_output=True, text=True, timeout=20, check=False)
+        child = subprocess.run(
+            command, capture_output=True, text=True, timeout=HANG_GUARD_SECONDS, check=False
+        )
         assert child.returncode == 0, child.stderr
         assert json.loads(child.stdout.splitlines()[-1]) == {
             "case": case,

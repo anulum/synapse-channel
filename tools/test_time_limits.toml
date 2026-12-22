@@ -12,6 +12,5 @@
 # reaching zero loses its entry. The aim is an empty table.
 
 [ceilings]
-process = 40
 wait = 89
 loop = 24

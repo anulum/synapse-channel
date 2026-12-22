@@ -15,6 +15,8 @@ import subprocess
 from collections.abc import Callable
 from pathlib import Path
 
+from hang_guard import HANG_GUARD_SECONDS
+
 _MEMORY_CLI = """import contextlib,hashlib,io,json,resource,runpy,sys,traceback
 from pathlib import Path
 import coverage
@@ -358,7 +360,7 @@ def run_worker_with_capture_change(arguments: list[str]) -> subprocess.Completed
         [arguments[0], *arguments[1:-5], "-c", _COLD_CAPTURE_WORKER, json.dumps(settings)],
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=HANG_GUARD_SECONDS,
         env=ROOT_COMMAND_ENV,
         check=False,
     )

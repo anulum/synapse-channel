@@ -23,6 +23,7 @@ from fixtures.capable_bwrap import capable_bwrap
 from fixtures.protected_write_subtree_linux import ManagedProcess
 from fixtures.protected_write_subtree_linux import delegated_subtree as delegated_subtree
 from fixtures.protected_write_subtree_linux import managed_process as managed_process
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.core.protected_write_kernel_boundary import (
     capture_protected_writer_kernel_evidence,
 )
@@ -272,7 +273,9 @@ print(json.dumps({'actual_mount_changes':len(changes),'public_capture_refused':T
         )
     )
     namespace = Path("/proc/self/ns/mnt").stat()
-    result = subprocess.run(command, capture_output=True, text=True, timeout=20, check=False)
+    result = subprocess.run(
+        command, capture_output=True, text=True, timeout=HANG_GUARD_SECONDS, check=False
+    )
     assert result.returncode == 0, result.stderr
     observed = json.loads(result.stdout)
     assert observed["public_capture_refused"] and observed["actual_mount_changes"] > 0

@@ -23,6 +23,7 @@ import pytest
 from fixtures.protected_write_recovery_evidence_linux import _collect
 from fixtures.protected_write_recovery_snapshot_linux import RecoveryFixture, _create, _snapshot
 from fixtures.protected_write_recovery_snapshot_linux import recovery_fixture as recovery_fixture
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.core.protected_write_execution_journal import record_protected_execution_start
 from synapse_channel.core.protected_write_execution_steps import record_protected_execution_step
 from synapse_channel.core.protected_write_recovery_evidence import (
@@ -55,14 +56,14 @@ def delegated_subtree() -> Iterator[Path]:
             check=True,
             capture_output=True,
             text=True,
-            timeout=10,
+            timeout=HANG_GUARD_SECONDS,
         )
         result = subprocess.run(
             ["systemctl", "--user", "show", unit, "--property=ControlGroup", "--value"],
             check=True,
             capture_output=True,
             text=True,
-            timeout=10,
+            timeout=HANG_GUARD_SECONDS,
         )
         relative = result.stdout.strip()
         assert relative.startswith("/") and unit in relative
@@ -79,7 +80,7 @@ def delegated_subtree() -> Iterator[Path]:
             check=True,
             capture_output=True,
             text=True,
-            timeout=10,
+            timeout=HANG_GUARD_SECONDS,
         )
         status = Path(f"/proc/{int(result.stdout.strip())}/status").read_text()
         assert "NoNewPrivs:\t1\n" in status
@@ -90,7 +91,7 @@ def delegated_subtree() -> Iterator[Path]:
             check=True,
             capture_output=True,
             text=True,
-            timeout=15,
+            timeout=HANG_GUARD_SECONDS,
         )
 
 

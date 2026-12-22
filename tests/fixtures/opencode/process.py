@@ -19,6 +19,7 @@ from pathlib import Path
 import pytest
 
 from fixtures.opencode.llm import provider_config
+from hang_guard import HANG_GUARD_SECONDS
 from home_redirect import redirect_home
 
 OPENCODE_VERSION = "1.18.32"
@@ -110,7 +111,11 @@ def find_opencode() -> str:
     if binary is None:
         pytest.skip("OpenCode acceptance requires the pinned opencode binary; not installed")
     completed = subprocess.run(
-        [binary, "--version"], capture_output=True, text=True, check=False, timeout=15
+        [binary, "--version"],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=HANG_GUARD_SECONDS,
     )
     if completed.returncode != 0 or completed.stdout.strip() != OPENCODE_VERSION:
         pytest.skip(

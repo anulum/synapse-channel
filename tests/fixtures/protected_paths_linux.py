@@ -25,6 +25,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.core.protected_write_descriptors import hold_protected_path
 from synapse_channel.core.protected_write_inspection import (
     ProtectedFileInspection,
@@ -99,7 +100,7 @@ def _mutator(target: Path, mode: str) -> Iterator[subprocess.Popen[str]]:
     finally:
         if child.poll() is None:
             child.terminate()
-        _output, error = child.communicate(timeout=5)
+        _output, error = child.communicate(timeout=HANG_GUARD_SECONDS)
         assert child.returncode in (0, -signal.SIGTERM) and not error
 
 

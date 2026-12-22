@@ -18,6 +18,7 @@ from pathlib import Path
 import pytest
 
 from fixtures.capable_bwrap import capable_bwrap
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.core.protected_write_kernel_boundary import (
     capture_protected_writer_kernel_evidence,
 )
@@ -263,7 +264,9 @@ def test_real_private_namespace_mount_policy(tmp_path: Path, mode: str) -> None:
             "coverage" if coverage_dir else "plain",
         )
     )
-    result = subprocess.run(command, capture_output=True, text=True, timeout=20, check=False)
+    result = subprocess.run(
+        command, capture_output=True, text=True, timeout=HANG_GUARD_SECONDS, check=False
+    )
     assert result.returncode == 0, result.stderr
     observed = json.loads(result.stdout)
     assert observed["mode"] == mode

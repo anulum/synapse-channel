@@ -245,7 +245,9 @@ def parent(arguments: argparse.Namespace) -> dict[str, Any]:
         )
     else:
         command.extend((*interpreter, "/boundary.py", *entry_arguments))
-    result = subprocess.run(command, capture_output=True, text=True, timeout=15, check=False)
+    result = subprocess.run(
+        command, capture_output=True, text=True, timeout=arguments.guard, check=False
+    )
     if result.returncode:
         raise RuntimeError("native credential fixture failed: " + result.stderr)
     return {
@@ -272,6 +274,7 @@ def main() -> None:
     parser.add_argument("--method", choices=("numeric", "named"), default="numeric")
     parser.add_argument("--identity")
     parser.add_argument("--with-nss", action="store_true")
+    parser.add_argument("--guard", type=float, help="seconds the parent waits for its child")
     parser.add_argument("--coverage-dir", type=Path)
     parser.add_argument("--coverage-package", type=Path)
     arguments = parser.parse_args()
@@ -322,6 +325,7 @@ def run_mapped_public_refusal(
     import coverage
 
     from fixtures.capable_bwrap import capable_bwrap
+    from hang_guard import HANG_GUARD_SECONDS
 
     accounts = directory / "account-inputs"
     accounts.mkdir(mode=0o700)
@@ -416,7 +420,7 @@ finally:
             command,
             capture_output=True,
             text=True,
-            timeout=20,
+            timeout=HANG_GUARD_SECONDS,
             check=False,
             env={"PATH": "/usr/bin:/bin", "LANG": "C", "HOME": "/nonexistent"},
         )

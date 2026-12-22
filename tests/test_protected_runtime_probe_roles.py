@@ -184,6 +184,8 @@ def _boundary(
         namespace_tool,
         "--method",
         method,
+        "--guard",
+        str(HANG_GUARD_SECONDS),
     ]
     if with_nss:
         entry_arguments.append("--with-nss")

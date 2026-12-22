@@ -30,6 +30,8 @@ import time
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
+from hang_guard import HANG_GUARD_SECONDS
+
 PROC = Path("/proc")
 
 PaneSessions = Mapping[int, int | None]
@@ -68,7 +70,7 @@ def pane_sessions(base: Sequence[str], proc: Path = PROC) -> dict[int, int | Non
         capture_output=True,
         text=True,
         check=False,
-        timeout=10,
+        timeout=HANG_GUARD_SECONDS,
     )
     if listed.returncode != 0:
         return {}
@@ -89,7 +91,7 @@ def socket_path(base: Sequence[str]) -> Path | None:
         capture_output=True,
         text=True,
         check=False,
-        timeout=10,
+        timeout=HANG_GUARD_SECONDS,
     )
     path = shown.stdout.strip()
     return Path(path) if shown.returncode == 0 and path else None
@@ -139,7 +141,9 @@ def stop_private_tmux_server(
     """
     sessions = pane_sessions(base, proc)
     socket = socket_path(base)
-    subprocess.run([*base, "kill-server"], capture_output=True, check=False, timeout=10)
+    subprocess.run(
+        [*base, "kill-server"], capture_output=True, check=False, timeout=HANG_GUARD_SECONDS
+    )
     if socket is not None:
         socket.unlink(missing_ok=True)
     deadline = time.monotonic() + timeout

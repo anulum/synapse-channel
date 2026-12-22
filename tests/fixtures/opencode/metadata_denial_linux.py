@@ -94,6 +94,8 @@ def test_kernel_metadata_refusal_preserves_the_target_and_closes_the_temporary_f
     tmp_path: Path, existed: bool
 ) -> None:
     """Exercise native EPERM cleanup while an unconfined parent can still publish."""
+    from hang_guard import HANG_GUARD_SECONDS
+
     assert sys.platform == "linux", "collect this explicit profile on Linux only"
     control = tmp_path / "parent.json"
     write_text_snapshot(control, "before child", read_text_snapshot(control))
@@ -104,7 +106,7 @@ def test_kernel_metadata_refusal_preserves_the_target_and_closes_the_temporary_f
         capture_output=True,
         text=True,
         check=False,
-        timeout=15,
+        timeout=HANG_GUARD_SECONDS,
     )
     assert result.returncode == 0, result.stdout + result.stderr
     assert json.loads(result.stdout) == {
@@ -118,6 +120,8 @@ def test_kernel_metadata_refusal_preserves_the_target_and_closes_the_temporary_f
 
 def test_selected_root_controls_existing_private_children(tmp_path: Path) -> None:
     """Reject unsafe project permissions even when both asset parents are private."""
+    from hang_guard import HANG_GUARD_SECONDS
+
     project = tmp_path / "repo"
     base = project / ".opencode"
     (base / "plugins").mkdir(mode=0o700, parents=True)
@@ -138,18 +142,20 @@ def test_selected_root_controls_existing_private_children(tmp_path: Path) -> Non
     )
     project.chmod(0o777)
     try:
-        result = subprocess.run(command, capture_output=True, text=True, timeout=20, check=False)
+        result = subprocess.run(
+            command, capture_output=True, text=True, timeout=HANG_GUARD_SECONDS, check=False
+        )
         assert result.returncode == 2, result.stdout + result.stderr
         assert "writable by group or others" in result.stderr
         assert list((base / "plugins").iterdir()) == []
         assert not (base / "opencode.json").exists()
     finally:
         project.chmod(0o700)
-    subprocess.run(command, capture_output=True, timeout=20, check=True)
+    subprocess.run(command, capture_output=True, timeout=HANG_GUARD_SECONDS, check=True)
     subprocess.run(
         [*command[:5], "uninstall", "--project", str(project)],
         capture_output=True,
-        timeout=20,
+        timeout=HANG_GUARD_SECONDS,
         check=True,
     )
     assert not (base / "opencode.json").exists()

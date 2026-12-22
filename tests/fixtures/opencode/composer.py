@@ -25,6 +25,7 @@ from pathlib import Path
 from fixtures.opencode.llm import ScriptedLlmServer
 from fixtures.opencode.process import find_opencode, isolated_environment
 from fixtures.tmux_reap import stop_private_tmux_server
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel import agent_tmux as tmux_module
 from synapse_channel.agent_tmux import start_session
 from synapse_channel.agent_tmux_types import (
@@ -52,7 +53,11 @@ class NativeComposer:
     def tmux(self, *args: str) -> str:
         """Run a bounded command against this fixture's private tmux server."""
         return subprocess.run(
-            [*self.base, *args], capture_output=True, text=True, check=True, timeout=10
+            [*self.base, *args],
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=HANG_GUARD_SECONDS,
         ).stdout
 
     def screen(self) -> str:
@@ -220,7 +225,7 @@ def _release_extracted_libraries(root: Path) -> None:
         capture_output=True,
         text=True,
         check=False,
-        timeout=10,
+        timeout=HANG_GUARD_SECONDS,
     )
     if observed.returncode == 1 and not observed.stdout.strip():
         for path in libraries:
@@ -261,14 +266,14 @@ def native_composer(
                 capture_output=True,
                 text=True,
                 check=True,
-                timeout=10,
+                timeout=HANG_GUARD_SECONDS,
             )
             subprocess.run(
                 [*base, "set-option", "-g", "remain-on-exit", "on"],
                 capture_output=True,
                 text=True,
                 check=True,
-                timeout=10,
+                timeout=HANG_GUARD_SECONDS,
             )
             fixture = NativeComposer(root, base, config, provider)
             started = start_session(config)
@@ -284,7 +289,7 @@ def native_composer(
         # kill-server alone leaves a pane program that ignores SIGHUP running.
         stop_private_tmux_server(base)
         remaining = subprocess.run(
-            [*base, "list-sessions"], capture_output=True, check=False, timeout=10
+            [*base, "list-sessions"], capture_output=True, check=False, timeout=HANG_GUARD_SECONDS
         )
         assert remaining.returncode != 0, "owned native tmux server was not reaped"
         _release_extracted_libraries(root)

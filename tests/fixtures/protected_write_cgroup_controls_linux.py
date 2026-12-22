@@ -19,6 +19,7 @@ from pathlib import Path
 import pytest
 
 from fixtures.protected_write_subtree_linux import delegated_subtree as delegated_subtree
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.core.protected_write_cgroup_controls import (
     capture_protected_cgroup_controls,
     verify_protected_cgroup_controls,
@@ -199,6 +200,8 @@ finally:
             coverage_dir,
         )
     )
-    result = subprocess.run(command, capture_output=True, text=True, timeout=20, check=False)
+    result = subprocess.run(
+        command, capture_output=True, text=True, timeout=HANG_GUARD_SECONDS, check=False
+    )
     assert result.returncode == 0, result.stderr
     assert replacement.read_text() == "ordinary Samsung bytes"

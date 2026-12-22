@@ -15,8 +15,7 @@ from pathlib import Path
 from tools.protected_runtime_probe.capsule import CapsuleManifest, FilePin
 from tools.protected_runtime_probe.native_closure import observe_native_import_closure
 
-# Includes interpreter startup, source capture and bounded Git metadata observation.
-_PUBLIC_REFUSAL_TIMEOUT_SECONDS = 20
+from hang_guard import HANG_GUARD_SECONDS
 
 
 def _tree_bytes(root: Path, prefix: str, *, only_python: bool) -> dict[str, bytes]:
@@ -196,7 +195,7 @@ def materialize_instrumented_packet(
         ["/usr/bin/git", "-C", str(source), "rev-parse", "HEAD"],
         capture_output=True,
         text=True,
-        timeout=5,
+        timeout=HANG_GUARD_SECONDS,
         check=True,
     ).stdout.strip()
     image_parent = directory / "captured-input"
@@ -276,7 +275,7 @@ def samsung_backing_or_refusal(directory: Path) -> bool:
         cwd=source,
         capture_output=True,
         text=True,
-        timeout=_PUBLIC_REFUSAL_TIMEOUT_SECONDS,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert result.returncode == 1 and not result.stdout, result.stdout + result.stderr

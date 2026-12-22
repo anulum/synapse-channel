@@ -18,6 +18,7 @@ from pathlib import Path
 import pytest
 
 import synapse_channel
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.core.protected_write_sealed_installation import (
     retain_sealed_installation_artifacts,
 )
@@ -83,7 +84,7 @@ def test_explicit_child_handover_reads_exact_sealed_bytes() -> None:
             pass_fds=(descriptor,),
             capture_output=True,
             text=True,
-            timeout=10,
+            timeout=HANG_GUARD_SECONDS,
             check=True,
         )
         assert result.stdout.strip() == pins[0].sha256
@@ -141,7 +142,7 @@ print("PARTIAL_REFUSED")
         [sys.executable, "-B", "-c", code],
         capture_output=True,
         text=True,
-        timeout=10,
+        timeout=HANG_GUARD_SECONDS,
         env={
             **os.environ,
             "PYTHONPATH": os.pathsep.join(
@@ -180,7 +181,7 @@ else:
             close_fds=False,
             capture_output=True,
             text=True,
-            timeout=10,
+            timeout=HANG_GUARD_SECONDS,
         )
         assert result.returncode == 0, result.stderr
         assert result.stdout == "CLOSED\n"

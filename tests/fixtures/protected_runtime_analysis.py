@@ -18,6 +18,8 @@ import urllib.request
 import zipfile
 from pathlib import Path, PurePosixPath
 
+from hang_guard import HANG_GUARD_SECONDS
+
 from .protected_runtime_image import materialize_instrumentation_view
 
 _PRODUCER = """import os,sys
@@ -346,7 +348,7 @@ def run_unsupported_collector_pair(
             [arguments[0], "-I", "-B", "-S", "-c", _UNSUPPORTED_WORKER, json.dumps(payload)],
             capture_output=True,
             text=True,
-            timeout=30,
+            timeout=HANG_GUARD_SECONDS,
             env=ROOT_COMMAND_ENV,
             check=False,
         )

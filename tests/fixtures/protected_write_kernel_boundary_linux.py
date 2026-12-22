@@ -24,6 +24,7 @@ import pytest
 
 from fixtures.capable_bwrap import capable_bwrap
 from fixtures.protected_write_subtree_linux import delegated_subtree as delegated_subtree
+from hang_guard import HANG_GUARD_SECONDS
 from invalid_arguments import invalid_arguments
 from synapse_channel.core.protected_write_cgroup_controls import capture_protected_cgroup_controls
 from synapse_channel.core.protected_write_kernel_boundary import (
@@ -213,7 +214,9 @@ finally:
         )
     )
     namespace = Path("/proc/self/ns/mnt").stat()
-    result = subprocess.run(command, capture_output=True, text=True, timeout=20, check=False)
+    result = subprocess.run(
+        command, capture_output=True, text=True, timeout=HANG_GUARD_SECONDS, check=False
+    )
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout) == {
         "case": case,

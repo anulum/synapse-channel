@@ -18,6 +18,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.core.sandbox_receipt import EXIT_OK, digest_bytes
 from test_wasm_sandbox_exec import _COPY_RECORD
 
@@ -86,7 +87,7 @@ def test_preopen_copy(tmp_path: Path, legacy: bool) -> None:
         ],
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=HANG_GUARD_SECONDS,
         check=False,
     )
     assert result.returncode == 0, (result.stdout, result.stderr)
