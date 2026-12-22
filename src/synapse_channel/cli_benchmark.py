@@ -7,24 +7,23 @@
 # SYNAPSE_CHANNEL — installed-version benchmark CLI command
 """CLI wrapper for the installed-version benchmark suite.
 
-``synapse benchmark`` runs the packaged probes — durable event-store writes
-and replay, lite relay encoding, and real WebSocket round-trips against an
-in-process hub — and prints a scorecard carrying the host context (load,
-CPU, governor) and an explicit shared-workstation isolation label. With
-``--compare BASELINE.json`` (a file an earlier run saved with ``--results``)
-the run is gated against the baseline: throughput and latency drift beyond
-``--tolerance`` exits ``1``, and a baseline from a different CPU model is
-refused. With ``--trend STORE.db`` the finished scorecard is appended to a
-local SQLite history and every stored run renders as per-metric sparkline
-trend lines — slow drift no single gate catches stays visible — with host
-or package context changes annotated as explicit breaks rather than
-silently connected. ``--ascii`` renders those trend lines with printable
-ASCII glyphs for consoles and CI log viewers without UTF-8. ``--alert``
-turns the history into a statistical gate: a metric further than
-``--alert-sigma`` from the median of its same-host predecessors, in units
-of the scaled median absolute deviation, exits ``1``. A series with fewer
-than ``--alert-min-samples`` same-host samples is reported as insufficient
-rather than silently gated. ``--same-package-version`` keeps that
+``synapse benchmark`` runs the packaged probes — durable event-store writes and replay,
+lite relay encoding, and real WebSocket round-trips against an in-process hub — and
+prints a scorecard carrying the host context (load, CPU, governor) and an explicit
+shared-workstation isolation label. With ``--runs N`` every probe is repeated and each
+value is the mean of the runs with its expanded uncertainty. With ``--compare
+BASELINE.json`` (a file an earlier run saved with ``--results``) the run is gated
+against the baseline: throughput and latency drift beyond ``--tolerance`` exits ``1``,
+and a baseline from a different CPU model is refused. With ``--trend STORE.db`` the
+finished scorecard is appended to a local SQLite history and every stored run renders as
+per-metric sparkline trend lines — slow drift no single gate catches stays visible —
+with host or package context changes annotated as explicit breaks rather than silently
+connected. ``--ascii`` renders those trend lines with printable ASCII glyphs for
+consoles and CI log viewers without UTF-8. ``--alert`` turns the history into a
+statistical gate: a metric further than ``--alert-sigma`` from the median of its
+same-host predecessors, in units of the scaled median absolute deviation, exits ``1``. A
+series with fewer than ``--alert-min-samples`` same-host samples is reported as
+insufficient rather than silently gated. ``--same-package-version`` keeps that
 population inside one package version.
 """
 
@@ -120,7 +119,7 @@ def _cmd_benchmark(args: argparse.Namespace) -> int:
     names = args.probe if args.probe else sorted(PROBES)
     context = capture_host_context()
     try:
-        results = run_probes(names, iterations=args.iterations)
+        results = run_probes(names, iterations=args.iterations, runs=args.runs)
     except ValueError as exc:
         print(str(exc), file=sys.stderr)
         return 2
@@ -232,15 +231,8 @@ def _add_alert_arguments(parser: argparse.ArgumentParser) -> None:
     )
 
 
-def add_parsers(subparsers: _SubParsers) -> None:
-    """Register the ``benchmark`` subparser."""
-    parser = subparsers.add_parser(
-        "benchmark",
-        help=(
-            "Benchmark the installed package (event store, relay encoding, live hub "
-            "round-trips) and print a scorecard with honest host context."
-        ),
-    )
+def _add_measurement_arguments(parser: argparse.ArgumentParser) -> None:
+    """Register the flags that select and repeat the probes."""
     parser.add_argument(
         "--probe",
         action="append",
@@ -254,6 +246,29 @@ def add_parsers(subparsers: _SubParsers) -> None:
         default=None,
         help="Override every selected probe's default iteration count (positive).",
     )
+    parser.add_argument(
+        "--runs",
+        type=int,
+        default=1,
+        metavar="N",
+        help=(
+            "Repeat the selected probes N times and report the mean of the runs with "
+            "its expanded uncertainty (95 %%, from the spread of the runs). The default "
+            "is one run, which states no uncertainty."
+        ),
+    )
+
+
+def add_parsers(subparsers: _SubParsers) -> None:
+    """Register the ``benchmark`` subparser."""
+    parser = subparsers.add_parser(
+        "benchmark",
+        help=(
+            "Benchmark the installed package (event store, relay encoding, live hub "
+            "round-trips) and print a scorecard with honest host context."
+        ),
+    )
+    _add_measurement_arguments(parser)
     parser.add_argument(
         "--results",
         default=None,

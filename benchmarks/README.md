@@ -14,6 +14,28 @@ JSON files under `results/` record their named fixtures and available host/sourc
 metadata. A result's figures qualify that recorded profile; the presence of a
 script or JSON file does not establish a fresh run of a current build.
 
+## `repeated_runs.py`: how certain is a result?
+
+Most results here come from one run, which cannot show how far the next one
+would land. This tool starts one harness several times, each time as a process
+of its own, and compares the result files value by value:
+
+- a number that differs between the runs is reported as the mean with its
+  expanded uncertainty (Type A after JCGM 100:2008, level of confidence 95 %);
+- a number that is equal in every run is listed as constant;
+- a part with another shape in another run is named under `not_compared`.
+
+```bash
+PYTHONPATH=src python benchmarks/repeated_runs.py --runs 5 \
+    benchmarks/coordination_wire_benchmark.py -- --iterations 1000
+make bench-repeated BENCH_RUNS=5
+```
+
+The results go to `results/repeated/`, with the host, its load before and after,
+the digest of the harness and its arguments. The uncertainty covers what changes
+between the runs. It does not cover what all runs share, such as the disk, the
+CPU governor or a steady load. No figure here is about energy or carbon.
+
 ## `hot_path_profile.py`
 
 Profiles the claim-grant and mailbox hot paths stage by stage. It runs the

@@ -1,0 +1,46 @@
+{
+  "arguments": [],
+  "constant": {
+    "counts.caught": 4,
+    "counts.clear": 2,
+    "counts.false_block": 5,
+    "counts.missed": 3,
+    "counts.refused": 1,
+    "lost_parallelism.blocked_mergeable": 5,
+    "lost_parallelism.mergeable": 7
+  },
+  "context": {
+    "cpu_count": 12,
+    "cpu_model": "11th Gen Intel(R) Core(TM) i5-11600K @ 3.90GHz",
+    "governor": "powersave",
+    "isolation": "none: shared-workstation run \u2014 functional/regression evidence, not an isolated-core production benchmark",
+    "load_after": [
+      25.5556640625,
+      25.1494140625,
+      24.56103515625
+    ],
+    "load_before": [
+      23.3486328125,
+      24.50146484375,
+      24.27734375
+    ],
+    "package_version": "0.99.81",
+    "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+    "python": "3.15.3",
+    "started_at": 1797946534.8696065
+  },
+  "harness": "contract_conflict_benchmark.py",
+  "harness_sha256": "0dfcba612df3ff093a763a193d4606d2eda60574638789aa498f122ad14bc16f",
+  "measurements": {
+    "seconds": {
+      "coverage_factor": 2.78,
+      "coverage_probability": 0.95,
+      "degrees_of_freedom": 4,
+      "expanded_uncertainty": 1.473003169596141,
+      "mean": 22.168426399771125,
+      "standard_uncertainty": 0.5298572552504105
+    }
+  },
+  "not_compared": [],
+  "runs": 5
+}

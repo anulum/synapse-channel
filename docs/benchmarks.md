@@ -11,6 +11,37 @@ Benchmarks are runnable, committed scripts under `benchmarks/`, with their
 results checked in under `benchmarks/results/`. No number here is estimated by
 hand. Run them with `make bench`.
 
+## How certain the results are
+
+Most results on this page come from one run each. One run cannot show how far the next
+one would land, so seven timed harnesses were repeated on 2026-12-22, five runs each,
+with every run a process of its own. The table gives the mean of the five runs and its
+expanded uncertainty (Type A after JCGM 100:2008, coverage factor 2.78 for four degrees
+of freedom, level of confidence 95 %).
+
+| Result | Harness | Mean | Expanded uncertainty | Unit |
+|---|---|---:|---:|---|
+| Encode a claim frame | `coordination_wire` | 4.8 | ± 1.9 | µs |
+| Decode a claim frame | `coordination_wire` | 7.4 | ± 2.8 | µs |
+| Scan 1,000 held claims for a conflict | `scalability` | 2.69 | ± 0.97 | ms |
+| Replay 10,000 events | `scalability` | 568 | ± 81 | ms |
+| Append one event, median | `sustained_write` | 39.6 | ± 8.7 | µs |
+| Append one event with `fsync`, median | `sustained_write` | 10.8 | ± 1.8 | ms |
+| Append one event with `fsync`, 99th percentile | `sustained_write` | 180 | ± 170 | ms |
+| Create tasks through the A2A bridge | `a2a_bridge` | 2,600 | ± 310 | per second |
+| Claim in the coding fleet workload, mean | `coding_fleet` | 80 | ± 13 | µs |
+| Verified completion under faults, whole harness | `verified_completion` | 26.7 | ± 3.2 | s |
+| Contract conflicts, whole harness | `contract_conflict` | 22.2 | ± 1.5 | s |
+
+The host was a workstation in shared use (Intel Core i5-11600K, 12 threads, governor
+`powersave`, load between 15 and 26). Read a single figure elsewhere on this page with
+the same caution: on such a host a difference of a third can be chance, and the 99th
+percentile of a durable append is uncertain by nearly its own size. The uncertainty does
+not cover what all five runs share, such as the disk or the steady load.
+
+All values, also those that did not vary, are in `benchmarks/results/repeated/`. Repeat
+them with `make bench-repeated`.
+
 ## Service lifetime comparison
 
 The listener-independent service lifetime has been exercised through real hub
@@ -47,8 +78,9 @@ appends, journal replay, lite relay encoding, and `who` plus claim-to-grant
 round-trips over a real loopback WebSocket hub — and the scorecard records
 the host context (CPU model, governor, load before/after) with an explicit
 shared-workstation isolation label, so the output is honest regression
-evidence rather than an isolated-core claim. See the
-[CLI reference](cli.md) for flags (`--probe`, `--iterations`, `--json`,
+evidence rather than an isolated-core claim. `--runs N` repeats the probes
+and states the expanded uncertainty of every mean. See the
+[CLI reference](cli.md) for flags (`--probe`, `--iterations`, `--runs`, `--json`,
 `--results`).
 
 ## JSON document depth checks

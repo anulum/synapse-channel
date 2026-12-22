@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import dataclasses
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -90,6 +91,29 @@ def test_non_positive_iterations_exit_two(capsys: pytest.CaptureFixture[str]) ->
     code, _, err = _run(["benchmark", "--probe", "encode-lite", "--iterations", "0"], capsys)
     assert code == 2
     assert "iterations must be positive" in err
+
+
+def test_repeated_runs_print_and_save_the_uncertainty(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    target = tmp_path / "scorecard.json"
+    measured = ["benchmark", "--probe", "encode-lite", "--iterations", "10", "--runs", "2"]
+    code, out, _ = _run([*measured, "--results", str(target)], capsys)
+    assert code == 0
+    assert "encode-lite: 10 iterations in each of 2 runs" in out
+    assert re.search(r"lite_to_raw_ratio=0\.\d\d ± 0\.\d\d", out)
+    saved = json.loads(target.read_text(encoding="utf-8"))["results"][0]
+    assert saved["runs"] == 2
+    assert saved["uncertainty"]["messages_per_second"]["degrees_of_freedom"] == 1
+    code, out, _ = _run([*measured, "--compare", str(target), "--tolerance", "1000"], capsys)
+    assert code == 0
+    assert "encode-lite/messages_per_second" in out
+
+
+def test_a_count_of_runs_below_one_exits_two(capsys: pytest.CaptureFixture[str]) -> None:
+    code, _, err = _run(["benchmark", "--probe", "encode-lite", "--runs", "0"], capsys)
+    assert code == 2
+    assert "runs must be positive, got 0" in err
 
 
 def test_live_hub_probe_through_the_cli(capsys: pytest.CaptureFixture[str]) -> None:

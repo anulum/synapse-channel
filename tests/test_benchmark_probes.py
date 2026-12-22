@@ -17,6 +17,7 @@ from synapse_channel.benchmark.probes import (
     _connect_ready_agent,
     _MessageWaiter,
     _percentiles_ms,
+    combine_runs,
     probe_claim_grant,
     probe_durable_claim_grant,
     probe_encode_lite,
@@ -101,6 +102,30 @@ def test_run_probes_refuses_unknown_names_and_bad_iterations() -> None:
         run_probes(["nonesuch"])
     with pytest.raises(ValueError, match="iterations must be positive"):
         run_probes(["encode-lite"], iterations=0)
+
+
+def test_several_runs_repeat_the_list_and_state_an_uncertainty() -> None:
+    results = run_probes(["encode-lite", "event-store-append"], iterations=4, runs=3)
+    assert [result.name for result in results] == ["encode-lite", "event-store-append"]
+    for result in results:
+        assert (result.iterations, result.runs) == (4, 3)
+        assert set(result.uncertainty) == set(result.metrics)
+        assert all(value.degrees_of_freedom == 2 for value in result.uncertainty.values())
+        assert result.metrics == {name: v.mean for name, v in result.uncertainty.items()}
+        assert result.duration_seconds > 0.0
+    assert results[0].uncertainty["messages_per_second"].standard_uncertainty > 0.0
+
+
+def test_one_run_is_returned_unchanged() -> None:
+    (measured,) = run_probes(["encode-lite"], iterations=4)
+    assert (measured.runs, measured.uncertainty) == (1, {})
+    assert combine_runs([measured]) is measured
+
+
+@pytest.mark.parametrize("runs", [0, -1])
+def test_a_count_of_runs_below_one_is_refused(runs: int) -> None:
+    with pytest.raises(ValueError, match=f"runs must be positive, got {runs}"):
+        run_probes(["encode-lite"], iterations=1, runs=runs)
 
 
 def test_percentiles_of_a_single_sample_collapse() -> None:

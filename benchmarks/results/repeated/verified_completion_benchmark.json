@@ -1,0 +1,60 @@
+{
+  "arguments": [],
+  "constant": {
+    "absent.confirmed_done": 4,
+    "absent.not_verified": 4,
+    "absent.tasks": 4,
+    "absent.unknown": 0,
+    "absent.verified": 0,
+    "baseline.confirmed_done": 4,
+    "baseline.not_verified": 0,
+    "baseline.tasks": 4,
+    "baseline.unknown": 0,
+    "baseline.verified": 4,
+    "crash_after_effect.confirmed_done": 0,
+    "crash_after_effect.not_verified": 0,
+    "crash_after_effect.tasks": 4,
+    "crash_after_effect.unknown": 4,
+    "crash_after_effect.verified": 4,
+    "tasks_per_cohort": 4,
+    "wrong_content.confirmed_done": 4,
+    "wrong_content.not_verified": 4,
+    "wrong_content.tasks": 4,
+    "wrong_content.unknown": 0,
+    "wrong_content.verified": 0
+  },
+  "context": {
+    "cpu_count": 12,
+    "cpu_model": "11th Gen Intel(R) Core(TM) i5-11600K @ 3.90GHz",
+    "governor": "powersave",
+    "isolation": "none: shared-workstation run \u2014 functional/regression evidence, not an isolated-core production benchmark",
+    "load_after": [
+      23.3486328125,
+      24.50146484375,
+      24.27734375
+    ],
+    "load_before": [
+      21.41552734375,
+      25.8466796875,
+      24.64501953125
+    ],
+    "package_version": "0.99.81",
+    "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+    "python": "3.15.3",
+    "started_at": 1797946398.6198
+  },
+  "harness": "verified_completion_benchmark.py",
+  "harness_sha256": "4b0f05c1644ab313d5201ef6df1e3b520e803f68ff49102d7ee92cffec572277",
+  "measurements": {
+    "seconds": {
+      "coverage_factor": 2.78,
+      "coverage_probability": 0.95,
+      "degrees_of_freedom": 4,
+      "expanded_uncertainty": 3.1658015927979295,
+      "mean": 26.724408280616625,
+      "standard_uncertainty": 1.1387775513661618
+    }
+  },
+  "not_compared": [],
+  "runs": 5
+}

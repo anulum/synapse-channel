@@ -13,7 +13,7 @@ SRC := src tests benchmarks
 .DEFAULT_GOAL := help
 
 .PHONY: help install install-hooks lint fmt typecheck test cov preflight \
-	preflight-fast reuse manifest manifest-check build docs docs-build bench vendor-watch vendor-discovery clean
+	preflight-fast reuse manifest manifest-check build docs docs-build bench bench-repeated vendor-watch vendor-discovery clean
 
 help: ## Show available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | \
@@ -75,6 +75,16 @@ bench: ## Run the committed benchmark harnesses
 	$(PY) benchmarks/coding_fleet_benchmark.py
 	$(PY) benchmarks/verified_completion_benchmark.py
 	$(PY) benchmarks/contract_conflict_benchmark.py
+
+BENCH_RUNS ?= 5
+REPEATED_HARNESSES := coordination_wire scalability sustained_write a2a_bridge coding_fleet \
+	verified_completion contract_conflict
+
+bench-repeated: ## Repeat the timed harnesses and state the uncertainty of their results
+	for name in $(REPEATED_HARNESSES); do \
+		$(PY) benchmarks/repeated_runs.py --runs $(BENCH_RUNS) benchmarks/$${name}_benchmark.py \
+			|| exit 1; \
+	done
 
 vendor-watch: ## Check official vendor releases against verified host versions
 	$(PY) tools/vendor_watch.py --strict --report build/vendor-watch-report.json

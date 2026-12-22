@@ -8,13 +8,14 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
 from pathlib import Path
 
 import pytest
 
 import synapse_channel
-from synapse_channel.benchmark.probes import ProbeResult
+from synapse_channel.benchmark.probes import ProbeResult, combine_runs
 from synapse_channel.benchmark.scorecard import (
     NON_ISOLATED_LABEL,
     capture_host_context,
@@ -100,7 +101,17 @@ def test_json_projection_is_stable_and_labelled() -> None:
     assert context["isolation"] == NON_ISOLATED_LABEL
     results = payload["results"]
     assert isinstance(results, list)
-    assert set(results[0]) == {"name", "iterations", "duration_seconds", "metrics", "notes"}
+    assert set(results[0]) == {
+        "name",
+        "iterations",
+        "runs",
+        "duration_seconds",
+        "metrics",
+        "uncertainty",
+        "notes",
+    }
+    assert results[0]["runs"] == 1
+    assert results[0]["uncertainty"] == {}
 
 
 def test_write_scorecard_creates_parents_and_valid_json(tmp_path: Path) -> None:
@@ -116,3 +127,30 @@ def test_human_rendering_carries_context_and_notes() -> None:
     assert f"isolation: {NON_ISOLATED_LABEL}" in text
     assert "encode-lite: 10 iterations in 0.010s" in text
     assert "note: chat envelopes with task ids" in text
+    assert "uncertainty: not stated, one run shows no spread; repeat with --runs" in text
+    assert "±" not in text
+
+
+def test_repeated_runs_state_their_uncertainty() -> None:
+    slower = dataclasses.replace(
+        _result(), duration_seconds=0.03, metrics={"messages_per_second": 990.0}
+    )
+    faster = dataclasses.replace(
+        _result(), duration_seconds=0.01, metrics={"messages_per_second": 1010.0}
+    )
+    scorecard = finish_scorecard(capture_host_context(), (combine_runs([slower, faster]),))
+    text = render_scorecard_human(scorecard)
+    assert "encode-lite: 10 iterations in each of 2 runs in 0.040s" in text
+    assert "messages_per_second=1,000.00 ± 127.10" in text
+    assert "± is the expanded uncertainty of the mean (95% level of confidence)" in text
+    results = scorecard_to_json(scorecard)["results"]
+    assert isinstance(results, list)
+    assert results[0]["runs"] == 2
+    assert results[0]["metrics"] == {"messages_per_second": 1000.0}
+    assert results[0]["uncertainty"]["messages_per_second"] == {
+        "standard_uncertainty": pytest.approx(10.0),
+        "expanded_uncertainty": pytest.approx(127.1),
+        "coverage_factor": 12.71,
+        "coverage_probability": 0.95,
+        "degrees_of_freedom": 1,
+    }

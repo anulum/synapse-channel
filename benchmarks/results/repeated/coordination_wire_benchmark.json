@@ -1,0 +1,198 @@
+{
+  "arguments": [],
+  "constant": {
+    "iterations_per_frame": 1000,
+    "rows.claim.compact_bytes": 192,
+    "rows.claim.wire_bytes": 211,
+    "rows.delivery_offer_v3.compact_bytes": 515,
+    "rows.delivery_offer_v3.wire_bytes": 546,
+    "rows.delivery_receipt.compact_bytes": 242,
+    "rows.delivery_receipt.wire_bytes": 261,
+    "rows.delivery_request_v3.compact_bytes": 414,
+    "rows.delivery_request_v3.wire_bytes": 441,
+    "rows.delivery_status_v3.compact_bytes": 476,
+    "rows.delivery_status_v3.wire_bytes": 511,
+    "rows.directed_chat.compact_bytes": 206,
+    "rows.directed_chat.wire_bytes": 219,
+    "rows.error.compact_bytes": 188,
+    "rows.error.wire_bytes": 201,
+    "rows.heartbeat.compact_bytes": 117,
+    "rows.heartbeat.wire_bytes": 128,
+    "rows.mailbox_ack.compact_bytes": 135,
+    "rows.mailbox_ack.wire_bytes": 148,
+    "total_compact_bytes": 2485,
+    "total_wire_bytes": 2666,
+    "v2_baseline_wire_bytes": 1168,
+    "v3_delivery_wire_bytes": 1498
+  },
+  "context": {
+    "cpu_count": 12,
+    "cpu_model": "11th Gen Intel(R) Core(TM) i5-11600K @ 3.90GHz",
+    "governor": "powersave",
+    "isolation": "none: shared-workstation run \u2014 functional/regression evidence, not an isolated-core production benchmark",
+    "load_after": [
+      14.91015625,
+      18.1513671875,
+      20.08935546875
+    ],
+    "load_before": [
+      14.81494140625,
+      18.18798828125,
+      20.11181640625
+    ],
+    "package_version": "0.99.81",
+    "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+    "python": "3.15.3",
+    "started_at": 1797945275.2448235
+  },
+  "harness": "coordination_wire_benchmark.py",
+  "harness_sha256": "4ad6ed38a09d058e18b185df634c7934d31c0772cce79c65d3b783fa651b83a6",
+  "measurements": {
+    "rows.claim.decode_median_us": {
+      "coverage_factor": 2.78,
+      "coverage_probability": 0.95,
+      "degrees_of_freedom": 4,
+      "expanded_uncertainty": 2.756706845882601,
+      "mean": 7.428200000000001,
+      "standard_uncertainty": 0.9916211675836696
+    },
+    "rows.claim.encode_median_us": {
+      "coverage_factor": 2.78,
+      "coverage_probability": 0.95,
+      "degrees_of_freedom": 4,
+      "expanded_uncertainty": 1.86895481990764,
+      "mean": 4.8172,
+      "standard_uncertainty": 0.6722859064415971
+    },
+    "rows.delivery_offer_v3.decode_median_us": {
+      "coverage_factor": 2.78,
+      "coverage_probability": 0.95,
+      "degrees_of_freedom": 4,
+      "expanded_uncertainty": 0.9268575866658264,
+      "mean": 11.331,
+      "standard_uncertainty": 0.33340200959202393
+    },
+    "rows.delivery_offer_v3.encode_median_us": {
+      "coverage_factor": 2.78,
+      "coverage_probability": 0.95,
+      "degrees_of_freedom": 4,
+      "expanded_uncertainty": 0.565416326308323,
+      "mean": 7.3557999999999995,
+      "standard_uncertainty": 0.20338716773680685
+    },
+    "rows.delivery_receipt.decode_median_us": {
+      "coverage_factor": 2.78,
+      "coverage_probability": 0.95,
+      "degrees_of_freedom": 4,
+      "expanded_uncertainty": 1.0612518827611093,
+      "mean": 8.1396,
+      "standard_uncertainty": 0.3817452815687444
+    },
+    "rows.delivery_receipt.encode_median_us": {
+      "coverage_factor": 2.78,
+      "coverage_probability": 0.95,
+      "degrees_of_freedom": 4,
+      "expanded_uncertainty": 0.688954225637669,
+      "mean": 5.3014,
+      "standard_uncertainty": 0.24782526102074423
+    },
+    "rows.delivery_request_v3.decode_median_us": {
+      "coverage_factor": 2.78,
+      "coverage_probability": 0.95,
+      "degrees_of_freedom": 4,
+      "expanded_uncertainty": 2.645007621395447,
+      "mean": 9.937999999999999,
+      "standard_uncertainty": 0.9514415904300171
+    },
+    "rows.delivery_request_v3.encode_median_us": {
+      "coverage_factor": 2.78,
+      "coverage_probability": 0.95,
+      "degrees_of_freedom": 4,
+      "expanded_uncertainty": 1.7207321066406587,
+      "mean": 6.4164,
+      "standard_uncertainty": 0.6189683836836902
+    },
+    "rows.delivery_status_v3.decode_median_us": {
+      "coverage_factor": 2.78,
+      "coverage_probability": 0.95,
+      "degrees_of_freedom": 4,
+      "expanded_uncertainty": 3.3994896010748437,
+      "mean": 9.2822,
+      "standard_uncertainty": 1.2228379859981453
+    },
+    "rows.delivery_status_v3.encode_median_us": {
+      "coverage_factor": 2.78,
+      "coverage_probability": 0.95,
+      "degrees_of_freedom": 4,
+      "expanded_uncertainty": 2.2221403755262625,
+      "mean": 6.0274,
+      "standard_uncertainty": 0.7993310703331881
+    },
+    "rows.directed_chat.decode_median_us": {
+      "coverage_factor": 2.78,
+      "coverage_probability": 0.95,
+      "degrees_of_freedom": 4,
+      "expanded_uncertainty": 1.8153205015798175,
+      "mean": 6.9382,
+      "standard_uncertainty": 0.6529929861797905
+    },
+    "rows.directed_chat.encode_median_us": {
+      "coverage_factor": 2.78,
+      "coverage_probability": 0.95,
+      "degrees_of_freedom": 4,
+      "expanded_uncertainty": 1.2042344559528264,
+      "mean": 4.473599999999999,
+      "standard_uncertainty": 0.4331778618535347
+    },
+    "rows.error.decode_median_us": {
+      "coverage_factor": 2.78,
+      "coverage_probability": 0.95,
+      "degrees_of_freedom": 4,
+      "expanded_uncertainty": 2.338132118237975,
+      "mean": 6.0148,
+      "standard_uncertainty": 0.8410547187906385
+    },
+    "rows.error.encode_median_us": {
+      "coverage_factor": 2.78,
+      "coverage_probability": 0.95,
+      "degrees_of_freedom": 4,
+      "expanded_uncertainty": 1.5504516347954878,
+      "mean": 3.967,
+      "standard_uncertainty": 0.5577164153940604
+    },
+    "rows.heartbeat.decode_median_us": {
+      "coverage_factor": 2.78,
+      "coverage_probability": 0.95,
+      "degrees_of_freedom": 4,
+      "expanded_uncertainty": 2.0293264238717237,
+      "mean": 6.0854,
+      "standard_uncertainty": 0.7299735337668072
+    },
+    "rows.heartbeat.encode_median_us": {
+      "coverage_factor": 2.78,
+      "coverage_probability": 0.95,
+      "degrees_of_freedom": 4,
+      "expanded_uncertainty": 1.3652491974874035,
+      "mean": 3.946,
+      "standard_uncertainty": 0.49109683362856243
+    },
+    "rows.mailbox_ack.decode_median_us": {
+      "coverage_factor": 2.78,
+      "coverage_probability": 0.95,
+      "degrees_of_freedom": 4,
+      "expanded_uncertainty": 1.9728881451455884,
+      "mean": 7.085800000000001,
+      "standard_uncertainty": 0.7096719946566865
+    },
+    "rows.mailbox_ack.encode_median_us": {
+      "coverage_factor": 2.78,
+      "coverage_probability": 0.95,
+      "degrees_of_freedom": 4,
+      "expanded_uncertainty": 1.2850426635968157,
+      "mean": 4.563599999999999,
+      "standard_uncertainty": 0.4622455624448978
+    }
+  },
+  "not_compared": [],
+  "runs": 5
+}

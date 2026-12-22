@@ -3309,6 +3309,27 @@ disk. The committed reference numbers in [Benchmarks](benchmarks.md) come
 from the deeper repository harnesses; this command is the quick scorecard
 for *your* installed version.
 
+One run cannot show how far the next one would land. `--runs N` repeats the
+selected probes N times, in rounds, and reports the mean of each metric with
+its expanded uncertainty. This is five runs on a workstation under load:
+
+```text
+$ synapse benchmark --probe event-store-append --probe claim-grant --runs 5
+...
+event-store-append: 500 iterations in each of 5 runs in 112.666s  events_per_second=23.23 ± 6.39  p50_ms=15.72 ± 4.78  p95_ms=179.29 ± 110.33
+claim-grant: 100 iterations in each of 5 runs in 2.477s  claims_per_second=224.41 ± 88.85  p50_ms=4.50 ± 2.14  p95_ms=8.81 ± 5.77
+```
+
+The value after `±` is a Type A evaluation after the *Guide to the Expression
+of Uncertainty in Measurement* (JCGM 100:2008): the standard deviation of the
+mean, multiplied by the factor of Student's distribution for a level of
+confidence of 95 %. With `--json` and `--results` every result carries `runs`
+and an `uncertainty` object with the standard and the expanded uncertainty,
+the coverage factor and the degrees of freedom. The evaluation covers only
+what changes between the runs. An effect that all runs share, such as a slow
+disk or the CPU governor, is not in it. A single run states no uncertainty
+and says so. `--compare`, `--trend` and `--alert` use the means.
+
 A saved scorecard becomes a regression gate with `--compare BASELINE.json`:
 the run is measured as usual, then every directional metric shared with the
 baseline — throughput (`*_per_second`, higher is better) and latency

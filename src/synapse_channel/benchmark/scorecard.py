@@ -28,6 +28,7 @@ from pathlib import Path
 
 from synapse_channel import __version__
 from synapse_channel.benchmark.probes import ProbeResult
+from synapse_channel.benchmark.uncertainty import COVERAGE_PROBABILITY, uncertainty_to_json
 
 NON_ISOLATED_LABEL = (
     "none: shared-workstation run — functional/regression evidence, "
@@ -178,8 +179,13 @@ def scorecard_to_json(scorecard: Scorecard) -> dict[str, object]:
             {
                 "name": result.name,
                 "iterations": result.iterations,
+                "runs": result.runs,
                 "duration_seconds": result.duration_seconds,
                 "metrics": result.metrics,
+                "uncertainty": {
+                    name: uncertainty_to_json(evaluated)
+                    for name, evaluated in result.uncertainty.items()
+                },
                 "notes": list(result.notes),
             }
             for result in scorecard.results
@@ -197,6 +203,23 @@ def write_scorecard(path: Path, scorecard: Scorecard) -> None:
     )
 
 
+def _render_metric(result: ProbeResult, name: str) -> str:
+    """Render one metric, with its expanded uncertainty when several runs state one."""
+    text = f"{name}={result.metrics[name]:,.2f}"
+    evaluated = result.uncertainty.get(name)
+    return text if evaluated is None else f"{text} ± {evaluated.expanded_uncertainty:,.2f}"
+
+
+def _render_uncertainty_basis(results: tuple[ProbeResult, ...]) -> str:
+    """Say what the ``±`` of the results means, or why there is none."""
+    if not any(result.uncertainty for result in results):
+        return "uncertainty: not stated, one run shows no spread; repeat with --runs"
+    return (
+        f"uncertainty: ± is the expanded uncertainty of the mean ({COVERAGE_PROBABILITY:.0%} "
+        "level of confidence) from the spread of the runs, without effects that all runs share"
+    )
+
+
 def render_scorecard_human(scorecard: Scorecard) -> str:
     """Render one run as compact terminal text."""
     context = scorecard.context
@@ -210,14 +233,14 @@ def render_scorecard_human(scorecard: Scorecard) -> str:
             f"{context.load_after[1]:.2f}/{context.load_after[2]:.2f}"
         ),
         f"isolation: {context.isolation}",
+        _render_uncertainty_basis(scorecard.results),
         "",
     ]
     for result in scorecard.results:
-        metrics = "  ".join(
-            f"{name}={value:,.2f}" for name, value in sorted(result.metrics.items())
-        )
+        metrics = "  ".join(_render_metric(result, name) for name in sorted(result.metrics))
+        repeated = f" in each of {result.runs} runs" if result.runs > 1 else ""
         lines.append(
-            f"{result.name}: {result.iterations} iterations in "
+            f"{result.name}: {result.iterations} iterations{repeated} in "
             f"{result.duration_seconds:.3f}s  {metrics}"
         )
         lines.extend(f"  note: {note}" for note in result.notes)

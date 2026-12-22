@@ -1,0 +1,250 @@
+{
+  "arguments": [],
+  "constant": {
+    "expiry[0].active_claims": 10,
+    "expiry[1].active_claims": 100,
+    "expiry[2].active_claims": 1000,
+    "expiry[3].active_claims": 10000,
+    "expiry[4].active_claims": 100000,
+    "indexing_decision.scope_conflict_scan.index_threshold_microseconds": 10000.0,
+    "indexing_decision.scope_conflict_scan.local_first_claim_ceiling": 100,
+    "indexing_decision.scope_conflict_scan.revisit_when_active_claims_reach": 1000,
+    "iterations_per_count": 200,
+    "replay[0].events": 100,
+    "replay[1].events": 1000,
+    "replay[2].events": 10000,
+    "replay[3].events": 100000,
+    "scan[0].active_claims": 10,
+    "scan[1].active_claims": 100,
+    "scan[2].active_claims": 1000,
+    "scan[3].active_claims": 10000,
+    "scan[4].active_claims": 100000,
+    "scan_iterations_per_count": 25
+  },
+  "context": {
+    "cpu_count": 12,
+    "cpu_model": "11th Gen Intel(R) Core(TM) i5-11600K @ 3.90GHz",
+    "governor": "powersave",
+    "isolation": "none: shared-workstation run \u2014 functional/regression evidence, not an isolated-core production benchmark",
+    "load_after": [
+      17.18603515625,
+      19.3359375,
+      20.138671875
+    ],
+    "load_before": [
+      14.91015625,
+      18.1513671875,
+      20.08935546875
+    ],
+    "package_version": "0.99.81",
+    "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+    "python": "3.15.3",
+    "started_at": 1797945276.9451065
+  },
+  "harness": "scalability_benchmark.py",
+  "harness_sha256": "c4808e276644bbab93d202136b492343f69c11058424f543fb34b1830b6d874f",
+  "measurements": {
+    "expiry[0].mass_expiry_microseconds": {
+      "coverage_factor": 2.78,
+      "coverage_probability": 0.95,
+      "degrees_of_freedom": 4,
+      "expanded_uncertainty": 5.8479360018385975,
+      "mean": 29.282,
+      "standard_uncertainty": 2.1035741013807905
+    },
+    "expiry[0].steady_heartbeat_microseconds": {
+      "coverage_factor": 2.78,
+      "coverage_probability": 0.95,
+      "degrees_of_freedom": 4,
+      "expanded_uncertainty": 0.2503460618104467,
+      "mean": 0.9966000000000002,
+      "standard_uncertainty": 0.09005254021958516
+    },
+    "expiry[1].mass_expiry_microseconds": {
+      "coverage_factor": 2.78,
+      "coverage_probability": 0.95,
+      "degrees_of_freedom": 4,
+      "expanded_uncertainty": 34.27811066254381,
+      "mean": 154.902,
+      "standard_uncertainty": 12.330255634008566
+    },
+    "expiry[1].steady_heartbeat_microseconds": {
+      "coverage_factor": 2.78,
+      "coverage_probability": 0.95,
+      "degrees_of_freedom": 4,
+      "expanded_uncertainty": 0.2634398760552396,
+      "mean": 0.9268000000000001,
+      "standard_uncertainty": 0.09476254534361138
+    },
+    "expiry[2].mass_expiry_microseconds": {
+      "coverage_factor": 2.78,
+      "coverage_probability": 0.95,
+      "degrees_of_freedom": 4,
+      "expanded_uncertainty": 341.5827018272477,
+      "mean": 1702.506,
+      "standard_uncertainty": 122.87147547742724
+    },
+    "expiry[2].steady_heartbeat_microseconds": {
+      "coverage_factor": 2.78,
+      "coverage_probability": 0.95,
+      "degrees_of_freedom": 4,
+      "expanded_uncertainty": 0.21124451544122982,
+      "mean": 0.9576,
+      "standard_uncertainty": 0.07598723577022656
+    },
+    "expiry[3].mass_expiry_microseconds": {
+      "coverage_factor": 2.78,
+      "coverage_probability": 0.95,
+      "degrees_of_freedom": 4,
+      "expanded_uncertainty": 8335.598320288967,
+      "mean": 22144.284,
+      "standard_uncertainty": 2998.416661974449
+    },
+    "expiry[3].steady_heartbeat_microseconds": {
+      "coverage_factor": 2.78,
+      "coverage_probability": 0.95,
+      "degrees_of_freedom": 4,
+      "expanded_uncertainty": 0.21156621928842986,
+      "mean": 0.8503999999999999,
+      "standard_uncertainty": 0.0761029565785719
+    },
+    "expiry[4].mass_expiry_microseconds": {
+      "coverage_factor": 2.78,
+      "coverage_probability": 0.95,
+      "degrees_of_freedom": 4,
+      "expanded_uncertainty": 75388.63405927805,
+      "mean": 314878.36600000004,
+      "standard_uncertainty": 27118.21369038779
+    },
+    "expiry[4].steady_heartbeat_microseconds": {
+      "coverage_factor": 2.78,
+      "coverage_probability": 0.95,
+      "degrees_of_freedom": 4,
+      "expanded_uncertainty": 2.528119160732737,
+      "mean": 1.7635999999999998,
+      "standard_uncertainty": 0.9093953815585386
+    },
+    "indexing_decision.scope_conflict_scan.local_first_scan_microseconds": {
+      "coverage_factor": 2.78,
+      "coverage_probability": 0.95,
+      "degrees_of_freedom": 4,
+      "expanded_uncertainty": 160.5511928805402,
+      "mean": 329.316,
+      "standard_uncertainty": 57.75222765487059
+    },
+    "indexing_decision.scope_conflict_scan.worst_profiled_scan_microseconds": {
+      "coverage_factor": 2.78,
+      "coverage_probability": 0.95,
+      "degrees_of_freedom": 4,
+      "expanded_uncertainty": 60643.27952216561,
+      "mean": 269676.7474,
+      "standard_uncertainty": 21814.129324520007
+    },
+    "replay[0].events_per_sec": {
+      "coverage_factor": 2.78,
+      "coverage_probability": 0.95,
+      "degrees_of_freedom": 4,
+      "expanded_uncertainty": 5049.369138993107,
+      "mean": 17639.8,
+      "standard_uncertainty": 1816.3198341701825
+    },
+    "replay[0].replay_milliseconds": {
+      "coverage_factor": 2.78,
+      "coverage_probability": 0.95,
+      "degrees_of_freedom": 4,
+      "expanded_uncertainty": 2.4110012834704166,
+      "mean": 6.0241999999999996,
+      "standard_uncertainty": 0.8672666487303657
+    },
+    "replay[1].events_per_sec": {
+      "coverage_factor": 2.78,
+      "coverage_probability": 0.95,
+      "degrees_of_freedom": 4,
+      "expanded_uncertainty": 3309.6366910608176,
+      "mean": 19390.2,
+      "standard_uncertainty": 1190.516795345618
+    },
+    "replay[1].replay_milliseconds": {
+      "coverage_factor": 2.78,
+      "coverage_probability": 0.95,
+      "degrees_of_freedom": 4,
+      "expanded_uncertainty": 9.321520063992995,
+      "mean": 52.3926,
+      "standard_uncertainty": 3.3530647712205024
+    },
+    "replay[2].events_per_sec": {
+      "coverage_factor": 2.78,
+      "coverage_probability": 0.95,
+      "degrees_of_freedom": 4,
+      "expanded_uncertainty": 2656.4730721842443,
+      "mean": 17804.0,
+      "standard_uncertainty": 955.565853303685
+    },
+    "replay[2].replay_milliseconds": {
+      "coverage_factor": 2.78,
+      "coverage_probability": 0.95,
+      "degrees_of_freedom": 4,
+      "expanded_uncertainty": 81.47235539806701,
+      "mean": 567.9392,
+      "standard_uncertainty": 29.306602661175184
+    },
+    "replay[3].events_per_sec": {
+      "coverage_factor": 2.78,
+      "coverage_probability": 0.95,
+      "degrees_of_freedom": 4,
+      "expanded_uncertainty": 4680.853726578518,
+      "mean": 14430.4,
+      "standard_uncertainty": 1683.7603333016252
+    },
+    "replay[3].replay_milliseconds": {
+      "coverage_factor": 2.78,
+      "coverage_probability": 0.95,
+      "degrees_of_freedom": 4,
+      "expanded_uncertainty": 2143.168037353251,
+      "mean": 7285.955799999999,
+      "standard_uncertainty": 770.9237544436154
+    },
+    "scan[0].claim_scan_microseconds": {
+      "coverage_factor": 2.78,
+      "coverage_probability": 0.95,
+      "degrees_of_freedom": 4,
+      "expanded_uncertainty": 20.53373669204414,
+      "mean": 55.27,
+      "standard_uncertainty": 7.3862362201597636
+    },
+    "scan[1].claim_scan_microseconds": {
+      "coverage_factor": 2.78,
+      "coverage_probability": 0.95,
+      "degrees_of_freedom": 4,
+      "expanded_uncertainty": 160.5511928805402,
+      "mean": 329.316,
+      "standard_uncertainty": 57.75222765487059
+    },
+    "scan[2].claim_scan_microseconds": {
+      "coverage_factor": 2.78,
+      "coverage_probability": 0.95,
+      "degrees_of_freedom": 4,
+      "expanded_uncertainty": 972.2641018752424,
+      "mean": 2689.3298,
+      "standard_uncertainty": 349.73528844433184
+    },
+    "scan[3].claim_scan_microseconds": {
+      "coverage_factor": 2.78,
+      "coverage_probability": 0.95,
+      "degrees_of_freedom": 4,
+      "expanded_uncertainty": 4000.8694195132844,
+      "mean": 29135.537800000002,
+      "standard_uncertainty": 1439.1616616954261
+    },
+    "scan[4].claim_scan_microseconds": {
+      "coverage_factor": 2.78,
+      "coverage_probability": 0.95,
+      "degrees_of_freedom": 4,
+      "expanded_uncertainty": 60643.27952216561,
+      "mean": 269676.7474,
+      "standard_uncertainty": 21814.129324520007
+    }
+  },
+  "not_compared": [],
+  "runs": 5
+}

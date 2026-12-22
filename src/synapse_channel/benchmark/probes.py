@@ -26,13 +26,14 @@ import contextlib
 import json
 import statistics
 import time
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from copy import deepcopy
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
 
+from synapse_channel.benchmark.uncertainty import RunUncertainty, evaluate_runs
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.journal import EventKind
@@ -57,14 +58,20 @@ class ProbeResult:
     name : str
         Probe identifier, matching the ``--probe`` CLI value.
     iterations : int
-        Operations measured.
+        Operations measured in each run.
     duration_seconds : float
-        Wall-clock time spent inside the measured section.
+        Wall-clock time spent inside the measured section, over all runs.
     metrics : dict[str, float]
         Named measurements — throughput in operations per second and, where
-        per-operation samples exist, ``p50_ms``/``p95_ms`` latencies.
+        per-operation samples exist, ``p50_ms``/``p95_ms`` latencies. After
+        several runs each value is the mean of the runs.
     notes : tuple[str, ...], default=()
         Probe-specific context a reader needs to interpret the numbers.
+    runs : int, default=1
+        How often the probe was repeated.
+    uncertainty : dict[str, RunUncertainty], default=field(default_factory=dict)
+        Uncertainty of each metric from the spread of the runs. It stays empty
+        after one run, which cannot show any spread.
     """
 
     name: str
@@ -72,6 +79,8 @@ class ProbeResult:
     duration_seconds: float
     metrics: dict[str, float]
     notes: tuple[str, ...] = ()
+    runs: int = 1
+    uncertainty: dict[str, RunUncertainty] = field(default_factory=dict)
 
 
 def _percentiles_ms(samples: list[float]) -> dict[str, float]:
@@ -497,8 +506,45 @@ PROBES: dict[str, tuple[int, Callable[[int], ProbeResult]]] = {
 }
 
 
-def run_probes(names: list[str], *, iterations: int | None = None) -> tuple[ProbeResult, ...]:
+def combine_runs(runs: Sequence[ProbeResult]) -> ProbeResult:
+    """Join the runs of one probe into their means with stated uncertainty.
+
+    Parameters
+    ----------
+    runs : Sequence[ProbeResult]
+        Results of the same probe with the same iteration count, at least one.
+
+    Returns
+    -------
+    ProbeResult
+        A single run unchanged; otherwise the mean of every metric over the
+        runs, the uncertainty of that mean and the summed duration.
+    """
+    first = runs[0]
+    if len(runs) == 1:
+        return first
+    evaluated = {
+        metric: evaluate_runs([run.metrics[metric] for run in runs]) for metric in first.metrics
+    }
+    return ProbeResult(
+        name=first.name,
+        iterations=first.iterations,
+        duration_seconds=sum(run.duration_seconds for run in runs),
+        metrics={metric: value.mean for metric, value in evaluated.items()},
+        notes=first.notes,
+        runs=len(runs),
+        uncertainty=evaluated,
+    )
+
+
+def run_probes(
+    names: list[str], *, iterations: int | None = None, runs: int = 1
+) -> tuple[ProbeResult, ...]:
     """Run the named probes in order and return their results.
+
+    With several runs the whole list is repeated, instead of one probe after
+    the other. A change of the host's load then shows in the spread of every
+    probe and not in the values of a few.
 
     Parameters
     ----------
@@ -506,6 +552,8 @@ def run_probes(names: list[str], *, iterations: int | None = None) -> tuple[Prob
         Probe names from :data:`PROBES`.
     iterations : int | None, default=None
         Override every probe's default iteration count; must be positive.
+    runs : int, default=1
+        How often the list is repeated; must be positive.
 
     Returns
     -------
@@ -515,17 +563,21 @@ def run_probes(names: list[str], *, iterations: int | None = None) -> tuple[Prob
     Raises
     ------
     ValueError
-        On an unknown probe name or a non-positive override.
+        On an unknown probe name or a non-positive count.
     """
     if iterations is not None and iterations < 1:
         msg = f"iterations must be positive, got {iterations}"
+        raise ValueError(msg)
+    if runs < 1:
+        msg = f"runs must be positive, got {runs}"
         raise ValueError(msg)
     unknown = [name for name in names if name not in PROBES]
     if unknown:
         msg = f"unknown probe(s): {', '.join(unknown)} (available: {', '.join(sorted(PROBES))})"
         raise ValueError(msg)
-    results: list[ProbeResult] = []
-    for name in names:
-        default_iterations, implementation = PROBES[name]
-        results.append(implementation(iterations if iterations is not None else default_iterations))
-    return tuple(results)
+    selected = [PROBES[name] for name in names]
+    rounds = [
+        [probe(iterations if iterations is not None else default) for default, probe in selected]
+        for _ in range(runs)
+    ]
+    return tuple(combine_runs(repeated) for repeated in zip(*rounds, strict=True))

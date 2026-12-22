@@ -1,0 +1,174 @@
+{
+  "arguments": [],
+  "constant": {
+    "compaction_read_impact[0].count": 50000,
+    "compaction_read_impact[0].removed": 25000,
+    "read_since[0].count": 1000,
+    "read_since[1].count": 10000,
+    "read_since[2].count": 50000,
+    "write_latency[0].count": 50000,
+    "write_latency[1].count": 2000
+  },
+  "context": {
+    "cpu_count": 12,
+    "cpu_model": "11th Gen Intel(R) Core(TM) i5-11600K @ 3.90GHz",
+    "governor": "powersave",
+    "isolation": "none: shared-workstation run \u2014 functional/regression evidence, not an isolated-core production benchmark",
+    "load_after": [
+      20.23583984375,
+      25.87060546875,
+      24.63330078125
+    ],
+    "load_before": [
+      16.2900390625,
+      19.1142578125,
+      20.0625
+    ],
+    "package_version": "0.99.81",
+    "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.39",
+    "python": "3.15.3",
+    "started_at": 1797945620.5042078
+  },
+  "harness": "sustained_write_benchmark.py",
+  "harness_sha256": "adcf5296f774be0a955786e1265d6d7e3ddec4237c248ec000c59d680236a9e3",
+  "measurements": {
+    "compaction_read_impact[0].after_seconds": {
+      "coverage_factor": 2.78,
+      "coverage_probability": 0.95,
+      "degrees_of_freedom": 4,
+      "expanded_uncertainty": 0.16575024994989687,
+      "mean": 0.36043567741289734,
+      "standard_uncertainty": 0.05962239206830823
+    },
+    "compaction_read_impact[0].before_seconds": {
+      "coverage_factor": 2.78,
+      "coverage_probability": 0.95,
+      "degrees_of_freedom": 4,
+      "expanded_uncertainty": 0.22700696071337798,
+      "mean": 0.6951548191718757,
+      "standard_uncertainty": 0.0816571801127259
+    },
+    "read_since[0].seconds": {
+      "coverage_factor": 2.78,
+      "coverage_probability": 0.95,
+      "degrees_of_freedom": 4,
+      "expanded_uncertainty": 0.0027445660102112662,
+      "mean": 0.014632501220330597,
+      "standard_uncertainty": 0.0009872539605076498
+    },
+    "read_since[1].seconds": {
+      "coverage_factor": 2.78,
+      "coverage_probability": 0.95,
+      "degrees_of_freedom": 4,
+      "expanded_uncertainty": 0.02737619174101878,
+      "mean": 0.15302640839945525,
+      "standard_uncertainty": 0.009847550985977978
+    },
+    "read_since[2].seconds": {
+      "coverage_factor": 2.78,
+      "coverage_probability": 0.95,
+      "degrees_of_freedom": 4,
+      "expanded_uncertainty": 0.15039747921302046,
+      "mean": 0.7868306355783716,
+      "standard_uncertainty": 0.05409981266655413
+    },
+    "write_latency[0].max_us": {
+      "coverage_factor": 2.78,
+      "coverage_probability": 0.95,
+      "degrees_of_freedom": 4,
+      "expanded_uncertainty": 1144333.54485568,
+      "mean": 1059883.3167925477,
+      "standard_uncertainty": 411630.7715308202
+    },
+    "write_latency[0].mean_us": {
+      "coverage_factor": 2.78,
+      "coverage_probability": 0.95,
+      "degrees_of_freedom": 4,
+      "expanded_uncertainty": 849.7291678519088,
+      "mean": 792.9905159133486,
+      "standard_uncertainty": 305.6579740474492
+    },
+    "write_latency[0].p50_us": {
+      "coverage_factor": 2.78,
+      "coverage_probability": 0.95,
+      "degrees_of_freedom": 4,
+      "expanded_uncertainty": 8.652353839892264,
+      "mean": 39.60859030485153,
+      "standard_uncertainty": 3.112357496364124
+    },
+    "write_latency[0].p95_us": {
+      "coverage_factor": 2.78,
+      "coverage_probability": 0.95,
+      "degrees_of_freedom": 4,
+      "expanded_uncertainty": 58.762386663055835,
+      "mean": 93.29898748546839,
+      "standard_uncertainty": 21.137549159372604
+    },
+    "write_latency[0].p99_us": {
+      "coverage_factor": 2.78,
+      "coverage_probability": 0.95,
+      "degrees_of_freedom": 4,
+      "expanded_uncertainty": 3778.1466401699995,
+      "mean": 3242.641198448837,
+      "standard_uncertainty": 1359.0455540179855
+    },
+    "write_latency[0].throughput_eps": {
+      "coverage_factor": 2.78,
+      "coverage_probability": 0.95,
+      "degrees_of_freedom": 4,
+      "expanded_uncertainty": 1227.6900868530738,
+      "mean": 1861.2076627711497,
+      "standard_uncertainty": 441.61513915578195
+    },
+    "write_latency[1].max_us": {
+      "coverage_factor": 2.78,
+      "coverage_probability": 0.95,
+      "degrees_of_freedom": 4,
+      "expanded_uncertainty": 557790.9681805399,
+      "mean": 518200.53139235824,
+      "standard_uncertainty": 200644.2331584676
+    },
+    "write_latency[1].mean_us": {
+      "coverage_factor": 2.78,
+      "coverage_probability": 0.95,
+      "degrees_of_freedom": 4,
+      "expanded_uncertainty": 9544.944344393489,
+      "mean": 18491.082014120184,
+      "standard_uncertainty": 3433.43321740773
+    },
+    "write_latency[1].p50_us": {
+      "coverage_factor": 2.78,
+      "coverage_probability": 0.95,
+      "degrees_of_freedom": 4,
+      "expanded_uncertainty": 1809.0375615152516,
+      "mean": 10830.457415431738,
+      "standard_uncertainty": 650.7329357968531
+    },
+    "write_latency[1].p95_us": {
+      "coverage_factor": 2.78,
+      "coverage_probability": 0.95,
+      "degrees_of_freedom": 4,
+      "expanded_uncertainty": 48313.034339169324,
+      "mean": 54282.418405637145,
+      "standard_uncertainty": 17378.78933063645
+    },
+    "write_latency[1].p99_us": {
+      "coverage_factor": 2.78,
+      "coverage_probability": 0.95,
+      "degrees_of_freedom": 4,
+      "expanded_uncertainty": 172105.52402643676,
+      "mean": 181794.96717639267,
+      "standard_uncertainty": 61908.46188001323
+    },
+    "write_latency[1].throughput_eps": {
+      "coverage_factor": 2.78,
+      "coverage_probability": 0.95,
+      "degrees_of_freedom": 4,
+      "expanded_uncertainty": 28.23861682804944,
+      "mean": 61.28966858091712,
+      "standard_uncertainty": 10.157775837427858
+    }
+  },
+  "not_compared": [],
+  "runs": 5
+}
