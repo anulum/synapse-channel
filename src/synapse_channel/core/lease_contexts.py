@@ -9,87 +9,93 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from abc import abstractmethod
+from typing import TYPE_CHECKING, Protocol
+
+from synapse_channel.core.handler_context import HandlerContext
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable
-    from typing import Any, Protocol
+    from typing import Any
 
     from synapse_channel.core.auth import TokenAuthenticator
     from synapse_channel.core.claim_holder_presence import ClaimHolderPresence
     from synapse_channel.core.durable_ingress import DurableIngressQuota
     from synapse_channel.core.event_row_recovery import CorruptEventRow
-    from synapse_channel.core.handler_context import HandlerContext
     from synapse_channel.core.ledger import Blackboard
     from synapse_channel.core.multihub_serving import MultiHubServingPolicy
     from synapse_channel.core.namespace_ownership import NamespaceOwnership
 
-    class ClaimHolderContext(HandlerContext, Protocol):
-        """Capabilities consumed by claim holder presence handlers and their callees."""
 
-        @property
-        def claim_holders(self) -> ClaimHolderPresence:
-            """Return the claim holders used by this handler family."""
-            ...
+class ClaimHolderContext(HandlerContext, Protocol):
+    """Capabilities consumed by claim holder presence handlers and their callees."""
 
-    class LeasingContext(ClaimHolderContext, Protocol):
-        """Capabilities consumed by leasing handlers and their callees."""
+    @property
+    @abstractmethod
+    def claim_holders(self) -> ClaimHolderPresence:
+        """Return the claim holders used by this handler family."""
 
-        @property
-        def agent_sockets(self) -> dict[str, Any]:
-            """Return the agent sockets used by this handler family."""
-            ...
 
-        @property
-        def blackboard(self) -> Blackboard:
-            """Return the blackboard used by this handler family."""
-            ...
+class LeasingContext(ClaimHolderContext, Protocol):
+    """Capabilities consumed by leasing handlers and their callees."""
 
-        clock: Callable[[], float]
+    @property
+    @abstractmethod
+    def agent_sockets(self) -> dict[str, Any]:
+        """Return the agent sockets used by this handler family."""
 
-        @property
-        def require_fencing_epoch(self) -> bool:
-            """Return the require fencing epoch used by this handler family."""
-            ...
+    @property
+    @abstractmethod
+    def blackboard(self) -> Blackboard:
+        """Return the blackboard used by this handler family."""
 
-        waits: dict[str, set[str]]
+    clock: Callable[[], float]
 
-        def release_sidecar_is_narrowed(self, websocket: Any) -> bool:
-            """Return whether a sidecar on this socket may release only its trigger."""
-            ...
+    @property
+    @abstractmethod
+    def require_fencing_epoch(self) -> bool:
+        """Return the require fencing epoch used by this handler family."""
 
-    class MultihubClaimContext(LeasingContext, Protocol):
-        """Capabilities consumed by multihub claim handlers and their callees."""
+    waits: dict[str, set[str]]
 
-        @property
-        def journal_corrupt_rows(self) -> tuple[CorruptEventRow, ...]:
-            """Return the journal corrupt rows used by this handler family."""
-            ...
+    @abstractmethod
+    def release_sidecar_is_narrowed(self, websocket: Any) -> bool:
+        """Return whether a sidecar on this socket may release only its trigger."""
 
-        @property
-        def multihub_serving_policy(self) -> MultiHubServingPolicy | None:
-            """Return the multihub serving policy used by this handler family."""
-            ...
 
-        @property
-        def namespace_ownership(self) -> NamespaceOwnership | None:
-            """Return the namespace ownership used by this handler family."""
-            ...
+class MultihubClaimContext(LeasingContext, Protocol):
+    """Capabilities consumed by multihub claim handlers and their callees."""
 
-        @property
-        def observed_asserting_hubs(self) -> Callable[[str], Iterable[str]] | None:
-            """Return the feed of hub ids observed asserting authority over a namespace."""
-            ...
+    @property
+    @abstractmethod
+    def journal_corrupt_rows(self) -> tuple[CorruptEventRow, ...]:
+        """Return the journal corrupt rows used by this handler family."""
 
-    class ReleaseReceiptBindingContext(HandlerContext, Protocol):
-        """Capabilities consumed by release-receipt binding handlers."""
+    @property
+    @abstractmethod
+    def multihub_serving_policy(self) -> MultiHubServingPolicy | None:
+        """Return the multihub serving policy used by this handler family."""
 
-        @property
-        def authenticator(self) -> TokenAuthenticator | None:
-            """Return the hub authenticator, if configured."""
-            ...
+    @property
+    @abstractmethod
+    def namespace_ownership(self) -> NamespaceOwnership | None:
+        """Return the namespace ownership used by this handler family."""
 
-        @property
-        def guard_evidence_quota(self) -> DurableIngressQuota:
-            """Return the bounded evidence ingress quota shared by evidence verbs."""
-            ...
+    @property
+    @abstractmethod
+    def observed_asserting_hubs(self) -> Callable[[str], Iterable[str]] | None:
+        """Return the feed of hub ids observed asserting authority over a namespace."""
+
+
+class ReleaseReceiptBindingContext(HandlerContext, Protocol):
+    """Capabilities consumed by release-receipt binding handlers."""
+
+    @property
+    @abstractmethod
+    def authenticator(self) -> TokenAuthenticator | None:
+        """Return the hub authenticator, if configured."""
+
+    @property
+    @abstractmethod
+    def guard_evidence_quota(self) -> DurableIngressQuota:
+        """Return the bounded evidence ingress quota shared by evidence verbs."""

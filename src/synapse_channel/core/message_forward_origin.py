@@ -82,7 +82,7 @@ from synapse_channel.core.state_transaction import SerializedStateMutationActor
 class ForwardOriginContext(Protocol):
     """Capabilities consumed by message forward origin handlers and their callees.
 
-    A runtime ``Protocol``. It declares every member of the typing-only
+    A runtime ``Protocol``. It declares every member of
     ``HandlerContext`` with the same signature, so handler contexts built on
     either keep the full hub surface, and mypy checks the two agree wherever a
     context combines them.
@@ -108,12 +108,15 @@ class ForwardOriginContext(Protocol):
         """Return the hub id used by this handler family."""
 
     @property
+    @abstractmethod
     def journal(self) -> EventStore | None:
         """Return the journal used by this handler family."""
 
+    @abstractmethod
     def remember(self, data: dict[str, Any], response: dict[str, Any]) -> None:
         """Cache the response of an applied mutation under its idempotency key."""
 
+    @abstractmethod
     async def run_atomic_operation(
         self,
         data: dict[str, Any],
@@ -127,6 +130,7 @@ class ForwardOriginContext(Protocol):
     ) -> AtomicExecution | None:
         """Run a keyed journal-backed mutation through the atomic operation actor."""
 
+    @abstractmethod
     async def send_json(self, websocket: Any, data: dict[str, Any]) -> None:
         """Serialise and send one message to a single socket (handler surface)."""
 
@@ -134,6 +138,7 @@ class ForwardOriginContext(Protocol):
     async def send_to_agent(self, agent: str, data: dict[str, Any]) -> bool:
         """Send to a named agent's socket; return whether the send succeeded."""
 
+    @abstractmethod
     async def settle_atomic_operation(self, data: dict[str, Any]) -> None:
         """Mark a committed evidence intent projected after successful transport."""
 
@@ -177,6 +182,7 @@ class ForwardOriginContext(Protocol):
         """Return the message forwarder used by this handler family."""
 
     @property
+    @abstractmethod
     def message_peers(self) -> dict[str, MessageForwardPeer] | None:
         """Return the message peers used by this handler family."""
 

@@ -9,13 +9,15 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from abc import abstractmethod
+from typing import TYPE_CHECKING, Protocol
+
+from synapse_channel.core.handler_context import HandlerContext
 
 if TYPE_CHECKING:
-    from typing import Any, Protocol
+    from typing import Any
 
     from synapse_channel.core.acl import AclPolicy
-    from synapse_channel.core.handler_context import HandlerContext
     from synapse_channel.core.operation_records import OperationLedger
     from synapse_channel.core.persistence import EventStore
     from synapse_channel.core.role_grants import RoleGrants
@@ -23,177 +25,185 @@ if TYPE_CHECKING:
     from synapse_channel.core.state_transaction import SerializedStateMutationActor
     from synapse_channel.core.verdict_hub import VerdictHubPolicy
 
-    class OperationAttemptContext(HandlerContext, Protocol):
-        """Capabilities the attempt handler consumes beyond the shared ones."""
 
-        @property
-        def state(self) -> SynapseState:
-            """Return the live claim state."""
-            ...
+class OperationAttemptContext(HandlerContext, Protocol):
+    """Capabilities the attempt handler consumes beyond the shared ones."""
 
-        @property
-        def verdict_policy(self) -> VerdictHubPolicy:
-            """Return this hub's verdict rules."""
-            ...
+    @property
+    @abstractmethod
+    def state(self) -> SynapseState:
+        """Return the live claim state."""
 
-        @property
-        def operation_records(self) -> OperationLedger:
-            """Return the declared operations and their attempts."""
-            ...
+    @property
+    @abstractmethod
+    def verdict_policy(self) -> VerdictHubPolicy:
+        """Return this hub's verdict rules."""
 
-        @property
-        def ladder_enabled(self) -> bool:
-            """Return whether ``--ladder`` refuses an automated approval at A1."""
-            ...
+    @property
+    @abstractmethod
+    def operation_records(self) -> OperationLedger:
+        """Return the declared operations and their attempts."""
 
-    class LevelLowerContext(HandlerContext, Protocol):
-        """Capabilities the step-down handler consumes beyond the shared ones."""
+    @property
+    @abstractmethod
+    def ladder_enabled(self) -> bool:
+        """Return whether ``--ladder`` refuses an automated approval at A1."""
 
-        @property
-        def operation_records(self) -> OperationLedger:
-            """Return the declared operations, their attempts, stops and levels."""
-            ...
 
-    class LevelRaiseContext(HandlerContext, Protocol):
-        """Capabilities the raise handlers consume beyond the shared ones."""
+class LevelLowerContext(HandlerContext, Protocol):
+    """Capabilities the step-down handler consumes beyond the shared ones."""
 
-        @property
-        def acl_policy(self) -> AclPolicy | None:
-            """Return the loaded access file, or ``None``."""
-            ...
+    @property
+    @abstractmethod
+    def operation_records(self) -> OperationLedger:
+        """Return the declared operations, their attempts, stops and levels."""
 
-        @property
-        def role_grants(self) -> RoleGrants | None:
-            """Return the role grants, which tell a person from an automated role."""
-            ...
 
-        @property
-        def operation_records(self) -> OperationLedger:
-            """Return the declared operations, their attempts, stops and levels."""
-            ...
+class LevelRaiseContext(HandlerContext, Protocol):
+    """Capabilities the raise handlers consume beyond the shared ones."""
 
-    class OperationLevelContext(HandlerContext, Protocol):
-        """Capabilities the level handler consumes beyond the shared ones."""
+    @property
+    @abstractmethod
+    def acl_policy(self) -> AclPolicy | None:
+        """Return the loaded access file, or ``None``."""
 
-        @property
-        def acl_policy(self) -> AclPolicy | None:
-            """Return the loaded access file, or ``None``."""
-            ...
+    @property
+    @abstractmethod
+    def role_grants(self) -> RoleGrants | None:
+        """Return the role grants, which tell a person from an automated role."""
 
-        @property
-        def operation_records(self) -> OperationLedger:
-            """Return the declared operations, their attempts, stops and levels."""
-            ...
+    @property
+    @abstractmethod
+    def operation_records(self) -> OperationLedger:
+        """Return the declared operations, their attempts, stops and levels."""
 
-        @property
-        def ladder_enabled(self) -> bool:
-            """Return whether ``--ladder on`` routes every raise through judgement."""
-            ...
 
-        @property
-        def role_grants(self) -> RoleGrants | None:
-            """Return the role grants that tell a person from an automated identity."""
-            ...
+class OperationLevelContext(HandlerContext, Protocol):
+    """Capabilities the level handler consumes beyond the shared ones."""
 
-    class OperationRecordContext(Protocol):
-        """Capabilities consumed by the operation record handler."""
+    @property
+    @abstractmethod
+    def acl_policy(self) -> AclPolicy | None:
+        """Return the loaded access file, or ``None``."""
 
-        @property
-        def journal(self) -> EventStore | None:
-            """Return the hub journal, or ``None`` when the hub keeps none."""
-            ...
+    @property
+    @abstractmethod
+    def operation_records(self) -> OperationLedger:
+        """Return the declared operations, their attempts, stops and levels."""
 
-        @property
-        def state(self) -> SynapseState:
-            """Return the live claim state."""
-            ...
+    @property
+    @abstractmethod
+    def ladder_enabled(self) -> bool:
+        """Return whether ``--ladder on`` routes every raise through judgement."""
 
-        @property
-        def acl_policy(self) -> AclPolicy | None:
-            """Return the loaded ACL policy, or ``None``."""
-            ...
+    @property
+    @abstractmethod
+    def role_grants(self) -> RoleGrants | None:
+        """Return the role grants that tell a person from an automated identity."""
 
-        @property
-        def operation_records(self) -> OperationLedger:
-            """Return the declared operations restored from the journal."""
-            ...
 
-        @property
-        def state_mutations(self) -> SerializedStateMutationActor:
-            """Return the hub's single mutation actor."""
-            ...
+class OperationRecordContext(Protocol):
+    """Capabilities consumed by the operation record handler."""
 
-        @property
-        def ladder_enabled(self) -> bool:
-            """Return whether ``--ladder`` is on, which lets an incorrect acceptance trigger."""
-            ...
+    @property
+    @abstractmethod
+    def journal(self) -> EventStore | None:
+        """Return the hub journal, or ``None`` when the hub keeps none."""
 
-        async def send_json(self, websocket: Any, data: dict[str, Any]) -> None:
-            """Send one frame to one socket."""
-            ...
+    @property
+    @abstractmethod
+    def state(self) -> SynapseState:
+        """Return the live claim state."""
 
-        def system(self, payload: str, **fields: Any) -> dict[str, Any]:
-            """Build one hub frame."""
-            ...
+    @property
+    @abstractmethod
+    def acl_policy(self) -> AclPolicy | None:
+        """Return the loaded ACL policy, or ``None``."""
 
-    class OperationStateContext(Protocol):
-        """Capabilities the state handler consumes."""
+    @property
+    @abstractmethod
+    def operation_records(self) -> OperationLedger:
+        """Return the declared operations restored from the journal."""
 
-        @property
-        def acl_policy(self) -> AclPolicy | None:
-            """Return the loaded ACL policy, or ``None``."""
-            ...
+    @property
+    @abstractmethod
+    def state_mutations(self) -> SerializedStateMutationActor:
+        """Return the hub's single mutation actor."""
 
-        @property
-        def operation_records(self) -> OperationLedger:
-            """Return the declared operations and their attempts."""
-            ...
+    @property
+    @abstractmethod
+    def ladder_enabled(self) -> bool:
+        """Return whether ``--ladder`` is on, which lets an incorrect acceptance trigger."""
 
-        async def send_json(self, websocket: Any, data: dict[str, Any]) -> None:
-            """Send one frame to one socket."""
-            ...
+    @abstractmethod
+    async def send_json(self, websocket: Any, data: dict[str, Any]) -> None:
+        """Send one frame to one socket."""
 
-        def system(self, payload: str, **fields: Any) -> dict[str, Any]:
-            """Build one hub frame."""
-            ...
+    @abstractmethod
+    def system(self, payload: str, **fields: Any) -> dict[str, Any]:
+        """Build one hub frame."""
 
-    class OperationStopContext(HandlerContext, Protocol):
-        """Capabilities the stop and resume handlers consume beyond the shared ones."""
 
-        @property
-        def acl_policy(self) -> AclPolicy | None:
-            """Return the loaded access file, or ``None``."""
-            ...
+class OperationStateContext(Protocol):
+    """Capabilities the state handler consumes."""
 
-        @property
-        def operation_records(self) -> OperationLedger:
-            """Return the declared operations, their attempts and the stops."""
-            ...
+    @property
+    @abstractmethod
+    def acl_policy(self) -> AclPolicy | None:
+        """Return the loaded ACL policy, or ``None``."""
 
-    class TriggerWatchContext(Protocol):
-        """What the watcher reads of the hub."""
+    @property
+    @abstractmethod
+    def operation_records(self) -> OperationLedger:
+        """Return the declared operations and their attempts."""
 
-        @property
-        def journal(self) -> EventStore | None:
-            """Return the hub's journal, or ``None``."""
-            ...
+    @abstractmethod
+    async def send_json(self, websocket: Any, data: dict[str, Any]) -> None:
+        """Send one frame to one socket."""
 
-        @property
-        def operation_records(self) -> OperationLedger:
-            """Return the declared operations, their attempts, stops and levels."""
-            ...
+    @abstractmethod
+    def system(self, payload: str, **fields: Any) -> dict[str, Any]:
+        """Build one hub frame."""
 
-        @property
-        def state_mutations(self) -> SerializedStateMutationActor:
-            """Return the actor whose lock orders every durable mutation."""
-            ...
 
-        @property
-        def stop_bound_seconds(self) -> float:
-            """Return the seconds a stop may stay ``stop requested``."""
-            ...
+class OperationStopContext(HandlerContext, Protocol):
+    """Capabilities the stop and resume handlers consume beyond the shared ones."""
 
-        @property
-        def ladder_enabled(self) -> bool:
-            """Return whether ``--ladder`` is on; the watcher runs only then."""
-            ...
+    @property
+    @abstractmethod
+    def acl_policy(self) -> AclPolicy | None:
+        """Return the loaded access file, or ``None``."""
+
+    @property
+    @abstractmethod
+    def operation_records(self) -> OperationLedger:
+        """Return the declared operations, their attempts and the stops."""
+
+
+class TriggerWatchContext(Protocol):
+    """What the watcher reads of the hub."""
+
+    @property
+    @abstractmethod
+    def journal(self) -> EventStore | None:
+        """Return the hub's journal, or ``None``."""
+
+    @property
+    @abstractmethod
+    def operation_records(self) -> OperationLedger:
+        """Return the declared operations, their attempts, stops and levels."""
+
+    @property
+    @abstractmethod
+    def state_mutations(self) -> SerializedStateMutationActor:
+        """Return the actor whose lock orders every durable mutation."""
+
+    @property
+    @abstractmethod
+    def stop_bound_seconds(self) -> float:
+        """Return the seconds a stop may stay ``stop requested``."""
+
+    @property
+    @abstractmethod
+    def ladder_enabled(self) -> bool:
+        """Return whether ``--ladder`` is on; the watcher runs only then."""

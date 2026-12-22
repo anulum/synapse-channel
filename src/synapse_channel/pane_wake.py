@@ -9,15 +9,14 @@
 
 from __future__ import annotations
 
+from abc import abstractmethod
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Protocol
 
 from synapse_channel.agent_tmux_registry import WakeClassification
 
 if TYPE_CHECKING:
-    from typing import Protocol
-
     from synapse_channel.agent_tmux_types import (
         AgentTmuxConfig,
         AgentTmuxWakeResult,
@@ -25,30 +24,32 @@ if TYPE_CHECKING:
         Sleeper,
     )
 
-    class ScreenSafety(Protocol):
-        """Classify an already captured provider pane."""
 
-        def __call__(
-            self, provider: str, screen: str, *, required_text: str | None = None
-        ) -> tuple[bool, str]:
-            """Return the captured screen safety verdict without disclosing it."""
-            ...
+class ScreenSafety(Protocol):
+    """Classify an already captured provider pane."""
 
-    class WakeRegistryWriter(Protocol):
-        """Update only the existing wake registry fields."""
+    @abstractmethod
+    def __call__(
+        self, provider: str, screen: str, *, required_text: str | None = None
+    ) -> tuple[bool, str]:
+        """Return the captured screen safety verdict without disclosing it."""
 
-        def __call__(
-            self,
-            *,
-            last_inject_returncode: int | None = None,
-            pending_wake: bool | None = None,
-            wake_prompt_staged: bool | None = None,
-            classification: WakeClassification | None = None,
-            submit_retried: bool | None = None,
-            last_submit_retried: bool | None = None,
-        ) -> None:
-            """Persist the supplied wake fields while retaining omitted fields."""
-            ...
+
+class WakeRegistryWriter(Protocol):
+    """Update only the existing wake registry fields."""
+
+    @abstractmethod
+    def __call__(
+        self,
+        *,
+        last_inject_returncode: int | None = None,
+        pending_wake: bool | None = None,
+        wake_prompt_staged: bool | None = None,
+        classification: WakeClassification | None = None,
+        submit_retried: bool | None = None,
+        last_submit_retried: bool | None = None,
+    ) -> None:
+        """Persist the supplied wake fields while retaining omitted fields."""
 
 
 @dataclass(frozen=True)

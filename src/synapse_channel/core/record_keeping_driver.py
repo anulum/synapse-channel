@@ -9,39 +9,42 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from abc import abstractmethod
+from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
-    from typing import Protocol
 
-    class _Cursor(Protocol):
-        """Iterate retained rows or fetch the next one."""
 
-        def __iter__(self) -> Iterator[tuple[object, ...]]:
-            """Yield the remaining rows in query order."""
-            ...
+class _Cursor(Protocol):
+    """Iterate retained rows or fetch the next one."""
 
-        def fetchone(self) -> tuple[object, ...] | None:
-            """Read one matching row, or None after exhaustion."""
-            ...
+    @abstractmethod
+    def __iter__(self) -> Iterator[tuple[object, ...]]:
+        """Yield the remaining rows in query order."""
 
-    class _Connection(Protocol):
-        """Execute parameterised queries on a read-only connection."""
+    @abstractmethod
+    def fetchone(self) -> tuple[object, ...] | None:
+        """Read one matching row, or None after exhaustion."""
 
-        def execute(self, sql: str, parameters: tuple[object, ...] = ()) -> _Cursor:
-            """Bind positional query parameters and return the result cursor."""
-            ...
 
-        def close(self) -> None:
-            """Release the connection and its read transaction."""
-            ...
+class _Connection(Protocol):
+    """Execute parameterised queries on a read-only connection."""
 
-    class _Driver(Protocol):
-        """Open the selected journal using the driver-specific error type."""
+    @abstractmethod
+    def execute(self, sql: str, parameters: tuple[object, ...] = ()) -> _Cursor:
+        """Bind positional query parameters and return the result cursor."""
 
-        DatabaseError: type[Exception]
+    @abstractmethod
+    def close(self) -> None:
+        """Release the connection and its read transaction."""
 
-        def connect(self, database: str, *, uri: bool, timeout: float) -> _Connection:
-            """Open the requested database with a bounded busy timeout."""
-            ...
+
+class _Driver(Protocol):
+    """Open the selected journal using the driver-specific error type."""
+
+    DatabaseError: type[Exception]
+
+    @abstractmethod
+    def connect(self, database: str, *, uri: bool, timeout: float) -> _Connection:
+        """Open the requested database with a bounded busy timeout."""

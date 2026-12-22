@@ -74,10 +74,11 @@ These exceptions also retain their original Python
 `ValueError` or `RuntimeError` base.
 
 The handler protocols in `core.handler_context` and individual handler modules
-are internal static contracts, defined only under `TYPE_CHECKING`. They are not
-runtime imports or additions to the package `__all__`. The concrete hub is
-checked against each protocol at dispatch registration. These contracts do not
-change the stable Python API, message vocabulary or CLI surface.
+are internal contracts. They are runtime protocols with abstract members, but no
+handler imports them outside `TYPE_CHECKING`, and none is in the package
+`__all__`. The type checkers hold the concrete hub to each protocol at dispatch
+registration, and a test compares every member with a real hub. These contracts
+do not change the stable Python API, message vocabulary or CLI surface.
 
 Handler-owned `VerbSpec` declarations and the collected `handlers.VERBS`
 registry are internal contracts. Request/reply vocabulary, event kinds, wire
