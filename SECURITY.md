@@ -1281,17 +1281,16 @@ entry names one advisory, the one lock, package and pinned version it covers,
 and its reason, and lasts at most thirty days from its grant; it matches the
 advisory by its id or any alias. On its expiry date every Python lock audit
 fails until the entry is removed or granted anew, and a test of the committed
-entries fails with it. OSV-Scanner leaves a lock with such entries to the gate,
-which audits it against OSV in the same CI step.
+entries fails with it. OSV-Scanner reads the same locks in CI and knows no
+exceptions.
 
-The current entries cover Semgrep's own lock, which only the CI Semgrep step
-installs. Semgrep 1.189.0, the newest release, pins `mcp==1.29.0` and requires
-`wcmatch~=8.3`. Five advisories affect mcp's client and server transports,
-which only Semgrep's MCP server uses, and CI never starts it. One is a wcmatch
-ReDoS that needs untrusted names; CI matches only this repository's paths. The
-owner granted these six on 2026-12-08, to expire on 2027-01-07. No other
-lock carries them: the package's `mcp` extra and the development lock pin
-mcp 2.3.0, and no other lock pins wcmatch.
+The register is empty. Until 2026-12-22 it held six entries for Semgrep's own
+lock, because Semgrep 1.189.0 pins `mcp==1.29.0` and requires `wcmatch~=8.3`,
+both with published advisories. The lock now carries mcp 1.30.0 and wcmatch
+11.2 through `.github/requirements/semgrep-overrides.in`. CI installs it with
+`--no-deps` into Semgrep's own environment and runs every rule case there
+before the scan. CI never starts Semgrep's MCP server, the only part that uses
+mcp, so that part is not tested with the raised version.
 
 ## Security advisories
 

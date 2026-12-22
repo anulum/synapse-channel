@@ -401,7 +401,6 @@ def test_main_exits_two_on_an_unusable_exceptions_file(
 
 def test_the_committed_exceptions_are_bounded_in_date_and_pinned_by_their_lock() -> None:
     exceptions = load_exceptions(COMMITTED)
-    assert exceptions, "an empty register needs no test of its entries"
     today = datetime.now(UTC).date()
     for item in exceptions:
         assert today < item.expires, f"{item.advisory}: the exception expired; re-review it"
@@ -410,11 +409,11 @@ def test_the_committed_exceptions_are_bounded_in_date_and_pinned_by_their_lock()
             f"{item.advisory}: {item.lock} no longer pins {item.package}=={item.version}"
         )
     tracked = subprocess.run(  # fixed test-only Git invocation
-        ["git", "ls-files", "--", *sorted({item.lock for item in exceptions})],
+        ["git", "ls-files", "--", ".github/requirements"],
         cwd=ROOT,
         check=True,
         capture_output=True,
         text=True,
         timeout=30,
     ).stdout.split()
-    assert sorted(tracked) == sorted({item.lock for item in exceptions})
+    assert {item.lock for item in exceptions} <= set(tracked)

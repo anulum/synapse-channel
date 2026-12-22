@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import re
 import subprocess
 from pathlib import Path
 
@@ -86,8 +87,28 @@ def test_every_python_lock_audit_in_ci_goes_through_the_expiring_exception_gate(
         for line in text.splitlines()
         if "tools/pip_audit_gate.py" in line and not line.lstrip().startswith(("- ", "#"))
     ]
-    assert len(calls) == 2
-    assert all("--exceptions .github/pip-audit-exceptions.json" in line for line in calls)
+    assert len(calls) == 1
+    assert "--exceptions .github/pip-audit-exceptions.json" in calls[0]
+
+
+def test_the_semgrep_lock_carries_the_repaired_versions_and_ci_installs_exactly_it() -> None:
+    """Semgrep's metadata refuses the overrides, so only --no-deps installs what is locked."""
+    requirements = ROOT / ".github" / "requirements"
+    overrides = [
+        line
+        for line in (requirements / "semgrep-overrides.in").read_text(encoding="utf-8").splitlines()
+        if line and not line.startswith("#")
+    ]
+    lock = (requirements / "requirements-semgrep.txt").read_text(encoding="utf-8")
+    assert overrides
+    for pin in overrides:
+        name, version = pin.split("==")
+        assert re.findall(rf"^{re.escape(name)}==(\S+)", lock, re.MULTILINE) == [version]
+    install = (
+        "-m pip install --no-deps --require-hashes \\\n"
+        "            -r .github/requirements/requirements-semgrep.txt\n"
+    )
+    assert WORKFLOW.read_text(encoding="utf-8").count(install) == 1
 
 
 def test_every_npm_audit_goes_through_the_expiring_exception_gate() -> None:

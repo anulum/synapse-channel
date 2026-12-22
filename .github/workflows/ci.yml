@@ -131,10 +131,12 @@ jobs:
           tools/run_hadolint.sh "$tool"
       - run: python -m bandit -q -r src -c pyproject.toml
       - name: Semgrep policy (rule cases, then the scan)
-        # Semgrep has its own hash-locked environment, apart from the dev tools.
+        # Semgrep has its own hash-locked environment, apart from the dev tools. The
+        # lock names every package; --no-deps, because Semgrep's metadata refuses the
+        # two repaired versions of semgrep-overrides.in.
         run: |
           python -m venv "$RUNNER_TEMP/semgrep"
-          "$RUNNER_TEMP/semgrep/bin/python" -m pip install --require-hashes \
+          "$RUNNER_TEMP/semgrep/bin/python" -m pip install --no-deps --require-hashes \
             -r .github/requirements/requirements-semgrep.txt
           tools/run_semgrep.sh "$RUNNER_TEMP/semgrep/bin/semgrep"
       - name: Doctests of the documented examples
@@ -165,13 +167,9 @@ jobs:
           python tools/check_api_breaks.py --base "$base" --default-branch origin/main
       - name: OSV-Scanner over the committed lock files
         # The pinned release is checked against two SHA-256 pins before it runs.
-        # Semgrep's own lock carries advisories under expiring exceptions, so the
-        # gate audits it against OSV instead (tools/pip_audit_gate.py).
         run: |
           python tools/install_osv_scanner.py --destination "$RUNNER_TEMP/osv/osv-scanner"
           tools/run_osv_scanner.sh "$RUNNER_TEMP/osv/osv-scanner"
-          python tools/pip_audit_gate.py --exceptions .github/pip-audit-exceptions.json \
-            --vulnerability-service osv .github/requirements/requirements-semgrep.txt
       - name: Capability snapshot drift
         run: python tools/capability_manifest.py --check
       - name: llms.txt drift

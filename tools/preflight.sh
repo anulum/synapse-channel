@@ -56,7 +56,7 @@ run "bandit tooling audit" "$V/python" -m bandit -q tools/audit_dependency_tooli
 if command -v "${SEMGREP:-semgrep}" >/dev/null 2>&1; then
   run "semgrep policy"     tools/run_semgrep.sh "${SEMGREP:-semgrep}"
 else
-  printf '\n== semgrep policy ==\n  FAIL — semgrep not found; install .github/requirements/requirements-semgrep.txt into its own venv and set SEMGREP (mirrors the CI lint job)\n'
+  printf '\n== semgrep policy ==\n  FAIL — semgrep not found; install .github/requirements/requirements-semgrep.txt with --no-deps into its own venv and set SEMGREP (mirrors the CI lint job)\n'
   fails+=("semgrep policy")
 fi
 

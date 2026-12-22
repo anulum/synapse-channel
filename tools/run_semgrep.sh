@@ -10,14 +10,15 @@
 # Usage: tools/run_semgrep.sh [SEMGREP]
 #
 # SEMGREP is the semgrep executable (default: semgrep on PATH). Install it from
-# .github/requirements/requirements-semgrep.txt into its own virtual environment;
+# .github/requirements/requirements-semgrep.txt, with --no-deps, into its own
+# virtual environment;
 # the CI lint job does exactly that and then runs this script.
 set -euo pipefail
 cd "$(dirname -- "${BASH_SOURCE[0]}")/.."
 
 semgrep=${1:-semgrep}
 if ! command -v "$semgrep" >/dev/null 2>&1; then
-  printf 'semgrep not found (%s): install .github/requirements/requirements-semgrep.txt into its own virtual environment\n' "$semgrep" >&2
+  printf 'semgrep not found (%s): install .github/requirements/requirements-semgrep.txt with --no-deps into its own virtual environment\n' "$semgrep" >&2
   exit 127
 fi
 export SEMGREP_SEND_METRICS=off SEMGREP_ENABLE_VERSION_CHECK=0

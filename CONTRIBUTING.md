@@ -603,15 +603,16 @@ installed authority, migration exclusion or recovery custody.
   `ok:` cases in `tests/semgrep/synapse.py`. A finding is fixed, never
   suppressed. `tools/run_semgrep.sh` runs the cases and then the scan, as the
   CI lint job does, with Semgrep installed from
-  `.github/requirements/requirements-semgrep.txt` into its own environment.
+  `.github/requirements/requirements-semgrep.txt` into its own environment. The
+  lock carries repaired versions of two packages that Semgrep's metadata refuses
+  (`semgrep-overrides.in` beside it), so install it with
+  `pip install --no-deps --require-hashes`.
 - **OSV-Scanner.** The CI lint job installs one pinned OSV-Scanner release
   (`tools/install_osv_scanner.py` checks the checksum document and the binary
   against two SHA-256 pins) and scans `pylock.toml`, the npm locks and every
-  committed requirement profile except Semgrep's (`tools/run_osv_scanner.sh`), which
-  `tools/pip_audit_gate.py` audits against OSV in the same step. A known
+  committed requirement profile (`tools/run_osv_scanner.sh`). A known
   vulnerability fails the job; the fix is a dependency update, never an ignore
-  entry. The one exception is an owner-granted entry of at most thirty days in
-  `.github/pip-audit-exceptions.json` (see SECURITY.md). It runs in CI only.
+  entry. It runs in CI only.
 - **Dependency review.** Every pull request to `main` runs
   `actions/dependency-review-action`, pinned by commit, with
   `fail-on-severity: moderate`: a pull request that adds or upgrades a
