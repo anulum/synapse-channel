@@ -31,6 +31,7 @@ from synapse_channel.dashboard_operator import (
     DELIVERED,
     DENIED,
     REJECTED,
+    UNCONFIRMED,
     UNREACHABLE,
     RelayOutcome,
 )
@@ -231,6 +232,7 @@ def _stubbed_execute(monkeypatch: pytest.MonkeyPatch, outcome: RelayOutcome) -> 
         (RelayOutcome(DENIED, "denied"), HTTPStatus.FORBIDDEN),
         (RelayOutcome(REJECTED, "rejected"), HTTPStatus.CONFLICT),
         (RelayOutcome(UNREACHABLE, "unreachable"), HTTPStatus.SERVICE_UNAVAILABLE),
+        (RelayOutcome(UNCONFIRMED, "unconfirmed"), HTTPStatus.GATEWAY_TIMEOUT),
     ],
 )
 def test_execute_relay_maps_each_outcome_to_its_status(

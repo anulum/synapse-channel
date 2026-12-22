@@ -88,6 +88,7 @@ const ANSWER_KEYS: Readonly<Record<ApprovalDecideResult["kind"], MessageKey>> = 
   refused: "operations.approval.decide.refused",
   "hub-refused": "operations.approval.decide.hubRefused",
   unreachable: "operations.approval.decide.unreachable",
+  unconfirmed: "operations.approval.decide.unconfirmed",
   invalid: "operations.approval.decide.invalid",
   "rate-limited": "operations.approval.decide.rateLimited",
   error: "operations.approval.decide.error",
@@ -95,7 +96,7 @@ const ANSWER_KEYS: Readonly<Record<ApprovalDecideResult["kind"], MessageKey>> = 
   unauthorised: "operations.approval.decide.unauthorised",
 };
 
-/** A decision the dashboard did not record, in words. */
+/** A decision that was not recorded, or whose recording is not known, in words. */
 function NotRecorded({ answer }: { readonly answer: ApprovalDecideResult }): JSX.Element {
   const { t } = useCockpitI18n();
   return (

@@ -112,6 +112,7 @@ describe("OperatorTaskForm", () => {
     [outcome("task", "denied", "ACL refused", false, 403), "denied: ACL refused"],
     [outcome("task", "rejected", "cycle", false, 409), "rejected: cycle"],
     [outcome("task", "unreachable", "hub down", false, 503), "unreachable: hub down"],
+    [outcome("task", "unconfirmed", "no answer", false, 504), "unconfirmed, check before you repeat it: no answer"],
     [new Response("auth", { status: 401 }), "dashboard bearer refused"],
     [new Response("nf", { status: 404 }), "operator write-path not armed"],
     [new Response("slow down", { status: 429 }), "rate limited: slow down"],

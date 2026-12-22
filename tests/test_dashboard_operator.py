@@ -24,6 +24,7 @@ from synapse_channel.dashboard_operator import (
     DELIVERED,
     DENIED,
     REJECTED,
+    UNCONFIRMED,
     UNDELIVERED,
     UNREACHABLE,
     AgentFactory,
@@ -318,7 +319,7 @@ def test_relay_operation_stop_reports_a_grant_denial_and_another_answer() -> Non
     silent = asyncio.run(_relay(_factory()).relay_operation_stop("installation", "hold", "k"))
     assert denied.status == DENIED
     assert rejected.status == REJECTED
-    assert silent.status == UNREACHABLE
+    assert silent.status == UNCONFIRMED
 
 
 def test_relay_operation_stop_sends_the_socket_frame() -> None:
@@ -429,7 +430,7 @@ def test_relay_message_response_waits_out_frames_for_another_operator() -> None:
         _relay(_factory(on_send=foreign_frames)).relay_message_response(5, "ALPHA", "done")
     )
 
-    assert outcome.status == UNREACHABLE
+    assert outcome.status == UNCONFIRMED
     assert "no semantic-response delivery outcome" in outcome.detail
 
 
@@ -505,11 +506,11 @@ def test_relay_operation_stop_retries_a_name_conflict_from_a_retiring_relay() ->
     assert [frame[0] for frame in agent.sent] == [MessageType.OPERATION_STOP]
 
 
-def test_relay_message_unreachable_on_no_outcome_in_time() -> None:
+def test_relay_message_unconfirmed_on_no_outcome_in_time() -> None:
     # on_send=None → the hub never answers → the bounded wait expires.
     outcome = asyncio.run(_relay(_factory(on_send=None)).relay_message("x", "hi"))
 
-    assert outcome.status == UNREACHABLE
+    assert outcome.status == UNCONFIRMED
     assert "no delivery outcome" in outcome.detail
 
 
@@ -518,7 +519,7 @@ def test_relay_message_ignores_a_receipt_for_another_operator() -> None:
     # collect guard, so no outcome settles and the bounded wait expires.
     outcome = asyncio.run(_relay(_factory(on_send=_foreign_receipt)).relay_message("x", "hi"))
 
-    assert outcome.status == UNREACHABLE
+    assert outcome.status == UNCONFIRMED
     assert "no delivery outcome" in outcome.detail
 
 
@@ -553,19 +554,19 @@ def test_relay_task_reports_rejected_on_blackboard_error() -> None:
     assert "title is required" in outcome.detail
 
 
-def test_relay_task_unreachable_on_no_outcome_in_time() -> None:
+def test_relay_task_unconfirmed_on_no_outcome_in_time() -> None:
     outcome = asyncio.run(_relay(_factory(on_task=None)).relay_task("T-1", "title"))
 
-    assert outcome.status == UNREACHABLE
+    assert outcome.status == UNCONFIRMED
     assert "task declaration" in outcome.detail
 
 
 def test_relay_task_ignores_an_error_for_another_operator() -> None:
     # A hub error addressed to a different operator is not this relay's denial;
-    # the collect guard falls through and the wait times out unreachable.
+    # the collect guard falls through and the outcome stays unconfirmed.
     outcome = asyncio.run(_relay(_factory(on_task=_foreign_task_error)).relay_task("T-1", "title"))
 
-    assert outcome.status == UNREACHABLE
+    assert outcome.status == UNCONFIRMED
     assert "task declaration" in outcome.detail
 
 
@@ -611,10 +612,10 @@ def test_relay_task_update_denied_on_acl_error() -> None:
     assert outcome.ok is False
 
 
-def test_relay_task_update_unreachable_on_no_outcome_in_time() -> None:
+def test_relay_task_update_unconfirmed_on_no_outcome_in_time() -> None:
     outcome = asyncio.run(_relay(_factory(on_task=None)).relay_task_update("T-1", status="done"))
 
-    assert outcome.status == UNREACHABLE
+    assert outcome.status == UNCONFIRMED
     assert "task update" in outcome.detail
 
 
@@ -624,7 +625,7 @@ def test_relay_task_update_ignores_an_error_for_another_operator() -> None:
         _relay(_factory(on_task=_foreign_task_error)).relay_task_update("T-1", status="done")
     )
 
-    assert outcome.status == UNREACHABLE
+    assert outcome.status == UNCONFIRMED
     assert "task update" in outcome.detail
 
 

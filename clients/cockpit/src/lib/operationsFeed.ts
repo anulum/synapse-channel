@@ -15,7 +15,7 @@
 import { authenticatedFetch } from "./auth";
 import { createEndpointFeed, type EndpointFeed } from "./feed";
 import { fetchAndVerify } from "./merkleVerify";
-import { parseOperatorOutcome } from "./operatorActionValidation";
+import { parseOperatorOutcome, refusesRequest } from "./operatorActionValidation";
 import type {
   ApprovalDecideInput,
   ApprovalDecideResult,
@@ -244,7 +244,8 @@ function plainOutcome(status: number, raw: string): ApprovalDecideResult {
   if (status === 429) return { kind: "rate-limited", detail: line(raw, "operator rate limit exceeded") };
   if (status === 400) return { kind: "invalid", detail: line(raw, "the dashboard refused the request") };
   if (status === 503) return { kind: "unreachable", detail: line(raw, "the dashboard could not reach the hub") };
-  return { kind: "error", detail: `dashboard returned ${status} without a decision outcome` };
+  const detail = `dashboard returned ${status} without a decision outcome`;
+  return { kind: refusesRequest(status) ? "error" : "unconfirmed", detail };
 }
 
 /**
@@ -258,9 +259,9 @@ export function decideOutcome(status: number, raw: string): ApprovalDecideResult
   const detail = line(document.detail, `dashboard returned ${status}`);
   if (document.status === "refused") return { kind: "refused", detail };
   if (document.status === "denied" || document.status === "rejected") return { kind: "hub-refused", detail };
-  if (document.status === "unreachable") return { kind: "unreachable", detail };
+  if (document.status === "unreachable" || document.status === "unconfirmed") return { kind: document.status, detail };
   if (document.status === "recorded" && document.ok && status === 200) return { kind: "recorded", detail };
-  return { kind: "error", detail: `dashboard answered '${document.status}' with ${status}` };
+  return { kind: "unconfirmed", detail: `dashboard answered '${document.status}' with ${status}` };
 }
 
 /** Ask the dashboard to record one decision; the body names no identity. */
@@ -282,7 +283,8 @@ export async function decideApproval(
     });
     return decideOutcome(response.status, await response.text());
   } catch (cause) {
-    return { kind: "error", detail: cause instanceof Error ? cause.message : String(cause) };
+    // The request may have reached the dashboard before the connection broke.
+    return { kind: "unconfirmed", detail: cause instanceof Error ? cause.message : String(cause) };
   }
 }
 

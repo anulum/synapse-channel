@@ -56,9 +56,10 @@ from synapse_channel.dashboard_approval_decide import (
 from synapse_channel.dashboard_feed_serving import FeedResponse
 from synapse_channel.dashboard_operator import (
     DENIED,
+    MAY_BE_RECORDED,
     RECORDED,
     REJECTED,
-    UNREACHABLE,
+    UNCONFIRMED,
     OperatorRelay,
 )
 from synapse_channel.dashboard_operator_writes import RelayPlan
@@ -471,8 +472,8 @@ def test_the_relay_settles_only_on_its_own_note(foreign: dict[str, object]) -> N
 
     outcome = asyncio.run(relay.relay_approval_decision(DIGEST, "approved", ""))
 
-    assert outcome.status == UNREACHABLE
-    assert outcome.detail == "hub confirmed no approval note in time"
+    assert outcome.status == UNCONFIRMED
+    assert outcome.detail == f"hub confirmed no approval note in time; {MAY_BE_RECORDED}"
 
 
 def test_a_note_the_hub_refuses_is_rejected_with_its_words() -> None:

@@ -533,8 +533,8 @@ Translation applies only to explanatory interface copy. SYNAPSE identities,
 project and task IDs, event kinds, wire fields, capability names, hashes,
 sequence numbers, CLI flags, paths, URLs, and protocol outcome tokens remain
 literal evidence. For example, `accepted`, `delivered`, `undelivered`,
-`rejected`, `rate-limited`, `unreachable`, `stream`, `poll fallback`, and `gap
-detected` retain their exact spelling in Slovak, German, Spanish, and French modes.
+`rejected`, `rate-limited`, `unreachable`, `unconfirmed`, `stream`, `poll
+fallback`, and `gap detected` retain their exact spelling in Slovak, German, Spanish, and French modes.
 
 The same boundary covers the complete fleet communication workbench and the
 primary shell surfaces (command palette, operator task forms, toast alerts,
@@ -1108,8 +1108,10 @@ Armed routes can send a message, declare a task, and update a task. Every
 request still passes browser capability checks, HTTP validation, rate limits,
 the hub ACL, task validation, and durable audit. Read the returned outcome:
 `delivered`, `undelivered`, `accepted`, `denied`, `rejected`, `rate-limited`,
-and `unreachable` have different meanings. HTTP success alone is not proof of
-delivery.
+`unreachable`, and `unconfirmed` have different meanings. HTTP success alone is
+not proof of delivery. `unconfirmed` means that no valid answer came back, from
+the hub or from the dashboard. The hub may have recorded the write, so check
+before you repeat it.
 
 ## Phone and installed-app use
 

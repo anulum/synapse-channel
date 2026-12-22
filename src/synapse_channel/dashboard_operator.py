@@ -33,6 +33,8 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
 
+from websockets.exceptions import ConnectionClosed
+
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.client.owner_registration import close_owner, register_owner
 from synapse_channel.core.approvals import APPROVAL_NOTE_KIND, format_approval_note
@@ -106,9 +108,14 @@ DENIED = "denied"
 #: The hub's blackboard refused the write on its own terms (unknown id, invalid
 #: title, dependency cycle, unknown status). Authorised, but not applied.
 REJECTED = "rejected"
-#: The hub could not be reached, closed the connection, or returned no outcome in
-#: time.
+#: The hub could not be reached or refused the operator, so nothing was sent.
 UNREACHABLE = "unreachable"
+#: No outcome came in time, or the connection closed during the write. The hub may
+#: have applied and journalled the frame, so this never says that nothing was recorded.
+UNCONFIRMED = "unconfirmed"
+
+MAY_BE_RECORDED = "the hub may have recorded it"
+"""What every unconfirmed outcome tells the operator."""
 
 AgentFactory = Callable[..., SynapseAgent]
 
@@ -154,7 +161,8 @@ class RelayOutcome:
     ----------
     status : str
         One of :data:`DELIVERED`, :data:`UNDELIVERED`, :data:`ACCEPTED`,
-        :data:`DENIED`, :data:`REJECTED`, or :data:`UNREACHABLE`.
+        :data:`RECORDED`, :data:`DENIED`, :data:`REJECTED`, :data:`UNREACHABLE`, or
+        :data:`UNCONFIRMED`.
     detail : str
         A short human-readable explanation, safe to surface to the operator.
     confirm : dict[str, Any], default=field(default_factory=dict)
@@ -230,8 +238,9 @@ class OperatorRelay:
         RelayOutcome
             :data:`DELIVERED` when a live recipient received it, :data:`UNDELIVERED`
             when the hub accepted it but no recipient was online (dead-lettered),
-            :data:`DENIED` when the ACL refused it, or :data:`UNREACHABLE` when the
-            hub could not be reached or gave no outcome in time.
+            :data:`DENIED` when the ACL refused it, :data:`UNREACHABLE` when the hub
+            could not be reached, or :data:`UNCONFIRMED` when it gave no outcome in
+            time.
         """
         errors: list[dict[str, Any]] = []
         receipts: list[dict[str, Any]] = []
@@ -349,8 +358,8 @@ class OperatorRelay:
             :data:`ACCEPTED` when the hub declared the task and broadcast the
             confirmation, :data:`DENIED` when the ACL refused it, :data:`REJECTED`
             when the blackboard refused it (unknown id, empty title, cycle), or
-            :data:`UNREACHABLE` when the hub could not be reached or gave no
-            outcome in time.
+            :data:`UNREACHABLE` when the hub could not be reached, or
+            :data:`UNCONFIRMED` when it gave no outcome in time.
         """
         task = task_id.strip()
         posted: list[dict[str, Any]] = []
@@ -400,8 +409,9 @@ class OperatorRelay:
         RelayOutcome
             :data:`ACCEPTED` once every requested change is confirmed,
             :data:`DENIED` on ACL refusal, :data:`REJECTED` when the blackboard
-            refuses the change (unknown id or status), or :data:`UNREACHABLE` when
-            the hub could not be reached or gave no outcome in time.
+            refuses the change (unknown id or status), :data:`UNREACHABLE` when the
+            hub could not be reached, or :data:`UNCONFIRMED` when it gave no outcome
+            in time.
         """
         task = task_id.strip()
         want_status = status is not None
@@ -461,8 +471,9 @@ class OperatorRelay:
         RelayOutcome
             :data:`RECORDED` once the hub broadcast this operator's note,
             :data:`DENIED` on ACL refusal, :data:`REJECTED` when the hub refused the
-            note (its verdict gate among them), or :data:`UNREACHABLE` when the hub
-            could not be reached or gave no outcome in time.
+            note (its verdict gate among them), :data:`UNREACHABLE` when the hub
+            could not be reached, or :data:`UNCONFIRMED` when it gave no outcome in
+            time.
         """
         subject = f"sha256:{digest}"
         text = format_approval_note(subject=subject, state=state, reason=reason)
@@ -510,8 +521,9 @@ class OperatorRelay:
         RelayOutcome
             :data:`RECORDED` when the hub journals ``stop_recorded`` or
             ``already_stopped``, :data:`DENIED` when the access gate refuses the
-            grant, :data:`REJECTED` for any other answer, or :data:`UNREACHABLE`
-            when no answer arrives.
+            grant, :data:`REJECTED` for any other answer, :data:`UNREACHABLE` when
+            the hub could not be reached, or :data:`UNCONFIRMED` when no answer
+            arrives.
         """
         results: list[dict[str, Any]] = []
         errors: list[dict[str, Any]] = []
@@ -588,6 +600,10 @@ class OperatorRelay:
         try:
             await send(agent)
             return await self._await_outcome(resolve, timeout_detail)
+        except ConnectionClosed as closed:
+            # The library raises this before a write and also after one, so it proves nothing.
+            detail = f"the connection closed during the write: {closed}; {MAY_BE_RECORDED}"
+            return RelayOutcome(UNCONFIRMED, detail)
         finally:
             await close_owner(agent, listener)
 
@@ -599,4 +615,4 @@ class OperatorRelay:
             if outcome is not None:
                 return outcome
             await asyncio.sleep(0.02)
-        return RelayOutcome(UNREACHABLE, timeout_detail)
+        return RelayOutcome(UNCONFIRMED, f"{timeout_detail}; {MAY_BE_RECORDED}")

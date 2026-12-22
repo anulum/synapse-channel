@@ -506,6 +506,19 @@ describe("deciding here", () => {
     );
   });
 
+  it("never says that an unanswered decision was not recorded", async () => {
+    const { region } = await openDeciding({
+      status: 504,
+      body: { action: "approval_decide", status: "unconfirmed", detail: "hub confirmed no approval note in time", ok: false },
+    });
+    await userEvent.click(within(region).getByRole("button", { name: "Approve…" }));
+    await userEvent.click(within(region).getByRole("button", { name: "Record" }));
+    const words = (await within(region).findByRole("alert")).textContent;
+    expect(words).toContain("It is not known whether this was recorded.");
+    expect(words).toContain("hub confirmed no approval note in time");
+    expect(words).not.toContain("Not recorded");
+  });
+
   it("refuses a reason over the byte bound before anything is sent", async () => {
     const { region } = await openDeciding({ status: 500, body: {} });
     const reason = within(region).getByLabelText("Reason, in your own words");

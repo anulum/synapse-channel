@@ -294,11 +294,11 @@ describe("decideOutcome", () => {
   it("calls a decision recorded only when the hub recorded it and the dashboard answered 200", () => {
     expect(decideOutcome(200, document("recorded", "approved recorded", true))).toEqual({ kind: "recorded", detail: "approved recorded" });
     expect(decideOutcome(201, document("recorded", "approved recorded", true))).toEqual({
-      kind: "error",
+      kind: "unconfirmed",
       detail: "dashboard answered 'recorded' with 201",
     });
-    expect(decideOutcome(200, document("recorded", "x", false)).kind).toBe("error");
-    expect(decideOutcome(200, document("accepted", "x", true))).toEqual({ kind: "error", detail: "dashboard answered 'accepted' with 200" });
+    expect(decideOutcome(200, document("recorded", "x", false)).kind).toBe("unconfirmed");
+    expect(decideOutcome(200, document("accepted", "x", true))).toEqual({ kind: "unconfirmed", detail: "dashboard answered 'accepted' with 200" });
   });
 
   it("tells the dashboard's own refusal from the hub's", () => {
@@ -307,6 +307,7 @@ describe("decideOutcome", () => {
     expect(decideOutcome(409, document("rejected", "approval gate: stale", false))).toEqual({ kind: "hub-refused", detail: "approval gate: stale" });
     expect(decideOutcome(403, document("denied", "no rule", false))).toEqual({ kind: "hub-refused", detail: "no rule" });
     expect(decideOutcome(503, document("unreachable", "no answer", false))).toEqual({ kind: "unreachable", detail: "no answer" });
+    expect(decideOutcome(504, document("unconfirmed", "sent, no answer", false))).toEqual({ kind: "unconfirmed", detail: "sent, no answer" });
   });
 
   it("reads the plain answers of the dashboard's gates", () => {
@@ -320,6 +321,7 @@ describe("decideOutcome", () => {
       kind: "error",
       detail: "dashboard returned 415 without a decision outcome",
     });
+    expect(decideOutcome(500, "boom\n")).toEqual({ kind: "unconfirmed", detail: "dashboard returned 500 without a decision outcome" });
   });
 
   it("never shows markup, a blank body or an overlong body as the dashboard's words", () => {
@@ -353,11 +355,11 @@ describe("decideApproval", () => {
     });
   });
 
-  it("says why a request threw", async () => {
+  it("does not call a decision lost when the request threw, and says why", async () => {
     const thrown = vi.fn(async () => { throw new Error("offline"); }) as unknown as typeof fetch;
     const odd = vi.fn(async () => { throw "odd"; }) as unknown as typeof fetch;
-    expect(await decideApproval(input, thrown)).toEqual({ kind: "error", detail: "offline" });
-    expect(await decideApproval(input, odd)).toEqual({ kind: "error", detail: "odd" });
+    expect(await decideApproval(input, thrown)).toEqual({ kind: "unconfirmed", detail: "offline" });
+    expect(await decideApproval(input, odd)).toEqual({ kind: "unconfirmed", detail: "odd" });
   });
 
   it("is the source's decide, with the cockpit's authenticated fetch", async () => {

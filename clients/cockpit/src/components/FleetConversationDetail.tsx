@@ -102,6 +102,8 @@ function responseResult(result: OperatorActionResult, t: Translator): string {
     case "unreachable":
     case "rate-limited":
       return result.detail;
+    case "unconfirmed":
+      return t("operatorTask.result.unconfirmed", { detail: result.detail });
     case "not-armed":
       return t("fleet.detail.notArmed");
     case "unauthorised":

@@ -23,6 +23,7 @@ from synapse_channel.dashboard_feed_serving import (
     configured_flags,
     packaged_cockpit_dist,
 )
+from synapse_channel.dashboard_operator_writes import WRITE_ANSWER_SECONDS
 from synapse_channel.dashboard_scope_groups import SCOPE_GROUPS_FLAG
 from synapse_channel.dashboard_setup_http import (
     SETUP_APPLY_FLAG,
@@ -241,7 +242,10 @@ def _add_hub_arguments(dashboard: argparse.ArgumentParser) -> None:
         "--response-timeout",
         type=float,
         default=2.0,
-        help="Seconds to wait for read-side hub snapshots per page request.",
+        help=(
+            "Seconds to wait for read-side hub snapshots per page request. An operator "
+            f"write waits at least {WRITE_ANSWER_SECONDS:g} seconds for its answer."
+        ),
     )
     dashboard.add_argument(
         "--ready-timeout", type=float, default=5.0, help="Seconds to await hub readiness."

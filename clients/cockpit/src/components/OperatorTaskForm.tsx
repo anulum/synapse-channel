@@ -42,6 +42,8 @@ function resultLine(result: OperatorTaskResult, t: Translator): string {
     return t("operatorTask.result.rejected", { detail: result.detail });
   if (result.kind === "unreachable")
     return t("operatorTask.result.unreachable", { detail: result.detail });
+  if (result.kind === "unconfirmed")
+    return t("operatorTask.result.unconfirmed", { detail: result.detail });
   if (result.kind === "not-armed") return t("operatorTask.result.notArmed");
   if (result.kind === "unauthorised") return t("operatorTask.result.unauthorised");
   if (result.kind === "rate-limited")

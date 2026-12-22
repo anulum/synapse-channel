@@ -38,6 +38,7 @@ from synapse_channel.dashboard_feed_serving import (
 from synapse_channel.dashboard_operator import (
     DENIED,
     REJECTED,
+    UNCONFIRMED,
     UNREACHABLE,
     OperatorRelay,
     RelayOutcome,
@@ -49,10 +50,18 @@ MAX_OPERATOR_BODY_BYTES: Final = 64 * 1024
 MAX_RESPONSE_NOTE_BYTES: Final = 4096
 """Maximum UTF-8 size of one optional semantic-response note."""
 
+WRITE_ANSWER_SECONDS: Final = 10.0
+"""Shortest wait for the hub's answer to a write.
+
+A read that takes long is repeated by the next refresh. A write is not: when its
+wait ends too early, the hub may record what the operator believes was lost.
+"""
+
 _OUTCOME_STATUS: Final[dict[str, HTTPStatus]] = {
     DENIED: HTTPStatus.FORBIDDEN,
     REJECTED: HTTPStatus.CONFLICT,
     UNREACHABLE: HTTPStatus.SERVICE_UNAVAILABLE,
+    UNCONFIRMED: HTTPStatus.GATEWAY_TIMEOUT,
 }
 """Relay-outcome to HTTP-status map; an unlisted (accepted) outcome is ``200``."""
 

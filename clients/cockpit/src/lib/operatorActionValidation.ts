@@ -12,6 +12,16 @@ import type {
   TaskUpdateInput,
 } from "./operatorActionTypes";
 
+/**
+ * Whether an answer without an outcome document says that nothing was written.
+ *
+ * The dashboard answers 4xx before it relays anything. Any other answer that
+ * cannot be read leaves open whether the hub recorded the write.
+ */
+export function refusesRequest(status: number): boolean {
+  return status >= 400 && status < 500;
+}
+
 /** Narrow an untrusted response body to the expected action's strict document. */
 export function parseOperatorOutcome(
   raw: unknown,

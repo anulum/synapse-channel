@@ -36,6 +36,8 @@ function sendResultLine(result: OperatorSendResult, t: Translator): string {
       : t("palette.result.undeliveredDetail", { detail: result.detail });
   if (result.kind === "not-armed") return t("palette.result.notArmed");
   if (result.kind === "refused") return t("palette.result.refused", { reason: result.reason });
+  if (result.kind === "unconfirmed")
+    return t("operatorTask.result.unconfirmed", { detail: result.detail });
   return t("palette.result.failed", { message: result.message });
 }
 

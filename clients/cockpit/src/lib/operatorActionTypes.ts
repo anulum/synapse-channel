@@ -20,6 +20,8 @@ export type OperatorActionResult =
   | { readonly kind: "denied"; readonly detail: string }
   | { readonly kind: "rejected"; readonly detail: string }
   | { readonly kind: "unreachable"; readonly detail: string }
+  /** No valid answer came back, from the hub or the dashboard: the write may be recorded. */
+  | { readonly kind: "unconfirmed"; readonly detail: string }
   | { readonly kind: "not-armed" }
   | { readonly kind: "unauthorised" }
   | { readonly kind: "rate-limited"; readonly detail: string }
@@ -66,4 +68,5 @@ export type OperatorSendResult =
   | { readonly kind: "undelivered"; readonly detail: string }
   | { readonly kind: "not-armed" }
   | { readonly kind: "refused"; readonly reason: string }
+  | { readonly kind: "unconfirmed"; readonly detail: string }
   | { readonly kind: "error"; readonly message: string };

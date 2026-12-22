@@ -336,10 +336,12 @@ export interface ApprovalDecideInput {
  * is asked. `refused`: the dashboard refused before relaying anything (the
  * digests, the declarer, the project, a live agent, the store or the roster).
  * `hub-refused`: the hub refused the note itself (its verdict gate or its
- * access rules). `invalid`: the dashboard refused the request's fields.
+ * access rules). `unconfirmed`: no valid answer came back, from the hub or from
+ * the dashboard, so the note may be recorded. `invalid`: the dashboard refused
+ * the request's fields. `error`: the dashboard refused the request itself.
  */
 export type ApprovalDecideResult =
-  | { readonly kind: "recorded" | "refused" | "hub-refused" | "unreachable" | "invalid" | "rate-limited" | "error"; readonly detail: string }
+  | { readonly kind: "recorded" | "refused" | "hub-refused" | "unreachable" | "unconfirmed" | "invalid" | "rate-limited" | "error"; readonly detail: string }
   | { readonly kind: "not-armed" | "unauthorised" };
 
 /** The reason's size as the dashboard counts it: UTF-8 bytes. */

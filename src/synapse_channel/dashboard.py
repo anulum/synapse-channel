@@ -153,6 +153,7 @@ from synapse_channel.dashboard_hub_snapshot import (
 from synapse_channel.dashboard_operations_feed import OPERATIONS_PATH
 from synapse_channel.dashboard_operator import WriteRateLimiter
 from synapse_channel.dashboard_operator_writes import (
+    WRITE_ANSWER_SECONDS,
     RelayPlan,
     execute_relay,
     is_json_media_type,
@@ -588,7 +589,7 @@ class _DashboardHandler(BaseHTTPRequestHandler):
             operator_name=relay_identity,
             token=self.token,
             ready_timeout=self.ready_timeout,
-            response_timeout=self.response_timeout,
+            response_timeout=max(self.response_timeout, WRITE_ANSWER_SECONDS),
         )
 
     def _approval_bindings(self) -> ApprovalDecideBindings:

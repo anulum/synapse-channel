@@ -56,8 +56,8 @@ describe("task actions", () => {
       resolved(new Response("{}", { status: 200 })),
     );
     expect(malformed).toEqual({
-      kind: "error",
-      message: "dashboard returned 200 without a valid task outcome",
+      kind: "unconfirmed",
+      detail: "dashboard returned 200 without a valid task outcome",
     });
   });
 
@@ -78,6 +78,7 @@ describe("task actions", () => {
     ["denied", false, 403, "denied"],
     ["rejected", false, 409, "rejected"],
     ["unreachable", false, 503, "unreachable"],
+    ["unconfirmed", false, 504, "unconfirmed"],
     ["accepted", true, 200, "accepted"],
   ] as const)("maps the %s server outcome without overriding hub authority", async (status, ok, http, kind) => {
     const result = await updateOperatorTask(
@@ -115,17 +116,30 @@ describe("task actions", () => {
       kind: "unreachable",
       detail: "hub down",
     });
-    expect(await declareOperatorTask(input, resolved(new Response("<html>bad</html>", { status: 500 })))).toEqual({
+    expect(await declareOperatorTask(input, resolved(new Response("bad body", { status: 400 })))).toEqual({
       kind: "error",
-      message: "dashboard returned 500 without a valid task outcome",
+      message: "dashboard returned 400 without a valid task outcome",
+    });
+  });
+
+  it("never calls a write lost when only its answer was", async () => {
+    const input = { id: "T-1", title: "Ship", dependsOn: [] };
+    expect(await declareOperatorTask(input, resolved(new Response("<html>bad</html>", { status: 500 })))).toEqual({
+      kind: "unconfirmed",
+      detail: "dashboard returned 500 without a valid task outcome",
     });
     expect(await declareOperatorTask(input, vi.fn<typeof fetch>().mockRejectedValue(new Error("offline")))).toEqual({
-      kind: "error",
-      message: "offline",
+      kind: "unconfirmed",
+      detail: "offline",
     });
     expect(await declareOperatorTask(input, vi.fn<typeof fetch>().mockRejectedValue("plain failure"))).toEqual({
-      kind: "error",
-      message: "plain failure",
+      kind: "unconfirmed",
+      detail: "plain failure",
+    });
+    const broken = new ReadableStream({ start: (stream) => stream.error(new Error("cut off")) });
+    expect(await declareOperatorTask(input, resolved(new Response(broken, { status: 200 })))).toEqual({
+      kind: "unconfirmed",
+      detail: "cut off",
     });
   });
 
@@ -149,8 +163,8 @@ describe("task actions", () => {
         resolved(outcome("task_update", "mystery", "not accepted", false, 200)),
       ),
     ).toEqual({
-      kind: "error",
-      message: "dashboard reported unknown outcome 'mystery'",
+      kind: "unconfirmed",
+      detail: "dashboard reported unknown outcome 'mystery'",
     });
     expect(
       await updateOperatorTask(
@@ -164,8 +178,8 @@ describe("task actions", () => {
         resolved(outcome("task_update", "accepted", "not authoritative", true, 503)),
       ),
     ).toEqual({
-      kind: "error",
-      message: "dashboard returned 503 with a success-shaped task_update outcome",
+      kind: "unconfirmed",
+      detail: "dashboard returned 503 with a success-shaped task_update outcome",
     });
   });
 });
@@ -187,8 +201,8 @@ describe("message compatibility", () => {
       ),
     ).toEqual({ kind: "undelivered", detail: "dead-lettered" });
     expect(await sendOperatorMessage("a", "b", resolved(new Response("{}", { status: 200 })))).toEqual({
-      kind: "error",
-      message: "dashboard returned 200 without a valid message outcome",
+      kind: "unconfirmed",
+      detail: "dashboard returned 200 without a valid message outcome",
     });
     expect(await sendOperatorMessage("a", "b", resolved(new Response("auth", { status: 401 })))).toEqual({
       kind: "refused",

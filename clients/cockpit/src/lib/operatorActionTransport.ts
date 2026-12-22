@@ -18,6 +18,7 @@ import type {
 } from "./operatorActionTypes";
 import {
   parseOperatorOutcome,
+  refusesRequest,
   validateTaskDeclaration,
   validateTaskUpdate,
 } from "./operatorActionValidation";
@@ -54,22 +55,24 @@ async function postOperatorAction(
   fetcher: typeof fetch,
 ): Promise<OperatorActionResult> {
   let response: Response;
+  let raw: string;
   try {
     response = await fetcher(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
+    raw = (await response.text()).trim();
   } catch (cause) {
+    // The request may have reached the dashboard before the connection broke.
     return {
-      kind: "error",
-      message: cause instanceof Error ? cause.message : String(cause),
+      kind: "unconfirmed",
+      detail: cause instanceof Error ? cause.message : String(cause),
     };
   }
   if (response.status === 401) return { kind: "unauthorised" };
   if (response.status === 404 || response.status === 501) return { kind: "not-armed" };
 
-  const raw = (await response.text()).trim();
   if (response.status === 429) {
     return {
       kind: "rate-limited",
@@ -84,10 +87,10 @@ async function postOperatorAction(
         detail: plainLine(raw, "dashboard could not reach the hub"),
       };
     }
-    return {
-      kind: "error",
-      message: `dashboard returned ${response.status} without a valid ${action} outcome`,
-    };
+    const words = `dashboard returned ${response.status} without a valid ${action} outcome`;
+    return refusesRequest(response.status)
+      ? { kind: "error", message: words }
+      : { kind: "unconfirmed", detail: words };
   }
   const fallback = `dashboard returned ${response.status}`;
   if (document.status === "denied") {
@@ -96,17 +99,17 @@ async function postOperatorAction(
   if (document.status === "rejected") {
     return { kind: "rejected", detail: plainLine(document.detail, fallback) };
   }
-  if (document.status === "unreachable") {
-    return { kind: "unreachable", detail: plainLine(document.detail, fallback) };
+  if (document.status === "unreachable" || document.status === "unconfirmed") {
+    return { kind: document.status, detail: plainLine(document.detail, fallback) };
   }
   if (!response.ok) {
     return {
-      kind: "error",
-      message: `dashboard returned ${response.status} with a success-shaped ${action} outcome`,
+      kind: "unconfirmed",
+      detail: `dashboard returned ${response.status} with a success-shaped ${action} outcome`,
     };
   }
   if (!document.ok) {
-    return { kind: "error", message: `dashboard reported unknown outcome '${document.status}'` };
+    return { kind: "unconfirmed", detail: `dashboard reported unknown outcome '${document.status}'` };
   }
   return {
     kind: "accepted",
@@ -186,7 +189,7 @@ export async function sendOperatorMessage(
       : { kind: "sent", detail: result.detail };
   }
   if (result.kind === "not-armed") return result;
-  if (result.kind === "error") return result;
+  if (result.kind === "error" || result.kind === "unconfirmed") return result;
   if (result.kind === "unauthorised") {
     return { kind: "refused", reason: "dashboard bearer was refused" };
   }
