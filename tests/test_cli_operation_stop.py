@@ -213,7 +213,7 @@ async def test_old_hubs_gate_refusals_and_silence_have_their_own_exit_codes(
     assert capsys.readouterr().out.startswith("operation stop hub_error for installation: ")
     assert await _run(None) == command.EXIT_NO_VERDICT
     assert capsys.readouterr().out.splitlines() == [
-        "operation stop failed: the hub returned no answer",
+        "operation stop unconfirmed: the hub returned no answer and may have recorded it",
         "request key: key-9",
     ]
     assert await _run(None, ready=False) == command.EXIT_NO_VERDICT

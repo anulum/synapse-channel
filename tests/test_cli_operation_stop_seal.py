@@ -806,7 +806,7 @@ async def test_a_silent_or_unknowing_hub_and_each_refusal_of_an_attempt_have_the
     unknown = {"type": MessageType.ERROR, "payload": "Unknown message type 'operation_stop'."}
     assert await _scripted(tmp_path / "1", {}) == seal_command.EXIT_NO_VERDICT
     assert capsys.readouterr().out.splitlines() == [
-        "operation stop failed: the hub returned no answer",
+        "operation stop unconfirmed: the hub returned no answer",
         "request key: s1",
     ]
     assert await _scripted(tmp_path / "2", {stop: unknown}) == seal_command.EXIT_UNSUPPORTED

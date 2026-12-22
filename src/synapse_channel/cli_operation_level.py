@@ -79,7 +79,7 @@ async def request_level(
         print(
             terminal_text(outcome.failure)
             if outcome.failure
-            else "operation level failed: the hub returned no answer"
+            else "operation level unconfirmed: the hub returned no answer and may have recorded it"
         )
         print(f"request key: {fields['idem_key']}")
         return EXIT_NO_VERDICT

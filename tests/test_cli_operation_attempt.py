@@ -213,7 +213,7 @@ async def test_old_hubs_errors_silence_and_refusals_have_their_own_exit_codes(
     assert "request key: key-9" in capsys.readouterr().out
     assert await _run(None) == command.EXIT_NO_VERDICT
     assert capsys.readouterr().out.splitlines() == [
-        "operation attempt failed: the hub returned no answer",
+        "operation attempt unconfirmed: the hub returned no answer and may have recorded it",
         "request key: key-9",
     ]
     assert await _run(None, ready=False) == command.EXIT_NO_VERDICT

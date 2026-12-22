@@ -151,7 +151,7 @@ class _HubLink:
 def _hub_refusal(reply: dict[str, Any] | None, what: str) -> int | None:
     """Print why a hub answer is not an accepted one and return its exit code, else ``None``."""
     if reply is None:
-        print(f"{what} failed: the hub returned no answer")
+        print(f"{what} unconfirmed: the hub returned no answer")
         return EXIT_NO_VERDICT
     detail = terminal_text(str(reply.get("payload") or ""))
     if reply.get("type") == MessageType.ERROR:

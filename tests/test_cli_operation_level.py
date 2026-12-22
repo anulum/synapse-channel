@@ -108,7 +108,7 @@ async def test_each_answer_is_printed_with_its_key_and_exit_code(
     assert capsys.readouterr().out.startswith("operation level hub_error for project:P")
     assert await _run(None) == command.EXIT_NO_VERDICT
     assert capsys.readouterr().out.splitlines() == [
-        "operation level failed: the hub returned no answer",
+        "operation level unconfirmed: the hub returned no answer and may have recorded it",
         "request key: key-9",
     ]
     assert await _run(None, ready=False) == command.EXIT_NO_VERDICT

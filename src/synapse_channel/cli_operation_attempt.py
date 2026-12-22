@@ -107,7 +107,7 @@ def _no_answer(failure: str, fields: dict[str, Any]) -> int:
     print(
         terminal_text(failure)
         if failure
-        else "operation attempt failed: the hub returned no answer"
+        else "operation attempt unconfirmed: the hub returned no answer and may have recorded it"
     )
     print(f"request key: {fields['idem_key']}")
     return EXIT_NO_VERDICT
