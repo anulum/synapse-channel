@@ -1229,8 +1229,11 @@ The command then:
    hub start it again in the gap and leaves units that require it stopped;
 4. waits until the hub answers a roster question (`--answer-timeout`, default
    60 seconds);
-5. waits for dependents that were running to run again (`--settle-timeout`,
-   default 45 seconds) and prints what happened to each one.
+5. watches the dependents that were running until each runs as a new process,
+   for at most `--settle-timeout` (default 45 seconds), and prints what happened
+   to each one. A dependent that keeps its process is called unchanged only at
+   the end of that time: right after the restart it may not have noticed yet
+   that the hub went.
 
 It starts, stops and resets no other unit. When a dependent is left not
 running, the command prints the `reset-failed` and `start` commands for it and

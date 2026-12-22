@@ -28,6 +28,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import threading
 import time
 import uuid
 from collections.abc import Callable, Iterator
@@ -60,6 +61,8 @@ pytestmark = [
 
 _RUNNER = partial(run_waker_command, timeout=30.0)
 _BIND_ATTEMPTS = 5
+SETTLE_SECONDS = HANG_GUARD_SECONDS / 10
+"""The settle time of a restart after which a dependent stays down: it is used in full."""
 # A test process killed before its finaliser runs (SIGTERM or SIGKILL from a
 # runner or a supervisor) never stops its units; systemd stops each one after
 # this many seconds instead. No test here runs a unit for more than a few minutes.
@@ -178,7 +181,7 @@ def _closing_server(script: Path) -> tuple[subprocess.Popen[str], int]:
             stderr=subprocess.PIPE,
             text=True,
         )
-        if _script_is_listening(server, 20.0):
+        if _script_is_listening(server, HANG_GUARD_SECONDS):
             return server, port
         detail = _child_error(server)
         replacement = _replacement_port(detail, attempt)
@@ -291,7 +294,7 @@ class OwnedFleet:
 
     def start_hub(self) -> str:
         """Start the test hub and wait until its probe answers."""
-        return self._start_hub_process(ready=self.answers, timeout=30.0)
+        return self._start_hub_process(ready=self.answers, timeout=HANG_GUARD_SECONDS)
 
     def sleeper(self, name: str, relations: list[str]) -> str:
         """Start a dependent that only sleeps, related to the hub as given."""
@@ -319,6 +322,11 @@ class OwnedFleet:
         assert self.pid(unit) > 0
         return unit
 
+    def until(self, name: str, stop: Path) -> str:
+        """Start a dependent that runs until the file ``stop`` exists."""
+        script = 'until [ -e "$0" ]; do sleep 0.1; done'
+        return self._run(name, [f"After={self.hub_unit}"], ["/bin/sh", "-c", script, str(stop)])
+
     def pid(self, unit: str) -> int:
         return unit_states([unit], runner=_RUNNER)[unit].main_pid
 
@@ -332,8 +340,8 @@ class OwnedFleet:
         runner: CommandRunner = _RUNNER,
         hub_answers: Callable[[], bool] | None = None,
         allow_dependent_restart: bool = False,
-        answer_timeout: float = 30.0,
-        settle_timeout: float = 15.0,
+        answer_timeout: float = HANG_GUARD_SECONDS,
+        settle_timeout: float = HANG_GUARD_SECONDS,
     ) -> HubRestartReport:
         """Restart this transient hub with the controls exercised by the tests."""
         current_pid = self.pid(self.hub_unit)
@@ -441,7 +449,7 @@ def test_one_job_restarts_the_hub_and_leaves_order_only_dependents_running(
     wanting = fleet.sleeper("wanting", ["Wants", "After"])
     before = {unit: fleet.pid(unit) for unit in (hub, ordered, wanting)}
 
-    report = fleet.restart()
+    report = fleet.restart(settle_timeout=1.0)
 
     assert report.ok and report.restarted
     assert fleet.pid(hub) not in (0, before[hub])
@@ -511,7 +519,7 @@ def test_a_listener_that_stays_down_fails_the_report_with_recovery_commands(
     fleet.start_hub()
     presence = fleet.listener("presence", restart=False)
 
-    report = fleet.restart(settle_timeout=3.0)
+    report = fleet.restart(settle_timeout=SETTLE_SECONDS)
 
     assert report.restarted and not report.ok
     assert _kinds(report) == {presence: "stopped"}
@@ -522,6 +530,29 @@ def test_a_listener_that_stays_down_fails_the_report_with_recovery_commands(
         f"  systemctl --user start -- {presence}",
     )
     assert fleet.answers()
+
+
+def test_a_dependent_that_stops_after_the_hub_answers_is_reported_stopped(
+    fleet: OwnedFleet,
+) -> None:
+    """A dependent that has not noticed the restart yet must not pass for unchanged."""
+    fleet.start_hub()
+    stop = fleet.workdir / "stop"
+    late = fleet.until("late", stop)
+    later = threading.Timer(1.0, stop.touch)
+
+    def answers() -> bool:
+        if not fleet.answers():
+            return False
+        assert fleet.pid(late) > 0
+        later.start()
+        return True
+
+    report = fleet.restart(hub_answers=answers, settle_timeout=SETTLE_SECONDS)
+    later.join()
+
+    assert report.restarted and not report.ok
+    assert _kinds(report) == {late: "stopped"}
 
 
 def test_a_hub_that_does_not_answer_fails_the_report(fleet: OwnedFleet) -> None:
@@ -763,7 +794,7 @@ def test_command_prints_the_plan_and_restarts_only_with_the_process_id(
     assert fleet.pid(hub) == pid
 
     ordered_pid = fleet.pid(ordered)
-    assert cli_main([*base, f"--authorized-hub-pid={pid}", "--settle-timeout=10"]) == 0
+    assert cli_main([*base, f"--authorized-hub-pid={pid}", "--settle-timeout=1"]) == 0
     printed = capsys.readouterr().out
     assert "(one job)" in printed and "dependents: 1 unchanged" in printed
     assert fleet.pid(hub) not in (0, pid)
@@ -786,7 +817,7 @@ def test_command_returns_one_when_a_dependent_stays_down(
             f"--uri={fleet.uri}",
             f"--authorized-hub-pid={fleet.pid(hub)}",
             f"--lock-file={fleet.lock()}",
-            "--settle-timeout=3",
+            f"--settle-timeout={SETTLE_SECONDS}",
         ]
     )
 

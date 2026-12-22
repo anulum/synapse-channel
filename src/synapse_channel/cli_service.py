@@ -218,7 +218,10 @@ def _add_hub_restart(nested: _SubParsers) -> None:
         "--settle-timeout",
         type=float,
         default=DEFAULT_SETTLE_TIMEOUT,
-        help="Seconds to wait for dependents that were running to run again.",
+        help=(
+            "Seconds to watch the dependents that were running until each runs as a new "
+            "process; one that keeps its process is called unchanged only at the end."
+        ),
     )
     restart.add_argument(
         "--command-timeout",

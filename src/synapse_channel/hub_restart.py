@@ -19,8 +19,10 @@ group. This module therefore:
   restart would propagate to another unit unless that is explicitly allowed;
 * sends exactly one ``restart`` job for the hub unit, never ``stop`` and
   ``start``, under a host-local lock shared with the redeploy checklist;
-* waits for the hub to answer, lets the dependents settle, and reports for
-  each one whether it is unchanged, restarted, stopped, started or changed.
+* waits for the hub to answer, watches the dependents until each runs as a new
+  process or the settle time is over, and reports for each one whether it is
+  unchanged, restarted, stopped, started or changed. A dependent that still
+  runs right after the restart may only not have noticed yet that the hub went.
 
 It never starts, stops or resets another unit. Recovery commands are printed
 for the operator.
@@ -60,7 +62,7 @@ DEFAULT_ANSWER_TIMEOUT = 60.0
 """Seconds to wait for the restarted hub to answer."""
 
 DEFAULT_SETTLE_TIMEOUT = 45.0
-"""Seconds to wait for dependents that were running to be running again."""
+"""Seconds to watch the dependents that were running until each runs as a new process."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -239,7 +241,9 @@ def restart_hub(
     answer_timeout : float, default=DEFAULT_ANSWER_TIMEOUT
         Seconds to wait for the restarted hub to answer.
     settle_timeout : float, default=DEFAULT_SETTLE_TIMEOUT
-        Seconds to wait for dependents that were running to run again.
+        Seconds to watch the dependents that were running. The watch ends early
+        when each of them runs as a new process. One that keeps its process is
+        called unchanged only after this time.
     poll_interval : float, default=1.0
         Seconds between two checks.
     clock : Callable[[], float], default=time.monotonic
@@ -317,6 +321,31 @@ def restart_hub(
         os.close(descriptor)
 
 
+def _watch_dependents(
+    plan: HubRestartPlan,
+    deadline: float,
+    runner: CommandRunner,
+    *,
+    poll_interval: float,
+    clock: Callable[[], float],
+    sleep: Callable[[float], None],
+) -> dict[str, UnitState]:
+    """Return the units' states once every dependent that ran is a new process, or at the deadline.
+
+    A dependent that still runs as its former process may only not have noticed
+    yet that the hub went, so its state counts at the deadline and not before.
+    """
+    former = {unit: state.main_pid for unit, state in plan.states.items() if state.active}
+    units = [plan.hub_unit, *plan.states]
+    after = unit_states(units, runner=runner)
+    while clock() < deadline and not all(
+        after[unit].active and after[unit].main_pid != pid for unit, pid in former.items()
+    ):
+        sleep(poll_interval)
+        after = unit_states(units, runner=runner)
+    return after
+
+
 def _verify(
     plan: HubRestartPlan,
     lines: list[str],
@@ -337,14 +366,15 @@ def _verify(
         answered = hub_answers()
     lines.append("hub answers" if answered else f"hub did not answer within {answer_timeout:.0f} s")
 
-    was_running = {unit for unit, state in plan.states.items() if state.active}
-    units = [plan.hub_unit, *plan.states]
     try:
-        deadline = clock() + settle_timeout
-        after = unit_states(units, runner=runner)
-        while clock() < deadline and any(not after[unit].active for unit in was_running):
-            sleep(poll_interval)
-            after = unit_states(units, runner=runner)
+        after = _watch_dependents(
+            plan,
+            clock() + settle_timeout,
+            runner,
+            poll_interval=poll_interval,
+            clock=clock,
+            sleep=sleep,
+        )
     except ServiceQueryError as exc:
         raise ServiceQueryError(f"the restart job was sent, then: {exc}") from exc
 
