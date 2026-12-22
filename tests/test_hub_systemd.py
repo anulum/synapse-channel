@@ -129,12 +129,13 @@ def test_deploy_and_generated_units_enable_the_same_watchdog_and_limits() -> Non
         "Type=notify",
         "NotifyAccess=main",
         "WatchdogSec=30s",
-        "CPUQuota=200%",
         "StartLimitBurst=10",
         "StartLimitIntervalSec=600",
     }
     for unit in (deploy.read_text(encoding="utf-8"), render_hub_unit(synapse_bin="/bin/true")):
         lines = unit.splitlines()
         assert required <= set(lines)
-        # A repeated directive could otherwise hide a lower effective cap.
-        assert [line for line in lines if line.startswith("MemoryMax=")] == ["MemoryMax=4G"]
+        # A repeated directive could otherwise hide a lower effective cap. The cap is a
+        # share of the host's memory: a size fits one host and kills a sound hub on another.
+        assert [line for line in lines if line.startswith("Memory")] == ["MemoryMax=50%"]
+        assert not [line for line in lines if line.startswith(("CPUQuota=", "AllowedCPUs="))]

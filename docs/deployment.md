@@ -75,6 +75,21 @@ The install paths create the writable directories up front because
 service from 9.8 (UNSAFE) to 7.4 (MEDIUM); the residual score reflects the
 user-manager capability ceiling, not missing configuration.
 
+### Memory and processors of the hub unit
+
+The hub unit takes its limits from the host that runs it. `MemoryMax=50%` is
+half of the installed memory: a hub that grows without end is stopped before
+the host runs out. There is no processor quota, because the kernel already
+shares the processors with other work, and a quota would only slow the replay
+at the start. A replay needs more memory than the event store takes on disk;
+the measured peaks are 1.9 GB for a store of 850 MB and 2.2 GB for 1.4 GB. On a
+small host, set a limit of your own:
+
+```bash
+systemctl --user edit synapse-hub.service   # [Service] MemoryMax=75%
+systemctl --user show synapse-hub.service -p MemoryPeak -p MemoryMax
+```
+
 ## Permanent waiter (`synapse arm install`)
 
 Install only the exact-identity waiter when the hub already exists or lives on
