@@ -10,6 +10,6 @@ SYNAPSE CHANNEL — news fragment
 
 **The locked dependencies moved to the newest releases that are at least a week
 old.** Among them are gRPC 1.86.1, wasmtime 51.0.0, OpenTelemetry 1.46.1,
-boto3 1.45.0, coverage 7.18.0 and MkDocs Material 9.8.2 with PyMdown Extensions
+boto3 1.45.1, coverage 7.18.0 and MkDocs Material 9.8.2 with PyMdown Extensions
 14.0. The cockpit in the package is rebuilt with Vite 8.4.3. The supported version
 ranges of an installation are unchanged.
