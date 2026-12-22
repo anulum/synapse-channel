@@ -1,0 +1,6110 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Local-first multi-agent coordination bus">
+      
+      
+        <meta name="author" content="Miroslav Šotek">
+      
+      
+        <link rel="canonical" href="https://anulum.github.io/synapse-channel/releases/v0.99.81/opencode/">
+      
+      
+        <link rel="prev" href="../cross-agent-adapter-kits/">
+      
+      
+        <link rel="next" href="../pi/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+    
+    
+      
+        <title>OpenCode bridge - SYNAPSE CHANNEL</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Inter:300,300i,400,400i,700,700i%7CJetBrains+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Inter";--md-code-font:"JetBrains Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/_mkdocstrings.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="deep-purple" data-md-color-accent="amber">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#opencode-bridge" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="SYNAPSE CHANNEL" class="md-header__button md-logo" aria-label="SYNAPSE CHANNEL" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            SYNAPSE CHANNEL
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              OpenCode bridge
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="deep-purple" data-md-color-accent="amber"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="deep-purple" data-md-color-accent="amber"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/anulum/synapse-channel" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    anulum/synapse-channel
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href=".." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../why-synapse/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Why SYNAPSE
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../mission-critical/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Mission-critical workflows
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../ecosystem/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Group and project map
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../terminal-label/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Terminal label
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../wake-relay/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Wake relay
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../execution-outcomes/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Execution outcomes
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../integrator-contract/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Integrator contract
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../effect-suite/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Effect-safety suite
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../operations/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Operations catalogue
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../contract-conflicts/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Contract conflicts
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../narrow-waist-contracts/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Narrow-waist contracts
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../installation/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Installation
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../build-identity/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Build identity
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../machine-readable-setup/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Machine-readable setup
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../quickstart/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Quick start
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../tutorial/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Tutorial
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../use-cases/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Use cases
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../comparison/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  How it compares
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../integration-demos/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Integration demos
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../interop/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Official-client interop lane
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../go-client/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Go client
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../js-client/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  TypeScript/JavaScript client
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../cross-agent-adapter-kits/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Cross-agent adapter kits
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    <li class="md-tabs__item md-tabs__item--active">
+      <a href="./" class="md-tabs__link">
+        
+  
+  
+    
+  
+  OpenCode bridge
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../pi/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  pi participant
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../vendor-watch/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Vendor compatibility watch
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../vendor-discovery/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Vendor and provider discovery
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../provider_matrix/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Model provider matrix
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../provider_pricing/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Provider pricing and budgets
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../claim-guard-hooks/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Provider file-edit claim hooks
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../continuity-hooks/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Claude Code continuity hooks
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../coordination-model/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Coordination model
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../coordination-spec/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Coordination specification
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../formal-verification/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Formal verification
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../invariant-conformance/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Invariant conformance
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../guarantee-register/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Guarantee register
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../agent-air-traffic-control/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Agent Air Traffic Control
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../protocol/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Wire protocol
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../delivery-journal-recovery/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Delivery journal recovery
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../delivery-matrix/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Delivery matrix
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../coverage/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Checking the coverage figure
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../coverage-debt/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Files below 100 % coverage
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../attachments/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Scoped attachments
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../api-stability/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  API and wire stability
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../migration-1.0/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Migration to 1.0
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../streaming/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Bounded streaming responses
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../workflows/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Declarative workflows
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../cockpit/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Cockpit user guide
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../attention/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Local attention queue
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../review-feedback/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Review feedback to the author
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../verdicts/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Verdicts and corrections
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../studio/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Studio
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../cli/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  CLI reference
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../participant-memory/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Participant memory recall
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../entitlements/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Local account and quota ledger
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../public-surface/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Public surface and stability
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../mcp/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  MCP server
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../mcp-http/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  HTTP MCP
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../mcp-gate/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  MCP bearer gate
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../mcp-registry/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Signed MCP registry
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../grok-remote/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Remote Grok connector
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../git-claims/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Git-native claims
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../policy-engine/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Policy engine
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../agent-trust-graph/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Agent trust graph
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../paranoid-mode/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Paranoid mode
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../team-secure/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Team-secure mode
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../secure-mode/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Secure mode
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../at-rest-encryption/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  At-rest encryption
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../end-to-end-encrypted-channels/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Encrypted channels
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../private-channels/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Private channels
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../differential-privacy-blackboard/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Differential privacy blackboard
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../signed-events-mtls/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Signed events and mTLS
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../aef-verification/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Verifying AEF evidence offline
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../crypto-agility/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Crypto agility
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../export/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Exporting the journal
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../per-message-authentication/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Per-message authentication
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../identity-and-acl/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Identity and ACL
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../signed-capability-cards/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Signed capability cards
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../sandboxed-tools-and-marketplace/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Sandboxed tools and marketplace
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../wasm-sandbox-getting-started/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  WASM sandbox getting started
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../sandbox-threat-model/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  WASM sandbox threat model
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../federated-trust-model/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Federated trust model
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../multi-hub-sync/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Multi-hub sync (CRDT) research
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../managed-github-app/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Managed GitHub App
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../recipes/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Recipes
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../guardrails/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Local guardrails
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../examples/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Examples
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../deployment/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Deployment
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../observability/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Observability
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../compliance/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Retained-log observations
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../reputation/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Advisory agent ranking
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../a2a-validation-receipts/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  A2A validation receipts
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../a2a-deployment-threat-model/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  A2A deployment threat model
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../a2a-conformance/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  A2A conformance matrix
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../protocol-conformance-tests/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Protocol conformance tests
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../benchmarks/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Benchmarks
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../api/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  API reference
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../troubleshooting/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Troubleshooting
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../faq/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  FAQ
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../glossary/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Glossary
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../changelog/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Changelog
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../commercial/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Commercial use
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="SYNAPSE CHANNEL" class="md-nav__button md-logo" aria-label="SYNAPSE CHANNEL" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    SYNAPSE CHANNEL
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/anulum/synapse-channel" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    anulum/synapse-channel
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../why-synapse/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Why SYNAPSE
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mission-critical/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Mission-critical workflows
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ecosystem/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Group and project map
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../terminal-label/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Terminal label
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wake-relay/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Wake relay
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../execution-outcomes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Execution outcomes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../integrator-contract/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Integrator contract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../effect-suite/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Effect-safety suite
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../operations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operations catalogue
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../contract-conflicts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contract conflicts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../narrow-waist-contracts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Narrow-waist contracts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../installation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../build-identity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Build identity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../machine-readable-setup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Machine-readable setup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quick start
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorial/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../use-cases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Use cases
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../comparison/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How it compares
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../integration-demos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Integration demos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../interop/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Official-client interop lane
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../go-client/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Go client
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../js-client/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TypeScript/JavaScript client
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cross-agent-adapter-kits/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cross-agent adapter kits
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    OpenCode bridge
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    OpenCode bridge
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#wake-a-managed-mini-terminal" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Wake a managed mini terminal
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#install-the-bridge" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Install the bridge
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Install the bridge">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#ownership-and-reversible-changes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Ownership and reversible changes
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#mcp-coordination-inside-opencode" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MCP coordination inside OpenCode
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#native-fail-closed-mutation-guard" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Native fail-closed mutation guard
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#participant-fabric" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Participant Fabric
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Participant Fabric">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#long-lived-server-and-run-attach" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Long-lived server and run --attach
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#acp-and-ide-integration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ACP and IDE integration
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#acceptance-and-supply-chain-gate" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Acceptance and supply-chain gate
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#source-references" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Source references
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../pi/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    pi participant
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../vendor-watch/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vendor compatibility watch
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../vendor-discovery/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vendor and provider discovery
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../provider_matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Model provider matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../provider_pricing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Provider pricing and budgets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../claim-guard-hooks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Provider file-edit claim hooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../continuity-hooks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Claude Code continuity hooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../coordination-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Coordination model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../coordination-spec/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Coordination specification
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../formal-verification/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Formal verification
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../invariant-conformance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Invariant conformance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guarantee-register/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guarantee register
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../agent-air-traffic-control/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent Air Traffic Control
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../protocol/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Wire protocol
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../delivery-journal-recovery/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Delivery journal recovery
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../delivery-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Delivery matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../coverage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Checking the coverage figure
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../coverage-debt/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Files below 100 % coverage
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../attachments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Scoped attachments
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api-stability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API and wire stability
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../migration-1.0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migration to 1.0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../streaming/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bounded streaming responses
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../workflows/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Declarative workflows
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cockpit/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cockpit user guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../attention/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Local attention queue
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../review-feedback/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Review feedback to the author
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../verdicts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Verdicts and corrections
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../studio/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Studio
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../participant-memory/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Participant memory recall
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../entitlements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Local account and quota ledger
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../public-surface/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Public surface and stability
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mcp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MCP server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mcp-http/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP MCP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mcp-gate/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MCP bearer gate
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mcp-registry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Signed MCP registry
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../grok-remote/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Remote Grok connector
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../git-claims/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Git-native claims
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../policy-engine/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Policy engine
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../agent-trust-graph/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent trust graph
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../paranoid-mode/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Paranoid mode
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../team-secure/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Team-secure mode
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../secure-mode/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Secure mode
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../at-rest-encryption/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    At-rest encryption
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../end-to-end-encrypted-channels/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Encrypted channels
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../private-channels/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Private channels
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../differential-privacy-blackboard/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Differential privacy blackboard
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../signed-events-mtls/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Signed events and mTLS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../aef-verification/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Verifying AEF evidence offline
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../crypto-agility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Crypto agility
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../export/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Exporting the journal
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../per-message-authentication/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Per-message authentication
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../identity-and-acl/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Identity and ACL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../signed-capability-cards/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Signed capability cards
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sandboxed-tools-and-marketplace/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sandboxed tools and marketplace
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wasm-sandbox-getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    WASM sandbox getting started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sandbox-threat-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    WASM sandbox threat model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../federated-trust-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Federated trust model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../multi-hub-sync/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multi-hub sync (CRDT) research
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../managed-github-app/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Managed GitHub App
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../recipes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Recipes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guardrails/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Local guardrails
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Examples
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../deployment/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Deployment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../observability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Observability
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../compliance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Retained-log observations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reputation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Advisory agent ranking
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../a2a-validation-receipts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A2A validation receipts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../a2a-deployment-threat-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A2A deployment threat model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../a2a-conformance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A2A conformance matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../protocol-conformance-tests/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Protocol conformance tests
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../benchmarks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Benchmarks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../faq/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FAQ
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../glossary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Glossary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../commercial/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commercial use
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#wake-a-managed-mini-terminal" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Wake a managed mini terminal
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#install-the-bridge" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Install the bridge
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Install the bridge">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#ownership-and-reversible-changes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Ownership and reversible changes
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#mcp-coordination-inside-opencode" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        MCP coordination inside OpenCode
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#native-fail-closed-mutation-guard" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Native fail-closed mutation guard
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#participant-fabric" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Participant Fabric
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Participant Fabric">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#long-lived-server-and-run-attach" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Long-lived server and run --attach
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#acp-and-ide-integration" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        ACP and IDE integration
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#acceptance-and-supply-chain-gate" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Acceptance and supply-chain gate
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#source-references" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Source references
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<!--
+SPDX-License-Identifier: AGPL-3.0-or-later
+Commercial license available
+© Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+© Code 2020–2026 Miroslav Šotek. All rights reserved.
+ORCID: 0009-0009-3560-0851
+Contact: www.anulum.li | protoscience@anulum.li
+-->
+
+<h1 id="opencode-bridge">OpenCode bridge<a class="headerlink" href="#opencode-bridge" title="Permanent link">&para;</a></h1>
+<p>SYNAPSE CHANNEL integrates OpenCode through seven separate surfaces.
+Use only the layers needed by one seat; installing the adapter does not silently
+start OpenCode, a Synapse hub, or a provider turn.</p>
+<table>
+<thead>
+<tr>
+<th>Surface</th>
+<th>Purpose</th>
+<th>Transport</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Project/global adapter</td>
+<td>Reversible OpenCode configuration</td>
+<td>Filesystem</td>
+</tr>
+<tr>
+<td>Synapse MCP face</td>
+<td>Claims, inbox, board, state, and coordination tools</td>
+<td>Local stdio MCP</td>
+</tr>
+<tr>
+<td>Native mutation guard</td>
+<td>Stop covered file tools before execution without a live claim</td>
+<td>OpenCode plugin hook</td>
+</tr>
+<tr>
+<td>Headless participant</td>
+<td>Run an exact-version local OpenCode turn</td>
+<td><code>opencode run --format json</code></td>
+</tr>
+<tr>
+<td>Server participant</td>
+<td>Run and cancel an authenticated long-lived server turn</td>
+<td>Bounded HTTP(S) API</td>
+</tr>
+<tr>
+<td>ACP editor face</td>
+<td>Use OpenCode from an ACP-compatible IDE</td>
+<td>JSON-RPC over stdio</td>
+</tr>
+<tr>
+<td>Managed mini terminal</td>
+<td>Check exact input before an interactive wake</td>
+<td>POSIX tmux and private external-editor callback</td>
+</tr>
+</tbody>
+</table>
+<p>The verified contract is <strong>OpenCode 1.18.32</strong>, official tag commit
+<code>545f51d26cc39a907d2867492d498d9607ea5fa4</code>. Both participant drivers refuse a
+different server or CLI version instead of attempting to parse an unknown
+schema.</p>
+<p>The 1.18.32 review checked the official Linux x64 archive and extracted
+binary, then ran JSONL, ACP, authenticated server and claim-guard journeys
+against a local scripted provider and real Synapse hub. The previous 1.18.31
+contract remains a rollback reference. Other platform archives are digest
+pinned in the compatibility manifest and receive their own executable checks
+in the corresponding workflow; an asset digest alone is not a runtime pass.</p>
+<h2 id="wake-a-managed-mini-terminal">Wake a managed mini terminal<a class="headerlink" href="#wake-a-managed-mini-terminal" title="Permanent link">&para;</a></h2>
+<p>For a <strong>new POSIX OpenCode 1.18.32 <code>--mini</code> client</strong>, opt in to native input
+readback. The configured model and provider credentials must already be available
+to that client:</p>
+<div class="highlight"><pre><span></span><code>synapse<span class="w"> </span>agent-tmux<span class="w"> </span>start<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--identity<span class="w"> </span>my-repo/opencode-mini<span class="w"> </span>--session<span class="w"> </span>my-repo-opencode-mini<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--cwd<span class="w"> </span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">"</span><span class="w"> </span>--agent-command<span class="w"> </span><span class="s1">'opencode --mini --model provider/model'</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--opencode-editor-readback
+
+synapse<span class="w"> </span>agent-tmux<span class="w"> </span><span class="nb">wait</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--identity<span class="w"> </span>my-repo/opencode-mini<span class="w"> </span>--session<span class="w"> </span>my-repo-opencode-mini<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--cwd<span class="w"> </span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">"</span><span class="w"> </span>--agent-command<span class="w"> </span><span class="s1">'opencode --mini --model provider/model'</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--opencode-editor-readback
+</code></pre></div>
+<p>Use the same flag and identity/session pair with <code>status</code> and <code>wake</code>. For a
+persistent bridge, pass <code>--opencode-editor-readback</code> to <code>synapse waker install</code>.
+Omitting the option on a later installation preserves the stored choice;
+<code>--no-opencode-editor-readback</code> explicitly disables it. Version-one waker
+configurations load with readback disabled; reading them does not rewrite them.</p>
+<p>Startup first creates a private temporary session and verifies the stock
+<code>Ctrl+x</code>, <code>e</code> editor shortcut on its empty composer, without requesting a model
+turn. Only that same qualified process is published under the requested session
+name. Unsupported versions, altered editor shortcuts, resume options and initial
+prompts refuse this launch profile. Existing terminals retain their process,
+configuration and input; they are not retrofitted by <code>start</code>.</p>
+<p>The registry and profile temporary directory require a filesystem that honours
+owner-only creation modes, no-follow access and transaction locks. A successful
+SSH connection or readable shared mount does not establish those properties.
+If a mount creates a requested private directory or file with broader access,
+native qualification refuses it. Keep the privacy checks enabled and qualify
+the storage before using it for terminal runtime state.</p>
+<p>The managed client uses Synapse's private <code>EDITOR</code>, <code>VISUAL</code> and temporary
+directory. Its callback reads a bounded native export, records only its digest,
+length and process metadata, and rejects the edit so OpenCode restores the exact
+input, including whitespace and trailing newlines. <strong>This profile does not offer
+ordinary external-editor editing:</strong> manually invoking the editor also leaves the
+draft unchanged. Private composer-protocol JSON has a 512-level depth limit.
+Pane, editor and callback process IDs must be integers from 2 through
+2,147,483,647. Parent IDs may also be zero or one at the root of the process
+tree. Invalid IDs leave the wake pending and the draft intact. Normal terminal
+editing remains available. Other processes and global editor/keybinding
+configuration are unaffected.</p>
+<p>A slow callback cannot replace a newer observation. After syncing its temporary
+file, the callback takes the same short lock used to publish a request. It
+checks that the original request is still current and its five-second deadline
+has not passed before renaming the file. If the lock is busy, the request has
+changed or time has run out, the callback discards the temporary file. The
+controller accepts only a response carrying the current request nonce.</p>
+<p>Process start timestamps use UTC and English month names for both the callback
+and controller. Different locale or time-zone settings do not change the receipt
+for the same live process.</p>
+<p>Before pasting, Synapse requires an empty composer. Before Enter, it requires
+the exact staged wake text. A different draft, shell, menu, busy footer,
+unavailable callback or changed process leaves the wake pending. The configured
+normal <code>BUILD</code> footer is required; another mode is not automatically qualified.
+Concurrent bridges share a private transaction lock, and an uncertain staged
+paste is not blindly repeated after recovery.</p>
+<p>Staged input and its verification are bound to the client's launch marker.
+After a managed replacement qualifies a new empty native process, the pending
+wake is pasted once into that new client. Verification from the retired client
+cannot acknowledge delivery in the replacement. Missing historical launch
+metadata keeps an uncertain paste pending until its exact input can be proved.</p>
+<p><code>status</code> checks metadata without opening the editor. <code>readback-required</code> means
+the process is qualified but its current input still needs a wake-time readback;
+it does not mean the composer is empty. <code>readback-unavailable</code> means the current
+process lacks a usable binding. A successful terminal-consumption observation
+does not establish that the model read its inbox or completed work. Filesystem
+and process checks protect the local coordination boundary; they are not
+isolation from a malicious process running as the same operating-system user.</p>
+<h2 id="install-the-bridge">Install the bridge<a class="headerlink" href="#install-the-bridge" title="Permanent link">&para;</a></h2>
+<p>Install the MCP extra and verify that OpenCode is the pinned version:</p>
+<div class="highlight"><pre><span></span><code>python<span class="w"> </span>-m<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span><span class="s1">'synapse-channel[mcp]'</span>
+opencode<span class="w"> </span>--version
+<span class="c1"># 1.18.32</span>
+</code></pre></div>
+<p>Claim the paths this OpenCode seat may edit, then install the project adapter:</p>
+<div class="highlight"><pre><span></span><code>synapse<span class="w"> </span>git-claim<span class="w"> </span>OPENCODE-WORK<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--paths<span class="w"> </span>src<span class="w"> </span>tests<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--name<span class="w"> </span>my-repo/opencode<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--auto-release-on<span class="w"> </span>manual
+
+synapse<span class="w"> </span>adapters<span class="w"> </span>opencode<span class="w"> </span>install<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--scope<span class="w"> </span>project<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--project<span class="w"> </span>.<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--identity<span class="w"> </span>my-repo/opencode
+
+synapse<span class="w"> </span>adapters<span class="w"> </span>opencode<span class="w"> </span>status<span class="w"> </span>--scope<span class="w"> </span>project<span class="w"> </span>--project<span class="w"> </span>.
+</code></pre></div>
+<p>Project scope owns these two paths:</p>
+<div class="highlight"><pre><span></span><code>.opencode/opencode.json
+.opencode/plugins/synapse-claim-guard.js
+</code></pre></div>
+<p>Global scope uses the OpenCode configuration root instead:</p>
+<div class="highlight"><pre><span></span><code>synapse<span class="w"> </span>adapters<span class="w"> </span>opencode<span class="w"> </span>install<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--scope<span class="w"> </span>global<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--identity<span class="w"> </span>workstation/opencode
+</code></pre></div>
+<p>The default global root is <code>${XDG_CONFIG_HOME:-$HOME/.config}/opencode</code>. Use
+<code>--config-root</code> only when OpenCode itself uses that same override.</p>
+<h3 id="ownership-and-reversible-changes">Ownership and reversible changes<a class="headerlink" href="#ownership-and-reversible-changes" title="Permanent link">&para;</a></h3>
+<p>The installer owns only:</p>
+<ul>
+<li>the <code>mcp.synapse</code> object carrying
+  <code>SYNAPSE_ADAPTER_OWNER=synapse-channel</code>; and</li>
+<li>the plugin file whose first line is the exact Synapse ownership marker.</li>
+</ul>
+<p>Install and uninstall refuse to change either asset if the plugin exists
+without its marker, even when the file is empty. An explicit JSON <code>null</code>
+at <code>mcp</code> or <code>mcp.synapse</code> also stops both operations. To install, supply a
+JSON object or leave the configuration path absent. A blank file blocks
+both installation and its dry run. Uninstall leaves a blank file or a
+configuration without a Synapse entry byte-for-byte intact and can still
+remove a marked plugin.</p>
+<p>Configuration reads are
+bounded to one MiB and 512 JSON levels. Automatic editing accepts strict
+JSON only and refuses to rewrite JSONC. It preserves existing user keys and
+the OpenCode <code>$schema</code> key.</p>
+<p>The adapter resolves the selected project or configuration root once. A
+user-selected alias can point to that root. Install, status and uninstall
+check each directory from that root to the config and plugin, including
+directories that appear during creation. Links and Windows reparse points
+inside the tree cause a refusal. On POSIX you must own the managed
+directories. If the root is missing, the check starts at its nearest
+existing parent. Group write requires a
+<a href="https://github.com/anulum/synapse-channel/blob/main/SECURITY.md#group-writable-paths-of-your-private-group">verified private group</a>.
+A private <code>plugins/</code> directory cannot compensate for a project writable
+by other users.</p>
+<p>The adapter rejects non-regular files, unsafe permissions and changed
+snapshots. A snapshot records its absolute target, even for a missing file.
+The adapter rechecks the directory path before publishing or removing a file.
+It flushes the replacement to disk in the same directory and checks that the
+temporary name still identifies the file it created before renaming or
+cleaning it up.</p>
+<p>Each rename is atomic. These checks detect observed changes. They cannot
+prevent a concurrent change after the last check or make the two files a
+single transaction. Avoid simultaneous edits. After a refusal, inspect both
+paths with <code>synapse adapters opencode status</code> before retrying.</p>
+<p>Inspect either generated asset without writing it:</p>
+<div class="highlight"><pre><span></span><code>synapse<span class="w"> </span>adapters<span class="w"> </span>opencode<span class="w"> </span>print-config<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--identity<span class="w"> </span>my-repo/opencode<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--asset<span class="w"> </span>config
+
+synapse<span class="w"> </span>adapters<span class="w"> </span>opencode<span class="w"> </span>print-config<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--identity<span class="w"> </span>my-repo/opencode<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--asset<span class="w"> </span>plugin
+</code></pre></div>
+<p>Remove only Synapse-owned assets:</p>
+<div class="highlight"><pre><span></span><code>synapse<span class="w"> </span>adapters<span class="w"> </span>opencode<span class="w"> </span>uninstall<span class="w"> </span>--scope<span class="w"> </span>project<span class="w"> </span>--project<span class="w"> </span>.
+</code></pre></div>
+<h2 id="mcp-coordination-inside-opencode">MCP coordination inside OpenCode<a class="headerlink" href="#mcp-coordination-inside-opencode" title="Permanent link">&para;</a></h2>
+<p>The adapter registers a local MCP server entry equivalent to:</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">"mcp"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"synapse"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"local"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"command"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">        </span><span class="s2">"synapse"</span><span class="p">,</span>
+<span class="w">        </span><span class="s2">"mcp"</span><span class="p">,</span>
+<span class="w">        </span><span class="s2">"--name"</span><span class="p">,</span>
+<span class="w">        </span><span class="s2">"my-repo/opencode"</span><span class="p">,</span>
+<span class="w">        </span><span class="s2">"--uri"</span><span class="p">,</span>
+<span class="w">        </span><span class="s2">"ws://127.0.0.1:8765"</span>
+<span class="w">      </span><span class="p">],</span>
+<span class="w">      </span><span class="nt">"enabled"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"environment"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nt">"SYNAPSE_ADAPTER_OWNER"</span><span class="p">:</span><span class="w"> </span><span class="s2">"synapse-channel"</span>
+<span class="w">      </span><span class="p">},</span>
+<span class="w">      </span><span class="nt">"timeout"</span><span class="p">:</span><span class="w"> </span><span class="mi">30000</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>This is a local stdio process even when its Synapse hub is remote. Point the
+process at <code>wss://…</code> with <code>--uri</code>; do not change the OpenCode MCP entry to an
+unverified remote MCP transport.</p>
+<p>For a secured hub, persist a file path rather than a token value:</p>
+<div class="highlight"><pre><span></span><code>synapse<span class="w"> </span>adapters<span class="w"> </span>opencode<span class="w"> </span>install<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--identity<span class="w"> </span>my-repo/opencode<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--uri<span class="w"> </span>wss://hub.example/ws<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--token-file<span class="w"> </span>/run/secrets/synapse-hub-token
+</code></pre></div>
+<p><code>--token</code> is accepted only for a runtime or dry-run operation and is rejected
+for persistent adapter installation. The generated config never contains the
+secret value.</p>
+<p>After OpenCode starts, its Synapse MCP tools can claim/release work, read the
+board and live state, consume the durable inbox, and send handoffs. MCP tool
+availability is not wake delivery: keep the exact seat receiver armed as
+described in the <a href="../mcp/#wake-and-inbox-pattern">MCP wake pattern</a>.</p>
+<h2 id="native-fail-closed-mutation-guard">Native fail-closed mutation guard<a class="headerlink" href="#native-fail-closed-mutation-guard" title="Permanent link">&para;</a></h2>
+<p>The plugin observes OpenCode's <code>tool.execute.before</code> hook and guards exactly:</p>
+<table>
+<thead>
+<tr>
+<th>OpenCode tool</th>
+<th>Path extraction</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>edit</code></td>
+<td><code>args.filePath</code></td>
+</tr>
+<tr>
+<td><code>write</code></td>
+<td><code>args.filePath</code></td>
+</tr>
+<tr>
+<td><code>apply_patch</code></td>
+<td>every add, update, delete, and both sides of a move in <code>args.patchText</code></td>
+</tr>
+</tbody>
+</table>
+<p>For those tools, the plugin sends a bounded JSON event to
+<code>synapse adapters opencode-claim-hook</code>. It accepts only an explicit
+<code>{"allowed": true}</code> verdict. A malformed event, invalid Git context, missing
+or competing claim, unavailable hub, timeout, non-zero helper exit, excessive
+output, invalid UTF-8/JSON, or ambiguous verdict throws before the tool runs.
+OpenCode's ordinary permission policy still applies after an allowed verdict.</p>
+<p>Do not use <code>opencode run --auto</code> to compensate for a guard refusal. <code>--auto</code>
+changes OpenCode's permission behaviour and is intentionally absent from the
+Synapse participant driver. <code>build_opencode_argv</code> also refuses flag-like or
+control-bearing <code>model</code>, <code>resume_session</code>, and <code>attach</code> values fail-closed and
+inserts <code>--</code> before dash-prefixed prompts so untrusted input cannot inject
+<code>--auto</code> or other CLI flags.</p>
+<p>The native hook is not an operating-system sandbox. Shell commands, custom
+tools, MCP tools, external programs, and future write-capable OpenCode tools
+outside the three names above are not intercepted. Install the staged Git gate
+as defense in depth:</p>
+<div class="highlight"><pre><span></span><code>synapse<span class="w"> </span>git-init<span class="w"> </span>--name<span class="w"> </span>my-repo/opencode
+synapse<span class="w"> </span>git-claim-check<span class="w"> </span>--staged<span class="w"> </span>--name<span class="w"> </span>my-repo/opencode
+</code></pre></div>
+<h2 id="participant-fabric">Participant Fabric<a class="headerlink" href="#participant-fabric" title="Permanent link">&para;</a></h2>
+<p>Two providers are registered:</p>
+<div class="highlight"><pre><span></span><code>synapse<span class="w"> </span>participant<span class="w"> </span>list
+synapse<span class="w"> </span>participant<span class="w"> </span>ask<span class="w"> </span>opencode<span class="w"> </span><span class="s2">"Review the current claim boundary"</span>
+synapse<span class="w"> </span>participant<span class="w"> </span>ask<span class="w"> </span>opencode-api<span class="w"> </span><span class="s2">"Review the current claim boundary"</span>
+</code></pre></div>
+<p><code>opencode</code> runs a local <code>opencode run --format json</code> process and normalizes its
+typed JSONL events. <code>opencode-api</code> negotiates <code>/global/health</code>, requires version
+1.18.32, creates or resumes a session, posts a bounded text prompt, and maps the
+source-verified response. The API client checks HTTP framing and an 8 MiB
+body limit before decoding health, session, message and abort replies. It
+rejects a reply that names a different session without returning its text
+or resume token. An invalid response produces a failed turn or health check.
+The <code>--timeout</code> value must be finite, positive and within the system limit.
+It applies to each socket operation.</p>
+<p>Both participants withhold answer and reasoning text on a failed turn.
+The local parser rejects malformed events, mixed sessions and streams
+without a finish event. Each step adds its reported token counts. A step
+without token data leaves the earlier counts intact. The local and API
+participants reject a cost or total that cannot fit in a finite number.</p>
+<p>One <code>OpenCodeApiParticipant</code> can run turns on different sessions concurrently.
+It refuses a second prompt on a session while its first prompt or abort is
+still in progress. This reservation is local to that participant instance.</p>
+<p>Cancelling during health negotiation or session creation stops the worker
+before prompt dispatch. A session that the server already created may remain
+empty. After dispatch, cancellation attempts <code>/session/{id}/abort</code> for that
+turn only. A separate pool of up to four workers handles aborts even when
+all default workers are waiting for prompts. A failed abort leaves the caller
+cancelled. The request is best effort, so check server state before retrying
+a turn that could have effects.</p>
+<p>The default API endpoint is <code>http://127.0.0.1:4096</code>. Configure an authenticated
+remote or long-lived server without placing its password on the command line:</p>
+<div class="highlight"><pre><span></span><code>synapse<span class="w"> </span>participant<span class="w"> </span>ask<span class="w"> </span>opencode-api<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span><span class="s2">"Review the current claim boundary"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--opencode-directory<span class="w"> </span>/absolute/project<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--opencode-endpoint<span class="w"> </span>https://opencode.example<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--opencode-username<span class="w"> </span>opencode<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--opencode-password-file<span class="w"> </span>/run/secrets/opencode-server-password
+</code></pre></div>
+<p>The same <code>--opencode-*</code> options work on <code>participant exchange</code> and
+<code>participant convene</code>; every OpenCode seat receives the same connection policy.
+For the <code>opencode</code> provider, <code>--opencode-endpoint</code> selects <code>run --attach</code>, while
+<code>opencode-api</code> uses it as the direct API origin. <code>--opencode-binary</code> pins an
+alternate executable, <code>--opencode-thinking</code> includes verified thinking events,
+and <code>--opencode-allow-insecure-http</code> is the explicit remote-cleartext opt-out.</p>
+<p>For a local turn, the readiness check and the version probe use the project
+selected by <code>--opencode-directory</code>. A relative executable path such as
+<code>--opencode-binary ./tools/opencode</code> starts there, even when you invoke
+Synapse from another directory. A bare name uses the process search path.
+Select a project you trust. Each native turn reuses the executable path
+that passed its own version check.</p>
+<p>If the project directory is unavailable, the program cannot start or its
+version does not match, the participant refuses the turn before sending
+the prompt. The failure report omits unverified version output.</p>
+<p>Applications can construct the participant directly as well:</p>
+<!-- example: runs -->
+<div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">synapse_channel.participants</span><span class="w"> </span><span class="kn">import</span> <span class="n">OpenCodeApiParticipant</span>
+
+<span class="n">participant</span> <span class="o">=</span> <span class="n">OpenCodeApiParticipant</span><span class="p">(</span>
+    <span class="s2">"my-repo/opencode-api"</span><span class="p">,</span>
+    <span class="n">directory</span><span class="o">=</span><span class="s2">"/absolute/project"</span><span class="p">,</span>
+    <span class="n">endpoint</span><span class="o">=</span><span class="s2">"https://opencode.example"</span><span class="p">,</span>
+    <span class="n">username</span><span class="o">=</span><span class="s2">"opencode"</span><span class="p">,</span>
+    <span class="n">password_file</span><span class="o">=</span><span class="s2">"/run/secrets/opencode-server-password"</span><span class="p">,</span>
+<span class="p">)</span>
+</code></pre></div>
+<p>The password reader opens one owner-only regular file without following a
+symlink, validates the same descriptor, bounds its size, and never places the
+secret in the endpoint URL. Literal loopback HTTP is allowed. Remote cleartext
+HTTP is refused unless an application explicitly opts into
+<code>allow_insecure_http=True</code>; remote deployment should use HTTPS.</p>
+<h3 id="long-lived-server-and-run-attach">Long-lived server and <code>run --attach</code><a class="headerlink" href="#long-lived-server-and-run-attach" title="Permanent link">&para;</a></h3>
+<p>OpenCode itself can reuse a running server:</p>
+<div class="highlight"><pre><span></span><code><span class="nb">export</span><span class="w"> </span><span class="nv">OPENCODE_SERVER_PASSWORD</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span>&lt;<span class="w"> </span>/run/secrets/opencode-server-password<span class="k">)</span><span class="s2">"</span>
+opencode<span class="w"> </span>serve<span class="w"> </span>--hostname<span class="w"> </span><span class="m">127</span>.0.0.1<span class="w"> </span>--port<span class="w"> </span><span class="m">4096</span>
+
+opencode<span class="w"> </span>run<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--attach<span class="w"> </span>http://127.0.0.1:4096<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span><span class="s2">"Inspect the current task"</span>
+</code></pre></div>
+<p>Run the client in a separate shell with the same private environment value, or
+use the Synapse participants' <code>password_file</code> argument. Do not pass the password
+with OpenCode's <code>--password</code> flag because command-line arguments may be visible
+to other local processes.</p>
+<p>Prefer the API participant when Synapse must capture a returned answer.
+OpenCode 1.18.32's non-interactive <code>run --attach</code> path posts the prompt but
+returns before its event subscriber is awaited, so the real CLI can exit zero
+with empty stdout even though the server received and executed the prompt. The
+focused acceptance test pins that behaviour instead of treating an empty stream
+as a successful answer.</p>
+<p>The Synapse headless participant can be constructed with <code>attach=…</code> and an
+owner-only <code>password_file</code>; it passes Basic-auth values through the child
+environment. The audited launcher uses an empty standard input, a bounded
+version probe, and the configured turn deadline. The parser returns an error
+when the expected JSONL completion is absent.</p>
+<h2 id="acp-and-ide-integration">ACP and IDE integration<a class="headerlink" href="#acp-and-ide-integration" title="Permanent link">&para;</a></h2>
+<p>OpenCode 1.18.32 exposes an ACP subprocess:</p>
+<div class="highlight"><pre><span></span><code>opencode<span class="w"> </span>acp<span class="w"> </span>--cwd<span class="w"> </span>/absolute/project
+</code></pre></div>
+<p>It communicates as JSON-RPC over stdio. Acceptance verifies protocol version 1
+and the pinned agent version. The source declares session
+load/list/resume/close/fork capabilities, embedded context and image prompts,
+HTTP and SSE MCP capabilities, and optional <code>terminal-auth</code> metadata. The ACP
+process loads the same project configuration, so the installed Synapse MCP entry
+and native mutation plugin remain part of the OpenCode runtime.</p>
+<p>Current official OpenCode documentation supplies configurations for Zed,
+JetBrains IDEs, Avante.nvim, and CodeCompanion.nvim. The common launch contract
+is:</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">"agent_servers"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"OpenCode"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"command"</span><span class="p">:</span><span class="w"> </span><span class="s2">"opencode"</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">"args"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"acp"</span><span class="p">,</span><span class="w"> </span><span class="s2">"--cwd"</span><span class="p">,</span><span class="w"> </span><span class="s2">"/absolute/project"</span><span class="p">]</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>Use the editor's private environment or OpenCode auth store for model-provider
+credentials. Do not commit them into an ACP configuration. IDE permission UI is
+not a substitute for the native claim plugin; keep both enabled.</p>
+<h2 id="acceptance-and-supply-chain-gate">Acceptance and supply-chain gate<a class="headerlink" href="#acceptance-and-supply-chain-gate" title="Permanent link">&para;</a></h2>
+<p>The canonical compatibility source is
+<code>integrations/opencode/compatibility.json</code>.</p>
+<p>The workflows below define qualification profiles for the exact binary, client
+and runner pins in that manifest. A successful run qualifies the artifacts and
+isolated deterministic-provider workload recorded by that run; workflow source
+or a shared version label alone does not prove execution at a newer source
+revision. Requalify changed package or connector bytes with their matching
+profile before carrying forward an acceptance result.
+It binds the official repository, release tag and Git commit, all twelve
+published CLI archive digests, the five executable runner lanes, and every
+editor/runtime pin used by the real-client workflow. The strict verifier refuses
+unknown fields, missing platforms or editor components, changed release URLs or
+digests, tag-ref drift, draft/prerelease substitution, and runner-label drift:</p>
+<div class="highlight"><pre><span></span><code>python<span class="w"> </span>-m<span class="w"> </span>tools.opencode_compatibility_contract<span class="w"> </span>--check
+</code></pre></div>
+<p>The <code>opencode-compatibility</code> workflow verifies the pinned release against the
+official GitHub release and Git-ref APIs on every relevant push or pull request.
+Its weekly schedule also compares the pin with the latest stable release. A newer
+stable tag is an advisory update signal; it does not silently move the supported
+version. Any mutation of the immutable pinned release fails the job.</p>
+<p>Five host/architecture lanes download the official archive, verify its manifest
+SHA-256, require a bounded single regular root member, and create the binary
+through component-by-component no-follow parent traversal without overwriting an
+existing path. The downloaded process receives a minimal cross-platform
+environment allowlist with isolated home/config/temp roots rather than caller
+credentials. Each lane then requires CLI version 1.18.32 and performs a real ACP
+initialize exchange:</p>
+<table>
+<thead>
+<tr>
+<th>Platform artifact</th>
+<th>Public runner</th>
+<th>Gate</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Linux x64</td>
+<td><code>ubuntu-24.04</code></td>
+<td>Archive integrity + real ACP v1</td>
+</tr>
+<tr>
+<td>Linux arm64</td>
+<td><code>ubuntu-24.04-arm</code></td>
+<td>Archive integrity + real ACP v1</td>
+</tr>
+<tr>
+<td>macOS arm64</td>
+<td><code>macos-15</code></td>
+<td>Archive integrity + real ACP v1</td>
+</tr>
+<tr>
+<td>macOS x64</td>
+<td><code>macos-15-intel</code></td>
+<td>Archive integrity + real ACP v1</td>
+</tr>
+<tr>
+<td>Windows x64</td>
+<td><code>windows-2025</code></td>
+<td>Archive integrity + real ACP v1</td>
+</tr>
+</tbody>
+</table>
+<p>ZIP entry counts are bounded from the end record before Python materialises the
+central directory; tar streams have independent member, binary, and expanded-byte
+ceilings. Relative binary arguments are made absolute before the isolated ACP
+workspace changes directory. The remaining official Darwin x64 baseline, Linux x64 baseline, Linux musl,
+Linux baseline-musl, Linux arm64-musl, Windows arm64, and Windows x64 baseline
+archives remain digest-bound in the same manifest. They are not labelled as
+runtime-tested because GitHub-hosted jobs do not provide each corresponding
+runtime environment. Every executable lane must report the pinned <code>OpenCode</code>
+agent version, ACP protocol 1, HTTP and SSE MCP capabilities, and OpenCode's
+terminal-auth command metadata.</p>
+<p>The focused <code>opencode-integration</code> workflow installs the hash-locked Python
+dependency sets, pins OpenCode's official Linux x64 archive and extracted binary
+by SHA-256, verifies exact version 1.18.32, builds the wheel, checks its OpenCode
+modules, and runs only the OpenCode unit and real-process cohort.</p>
+<p>The required Python 3.12 coverage lane also installs that exact archive and
+executable, verifies their SHA-256 and version 1.18.32, and requires tmux before
+running the full suite. This exercises the existing native composer, startup
+and readback tests in the global coverage measurement; an absent optional
+OpenCode host in another interpreter lane does not qualify those paths.</p>
+<p>The separate <code>opencode-editor-e2e</code> workflow does not substitute a synthetic ACP
+peer for an editor. Four fail-closed jobs launch the real client process against
+the exact OpenCode binary and a local deterministic provider:</p>
+<table>
+<thead>
+<tr>
+<th>Lane</th>
+<th>Pinned client surface</th>
+<th>Required ACP <code>clientInfo</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Neovim</td>
+<td>Neovim 0.12.4 and CodeCompanion.nvim 19.19.0</td>
+<td><code>CodeCompanion.nvim</code> <code>1.0.0</code></td>
+</tr>
+<tr>
+<td>Emacs</td>
+<td>Emacs 29.3, Agent Shell 0.59.1, <code>acp.el</code> 0.12.2, and Shell Maker 0.93.5</td>
+<td><code>agent-shell</code> <code>0.59.1</code></td>
+</tr>
+<tr>
+<td>Zed</td>
+<td>Zed 1.10.3 under Xvfb through <code>agent::NewExternalAgentThread</code></td>
+<td><code>zed</code> <code>1.10.3+stable.324.0c54c414d522234de7298039708ffe85a116892a</code></td>
+</tr>
+<tr>
+<td>JetBrains</td>
+<td>IntelliJ IDEA 2026.2.1, AI Assistant 262.9437.185, and required Full Line Code Completion 262.9437.185 under Xvfb</td>
+<td><code>JetBrains.IntelliJ IDEA</code> <code>2026.2.1</code></td>
+</tr>
+</tbody>
+</table>
+<p>Version 2 of <code>integrations/opencode/compatibility.json</code> is authoritative for
+these ACP <code>clientInfo</code> tuples as well as the executable and plugin pins.
+Release archives are SHA-256 verified; editor plugins are checked out at exact
+commits or verified by archive hash and declared version. The JetBrains lane
+uses a single exact platform build (<code>262.9437.185</code>) for the IDE and both plugin
+archives, verifies AI Assistant's required Full Line dependency, completes the
+real pinned first-run data-sharing UI, and explicitly declines telemetry. Its
+driver requires the exact top-level <code>Data Sharing</code> title, fixed dialog geometry,
+and X11 root parent before any pointer input, so the nested <code>Content window</code>
+cannot receive an accidental click. It handles both the legacy transient and
+the 2026.2 integrated Islands onboarding, accepting only the exact pinned popup
+or 1400 by 1000 top-level project frame before the bounded <code>Skip</code> input. IDEA's
+JVM home is bound to the same isolated profile that owns the private <code>acp.json</code>.
+The driver starts with no active custom agent, opens the public
+<code>Acp.OpenConfiguration</code> action, enters and saves the exact owner-only agent
+configuration through IDEA, then proves that one local agent was reloaded. The
+repository owner records legal consent
+through the non-secret <code>JETBRAINS_USER_AGREEMENT_ACCEPTED_VERSION</code> repository
+variable. The driver accepts only the pinned <code>2.0</code> agreement, fails closed on a
+missing or different attestation, and still explicitly declines telemetry. A
+future agreement revision therefore requires a new affirmative owner decision
+and code review. The Zed lane opts into its documented software-rendered CI
+mode and completes the real isolated-project trust prompt. Each editor must
+identify itself with its exact wire name and version during ACP initialization,
+create exactly one session, deliver exactly one acceptance prompt, receive
+<code>end_turn</code>, and reach the deterministic provider. OpenCode must advertise its
+exact command-shaped terminal-auth method.
+The proxy records the editor's original capability, maps the standard
+<code>auth.terminal</code> opt-in to OpenCode's pinned legacy metadata, and injects that
+legacy opt-in only when the editor omitted it. An explicit false is never
+overridden, and the evidence records whether injection occurred. The same turn
+must prove the full governance chain: denied write before ownership, native
+OpenCode MCP discovery of <code>synapse_git_claim</code>, exact Git/path claim, allowed
+claimed write, receipt-bearing release, and denied write after release. The
+durable hub journal must retain exactly one matching claim, release, and
+assessment receipt.</p>
+<p>The JetBrains driver selects only a top-level project frame with the pinned
+geometry. Before configuration or chat input, it focuses the validated target
+and proves keyboard focus belongs to that frame or reaches it through a bounded,
+cycle-free X11 parent chain; only then does it use the current-focus XTEST path
+accepted by Swing. It opens the 2026.2 AI Chat hub and uses its provider-neutral
+<code>Continue to Chat</code> path without activating a JetBrains AI subscription or
+accepting additional service terms. The exact profile preselects
+<code>acp.synapse-opencode-e2e</code> with externally managed authentication and disables
+both custom and IDEA MCP forwarding. Lifecycle baselines bind each log's device
+and inode, reject replacement or truncation, and reject any post-baseline chat
+or process event for another agent. After configuration reload, the observed
+2026.2 schedules may expose zero or one dormant replay controller, but no
+process or trace. Opening the chat must then produce exactly one local process
+and base trace while still allowing only zero or one controller. Before any
+prompt input the driver waits for the IDE's own readiness: the chat's replay
+controller in the IDE log, <code>session/new</code> and its successful response in the
+trace, and the required plugin check, the started client session and the
+agent's command list in the IDE log. A prompt typed earlier lands on the
+agent-selection screen and is lost. Only then does it type the first real
+prompt, which must produce <code>session/prompt</code> and its successful response while
+cardinality remains exactly one. Screenshots are written through owner-only temporary regular files and
+sealed to previously absent destinations. The generated IDEA ACP entry refuses
+an empty or relative proxy executable. IDEA starts as an isolated process-group
+leader;
+cleanup terminates every helper with bounded
+<code>SIGTERM</code>/<code>SIGKILL</code> escalation. Its ACP initialization phase, session creation
+and readiness included, has a bounded three-minute budget for delayed plugin
+continuations on loaded headless hosts
+and a separate five-minute startup budget for first-run, project loading, and
+plugin discovery under bounded host contention;
+every X11 subprocess receives the lesser of its ten-second ceiling and the
+phase's remaining absolute time, including commands inside candidate-window
+loops. The prompt phase begins before composer focus and submission. The parent
+runner therefore derives a 920-second cap from 750 seconds of bounded phases,
+two 15-second standalone evidence attempts (final capture and cleanup fallback),
+20 seconds of complete process-group cleanup, and a separate two-minute
+supervision margin. Evidence-capture and termination failures are aggregated,
+and capture failure cannot skip termination. The outer
+editor journey always uninstalls the temporary project adapter and verifies the
+original OpenCode configuration was restored, including when the editor or
+evidence assertion fails.</p>
+<p>Missing clients, changed identity names or versions, changed capabilities,
+malformed or replayed traffic, unknown response IDs, absent responses, unsafe
+evidence paths, leaked prompt content, a wrong OpenCode/model version, or any
+governance mismatch fails the selected job. GUI lanes wait for observable ACP
+session state rather than fixed delays. The evidence proxy writes a private
+bounded JSONL trace containing protocol metadata and only the prompt's byte
+length and SHA-256 digest, never its content. A response must contain exactly
+one of <code>result</code> or <code>error</code>; errors require an integer code and non-empty message,
+and malformed responses are rejected before their pending request is consumed.
+The Emacs lane also waits until both Agent Shell's active-request tracker and
+the underlying <code>acp.el</code> pending-request map remain empty for a continuous
+bounded interval before killing its buffer, so the post-turn <code>session/list</code>
+title refresh cannot be truncated from the evidence stream. The transport wait
+is isolated from the real-client script and exercised by batch ERT in the exact
+pinned Emacs CI lane, including independent busy trackers, stability-window
+reset, activity created by the threshold-crossing output service, and deadline
+exhaustion.</p>
+<p>All four editor lanes are <strong>required</strong> and gate the workflow. Neovim and Emacs
+use their headless clients. Zed and JetBrains run their pinned real GUI clients
+under Xvfb and target validated X11 windows directly, so they do not depend on a
+desktop accessibility bus or window manager. Zed 1.10.3's <code>--user-data-dir</code>
+contract places the isolated settings and keymap in <code>&lt;data-dir&gt;/config</code>; the
+driver writes that exact profile with owner-only modes and invokes a dedicated
+<code>ctrl-alt-shift-f12</code> binding that does not fall through to Zed's built-in
+remote-project shortcut. Its X11 driver intersects anchored class and instance
+selectors, requires pinned Zed's exact project-root title shape, and binds the
+window's <code>_NET_WM_PID</code> to the isolated driver process group. Both WM_CLASS
+fields must equal pinned stable app ID <code>dev.zed.Zed</code>; that identity is part of
+the machine-readable compatibility contract. Title-only windows and unrelated
+Zed processes cannot receive input. Before prompt input the driver focuses the
+owned frame, requires the successful <code>session/new</code> response and initial
+<code>session/update</code>, re-reads the exact raw X11 input-focus XID, and only then types
+through a modifier-cleared current-focus XTEST path at a bounded key rate. It
+re-proves focus immediately before current-focus submission. Startup, session,
+and prompt input each use absolute deadlines; the derived 305-second parent cap
+also reserves both screenshot attempts, direct leader cleanup, complete
+driver/editor/proxy/helper process-group cleanup, and a separate supervision
+margin. JetBrains retries a batched selector snapshot only when every diagnostic
+line forms the canonical disappearing-window <code>BadWindow</code> plus
+<code>X_GetWindowAttributes</code> report, and only three times. Mixed, prefixed, duplicate,
+or unknown diagnostics are fatal. A persistent race or any other timeout,
+transport, warning, malformed output, or ownership ambiguity still fails closed.
+JetBrains pastes the acceptance prompt as a single UTF-8 clipboard transfer
+inside its private Xvfb display. The driver waits for exact clipboard readback,
+keeps the selection owner alive through paste, then reaps it. The ACP trace
+still requires the original prompt's exact byte length and SHA-256; simulated
+character input cannot silently truncate the accepted prompt.
+A failed Zed or JetBrains real-client turn therefore fails the matrix and the
+workflow rather than being hidden by <code>continue-on-error</code>.</p>
+<p>The real-process suite uses isolated home/config/data/state/cache roots and a
+local scripted provider. Successful runs of the named profiles exercise:</p>
+<ul>
+<li>local JSONL turns and an ACP initialize handshake;</li>
+<li>real CodeCompanion.nvim, Agent Shell, Zed, and JetBrains AI Assistant ACP
+  governance turns in their dedicated public-CI lanes;</li>
+<li>Basic-auth refusal, authenticated <code>run --attach</code> prompt delivery, direct API
+  answer capture, and session behaviour;</li>
+<li>adapter install/status/upgrade/uninstall ownership;</li>
+<li>denied-before, claimed-and-allowed, receipt-release, and denied-after native
+  writes driven through each real editor and OpenCode's own MCP catalog; and</li>
+<li>preservation of unrelated OpenCode configuration.</li>
+</ul>
+<p>These checks validate the pinned connector boundaries. They do not certify an
+external model account, unpinned or arbitrary OpenCode/editor builds, the seven
+integrity-only archive variants, remote TLS termination, or filesystem
+isolation.</p>
+<h2 id="source-references">Source references<a class="headerlink" href="#source-references" title="Permanent link">&para;</a></h2>
+<ul>
+<li><a href="https://github.com/anomalyco/opencode/releases/tag/v1.18.32">OpenCode 1.18.32 release</a></li>
+<li><a href="https://opencode.ai/docs/mcp-servers/">OpenCode MCP configuration</a></li>
+<li><a href="https://opencode.ai/docs/acp/">OpenCode ACP support</a></li>
+<li><a href="https://opencode.ai/docs/cli/">OpenCode CLI</a></li>
+<li><a href="https://www.jetbrains.com/help/ai-assistant/acp.html">JetBrains ACP agents</a></li>
+<li><a href="https://zed.dev/docs/ai/external-agents">Zed external agents</a></li>
+<li><a href="../claim-guard-hooks/">Provider file-edit claim hooks</a></li>
+<li><a href="../mcp/">MCP server face</a></li>
+</ul>
+<p>A Git claim timeout is an <strong>unknown outcome</strong> (exit <code>3</code>), not proof of denial. Use <code>--confirm-only</code> with the original identity and scope to verify an exact live lease without replaying a mutation. <a href="../git-claims/#claim-outcomes-and-recovery">Claim recovery</a>.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      &copy; 1998–2026 Miroslav Šotek &middot; <a href='https://www.anulum.li'>anulum.li</a>
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["content.code.copy", "navigation.instant", "navigation.tabs", "navigation.top", "navigation.tracking", "search.highlight", "search.suggest", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>

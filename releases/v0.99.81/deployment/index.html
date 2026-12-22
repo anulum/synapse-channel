@@ -1,0 +1,6969 @@
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+        <meta name="description" content="Local-first multi-agent coordination bus">
+      
+      
+        <meta name="author" content="Miroslav Šotek">
+      
+      
+        <link rel="canonical" href="https://anulum.github.io/synapse-channel/releases/v0.99.81/deployment/">
+      
+      
+        <link rel="prev" href="../examples/">
+      
+      
+        <link rel="next" href="../observability/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../assets/images/favicon.png">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+    
+    
+      
+        <title>Deployment - SYNAPSE CHANNEL</title>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/stylesheets/main.57a0d79d.min.css">
+      
+        
+        <link rel="stylesheet" href="../assets/stylesheets/palette.fb2fffe2.min.css">
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Inter:300,300i,400,400i,700,700i%7CJetBrains+Mono:400,400i,700,700i&display=fallback">
+        <style>:root{--md-text-font:"Inter";--md-code-font:"JetBrains Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../assets/_mkdocstrings.css">
+    
+    <script>__md_scope=new URL("..",location),__md_hash=e=>[...e].reduce(((e,_)=>(e<<5)-e+_.charCodeAt(0)),0),__md_get=(e,_=localStorage,t=__md_scope)=>JSON.parse(_.getItem(t.pathname+"."+e)),__md_set=(e,_,t=localStorage,a=__md_scope)=>{try{t.setItem(a.pathname+"."+e,JSON.stringify(_))}catch(e){}}</script>
+    
+      
+
+    
+    
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="deep-purple" data-md-color-accent="amber">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer"></label>
+    <div data-md-component="skip">
+      
+        
+        <a href="#deployment" class="md-skip">
+          Skip to content
+        </a>
+      
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+      <div data-md-color-scheme="default" data-md-component="outdated" hidden>
+        
+      </div>
+    
+    
+      
+
+<header class="md-header" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href=".." title="SYNAPSE CHANNEL" class="md-header__button md-logo" aria-label="SYNAPSE CHANNEL" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            SYNAPSE CHANNEL
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Deployment
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="default" data-md-color-primary="deep-purple" data-md-color-accent="amber"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="m17.75 4.09-2.53 1.94.91 3.06-2.63-1.81-2.63 1.81.91-3.06-2.53-1.94L12.44 4l1.06-3 1.06 3zm3.5 6.91-1.64 1.25.59 1.98-1.7-1.17-1.7 1.17.59-1.98L15.75 11l2.06-.05L18.5 9l.69 1.95zm-2.28 4.95c.83-.08 1.72 1.1 1.19 1.85-.32.45-.66.87-1.08 1.27C15.17 23 8.84 23 4.94 19.07c-3.91-3.9-3.91-10.24 0-14.14.4-.4.82-.76 1.27-1.08.75-.53 1.93.36 1.85 1.19-.27 2.86.69 5.83 2.89 8.02a9.96 9.96 0 0 0 8.02 2.89m-1.64 2.02a12.08 12.08 0 0 1-7.8-3.47c-2.17-2.19-3.33-5-3.49-7.82-2.81 3.14-2.7 7.96.31 10.98 3.02 3.01 7.84 3.12 10.98.31"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="" data-md-color-scheme="slate" data-md-color-primary="deep-purple" data-md-color-accent="amber"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 7a5 5 0 0 1 5 5 5 5 0 0 1-5 5 5 5 0 0 1-5-5 5 5 0 0 1 5-5m0 2a3 3 0 0 0-3 3 3 3 0 0 0 3 3 3 3 0 0 0 3-3 3 3 0 0 0-3-3m0-7 2.39 3.42C13.65 5.15 12.84 5 12 5s-1.65.15-2.39.42zM3.34 7l4.16-.35A7.2 7.2 0 0 0 5.94 8.5c-.44.74-.69 1.5-.83 2.29zm.02 10 1.76-3.77a7.131 7.131 0 0 0 2.38 4.14zM20.65 7l-1.77 3.79a7.02 7.02 0 0 0-2.38-4.15zm-.01 10-4.14.36c.59-.51 1.12-1.14 1.54-1.86.42-.73.69-1.5.83-2.29zM12 22l-2.41-3.44c.74.27 1.55.44 2.41.44.82 0 1.63-.17 2.37-.44z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog">
+  <label class="md-search__overlay" for="__search"></label>
+  <div class="md-search__inner" role="search">
+    <form class="md-search__form" name="search">
+      <input type="text" class="md-search__input" name="query" aria-label="Search" placeholder="Search" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" data-md-component="search-query" required>
+      <label class="md-search__icon md-icon" for="__search">
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.52 6.52 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5"/></svg>
+        
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M20 11v2H8l5.5 5.5-1.42 1.42L4.16 12l7.92-7.92L13.5 5.5 8 11z"/></svg>
+      </label>
+      <nav class="md-search__options" aria-label="Search">
+        
+        <button type="reset" class="md-search__icon md-icon" title="Clear" aria-label="Clear" tabindex="-1">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </nav>
+      
+        <div class="md-search__suggest" data-md-component="search-suggest"></div>
+      
+    </form>
+    <div class="md-search__output">
+      <div class="md-search__scrollwrap" tabindex="0" data-md-scrollfix>
+        <div class="md-search-result" data-md-component="search-result">
+          <div class="md-search-result__meta">
+            Initializing search
+          </div>
+          <ol class="md-search-result__list" role="presentation"></ol>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      
+    
+    
+      <div class="md-header__source">
+        <a href="https://github.com/anulum/synapse-channel" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    anulum/synapse-channel
+  </div>
+</a>
+      </div>
+    
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+            
+<nav class="md-tabs" aria-label="Tabs" data-md-component="tabs">
+  <div class="md-grid">
+    <ul class="md-tabs__list">
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href=".." class="md-tabs__link">
+        
+  
+  
+    
+  
+  Home
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../why-synapse/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Why SYNAPSE
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../mission-critical/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Mission-critical workflows
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../ecosystem/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Group and project map
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../terminal-label/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Terminal label
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../wake-relay/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Wake relay
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../execution-outcomes/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Execution outcomes
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../integrator-contract/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Integrator contract
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../effect-suite/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Effect-safety suite
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../operations/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Operations catalogue
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../contract-conflicts/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Contract conflicts
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../narrow-waist-contracts/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Narrow-waist contracts
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../installation/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Installation
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../build-identity/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Build identity
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../machine-readable-setup/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Machine-readable setup
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../quickstart/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Quick start
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../tutorial/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Tutorial
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../use-cases/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Use cases
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../comparison/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  How it compares
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../integration-demos/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Integration demos
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../interop/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Official-client interop lane
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../go-client/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Go client
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../js-client/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  TypeScript/JavaScript client
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../cross-agent-adapter-kits/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Cross-agent adapter kits
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../opencode/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  OpenCode bridge
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../pi/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  pi participant
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../vendor-watch/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Vendor compatibility watch
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../vendor-discovery/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Vendor and provider discovery
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../provider_matrix/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Model provider matrix
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../provider_pricing/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Provider pricing and budgets
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../claim-guard-hooks/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Provider file-edit claim hooks
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../continuity-hooks/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Claude Code continuity hooks
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../coordination-model/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Coordination model
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../coordination-spec/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Coordination specification
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../formal-verification/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Formal verification
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../invariant-conformance/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Invariant conformance
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../guarantee-register/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Guarantee register
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../agent-air-traffic-control/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Agent Air Traffic Control
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../protocol/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Wire protocol
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../delivery-journal-recovery/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Delivery journal recovery
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../delivery-matrix/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Delivery matrix
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../coverage/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Checking the coverage figure
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../coverage-debt/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Files below 100 % coverage
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../attachments/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Scoped attachments
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../api-stability/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  API and wire stability
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../migration-1.0/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Migration to 1.0
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../streaming/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Bounded streaming responses
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../workflows/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Declarative workflows
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../cockpit/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Cockpit user guide
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../attention/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Local attention queue
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../review-feedback/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Review feedback to the author
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../verdicts/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Verdicts and corrections
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../studio/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Studio
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../cli/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  CLI reference
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../participant-memory/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Participant memory recall
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../entitlements/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Local account and quota ledger
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../public-surface/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Public surface and stability
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../mcp/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  MCP server
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../mcp-http/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  HTTP MCP
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../mcp-gate/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  MCP bearer gate
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../mcp-registry/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Signed MCP registry
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../grok-remote/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Remote Grok connector
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../git-claims/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Git-native claims
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../policy-engine/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Policy engine
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../agent-trust-graph/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Agent trust graph
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../paranoid-mode/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Paranoid mode
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../team-secure/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Team-secure mode
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../secure-mode/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Secure mode
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../at-rest-encryption/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  At-rest encryption
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../end-to-end-encrypted-channels/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Encrypted channels
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../private-channels/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Private channels
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../differential-privacy-blackboard/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Differential privacy blackboard
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../signed-events-mtls/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Signed events and mTLS
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../aef-verification/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Verifying AEF evidence offline
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../crypto-agility/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Crypto agility
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../export/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Exporting the journal
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../per-message-authentication/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Per-message authentication
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../identity-and-acl/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Identity and ACL
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../signed-capability-cards/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Signed capability cards
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../sandboxed-tools-and-marketplace/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Sandboxed tools and marketplace
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../wasm-sandbox-getting-started/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  WASM sandbox getting started
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../sandbox-threat-model/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  WASM sandbox threat model
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../federated-trust-model/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Federated trust model
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../multi-hub-sync/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Multi-hub sync (CRDT) research
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../managed-github-app/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Managed GitHub App
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../recipes/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Recipes
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../guardrails/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Local guardrails
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../examples/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Examples
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+    
+  
+  
+    <li class="md-tabs__item md-tabs__item--active">
+      <a href="./" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Deployment
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../observability/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Observability
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../compliance/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Retained-log observations
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../reputation/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Advisory agent ranking
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../a2a-validation-receipts/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  A2A validation receipts
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../a2a-deployment-threat-model/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  A2A deployment threat model
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../a2a-conformance/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  A2A conformance matrix
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../protocol-conformance-tests/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Protocol conformance tests
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../benchmarks/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Benchmarks
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../api/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  API reference
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../troubleshooting/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Troubleshooting
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../faq/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  FAQ
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../glossary/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Glossary
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../changelog/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Changelog
+
+      </a>
+    </li>
+  
+
+      
+        
+  
+  
+  
+  
+    <li class="md-tabs__item">
+      <a href="../commercial/" class="md-tabs__link">
+        
+  
+  
+    
+  
+  Commercial use
+
+      </a>
+    </li>
+  
+
+      
+    </ul>
+  </div>
+</nav>
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+  
+
+
+<nav class="md-nav md-nav--primary md-nav--lifted" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href=".." title="SYNAPSE CHANNEL" class="md-nav__button md-logo" aria-label="SYNAPSE CHANNEL" data-md-component="logo">
+      
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a3 3 0 0 0 3-3 3 3 0 0 0-3-3 3 3 0 0 0-3 3 3 3 0 0 0 3 3m0 3.54C9.64 9.35 6.5 8 3 8v11c3.5 0 6.64 1.35 9 3.54 2.36-2.19 5.5-3.54 9-3.54V8c-3.5 0-6.64 1.35-9 3.54"/></svg>
+
+    </a>
+    SYNAPSE CHANNEL
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/anulum/synapse-channel" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.1.0 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2025 Fonticons, Inc.--><path d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    anulum/synapse-channel
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href=".." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Home
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../why-synapse/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Why SYNAPSE
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mission-critical/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Mission-critical workflows
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../ecosystem/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Group and project map
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../terminal-label/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Terminal label
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wake-relay/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Wake relay
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../execution-outcomes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Execution outcomes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../integrator-contract/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Integrator contract
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../effect-suite/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Effect-safety suite
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../operations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Operations catalogue
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../contract-conflicts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Contract conflicts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../narrow-waist-contracts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Narrow-waist contracts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../installation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Installation
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../build-identity/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Build identity
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../machine-readable-setup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Machine-readable setup
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../quickstart/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Quick start
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorial/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Tutorial
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../use-cases/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Use cases
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../comparison/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    How it compares
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../integration-demos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Integration demos
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../interop/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Official-client interop lane
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../go-client/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Go client
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../js-client/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    TypeScript/JavaScript client
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cross-agent-adapter-kits/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cross-agent adapter kits
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../opencode/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    OpenCode bridge
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../pi/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    pi participant
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../vendor-watch/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vendor compatibility watch
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../vendor-discovery/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Vendor and provider discovery
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../provider_matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Model provider matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../provider_pricing/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Provider pricing and budgets
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../claim-guard-hooks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Provider file-edit claim hooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../continuity-hooks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Claude Code continuity hooks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../coordination-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Coordination model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../coordination-spec/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Coordination specification
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../formal-verification/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Formal verification
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../invariant-conformance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Invariant conformance
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guarantee-register/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guarantee register
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../agent-air-traffic-control/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent Air Traffic Control
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../protocol/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Wire protocol
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../delivery-journal-recovery/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Delivery journal recovery
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../delivery-matrix/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Delivery matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../coverage/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Checking the coverage figure
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../coverage-debt/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Files below 100 % coverage
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../attachments/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Scoped attachments
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api-stability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API and wire stability
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../migration-1.0/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Migration to 1.0
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../streaming/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Bounded streaming responses
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../workflows/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Declarative workflows
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cockpit/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Cockpit user guide
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../attention/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Local attention queue
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../review-feedback/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Review feedback to the author
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../verdicts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Verdicts and corrections
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../studio/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Studio
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../cli/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    CLI reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../participant-memory/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Participant memory recall
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../entitlements/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Local account and quota ledger
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../public-surface/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Public surface and stability
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mcp/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MCP server
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mcp-http/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    HTTP MCP
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mcp-gate/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    MCP bearer gate
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../mcp-registry/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Signed MCP registry
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../grok-remote/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Remote Grok connector
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../git-claims/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Git-native claims
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../policy-engine/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Policy engine
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../agent-trust-graph/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Agent trust graph
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../paranoid-mode/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Paranoid mode
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../team-secure/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Team-secure mode
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../secure-mode/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Secure mode
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../at-rest-encryption/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    At-rest encryption
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../end-to-end-encrypted-channels/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Encrypted channels
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../private-channels/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Private channels
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../differential-privacy-blackboard/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Differential privacy blackboard
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../signed-events-mtls/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Signed events and mTLS
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../aef-verification/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Verifying AEF evidence offline
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../crypto-agility/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Crypto agility
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../export/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Exporting the journal
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../per-message-authentication/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Per-message authentication
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../identity-and-acl/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Identity and ACL
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../signed-capability-cards/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Signed capability cards
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sandboxed-tools-and-marketplace/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Sandboxed tools and marketplace
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../wasm-sandbox-getting-started/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    WASM sandbox getting started
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../sandbox-threat-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    WASM sandbox threat model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../federated-trust-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Federated trust model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../multi-hub-sync/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Multi-hub sync (CRDT) research
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../managed-github-app/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Managed GitHub App
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../recipes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Recipes
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../guardrails/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Local guardrails
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Examples
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Deployment
+  
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="./" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Deployment
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#local-automatic-startup-systemd-user-service" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Local automatic startup (systemd user service)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Local automatic startup (systemd user service)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#sandboxing-of-the-generated-units" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sandboxing of the generated units
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#permanent-waiter-synapse-arm-install" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Permanent waiter (synapse arm install)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#unattended-active-waker-synapse-waker" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Unattended active waker (synapse waker)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#provider-independent-presence" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Provider-independent presence
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#provider-neutral-worker-session" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Provider-neutral worker session
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#codex-tmux-wake-transport" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Codex tmux wake transport
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Codex tmux wake transport">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#providersession-compatibility-without-terminal-downtime" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Provider/session compatibility without terminal downtime
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fresh-terminal-auto-connect" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fresh terminal auto-connect
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Fresh terminal auto-connect">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#verifying-a-local-upgrade" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verifying a local upgrade
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#container" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Container
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#exposure-and-security" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Exposure and security
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#persistence-and-backups" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Persistence and backups
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Persistence and backups">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#store-format-and-the-way-back" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Store format and the way back
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#mailboxes-nobody-collects" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Mailboxes nobody collects
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#when-the-hub-stops-on-its-own" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When the hub stops on its own
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#start-budgets-when-a-unit-stops-trying" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Start budgets: when a unit stops trying
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#seeing-what-needs-attention-synapse-service-status" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Seeing what needs attention: synapse service status
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-tmux-server-and-unit-stops" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The tmux server and unit stops
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#restarting-the-hub-safely" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Restarting the hub safely
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Restarting the hub safely">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#one-job-checked-before-and-after-synapse-service-hub-restart" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        One job, checked before and after: synapse service hub-restart
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#warm-start-reconnect-storm-mass-waiter-re-arm" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Warm-start reconnect storm (mass waiter re-arm)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#large-local-fleets-and-connection-limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Large local fleets and connection limits
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#outbound-backpressure" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Outbound backpressure
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#claim-quota-principals" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Claim-quota principals
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fleet-wide-announcements" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fleet-wide announcements
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../observability/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Observability
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../compliance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Retained-log observations
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reputation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Advisory agent ranking
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../a2a-validation-receipts/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A2A validation receipts
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../a2a-deployment-threat-model/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A2A deployment threat model
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../a2a-conformance/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    A2A conformance matrix
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../protocol-conformance-tests/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Protocol conformance tests
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../benchmarks/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Benchmarks
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../api/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    API reference
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../troubleshooting/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Troubleshooting
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../faq/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    FAQ
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../glossary/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Glossary
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Changelog
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../commercial/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Commercial use
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+<nav class="md-nav md-nav--secondary" aria-label="Table of contents">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      Table of contents
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#local-automatic-startup-systemd-user-service" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Local automatic startup (systemd user service)
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Local automatic startup (systemd user service)">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#sandboxing-of-the-generated-units" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Sandboxing of the generated units
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#permanent-waiter-synapse-arm-install" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Permanent waiter (synapse arm install)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#unattended-active-waker-synapse-waker" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Unattended active waker (synapse waker)
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#provider-independent-presence" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Provider-independent presence
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#provider-neutral-worker-session" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Provider-neutral worker session
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#codex-tmux-wake-transport" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Codex tmux wake transport
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Codex tmux wake transport">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#providersession-compatibility-without-terminal-downtime" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Provider/session compatibility without terminal downtime
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fresh-terminal-auto-connect" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fresh terminal auto-connect
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Fresh terminal auto-connect">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#verifying-a-local-upgrade" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Verifying a local upgrade
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#container" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Container
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#exposure-and-security" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Exposure and security
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#persistence-and-backups" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Persistence and backups
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Persistence and backups">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#store-format-and-the-way-back" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Store format and the way back
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#mailboxes-nobody-collects" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Mailboxes nobody collects
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#when-the-hub-stops-on-its-own" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        When the hub stops on its own
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#start-budgets-when-a-unit-stops-trying" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Start budgets: when a unit stops trying
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#seeing-what-needs-attention-synapse-service-status" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Seeing what needs attention: synapse service status
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#the-tmux-server-and-unit-stops" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        The tmux server and unit stops
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#restarting-the-hub-safely" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Restarting the hub safely
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Restarting the hub safely">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#one-job-checked-before-and-after-synapse-service-hub-restart" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        One job, checked before and after: synapse service hub-restart
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#warm-start-reconnect-storm-mass-waiter-re-arm" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Warm-start reconnect storm (mass waiter re-arm)
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#large-local-fleets-and-connection-limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Large local fleets and connection limits
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#outbound-backpressure" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Outbound backpressure
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#claim-quota-principals" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Claim-quota principals
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#fleet-wide-announcements" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fleet-wide announcements
+      
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                
+                  
+
+
+  
+  
+
+
+<!--
+SPDX-License-Identifier: AGPL-3.0-or-later
+Commercial license available
+© Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+© Code 2020–2026 Miroslav Šotek. All rights reserved.
+ORCID: 0009-0009-3560-0851
+Contact: www.anulum.li | protoscience@anulum.li
+-->
+
+<h1 id="deployment">Deployment<a class="headerlink" href="#deployment" title="Permanent link">&para;</a></h1>
+<p>The hub is the only required shared long-running piece; workers and human clients
+connect to it. Optional per-project presence, passive waiter, and exact-seat
+active-waker user services keep local reachability and delivery alive. Run one
+hub per coordinating group.</p>
+<h2 id="local-automatic-startup-systemd-user-service">Local automatic startup (systemd user service)<a class="headerlink" href="#local-automatic-startup-systemd-user-service" title="Permanent link">&para;</a></h2>
+<p>The local-first default is a per-user service that starts the hub on login and
+requests automatic restart, without root. Availability still depends on the
+user service manager, session or linger configuration, resources and successful
+hub startup; a restart policy does not guarantee uninterrupted communication.</p>
+<div class="highlight"><pre><span></span><code>pipx<span class="w"> </span>install<span class="w"> </span>synapse-channel
+synapse<span class="w"> </span>init<span class="w"> </span>--project<span class="w"> </span>myproject<span class="w"> </span>--identity<span class="w"> </span>myproject/worker<span class="w"> </span>--start-user-services
+systemctl<span class="w"> </span>--user<span class="w"> </span>status<span class="w"> </span>synapse-hub
+</code></pre></div>
+<p>The hub then listens on <code>ws://localhost:8876</code>, persists to <code>~/synapse/hub.db</code>, and
+mirrors the channel to <code>~/synapse/feed.ndjson</code>. To survive a full logout (no
+session open), enable lingering once: <code>loginctl enable-linger "$USER"</code>.</p>
+<p>If you prefer to inspect before installing, run:</p>
+<div class="highlight"><pre><span></span><code>synapse<span class="w"> </span>init<span class="w"> </span>--project<span class="w"> </span>myproject<span class="w"> </span>--identity<span class="w"> </span>myproject/worker
+</code></pre></div>
+<p>It prints exact <code>systemctl --user</code> commands. <code>synapse git-init</code> accepts the same
+<code>--install-user-services</code> and <code>--start-user-services</code> flags, so claim-aware git
+setup can also write/start the hub, presence, and passive wake-listener units.</p>
+<p>If <code>git-init</code> cannot write a unit after Git setup, it reports the error
+and exits with code 2. Check <code>~/.config/systemd/user/</code> for a conflicting
+path or missing write permission. Earlier units may already exist. Preserve
+local files, correct the problem and repeat the command. The Git hooks
+and guide remain in place.</p>
+<p>Each service command has a 30-second deadline. On timeout, Synapse stops
+sending subsequent setup commands. The user manager may still be carrying
+out a request it received, so check the affected units before retrying.
+The active provider bridge is intentionally separate and requires an explicit
+<code>synapse waker install</code> for each exact seat.</p>
+<h3 id="sandboxing-of-the-generated-units">Sandboxing of the generated units<a class="headerlink" href="#sandboxing-of-the-generated-units" title="Permanent link">&para;</a></h3>
+<p>Every generated unit (hub, presence, passive wake listener, active waker) ships
+a systemd sandbox
+block: <code>ProtectSystem=strict</code> with <code>ProtectHome=read-only</code> makes the whole
+filesystem read-only to the service except its declared <code>ReadWritePaths=</code> —
+<code>~/synapse</code> (event store, relay feed, mailbox cursors, owner leases) and, for
+connecting clients, <code>~/.local/share/synapse</code> (the trust-on-first-use machine
+key). <code>PrivateTmp</code>, <code>NoNewPrivileges</code>, <code>UMask=0077</code>, namespace/realtime/SUID
+restrictions, and a per-role <code>LimitNOFILE</code> (65536 hub, 4096 listeners) complete
+the set. The block is the strongest one a <em>user</em> service manager can apply:
+directives that need capability-bounding-set changes (<code>ProtectClock=</code>,
+<code>ProtectKernelModules=</code>, <code>PrivateDevices=</code>, <code>CapabilityBoundingSet=</code>) fail at
+spawn with <code>218/CAPABILITIES</code> under <code>systemd --user</code>, so they are deliberately
+absent — one shared module (<code>synapse_channel/service_hardening.py</code>) owns the
+set, and the checked-in <code>deploy/*.service</code> templates are test-pinned to it.
+The install paths create the writable directories up front because
+<code>ReadWritePaths=</code> refuses to mount a path that does not exist. Measured with
+<code>systemd-analyze security --user</code> on a live workstation, the block moves a
+service from 9.8 (UNSAFE) to 7.4 (MEDIUM); the residual score reflects the
+user-manager capability ceiling, not missing configuration.</p>
+<h2 id="permanent-waiter-synapse-arm-install">Permanent waiter (<code>synapse arm install</code>)<a class="headerlink" href="#permanent-waiter-synapse-arm-install" title="Permanent link">&para;</a></h2>
+<p>Install only the exact-identity waiter when the hub already exists or lives on
+another machine:</p>
+<div class="highlight"><pre><span></span><code><span class="c1"># Inspect/write first; this does not install or start a hub.</span>
+synapse<span class="w"> </span>arm<span class="w"> </span>install<span class="w"> </span>--identity<span class="w"> </span>myproject/worker
+
+<span class="c1"># Write, reload systemd, and enable the escaped identity instance now.</span>
+synapse<span class="w"> </span>arm<span class="w"> </span>install<span class="w"> </span>--identity<span class="w"> </span>myproject/worker<span class="w"> </span>--start
+systemctl<span class="w"> </span>--user<span class="w"> </span>status<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>systemd-escape<span class="w"> </span>--template<span class="o">=</span>synapse-arm@.service<span class="w"> </span>--<span class="w"> </span><span class="s1">'myproject/worker'</span><span class="k">)</span><span class="s2">"</span>
+</code></pre></div>
+<p>The generated user template runs <code>synapse arm --mailbox</code>, has
+<code>Restart=always</code> within a <a href="#start-budgets-when-a-unit-stops-trying">start budget</a>,
+and is enabled under <code>default.target</code>. It therefore survives
+terminal closure and recovers directed messages that landed during reconnect
+gaps. Enable lingering once with <code>loginctl enable-linger "$USER"</code> if it must
+remain up after every login session closes. To remove it, disable the same
+escaped instance with <code>systemctl --user disable --now ...</code>; the shared template
+can remain for other identities.</p>
+<p>Receiver roles have distinct names and may coexist for one identity. The
+permanent mailbox arm keeps <code>&lt;identity&gt;-rx</code>; <code>agent-tmux wait</code> registers
+<code>&lt;identity&gt;-pane-rx</code>. Both wait for the bare identity, but one owns durable gap
+replay and the other owns active pane injection, so neither takes over the
+other's socket. A plain non-mailbox arm still yields when an active provider is
+detected because it adds no durable function. Existing installed services pick
+up this arbitration only after an explicitly authorised package update and
+service restart; installation does not restart unrelated live units.</p>
+<p>Keep each waiter PID file to one positive decimal PID (1 to 2147483647,
+at most ten ASCII digits, optionally followed by LF or CRLF). A damaged
+record does not establish that a provider is running. If <code>worker-session</code>
+cannot read an existing record, check the runtime directory and file
+permissions. Startup reports the I/O error to avoid launching a duplicate.</p>
+<p>For a remote or secured hub, bake the URI and a protected token-file path into
+the unit:</p>
+<div class="highlight"><pre><span></span><code>chmod<span class="w"> </span><span class="m">600</span><span class="w"> </span>~/.config/synapse/token
+synapse<span class="w"> </span>arm<span class="w"> </span>install<span class="w"> </span>--identity<span class="w"> </span>myproject/worker<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--uri<span class="w"> </span>wss://hub.example:8876<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--token-file<span class="w"> </span>~/.config/synapse/token<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--start
+</code></pre></div>
+<p>The installer stores an absolute token-file path in the unit, never the secret.
+It refuses a raw <code>--token</code> or ambient
+<code>SYNAPSE_TOKEN</code> because embedding either in a persistent unit would expose the
+credential. <code>--start</code> returns nonzero if <code>systemd-escape</code>, <code>daemon-reload</code>, or
+<code>enable --now</code> fails; a write-only install prints the exact follow-up commands.</p>
+<p>This service is a permanent, model-token-free passive receiver: it keeps the exact
+identity's mailbox reachable and writes wakes to the user journal, but does not
+paste untrusted message bodies into a model terminal or spend provider tokens.
+Use <code>agent-tmux</code>/<code>codex-tmux</code> when a running terminal provider also needs a fixed
+safe prompt. The bridge submits only after two provider-specific idle-composer
+probes; modal, busy, unknown, or ambiguous panes receive no key and retain a
+durable local pending wake for a later safe retry. After Enter, it also requires
+observable prompt consumption. If asynchronous provider startup ignores the key,
+the same staged prompt remains pending and only Enter is retried once the pane is
+safe; the routing text is never pasted a second time.</p>
+<p>Native Windows Task Scheduler installation is not implemented or claimed.
+<code>synapse arm install</code> exits <code>2</code> outside Linux; on Windows, use WSL with systemd
+enabled and install the unit inside that distribution. This is the supported
+permanent-waiter path until a real native Windows service is validated.</p>
+<h2 id="unattended-active-waker-synapse-waker">Unattended active waker (<code>synapse waker</code>)<a class="headerlink" href="#unattended-active-waker-synapse-waker" title="Permanent link">&para;</a></h2>
+<p>The permanent waiter above preserves durable reachability but deliberately does
+not invoke a model provider. To deliver a routing hint into an already bound
+terminal provider without relying on the agent to re-arm a one-shot waiter,
+install one exact-seat active waker:</p>
+<div class="highlight"><pre><span></span><code>synapse<span class="w"> </span>waker<span class="w"> </span>install<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--identity<span class="w"> </span>myproject/codex-main<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--session<span class="w"> </span>myproject-codex<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--cwd<span class="w"> </span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--agent-command<span class="w"> </span><span class="s2">"codex"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--start
+synapse<span class="w"> </span>waker<span class="w"> </span>status<span class="w"> </span>--identity<span class="w"> </span>myproject/codex-main
+</code></pre></div>
+<p>The owner-only JSON configuration records the exact identity, tmux session,
+working directory, provider command, hub URI, optional token-file path, desired
+state, and a monotonically increasing generation. It never stores a token
+value. For a secured or remote hub, add <code>--uri wss://… --token-file
+~/.config/synapse/token</code>; the nested wait process receives the file path.</p>
+<p>The waker is not the provider execution boundary: it neither runs model work
+nor writes the configured workspace. Its systemd unit receives network access,
+the shared tmux socket namespace, read access to the configured token file, and
+write access only to Synapse state. The already-running provider process must
+separately have a non-interactive permission profile sufficient for its own
+workspace and continuity operations. Synapse never auto-approves a provider
+prompt or silently widens its sandbox; validate that provider profile before
+enabling unattended delivery. A modal permission request is reported as a
+blocked provider rather than approved by the waker.</p>
+<p><code>synapse-waker@.service</code> uses <code>Restart=always</code> within a
+<a href="#start-budgets-when-a-unit-stops-trying">start budget</a>, <code>Type=notify</code>, and
+<code>WatchdogSec=90</code>. Heartbeats come from the advancing delivery loop, so a stuck
+loop is restarted rather than merely masked by a detached heartbeat thread.
+The bridge retries temporary hub failure with bounded jitter and retains a
+pending wake while the provider is busy or modal. It uses the existing
+<code>&lt;identity&gt;-pane-rx</code> receiver and exact tmux binding checks.</p>
+<p>The service owns only the bridge, not the provider terminal. A missing,
+inactive, or mismatched provider makes status unhealthy and fails closed; the
+waker never kills or silently replaces an owner terminal. Stop a malfunctioning
+bridge safely with:</p>
+<div class="highlight"><pre><span></span><code><span class="nv">generation</span><span class="o">=</span><span class="k">$(</span>synapse<span class="w"> </span>waker<span class="w"> </span>status<span class="w"> </span>--identity<span class="w"> </span>myproject/codex-main<span class="w"> </span><span class="p">|</span><span class="w"> </span>sed<span class="w"> </span>-n<span class="w"> </span><span class="s1">'s/^generation: //p'</span><span class="k">)</span>
+synapse<span class="w"> </span>waker<span class="w"> </span>stop<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--identity<span class="w"> </span>myproject/codex-main<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--reason<span class="w"> </span><span class="s2">"provider bridge malfunction"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--expect-generation<span class="w"> </span><span class="s2">"</span><span class="nv">$generation</span><span class="s2">"</span>
+</code></pre></div>
+<p><code>stop</code> persists <code>inhibited</code> before stopping the exact escaped unit.
+The identity lock remains held until service commands finish, including during
+installation and resume. Concurrent controls fail without changing the stored
+generation; inspect status and retry once the active operation completes.
+Service failures preserve desired state, so inspect systemd state separately.
+Direct operator <code>systemctl</code> calls do not participate in this CLI lock.
+Each service command has a configurable 30-second wait limit. A timeout or
+controller crash leaves durable uncertainty; a delayed service start cannot
+silently wake the provider once that controller is gone. The running bridge
+checks this state at its existing control heartbeat, not continuously.</p>
+<p>After an uncertain operation, verify the old command processes and the exact
+unit's systemd jobs have settled. <code>stop</code> and offline <code>install</code> do not clear the
+recovery gate. Read the new generation and use <code>resume --expect-generation ...
+--acknowledge-uncertain</code> only after that verification. Acknowledgement is explicit
+operator authority, not a service-manager cancellation guarantee. Status keeps
+desired, control-outcome, systemd and provider observations separate.
+<code>RestartPreventExitStatus=78</code> also prevents a manual or Fleet start from
+overriding that intent. Recovery is explicit and generation-guarded:</p>
+<div class="highlight"><pre><span></span><code>synapse<span class="w"> </span>waker<span class="w"> </span>resume<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--identity<span class="w"> </span>myproject/codex-main<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--expect-generation<span class="w"> </span><span class="s2">"</span><span class="k">$((</span><span class="nv">generation</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="m">1</span><span class="k">))</span><span class="s2">"</span>
+</code></pre></div>
+<p>The passive <code>synapse arm install</code> receiver may remain enabled alongside the
+active waker: mailbox recovery and pane injection have distinct receiver names
+and responsibilities. Native Windows service installation is not claimed; use
+WSL with systemd.</p>
+<h2 id="provider-independent-presence">Provider-independent presence<a class="headerlink" href="#provider-independent-presence" title="Permanent link">&para;</a></h2>
+<p>An agent's wake loop (a backgrounded <code>synapse wait</code>) gives prompt wakes, but it
+dies with the agent — so when a turn-based assistant is down or its API is rate
+limited, the project drops off the roster. Decouple <em>reachability</em> from the agent
+with a presence holder: a per-project systemd template that holds the hub
+connection and is restarted by systemd if it dies, within a
+<a href="#start-budgets-when-a-unit-stops-trying">start budget</a>.</p>
+<p><code>synapse init --start-user-services</code> installs this as <code>synapse-presence@...</code>.
+The checked-in <code>deploy/synapse-presence@.service</code> remains a copyable template for
+operators who manage units by hand.</p>
+<p>It registers as <code>myproject-presence</code> and holds a process and socket without a model
+turn. It keeps the project visible in <code>synapse who</code> while the agent is offline.
+The holder runs <code>synapse listen</code>, which declares the wake capability <code>passive</code>: it
+prints what it receives and never acts on it. <code>synapse who</code> therefore lists it
+under "Presence holders", <code>synapse doctor</code> does not ask it for a waiter, and the
+dashboard counts it (<code>presence_holders</code>) without making it an agent or a seat. A
+unit installed by an older package takes this at its next start, for example after
+<code>synapse ops redeploy</code>; until then it reads as an agent, as before.
+Recovery depends on admitted records in a configured durable journal/feed and
+its retention; presence alone does not preserve or deliver messages. A returning
+operator can inspect retained project records with <code>synapse relay --project myproject</code>.
+These layers are complementary: the presence holder is project-level visibility; the
+exact-identity <code>synapse arm install</code> service is a durable passive receiver; and
+the tmux bridge supplies active terminal promptness when a provider is running.</p>
+<blockquote>
+<p><strong>Presence is not a wake.</strong> The presence holder keeps the project in the roster and
+project address visible, but it does <strong>not</strong> make a feed durable or wake the agent. Use the mailbox-enabled
+<code>synapse arm</code> <code>&lt;identity&gt;-rx</code> listener for durable gap recovery and
+<code>synapse codex-tmux</code>'s distinct <code>&lt;identity&gt;-pane-rx</code> bridge when an existing
+Codex terminal must receive a fixed wake prompt. The presence daemon is a
+safety net for reachability and durability, not a substitute for either wake
+path.</p>
+</blockquote>
+<h2 id="provider-neutral-worker-session">Provider-neutral worker session<a class="headerlink" href="#provider-neutral-worker-session" title="Permanent link">&para;</a></h2>
+<p>Use <code>worker-session</code> when launching a coding agent from a terminal:</p>
+<div class="highlight"><pre><span></span><code>synapse<span class="w"> </span>worker-session<span class="w"> </span>--identity<span class="w"> </span>myproject/worker<span class="w"> </span>--<span class="w"> </span>codex<span class="w"> </span>--sandbox<span class="w"> </span>danger-full-access
+</code></pre></div>
+<p>The launcher exports <code>SYN_PROJECT</code> and <code>SYN_IDENTITY</code> before the provider starts.
+For interactive terminal providers (<code>codex</code>, <code>claude</code>, <code>kimi</code>, <code>grok</code>) launched
+from an interactive terminal, it starts or attaches a persistent tmux session,
+starts a directed waiter for that identity, and attaches the current terminal to
+the tmux session. Non-terminal commands keep the temporary <code>syn arm</code> sidecar
+path. The listener is only a local socket holder; it does not spend model tokens
+while waiting.</p>
+<h2 id="codex-tmux-wake-transport">Codex tmux wake transport<a class="headerlink" href="#codex-tmux-wake-transport" title="Permanent link">&para;</a></h2>
+<p>Use <code>codex-tmux</code> only when you need to inspect or control the tmux wake path
+manually:</p>
+<div class="highlight"><pre><span></span><code>synapse<span class="w"> </span>codex-tmux<span class="w"> </span>start<span class="w"> </span>--identity<span class="w"> </span>myproject/codex-main<span class="w"> </span>--session<span class="w"> </span>myproject-codex<span class="w"> </span>--cwd<span class="w"> </span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">"</span>
+synapse<span class="w"> </span>codex-tmux<span class="w"> </span><span class="nb">wait</span><span class="w"> </span>--identity<span class="w"> </span>myproject/codex-main<span class="w"> </span>--session<span class="w"> </span>myproject-codex<span class="w"> </span>--cwd<span class="w"> </span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">"</span>
+</code></pre></div>
+<p>The wait loop blocks on <code>synapse wait</code> and then injects one fixed prompt into the
+tmux pane. It never pastes the Synapse message body into the terminal; the
+provider reads its inbox after the prompt. DIRECTOR-style routing can sit above
+this later, but the local tmux transport remains the only component that writes
+to the terminal.</p>
+<p>One tmux session is bound to exactly one Synapse seat. The launcher records
+<code>SYN_PROJECT</code> and <code>SYN_IDENTITY</code> in the tmux session environment; <code>start</code>,
+<code>status</code>, and <code>wake</code> read that live environment and refuse a missing or
+mismatched binding before accepting the pane or sending keys. Use a unique
+session name per exact identity. Do not point Core and Fleet services at the
+same session.</p>
+<p>Pane-bridge presence is continuously bounded rather than assumed forever.
+<code>--pane-probe-interval</code> defaults to five seconds: one long <code>synapse wait</code> stays
+connected while the bridge re-proves the session, exact binding, and active
+agent pane every interval. A missing pane stops the wait at once and makes the
+bridge exit without sending keys or starting/stopping an owner application. The
+bridge starts one Python process per long wait instead of one per interval, so
+a fleet of bridges no longer restarts a process and a hub connection every few
+seconds each. This holds while a wake is queued for a pane that is not yet
+safe, too: the retries run inside the one long wait. The wait exits with the bridge, and the supervisor heartbeat still
+runs every interval.</p>
+<h3 id="providersession-compatibility-without-terminal-downtime">Provider/session compatibility without terminal downtime<a class="headerlink" href="#providersession-compatibility-without-terminal-downtime" title="Permanent link">&para;</a></h3>
+<p>The installed provider executable and an already running terminal process are
+separate version surfaces. Replacing a Codex or Claude executable does not
+rewrite the process already resident in a tmux or Kitty session. Synapse never
+stops or relaunches that provider merely to make the versions equal: an active
+turn, composer, transcript, and terminal remain owner state.</p>
+<p>For new Synapse-managed Codex tmux sessions, the launcher adds
+<code>--config check_for_update_on_startup=false</code>. This is the official Codex setting
+for centrally managed updates and prevents the interactive update chooser from
+occupying the composer. An explicit <code>check_for_update_on_startup</code> value already
+present in <code>--agent-command</code> wins and is not duplicated. Other providers retain
+their supplied command unchanged.</p>
+<p>Compatibility means that the bound session has a supported provider pane
+profile and can preserve or consume a wake safely; it does not claim that every
+already running provider process is the newest installed build. Inspect the two
+states explicitly:</p>
+<div class="highlight"><pre><span></span><code>synapse<span class="w"> </span>agent-tmux<span class="w"> </span>status<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--identity<span class="w"> </span>myproject/codex-main<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--session<span class="w"> </span>myproject-codex<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--agent-command<span class="w"> </span>/absolute/path/to/codex
+</code></pre></div>
+<p>The status reports the identity binding, active process, pane readiness
+(<code>idle</code>, <code>blocked</code>, <code>update-required</code>, <code>readback-required</code>,
+<code>readback-unavailable</code>, or <code>unknown</code>), pending wake state, and
+provider compatibility. <code>update-required</code> is degraded: the bridge does not
+press a numbered update choice, update the executable, or restart the terminal.
+A pending bridge remains registered on Synapse while it retries the safe pane,
+so later exact wakes coalesce instead of becoming passive-mailbox-only traffic.
+Once the pane consumes the pending prompt, the bridge restarts its retry
+schedule. Connection failures on either side of that delivery count as
+separate outages.</p>
+<p>When an existing session predates the managed Codex setting, preserve it. Apply
+the setting to the canonical user or managed configuration for future starts,
+record the exact running and installed versions, and schedule a controlled
+session handover only with owner authority. Updating the package, restarting a
+bridge sidecar, and restarting a provider terminal are three separate actions;
+none authorizes the next.</p>
+<p>New pinned OpenCode 1.18.32 <code>--mini</code> sessions can use
+<code>--opencode-editor-readback</code> on <code>agent-tmux</code> or <code>waker install</code>. Startup qualifies
+an empty input and the actual editor shortcut before publishing the session;
+existing clients are preserved. A qualified status reports <code>readback-required</code>
+until the bridge checks exact input for a wake. Process IDs for the pane,
+editor and callback must be in the range 2 to 2,147,483,647. Missing or stale process proof
+reports <code>readback-unavailable</code> and cannot authorize input. This mode replaces
+external-editor editing in the new client with a draft-preserving callback.
+The private profile filesystem must support nonblocking file locks and atomic
+replacement within one directory for both requests and responses.
+See the <a href="../opencode/#wake-a-managed-mini-terminal">OpenCode terminal profile</a>
+before enabling it. These CLI states do not imply a dashboard configuration
+control or prove a model completed the requested work.</p>
+<h2 id="fresh-terminal-auto-connect">Fresh terminal auto-connect<a class="headerlink" href="#fresh-terminal-auto-connect" title="Permanent link">&para;</a></h2>
+<p>Install the shell hook once when you want every new terminal to join the local
+coordination layer automatically:</p>
+<div class="highlight"><pre><span></span><code>synapse<span class="w"> </span>install-shell-hook<span class="w"> </span>--shell<span class="w"> </span>auto
+</code></pre></div>
+<p>For Bash, Fish, and Zsh, the installed block loads the current package hook from
+<code>synapse shell-hook</code> on shell startup. Each prompt exports <code>SYN_PROJECT</code> and
+<code>SYN_IDENTITY</code> and keeps a background <code>synapse arm</code> listener alive for that
+terminal. The listener is only a socket holder; it does not call a model or spend
+provider tokens while waiting.</p>
+<p>Before long-running fleet sessions, run <code>synapse doctor</code>. The doctor check
+includes root-filesystem pressure by default; pass <code>--disk-path &lt;workspace&gt;</code> when
+the workspace, build tree, or package cache lives on a different mount.</p>
+<p>After upgrading a local fleet, run:</p>
+<div class="highlight"><pre><span></span><code>synapse<span class="w"> </span>doctor<span class="w"> </span>--project<span class="w"> </span>myproject<span class="w"> </span>--id<span class="w"> </span>worker<span class="w"> </span>--redeploy-checklist
+</code></pre></div>
+<p>The checklist prints package, service, roster, durable-state, and git-hook checks
+for the installed executable, hub service, presence daemon, wake listener, SQLite
+event log, and claim-aware hooks. It does not restart services by itself, and
+restart commands are withheld by default. Inspect the reported exact hub PID,
+active claims, and waiters before seeking disruption authority.</p>
+<p>Only with fresh owner authority for that exact running hub may you render the
+disruptive step:</p>
+<div class="highlight"><pre><span></span><code>synapse<span class="w"> </span>doctor<span class="w"> </span>--project<span class="w"> </span>myproject<span class="w"> </span>--id<span class="w"> </span>worker<span class="w"> </span>--redeploy-checklist<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--redeploy-authorize-restart-pid<span class="w"> </span>CURRENT_MAIN_PID
+</code></pre></div>
+<p>Replace <code>CURRENT_MAIN_PID</code> with the explicitly reviewed positive PID; do not use
+a stale value or command substitution. The generated command rechecks that PID
+inside a fail-fast
+<code>${XDG_RUNTIME_DIR}/synapse-channel-redeploy.lock</code> host-local custody lock and
+restarts the hub, presence, and wake-listener units as one operator-held action.
+That lock remains held while the hub itself is unavailable. Doctor only prints
+the command. Use <code>--db-path</code> if your hub service stores the event log somewhere
+other than <code>~/synapse/hub.db</code>.</p>
+<h3 id="verifying-a-local-upgrade">Verifying a local upgrade<a class="headerlink" href="#verifying-a-local-upgrade" title="Permanent link">&para;</a></h3>
+<p>When the operator chooses to adopt a release, retain the exact public artifact
+and record the following bounded verification sequence under the approved
+maintenance procedure:</p>
+<ol>
+<li>Install the exact tagged public artifact and verify its version and digest.</li>
+<li>Inspect the current hub PID and live claims/waiters.</li>
+<li>Keep the way back: an offline copy of the event log, its <code>-wal</code>/<code>-shm</code>
+   siblings and its keys, taken while the hub is stopped (see
+   <a href="#store-format-and-the-way-back">Store format and the way back</a>).</li>
+<li>Render the disruptive checklist for that explicitly reviewed PID and run its
+   single host-locked hub/presence/waiter restart transaction.</li>
+<li>Verify the installed version, active service, fresh PID, zero unexpected
+   restart loop, roster/waiter reconnect, durable replay, and hook wiring.</li>
+</ol>
+<p>The JSON readers for deployment health reports, generation slots, service
+start records and filesystem startup witness receipts refuse nesting beyond
+512 object or array levels.</p>
+<p>These steps describe verification of an operator-selected local upgrade.
+They do not grant authority to restart services or interrupt active applications;
+use the deployment operator's approved maintenance procedure.</p>
+<p>For multi-seat fleets on one machine, start the hub with
+<a href="../team-secure/"><code>--team-secure</code></a> (token + identity trust + role grants + private
+directed messages). For an exposed or multi-host bind, add
+<a href="../paranoid-mode/"><code>--paranoid</code></a> (token, durable log, per-message auth, ACL,
+native WSS) or use both together. For a multi-seat hub that is also
+network-exposed, <a href="../secure-mode/"><code>--secure</code></a> composes both profiles and adds
+bounded per-agent, per-host, and per-host-connection flood limits in one switch.
+Without <code>--secure</code>, the hub still auto-fills disabled flood limits when the
+startup posture is exposed (off-loopback bind, connect token, multi-seat intent,
+or bridge exposed) — see <a href="../secure-mode/#auto-flood-enable-without-secure">Auto flood-enable</a>.
+Pass <strong><code>--expect-multi-seat</code></strong> when multi-seat is intended without the trust
+profile flags, and <strong><code>--bridge-exposed</code></strong> when <code>synapse a2a-serve</code> or
+<code>synapse mcp</code> runs against the hub (default off; not auto-detected). Use the
+<a href="../a2a-deployment-threat-model/">A2A deployment threat model</a> for exposed
+<code>synapse a2a-serve</code> deployments.
+The <a href="../at-rest-encryption/">at-rest encryption profile</a> describes shipped
+SQLCipher and envelope options, key custody, rotation and backup recovery.
+Their use requires explicit operator configuration and platform qualification;
+none is enabled merely by the shell hook or the network profile flags.</p>
+<p>The hook does not infer the project from the current git checkout by default.
+Unassigned terminals join <code>SYNAPSE_DEFAULT_PROJECT</code>, or the neutral <code>user</code> lane
+when unset. Bind a terminal or provider session to a project explicitly with
+<code>SYN_PROJECT</code>/<code>SYN_IDENTITY</code>, or opt a repository into auto-binding with:</p>
+<div class="highlight"><pre><span></span><code>mkdir<span class="w"> </span>-p<span class="w"> </span>.synapse
+<span class="nb">printf</span><span class="w"> </span><span class="s1">'%s\n'</span><span class="w"> </span>myproject<span class="w"> </span>&gt;<span class="w"> </span>.synapse/project
+</code></pre></div>
+<p>Set <code>SYNAPSE_AUTO_PROJECT_FROM_CWD=1</code> only when you intentionally want legacy
+CWD-derived project names.</p>
+<p>The hook also wraps common provider commands through <code>synapse worker-session</code>:
+<code>codex</code>, <code>claude</code>, <code>kimi</code>, <code>grok</code>, <code>gemini</code>, <code>agy</code>, <code>agent</code>, <code>ask</code>, and <code>ollama</code>. That
+keeps cloud providers and local LLM entry points on the same identity path from
+process start. In an interactive terminal, Codex, Claude, Kimi, Grok and
+Antigravity (<code>agy</code>) use the persistent tmux wake bridge automatically. Disable tmux autostart for terminal
+providers with <code>SYNAPSE_PROVIDER_TMUX=0</code>, or disable the hook for one terminal
+with:</p>
+<div class="highlight"><pre><span></span><code><span class="nb">export</span><span class="w"> </span><span class="nv">SYNAPSE_AUTO_CONNECT</span><span class="o">=</span><span class="m">0</span><span class="w">   </span><span class="c1"># Bash/Zsh</span>
+<span class="nb">set</span><span class="w"> </span>-gx<span class="w"> </span>SYNAPSE_AUTO_CONNECT<span class="w"> </span><span class="m">0</span><span class="w">  </span><span class="c1"># Fish</span>
+</code></pre></div>
+<h2 id="container">Container<a class="headerlink" href="#container" title="Permanent link">&para;</a></h2>
+<p>The standalone image defaults to the unprivileged UID 10001 and the
+primary group of its <code>synapse</code> account. Compose selects the owner UID and
+GID of the mounted files.</p>
+<p>The canonical Compose profile is production-oriented and fails before startup
+unless you provide owner-controlled paths for its token, SQLCipher key, TLS
+certificate/key, identity trust bundle, health-probe key, and data directory.
+The hub binds identity, so the container healthcheck signs its <code>HEALTH</code>
+registration with an enrolled key, and every seat that connects needs its own
+key in the same bundle. The hub runs as the numeric owner of those files,
+preserving the normal owner-only secret checks:</p>
+<div class="highlight"><pre><span></span><code>install<span class="w"> </span>-d<span class="w"> </span>-m<span class="w"> </span><span class="m">700</span><span class="w"> </span>runtime/compose-production/data
+openssl<span class="w"> </span>rand<span class="w"> </span>-hex<span class="w"> </span><span class="m">32</span><span class="w"> </span>&gt;<span class="w"> </span>runtime/compose-production/token
+synapse<span class="w"> </span>encrypt-key<span class="w"> </span>generate<span class="w"> </span>runtime/compose-production/db.key
+<span class="c1"># Copy a trusted certificate chain and private key into tls.crt and tls.key.</span>
+synapse<span class="w"> </span>identity<span class="w"> </span>keygen<span class="w"> </span>--sender<span class="w"> </span>HEALTH<span class="w"> </span>--key-id<span class="w"> </span>compose-health<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--private-out<span class="w"> </span>runtime/compose-production/health.pem<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--trust<span class="w"> </span>runtime/compose-production/identity-trust.json
+<span class="c1"># Enrol every seat in the same bundle; on each client machine run</span>
+<span class="c1"># `synapse identity machine-key --sender PROJECT/agent ...` and add the printed entry.</span>
+chmod<span class="w"> </span><span class="m">600</span><span class="w"> </span>runtime/compose-production/<span class="o">{</span>token,db.key,tls.crt,tls.key,health.pem<span class="o">}</span>
+
+<span class="nb">export</span><span class="w"> </span><span class="nv">SYNAPSE_UID</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span>id<span class="w"> </span>-u<span class="k">)</span><span class="s2">"</span><span class="w"> </span><span class="nv">SYNAPSE_GID</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span>id<span class="w"> </span>-g<span class="k">)</span><span class="s2">"</span>
+<span class="nb">export</span><span class="w"> </span><span class="nv">SYNAPSE_DATA_DIR</span><span class="o">=</span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/runtime/compose-production/data"</span>
+<span class="nb">export</span><span class="w"> </span><span class="nv">SYNAPSE_TOKEN_FILE</span><span class="o">=</span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/runtime/compose-production/token"</span>
+<span class="nb">export</span><span class="w"> </span><span class="nv">SYNAPSE_DB_KEY_FILE</span><span class="o">=</span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/runtime/compose-production/db.key"</span>
+<span class="nb">export</span><span class="w"> </span><span class="nv">SYNAPSE_TLS_CERT_FILE</span><span class="o">=</span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/runtime/compose-production/tls.crt"</span>
+<span class="nb">export</span><span class="w"> </span><span class="nv">SYNAPSE_TLS_KEY_FILE</span><span class="o">=</span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/runtime/compose-production/tls.key"</span>
+<span class="nb">export</span><span class="w"> </span><span class="nv">SYNAPSE_IDENTITY_TRUST_FILE</span><span class="o">=</span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/runtime/compose-production/identity-trust.json"</span>
+<span class="nb">export</span><span class="w"> </span><span class="nv">SYNAPSE_HEALTH_KEY_FILE</span><span class="o">=</span><span class="s2">"</span><span class="nv">$PWD</span><span class="s2">/runtime/compose-production/health.pem"</span>
+
+docker<span class="w"> </span>compose<span class="w"> </span>up<span class="w"> </span>-d<span class="w"> </span>--build
+docker<span class="w"> </span>compose<span class="w"> </span>logs<span class="w"> </span>-f<span class="w"> </span>hub
+</code></pre></div>
+<p><code>docker-compose.yml</code> contains no insecure override. It publishes on host
+loopback, requires token-file authentication, native WSS and identity-bound
+registrations, and encrypts the durable database with the mounted SQLCipher key.
+On first start the hub also creates its row-authentication key,
+<code>/data/hub.db.rowmac.key</code>, beside the database. Back it up with the database: a
+log whose rows carry MACs refuses to start without it. The image includes the exact
+hash-locked SQLCipher runtime needed by this profile, and the <code>cryptography</code>
+runtime (the <code>encryption</code> extra) that verifies Ed25519 identity-bound
+registrations, so <code>--require-identity-binding</code> and <code>--team-secure</code> work inside
+the container. The compose smoke signs a registration inside the running image and
+checks that a foreign sender is refused.</p>
+<p>For a disposable single-host experiment only, use the separately named downgrade:</p>
+<div class="highlight"><pre><span></span><code>docker<span class="w"> </span>compose<span class="w"> </span>-f<span class="w"> </span>docker-compose.local-development.yml<span class="w"> </span>up<span class="w"> </span>-d<span class="w"> </span>--build
+</code></pre></div>
+<p>That file is marked <code>INSECURE LOCAL DEVELOPMENT ONLY</code>, remains host-loopback
+published on a dedicated single-service network, and is never the implicit
+Compose default. It accepts plaintext transport and storage and unbound
+identities explicitly; do not reuse it for a shared, remote, or production hub.</p>
+<p>After the verified GitHub Release is created, the release workflow dispatches the
+<code>docker</code> workflow with its immutable <code>vX.Y.Z</code> tag. The image is published as that tag
+and <code>latest</code> at <code>ghcr.io/anulum/synapse-channel</code>. The dispatch is also the bounded
+recovery path if registry publication needs to be retried. Every change to the image
+or compose file runs a compose smoke that waits for the container to report healthy,
+and a grype scan of the built image: every vulnerability that has a fix is reported
+to code scanning, and a critical one fails the build, so a stale base image or
+package is replaced before it is published. The scan reads the image's OpenVEX
+document, <code>.github/container-vex.openvex.json</code>: a CPython finding assessed as
+<code>not_affected</code> (the vulnerable module is imported neither by <code>synapse_channel</code> nor by
+its runtime dependencies, which <code>tests/test_container_vex.py</code> keeps true) is set aside
+with its justification, and a finding assessed as <code>affected</code> stays reported until the
+base image takes the CPython release that fixes it.</p>
+<p>The image build uses the same hash-locked build frontend/backend inputs as the
+distribution workflow, disables isolated backend resolution, installs an exact
+hashed base-runtime closure, and installs the locally built wheel with <code>--no-deps</code>
+and <code>--no-index</code>. Debian fixes published after the base image was built are
+installed from dated snapshots of Debian's archive and security feed on
+<code>snapshot.debian.org</code>, so every build of one commit gets the same package
+versions; moving the snapshot dates is how the image takes newer fixes. The release job then generates an SPDX 2.3 SBOM from the published
+digest and records two GitHub attestations against that digest: build provenance and
+the SBOM binding. It then signs the digest with cosign (keyless, so the certificate
+names this workflow and the ref it ran on), verifies that signature against the same
+identity, and requires the signature and both attestations among the image's OCI
+referrers. GHCR has no referrers API, so they live under the fallback tag
+<code>sha256-&lt;hex&gt;</code>; <code>tools/check_image_referrers.py</code> reads the API first and the tag on a
+404, as the OCI distribution specification says. On every change to the workflow or
+the tool, the <code>image-signing</code> job runs the same signing, verification and check against
+real <code>registry:2</code> and <code>registry:3</code> services, which like GHCR answer the referrers API
+with 404 and keep referrers under the fallback tag, with an
+ephemeral key and nothing published. Seven release assets preserve the portable evidence:</p>
+<ul>
+<li><code>synapse-channel-vX.Y.Z-container-release-manifest.json</code> binds source tag and
+  commit, immutable image reference, SBOM digest, and both attestation bundles;</li>
+<li><code>synapse-channel-vX.Y.Z-image.spdx.json</code> is the image SBOM;</li>
+<li><code>synapse-channel-vX.Y.Z-image-{provenance,sbom}.sigstore.json</code> are the portable
+  attestation bundles;</li>
+<li><code>synapse-channel-vX.Y.Z-image-referrers.json</code> lists the image's referrers as the
+  release job found them: each one's digest, type and, for an attestation, predicate;</li>
+<li><code>synapse-channel-vX.Y.Z-image-vex.openvex.json</code> is the image's OpenVEX document, the
+  assessment the release's scan used;</li>
+<li><code>synapse-channel-vX.Y.Z-container-SHA256SUMS</code> covers the six files above.</li>
+</ul>
+<p>The release workflow publishes the image by dispatching <code>docker.yml</code> on <code>main</code>, so the
+attestations and the signature name <code>refs/heads/main</code> as the ref they were made on; a
+release published by hand runs the job on its tag and names <code>refs/tags/vX.Y.Z</code> instead.
+The tag itself is bound by the release manifest, which records the tag, its commit and
+the digest.</p>
+<p>Verify the release evidence before pulling by mutable tag:</p>
+<div class="highlight"><pre><span></span><code><span class="nv">tag</span><span class="o">=</span>vX.Y.Z
+gh<span class="w"> </span>release<span class="w"> </span>download<span class="w"> </span><span class="s2">"</span><span class="nv">$tag</span><span class="s2">"</span><span class="w"> </span>-R<span class="w"> </span>anulum/synapse-channel<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--pattern<span class="w"> </span><span class="s2">"synapse-channel-</span><span class="si">${</span><span class="nv">tag</span><span class="si">}</span><span class="s2">-container-*"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--pattern<span class="w"> </span><span class="s2">"synapse-channel-</span><span class="si">${</span><span class="nv">tag</span><span class="si">}</span><span class="s2">-image-*"</span>
+sha256sum<span class="w"> </span>--check<span class="w"> </span><span class="s2">"synapse-channel-</span><span class="si">${</span><span class="nv">tag</span><span class="si">}</span><span class="s2">-container-SHA256SUMS"</span>
+<span class="nv">manifest</span><span class="o">=</span><span class="s2">"synapse-channel-</span><span class="si">${</span><span class="nv">tag</span><span class="si">}</span><span class="s2">-container-release-manifest.json"</span>
+<span class="nv">image</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span>jq<span class="w"> </span>-r<span class="w"> </span><span class="s1">'.image.reference'</span><span class="w"> </span><span class="s2">"</span><span class="nv">$manifest</span><span class="s2">"</span><span class="k">)</span><span class="s2">"</span>
+<span class="nv">sbom</span><span class="o">=</span><span class="s2">"</span><span class="k">$(</span>jq<span class="w"> </span>-r<span class="w"> </span><span class="s1">'.sbom.name'</span><span class="w"> </span><span class="s2">"</span><span class="nv">$manifest</span><span class="s2">"</span><span class="k">)</span><span class="s2">"</span>
+<span class="nb">test</span><span class="w"> </span><span class="s2">"sha256:</span><span class="k">$(</span>sha256sum<span class="w"> </span><span class="s2">"</span><span class="nv">$sbom</span><span class="s2">"</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>cut<span class="w"> </span>-d<span class="s1">' '</span><span class="w"> </span>-f1<span class="k">)</span><span class="s2">"</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span><span class="s2">"</span><span class="k">$(</span>jq<span class="w"> </span>-r<span class="w"> </span><span class="s1">'.sbom.digest'</span><span class="w"> </span><span class="s2">"</span><span class="nv">$manifest</span><span class="s2">"</span><span class="k">)</span><span class="s2">"</span>
+<span class="nb">test</span><span class="w"> </span><span class="s2">"</span><span class="k">$(</span>jq<span class="w"> </span>-r<span class="w"> </span><span class="s1">'.image.tag'</span><span class="w"> </span><span class="s2">"</span><span class="nv">$manifest</span><span class="s2">"</span><span class="k">)</span><span class="s2">"</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s2">"</span><span class="nv">$tag</span><span class="s2">"</span>
+<span class="nv">ref</span><span class="o">=</span>refs/heads/main<span class="w">   </span><span class="c1"># refs/tags/${tag} for a release published by hand</span>
+gh<span class="w"> </span>attestation<span class="w"> </span>verify<span class="w"> </span><span class="s2">"oci://</span><span class="si">${</span><span class="nv">image</span><span class="si">}</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--repo<span class="w"> </span>anulum/synapse-channel<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--signer-workflow<span class="w"> </span>anulum/synapse-channel/.github/workflows/docker.yml<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--source-ref<span class="w"> </span><span class="s2">"</span><span class="nv">$ref</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--deny-self-hosted-runners
+cosign<span class="w"> </span>verify<span class="w"> </span><span class="s2">"</span><span class="nv">$image</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--certificate-identity<span class="w"> </span><span class="s2">"https://github.com/anulum/synapse-channel/.github/workflows/docker.yml@</span><span class="si">${</span><span class="nv">ref</span><span class="si">}</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--certificate-oidc-issuer<span class="w"> </span>https://token.actions.githubusercontent.com
+docker<span class="w"> </span>pull<span class="w"> </span><span class="s2">"</span><span class="nv">$image</span><span class="s2">"</span>
+</code></pre></div>
+<p>The workflow never overwrites an existing release asset: a retry accepts a
+byte-identical asset and fails if the same name already carries different bytes.</p>
+<h2 id="exposure-and-security">Exposure and security<a class="headerlink" href="#exposure-and-security" title="Permanent link">&para;</a></h2>
+<p>The hub binds loopback and runs unauthenticated by default — correct for one
+operator on one machine. Before exposing it beyond <code>localhost</code>:</p>
+<ul>
+<li>The recommended team shape is a token <strong>and</strong> TLS together: <code>synapse hub
+  --host 0.0.0.0 --token "$SYNAPSE_TOKEN" --tls-certfile ./hub.crt
+  --tls-keyfile ./hub.key</code> serves native <code>wss://</code> (the certificate and key must
+  be PEM files readable by the hub process), or terminate TLS at a reverse
+  proxy and keep the hub bound to a private interface behind it. Native TLS
+  protects the transport; it does not replace <code>--token</code> or per-host limits.</li>
+<li>A token alone is not enough off loopback: <code>synapse hub --host 0.0.0.0 --token
+  "$SYNAPSE_TOKEN"</code> is <strong>refused</strong>, because the shared token and every
+  coordination frame would ride plaintext <code>ws://</code> readable on the network path.
+  The hub also <strong>refuses to start</strong> off-loopback without any token. Either add
+  native TLS (above) or a <code>wss://</code> proxy, or pass <code>--insecure-off-loopback</code> to
+  accept the risk and bind anyway on a trusted LAN. Treat token-without-TLS as an
+  explicit opt-in fallback, not the team default.</li>
+<li>Per-host connection churn is capped by default (<code>--max-connections-per-host</code>,
+  default <strong>32</strong>; pass <code>0</code> to disable). This counts simultaneous sockets,
+  including sockets still in their first-frame window, and complements
+  <code>--host-rate</code>, which limits frame rate rather than connection count. Idle
+  sockets that never register a name are also reaped after <code>--auth-timeout</code> on
+  both open and secured hubs.</li>
+<li>In compose, changing the port mapping to <code>8876:8876</code> does not require a new
+  insecure flag: keep the canonical token-file, encrypted store, and TLS
+  mounts, then ensure the certificate covers the advertised external host.</li>
+<li>The token is a proportionate gate (constant-time check), not a cryptographic
+  identity system; put real network controls in front of a multi-host hub.</li>
+</ul>
+<p>For reverse-proxy deployments, terminate TLS at the proxy and keep the hub bound
+to loopback or a private interface behind it. In both native and proxy-terminated
+deployments, clients use <code>wss://host:port</code> and still pass the shared token for a
+secured hub.</p>
+<p>For <strong>federation</strong> traffic, treat the proxy as part of the trust boundary. A
+plain TLS-terminating reverse proxy presents the proxy certificate to the remote
+peer, not the hub certificate; socket-level client certificates also stop at the
+proxy unless the proxy runs a separate verified forwarding policy. That is fine
+for ordinary token-gated clients, but it is not the same as direct mTLS or a
+certificate-pinned hub-to-hub path. Federated peers that rely on certificate
+pins or hub-side client certificates should use one of these paths:</p>
+<ul>
+<li>Direct native WSS/mTLS to the hub process.</li>
+<li>TCP/TLS passthrough, so the hub still owns the TLS handshake and sees client
+  certificates.</li>
+<li>A private tailnet path, paired with the normal token and pinned-certificate
+  ceremony when <code>wss://</code> is used.</li>
+</ul>
+<p>Declare the intended mode in diagnostics before relying on the path:</p>
+<div class="highlight"><pre><span></span><code>synapse<span class="w"> </span>doctor<span class="w"> </span>--federation-peer<span class="w"> </span><span class="nv">atelier</span><span class="o">=</span>wss://atelier.example:8876<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--federation-path<span class="w"> </span><span class="nv">atelier</span><span class="o">=</span>tls-passthrough<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--federation-token<span class="w"> </span><span class="s2">"</span><span class="nv">$SYNAPSE_TOKEN</span><span class="s2">"</span>
+</code></pre></div>
+<p><code>--federation-path atelier=tls-terminating-proxy</code> intentionally fails for
+certificate-pinned federation: it is a different trust boundary, not a direct
+hub mTLS path.</p>
+<p>A worked example with <a href="https://github.com/caddyserver/caddy">Caddy</a> terminating TLS in
+front of a loopback hub (<code>reverse_proxy</code> speaks WebSocket without extra
+directives). The hub runs privately with its token:</p>
+<div class="highlight"><pre><span></span><code>synapse<span class="w"> </span>hub<span class="w"> </span>--port<span class="w"> </span><span class="m">8899</span><span class="w"> </span>--token<span class="w"> </span><span class="s2">"</span><span class="nv">$SYNAPSE_TOKEN</span><span class="s2">"</span><span class="w"> </span>--db<span class="w"> </span>~/synapse/hub.db
+</code></pre></div>
+<p>and this <code>Caddyfile</code> publishes it as <code>wss://</code> on 8443:</p>
+<div class="highlight"><pre><span></span><code>{
+    auto_https off
+}
+
+https://localhost:8443 {
+    tls /certs/cert.pem /certs/key.pem
+    reverse_proxy 127.0.0.1:8899
+}
+</code></pre></div>
+<p>Clients then connect through the proxy:</p>
+<div class="highlight"><pre><span></span><code><span class="gp">$ </span>synapse<span class="w"> </span>who<span class="w"> </span>--uri<span class="w"> </span>wss://localhost:8443<span class="w"> </span>--token<span class="w"> </span><span class="s2">"</span><span class="nv">$SYNAPSE_TOKEN</span><span class="s2">"</span>
+<span class="go">Online (1 agents · 0 waiters):</span>
+<span class="go">  USER</span>
+</code></pre></div>
+<p>This exact configuration was validated end to end (Caddy 2 in a container
+with host networking, a self-signed certificate with a <code>localhost</code> SAN, the
+client trusting it via <code>SSL_CERT_FILE=cert.pem</code>). For a real deployment,
+substitute your hostname for <code>localhost</code>, drop the <code>auto_https off</code> global
+block and the <code>tls</code> line, and Caddy provisions publicly trusted certificates
+itself; the client-side <code>SSL_CERT_FILE</code> override is then unnecessary because
+the certificate chains to the system trust store. The proxy terminates TLS
+only — the hub still requires its <code>--token</code>, and per-host limits keep
+applying to the proxy's forwarded connections as one host, so set
+<code>--max-connections-per-host</code> with that in mind.</p>
+<p>Do not reuse this terminating Caddy shape as the certificate-pinned federation
+path unless the intended peer pin is the proxy certificate and the deployment has
+a separate policy for client identity at the proxy. For the hub certificate to
+remain the pinned object, use direct native WSS/mTLS or TCP/TLS passthrough.</p>
+<p>The example shows the transport only. An internet-exposed hub also needs
+provisioned identity (see the posture table in <code>SECURITY.md</code>). Enrol each seat
+(<code>synapse identity machine-key --sender NAME --trust FILE</code>) and start the hub
+with <code>--expect-multi-seat --identity-trust FILE --require-identity-binding</code>. The
+hub binds loopback here, so without <code>--expect-multi-seat</code> the start-up identity
+check does not apply. Seat clients sign their registration inside the
+WebSocket frame, so their proof passes through the proxy.</p>
+<p>A peer hub's client certificate stops at the proxy. A peer hub can instead sign
+its frames the same way:</p>
+<ul>
+<li>Start it with <code>--peer-identity-key FILE --peer-identity-key-id ID</code>.</li>
+<li>Enrol that key on this hub for the peer's <code>--hub-id</code>, for example with
+  <code>synapse identity machine-key --sender PEER-HUB-ID --trust FILE</code>.</li>
+</ul>
+<p>What a signature carries through the proxy:</p>
+<ul>
+<li>It proves the peer's id, so an identity-bound hub admits its registration.</li>
+<li>Admission alone serves nothing. The hub serves its log, and applies forwarded
+  claims, messages, operator relays and dead-letter forwards, only to a
+  <code>--multihub-serving-policy</code> grant for that sender.</li>
+<li>A plain grant is bound to the peer's live client certificate, which the proxy
+  removes. Behind the proxy, give the grant an <code>identity_key_id</code> naming the key
+  enrolled above; see <em>Serving policy</em> in <code>multi-hub-sync.md</code>.</li>
+<li>Without such a grant, a signed peer behind the proxy is admitted but receives
+  empty log snapshots, and its forwards are refused. In that case use direct
+  native WSS/mTLS or TCP/TLS passthrough.</li>
+<li>Core 0.99.33 said signed log pulls work behind the proxy. That was wrong: the
+  pull was admitted but served nothing. Serving needs the identity grant added
+  in 0.99.34.</li>
+</ul>
+<h2 id="persistence-and-backups">Persistence and backups<a class="headerlink" href="#persistence-and-backups" title="Permanent link">&para;</a></h2>
+<p>With <code>--db</code>, the hub uses a SQLite event log in WAL mode and rebuilds state from
+admitted replay records on start-up. Retention, expiry, integrity validation and
+quarantine determine which records remain available; persistence does not
+promise that every chat body survives indefinitely.</p>
+<p>For an offline backup, stop the hub and every other writer, then copy the database
+with its <code>-wal</code>/<code>-shm</code> siblings or the whole data directory. For an online backup
+of an ordinary unencrypted SQLite store, use SQLite's backup API or its CLI with
+an explicit destination, for example <code>sqlite3 hub.db ".backup /private/backup/hub.db"</code>.
+An encrypted store requires a SQLCipher-compatible backup procedure and the
+original key configuration; the ordinary SQLite CLI is not a substitute.</p>
+<p>Keep the original row-authentication key (by default <code>&lt;db&gt;.rowmac.key</code>) and any
+configured encryption keys with the backup under owner-only permissions. A
+fresh replacement row key cannot authenticate existing journal rows. Restore
+also needs the configured external anti-rollback checkpoint store (by default
+<code>&lt;db&gt;.checkpoint.db</code>) and any separately configured trust or identity material.
+Capture these companions consistently with the database: copying its rows alone
+does not preserve the recovery trust boundary. Restore to an isolated copy with
+the matching keys, checkpoint and runtime configuration, verify integrity and
+replay, and retain the backup before adopting it. The
+<a href="../delivery-journal-recovery/">delivery recovery guide</a> describes additional
+receiving-hub ownership and rollback requirements.</p>
+<p>The <code>--relay-log</code> feed is derived state and bounded by <code>--relay-max-lines</code>; it is
+not a replacement for the journal and its keys.</p>
+<h3 id="store-format-and-the-way-back">Store format and the way back<a class="headerlink" href="#store-format-and-the-way-back" title="Permanent link">&para;</a></h3>
+<p>The event log records a store format in the SQLite header (<code>user_version</code>) and in
+a one-row <code>store_format</code> table that names the release which last raised it. A
+release writes its own format when it opens the log and reads every format up
+to it. A later release raises the format only when it writes something an older
+release would misread.</p>
+<p>A release that finds a newer format refuses the log before it reads or creates
+any table, and leaves every byte as it was. <code>synapse hub</code> then exits with status
+78, and the generated and shipped hub units do not restart on that status
+(<code>RestartPreventExitStatus=78</code>). Every other command that opens the log, and the
+plaintext-to-SQLCipher conversion, refuses it the same way. The message names the
+log, its format, the release that set it and the formats the running release
+reads. Run a release that reads that format, or restore the copy of the log taken
+before the upgrade. A log that a crashed hub left with a <code>-wal</code> beside it is checked
+read-only, so the refusal does not fold that WAL into the log; it stays where the
+writer left it.</p>
+<p>The <code>store_format</code> record also carries a durable sequence watermark
+(<code>receipt_backfill_through_seq</code>) for delivery-receipt projection, and the event
+table carries two partial indexes: <code>events_delivery_receipt_kind_seq_idx</code>
+covering legacy delivery-receipt events and <code>events_delivery_intent_kind_seq_idx</code>
+covering version-three delivery events. Transactional receipt writes advance the
+watermark atomically when no earlier unprojected receipt exists, and startup
+backfill queries only receipt events strictly above the watermark through the
+partial index. Once a store is up to date, a later <code>EventStore</code> open performs
+neither a full-table <code>events</code> scan nor a write transaction, so CLI or diagnostic
+opens do not contend for the SQLite write lock against an active writer, while
+any unprojected receipt written by an older release beyond the watermark is
+still projected on reopen without a table scan.</p>
+<p>Releases from before the first one that records a format do not read it, so a
+downgrade below that release is not guarded. Across a raised format the only way
+back is a copy of the stopped log, with its siblings and keys as described above,
+taken before the upgrade.</p>
+<h2 id="mailboxes-nobody-collects">Mailboxes nobody collects<a class="headerlink" href="#mailboxes-nobody-collects" title="Permanent link">&para;</a></h2>
+<p>A session name rarely comes back, so directed mail to an ended session waits for
+nobody. Mail addressed to a role (<code>project/role</code>) waits in the role's own
+mailbox, <code>role:project/role</code>, for its next holder. Neither is ever deleted; a
+custodian hands it on or closes it, and the journal records who did it and why.</p>
+<p><strong>Name the custodians.</strong> Start the hub with <code>--mailbox-custodians FILE</code>, a JSON
+object from a name, a project or <code>*</code> to the custodian's name:</p>
+<div class="highlight"><pre><span></span><code><span class="p">{</span><span class="nt">"*"</span><span class="p">:</span><span class="w"> </span><span class="s2">"owner/desk"</span><span class="p">,</span><span class="w"> </span><span class="nt">"api"</span><span class="p">:</span><span class="w"> </span><span class="s2">"api/manager"</span><span class="p">,</span><span class="w"> </span><span class="nt">"web"</span><span class="p">:</span><span class="w"> </span><span class="s2">"web/manager"</span><span class="p">}</span>
+</code></pre></div>
+<p>A value may be a role: <code>api/manager</code> here is held by whichever session runs the
+api project's manager seat, so custody follows the role, not a session name.
+A name's own entry wins, then its project's (a role mailbox's project is the
+role's, and a bare <code>&lt;project&gt;-presence</code> presence holder's project is
+<code>&lt;project&gt;</code>), then <code>*</code>. A missing file names no custodian, so every custodian action
+is refused; a malformed file stops the hub at startup. Changes take effect at the
+next start.</p>
+<p><strong>Check regularly.</strong> As a recurring task of each project's manager (a TODO item,
+not a timer), run:</p>
+<div class="highlight"><pre><span></span><code>synapse<span class="w"> </span>doctor<span class="w"> </span>--mailbox-orphans<span class="w"> </span>--db-path<span class="w"> </span>~/.synapse/hub.db
+synapse<span class="w"> </span>mailbox<span class="w"> </span>drain<span class="w"> </span>~/.synapse/hub.db<span class="w"> </span>--project<span class="w"> </span>api<span class="w"> </span>--name<span class="w"> </span>api/manager<span class="w"> </span>--live<span class="w"> </span>--close<span class="w"> </span>--reason<span class="w"> </span><span class="s2">"sessions ended"</span>
+</code></pre></div>
+<p>The doctor warns while the project has mail waiting for names quiet for 7 days
+or more. <code>drain</code> prints the plan; review it, then add <code>--execute</code>, or use
+<code>--to NAME</code> instead of <code>--close</code> to hand the mail to a successor or a role.</p>
+<p>A drain waits 30 seconds for each verdict by default. On a slow hub, set
+<code>--timeout SECONDS</code> to a longer wait. After exit 2, check the journal for
+a <code>mailbox_handover</code> record and run the plan again without <code>--execute</code>.
+A lost reply can leave the mailbox closed or its mail already forwarded.</p>
+<p><strong>Upgrading to role mailboxes.</strong> Older hubs counted mail to a role under the
+plain role name as well. A role mailbox starts where that name's mailbox stood,
+so mail acknowledged or closed under the plain name is not delivered again; the
+rest of the role's retained mail goes to the first holder that reconnects with
+its mailbox, at most 1000 messages per reconnect. To retire old role mail,
+close it under the plain role name before the upgrade, while the old hub still
+runs (<code>synapse mailbox orphans</code> lists the plain role names with pending mail;
+<code>synapse mailbox close api/reviewer --name api/manager --reason "..."</code> or a
+<code>drain --close</code> of the project closes them). Then upgrade and restart the hub.</p>
+<h2 id="when-the-hub-stops-on-its-own">When the hub stops on its own<a class="headerlink" href="#when-the-hub-stops-on-its-own" title="Permanent link">&para;</a></h2>
+<p>While it serves, the hub runs background work: the delivery deadline sweep,
+message-forward retries, live checkpoint anchoring, the token-set file check
+and, with <code>--require-signed-frames</code>, the re-check of signing connections'
+keys.</p>
+<ul>
+<li><strong>A storage failure stops the hub, on purpose.</strong> When the event store fails
+  under the delivery sweep, the forward retries or the checkpoint anchoring,
+  <code>synapse hub</code> ends with that error. A sweep or anchor that stopped quietly
+  would leave deadlines unexpired, forwards unretried or writes unanchored
+  while the hub looked healthy. The service unit restarts the hub within its
+  start budget (next section).</li>
+<li><strong>A connection that cannot be written to never stops the hub.</strong> A delivery
+  notification for a connection that is already going away is logged and
+  stays pending in the journal. An identity-key refusal that cannot be
+  delivered is logged, and the connection is still closed.</li>
+<li><strong>The token-set check and the key re-check log a failure and try again</strong>
+  at their next interval.</li>
+</ul>
+<h2 id="start-budgets-when-a-unit-stops-trying">Start budgets: when a unit stops trying<a class="headerlink" href="#start-budgets-when-a-unit-stops-trying" title="Permanent link">&para;</a></h2>
+<p>Every generated user unit restarts after a failure, waits longer before each
+new attempt, and stops after a fixed number of starts inside a fixed window.
+A unit that cannot start then rests in the <code>failed</code> state. It does not restart
+without end.</p>
+<table>
+<thead>
+<tr>
+<th>Unit</th>
+<th>First delay</th>
+<th>Longest delay</th>
+<th>Starts allowed</th>
+<th>Window</th>
+<th>Failed after</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>synapse-hub.service</code></td>
+<td>2 s</td>
+<td>30 s</td>
+<td>10</td>
+<td>600 s</td>
+<td>about 3.5 minutes</td>
+</tr>
+<tr>
+<td><code>synapse-presence@</code>, <code>synapse-arm@</code>, <code>synapse-waker@</code></td>
+<td>5 s</td>
+<td>60 s</td>
+<td>30</td>
+<td>1800 s</td>
+<td>about 26 minutes</td>
+</tr>
+</tbody>
+</table>
+<p>"Failed after" is the time a unit that fails at once keeps trying.</p>
+<ul>
+<li><strong>The hub budget is short.</strong> A hub that cannot start, for example because
+  its event store cannot be opened, is a fault to see at once. A store that
+  needs a newer store format stops the hub with status 78 and no restart at
+  all (<a href="#store-format-and-the-way-back">Store format and the way back</a>).</li>
+<li><strong>The listener budget is long.</strong> A presence holder exits whenever the hub is
+  unreachable, so it must outlast an ordinary hub restart or upgrade. The wake
+  listener and the waker reconnect inside their process and use a start only
+  when the process itself dies.</li>
+<li><strong>Presence registration refusals stop the unit.</strong> The shipped and generated
+  presence units use <code>RestartPreventExitStatus=78</code>. An occupied or invalid name,
+  a reserved name or a refused identity proof needs attention before restarting
+  the unit. Transient hub unavailability keeps the configured restart budget.</li>
+<li><strong>A hub outage longer than the listener budget</strong> leaves presence holders
+  failed. After the hub is back, start them again (see below);
+  <a href="#seeing-what-needs-attention-synapse-service-status"><code>synapse service status</code></a>
+  names them.</li>
+</ul>
+<p>To see what has stopped trying, and to start it again:</p>
+<div class="highlight"><pre><span></span><code>systemctl<span class="w"> </span>--user<span class="w"> </span>--failed<span class="w"> </span><span class="s1">'synapse-*'</span>
+systemctl<span class="w"> </span>--user<span class="w"> </span>reset-failed<span class="w"> </span><span class="s1">'synapse-presence@*'</span>
+systemctl<span class="w"> </span>--user<span class="w"> </span>start<span class="w"> </span><span class="s2">"</span><span class="k">$(</span>systemd-escape<span class="w"> </span>--template<span class="o">=</span>synapse-presence@.service<span class="w"> </span>--<span class="w"> </span><span class="s1">'myproject'</span><span class="k">)</span><span class="s2">"</span>
+</code></pre></div>
+<p><code>reset-failed</code> clears the used-up budget; without it systemd refuses the start
+until the window has passed.</p>
+<p>The growing delay uses <code>RestartSteps=</code> and <code>RestartMaxDelaySec=</code>, which systemd
+understands from version 254. An older systemd logs both lines as unknown and
+restarts at the first delay every time: the hub is then failed after 20
+seconds and a listener after 150 seconds of continuous failure. On such a
+host a hub upgrade that takes longer than 150 seconds leaves presence holders
+failed.</p>
+<p>Each generated unit names the processes it owns in its <code># Owns:</code> line. Stopping
+a unit kills everything in its control group. The waker unit therefore never
+starts the tmux server: a tmux server started inside a unit dies with that
+unit, together with every session of every seat on it.</p>
+<p>Units installed by an earlier release keep their old text, which restarts
+without limit, until they are regenerated with <code>synapse init
+--install-user-services</code>, <code>synapse arm install</code> or <code>synapse waker install</code> and
+restarted. Installation does not restart running units.</p>
+<h2 id="seeing-what-needs-attention-synapse-service-status">Seeing what needs attention: <code>synapse service status</code><a class="headerlink" href="#seeing-what-needs-attention-synapse-service-status" title="Permanent link">&para;</a></h2>
+<p><code>synapse service status</code> reads from systemd every <code>synapse-*</code> user unit and
+every unit related to the hub, and prints one line per unit: what is wanted of
+it, what it does, and the start limit it was loaded with. It changes nothing.</p>
+<p>"Wanted" is read from the unit-file state: only <code>enabled</code> and
+<code>enabled-runtime</code> mean that the operator asked for the unit to run. A unit
+that is merely <code>linked</code>, <code>static</code>, <code>disabled</code> or transient is reported with
+that state and is not counted as wanted.</p>
+<div class="highlight"><pre><span></span><code>$ synapse service status
+synapse-hub.service: unit file enabled, is active/running, restarts 0, result success, start limit 10 starts in 10min
+  owns: the hub process
+synapse-presence@myproject.service [WantedBy, Before]: unit file enabled, is failed/failed, restarts 30, result exit-code, start limit 30 starts in 30min
+  owns: one presence listener process for %I
+  attention: enabled but failed: it stopped trying; reset and start it
+tmux server pid 4810 is in tmux-server-4810.scope
+units: 2, needing attention: 1
+to bring back units that are enabled but not running, after checking why:
+  systemctl --user reset-failed -- synapse-presence@myproject.service
+  systemctl --user start -- synapse-presence@myproject.service
+</code></pre></div>
+<p>A unit gets an <code>attention</code> line when it is:</p>
+<ul>
+<li><strong>enabled but failed</strong>: it used up its <a href="#start-budgets-when-a-unit-stops-trying">start budget</a>
+  or could not start. This is what a presence holder looks like after a hub
+  outage longer than its budget;</li>
+<li><strong>enabled but not running</strong>;</li>
+<li><strong>restarting</strong>, with the number of restarts so far;</li>
+<li><strong>restarting without a start limit</strong>: the unit was installed before start
+  budgets existed and would restart without end. Regenerate it;</li>
+<li><strong>restarted without a start limit</strong>: the same kind of unit, caught running
+  between restarts. A unit that runs for a while before each failure is
+  usually caught this way, so its restart count is the sign. Regenerate it.</li>
+</ul>
+<p>The report also says where the tmux server lives and flags a server inside a
+service unit; see <a href="#the-tmux-server-and-unit-stops">The tmux server and unit stops</a>.</p>
+<p>The command prints the <code>reset-failed</code> and <code>start</code> commands for units that are
+enabled but not running. It does not run them: why a unit stopped trying is
+for the operator to check first. Recovery after a long hub outage is therefore
+a visible, manual step, not an automatic one.</p>
+<p>The exit status is 0 when nothing needs attention, 1 when something does, and
+2 when the service manager does not answer. <code>--json</code> prints the same report
+with a <code>healthy</code> flag and an <code>attention</code> list, as a feed for a dashboard or a
+monitoring check.</p>
+<h2 id="the-tmux-server-and-unit-stops">The tmux server and unit stops<a class="headerlink" href="#the-tmux-server-and-unit-stops" title="Permanent link">&para;</a></h2>
+<p>The first <code>tmux new-session</code> on a host forks the tmux server, and the server
+stays in the control group of whoever ran that command. When that is a systemd
+service unit, for example a hand-written unit that runs <code>synapse agent-tmux
+start</code>, stopping the unit kills the server and with it every session of every
+seat on the host.</p>
+<p>Synapse keeps the server out of every other unit in two ways:</p>
+<ul>
+<li><strong>A new server starts in a service of its own.</strong> When <code>synapse agent-tmux
+  start</code> or <code>synapse worker-session</code> would create the tmux server, Synapse
+  first starts an empty server with <code>systemd-run --user
+  --service-type=forking</code> in a transient service named
+  <code>synapse-tmux-server-&lt;id&gt;.service</code> that holds only the server
+  (<code>exit-empty</code> is off, so it waits for the first session). The user service
+  manager starts that service, so the server does not inherit the caller's
+  sandbox: a server first created from a unit with <code>NoNewPrivileges</code>, a user
+  namespace or a seccomp filter would otherwise pass them to every later pane,
+  and <code>sudo</code> or a helper that needs privileges would fail in every seat. The
+  caller's <code>PATH</code>, <code>LANG</code>, <code>LC_ALL</code> and <code>TMUX_TMPDIR</code> are passed on by name;
+  other variables come from the user manager. The session itself is then
+  created by the caller's own <code>tmux new-session</code>, so its exit code, output and
+  environment are unchanged. When a server already runs, nothing is started.
+  Without a systemd user manager, or when the service start is refused, the
+  server is started in place, as the caller's own child, where tmux would
+  have started it anyway.</li>
+<li><strong>A new server keeps only a small, fixed environment.</strong> Every session copies
+  the server's global environment, so whatever the server holds reaches every
+  seat. Right after Synapse starts a server, before any session exists, it
+  unsets every global variable except the user, locale and desktop-session
+  ones (<code>HOME</code>, <code>USER</code>, <code>LOGNAME</code>, <code>SHELL</code>, <code>PATH</code>, <code>LANG</code>, <code>LANGUAGE</code>,
+  <code>LC_*</code>, <code>TZ</code>, <code>TMUX_TMPDIR</code>, <code>XDG_RUNTIME_DIR</code>, <code>DBUS_SESSION_BUS_ADDRESS</code>,
+  <code>DISPLAY</code>, <code>WAYLAND_DISPLAY</code>, <code>XAUTHORITY</code>, <code>SSH_AUTH_SOCK</code>). That removes
+  what a launcher service would otherwise hand to every seat: its <code>TMPDIR</code>
+  and <code>XDG_*_HOME</code> directories, its <code>SYN_*</code> identity, and systemd's
+  per-service keys such as <code>INVOCATION_ID</code> and <code>JOURNAL_STREAM</code>. The names
+  dropped, never their values, are logged at debug level. A server that
+  already runs is never changed.</li>
+</ul>
+<p>If you set <code>XDG_DATA_HOME</code>, <code>XDG_CONFIG_HOME</code> or <code>XDG_STATE_HOME</code> on purpose,
+  list them in <code>SYNAPSE_TMUX_SERVER_KEEP_ENV</code>, comma-separated, in the
+  environment that starts the first seat. Otherwise every seat looks for its
+  Synapse machine key under <code>~/.local/share</code> instead of your data directory,
+  proves a different key, and the hub refuses the identity it pinned. A listed
+  variable is kept and also copied into a server the user manager starts.
+- <strong>A running server can be moved.</strong> <code>synapse service tmux-server</code> prints
+  where the server lives:</p>
+<div class="highlight"><pre><span></span><code>$ synapse service tmux-server
+tmux server pid 4810 is in my-bridge.service
+stopping my-bridge.service would kill the tmux server and every session on it
+to move it into a scope of its own, without a restart: add --move
+$ synapse service tmux-server --move
+tmux server pid 4810 is in my-bridge.service
+stopping my-bridge.service would kill the tmux server and every session on it
+tmux server pid 4810 moved from my-bridge.service to tmux-server-4810.scope
+</code></pre></div>
+<p>The move asks the user service manager for a new transient scope that holds
+  the server process. The server is not restarted and no session is touched.
+  The command reports the move only after it has read the server's control
+  group back. It exits 1 while the server is in another service unit and 0 otherwise;
+  the server's own <code>synapse-tmux-server-&lt;id&gt;.service</code> does not count.</p>
+<p>Only the server process is placed. A tmux built with systemd support, 3.4 and
+later, already runs every pane in a scope of its own. With an older tmux the
+panes stay children of the server in the original control group, and a stop of
+that unit still ends them.</p>
+<p>The generated waker unit never starts tmux, so it cannot own the server; see
+its <code># Owns:</code> line.</p>
+<h2 id="restarting-the-hub-safely">Restarting the hub safely<a class="headerlink" href="#restarting-the-hub-safely" title="Permanent link">&para;</a></h2>
+<p>The hub restarts cleanly because both ends are built for it. With <code>--db</code>, a restart
+replays the event log, so active leases are <strong>restored rather than dropped</strong>. On the
+client side a finite waiter <strong>exits with code 3 when its socket drops</strong> instead
+of hanging on a dead connection, so its caller can re-arm it rather than go
+dark. An unbounded <code>synapse wait --timeout 0</code> re-arms internally after an
+established connection drops and retries temporary hub unavailability with a
+bounded delay. Takeover and identity-refusal verdicts still stop it.</p>
+<p>On <code>SIGTERM</code> or <code>SIGINT</code>, the hub stops accepting new sockets, closes active
+WebSocket sessions through the server close path, and bounds the close handshake
+with <code>--shutdown-close-timeout</code> (default 5 seconds). Authoritative mutations are
+appended when the hub accepts them; shutdown does not batch unflushed claims for
+later. If <code>--db</code> is enabled, a claim accepted before the stop event replays from
+the event log on the next start.</p>
+<p>When a waiter re-arms right after its process was killed, its old name can still
+linger on the hub until the WebSocket keepalive reaps it. By default the hub
+sends a ping every <code>15</code> seconds and, after sending one, waits another <code>15</code>
+seconds for its pong. A failure just before the next ping is noticed in about
+15 seconds; one just after the previous ping can therefore retain its name for
+almost 30 seconds (ping interval plus pong timeout). A 0.29.0+ client
+re-arms with <strong>takeover</strong>: the hub evicts the stale holder (closing it with code
+<code>4010</code> <em>superseded</em>) and rebinds the name, so the re-arm succeeds instead of failing
+with a <code>4009</code> name conflict. Takeover needs <strong>both ends on 0.29.0+</strong> — the client to
+ask for it and the hub to perform the eviction. The keepalive's bounded
+15-to-30-second detection window is the backstop for a genuine ghost. The swap
+is atomic from every other
+session's point of view: the hub rebinds the name to the new socket <em>before</em> the
+eviction close handshake runs, so a directed message racing the takeover is
+delivered to the new owner, never to the evicted socket, and two takeovers
+racing each other can never co-bind one name. The hub logs takeover outcomes without
+message payloads: accepted takeovers, cooldown refusals, plain name conflicts,
+and name-switch denials include the sender name, remote host, and close reason.</p>
+<p>So a coordinated restart is safe when every live client is on 0.28.1+: announce,
+restart the service with the command below, and the fleet re-arms against the
+fresh hub on its own. Pick a
+quiet moment, announce before and after, and never start a restart that would strand
+a client too old to exit-on-drop.</p>
+<h3 id="one-job-checked-before-and-after-synapse-service-hub-restart">One job, checked before and after: <code>synapse service hub-restart</code><a class="headerlink" href="#one-job-checked-before-and-after-synapse-service-hub-restart" title="Permanent link">&para;</a></h3>
+<p><code>synapse service hub-restart</code> reads from systemd which user units depend on the
+hub and prints the plan. It changes nothing:</p>
+<div class="highlight"><pre><span></span><code>$ synapse service hub-restart
+hub unit: synapse-hub.service — active/running pid 4711, restarts 0
+dependent service units: 6
+systemd would stop or restart with the hub: 1:
+  my-bridge.service [RequiredBy, Before] active/running pid 4802
+left alone by systemd: 5 (6 of all dependents running now)
+no restart requested; to restart, pass the hub pid shown above: --authorized-hub-pid 4711
+</code></pre></div>
+<p>Two kinds of dependent behave differently:</p>
+<ul>
+<li>A unit with <code>Requires=</code>, <code>BindsTo=</code> or <code>PartOf=</code> on the hub is <strong>stopped or
+  restarted by systemd together with the hub</strong>, with everything in its control
+  group. The command refuses to restart the hub while such a unit exists.
+  Replace the requirement with <code>After=synapse-hub.service</code>, or pass
+  <code>--allow-dependent-restart</code> when restarting that unit too is intended.</li>
+<li>A unit with only <code>After=</code> or <code>Wants=</code> is left alone by systemd. Its process
+  reconnects, or exits and is restarted within its
+  <a href="#start-budgets-when-a-unit-stops-trying">start budget</a>.</li>
+</ul>
+<p>To restart, pass the process id from the plan:</p>
+<div class="highlight"><pre><span></span><code>synapse<span class="w"> </span>service<span class="w"> </span>hub-restart<span class="w"> </span>--authorized-hub-pid<span class="w"> </span><span class="m">4711</span>
+</code></pre></div>
+<p>The command then:</p>
+<ol>
+<li>refuses if the hub no longer runs as that process, so an authorisation
+   cannot be replayed against a later hub;</li>
+<li>takes the host-local lock <code>$XDG_RUNTIME_DIR/synapse-channel-redeploy.lock</code>,
+   the same one the redeploy checklist command takes, and refuses if it is held;</li>
+<li>sends <strong>one</strong> <code>systemctl --user restart</code> job for the hub unit. It never
+   stops the hub as a separate step: a separate stop lets units that want the
+   hub start it again in the gap and leaves units that require it stopped;</li>
+<li>waits until the hub answers a roster question (<code>--answer-timeout</code>, default
+   60 seconds);</li>
+<li>waits for dependents that were running to run again (<code>--settle-timeout</code>,
+   default 45 seconds) and prints what happened to each one.</li>
+</ol>
+<p>It starts, stops and resets no other unit. When a dependent is left not
+running, the command prints the <code>reset-failed</code> and <code>start</code> commands for it and
+exits 1.</p>
+<table>
+<thead>
+<tr>
+<th>Exit status</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>The plan was printed, or the hub was restarted, answers, and no dependent that was running is left not running.</td>
+</tr>
+<tr>
+<td>1</td>
+<td>The restart job was sent, but the hub did not answer or a dependent stayed down.</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Refused, or the service manager did not answer; nothing was restarted.</td>
+</tr>
+</tbody>
+</table>
+<p>A restart job that times out is reported as <code>uncertain</code>: systemd may still
+carry it out. Run the command again without <code>--authorized-hub-pid</code> to see the
+state before deciding anything further.</p>
+<h3 id="warm-start-reconnect-storm-mass-waiter-re-arm">Warm-start reconnect storm (mass waiter re-arm)<a class="headerlink" href="#warm-start-reconnect-storm-mass-waiter-re-arm" title="Permanent link">&para;</a></h3>
+<p>After a hub process restart (upgrade, <code>systemctl --user restart synapse-hub</code>,
+or a crash recovery), <strong>every</strong> live waiter and presence socket tries to
+reconnect at once. On a busy dogfood workstation that can briefly:</p>
+<ul>
+<li>fill the listen accept queue (<code>ss</code> shows large <code>Recv-Q</code> on the hub port);</li>
+<li>make <code>synapse who</code> / <code>synapse health</code> fail or time out for a few seconds;</li>
+<li>log a burst of connect/welcome frames until the queue drains.</li>
+</ul>
+<p>This is <strong>expected transient behaviour</strong>, not a permanent outage. Mitigations:</p>
+<ol>
+<li><strong>Expect brief unavailability.</strong> Allow 5–30 seconds for the accept queue to
+   drain before treating <code>who</code> failures as a broken install.</li>
+<li><strong>Stagger intentional restarts when you can.</strong> Prefer upgrading one machine
+   at a time; avoid bouncing the hub during a fleet-wide agent restart storm.</li>
+<li><strong>Systemd restart pacing.</strong> The generated units start with a short delay
+   (2 seconds for the hub, 5 for listeners) and lengthen it on repeated
+   failure, which spreads a reconnect storm; see
+   <a href="#start-budgets-when-a-unit-stops-trying">start budgets</a>.</li>
+<li><strong>Capacity.</strong> If the storm routinely hits <code>--max-clients</code>, raise the ceiling
+   or reap stale waiters (<code>syn-reap</code>) before the bounce so fewer sockets re-arm.</li>
+<li><strong>Do not SIGKILL the hub while Recv-Q is still draining</strong> unless the process
+   is wedged; a second restart only multiplies the reconnect wave.</li>
+</ol>
+<p>See also <a href="../troubleshooting/">Troubleshooting</a> for capacity and exit-code <code>3</code>
+re-arm behaviour.</p>
+<h2 id="large-local-fleets-and-connection-limits">Large local fleets and connection limits<a class="headerlink" href="#large-local-fleets-and-connection-limits" title="Permanent link">&para;</a></h2>
+<p>Size capacity by simultaneous WebSocket connections, rather than terminal count.
+A terminal can have a receiver, hooks, waiters and temporary send or lock clients;
+20 terminals can therefore consume a 128-connection host budget. Open local clients
+share the loopback host bucket. A reverse proxy can also place all clients in one
+host bucket. Reserve capacity for commands and reconnect overlap.</p>
+<p>For a trusted local fleet targeting 100 terminals, an operator profile is:</p>
+<div class="highlight"><pre><span></span><code>synapse<span class="w"> </span>hub<span class="w"> </span>--port<span class="w"> </span><span class="m">8876</span><span class="w"> </span>--db<span class="w"> </span>/path/to/hub.db<span class="w"> </span>--hub-id<span class="w"> </span>EXISTING_HUB_ID<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--max-connections-per-host<span class="w"> </span><span class="m">2048</span><span class="w"> </span>--max-clients<span class="w"> </span><span class="m">4096</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--durable-ingress-events<span class="w"> </span><span class="m">10000</span><span class="w"> </span>--durable-ingress-bytes<span class="w"> </span><span class="m">16777216</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--durable-ingress-window<span class="w"> </span><span class="m">60</span>
+</code></pre></div>
+<p>Retain the existing database and hub ID when changing a service command. Persist
+these flags in the service configuration, verify the effective command after
+restart, and retain a consistent database backup before maintenance. This profile
+raises finite ceilings; the generic defaults remain 32 connections per host and
+256 clients overall. It is not a throughput or uninterrupted-delivery guarantee.
+Verify the workload on the deployment hardware before declaring it supported.</p>
+<p>The per-host refusal is close code <code>4015</code>; the global client refusal is <code>4013</code>.
+The separate unauthenticated connection ceiling can produce <code>4014</code> on a secured
+hub. Connection ceilings do not replace frame rate limits (<code>--host-rate</code> and
+<code>--host-burst</code>) or durable chat quotas. On an open loopback hub, durable ingress
+budgets are also shared across local clients, so raising only the connection cap
+can leave a busy fleet blocked by the default chat quota. Keep all limits finite
+and size the byte budget for actual message sizes.</p>
+<p>Include existing services, hooks and reconnect overlap in the socket budget, and
+check file descriptor limits, memory, delivery latency and disk growth under load.
+Receivers must continuously consume protocol frames. Use unique client message IDs,
+check delivery receipts, and re-arm or reconnect after a refused connection; a
+successful WebSocket handshake alone does not prove registration or delivery.</p>
+<h2 id="outbound-backpressure">Outbound backpressure<a class="headerlink" href="#outbound-backpressure" title="Permanent link">&para;</a></h2>
+<p>A peer that stops reading must not hold the hub's fan-out indefinitely. Each
+outbound socket write has a five-second drain deadline. On expiry the hub attempts
+close code <code>1013</code> (<code>outbound delivery timeout</code>) for one second, then aborts the
+stalled transport and drains the write task. Healthy sockets continue independently;
+receivers must reconnect and replay their durable mailbox after a disconnect.</p>
+<p>The default replay queue holds 1,000 frames per socket. Cancelled frames free
+space for new arrivals. Deferred broadcasts still count toward the limit.
+A full queue closes the socket with code <code>1013</code> and reason <code>outbound replay budget</code>.</p>
+<p>Directed receipts count only completed writes to a consume-live recipient or its
+waiter. A sender echo or observer copy cannot make a failed recipient successful.
+If every eligible recipient write fails, the receipt is negative with reason
+<code>recipient_transport_unavailable</code>; the durable message remains available, and a
+retry with the same <code>client_msg_id</code> is allowed. Once a recipient write succeeds,
+the normal retry deduplication applies. A negative receipt does not prove that no
+bytes arrived before the deadline; receivers must deduplicate retries by sender
+and client message ID. Transport acceptance does not prove task execution.</p>
+<p>Private-channel writes also run concurrently and use the same finite deadlines.
+Channel receipts list only members whose writes completed; an entirely failed
+fan-out remains retryable with the same client message ID.</p>
+<h2 id="claim-quota-principals">Claim-quota principals<a class="headerlink" href="#claim-quota-principals" title="Permanent link">&para;</a></h2>
+<p><code>--max-claims-per-agent</code> is enforced against a hub-derived <strong>quota principal</strong>, not
+the sender name written in a frame. On a token-protected hub, every connection using
+the same connect token shares one claim budget even when that token permits several
+agent names. Separate tokens retain separate budgets. The hub stores only a
+domain-separated credential fingerprint in private claim-journal snapshots; it does
+not expose that fingerprint in claim grants, public state snapshots, operator text
+logs, or error text.</p>
+<p>An open hub has no authenticated identity, so it fails conservatively to a remote-host
+bucket. On the default loopback deployment that means all unsigned local connections
+share the configured claim cap. This is the explicit compatibility fallback that
+prevents a process from reconnecting as <code>agent-1</code>, <code>agent-2</code>, and so on to freeze an
+unbounded number of scopes. If local workers need independent quota budgets, protect
+the hub with distinct high-entropy connect tokens. Forwarded claims are charged to
+the already-authorised federation peer, never to the nested claimant name asserted by
+that peer.</p>
+<p>Handoffs keep their original quota charge until the receiving agent renews the lease
+through its own admitted connection. That renewal transfers the charge only if the
+recipient principal still has capacity, preventing offline handoffs to invented names
+from becoming a quota bypass. Legacy journal rows without a principal remain charged
+to their recorded owner after replay.</p>
+<h2 id="fleet-wide-announcements">Fleet-wide announcements<a class="headerlink" href="#fleet-wide-announcements" title="Permanent link">&para;</a></h2>
+<p>A global priority or CEO broadcast can wake every general-purpose directed-only
+waiter at the same instant. Automation that invokes a model on each wake can then
+hit the provider's request-rate limiter. Interactive <code>agent-tmux</code> pane bridges
+ignore these global broadcasts and retain them as passive inbox traffic. For
+other wake consumers, use both defences below:</p>
+<ul>
+<li><strong>Receiver side:</strong> <code>synapse wait --wake-jitter</code> (default 8s) spreads broadcast
+  wakes over a few seconds so the re-invocations do not land at once.</li>
+<li><strong>Sender side:</strong> to roll an update out to a fleet, do <strong>not</strong> <code>--target all</code>.
+  Send <strong>directed and staggered</strong> — one message per terminal, a few seconds apart —
+  so pane bridges receive an exact target and other wakes remain spread:</li>
+</ul>
+<div class="highlight"><pre><span></span><code><span class="k">for</span><span class="w"> </span>p<span class="w"> </span><span class="k">in</span><span class="w"> </span>api-dev<span class="w"> </span>test-dev<span class="w"> </span>docs-dev<span class="p">;</span><span class="w"> </span><span class="k">do</span>
+<span class="w">  </span>synapse<span class="w"> </span>send<span class="w"> </span>--target<span class="w"> </span><span class="s2">"</span><span class="nv">$p</span><span class="s2">"</span><span class="w"> </span><span class="s2">"upgrade to 0.30.0: pipx upgrade synapse-channel; restart your waiter"</span>
+<span class="w">  </span>sleep<span class="w"> </span><span class="m">5</span>
+<span class="k">done</span>
+</code></pre></div>
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+          <button type="button" class="md-top md-icon" data-md-component="top" hidden>
+  
+  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8z"/></svg>
+  Back to top
+</button>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+    <div class="md-copyright__highlight">
+      &copy; 1998–2026 Miroslav Šotek &middot; <a href='https://www.anulum.li'>anulum.li</a>
+    </div>
+  
+  
+    Made with
+    <a href="https://squidfunk.github.io/mkdocs-material/" target="_blank" rel="noopener">
+      Material for MkDocs
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      <script id="__config" type="application/json">{"annotate": null, "base": "..", "features": ["content.code.copy", "navigation.instant", "navigation.tabs", "navigation.top", "navigation.tracking", "search.highlight", "search.suggest", "toc.follow"], "search": "../assets/javascripts/workers/search.a7633da7.min.js", "tags": null, "translations": {"clipboard.copied": "Copied to clipboard", "clipboard.copy": "Copy to clipboard", "search.result.more.one": "1 more on this page", "search.result.more.other": "# more on this page", "search.result.none": "No matching documents", "search.result.one": "1 matching document", "search.result.other": "# matching documents", "search.result.placeholder": "Type to start searching", "search.result.term.missing": "Missing", "select.version": "Select version"}, "version": {"provider": "mike"}}</script>
+    
+    
+      <script src="../assets/javascripts/bundle.a5f9d56c.min.js"></script>
+      
+    
+  </body>
+</html>
