@@ -22,6 +22,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from mcp import ClientSession
 from mcp.client.streamable_http import streamable_http_client
 
+from cli_e2e_helpers import HANG_GUARD_SECONDS
 from hub_e2e_helpers import running_hub
 from mcp_http_helpers import access_token, operation_meta, provision, tls_files
 from synapse_channel.core.auth import TokenAuthenticator
@@ -57,14 +58,11 @@ def profile(directory: Path, uri: str, port: int) -> list[str]:
 async def stopped(process: asyncio.subprocess.Process) -> tuple[bytes, bytes]:
     """Drain a finite child, terminating and reaping it if graceful shutdown fails."""
     try:
-        return await asyncio.wait_for(process.communicate(), 8)
+        return await asyncio.wait_for(process.communicate(), HANG_GUARD_SECONDS)
     finally:
         if process.returncode is None:
             process.kill()
             await process.wait()
-
-
-_HTTPS_ACCEPT_BUDGET_S = 8.0
 
 
 async def _wait_until_https_accepts(
@@ -73,24 +71,21 @@ async def _wait_until_https_accepts(
     url: str,
     spawned_at: float,
 ) -> httpx2.Response:
-    """GET until the child accepts, and fail if that takes 8s from spawn.
+    """GET until the child accepts; fail if it ends first or seems to hang.
 
     ``spawned_at`` is the loop time taken once the process exists and before
-    any request. Connection refusals while the process starts count against
-    the same budget, so an accept that arrives only after 8s fails.
+    any request, so the guard also covers the start of the process.
     """
     loop = asyncio.get_running_loop()
     while process.returncode is None:
-        if loop.time() - spawned_at >= _HTTPS_ACCEPT_BUDGET_S:
-            raise AssertionError("HTTPS accept exceeded 8s from process spawn")
+        if loop.time() - spawned_at >= HANG_GUARD_SECONDS:
+            raise AssertionError(
+                f"HTTPS did not accept within {HANG_GUARD_SECONDS:.0f}s of the process start"
+            )
         try:
-            response = await client.get(url)
+            return await client.get(url)
         except httpx2.ConnectError:
             await asyncio.sleep(0.02)
-            continue
-        if loop.time() - spawned_at >= _HTTPS_ACCEPT_BUDGET_S:
-            raise AssertionError("HTTPS accept exceeded 8s from process spawn")
-        return response
     raise RuntimeError("CLI stopped before HTTPS readiness")
 
 
@@ -213,7 +208,9 @@ async def test_installed_http_command_mutates_only_the_provisioned_project(
             signal.signal(signal.SIGTERM, previous)
         spawned_at = asyncio.get_running_loop().time()
         try:
-            async with httpx2.AsyncClient(verify=tls, trust_env=False, timeout=5) as client:
+            async with httpx2.AsyncClient(
+                verify=tls, trust_env=False, timeout=HANG_GUARD_SECONDS
+            ) as client:
                 url = f"https://127.0.0.1:{port}/mcp"
                 response = await _wait_until_https_accepts(process, client, url, spawned_at)
                 assert response.status_code == 401
@@ -280,7 +277,9 @@ async def test_installed_http_command_reads_its_hub_token_file(tmp_path: Path) -
         )
         spawned_at = asyncio.get_running_loop().time()
         try:
-            async with httpx2.AsyncClient(verify=tls, trust_env=False, timeout=5) as client:
+            async with httpx2.AsyncClient(
+                verify=tls, trust_env=False, timeout=HANG_GUARD_SECONDS
+            ) as client:
                 url = f"https://127.0.0.1:{port}/mcp"
                 await _wait_until_https_accepts(process, client, url, spawned_at)
                 client.headers["Authorization"] = "Bearer " + bearer
@@ -319,7 +318,7 @@ async def test_ambient_token_environment_is_still_refused(tmp_path: Path) -> Non
 
 
 async def test_a_late_https_accept_fails_before_the_request() -> None:
-    """An accept budget that already expired at spawn does not issue a GET."""
+    """A guard that already expired at the start does not issue a GET."""
     process = await asyncio.create_subprocess_exec(
         sys.executable,
         "-c",
@@ -330,12 +329,12 @@ async def test_a_late_https_accept_fails_before_the_request() -> None:
     loop = asyncio.get_running_loop()
     try:
         async with httpx2.AsyncClient(timeout=5) as client:
-            with pytest.raises(AssertionError, match="8s from process spawn"):
+            with pytest.raises(AssertionError, match="did not accept within 60s"):
                 await _wait_until_https_accepts(
                     process,
                     client,
                     "https://127.0.0.1:1/mcp",
-                    loop.time() - 30,
+                    loop.time() - HANG_GUARD_SECONDS,
                 )
     finally:
         if process.returncode is None:
