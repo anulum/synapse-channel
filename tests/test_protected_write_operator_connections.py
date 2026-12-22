@@ -151,7 +151,7 @@ async def test_interrupted_operator_durable_append_preserves_registry_and_replay
             assert control.current() == before
             assert blocker.execute("SELECT COUNT(*) FROM events").fetchone() == (len(events) - 1,)
             blocker.rollback()
-            deadline = time.monotonic() + 2
+            deadline = time.monotonic() + HANG_GUARD_SECONDS
             while control.current() == before:
                 assert time.monotonic() < deadline, "durable enrollment mutation not published"
                 await asyncio.sleep(0.01)

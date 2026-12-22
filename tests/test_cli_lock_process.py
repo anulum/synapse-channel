@@ -18,6 +18,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.cli_lock_process import _terminate_locked_command, run_locked_subprocess
 
 _RECORD_AND_SLEEP = (
@@ -123,7 +124,7 @@ def _reap_task() -> asyncio.Task[None]:
 
 async def _wait_until_started(pid_file: Path) -> None:
     """Wait until the child has recorded the process id the test will reap."""
-    deadline = time.monotonic() + 10
+    deadline = time.monotonic() + HANG_GUARD_SECONDS
     while not pid_file.exists() or not pid_file.read_text(encoding="utf-8"):
         assert time.monotonic() < deadline, "the locked command did not start"
         await asyncio.sleep(0.01)
@@ -188,7 +189,7 @@ async def test_a_command_that_already_ended_is_not_signalled(tmp_path: Path) -> 
         await _terminate_locked_command(proc)
     finally:
         release.write_text("go", encoding="utf-8")
-    deadline = time.monotonic() + 20
+    deadline = time.monotonic() + HANG_GUARD_SECONDS
     while not answered.exists():
         assert time.monotonic() < deadline, "the descendant did not answer after the helper"
         await asyncio.sleep(0.01)
@@ -217,7 +218,7 @@ async def test_an_interrupt_during_the_reap_still_reaps_the_command(tmp_path: Pa
     await _wait_until_started(pid_file)
     pid = int(pid_file.read_text(encoding="utf-8"))
     locked.cancel()
-    deadline = time.monotonic() + 8
+    deadline = time.monotonic() + HANG_GUARD_SECONDS
     while not (signalled.is_file() and _still_alive(pid)):
         assert time.monotonic() < deadline, "the command was not signalled while it was still alive"
         await asyncio.sleep(0.01)

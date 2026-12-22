@@ -28,6 +28,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.agent_tmux import build_wake_prompt
 from synapse_channel.wake_adapters import ACCEPTED, REFUSED, UNCERTAIN, WakeTarget
 from synapse_channel.wake_adapters.codex_queue import (
@@ -276,7 +277,7 @@ def test_the_killed_command_is_reaped_even_while_an_escaped_child_holds_its_pipe
     )
     child, owned = _start_owned([sys.executable, "-c", script])
     try:
-        deadline = time.monotonic() + 10
+        deadline = time.monotonic() + HANG_GUARD_SECONDS
         while not marker.exists() or not marker.read_text():
             assert time.monotonic() < deadline, "the stand-in did not start its escapee"
             time.sleep(0.02)

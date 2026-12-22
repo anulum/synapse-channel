@@ -360,7 +360,7 @@ def _rename_sleeper() -> subprocess.Popen[bytes]:
         "time.sleep(60)\n"
     )
     child = subprocess.Popen([sys.executable, "-c", program])
-    deadline = time.monotonic() + 2
+    deadline = time.monotonic() + HANG_GUARD_SECONDS
     while time.monotonic() < deadline:
         try:
             _parent, _started, name = process_stamp(child.pid)

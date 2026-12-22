@@ -27,6 +27,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.cli import main as cli_main
 from synapse_channel.service_dependencies import ServiceQueryError
 from synapse_channel.service_status import (
@@ -126,7 +127,7 @@ def owned() -> Iterator[Owned]:
 
 
 def _wait_for(unit: str, active_state: str) -> None:
-    deadline = time.monotonic() + 20.0
+    deadline = time.monotonic() + HANG_GUARD_SECONDS
     while time.monotonic() < deadline:
         shown = subprocess.run(
             ["systemctl", "--user", "show", unit, "--property=ActiveState", "--value"],
@@ -218,7 +219,7 @@ def test_a_real_unit_without_a_limit_is_flagged_while_it_runs_after_a_restart(
         ["Restart=always", "RestartSec=100ms", "StartLimitIntervalSec=0"],
         ["/bin/sh", "-c", script],
     )
-    deadline = time.monotonic() + 20.0
+    deadline = time.monotonic() + HANG_GUARD_SECONDS
     while True:
         shown = subprocess.run(
             ["systemctl", "--user", "show", flapping, "--property=NRestarts,ActiveState"],

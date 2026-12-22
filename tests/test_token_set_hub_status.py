@@ -23,6 +23,7 @@ from typing import Any
 import pytest
 
 from cli_processes_helpers import _hub_ns
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel import cli_processes
 from synapse_channel.cli import main
 from synapse_channel.core.secure_path import apply_owner_only_file
@@ -272,7 +273,7 @@ async def test_a_real_hub_applies_or_rejects_an_edit_without_a_connection_and_cl
 
 
 async def _until_state(path: Path, wanted: str) -> None:
-    deadline = time.monotonic() + 10
+    deadline = time.monotonic() + HANG_GUARD_SECONDS
     while [state.state for state in read_hub_states(path)] != [wanted]:
         assert time.monotonic() < deadline, read_hub_states(path)
         await asyncio.sleep(0.1)

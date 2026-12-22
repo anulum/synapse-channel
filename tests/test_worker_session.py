@@ -22,6 +22,7 @@ from typing import Any
 import pytest
 
 from _platform_caps import requires_proc, requires_script_launch
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel import cli, cli_services
 from synapse_channel.worker_session import run_worker_session
 
@@ -217,7 +218,7 @@ def _read_json_when_ready(path: Path) -> Any:
     the two exhaustion messages distinguish "never written" from "written but
     never valid JSON".
     """
-    deadline = time.monotonic() + 5
+    deadline = time.monotonic() + HANG_GUARD_SECONDS
     decode_error: json.JSONDecodeError | None = None
     while time.monotonic() <= deadline:
         try:

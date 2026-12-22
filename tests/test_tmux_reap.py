@@ -86,7 +86,7 @@ def rig() -> Iterator[Rig]:
 
 
 def _wait_for(sessions: dict[int, int | None], count: int) -> list[int]:
-    deadline = time.monotonic() + 5
+    deadline = time.monotonic() + HANG_GUARD_SECONDS
     while len(found := processes_in_sessions(sessions)) < count:
         assert time.monotonic() < deadline, f"expected {count} pane programs, found {found}"
         time.sleep(0.05)
@@ -103,7 +103,7 @@ def _wait_until_the_server_is_gone(
     alive. The bound matches ``_wait_for``. A survivor that has exited ends the
     wait: the same process does not come back.
     """
-    deadline = time.monotonic() + 5
+    deadline = time.monotonic() + HANG_GUARD_SECONDS
     while True:
         listed = subprocess.run(
             [*base, "list-sessions"],
@@ -144,7 +144,7 @@ def _wait_until_the_proof_program_ignores_hangup(pid: int) -> None:
     proof is the program that has taken its place: it ignores SIGHUP and does
     not write to the terminal the server revokes on the way out.
     """
-    deadline = time.monotonic() + 5
+    deadline = time.monotonic() + HANG_GUARD_SECONDS
     while True:
         try:
             command = Path(f"/proc/{pid}/comm").read_text().strip()

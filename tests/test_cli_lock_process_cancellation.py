@@ -17,6 +17,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.cli_lock_process import run_locked_subprocess
 
 _RECORD_PID_AND_WAIT = (
@@ -29,7 +30,7 @@ _RECORD_PID_AND_WAIT = (
 async def _cancel_the_command_and_its_cleanup(pid_file: Path) -> None:
     command = [sys.executable, "-c", _RECORD_PID_AND_WAIT, str(pid_file)]
     locked = asyncio.create_task(run_locked_subprocess(command))
-    deadline = time.monotonic() + 10
+    deadline = time.monotonic() + HANG_GUARD_SECONDS
     while not pid_file.exists() or not pid_file.read_text(encoding="utf-8"):
         assert time.monotonic() < deadline, "the locked command did not start"
         await asyncio.sleep(0.01)

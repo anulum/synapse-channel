@@ -151,7 +151,7 @@ def test_killed_real_effect_writer_stays_unknown_without_fallback(tmp_path: Path
     )
     child = subprocess.Popen([sys.executable, "-B", "-c", script, str(tmp_path)], env=env)
     try:
-        deadline = time.monotonic() + 4
+        deadline = time.monotonic() + HANG_GUARD_SECONDS
         while not effects.exists() or not effects.read_bytes().endswith(b"\n"):
             assert child.poll() is None
             assert time.monotonic() < deadline

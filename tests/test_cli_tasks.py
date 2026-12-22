@@ -174,7 +174,7 @@ async def test_cmd_task_declare_reuses_stable_key_without_changed_payload(
         changed = argparse.Namespace(**{**vars(first), "title": "Changed"})
         assert await asyncio.to_thread(cli_tasks._cmd_task_declare, first) == 0
         # Closing the client socket does not wait for the server handler to finish.
-        deadline = asyncio.get_running_loop().time() + 3.0
+        deadline = asyncio.get_running_loop().time() + HANG_GUARD_SECONDS
         while "P" in hub.clients.agent_sockets:
             assert asyncio.get_running_loop().time() < deadline, "CLI peer cleanup did not finish"
             await asyncio.sleep(0.01)

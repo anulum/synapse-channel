@@ -122,7 +122,7 @@ def test_zombie_controller_cannot_authorise_start(tmp_path: Path) -> None:
         ],
     )
     try:
-        deadline = time.monotonic() + 5
+        deadline = time.monotonic() + HANG_GUARD_SECONDS
         while Path(f"/proc/{process.pid}/stat").read_text().rsplit(")", 1)[1].split()[0] != "Z":
             assert time.monotonic() < deadline
             time.sleep(0.01)

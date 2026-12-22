@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 from pathlib import Path
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.persistence import EventStore
@@ -175,7 +176,7 @@ async def test_capability_card_dropped_on_disconnect_end_to_end() -> None:
         await fast.close()
         # Hub unregister is concurrent with client teardown; poll until the
         # live card is forgotten (macOS scheduling was losing a bare assert).
-        deadline = asyncio.get_running_loop().time() + 3.0
+        deadline = asyncio.get_running_loop().time() + HANG_GUARD_SECONDS
         while asyncio.get_running_loop().time() < deadline:
             if hub.capabilities.get("FAST") is None:
                 break

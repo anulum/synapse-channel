@@ -392,7 +392,7 @@ def test_a_crash_after_the_effect_is_unknown_never_rerun_and_verifiable(
         str(world.catalogue_file),
     ]
     runner = subprocess.Popen(command, env=env, start_new_session=True)
-    deadline = time.monotonic() + 30
+    deadline = time.monotonic() + HANG_GUARD_SECONDS
     while not world.config.exists() and time.monotonic() < deadline:
         time.sleep(0.05)
     os.killpg(runner.pid, signal.SIGKILL)

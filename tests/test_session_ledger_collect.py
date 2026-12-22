@@ -898,7 +898,7 @@ def test_a_real_pane_agent_is_recorded_and_its_end_noticed(
     )
     state = tmp_path / "state"
     ledger = state / "synapse" / "ledger"
-    deadline = time.monotonic() + 10
+    deadline = time.monotonic() + HANG_GUARD_SECONDS
     while True:
         found = collect(ledger, Host(_own_server(private_tmux), tmux_bin=private_tmux, home=None))
         if found.rows or time.monotonic() > deadline:

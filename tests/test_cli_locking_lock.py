@@ -18,6 +18,7 @@ import pytest
 
 from cli_e2e_helpers import git_repo, run_cli
 from cli_lock_release_helpers import release_reply_proxy
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, free_port, running_hub
 from synapse_channel import cli, cli_locking
 from synapse_channel.core.hub import SynapseHub
@@ -314,7 +315,7 @@ async def test_lock_retries_after_a_denial_and_wins_the_second_round() -> None:
                         uri=proxy,
                     )
                 )
-                deadline = asyncio.get_running_loop().time() + 5
+                deadline = asyncio.get_running_loop().time() + HANG_GUARD_SECONDS
                 while not fault["claim_denied"]:
                     assert not operation.done()
                     assert asyncio.get_running_loop().time() < deadline
@@ -382,7 +383,7 @@ async def test_lock_teardown_waits_for_the_release_confirmation(tmp_path: Path) 
                 )
                 # A hang guard only: a slow runner may take over 5 s to start the
                 # CLI and its child before the release reaches the proxy.
-                deadline = asyncio.get_running_loop().time() + 30
+                deadline = asyncio.get_running_loop().time() + HANG_GUARD_SECONDS
                 while not fault["release_seen"]:
                     assert not operation.done()
                     assert asyncio.get_running_loop().time() < deadline

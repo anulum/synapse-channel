@@ -1053,7 +1053,7 @@ async def test_wait_persists_the_granted_lease_and_the_owner_re_arms_with_it(
         try:
             await _wait_for_presence(observer, "B-rx")
             loop = asyncio.get_event_loop()
-            deadline = loop.time() + 3.0
+            deadline = loop.time() + HANG_GUARD_SECONDS
             while loop.time() < deadline and not lease_file.exists():
                 await asyncio.sleep(0.01)
             token = load_lease(lease_file)

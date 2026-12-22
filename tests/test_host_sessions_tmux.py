@@ -111,7 +111,7 @@ def test_real_detached_pane_and_identity(tmp_path: Path, socket_name: str) -> No
             text=True,
         ) as client:
             try:
-                deadline = time.monotonic() + 5
+                deadline = time.monotonic() + HANG_GUARD_SECONDS
                 while True:
                     connected, status = observe_tmux(socket)
                     if connected and connected[0].attached:

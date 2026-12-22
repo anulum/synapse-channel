@@ -121,7 +121,7 @@ def test_refused_publish_never_enters_replay_or_the_live_queue(tmp_path: Path) -
         pending = pool.submit(
             stream.subscribe, "a", working, wait_seconds=10.0, default_wait_seconds=0.0
         )
-        deadline = time.monotonic() + 5.0
+        deadline = time.monotonic() + HANG_GUARD_SECONDS
         registered = False
         while not registered:
             assert time.monotonic() < deadline, "subscriber failed to register"

@@ -20,6 +20,7 @@ import os
 import stat
 from pathlib import Path
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import running_hub
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.owner_lease import (
@@ -96,7 +97,7 @@ async def test_the_agent_persists_the_grant_and_re_takes_the_name_with_it(
         first_task = asyncio.create_task(first.connect())
         assert await first.wait_until_ready(timeout=3.0)
         loop = asyncio.get_event_loop()
-        deadline = loop.time() + 3.0
+        deadline = loop.time() + HANG_GUARD_SECONDS
         while loop.time() < deadline and not load_lease(marker):
             await asyncio.sleep(0.01)
         token = load_lease(marker)
@@ -104,14 +105,14 @@ async def test_the_agent_persists_the_grant_and_re_takes_the_name_with_it(
         assert first.owner_lease == token
         first.running = False
         first_task.cancel()
-        deadline = loop.time() + 3.0
+        deadline = loop.time() + HANG_GUARD_SECONDS
         while loop.time() < deadline and hub.clients.agent_sockets.get(NAME) is not None:
             await asyncio.sleep(0.01)
 
         # A stranger (no token file) is refused in the reconnect gap...
         stranger = SynapseAgent(NAME, None, uri=uri, verbose=False)
         stranger_task = asyncio.create_task(stranger.connect())
-        deadline = loop.time() + 3.0
+        deadline = loop.time() + HANG_GUARD_SECONDS
         while loop.time() < deadline and stranger.last_close_code is None:
             await asyncio.sleep(0.01)
         assert stranger.last_close_code == 4016
@@ -121,7 +122,7 @@ async def test_the_agent_persists_the_grant_and_re_takes_the_name_with_it(
         second = SynapseAgent(NAME, None, uri=uri, verbose=False, **lease_agent_kwargs(marker))
         second_task = asyncio.create_task(second.connect())
         assert await second.wait_until_ready(timeout=3.0)
-        deadline = loop.time() + 3.0
+        deadline = loop.time() + HANG_GUARD_SECONDS
         while loop.time() < deadline and hub.clients.agent_sockets.get(NAME) is None:
             await asyncio.sleep(0.01)
         assert hub.clients.agent_sockets.get(NAME) is not None

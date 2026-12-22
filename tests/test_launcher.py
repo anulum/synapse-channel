@@ -236,7 +236,7 @@ def test_shutdown_terminates_running_kills_stubborn_and_skips_exited(tmp_path: P
 
     try:
         already_done.wait(timeout=HANG_GUARD_SECONDS)
-        deadline = time.monotonic() + 5.0
+        deadline = time.monotonic() + HANG_GUARD_SECONDS
         while not ready.exists() and stubborn.poll() is None and time.monotonic() < deadline:
             time.sleep(0.01)
         assert ready.is_file()

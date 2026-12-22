@@ -204,7 +204,7 @@ def test_accounting_refuses_a_bad_pid_and_states_discovery_bounds() -> None:
     gone = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"])
     gone_pid = gone.pid
     try:
-        deadline = time.monotonic() + 10.0
+        deadline = time.monotonic() + HANG_GUARD_SECONDS
         previous: list[object] | None = None
         while True:
             tree = account_process(os.getpid())["tree_pids"]

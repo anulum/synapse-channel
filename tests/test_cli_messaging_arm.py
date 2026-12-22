@@ -18,6 +18,7 @@ from typing import Any
 import pytest
 
 from _platform_caps import requires_proc
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import AgentHandle, close_agents, connect_agent, running_hub
 from synapse_channel import cli_arm, cli_messaging
 from synapse_channel.core.hub import SynapseHub
@@ -64,7 +65,7 @@ async def test_arm_rearms_after_each_wake(capsys: pytest.CaptureFixture[str]) ->
         try:
             await _wait_for_presence_count(observer, "B-rx", 1)
             await _send_chat(uri, "A", "B", "wake")
-            deadline = asyncio.get_event_loop().time() + 2.0
+            deadline = asyncio.get_event_loop().time() + HANG_GUARD_SECONDS
             while not arm_task.done() and asyncio.get_event_loop().time() < deadline:
                 await _send_chat(uri, "A", "B", "wake")
                 await asyncio.sleep(0.05)

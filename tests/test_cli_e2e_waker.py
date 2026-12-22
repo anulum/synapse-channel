@@ -108,7 +108,7 @@ def test_cli_rejects_competing_lifecycle_until_service_command_finishes(
     with ThreadPoolExecutor(max_workers=1) as executor:
         pending = executor.submit(_run_cli, tmp_path, fake_bin, *arguments(first, 1))
         try:
-            deadline = time.monotonic() + 10
+            deadline = time.monotonic() + HANG_GUARD_SECONDS
             while not (tmp_path / "entered").exists():
                 assert not pending.done(), pending.result() if pending.done() else ""
                 assert time.monotonic() < deadline, "first command did not start"

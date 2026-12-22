@@ -74,7 +74,7 @@ async def test_paused_supervisor_refuses_exhausted_confirmed_lifetime(
             paused = False
             try:
                 marker = granted if phase == "admission" else started
-                deadline = asyncio.get_running_loop().time() + 10
+                deadline = asyncio.get_running_loop().time() + HANG_GUARD_SECONDS
                 while not marker.exists():
                     assert command.returncode is None
                     assert asyncio.get_running_loop().time() < deadline

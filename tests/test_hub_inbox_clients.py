@@ -17,6 +17,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.persistence import EventStore
@@ -262,7 +263,7 @@ async def test_legacy_published_hub_is_unavailable_without_consuming_local_feed(
             cwd=tmp_path,
         )
         try:
-            deadline = asyncio.get_running_loop().time() + 5
+            deadline = asyncio.get_running_loop().time() + HANG_GUARD_SECONDS
             while True:
                 assert process.returncode is None
                 try:

@@ -152,7 +152,7 @@ def _pending_bridge(
     ]
     started = run_cli("agent-tmux", "start", *common, env=env)
     assert started.ok(), started.output
-    deadline = time.monotonic() + 5
+    deadline = time.monotonic() + HANG_GUARD_SECONDS
     while "Allow Codex" not in _capture(session):
         assert time.monotonic() < deadline, "the chooser did not render"
         time.sleep(0.05)
@@ -183,7 +183,7 @@ def _pending_bridge(
         text=True,
         env=_candidate_environment(env),
     )
-    deadline = time.monotonic() + 15
+    deadline = time.monotonic() + HANG_GUARD_SECONDS
     while f"{_IDENTITY}-pane-rx" not in run_cli("who", uri=uri).stdout:
         if time.monotonic() > deadline or bridge.poll() is not None:
             _stop(bridge)
@@ -239,7 +239,7 @@ def test_a_new_wake_while_pending_restarts_the_wait_without_input(tmp_path: Path
                 "send", "another wake", "--name", "A", "--target", _IDENTITY, uri=hub.uri
             )
             assert sent.ok(), sent.output
-            deadline = time.monotonic() + 10
+            deadline = time.monotonic() + HANG_GUARD_SECONDS
             while True:
                 current = _wait_children(bridge.pid) - {first}
                 if current:
@@ -291,7 +291,7 @@ def _open_composer(config: AgentTmuxConfig, ready: Path) -> None:
     """Wait until the provider has actually drawn the idle composer."""
     snapshot = status(config)
     ready.touch()
-    deadline = time.monotonic() + 5
+    deadline = time.monotonic() + HANG_GUARD_SECONDS
     while snapshot.pane_state != "idle":
         assert time.monotonic() < deadline, snapshot.pane_state
         time.sleep(0.02)

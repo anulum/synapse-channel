@@ -18,6 +18,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from synapse_channel import cli_mailbox_handover as command
 from synapse_channel.cli import build_parser
@@ -109,7 +110,7 @@ async def test_a_live_hub_applies_a_handover_and_then_reports_nothing_left(
             try:
                 await peer.agent.send_message(MessageType.CHAT, target="P/old", payload="hello")
                 loop = asyncio.get_running_loop()
-                deadline = loop.time() + 3.0
+                deadline = loop.time() + HANG_GUARD_SECONDS
                 while not store.read_since(0, kinds=(EventKind.CHAT,)):
                     assert loop.time() < deadline
                     await asyncio.sleep(0.01)

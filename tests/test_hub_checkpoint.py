@@ -17,6 +17,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.core.hub_checkpoint import HubCheckpoint, open_checkpoint
 from synapse_channel.core.journal import EventKind
 from synapse_channel.core.merkle_checkpoint import (
@@ -127,7 +128,7 @@ async def test_anchor_loop_folds_a_new_row_and_stops_when_cancelled(tmp_path: Pa
         checkpoint = HubCheckpoint(path=path, live=live, interval=0.01)
         _remember(journal, 2)
         task = asyncio.create_task(checkpoint.anchor_loop(live))
-        deadline = asyncio.get_running_loop().time() + 5.0
+        deadline = asyncio.get_running_loop().time() + HANG_GUARD_SECONDS
 
         def anchored() -> bool:
             """Report whether the loop has folded the second row."""

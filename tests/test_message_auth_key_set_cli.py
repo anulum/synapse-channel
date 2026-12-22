@@ -21,6 +21,7 @@ from typing import Any
 import pytest
 
 from cli_e2e_helpers import CliResult, free_port, isolated_hub, run_cli
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import Recorder
 from key_set_helpers import instant, key_entry, replace_owner_only, write_key_set, write_secret
 from synapse_channel.client.agent import SynapseAgent
@@ -103,7 +104,7 @@ def _applied_rows(db_path: Path) -> int:
 
 async def _wait_until_the_hub_applies_the_key_set(db_path: Path, count: int) -> None:
     """Wait until the hub's journal records ``count`` applied key sets."""
-    deadline = time.monotonic() + 8.0
+    deadline = time.monotonic() + HANG_GUARD_SECONDS
     last = -1
     while time.monotonic() < deadline:
         try:

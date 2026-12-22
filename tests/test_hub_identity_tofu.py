@@ -107,7 +107,7 @@ async def test_zero_config_first_use_pins_the_name_to_the_machine_key(tmp_path: 
         task = await _run_until_closed_or_ready(owner)
         await _await_bound(hub, NAME)
         loop = asyncio.get_event_loop()
-        deadline = loop.time() + 3.0
+        deadline = loop.time() + HANG_GUARD_SECONDS
         while loop.time() < deadline and hub.identity_pins.pinned(NAME) is None:
             await asyncio.sleep(0.01)
         pin = hub.identity_pins.pinned(NAME)

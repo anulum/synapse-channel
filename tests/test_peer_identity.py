@@ -29,6 +29,7 @@ from websockets.asyncio.server import ServerConnection, serve
 
 from cli_processes_helpers import _hub_ns
 from cli_processes_hub_helpers import _close_runner
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import running_hub
 from synapse_channel import cli_processes
 from synapse_channel.cli import build_parser
@@ -167,7 +168,7 @@ async def test_every_forwarding_transport_signs_its_frame(tmp_path: Path) -> Non
                 local_id=PEER,
                 timeout=2.0,
             )
-        deadline = asyncio.get_running_loop().time() + 3.0
+        deadline = asyncio.get_running_loop().time() + HANG_GUARD_SECONDS
         while len(frames) < 4 and asyncio.get_running_loop().time() < deadline:
             await asyncio.sleep(0.01)
     assert len(frames) == 4

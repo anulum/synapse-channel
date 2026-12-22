@@ -19,6 +19,7 @@ from typing import Any
 import pytest
 from websockets.asyncio.client import ClientConnection, connect
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import read_until_type, running_hub
 from synapse_channel.core.acl import CLAIM, DELIVERY_CONTROL, MESSAGE, AclPolicy, AclRule
 from synapse_channel.core.auth import TokenAuthenticator
@@ -310,7 +311,7 @@ async def test_offline_cancellation_waits_for_a_capable_recipient_session(tmp_pa
                 queued = await read_until_type(sender, MessageType.DELIVERY_STATUS)
                 await read_until_type(receiver, MessageType.DELIVERY_OFFER)
                 await receiver.close()
-                limit = asyncio.get_running_loop().time() + 3
+                limit = asyncio.get_running_loop().time() + HANG_GUARD_SECONDS
                 while "P/receiver" in hub.clients.agent_sockets:
                     assert asyncio.get_running_loop().time() < limit
                     await asyncio.sleep(0.01)

@@ -156,7 +156,7 @@ def test_the_commit_hook_release_names_the_stored_epoch(tmp_path: Path) -> None:
 
 def _wait_until_the_hub_shows_the_name(hub_uri: str, data_home: Path, name: str) -> None:
     """Poll the hub roster until ``name`` holds a live socket."""
-    deadline = time.monotonic() + 8.0
+    deadline = time.monotonic() + HANG_GUARD_SECONDS
     last = ""
     attempt = 0
     while time.monotonic() < deadline:

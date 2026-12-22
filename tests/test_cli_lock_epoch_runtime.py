@@ -17,6 +17,7 @@ from pathlib import Path
 import pytest
 
 from cli_e2e_helpers import run_cli
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import _await_listening, close_agents, connect_agent, running_hub
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.persistence import EventStore
@@ -170,7 +171,7 @@ async def test_durable_hub_restart_stops_command_without_mutating_restored_claim
         )
     )
     try:
-        deadline = asyncio.get_running_loop().time() + 10
+        deadline = asyncio.get_running_loop().time() + HANG_GUARD_SECONDS
         while not ready.exists():
             assert not operation.done()
             assert asyncio.get_running_loop().time() < deadline

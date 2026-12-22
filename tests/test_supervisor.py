@@ -15,6 +15,7 @@ from typing import Any, cast
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import AgentHandle, close_agents, connect_agent, free_port, running_hub
 from synapse_channel.client.supervisor import SupervisorWorker, detect_stalls
 from synapse_channel.core.hub import SynapseHub
@@ -258,7 +259,7 @@ async def test_supervise_loop_runs_a_live_pass() -> None:
         task = await _start_supervisor_agent(worker)
         loop_task = asyncio.create_task(worker._supervise_loop())
         try:
-            deadline = time.monotonic() + 1.0
+            deadline = time.monotonic() + HANG_GUARD_SECONDS
             while worker.latest_board is None and time.monotonic() < deadline:
                 await asyncio.sleep(0.01)
             assert worker.latest_board is not None

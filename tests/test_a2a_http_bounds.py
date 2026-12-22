@@ -420,7 +420,7 @@ def test_a_failing_handler_is_reported_and_gives_its_slot_back(
         port = server.server_address[1]
 
         failed = _plain_get(port, "/fail")
-        deadline = time.monotonic() + 5.0
+        deadline = time.monotonic() + HANG_GUARD_SECONDS
         served = _plain_get(port, "/served")
         while not served.startswith(b"HTTP/1.0 200") and time.monotonic() < deadline:
             time.sleep(0.02)

@@ -362,7 +362,7 @@ def test_the_command_fails_when_the_move_is_refused(
         ]
     )
     try:
-        deadline = time.monotonic() + 10.0
+        deadline = time.monotonic() + HANG_GUARD_SECONDS
         while time.monotonic() < deadline:
             active = subprocess.run(
                 ["systemctl", "--user", "is-active", f"{MOVED_SCOPE_PREFIX}{pid}.scope"],
@@ -789,7 +789,7 @@ def test_a_session_on_a_server_started_from_a_polluted_parent_inherits_none_of_i
         [private_tmux, "new-session", "-d", "-s", "probe", "/bin/sh", "-c", f"env > {out}"],
         check=True,
     )
-    deadline = time.monotonic() + 10.0
+    deadline = time.monotonic() + HANG_GUARD_SECONDS
     while not (out.exists() and out.stat().st_size) and time.monotonic() < deadline:
         time.sleep(0.05)
     seen = dict(

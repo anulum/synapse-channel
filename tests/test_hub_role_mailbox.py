@@ -13,6 +13,7 @@ import asyncio
 from pathlib import Path
 from typing import Any
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import AgentHandle, Recorder, close_agents, connect_agent, running_hub
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.core.hub import SynapseHub
@@ -47,7 +48,7 @@ async def _holder(name: str, uri: str, *, since_seq: int) -> AgentHandle:
 async def _next_who(handle: AgentHandle, seen: int) -> dict[str, Any]:
     """Return the first WHO snapshot recorded after the first ``seen`` messages."""
     loop = asyncio.get_running_loop()
-    deadline = loop.time() + 3.0
+    deadline = loop.time() + HANG_GUARD_SECONDS
     while loop.time() < deadline:
         for message in handle.recorder.messages[seen:]:
             if message.get("type") == MessageType.WHO_SNAPSHOT:
@@ -59,7 +60,7 @@ async def _next_who(handle: AgentHandle, seen: int) -> dict[str, Any]:
 async def _role_pending(handle: AgentHandle, expected: int) -> dict[str, Any]:
     """Request WHO until the role mailbox shows ``expected`` pending chats."""
     loop = asyncio.get_running_loop()
-    deadline = loop.time() + 3.0
+    deadline = loop.time() + HANG_GUARD_SECONDS
     while loop.time() < deadline:
         seen = len(handle.recorder.messages)
         await handle.agent.request_who()
@@ -73,7 +74,7 @@ async def _role_pending(handle: AgentHandle, expected: int) -> dict[str, Any]:
 async def _journalled(store: EventStore, payload: str) -> int:
     """Return the sequence of the journalled chat carrying ``payload``."""
     loop = asyncio.get_running_loop()
-    deadline = loop.time() + 3.0
+    deadline = loop.time() + HANG_GUARD_SECONDS
     while loop.time() < deadline:
         for event in store.read_since(0, kinds=(EventKind.CHAT,)):
             if event.payload.get("payload") == payload:

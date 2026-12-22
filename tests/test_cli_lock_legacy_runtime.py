@@ -139,7 +139,7 @@ async def test_published_hub_without_confirmation_refuses_manual_release(
             stderr=log,
         )
         try:
-            deadline = asyncio.get_running_loop().time() + 10
+            deadline = asyncio.get_running_loop().time() + HANG_GUARD_SECONDS
             while True:
                 assert hub.returncode is None, log_path.read_text(encoding="utf-8")
                 try:

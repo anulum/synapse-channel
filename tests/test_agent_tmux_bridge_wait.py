@@ -174,7 +174,7 @@ def test_a_parent_bound_wait_leaves_the_hub_when_its_parent_exits(tmp_path: Path
             env=_candidate_environment(None),
         )
         try:
-            deadline = time.monotonic() + 15
+            deadline = time.monotonic() + HANG_GUARD_SECONDS
             while name not in run_cli("who", uri=hub.uri).stdout:
                 assert time.monotonic() < deadline, "the bound wait did not connect"
                 time.sleep(0.1)

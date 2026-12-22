@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from synapse_channel.cli_mailbox_pending import (
     DEFAULT_MAILBOX_PENDING_LIMIT,
@@ -108,7 +109,7 @@ async def test_real_who_defaults_to_top_twenty_and_all_flag_expands(
                 for index in range(25):
                     await sender.agent.chat("pending", target=f"offline/{index:02d}")
                 loop = asyncio.get_running_loop()
-                deadline = loop.time() + 2.0
+                deadline = loop.time() + HANG_GUARD_SECONDS
                 while (
                     len(tuple(store.iter_events(kinds=(EventKind.CHAT,)))) < 25
                     and loop.time() < deadline

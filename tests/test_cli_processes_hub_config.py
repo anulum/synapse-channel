@@ -22,6 +22,7 @@ from cli_processes_hub_helpers import (
     _owner_only,
     _write_identity_trust,
 )
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel import cli_processes
 from synapse_channel.core.hub import (
     InsecureBindError,
@@ -394,7 +395,7 @@ def test_cmd_hub_aef_worker_reconciles_events_accepted_while_serving(tmp_path: P
                 durable=True,
             )
             accepted["sequence"] = sequence
-            deadline = asyncio.get_running_loop().time() + 5.0
+            deadline = asyncio.get_running_loop().time() + HANG_GUARD_SECONDS
             while self.journal.aef_delivery(sequence) is None:
                 if asyncio.get_running_loop().time() >= deadline:
                     raise TimeoutError("AEF worker did not settle the live event")

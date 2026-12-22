@@ -146,7 +146,7 @@ class Server:
         os.close(slave)
         threading.Thread(target=self._drain, args=(master,), daemon=True).start()
         self.clients.append((client, master))
-        deadline = time.monotonic() + 10.0
+        deadline = time.monotonic() + HANG_GUARD_SECONDS
         while time.monotonic() < deadline:
             if self.tmux("list-clients", "-t", f"={name}:", "-F", "#{client_width}").strip():
                 return master
@@ -439,7 +439,7 @@ def test_a_resize_of_the_client_lays_the_lines_out_again(server: Server) -> None
 
     server.resize(master, 60)
 
-    deadline = time.monotonic() + 20.0
+    deadline = time.monotonic() + HANG_GUARD_SECONDS
     while time.monotonic() < deadline and server.option(name, "status") != "5":
         time.sleep(0.2)
     assert server.option(name, "status") == "5"
@@ -475,7 +475,7 @@ def test_a_refresh_that_prints_leaves_the_active_pane_out_of_view_mode(
 
     server.resize(master, 90)
 
-    deadline = time.monotonic() + 20.0
+    deadline = time.monotonic() + HANG_GUARD_SECONDS
     while time.monotonic() < deadline and not marker.exists():
         time.sleep(0.2)
     assert marker.exists()
@@ -525,7 +525,7 @@ def test_each_session_keeps_its_own_refresh_and_writes_no_script(
     assert str(other) in second_hook
 
     server.resize(master, 90)
-    deadline = time.monotonic() + 20.0
+    deadline = time.monotonic() + HANG_GUARD_SECONDS
     while time.monotonic() < deadline and not own.exists():
         time.sleep(0.2)
     assert own.exists()
@@ -591,7 +591,7 @@ def test_the_hook_passes_format_characters_on_without_expanding_them(
 
     server.resize(master, 90)
 
-    deadline = time.monotonic() + 20.0
+    deadline = time.monotonic() + HANG_GUARD_SECONDS
     while time.monotonic() < deadline and not record.exists():
         time.sleep(0.2)
     time.sleep(0.5)

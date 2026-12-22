@@ -41,7 +41,7 @@ _CHILD = (
 
 
 async def wait_started(started: Path, operation: asyncio.Task[_Result]) -> None:
-    deadline = asyncio.get_running_loop().time() + 10
+    deadline = asyncio.get_running_loop().time() + HANG_GUARD_SECONDS
     while not started.exists():
         assert not operation.done(), operation.result()
         assert asyncio.get_running_loop().time() < deadline

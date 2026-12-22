@@ -18,6 +18,7 @@ from pathlib import Path
 import pytest
 
 from cli_e2e_helpers import git_repo, run_cli
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import running_hub
 from synapse_channel.core.acl import CLAIM, AclPolicy, AclRule
 from synapse_channel.core.hub import SynapseHub
@@ -351,7 +352,7 @@ async def test_receipt_file_merges_cli_fields_and_persists_receipt(
             assert "receipt-edit" not in hub.state.claims
             rows = [row for row in journal.iter_events() if row.kind == "release"]
             assert any(row.payload.get("task_id") == "receipt-edit" for row in rows)
-            deadline = asyncio.get_running_loop().time() + 5
+            deadline = asyncio.get_running_loop().time() + HANG_GUARD_SECONDS
             while True:
                 notes = [
                     row.payload
@@ -584,7 +585,7 @@ async def test_waiting_cli_retries_after_actual_owner_release(tmp_path: Path) ->
             )
         )
         try:
-            deadline = asyncio.get_running_loop().time() + 5
+            deadline = asyncio.get_running_loop().time() + HANG_GUARD_SECONDS
             while hub.counters.claims_denied == 0:
                 assert not contender.done(), "contender ended before the first denial"
                 assert asyncio.get_running_loop().time() < deadline, "contender did not reach hub"

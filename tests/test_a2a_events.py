@@ -47,7 +47,7 @@ def test_task_events_deliver_to_registered_subscriber_and_cleanup() -> None:
         )
     )
     worker.start()
-    deadline = time.monotonic() + 1.0
+    deadline = time.monotonic() + HANG_GUARD_SECONDS
     while "task-a" not in events._subscribers and time.monotonic() < deadline:
         time.sleep(0.01)
     events.publish("task-a", {"id": "task-a", "status": {"state": "TASK_STATE_COMPLETED"}})
@@ -78,7 +78,7 @@ def test_task_events_cleanup_keeps_other_active_subscribers_until_they_exit() ->
     )
     first_worker.start()
     second_worker.start()
-    deadline = time.monotonic() + 1.0
+    deadline = time.monotonic() + HANG_GUARD_SECONDS
     while len(events._subscribers.get("task-a", [])) < 2 and time.monotonic() < deadline:
         time.sleep(0.01)
     events._subscribers["task-a"][0].put(
@@ -107,7 +107,7 @@ def test_task_events_cleanup_tolerates_already_removed_subscriber() -> None:
         )
     )
     worker.start()
-    deadline = time.monotonic() + 1.0
+    deadline = time.monotonic() + HANG_GUARD_SECONDS
     while "task-a" not in events._subscribers and time.monotonic() < deadline:
         time.sleep(0.01)
     events._subscribers.clear()
@@ -225,7 +225,7 @@ def test_has_subscribers_observes_a_live_registration_only() -> None:
     worker = threading.Thread(target=_subscribe)
     worker.start()
     ready.wait(timeout=HANG_GUARD_SECONDS)
-    deadline = time.monotonic() + 2.0
+    deadline = time.monotonic() + HANG_GUARD_SECONDS
     while time.monotonic() < deadline and not events.has_subscribers("task-a"):
         time.sleep(0.005)
     assert events.has_subscribers("task-a") is True

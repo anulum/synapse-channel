@@ -24,6 +24,7 @@ from websockets.asyncio.client import connect
 
 import synapse_channel.core.deferred_writes as deferred_writes_module
 import synapse_channel.core.token_set as token_set_module
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import read_until_type, running_hub, send_json
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.hub_clients import HubClientRegistry
@@ -142,7 +143,7 @@ async def test_a_connection_during_a_slow_token_file_read_is_answered_at_once(
                 await send_json(websocket, sender="A", type="heartbeat", token="secret-a")
                 await read_until_type(websocket, "welcome")
             assert time.monotonic() - started < _PROMPT
-            deadline = time.monotonic() + 10
+            deadline = time.monotonic() + HANG_GUARD_SECONDS
             while ["a", "b"] not in [row["token_ids"] for row in _rows(journal, SET_APPLIED_KIND)]:
                 assert time.monotonic() < deadline, "the replaced file was never applied"
                 await asyncio.sleep(0.05)

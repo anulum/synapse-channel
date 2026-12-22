@@ -20,6 +20,7 @@ from typing import cast
 import pytest
 
 from e2e.opencode_editors.process_group import terminate_isolated_process_group
+from hang_guard import HANG_GUARD_SECONDS
 
 
 def _assert_process_group_gone(process_group: int) -> None:
@@ -58,7 +59,7 @@ def _popen(process: _FakeProcess) -> subprocess.Popen[str]:
 
 def _wait_for_marker(path: Path, process: subprocess.Popen[str]) -> None:
     """Wait until the isolated process publishes a complete helper PID."""
-    deadline = time.monotonic() + 5.0
+    deadline = time.monotonic() + HANG_GUARD_SECONDS
     while time.monotonic() < deadline:
         try:
             payload = path.read_text(encoding="utf-8")

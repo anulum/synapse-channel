@@ -26,6 +26,7 @@ from typing import Any
 import pytest
 
 from _platform_caps import requires_posix_mode_bits
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import Recorder, running_hub
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.core.acl import IDENTITY_ENROLL, AclPolicy, AclRule
@@ -132,7 +133,7 @@ async def _refused(name: str, uri: str, key: dict[str, Any]) -> str:
     task = asyncio.create_task(agent.connect())
     try:
         loop = asyncio.get_running_loop()
-        deadline = loop.time() + 3.0
+        deadline = loop.time() + HANG_GUARD_SECONDS
         while loop.time() < deadline and agent.last_close_code is None:
             await asyncio.sleep(0.01)
         assert agent.last_close_code is not None, "the hub admitted the registration"
@@ -308,7 +309,7 @@ async def test_rotation_needs_the_current_key_and_evicts_the_old_socket(tmp_path
                 wrong = await _enrol(inbox, operator, **new_request, expected_key_id="other")
                 rotated = await _enrol(inbox, operator, **new_request, expected_key_id=old_key_id)
                 loop = asyncio.get_running_loop()
-                deadline = loop.time() + 3.0
+                deadline = loop.time() + HANG_GUARD_SECONDS
                 while loop.time() < deadline and seat.last_close_code is None:
                     await asyncio.sleep(0.01)
                 assert seat.last_close_code == KEY_ROTATED_CLOSE_CODE
@@ -484,7 +485,7 @@ async def test_a_revoked_key_is_refused_and_its_socket_closed(tmp_path: Path) ->
             async with _connected(SEAT, uri, machines.kwargs("seat")) as (seat, _seat_inbox):
                 revoked = await _revoke(inbox, operator, **revoke)
                 loop = asyncio.get_running_loop()
-                deadline = loop.time() + 3.0
+                deadline = loop.time() + HANG_GUARD_SECONDS
                 while loop.time() < deadline and seat.last_close_code is None:
                     await asyncio.sleep(0.01)
                 assert seat.last_close_code == KEY_ROTATED_CLOSE_CODE

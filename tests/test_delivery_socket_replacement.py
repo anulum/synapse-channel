@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import read_until_type, running_hub
 from synapse_channel.core.handlers.delivery_modes import deliver_pending_delivery_notifications
 from synapse_channel.core.hub import SynapseHub
@@ -37,7 +38,7 @@ async def test_retired_socket_callback_cannot_reoffer_a_replacements_work(
             )
             old_socket = hub.clients.agent_sockets["P/receiver"]
             await previous.close()
-            deadline = asyncio.get_running_loop().time() + 3
+            deadline = asyncio.get_running_loop().time() + HANG_GUARD_SECONDS
             while "P/receiver" in hub.clients.agent_sockets:
                 assert asyncio.get_running_loop().time() < deadline
                 await asyncio.sleep(0.01)

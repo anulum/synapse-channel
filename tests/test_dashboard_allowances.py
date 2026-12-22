@@ -370,7 +370,7 @@ def test_actual_cli_passes_the_explicit_owner_ledger_to_http(tmp_path: Path) -> 
         transcript = bytearray()
         endpoint = None
         try:
-            deadline = time.monotonic() + 20
+            deadline = time.monotonic() + HANG_GUARD_SECONDS
             with selectors.DefaultSelector() as selector:
                 selector.register(child.stdout, selectors.EVENT_READ)
                 while time.monotonic() < deadline and child.poll() is None:

@@ -18,6 +18,7 @@ from typing import Literal
 import pytest
 from websockets.asyncio.client import ClientConnection, connect
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import read_until_type, running_hub
 from synapse_channel.core.handlers.delivery_modes import (
     expire_due_deliveries,
@@ -137,7 +138,7 @@ async def test_reconnect_and_concurrent_supersession_keep_old_work_terminal(tmp_
                     sender, receiver, session["incarnation"], time.time() + 120
                 )
                 await receiver.close()
-                deadline = asyncio.get_running_loop().time() + 3
+                deadline = asyncio.get_running_loop().time() + HANG_GUARD_SECONDS
                 while "P/receiver" in hub.clients.agent_sockets:
                     assert asyncio.get_running_loop().time() < deadline
                     await asyncio.sleep(0)
@@ -155,7 +156,7 @@ async def test_reconnect_and_concurrent_supersession_keep_old_work_terminal(tmp_
                         }
                     )
                 )
-                deadline = asyncio.get_running_loop().time() + 3
+                deadline = asyncio.get_running_loop().time() + HANG_GUARD_SECONDS
                 while True:
                     current = hub.clients.delivery_session("P/receiver")
                     if current is not None and current.incarnation != session["incarnation"]:

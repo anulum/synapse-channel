@@ -154,7 +154,7 @@ async def test_max_wakes_one_surfaces_the_full_backlog_before_rearm(
                 )
             )
             loop = asyncio.get_running_loop()
-            deadline = loop.time() + 2.0
+            deadline = loop.time() + HANG_GUARD_SECONDS
             while (
                 not second_arm.done()
                 and f"{SEAT}-rx" not in hub.online_agents()
@@ -261,7 +261,7 @@ async def test_a_live_frame_the_filter_drops_does_not_advance_the_cursor(
 
 async def _online(hub: SynapseHub, name: str, waiter: asyncio.Task[int]) -> None:
     """Wait until the real waiter registered, failing if it exits first."""
-    deadline = asyncio.get_running_loop().time() + 5
+    deadline = asyncio.get_running_loop().time() + HANG_GUARD_SECONDS
     while name not in hub.online_agents():
         assert not waiter.done(), "the waiter exited before registering"
         assert asyncio.get_running_loop().time() < deadline

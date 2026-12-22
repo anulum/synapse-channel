@@ -119,6 +119,58 @@ def test_guarded_long_and_expected_expiries_are_left_out(tmp_path: Path) -> None
     assert list(limits_in(_written(tmp_path, LEFT_OUT))) == []
 
 
+def test_a_loop_that_looks_again_until_its_own_deadline_is_counted(tmp_path: Path) -> None:
+    text = """
+import asyncio, time
+LIMIT = 8
+
+def polls(ready, look):
+    deadline = time.monotonic() + 5
+    while not ready():
+        assert time.monotonic() < deadline
+    end = time.perf_counter() + LIMIT
+    while time.perf_counter() < end:
+        if look():
+            break
+
+async def waits(hub):
+    until = asyncio.get_running_loop().time() + 3.0
+    while hub.busy and asyncio.get_running_loop().time() < until:
+        await asyncio.sleep(0.01)
+"""
+    found = [(limit.kind, limit.seconds) for limit in limits_in(_written(tmp_path, text))]
+    assert sorted(found) == [("loop", 3.0), ("loop", 5.0), ("loop", 8.0)]
+
+
+def test_a_watch_a_wall_clock_and_an_unused_deadline_are_no_waiting_loops(tmp_path: Path) -> None:
+    text = """
+import time
+from hang_guard import HANG_GUARD_SECONDS
+
+def watches(seen, look, request, store):
+    deadline = time.monotonic() + 3
+    while time.monotonic() < deadline:
+        seen.append(look())
+    request["deadline"] = time.time() + 2
+    expiry = time.time() + 2
+    while store.open(expiry):
+        pass
+    unused = time.monotonic() + 4
+    while look():
+        pass
+    guarded = time.monotonic() + HANG_GUARD_SECONDS
+    while not look():
+        assert time.monotonic() < guarded
+    short = time.monotonic() + 0.5
+    while not look():
+        assert time.monotonic() < short
+    earlier = time.monotonic() - 5
+    while not look():
+        assert time.monotonic() > earlier
+"""
+    assert list(limits_in(_written(tmp_path, text))) == []
+
+
 def test_a_handler_that_follows_the_wait_or_catches_something_else_excuses_nothing(
     tmp_path: Path,
 ) -> None:
@@ -158,7 +210,7 @@ def test_the_ceiling_must_equal_the_count_in_both_directions() -> None:
     [
         ("[ceilings", "cannot read"),
         ("[other]\n", "no [ceilings] table"),
-        ("[ceilings]\nsleep = 1\n", "'sleep' is not one of process, wait"),
+        ("[ceilings]\nsleep = 1\n", "'sleep' is not one of process, wait, loop"),
         ("[ceilings]\nwait = 0\n", "wait must have a positive integer ceiling"),
         ("[ceilings]\nwait = true\n", "wait must have a positive integer ceiling"),
     ],

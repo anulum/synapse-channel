@@ -21,6 +21,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.agent_tmux import (
     BINDING_REFUSAL_EXIT_CODE,
     build_wake_prompt,
@@ -58,7 +59,7 @@ def idle_pane(root: Path) -> Iterator[AgentTmuxConfig]:
     )
     try:
         assert start_session(config).started
-        deadline = time.monotonic() + 3.0
+        deadline = time.monotonic() + HANG_GUARD_SECONDS
         while time.monotonic() < deadline:
             capture = subprocess.run(
                 [tmux, "capture-pane", "-p", "-t", config.session],
@@ -272,7 +273,7 @@ def grok_pane(root: Path, mode: str) -> Iterator[tuple[AgentTmuxConfig, Path]]:
 
 def _wait_for_screen(config: AgentTmuxConfig, text: str) -> None:
     """Wait a bounded time until the pane shows ``text``."""
-    deadline = time.monotonic() + 5.0
+    deadline = time.monotonic() + HANG_GUARD_SECONDS
     while time.monotonic() < deadline:
         capture = subprocess.run(
             [config.tmux_bin, "capture-pane", "-p", "-t", config.session],

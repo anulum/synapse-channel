@@ -283,7 +283,7 @@ with locked(directory / "lock", blocking=False) as acquired:
         text=True,
     ) as process:
         try:
-            deadline = time.monotonic() + 20
+            deadline = time.monotonic() + HANG_GUARD_SECONDS
             while not (tmp_path / "ready").exists():
                 assert process.poll() is None, "Writer exited before preparing its transaction"
                 assert time.monotonic() < deadline, (

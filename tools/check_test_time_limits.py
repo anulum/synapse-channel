@@ -15,13 +15,16 @@ compares their count with the ceiling in ``tools/test_time_limits.toml``, for
 each kind:
 
 - ``process``: ``subprocess.run`` and its relatives, and ``communicate``;
-- ``wait``: ``asyncio.wait_for`` and the methods ``wait``, ``join`` and ``result``.
+- ``wait``: ``asyncio.wait_for`` and the methods ``wait``, ``join`` and ``result``;
+- ``loop``: a loop that looks again until ``deadline = clock() + seconds``.
 
 A count above its ceiling fails, and so does a count below it, so a repair
 lowers the ceiling in the same change. Not counted are a limit of a minute or
 more, a limit under a second, which is a poll, and a wait that is expected to
 expire: one inside ``pytest.raises`` or ``suppress``, one whose ``try`` handles
-a timeout, and one whose result is compared with false or none.
+a timeout, and one whose result is compared with false or none. A loop that only
+its deadline ends watches for that long, and a deadline of the wall clock is
+data for the program; neither counts.
 
 Usage::
 
@@ -33,6 +36,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import re
 import sys
 import tomllib
 from collections import Counter
@@ -43,7 +47,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 BUDGET = "tools/test_time_limits.toml"
 SOURCE = "tests"
-KINDS = ("process", "wait")
+KINDS = ("process", "wait", "loop")
 LONG_ENOUGH = 60.0
 """A limit from here on is a guard against a hang, whoever states it."""
 POLL = 1.0
@@ -52,6 +56,7 @@ POLL = 1.0
 _RUNS = frozenset({"run", "call", "check_call", "check_output"})
 _WAITS = frozenset({"wait", "join", "result"})
 _EXPIRY = ("raises", "suppress")
+_CLOCK = re.compile(r"^(?!time\.time\(\)$).*(?:monotonic|perf_counter|\.time)\(\)$")
 
 _Parents = Mapping[ast.AST, ast.AST]
 
@@ -123,6 +128,11 @@ def _number(node: ast.expr | None) -> float | None:
     return float(value)
 
 
+def _seconds(node: ast.expr | None, constants: Mapping[str, float]) -> float | None:
+    """Return the number that is written there or that a module constant names."""
+    return constants.get(node.id) if isinstance(node, ast.Name) else _number(node)
+
+
 def _constants(tree: ast.Module) -> dict[str, float]:
     """Return the module's names that are bound to a plain number."""
     found: dict[str, float] = {}
@@ -155,9 +165,7 @@ def _stated(call: ast.Call, position: int | None, constants: Mapping[str, float]
     limit = next((word.value for word in call.keywords if word.arg == "timeout"), None)
     if limit is None and position is not None and len(call.args) > position:
         limit = call.args[position]
-    if isinstance(limit, ast.Name):
-        return constants.get(limit.id)
-    return _number(limit)
+    return _seconds(limit, constants)
 
 
 def _denied(node: ast.AST) -> bool:
@@ -197,6 +205,45 @@ def _may_expire(call: ast.Call, parents: _Parents) -> bool:
     return False
 
 
+def _deadline(node: ast.AST, constants: Mapping[str, float]) -> tuple[str, float] | None:
+    """Return the name and the seconds of ``name = clock() + seconds``, or ``None``."""
+    if not isinstance(node, ast.Assign) or not isinstance(node.value, ast.BinOp):
+        return None
+    target, seconds = node.targets[0], _seconds(node.value.right, constants)
+    if seconds is None or not isinstance(target, ast.Name):
+        return None
+    started = isinstance(node.value.op, ast.Add) and _CLOCK.match(ast.unparse(node.value.left))
+    return (target.id, seconds) if started else None
+
+
+def _ends_early(loop: ast.While, name: str) -> bool:
+    """Return whether something else than the deadline ``name`` can end a loop that uses it."""
+    parts = list(ast.walk(loop))
+    if not any(isinstance(part, ast.Name) and part.id == name for part in parts):
+        return False
+    leaves = any(isinstance(part, (ast.Break, ast.Return, ast.Raise)) for part in parts)
+    window = isinstance(loop.test, ast.Compare) and name in ast.unparse(loop.test)
+    return leaves or not window
+
+
+def _looks_again(node: ast.AST, name: str, parents: _Parents) -> bool:
+    """Return whether a loop in the function of ``node`` waits for something until ``name``."""
+    scope = node
+    while scope in parents and not isinstance(scope, (ast.FunctionDef, ast.AsyncFunctionDef)):
+        scope = parents[scope]
+    return any(isinstance(one, ast.While) and _ends_early(one, name) for one in ast.walk(scope))
+
+
+def _loops(
+    tree: ast.Module, constants: Mapping[str, float], parents: _Parents
+) -> Iterator[tuple[int, float]]:
+    """Yield the line and the seconds of every deadline that a waiting loop uses."""
+    for node in ast.walk(tree):
+        found = _deadline(node, constants)
+        if isinstance(node, ast.stmt) and found and _looks_again(node, found[0], parents):
+            yield node.lineno, found[1]
+
+
 def limits_in(path: Path) -> Iterator[Limit]:
     """Yield every wait in one test file that states its own number of seconds.
 
@@ -208,7 +255,7 @@ def limits_in(path: Path) -> Iterator[Limit]:
     Yields
     ------
     Limit
-        One counted wait, in the order of the syntax tree.
+        One counted wait, in the order of the syntax tree, loops last.
 
     Raises
     ------
@@ -230,6 +277,9 @@ def limits_in(path: Path) -> Iterator[Limit]:
         if seconds is None or not POLL <= seconds < LONG_ENOUGH or _may_expire(call, parents):
             continue
         yield Limit(path, call.lineno, kind, seconds)
+    for line, seconds in _loops(tree, constants, parents):
+        if POLL <= seconds < LONG_ENOUGH:
+            yield Limit(path, line, "loop", seconds)
 
 
 def judge(counts: Mapping[str, int], budget: Mapping[str, int]) -> list[str]:

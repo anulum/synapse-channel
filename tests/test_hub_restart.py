@@ -398,7 +398,7 @@ def test_a_unit_whose_test_process_was_killed_stops_on_its_own(tmp_path: Path) -
     )
     unit = left.sleeper("left", [])
     try:
-        deadline = time.monotonic() + 30.0
+        deadline = time.monotonic() + HANG_GUARD_SECONDS
         while not _unit_has_stopped(unit) and time.monotonic() < deadline:
             time.sleep(0.2)
         assert _unit_has_stopped(unit)

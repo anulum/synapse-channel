@@ -422,7 +422,7 @@ def test_unwritable_outcome_preserves_the_start_without_resubmitting(
     with ThreadPoolExecutor(max_workers=1) as pool:
         running = pool.submit(main, lab.cli() + ["--timeout", "15"])
         try:
-            deadline = time.monotonic() + 10
+            deadline = time.monotonic() + HANG_GUARD_SECONDS
             while not lab.effects.exists() and not running.done():
                 assert time.monotonic() < deadline
                 time.sleep(0.02)

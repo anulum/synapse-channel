@@ -16,6 +16,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import running_hub
 from synapse_channel.cli_identity import _identity_reclaim
 from synapse_channel.client.agent import SynapseAgent
@@ -274,7 +275,7 @@ async def test_break_glass_is_required_to_evict_a_live_exact_pin(tmp_path: Path)
         assert applied["break_glass"] is True
         await _await_registry(hub, PIN_NAME, online=False)
         loop = asyncio.get_running_loop()
-        deadline = loop.time() + 3.0
+        deadline = loop.time() + HANG_GUARD_SECONDS
         while loop.time() < deadline and target.last_close_code is None:
             await asyncio.sleep(0.01)
         assert target.last_close_code == PIN_RECLAIM_CLOSE_CODE

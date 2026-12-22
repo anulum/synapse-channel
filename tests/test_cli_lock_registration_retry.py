@@ -66,7 +66,7 @@ async def test_cleanup_respects_a_live_authenticated_name_holder(
                     timeout=25,
                 )
             )
-            start_deadline = asyncio.get_running_loop().time() + 15
+            start_deadline = asyncio.get_running_loop().time() + HANG_GUARD_SECONDS
             while not started.exists() or owner in hub.clients.agent_sockets:
                 assert not operation.done()
                 assert asyncio.get_running_loop().time() < start_deadline
@@ -78,7 +78,7 @@ async def test_cleanup_respects_a_live_authenticated_name_holder(
                 epoch = hub.state.claims["profile-mutex"].epoch
                 finish.touch()
                 conflict = f"name conflict sender={owner} "
-                conflict_deadline = asyncio.get_running_loop().time() + 10
+                conflict_deadline = asyncio.get_running_loop().time() + HANG_GUARD_SECONDS
                 while not any(conflict in row.getMessage() for row in caplog.records):
                     assert not operation.done()
                     assert asyncio.get_running_loop().time() < conflict_deadline, caplog.text

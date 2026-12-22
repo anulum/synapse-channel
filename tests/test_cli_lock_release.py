@@ -100,7 +100,7 @@ async def test_interrupted_cleanup_recovers_the_original_dispatch_without_replay
                         wait_timeout=0,
                     )
                 )
-                deadline = asyncio.get_running_loop().time() + 10
+                deadline = asyncio.get_running_loop().time() + HANG_GUARD_SECONDS
                 while not fault["release_seen"]:
                     assert not operation.done()
                     assert asyncio.get_running_loop().time() < deadline
@@ -655,7 +655,7 @@ async def _granted_lease(uri: str, root: Path, name: str, task_id: str) -> tuple
     try:
         assert await agent.wait_until_ready(3)
         await agent.claim(task_id, worktree=task_id)
-        deadline = asyncio.get_running_loop().time() + 3
+        deadline = asyncio.get_running_loop().time() + HANG_GUARD_SECONDS
         while "epoch" not in found:
             assert asyncio.get_running_loop().time() < deadline
             await asyncio.sleep(0.01)
@@ -778,7 +778,7 @@ async def test_second_settle_confirms_without_replaying_the_release(tmp_path: Pa
                 # let the first socket go, so its 3 s registration budget is not spent on a
                 # disconnect a loaded runner has not processed yet.
                 loop = asyncio.get_running_loop()
-                deadline = loop.time() + 10
+                deadline = loop.time() + HANG_GUARD_SECONDS
                 while "mutex-owner" in hub.clients.agent_sockets:
                     assert loop.time() < deadline, "the first release socket never retired"
                     await asyncio.sleep(0.02)

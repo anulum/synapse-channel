@@ -22,6 +22,7 @@ from websockets.asyncio.server import ServerConnection, serve
 from websockets.exceptions import ConnectionClosed
 
 from cli_e2e_helpers import CliResult, run_cli
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.persistence import EventStore
@@ -135,7 +136,7 @@ async def test_cli_arm_surfaces_distinct_events_without_repeating_durable_rows(
                         cwd=tmp_path,
                     )
                 )
-                deadline = asyncio.get_running_loop().time() + 5
+                deadline = asyncio.get_running_loop().time() + HANG_GUARD_SECONDS
                 while receiver not in hub.online_agents():
                     assert not command.done(), "CLI exited before establishing its real receiver"
                     assert asyncio.get_running_loop().time() < deadline

@@ -14,3 +14,4 @@
 [ceilings]
 process = 40
 wait = 89
+loop = 24

@@ -135,7 +135,7 @@ def _chain_argv(tmp_path: Path, depth: int) -> list[str]:
 def _descend_to_leaf(top: int, ready: Path) -> tuple[int, ...]:
     """Follow the constructed chain after its leaf announces readiness."""
     chain = [top]
-    deadline = time.monotonic() + 10
+    deadline = time.monotonic() + HANG_GUARD_SECONDS
     while not ready.exists():
         assert time.monotonic() < deadline, "process chain did not announce readiness"
         time.sleep(0.005)
@@ -482,7 +482,7 @@ def test_exact_tmux_join_and_conflicting_assertion(tmp_path: Path) -> None:
         )
         # The pane shell execs sleep; observe it only after that exec, or the
         # monitor correctly drops a process whose name changed during the read.
-        deadline = time.monotonic() + 5
+        deadline = time.monotonic() + HANG_GUARD_SECONDS
         while observe_process(pid).command_name != "sleep":
             assert time.monotonic() < deadline, "tmux pane did not start sleep"
             time.sleep(0.01)
@@ -638,7 +638,7 @@ else:
         timeout=HANG_GUARD_SECONDS,
     )
     try:
-        deadline = time.monotonic() + 5
+        deadline = time.monotonic() + HANG_GUARD_SECONDS
         files = [Path(str(ready) + str(i)) for i in range(2)]
         while not all(path.exists() and path.stat().st_size for path in files):
             assert time.monotonic() < deadline, "disposable children failed to start"
@@ -693,7 +693,7 @@ def test_an_antigravity_agy_process_is_reported_as_a_provider_session(tmp_path: 
     sleeper = _codex_sleeper(tmp_path / "agy")
     child = subprocess.Popen([str(sleeper), "30"], stdin=subprocess.DEVNULL)
     try:
-        deadline = time.monotonic() + 10
+        deadline = time.monotonic() + HANG_GUARD_SECONDS
         while observe_process(child.pid).command_name != "agy":
             assert time.monotonic() < deadline, "the agy stand-in did not start"
             time.sleep(0.005)

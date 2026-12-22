@@ -354,7 +354,7 @@ async def test_stale_handler_cannot_rebind_after_second_takeover(
 
         await send_json(second, sender=NAME, type="heartbeat", takeover=True)
         loop = asyncio.get_event_loop()
-        deadline = loop.time() + 3.0
+        deadline = loop.time() + HANG_GUARD_SECONDS
         while hub.clients.agent_sockets.get(NAME) is first_server_socket:
             if loop.time() >= deadline:
                 raise TimeoutError("second takeover did not replace the first racer")
@@ -362,7 +362,7 @@ async def test_stale_handler_cannot_rebind_after_second_takeover(
         winner = hub.clients.agent_sockets[NAME]
 
         release_first.set()
-        deadline = loop.time() + 3.0
+        deadline = loop.time() + HANG_GUARD_SECONDS
         while not any(
             "superseded sender continuation dropped" in record.getMessage()
             for record in caplog.records

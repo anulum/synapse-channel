@@ -15,6 +15,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import AgentHandle, close_agents, connect_agent, running_hub
 from synapse_channel.core.acl import MAILBOX_HANDOVER, MESSAGE, AclPolicy, AclRule
 from synapse_channel.core.handlers import mailbox_handover as handler
@@ -34,7 +35,7 @@ async def _request(handle: AgentHandle, **fields: Any) -> dict[str, Any]:
     seen = len(handle.recorder.messages)
     await handle.agent.send_message(MessageType.MAILBOX_HANDOVER, **fields)
     loop = asyncio.get_running_loop()
-    deadline = loop.time() + 3.0
+    deadline = loop.time() + HANG_GUARD_SECONDS
     while loop.time() < deadline:
         for frame in handle.recorder.messages[seen:]:
             if frame.get("type") == MessageType.MAILBOX_HANDOVER_RESULT:
@@ -56,7 +57,7 @@ def _hub(store: EventStore | None, **options: Any) -> SynapseHub:
 async def _wait_pending(store: EventStore, count: int) -> None:
     """Wait until ``count`` directed chats to ``OLD`` are journalled."""
     loop = asyncio.get_running_loop()
-    deadline = loop.time() + 3.0
+    deadline = loop.time() + HANG_GUARD_SECONDS
     while loop.time() < deadline:
         chats = [
             event

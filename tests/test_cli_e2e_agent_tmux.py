@@ -553,7 +553,7 @@ def test_oversized_native_capture_keeps_the_wake_pending_without_input(tmp_path:
             check=True,
             timeout=HANG_GUARD_SECONDS,
         )
-        deadline = time.monotonic() + 30
+        deadline = time.monotonic() + HANG_GUARD_SECONDS
         while not _holds_all_oversized_output(before := _capture_pane(session)):
             assert time.monotonic() < deadline, before[-200:]
             time.sleep(0.025)
@@ -938,7 +938,7 @@ def test_agent_tmux_submits_the_wake_in_a_real_opencode_mini_composer(tmp_path: 
             check=True,
             capture_output=True,
         )
-        deadline = time.monotonic() + 30
+        deadline = time.monotonic() + HANG_GUARD_SECONDS
         while "Ask anything..." not in _capture_pane(session):
             assert time.monotonic() < deadline, "real OpenCode composer did not become idle"
             time.sleep(0.1)

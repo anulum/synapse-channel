@@ -373,7 +373,7 @@ def test_native_process_ancestry_has_a_finite_real_parent_boundary(tmp_path: Pat
         pane = int(native.tmux("display-message", "-p", "-t", "descendant", "#{pane_pid}"))
         pid: int | None = None
         try:
-            deadline = time.monotonic() + 10
+            deadline = time.monotonic() + HANG_GUARD_SECONDS
             while True:
                 if receipt.exists():
                     observed = receipt.read_text()
