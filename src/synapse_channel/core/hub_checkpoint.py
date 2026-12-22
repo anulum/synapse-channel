@@ -20,8 +20,7 @@ def open_checkpoint(journal: EventStore, path: Path) -> LiveCheckpoint:
     """Verify and anchor the chain, releasing the database on any refused start."""
     store = MerkleCheckpointStore(path)
     try:
-        store.verify(journal)
-        return LiveCheckpoint(store, journal)
+        return LiveCheckpoint(store, journal, verified=store.verify(journal))
     except BaseException:
         store.close()
         raise

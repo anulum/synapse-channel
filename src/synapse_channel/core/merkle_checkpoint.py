@@ -122,12 +122,12 @@ def _checkpoint_hash(seq: int, root: str, created_at: float, prev_hash: str) -> 
     return hashlib.sha256(payload).hexdigest()
 
 
-def _root_through(store: ReadableEventLog, through_seq: int | None) -> str:
-    """Stream the log into a Merkle root without materialising it."""
+def _fold_through(store: ReadableEventLog, through_seq: int) -> RunningRoot:
+    """Stream the log into a running Merkle root without materialising it."""
     running = RunningRoot()
     for event in store.iter_events(through_seq=through_seq, apply_row_quarantine=False):
         running.add(event)
-    return running.commit(through_seq=through_seq).root
+    return running
 
 
 class MerkleCheckpointStore:
@@ -217,15 +217,21 @@ class MerkleCheckpointStore:
                 "cannot anchor checkpoint: event store WAL checkpoint was blocked "
                 "by a concurrent reader"
             )
-        return self.append(durable_tip, _root_through(store, durable_tip))
+        return self.append(durable_tip, _fold_through(store, durable_tip).root_hex())
 
-    def verify(self, store: ReadableEventLog) -> None:
+    def verify(self, store: ReadableEventLog) -> RunningRoot:
         """Verify the event store against the latest checkpoint, fail-closed.
 
         Parameters
         ----------
         store : ReadableEventLog
             Event log to check against the latest checkpoint.
+
+        Returns
+        -------
+        RunningRoot
+            The verified events, folded through the latest checkpoint; empty on a
+            first run. :class:`LiveCheckpoint` goes on from there.
 
         Raises
         ------
@@ -236,30 +242,35 @@ class MerkleCheckpointStore:
         """
         latest = self.latest()
         if latest is None:
-            return
+            return RunningRoot()
         max_seq = store.max_seq()
         if max_seq < latest.seq:
             raise AntiRollbackError(
                 f"durable log is SHORTER than its checkpoint: max_seq {max_seq} "
                 f"< checkpoint seq {latest.seq} — tail truncation detected"
             )
-        prefix_root = _root_through(store, latest.seq)
+        verified = _fold_through(store, latest.seq)
+        prefix_root = verified.root_hex()
         if prefix_root != latest.root:
             raise AntiRollbackError(
                 f"durable log prefix does not match its checkpoint: "
                 f"recomputed {prefix_root} != checkpoint {latest.root} "
                 f"at seq {latest.seq} — log rewrite detected"
             )
+        return verified
 
 
 class LiveCheckpoint:
     """Anchor a serving hub's log incrementally, so each anchor costs only new events.
 
-    The Merkle root of the whole log is folded once, at construction, and kept as a
-    :class:`~synapse_channel.core.merkle.RunningRoot`; every later :meth:`anchor`
-    folds only the events written since the previous one and appends a checkpoint
-    when the log advanced. The root always equals a full recompute over the same
-    prefix, so :meth:`MerkleCheckpointStore.verify` on the next start checks it.
+    The Merkle root of the log is kept as a
+    :class:`~synapse_channel.core.merkle.RunningRoot`. It goes on from the events that
+    :meth:`MerkleCheckpointStore.verify` has just folded, so a start reads them once;
+    every later :meth:`anchor` folds only the events written since the previous one and
+    appends a checkpoint when the log advanced. The root equals a full recompute over
+    the same prefix, so the next start checks it. A prefix that is rewritten after the
+    verification is never anchored: the root still attests the verified events, and
+    the next start refuses the log.
 
     Parameters
     ----------
@@ -267,13 +278,18 @@ class LiveCheckpoint:
         The checkpoint chain; this object takes ownership and closes it.
     log : EventStore
         The durable log being attested.
+    verified : RunningRoot | None, default=None
+        What :meth:`MerkleCheckpointStore.verify` returned for this log; this object
+        takes ownership. ``None`` folds the log from its first event.
     """
 
-    def __init__(self, store: MerkleCheckpointStore, log: EventStore) -> None:
+    def __init__(
+        self, store: MerkleCheckpointStore, log: EventStore, verified: RunningRoot | None = None
+    ) -> None:
         self.store = store
         self._log = log
-        self._running = RunningRoot()
-        self._through = 0
+        self._running = RunningRoot() if verified is None else verified
+        self._through = self._running.commit().last_seq
         self.anchor()
 
     def anchor(self, *, wait: bool = True) -> MerkleCheckpoint | None:

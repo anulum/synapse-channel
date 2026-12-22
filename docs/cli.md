@@ -2377,8 +2377,9 @@ external reader holds an older WAL snapshot, so a checkpoint never advances
 ahead of durable event-store storage across a power loss. So cutting writes
 made while the hub was running is refused on the next start too. The declared
 window is the interval: after a crash or a kill, writes newer than the last anchor
-could be cut without detection. A full recompute scans the retained log; measure
-its cost on the intended journal and hardware. Live anchors fold incremental writes.
+could be cut without detection. A start scans the retained log once, to verify it, and
+anchors from there; measure the cost on the intended journal and hardware. Live
+anchors fold incremental writes.
 
 ```bash
 synapse health                       # exit 0 if the local hub is reachable

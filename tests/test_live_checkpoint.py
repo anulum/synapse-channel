@@ -20,8 +20,11 @@ from __future__ import annotations
 import asyncio
 import math
 import sqlite3
+import sys
 from collections.abc import Callable
+from contextlib import closing
 from pathlib import Path
+from types import FrameType
 from typing import Any
 
 import pytest
@@ -30,7 +33,9 @@ from cli_processes_helpers import _hub_ns
 from cli_processes_hub_helpers import _close_runner
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from synapse_channel import cli, cli_processes
+from synapse_channel.core import merkle
 from synapse_channel.core.hub import SynapseHub
+from synapse_channel.core.hub_checkpoint import open_checkpoint
 from synapse_channel.core.journal import EventKind
 from synapse_channel.core.merkle_checkpoint import (
     DEFAULT_CHECKPOINT_INTERVAL,
@@ -205,3 +210,71 @@ def test_the_cli_threads_and_validates_the_interval(capsys: pytest.CaptureFixtur
     ns = _hub_ns(checkpoint_interval=15.0)
     assert cli_processes._cmd_hub(ns, runner=_close_runner, hub_factory=build_hub) == 0
     assert built["checkpoint_interval"] == 15.0
+
+
+def _written(db: Path, count: int) -> EventStore:
+    """Return a log of ``count`` events."""
+    store = EventStore(db)
+    for seq in range(1, count + 1):
+        store.append(EventKind.RECALL, {"actor": "alice", "seq": seq}, ts=float(seq))
+    return store
+
+
+def test_a_start_reads_the_log_once(tmp_path: Path) -> None:
+    """The anchor goes on from the events that the verification has just folded."""
+    db = tmp_path / "hub.db"
+    store = _written(db, 20)
+    open_checkpoint(store, checkpoint_path_for(db)).close()
+    store.append(EventKind.RECALL, {"actor": "bob", "seq": 21}, ts=21.0)
+    folded = 0
+
+    def count(frame: FrameType, event: str, _argument: object) -> None:
+        nonlocal folded
+        folded += event == "call" and frame.f_code is merkle.leaf_hash.__code__
+
+    previous = sys.getprofile()
+    sys.setprofile(count)
+    try:
+        live = open_checkpoint(store, checkpoint_path_for(db))
+    finally:
+        sys.setprofile(previous)
+    latest = live.store.latest()
+    live.close()
+    assert folded == 21
+    assert latest is not None
+    assert (latest.seq, latest.root) == (21, merkle.build_root(list(store.iter_events())).root)
+    store.close()
+
+
+def test_a_rewrite_after_the_verification_is_not_anchored(tmp_path: Path) -> None:
+    """The verified events stay attested, so the next start refuses the rewritten log."""
+    db = tmp_path / "hub.db"
+    store = _written(db, 3)
+    chain = MerkleCheckpointStore(checkpoint_path_for(db))
+    LiveCheckpoint(chain, store)
+    verified = chain.verify(store)
+    with closing(sqlite3.connect(db)) as attacker, attacker:
+        attacker.execute("UPDATE events SET ts = 99.0 WHERE seq = 2")
+    store.append(EventKind.RECALL, {"actor": "alice", "seq": 4}, ts=4.0)
+    LiveCheckpoint(chain, store, verified)
+    latest = chain.latest()
+    assert latest is not None
+    assert latest.seq == 4
+    with pytest.raises(AntiRollbackError, match="log rewrite detected"):
+        chain.verify(store)
+    chain.close()
+    store.close()
+
+
+def test_a_first_start_verifies_nothing_and_anchors_everything(tmp_path: Path) -> None:
+    """Without a checkpoint the root is empty and the anchor folds the whole log."""
+    db = tmp_path / "hub.db"
+    store = _written(db, 5)
+    chain = MerkleCheckpointStore(checkpoint_path_for(db))
+    verified = chain.verify(store)
+    assert verified.tree_size == 0
+    LiveCheckpoint(chain, store, verified)
+    assert verified.tree_size == 5
+    chain.verify(store)
+    chain.close()
+    store.close()
