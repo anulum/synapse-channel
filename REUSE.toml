@@ -53,7 +53,7 @@ path = [
 SPDX-FileCopyrightText = "1998-2026 Miroslav Šotek <protoscience@anulum.li>"
 SPDX-License-Identifier = "AGPL-3.0-or-later"
 
-# A news fragment is the text of one changelog bullet, so it carries no header.
+# A news fragment opens with the seven-line header; the release template leaves it out.
 [[annotations]]
 path = ["changelog.d/+*.md"]
 SPDX-FileCopyrightText = "1998-2026 Miroslav Šotek <protoscience@anulum.li>"

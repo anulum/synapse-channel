@@ -12,7 +12,7 @@ SYNAPSE CHANNEL — towncrier template: one bullet per fragment under its Keep a
 ### {{ definitions[category]['name'] }}
 
 {% for text, values in sections[section][category].items() -%}
-- {{ text }}
+- {{ text.split('-->', 1)[-1] | trim }}
 {% endfor %}
 
 {% endfor %}

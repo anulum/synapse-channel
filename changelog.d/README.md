@@ -25,8 +25,23 @@ Name the file `+<slug>.<type>.md`:
 - `<type>` is one of `added`, `changed`, `deprecated`, `removed`, `fixed` and
   `security`, the Keep a Changelog sections in that order.
 
-Write the entry as the text of one bullet, without the bullet's leading dash
-and without a heading: the template adds both. Start with a bold one-line
+Open the file with the repository's seven-line header, as every other file does.
+The template leaves it out of the changelog:
+
+```markdown
+<!--
+SPDX-License-Identifier: AGPL-3.0-or-later
+Commercial license available
+© Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+© Code 2020–2026 Miroslav Šotek. All rights reserved.
+ORCID: 0009-0009-3560-0851
+Contact: www.anulum.li | protoscience@anulum.li
+SYNAPSE CHANNEL — news fragment
+-->
+```
+
+Below it, write the entry as the text of one bullet, without the bullet's leading
+dash and without a heading: the template adds both. Start with a bold one-line
 summary, then say what changed for the reader and why, as the existing
 changelog does. Wrap lines at 80 characters; towncrier indents continuation
 lines under the bullet.

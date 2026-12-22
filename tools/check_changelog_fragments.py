@@ -16,7 +16,9 @@ marker and removes them. This check reads ``[tool.towncrier]`` in
   to ignore, is named ``+<slug>.<type>.md``: an orphan fragment (the changelog
   cites no issue numbers), a lower-case slug and one of the configured types, so
   towncrier never refuses a name or renders one it should not;
-- a fragment is non-empty UTF-8 text that starts with neither a heading nor a
+- a fragment is UTF-8 text that opens with the repository's seven-line header in
+  an HTML comment, which the template leaves out of the changelog;
+- the entry below the header is not empty and starts with neither a heading nor a
   bullet, since the template writes both;
 - ``CHANGELOG.md`` holds the start marker exactly once, after ``## [Unreleased]``
   and before the first released version;
@@ -37,6 +39,16 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 UNRELEASED = "## [Unreleased]"
 _SLUG = re.compile(r"[a-z0-9][a-z0-9-]*")
+# REUSE-IgnoreStart
+_HEADER = re.compile(
+    r"<!--\nSPDX-License-Identifier: \S+\n[^\n]+\n"
+    r"© Concepts 1996–20\d\d Miroslav Šotek\. All rights reserved\.\n"
+    r"© Code 2020–20\d\d Miroslav Šotek\. All rights reserved\.\n"
+    r"ORCID: 0009-0009-3560-0851\nContact: www\.anulum\.li \| protoscience@anulum\.li\n"
+    r"[^\n]+ — [^\n]+\n-->\n"
+)
+# REUSE-IgnoreEnd
+"""The ownership header that opens every fragment."""
 _RELEASE = re.compile(r"## \[(?P<version>[^\]]+)\] - [0-9]{4}-[0-9]{2}-[0-9]{2}")
 
 
@@ -190,9 +202,13 @@ def fragment_problems(directory: Path, config: TowncrierConfig) -> list[str]:
         except UnicodeDecodeError:
             problems.append(f"{config.directory}/{name}: not UTF-8 text")
             continue
-        if not text:
+        header = _HEADER.match(text + "\n")
+        entry = text[header.end() :].strip() if header else text
+        if header is None:
+            problems.append(f"{config.directory}/{name}: the seven-line header is missing")
+        elif not entry:
             problems.append(f"{config.directory}/{name}: empty")
-        elif text.startswith(("#", "- ", "* ")):
+        elif entry.startswith(("#", "- ", "* ")):
             problems.append(
                 f"{config.directory}/{name}: the template writes the heading and the bullet"
             )

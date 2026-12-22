@@ -14,6 +14,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import jinja2
 import pytest
 from tools.check_changelog_fragments import (
     FragmentConfigError,
@@ -40,6 +41,19 @@ name = "Added"
 directory = "fixed"
 name = "Fixed"
 """
+# REUSE-IgnoreStart
+HEADER = """<!--
+SPDX-License-Identifier: AGPL-3.0-or-later
+Commercial license available
+© Concepts 1996–2026 Miroslav Šotek. All rights reserved.
+© Code 2020–2026 Miroslav Šotek. All rights reserved.
+ORCID: 0009-0009-3560-0851
+Contact: www.anulum.li | protoscience@anulum.li
+Demo — news fragment
+-->
+
+"""
+# REUSE-IgnoreEnd
 CHANGELOG = f"# Changelog\n\n## [Unreleased]\n\nFragments.\n\n{MARKER}\n\n## [1.0.0] - 2026-01-02\n"
 
 
@@ -53,12 +67,12 @@ def _layout(tmp_path: Path, config: str = CONFIG, changelog: str = CHANGELOG) ->
 
 
 def _fragment(root: Path, name: str, text: str | bytes) -> None:
-    """Write one file into the fragment folder."""
+    """Write one file into the fragment folder, a text below the header."""
     path = root / "changelog.d" / name
     if isinstance(text, bytes):
         path.write_bytes(text)
     else:
-        path.write_text(text, encoding="utf-8")
+        path.write_text(HEADER + text, encoding="utf-8")
 
 
 def test_the_repository_itself_is_in_order() -> None:
@@ -127,6 +141,37 @@ def test_a_malformed_entry_is_refused(tmp_path: Path, text: str | bytes, problem
     _fragment(root, "+entry.added.md", text)
     problems = fragment_problems(root / "changelog.d", read_config(root / "pyproject.toml"))
     assert problems == [f"changelog.d/+entry.added.md: {problem}"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Text.\n",
+        "Text.\n\n" + HEADER,
+        HEADER.replace("Concepts 1996", "Concepts 1998") + "Text.\n",
+        HEADER.replace("ORCID: 0009-0009-3560-0851\n", "") + "Text.\n",
+        HEADER.replace(" — news fragment", "") + "Text.\n",
+        HEADER.replace("-->", "") + "Text.\n",
+    ],
+    ids=["none", "below", "other-year", "line-missing", "no-purpose", "not-closed"],
+)
+def test_an_entry_without_the_header_is_refused(tmp_path: Path, text: str) -> None:
+    """Every fragment names its owner and licence before anything else."""
+    root = _layout(tmp_path)
+    _fragment(root, "+entry.added.md", text.encode())
+    problems = fragment_problems(root / "changelog.d", read_config(root / "pyproject.toml"))
+    assert problems == ["changelog.d/+entry.added.md: the seven-line header is missing"]
+
+
+def test_the_template_leaves_the_header_out_of_the_changelog() -> None:
+    """The bullet holds the entry alone, with its continuation lines and its arrows."""
+    source = (ROOT / "changelog.d" / "template.md.j2").read_text(encoding="utf-8")
+    entry = "  **A summary.** One line,\n  then a --> second.\n"
+    rendered = jinja2.Template(source, trim_blocks=True).render(
+        sections={"": {"added": {HEADER + entry: []}}}, definitions={"added": {"name": "Added"}}
+    )
+    assert rendered.split() == "### Added - **A summary.** One line, then a --> second.".split()
+    assert "- **A summary.** One line,\n  then a --> second.\n" in rendered
 
 
 def test_a_missing_fragment_directory_is_refused(tmp_path: Path) -> None:
