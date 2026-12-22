@@ -978,6 +978,32 @@ without limit, until they are regenerated with `synapse init
 --install-user-services`, `synapse arm install` or `synapse waker install` and
 restarted. Installation does not restart running units.
 
+### Installing over a unit you changed
+
+An installation replaces the text of the units it writes. A unit that you
+changed is not lost: its former text stays beside the new one, for example as
+`synapse-hub.service.before-3f2a91c07d5e`. systemd ignores that file.
+
+If the former `ExecStart` had options that the new one lacks or sets to another
+value, the installer names them. It prints the names only, because a value can
+be a secret. To keep such options, put them into a drop-in, which no
+installation touches:
+
+```bash
+systemctl --user edit synapse-hub.service
+```
+
+```ini
+[Service]
+ExecStart=
+ExecStart=%h/.local/bin/synapse hub --port=8876 --db=%h/synapse/hub.db \
+    --relay-log=%h/synapse/feed.ndjson --relay-max-lines=20000 \
+    --max-connections-per-host=128
+```
+
+The empty `ExecStart=` clears the generated command. The second one repeats it
+and adds your option. Remove the former copy when you no longer need it.
+
 ## Seeing what needs attention: `synapse service status`
 
 `synapse service status` reads from systemd every `synapse-*` user unit and

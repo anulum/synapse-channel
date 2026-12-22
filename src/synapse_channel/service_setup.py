@@ -45,6 +45,7 @@ from synapse_channel.service_templates import (
     validate_systemd_executable as validate_systemd_executable,
 )
 from synapse_channel.terminal_text import shell_command_arg, terminal_text
+from synapse_channel.unit_files import write_unit
 from synapse_channel.waker_commands import run_waker_command
 
 
@@ -160,13 +161,13 @@ def install_arm_service(
         body = render_arm_unit(synapse_bin=synapse, uri=uri, token_file=token_file)
         unit_dir.mkdir(parents=True, exist_ok=True)
         writable = _ensure_writable_dirs(home)
-        unit_path.write_text(body, encoding="utf-8")
+        written = write_unit(unit_path, body)
     except (OSError, ValueError) as exc:
         return ArmServiceInstallResult(False, (f"failed to write {unit_path} — {exc}",))
 
     lines = [f"ensured {unit_dir}"]
     lines.extend(f"ensured {directory}" for directory in writable)
-    lines.append(f"wrote {unit_path}")
+    lines.extend(written)
     if not start:
         lines.extend(
             (
@@ -260,8 +261,7 @@ def install_ledger_timer(
     try:
         unit_dir.mkdir(parents=True, exist_ok=True)
         for filename, body in units.items():
-            (unit_dir / filename).write_text(body, encoding="utf-8")
-            lines.append(f"wrote {unit_dir / filename}")
+            lines.extend(write_unit(unit_dir / filename, body))
     except OSError as exc:
         lines.append(f"failed to write in {unit_dir} — {exc}")
         return ArmServiceInstallResult(False, tuple(lines))
@@ -374,9 +374,7 @@ def install_user_services(
     lines = [f"ensured {unit_dir}"]
     lines.extend(f"ensured {directory}" for directory in writable)
     for filename, body in units.items():
-        path = unit_dir / filename
-        path.write_text(body, encoding="utf-8")
-        lines.append(f"wrote {path}")
+        lines.extend(write_unit(unit_dir / filename, body))
 
     if not start:
         lines.append("run: systemctl --user daemon-reload")

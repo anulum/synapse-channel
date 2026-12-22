@@ -194,6 +194,24 @@ def test_a_confirmed_plan_is_applied_once_through_the_executor(tmp_path: Path) -
     assert len(_enabled(host)) == 2
 
 
+def test_an_apply_keeps_the_unit_text_that_it_replaces(tmp_path: Path) -> None:
+    host = Host(tmp_path, fixture.HUB_AND_WAITER_DOWN)
+    units = host.home / ".config" / "systemd" / "user"
+    units.mkdir(mode=0o700, parents=True)
+    hub_unit = units / "synapse-hub.service"
+    former = "[Service]\nExecStart=/bin/synapse hub --max-connections-per-host 128\n"
+    hub_unit.write_text(former, encoding="utf-8")
+    hub_unit.chmod(0o600)
+
+    assert _apply(host, _confirm(_plan(host)))[0] == 200
+
+    assert "--max-connections-per-host" not in hub_unit.read_text(encoding="utf-8")
+    (copy,) = units.glob("*.before-*")
+    assert copy.name.startswith("synapse-hub.service.before-")
+    assert copy.read_text(encoding="utf-8") == former
+    assert copy.stat().st_mode & 0o777 == 0o600
+
+
 def test_an_apply_whose_effect_is_not_satisfied_after_is_partial(tmp_path: Path) -> None:
     host = Host(tmp_path, fixture.HUB_AND_WAITER_DOWN)
     plan = _plan(host)

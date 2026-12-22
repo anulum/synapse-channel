@@ -34,6 +34,7 @@ from synapse_channel.service_setup import (
     user_systemd_dir,
 )
 from synapse_channel.terminal_text import terminal_text
+from synapse_channel.unit_files import write_unit
 from synapse_channel.waker_commands import (
     DEFAULT_COMMAND_TIMEOUT,
     run_waker_command,
@@ -169,10 +170,10 @@ def _apply_installation(
         config.identity, config.generation, "install" if start else "configure", home=home
     ) as transition:
         unit_path.parent.mkdir(parents=True, exist_ok=True)
-        unit_path.write_text(unit_text, encoding="utf-8")
+        written = write_unit(unit_path, unit_text)
         config_path = save_waker_config(config, home=home)
         lines = [
-            f"wrote {unit_path}",
+            *written,
             f"wrote {config_path}",
             f"generation: {config.generation}",
         ]

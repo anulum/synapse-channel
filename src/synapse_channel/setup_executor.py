@@ -49,6 +49,7 @@ from synapse_channel.setup_ledger import (
 from synapse_channel.setup_planner import build_setup_plan
 from synapse_channel.setup_profiles import SetupProfile, get_setup_profile
 from synapse_channel.shell_integration import pid_is_live_process
+from synapse_channel.unit_files import keep_former_text
 
 _MAX_UNIT_BYTES = 1_048_576
 _COMMAND_TIMEOUT_SECONDS = 10.0
@@ -423,6 +424,8 @@ def _atomic_write(
 
 def _install_unit(snapshot: _UnitSnapshot, content: str) -> _UnitSnapshot:
     payload = content.encode("utf-8")
+    if snapshot.content is not None and snapshot.content != payload:
+        keep_former_text(snapshot.path, snapshot.content)
     digest = _atomic_write(snapshot.path, payload, mode=0o600, expected=snapshot.inode)
     return _UnitSnapshot(
         snapshot.effect_id,
