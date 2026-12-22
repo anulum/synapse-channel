@@ -14,19 +14,19 @@ import { resolve } from "node:path";
 import { createInterface } from "node:readline";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { HANG_GUARD_MS } from "../../cockpit/test/hostTime.ts";
 import { MessageType, SynapseClient } from "../dist/index.js";
 
-// Hang guards, not measurements: a busy machine may need most of a minute to
-// start an interpreter. A hub that never answers still fails, with its stderr.
-const HANG_GUARD_MS = 180_000;
-const ANSWER_GUARD_MS = 60_000;
+// A journey starts an interpreter and exchanges several messages. A hub that never
+// answers still fails after one guard, with its stderr.
+const JOURNEY_GUARD_MS = 3 * HANG_GUARD_MS;
 
 function exchange(client, type, send) {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       unsubscribe();
       reject(new Error(`Timed out waiting for ${type}`));
-    }, ANSWER_GUARD_MS);
+    }, HANG_GUARD_MS);
     const unsubscribe = client.on(type, (message) => {
       clearTimeout(timer);
       unsubscribe();
@@ -42,10 +42,10 @@ function exchange(client, type, send) {
   });
 }
 
-test("SDK interoperates with an authenticated Python hub", { timeout: HANG_GUARD_MS }, async (t) => {
+test("SDK interoperates with an authenticated Python hub", { timeout: JOURNEY_GUARD_MS }, async (t) => {
   assert.equal(typeof globalThis.WebSocket, "function", "Use Node 22+ for this test");
   const result = await startFixtureHub(t, {});
-  const options = { uri: result.uri, token: "integration-only-token", readyTimeoutMs: ANSWER_GUARD_MS };
+  const options = { uri: result.uri, token: "integration-only-token", readyTimeoutMs: HANG_GUARD_MS };
   const alice = new SynapseClient({ ...options, name: "js-alice" });
   const bob = new SynapseClient({ ...options, name: "js-bob" });
   const rejected = new SynapseClient({ ...options, name: "js-invalid", token: "wrong" });
@@ -182,7 +182,7 @@ function canonical(value) {
   return JSON.stringify(value);
 }
 
-test("SDK transfers an attachment through the governed Python hub", { timeout: HANG_GUARD_MS }, async (t) => {
+test("SDK transfers an attachment through the governed Python hub", { timeout: JOURNEY_GUARD_MS }, async (t) => {
   assert.equal(typeof globalThis.WebSocket, "function", "Use Node 22+ for this test");
   const { publicKey, privateKey } = generateKeyPairSync("ed25519");
   const publicRaw = publicKey.export({ type: "spki", format: "der" }).subarray(-32);
@@ -276,7 +276,7 @@ async function startFixtureHub(t, env) {
     t.signal.removeEventListener("abort", onAbort);
     lines.close();
     child.stdin.end();
-    const killTimer = setTimeout(() => child.kill("SIGKILL"), ANSWER_GUARD_MS);
+    const killTimer = setTimeout(() => child.kill("SIGKILL"), HANG_GUARD_MS);
     const result = await exited;
     clearTimeout(killTimer);
     assert.deepEqual(result, { code: 0, signal: null }, diagnostics);
@@ -297,7 +297,7 @@ async function startFixtureHub(t, env) {
   }
 }
 
-test("SDK signs every frame for a Python hub that requires it", { timeout: HANG_GUARD_MS }, async (t) => {
+test("SDK signs every frame for a Python hub that requires it", { timeout: JOURNEY_GUARD_MS }, async (t) => {
   assert.equal(typeof globalThis.WebSocket, "function", "Use Node 22+ for this test");
   const { publicKey, privateKey } = generateKeyPairSync("ed25519");
   const publicRaw = publicKey.export({ type: "spki", format: "der" }).subarray(-32);

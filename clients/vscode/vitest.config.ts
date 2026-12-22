@@ -7,11 +7,12 @@
 // SYNAPSE_CHANNEL — VS Code client coverage policy
 
 import { defineConfig } from "vitest/config";
+import { onThisHost } from "../cockpit/test/hostTime.ts";
 
 export default defineConfig({
   test: {
-    testTimeout: 30_000,
-    hookTimeout: 30_000,
+    testTimeout: onThisHost(30_000),
+    hookTimeout: onThisHost(30_000),
     coverage: {
       provider: "v8",
       include: [

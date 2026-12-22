@@ -11,6 +11,7 @@ import { randomUUID } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import { createConnection, createServer } from "node:net";
 import { join } from "node:path";
+import { HANG_GUARD_MS } from "./hostTime.cjs";
 
 /** One disposable token-gated hub used by Extension Host acceptance. */
 export interface IntegrationHub {
@@ -57,7 +58,8 @@ async function probeTcp(port: number): Promise<void> {
 }
 
 async function waitForHub(hub: ChildProcess, port: number, output: () => string): Promise<void> {
-  for (let attempt = 0; attempt < 100; attempt += 1) {
+  const deadline = Date.now() + HANG_GUARD_MS;
+  while (Date.now() < deadline) {
     if (hub.exitCode !== null || hub.signalCode !== null) {
       throw new Error(`Integration hub exited before readiness.\n${output()}`);
     }

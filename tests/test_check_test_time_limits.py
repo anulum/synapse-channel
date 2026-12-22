@@ -210,7 +210,7 @@ def test_the_ceiling_must_equal_the_count_in_both_directions() -> None:
     [
         ("[ceilings", "cannot read"),
         ("[other]\n", "no [ceilings] table"),
-        ("[ceilings]\nsleep = 1\n", "'sleep' is not one of process, wait, loop"),
+        ("[ceilings]\nsleep = 1\n", "'sleep' is not one of process, wait, loop, client"),
         ("[ceilings]\nwait = 0\n", "wait must have a positive integer ceiling"),
         ("[ceilings]\nwait = true\n", "wait must have a positive integer ceiling"),
     ],
@@ -241,6 +241,49 @@ def test_the_command_passes_fails_lists_and_refuses(
     file.write_text("def broken(:\n", encoding="utf-8")
     assert main(root) == 2
     assert "cannot parse" in capsys.readouterr().err
+
+
+def test_the_waits_of_the_client_tests_are_counted_where_the_tests_are(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _written(tmp_path, "", "[ceilings]\nclient = 6\n")
+    written = {
+        "editor/test/deep/hub.cts": (
+            "const until = Date.now() + 8_000;\n"
+            "  }, 5_000);\n"
+            "spawnSync(python, { timeout: 5000 });\n"
+            "const guarded = Date.now() + HANG_GUARD_MS;\n"
+            "await until(ready, { timeout: 60_000, poll: 0 }); }, 30);\n"
+            "connect({ readyTimeoutMs: 1000 });\n"
+        ),
+        "web/e2e/page.ts": "expect(row).toBeVisible({ timeout: 10_000 });\n",
+        "web/vitest.config.ts": "  testTimeout: 30_000, hookTimeout: 30_000,\n",
+        "web/node_modules/other/test/one.ts": "const until = Date.now() + 5000;\n",
+        "web/src/feed.ts": "const until = Date.now() + 5000;\n",
+        "web/test/shot.png": "Date.now() + 5000",
+    }
+    for name, text in written.items():
+        file = tmp_path / "clients" / name
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(text, encoding="utf-8")
+    root = ["--root", str(tmp_path)]
+    assert main(root) == 0
+    capsys.readouterr()
+    assert main([*root, "--list", "client"]) == 0
+    assert capsys.readouterr().out.splitlines() == [
+        "clients/editor/test/deep/hub.cts:1: 8 s",
+        "clients/editor/test/deep/hub.cts:2: 5 s",
+        "clients/editor/test/deep/hub.cts:3: 5 s",
+        "clients/web/e2e/page.ts:1: 10 s",
+        "clients/web/vitest.config.ts:1: 30 s",
+        "clients/web/vitest.config.ts:1: 30 s",
+    ]
+    (tmp_path / BUDGET).write_text("[ceilings]\nclient = 5\n", encoding="utf-8")
+    assert main(root) == 1
+    assert "use HANG_GUARD_MS of clients/cockpit/test/hostTime.ts" in capsys.readouterr().err
+    (tmp_path / "clients/web/e2e/page.ts").write_bytes(b"\xff\xfe\x00")
+    assert main(root) == 2
+    assert "cannot read" in capsys.readouterr().err
 
 
 def test_the_repository_holds_its_own_ceilings() -> None:

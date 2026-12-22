@@ -11,6 +11,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { expect, it } from "vitest";
 
 import { createLiveTransport, type LiveTransport } from "../src/lib/liveTransport";
+import { HANG_GUARD_MS } from "./hostTime";
 
 function frame(sequence: number, kind = "hello"): string {
   return JSON.stringify({
@@ -20,7 +21,7 @@ function frame(sequence: number, kind = "hello"): string {
 }
 
 async function eventually(predicate: () => boolean): Promise<void> {
-  const deadline = Date.now() + 2000;
+  const deadline = Date.now() + HANG_GUARD_MS;
   while (!predicate()) {
     if (Date.now() >= deadline) throw new Error("HTTP stream cleanup did not complete");
     await delay(5);

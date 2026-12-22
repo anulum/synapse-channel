@@ -14,6 +14,7 @@ import {
   acceptCoordinationEvidence,
   type SynapseExtensionApi,
 } from "./evidenceAcceptance.cjs";
+import { HANG_GUARD_MS, onThisHost } from "./hostTime.cjs";
 
 interface ClaimRecord {
   task_id?: string;
@@ -55,7 +56,7 @@ async function queryHub(uri: string, token: string, request: string, response: s
       settled = true;
       socket.close();
       reject(new Error(`Timed out waiting for ${response}.`));
-    }, 5_000);
+    }, HANG_GUARD_MS);
     const finish = (frame: HubFrame): void => {
       settled = true;
       clearTimeout(timer);
@@ -106,7 +107,7 @@ async function waitForRoster(
   identity: string,
   expectedPresent: boolean,
 ): Promise<void> {
-  const deadline = Date.now() + 8_000;
+  const deadline = Date.now() + HANG_GUARD_MS;
   do {
     const frame = await queryHub(uri, token, "who_request", "who_snapshot");
     const present = frame.online_agents?.includes(identity) ?? false;
@@ -123,7 +124,7 @@ async function waitForClaim(
   token: string,
   taskId: string,
 ): Promise<ClaimRecord> {
-  const deadline = Date.now() + 8_000;
+  const deadline = Date.now() + HANG_GUARD_MS;
   do {
     const frame = await queryHub(uri, token, "state_request", "state_snapshot");
     const claim = frame.snapshot?.active_claims?.find((candidate) => candidate.task_id === taskId);
@@ -136,7 +137,7 @@ async function waitForClaim(
 }
 
 async function waitForClaimAbsent(uri: string, token: string, taskId: string): Promise<void> {
-  const deadline = Date.now() + 8_000;
+  const deadline = Date.now() + HANG_GUARD_MS;
   do {
     const frame = await queryHub(uri, token, "state_request", "state_snapshot");
     const claim = frame.snapshot?.active_claims?.find((candidate) => candidate.task_id === taskId);
@@ -149,7 +150,7 @@ async function waitForClaimAbsent(uri: string, token: string, taskId: string): P
 }
 
 async function waitForConnectionFailure(api: SynapseExtensionApi): Promise<void> {
-  const deadline = Date.now() + 8_000;
+  const deadline = Date.now() + HANG_GUARD_MS;
   do {
     if (api.evidenceSnapshot().some(
       (item) => item.id === "connection" && item.severity === "critical",
@@ -197,7 +198,7 @@ export async function run(): Promise<void> {
   assert.equal(api.apiVersion, 1);
   try {
     await vscode.commands.executeCommand("synapse.setHubToken", "incorrect-integration-token");
-    await delay(400);
+    await delay(onThisHost(400));
     await waitForRoster(uri, token, identity, false);
     await waitForConnectionFailure(api);
 

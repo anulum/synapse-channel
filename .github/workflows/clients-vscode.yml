@@ -5,12 +5,14 @@ on:
     branches: [main]
     paths:
       - "clients/vscode/**"
+      - "clients/cockpit/test/hostTime.ts"
       - ".github/workflows/clients-vscode.yml"
       - ".github/npm-audit-exceptions.json"
       - "tools/npm_audit_gate.py"
   pull_request:
     paths:
       - "clients/vscode/**"
+      - "clients/cockpit/test/hostTime.ts"
       - ".github/workflows/clients-vscode.yml"
       - ".github/npm-audit-exceptions.json"
       - "tools/npm_audit_gate.py"

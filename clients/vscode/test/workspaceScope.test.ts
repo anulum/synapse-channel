@@ -12,6 +12,7 @@ import { mkdtemp, mkdir, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { HANG_GUARD_MS } from "../../cockpit/test/hostTime.js";
 import { workspaceClaimRequest } from "../src/workspaceScope.js";
 
 describe("workspaceClaimRequest", () => {
@@ -31,7 +32,7 @@ describe("workspaceClaimRequest", () => {
     const file = join(workspace, "src", "live.ts");
     await mkdir(join(workspace, "src"), { recursive: true });
     const initialized = spawnSync("git", ["init", "--quiet", repository], {
-      encoding: "utf8", timeout: 5000,
+      encoding: "utf8", timeout: HANG_GUARD_MS,
     });
     expect(initialized.status, initialized.stderr).toBe(0);
     await writeFile(file, "export {};\n");
@@ -78,7 +79,7 @@ describe("workspaceClaimRequest", () => {
     await symlink(outside, escape);
     const discovered = spawnSync("git", ["-C", workspace, "rev-parse", "--show-toplevel"], {
       encoding: "utf8",
-      timeout: 5000,
+      timeout: HANG_GUARD_MS,
       env: { ...process.env, LC_ALL: "C" },
     });
     expect(discovered.error).toBeUndefined();
@@ -141,7 +142,7 @@ describe("workspaceClaimRequest", () => {
     const file = join(repository, "live.ts");
     await mkdir(repository);
     const initialized = spawnSync("git", ["init", "--quiet", repository], {
-      encoding: "utf8", timeout: 5000,
+      encoding: "utf8", timeout: HANG_GUARD_MS,
     });
     expect(initialized.status, initialized.stderr).toBe(0);
     await writeFile(file, "export {};\n");
@@ -169,7 +170,7 @@ describe("workspaceClaimRequest", () => {
     const foreign = join(temporary, "foreign");
     for (const path of [repository, foreign]) {
       const initialized = spawnSync("git", ["init", "--quiet", path], {
-        encoding: "utf8", timeout: 5000,
+        encoding: "utf8", timeout: HANG_GUARD_MS,
       });
       expect(initialized.status, initialized.stderr).toBe(0);
     }
@@ -196,11 +197,11 @@ describe("workspaceClaimRequest", () => {
     const repository = join(temporary, "repository");
     const workspace = join(temporary, "workspace");
     const initialized = spawnSync("git", ["init", "--quiet", repository], {
-      encoding: "utf8", timeout: 5000,
+      encoding: "utf8", timeout: HANG_GUARD_MS,
     });
     expect(initialized.status, initialized.stderr).toBe(0);
     const configured = spawnSync("git", ["-C", repository, "config", "core.worktree", repository], {
-      encoding: "utf8", timeout: 5000,
+      encoding: "utf8", timeout: HANG_GUARD_MS,
     });
     expect(configured.status, configured.stderr).toBe(0);
     await mkdir(workspace);

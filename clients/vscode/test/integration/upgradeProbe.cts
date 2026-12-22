@@ -7,6 +7,7 @@
 // SYNAPSE_CHANNEL — external upgrade acceptance hub probe
 
 import { WebSocket, type RawData } from "ws";
+import { HANG_GUARD_MS } from "./hostTime.cjs";
 
 async function roster(uri: string, token: string): Promise<string[]> {
   const sender = `vscode-upgrade-probe-${Date.now()}`;
@@ -15,7 +16,7 @@ async function roster(uri: string, token: string): Promise<string[]> {
     const timer = setTimeout(() => {
       socket.close();
       reject(new Error("Timed out waiting for the upgrade roster."));
-    }, 5_000);
+    }, HANG_GUARD_MS);
     socket.on("open", () => socket.send(JSON.stringify({
       type: "heartbeat",
       sender,
@@ -46,7 +47,7 @@ export async function waitForRoster(
   identity: string,
   expected: boolean,
 ): Promise<void> {
-  const deadline = Date.now() + 15_000;
+  const deadline = Date.now() + HANG_GUARD_MS;
   do {
     if ((await roster(uri, token)).includes(identity) === expected) {
       return;

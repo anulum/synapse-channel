@@ -8,6 +8,7 @@
 
 import { strict as assert } from "node:assert";
 import * as vscode from "vscode";
+import { HANG_GUARD_MS } from "./hostTime.cjs";
 
 interface HubFrame {
   type?: string;
@@ -59,7 +60,7 @@ async function mutateHub(
       settled = true;
       socket.close();
       reject(new Error(`Timed out waiting for ${response} after ${String(mutation["type"])}.`));
-    }, 5_000);
+    }, HANG_GUARD_MS);
     const finish = (frame: HubFrame): void => {
       settled = true;
       clearTimeout(timer);
@@ -109,7 +110,7 @@ async function waitForEvidence(
   predicate: (items: readonly EvidenceItem[]) => boolean,
   label: string,
 ): Promise<readonly EvidenceItem[]> {
-  const deadline = Date.now() + 8_000;
+  const deadline = Date.now() + HANG_GUARD_MS;
   do {
     const items = api.evidenceSnapshot();
     if (predicate(items)) {

@@ -16,7 +16,10 @@ each kind:
 
 - ``process``: ``subprocess.run`` and its relatives, and ``communicate``;
 - ``wait``: ``asyncio.wait_for`` and the methods ``wait``, ``join`` and ``result``;
-- ``loop``: a loop that looks again until ``deadline = clock() + seconds``.
+- ``loop``: a loop that looks again until ``deadline = clock() + seconds``;
+- ``client``: in the tests of ``clients/`` a ``Date.now() + n``, a ``timeout: n``
+  (also ``testTimeout`` and ``hookTimeout``) and a block that ends with ``}, n)``, in
+  milliseconds, for which ``clients/cockpit/test/hostTime.ts`` holds the guard.
 
 A count above its ceiling fails, and so does a count below it, so a repair
 lowers the ceiling in the same change. Not counted are a limit of a minute or
@@ -47,15 +50,26 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 BUDGET = "tools/test_time_limits.toml"
 SOURCE = "tests"
-KINDS = ("process", "wait", "loop")
+KINDS = ("process", "wait", "loop", "client")
+CLIENT_SOURCES = ("clients/*/test/**/*", "clients/*/e2e/**/*", "clients/*/*.config.*")
+"""The client tests and the settings of their runners; installed packages are not among them."""
 LONG_ENOUGH = 60.0
 """A limit from here on is a guard against a hang, whoever states it."""
 POLL = 1.0
 """A limit below this looks again soon or shows that something does not happen."""
 
+PYTHON_GUARD = "HANG_GUARD_SECONDS of tests/hang_guard.py"
+CLIENT_GUARD = "HANG_GUARD_MS of clients/cockpit/test/hostTime.ts"
+
 _RUNS = frozenset({"run", "call", "check_call", "check_output"})
 _WAITS = frozenset({"wait", "join", "result"})
 _EXPIRY = ("raises", "suppress")
+_CLIENT_SUFFIXES = frozenset({".ts", ".tsx", ".cts", ".mts", ".js", ".mjs", ".cjs"})
+_CLIENT_LIMIT = re.compile(
+    r"Date\.now\(\) \+ (\d[\d_]*)"
+    r"|\b(?:timeout|testTimeout|hookTimeout): (\d[\d_]*)"
+    r"|^\s*\}, (\d[\d_]*)\)"
+)
 _CLOCK = re.compile(r"^(?!time\.time\(\)$).*(?:monotonic|perf_counter|\.time)\(\)$")
 
 _Parents = Mapping[ast.AST, ast.AST]
@@ -282,6 +296,65 @@ def limits_in(path: Path) -> Iterator[Limit]:
             yield Limit(path, line, "loop", seconds)
 
 
+def client_limits_in(path: Path) -> Iterator[Limit]:
+    """Yield every wait in one client test file that states its own number of milliseconds.
+
+    Parameters
+    ----------
+    path : Path
+        The TypeScript or JavaScript file to read.
+
+    Yields
+    ------
+    Limit
+        One counted wait, in the order of the lines.
+
+    Raises
+    ------
+    TimeLimitError
+        When the file cannot be read.
+    """
+    try:
+        lines = path.read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeDecodeError) as error:
+        raise TimeLimitError(f"cannot read {path}: {error}") from error
+    for number, line in enumerate(lines, start=1):
+        for match in _CLIENT_LIMIT.finditer(line):
+            seconds = int(match[match.lastindex or 0].replace("_", "")) / 1000
+            if POLL <= seconds < LONG_ENOUGH:
+                yield Limit(path, number, "client", seconds)
+
+
+def limits_of(root: Path) -> list[Limit]:
+    """Return every counted wait of a repository, the Python tests first.
+
+    Parameters
+    ----------
+    root : Path
+        The repository root.
+
+    Returns
+    -------
+    list[Limit]
+        The waits, file by file in the order of the paths.
+
+    Raises
+    ------
+    TimeLimitError
+        When a test file cannot be read or parsed.
+    """
+    clients = {path for pattern in CLIENT_SOURCES for path in root.glob(pattern)}
+    return [
+        *(limit for path in sorted((root / SOURCE).rglob("*.py")) for limit in limits_in(path)),
+        *(
+            limit
+            for path in sorted(clients)
+            if path.suffix in _CLIENT_SUFFIXES
+            for limit in client_limits_in(path)
+        ),
+    ]
+
+
 def judge(counts: Mapping[str, int], budget: Mapping[str, int]) -> list[str]:
     """Return one problem for every kind whose count differs from its ceiling.
 
@@ -301,9 +374,10 @@ def judge(counts: Mapping[str, int], budget: Mapping[str, int]) -> list[str]:
     for kind in KINDS:
         found, ceiling = counts.get(kind, 0), budget.get(kind, 0)
         if found > ceiling:
+            guard = CLIENT_GUARD if kind == "client" else PYTHON_GUARD
             problems.append(
                 f"{kind}: {found} fixed limits exceed the ceiling of {ceiling}; use "
-                f"HANG_GUARD_SECONDS of tests/hang_guard.py (--list {kind} names them)"
+                f"{guard} (--list {kind} names them)"
             )
         elif found < ceiling:
             fix = f"lower its ceiling to {found}" if found else "remove its ceiling"
@@ -331,8 +405,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     arguments = parser.parse_args(argv)
     root: Path = arguments.root
     try:
-        files = sorted((root / SOURCE).rglob("*.py"))
-        limits = [limit for path in files for limit in limits_in(path)]
+        limits = limits_of(root)
         budget = read_budget(root / BUDGET)
     except TimeLimitError as error:
         print(f"test time limits: {error}", file=sys.stderr)

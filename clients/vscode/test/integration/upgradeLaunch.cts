@@ -16,6 +16,7 @@ import {
   downloadAndUnzipVSCode,
   resolveCliArgsFromVSCodeExecutablePath,
 } from "@vscode/test-electron";
+import { HANG_GUARD_MS, onThisHost } from "./hostTime.cjs";
 import { startIntegrationHub, stopIntegrationHub } from "./hubHarness.cjs";
 import { waitForRoster } from "./upgradeProbe.cjs";
 
@@ -79,7 +80,7 @@ function startEditor(
 }
 
 async function editorWindow(editor: ChildProcess): Promise<string> {
-  const deadline = Date.now() + 15_000;
+  const deadline = Date.now() + HANG_GUARD_MS;
   do {
     assert.equal(editor.exitCode, null, "VS Code exited before its window appeared.");
     const result = spawnSync("xdotool", ["search", "--onlyvisible", "--class", "code"], { encoding: "utf8" });
@@ -103,18 +104,18 @@ function xdotool(args: string[], input?: string): void {
 async function runCommand(window: string, command: string, input?: string): Promise<void> {
   xdotool(["windowfocus", "--sync", window]);
   xdotool(["key", "--clearmodifiers", "F1"]);
-  await delay(600);
+  await delay(onThisHost(600));
   xdotool(["type", "--clearmodifiers", "--delay", "8", "--file", "-"], command);
-  await delay(1_000);
+  await delay(onThisHost(1_000));
   xdotool(["key", "--clearmodifiers", "Return"]);
   if (input !== undefined) {
-    await delay(2_000);
+    await delay(onThisHost(2_000));
     xdotool(["key", "--clearmodifiers", "ctrl+a"]);
     xdotool(["type", "--clearmodifiers", "--delay", "8", "--file", "-"], input);
-    await delay(300);
+    await delay(onThisHost(300));
     xdotool(["key", "--clearmodifiers", "Return"]);
   }
-  await delay(700);
+  await delay(onThisHost(700));
 }
 
 function signalEditorGroup(editor: ChildProcess, signal: NodeJS.Signals): void {

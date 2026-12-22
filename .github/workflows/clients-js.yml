@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "clients/js/**"
+      - "clients/cockpit/test/hostTime.ts"
       - "src/synapse_channel/**"
       - "pyproject.toml"
       - ".github/requirements/requirements-publish-smoke.txt"
@@ -12,6 +13,7 @@ on:
   pull_request:
     paths:
       - "clients/js/**"
+      - "clients/cockpit/test/hostTime.ts"
       - "src/synapse_channel/**"
       - "pyproject.toml"
       - ".github/requirements/requirements-publish-smoke.txt"

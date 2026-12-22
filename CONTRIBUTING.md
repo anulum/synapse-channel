@@ -563,9 +563,11 @@ installed authority, migration exclusion or recovery custody.
   limits that are left and compares them with `tools/test_time_limits.toml`; a
   new one fails, and a repair lowers the ceiling in the same commit. This holds
   for a loop with its own `deadline = time.monotonic() + …` too. Add
-  `--list process`, `--list wait` or `--list loop` to see them. The cockpit's
-  tests take `HANG_GUARD_MS` or `onThisHost(…)` from
-  `clients/cockpit/test/hostTime.ts` for the same reason.
+  `--list process`, `--list wait` or `--list loop` to see them. The tests of all
+  clients take `HANG_GUARD_MS` or `onThisHost(…)` from
+  `clients/cockpit/test/hostTime.ts` for the same reason; `--list client` names
+  the exceptions. The editor's integration tests are compiled on their own and
+  have a copy of the rule in `clients/vscode/test/integration/hostTime.cts`.
 - **Test order.** Indexed Linux and Windows runs randomise order within the
   existing shard assignments. CI logs the run-number seed and reuses it on
   retries. To reproduce an order in a dev environment, install

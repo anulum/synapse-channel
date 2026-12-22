@@ -6,7 +6,7 @@
 // Contact: www.anulum.li | protoscience@anulum.li
 // SYNAPSE_CHANNEL — snapshot polling and freshness lifecycle tests
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { parseSnapshot } from "../src/lib/snapshotParser";
 import {
@@ -15,6 +15,7 @@ import {
   type SnapshotState,
   type SnapshotStore,
 } from "../src/lib/snapshotStore";
+import { HANG_GUARD_MS } from "./hostTime";
 
 function jsonFetcher(body: unknown, status = 200): typeof fetch {
   return (async () => ({
@@ -271,7 +272,7 @@ describe("createSnapshotStore", () => {
     let clock = 1;
     const store = createSnapshotStore({ fetcher, pollMs: 5, now: () => clock });
     await firstState(store, (state) => state.status === "live");
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    await vi.waitFor(() => expect(resolveSecond).toBeDefined(), HANG_GUARD_MS);
     const published: number[] = [];
     store.subscribe((state) => {
       if (state.fetchedAt !== null) published.push(state.fetchedAt);

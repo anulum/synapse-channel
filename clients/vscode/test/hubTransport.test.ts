@@ -16,6 +16,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
 import { WebSocket as NodeWebSocket } from "ws";
+import { HANG_GUARD_MS } from "../../cockpit/test/hostTime.js";
 import { type HubConnectionState } from "../src/connectionState.js";
 import { type HubFrame } from "../src/hubProtocol.js";
 import { HubTransport } from "../src/hubTransport.js";
@@ -60,16 +61,11 @@ async function probeTcp(port: number): Promise<void> {
   });
 }
 
-// Hang guards, not measurements: a busy machine may need most of a minute to
-// start an interpreter. A hub that never listens still fails with its reason.
-const HUB_START_HANG_GUARD_MS = 60_000;
-const TRANSITION_HANG_GUARD_MS = 60_000;
-
 async function waitFor(
   predicate: () => boolean,
   label: string,
   diagnostic?: () => string,
-  timeoutMs = TRANSITION_HANG_GUARD_MS,
+  timeoutMs = HANG_GUARD_MS,
 ): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
@@ -114,7 +110,7 @@ async function startHub(
       stdio: "ignore",
     },
   );
-  const deadline = Date.now() + HUB_START_HANG_GUARD_MS;
+  const deadline = Date.now() + HANG_GUARD_MS;
   while (Date.now() < deadline) {
     if (hub.exitCode !== null || hub.signalCode !== null) {
       throw new Error("Real hub exited before the transport test connected.");
@@ -213,5 +209,5 @@ describe("HubTransport real process boundary", () => {
       await stopHub(hub);
       await rm(temporary, { recursive: true, force: true });
     }
-  }, 6 * HUB_START_HANG_GUARD_MS);
+  }, 6 * HANG_GUARD_MS);
 });
