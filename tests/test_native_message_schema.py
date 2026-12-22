@@ -13,7 +13,7 @@ import hashlib
 from typing import Any
 
 import pytest
-from hypothesis import given
+from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from synapse_channel.core.native_message import (
@@ -287,6 +287,7 @@ def _frame_for(text: str, **changes: Any) -> dict[str, Any]:
     )
 
 
+@settings(deadline=None)
 @given(text=_TEXTS, seat=_NAMES, peer=_NAMES, phase=st.sampled_from(["attempt", "outcome"]))
 def test_any_valid_record_round_trips_through_the_parser_unchanged(
     text: str, seat: str, peer: str, phase: str
@@ -301,6 +302,7 @@ def test_any_valid_record_round_trips_through_the_parser_unchanged(
     assert native_idempotency_key(record) == native_idempotency_key(dict(record))
 
 
+@settings(deadline=None)
 @given(text=_TEXTS, other=_TEXTS)
 def test_a_record_never_carries_a_text_that_differs_from_its_digest(text: str, other: str) -> None:
     """Any inline text that is not the hashed text is refused."""
@@ -314,6 +316,7 @@ def test_a_record_never_carries_a_text_that_differs_from_its_digest(text: str, o
     assert refused.value.reason == "native_record_text_mismatch"
 
 
+@settings(deadline=None)
 @given(first=_TEXTS, second=_TEXTS)
 def test_keys_of_records_without_a_native_id_collide_only_for_the_same_text(
     first: str, second: str

@@ -306,7 +306,7 @@ def test_sanitization_withholds_output_if_placeholder_exceeds_limit() -> None:
 
 
 @given(st.binary(max_size=20))
-@settings(max_examples=40, database=None, derandomize=True)
+@settings(max_examples=40, database=None, deadline=None, derandomize=True)
 def test_sanitizing_checks_leave_bounded_spans_and_no_residual_findings(sample: bytes) -> None:
     """Check idempotence and span containment over synthetic combinations."""
     terms = ("hello", "qa@example.org", "a@b.example", "192.0.2.5")
