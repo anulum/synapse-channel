@@ -16,12 +16,17 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { MessageType, SynapseClient } from "../dist/index.js";
 
+// Hang guards, not measurements: a busy machine may need most of a minute to
+// start an interpreter. A hub that never answers still fails, with its stderr.
+const HANG_GUARD_MS = 180_000;
+const ANSWER_GUARD_MS = 60_000;
+
 function exchange(client, type, send) {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       unsubscribe();
       reject(new Error(`Timed out waiting for ${type}`));
-    }, 5000);
+    }, ANSWER_GUARD_MS);
     const unsubscribe = client.on(type, (message) => {
       clearTimeout(timer);
       unsubscribe();
@@ -37,48 +42,10 @@ function exchange(client, type, send) {
   });
 }
 
-test("SDK interoperates with an authenticated Python hub", { timeout: 25000 }, async (t) => {
+test("SDK interoperates with an authenticated Python hub", { timeout: HANG_GUARD_MS }, async (t) => {
   assert.equal(typeof globalThis.WebSocket, "function", "Use Node 22+ for this test");
-  const python = process.env.SYNAPSE_TEST_PYTHON ?? "python3";
-  const child = spawn(
-    python.includes("/") ? resolve(python) : python,
-    [fileURLToPath(new URL("./hub_fixture.py", import.meta.url))],
-    {
-      cwd: fileURLToPath(new URL("../../../", import.meta.url)),
-      env: {
-        ...process.env,
-        PYTHONPATH: fileURLToPath(new URL("../../../src/", import.meta.url)),
-      },
-      stdio: ["pipe", "pipe", "pipe"],
-    },
-  );
-  let diagnostics = "";
-  child.stderr.on("data", (chunk) => {
-    diagnostics = (diagnostics + chunk.toString()).slice(-65536);
-  });
-  const exited = new Promise((resolve) => {
-    child.once("error", (error) => resolve({ error }));
-    child.once("exit", (code, signal) => resolve({ code, signal }));
-  });
-  const watchdog = setTimeout(() => child.kill("SIGKILL"), 20000);
-  const lines = createInterface({ input: child.stdout });
-  t.after(async () => {
-    lines.close();
-    child.stdin.end();
-    const killTimer = setTimeout(() => child.kill("SIGKILL"), 3000);
-    const result = await exited;
-    clearTimeout(killTimer);
-    clearTimeout(watchdog);
-    assert.deepEqual(result, { code: 0, signal: null }, diagnostics);
-  });
-  const ready = once(lines, "line", { signal: AbortSignal.timeout(5000) });
-  const result = await Promise.race([
-    ready.then(([line]) => JSON.parse(line)),
-    exited.then((status) => {
-      throw new Error(`Hub exited before readiness: ${JSON.stringify(status)} ${diagnostics}`);
-    }),
-  ]);
-  const options = { uri: result.uri, token: "integration-only-token", readyTimeoutMs: 3000 };
+  const result = await startFixtureHub(t, {});
+  const options = { uri: result.uri, token: "integration-only-token", readyTimeoutMs: ANSWER_GUARD_MS };
   const alice = new SynapseClient({ ...options, name: "js-alice" });
   const bob = new SynapseClient({ ...options, name: "js-bob" });
   const rejected = new SynapseClient({ ...options, name: "js-invalid", token: "wrong" });
@@ -215,53 +182,16 @@ function canonical(value) {
   return JSON.stringify(value);
 }
 
-test("SDK transfers an attachment through the governed Python hub", { timeout: 25000 }, async (t) => {
+test("SDK transfers an attachment through the governed Python hub", { timeout: HANG_GUARD_MS }, async (t) => {
   assert.equal(typeof globalThis.WebSocket, "function", "Use Node 22+ for this test");
   const { publicKey, privateKey } = generateKeyPairSync("ed25519");
   const publicRaw = publicKey.export({ type: "spki", format: "der" }).subarray(-32);
   const hmacSecret = randomBytes(32).toString("hex");
-  const python = process.env.SYNAPSE_TEST_PYTHON ?? "python3";
-  const child = spawn(
-    python.includes("/") ? resolve(python) : python,
-    [fileURLToPath(new URL("./hub_fixture.py", import.meta.url))],
-    {
-      cwd: fileURLToPath(new URL("../../../", import.meta.url)),
-      env: {
-        ...process.env,
-        PYTHONPATH: fileURLToPath(new URL("../../../src/", import.meta.url)),
-        SYNAPSE_TEST_ATTACHMENT: "1",
-        SYNAPSE_TEST_ID_PUBLIC: publicRaw.toString("base64"),
-        SYNAPSE_TEST_HMAC_SECRET: hmacSecret,
-      },
-      stdio: ["pipe", "pipe", "pipe"],
-    },
-  );
-  let diagnostics = "";
-  child.stderr.on("data", (chunk) => {
-    diagnostics = (diagnostics + chunk.toString()).slice(-65536);
+  const result = await startFixtureHub(t, {
+    SYNAPSE_TEST_ATTACHMENT: "1",
+    SYNAPSE_TEST_ID_PUBLIC: publicRaw.toString("base64"),
+    SYNAPSE_TEST_HMAC_SECRET: hmacSecret,
   });
-  const exited = new Promise((resolve) => {
-    child.once("error", (error) => resolve({ error }));
-    child.once("exit", (code, signal) => resolve({ code, signal }));
-  });
-  const watchdog = setTimeout(() => child.kill("SIGKILL"), 20000);
-  const lines = createInterface({ input: child.stdout });
-  t.after(async () => {
-    lines.close();
-    child.stdin.end();
-    const killTimer = setTimeout(() => child.kill("SIGKILL"), 3000);
-    const result = await exited;
-    clearTimeout(killTimer);
-    clearTimeout(watchdog);
-    assert.deepEqual(result, { code: 0, signal: null }, diagnostics);
-  });
-  const ready = once(lines, "line", { signal: AbortSignal.timeout(5000) });
-  const result = await Promise.race([
-    ready.then(([line]) => JSON.parse(line)),
-    exited.then((status) => {
-      throw new Error(`Hub exited before readiness: ${JSON.stringify(status)} ${diagnostics}`);
-    }),
-  ]);
   let sequence = 0;
   const client = new SynapseClient({
     uri: result.uri,
@@ -338,15 +268,17 @@ async function startFixtureHub(t, env) {
   });
   const lines = createInterface({ input: child.stdout });
   // The ready line is the proof the fixture is listening. The test's own
-  // signal is the only bound (25 s on the signed-frame test). A five-second
-  // abort fired while the interpreter was still starting.
+  // signal is the only bound. A five-second abort fired while the interpreter
+  // was still starting.
   const onAbort = () => child.kill("SIGKILL");
   t.signal.addEventListener("abort", onAbort, { once: true });
   t.after(async () => {
     t.signal.removeEventListener("abort", onAbort);
     lines.close();
     child.stdin.end();
+    const killTimer = setTimeout(() => child.kill("SIGKILL"), ANSWER_GUARD_MS);
     const result = await exited;
+    clearTimeout(killTimer);
     assert.deepEqual(result, { code: 0, signal: null }, diagnostics);
   });
   try {
@@ -365,7 +297,7 @@ async function startFixtureHub(t, env) {
   }
 }
 
-test("SDK signs every frame for a Python hub that requires it", { timeout: 25000 }, async (t) => {
+test("SDK signs every frame for a Python hub that requires it", { timeout: HANG_GUARD_MS }, async (t) => {
   assert.equal(typeof globalThis.WebSocket, "function", "Use Node 22+ for this test");
   const { publicKey, privateKey } = generateKeyPairSync("ed25519");
   const publicRaw = publicKey.export({ type: "spki", format: "der" }).subarray(-32);

@@ -57,7 +57,7 @@ STDIO_NAMES = ("interop/alpha", "interop/beta")
 ISSUER = "https://issuer.interop.test"
 RESOURCE = "https://mcp.interop.test/mcp"
 _ISSUER_KID = "interop-issuer-1"
-_READY_SECONDS = 20.0
+_READY_SECONDS = 60.0
 _STOP_SECONDS = 10.0
 
 

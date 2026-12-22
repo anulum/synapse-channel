@@ -117,7 +117,7 @@ async def main() -> None:
             stores = [journal]
         server = asyncio.create_task(hub.serve(host="127.0.0.1", port=0))
         try:
-            host, port = await hub.wait_until_serving(timeout=5.0)
+            host, port = await hub.wait_until_serving(timeout=60.0)
             print(json.dumps({"uri": f"ws://{host}:{port}"}), flush=True)
             await asyncio.to_thread(sys.stdin.read)
         finally:
