@@ -14,6 +14,11 @@ import { type ChildProcessWithoutNullStreams } from "node:child_process";
 // never prints still fails, and the message keeps the child's stderr.
 export const DASHBOARD_START_HANG_GUARD_MS = 60_000;
 
+// Also a hang guard. The panel gives a request three seconds and asks again two
+// seconds later, so one slow answer already takes longer than five seconds. The
+// guard leaves room for several rounds; a panel that never recovers still fails.
+export const OBSERVATION_HANG_GUARD_MS = 30_000;
+
 /**
  * Resolve with the first bytes the child prints.
  * Fail when `hangGuardMs` elapses. `diagnostics` is the child's stderr so far.

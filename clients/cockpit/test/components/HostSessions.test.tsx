@@ -17,8 +17,12 @@ import { HostSessions, formatRuntime } from "../../src/components/HostSessions";
 import { CockpitI18nProvider, useCockpitI18n } from "../../src/context/CockpitI18n";
 import { formatMessage, SUPPORTED_LOCALES } from "../../src/lib/i18n";
 import { resetCockpitAuth, unlockCockpit } from "../../src/lib/auth";
-import { DASHBOARD_START_HANG_GUARD_MS, waitForDashboardUrl } from "./dashboardStartup";
+import {
+  DASHBOARD_START_HANG_GUARD_MS, OBSERVATION_HANG_GUARD_MS, waitForDashboardUrl,
+} from "./dashboardStartup";
 
+// No test here waits for an observation more than three times.
+vi.setConfig({ testTimeout: 3 * OBSERVATION_HANG_GUARD_MS + 10_000 });
 const directory = mkdtempSync(join(tmpdir(), "host-sessions-component-"));
 const grants = join(directory, "grants.json");
 const token = "disposable-host-component-test-token";
@@ -86,7 +90,7 @@ afterAll(async () => {
 it("renders real metadata, filters it and clears it after live grant revocation", async () => {
   unlockCockpit(token);
   render(<HostSessions revision={1} />);
-  expect(await screen.findByText("Read-only host observation", {}, { timeout: 5000 })).toBeTruthy();
+  expect(await screen.findByText("Read-only host observation", {}, { timeout: OBSERVATION_HANG_GUARD_MS })).toBeTruthy();
   expect(screen.getByText(/OS state is not agent activity/)).toBeTruthy();
   expect(screen.getByText(/^Observation age: \d+ s$/)).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Copy context ID" })).toBeNull();
@@ -108,13 +112,27 @@ it("renders real metadata, filters it and clears it after live grant revocation"
   await user.type(screen.getByRole("textbox", { name: "Filter processes" }), "old-private-filter");
   grant(false);
   await waitFor(() => expect(screen.getByText("Your credential has no host observation grant.")).toBeTruthy(),
-    { timeout: 5000 });
+    { timeout: OBSERVATION_HANG_GUARD_MS });
   expect(document.querySelector("summary")).toBeNull();
   expect(screen.queryByRole("textbox")).toBeNull();
   grant(true);
-  await screen.findByText("Read-only host observation", {}, { timeout: 5000 });
+  await screen.findByText("Read-only host observation", {}, { timeout: OBSERVATION_HANG_GUARD_MS });
   expect((screen.getByRole("textbox", { name: "Filter processes" }) as HTMLInputElement).value).toBe("");
-}, 15000);
+});
+it("asks again after an answer that takes too long, and then shows the observation", async () => {
+  unlockCockpit(token);
+  child.kill("SIGSTOP");
+  try {
+    render(<HostSessions revision={1} />);
+    await screen.findByText("Host observation unavailable. Retrying automatically.", {},
+      { timeout: OBSERVATION_HANG_GUARD_MS });
+    expect(document.querySelector("summary")).toBeNull();
+  } finally {
+    child.kill("SIGCONT");
+  }
+  await screen.findByText("Read-only host observation", {}, { timeout: OBSERVATION_HANG_GUARD_MS });
+  expect(document.querySelector("summary")?.textContent).toContain("PID");
+});
 it("formats runtime as a whole-second clock with a day prefix past 24 h", () => {
   expect(formatRuntime(0)).toBe("00:00:00");
   expect(formatRuntime(59.9)).toBe("00:00:59");
@@ -125,18 +143,18 @@ it("formats runtime as a whole-second clock with a day prefix past 24 h", () => 
 it("credential revision hides the old observation immediately", async () => {
   unlockCockpit(token);
   const view = render(<HostSessions revision={2} />);
-  await screen.findByText("Read-only host observation", {}, { timeout: 5000 });
+  await screen.findByText("Read-only host observation", {}, { timeout: OBSERVATION_HANG_GUARD_MS });
   grant(false);
   view.rerender(<HostSessions revision={3} />);
   expect(document.querySelector("summary")).toBeNull();
-  await screen.findByText("Your credential has no host observation grant.", {}, { timeout: 5000 });
+  await screen.findByText("Your credential has no host observation grant.", {}, { timeout: OBSERVATION_HANG_GUARD_MS });
 });
 
 it("renders per-field evidence from real granted metadata", async () => {
   grant(true, true, true);
   unlockCockpit(token);
   render(<HostSessions revision={1} />);
-  await screen.findByText("Read-only host observation", {}, { timeout: 5000 });
+  await screen.findByText("Read-only host observation", {}, { timeout: OBSERVATION_HANG_GUARD_MS });
   const user = userEvent.setup();
   const summary = document.querySelector("summary") as HTMLElement;
   await user.click(summary);
@@ -149,7 +167,7 @@ it("renders per-field evidence from real granted metadata", async () => {
   grant(true, true, false);
   // The copy button also goes away when an observation expires, so wait for the new grant's own text.
   await waitFor(() => expect(screen.getByText("Context ID").nextElementSibling?.textContent)
-    .toBe("not granted (not_requested)"), { timeout: 5000 });
+    .toBe("not granted (not_requested)"), { timeout: OBSERVATION_HANG_GUARD_MS });
   expect(screen.queryByRole("button", { name: "Copy context ID" })).toBeNull();
 });
 
@@ -157,7 +175,7 @@ it.each(SUPPORTED_LOCALES)("renders the real feed in %s with translated controls
   history.replaceState(null, "", `/cockpit/?lang=${locale}`);
   unlockCockpit(token);
   render(<CockpitI18nProvider><HostSessions revision={1} /></CockpitI18nProvider>);
-  await screen.findByText(formatMessage(locale, "host.live"), {}, { timeout: 5000 });
+  await screen.findByText(formatMessage(locale, "host.live"), {}, { timeout: OBSERVATION_HANG_GUARD_MS });
   expect(screen.getByRole("region", { name: formatMessage(locale, "host.title") })).toBeTruthy();
   const user = userEvent.setup();
   await user.type(screen.getByRole("textbox", { name: formatMessage(locale, "host.filter") }), "no-match");
@@ -174,7 +192,7 @@ it("language changes retain the active filter and observation", async () => {
   history.replaceState(null, "", "/cockpit/?lang=en");
   unlockCockpit(token);
   render(<CockpitI18nProvider><LanguageSwitch /><HostSessions revision={1} /></CockpitI18nProvider>);
-  await screen.findByText(formatMessage("en", "host.live"), {}, { timeout: 5000 });
+  await screen.findByText(formatMessage("en", "host.live"), {}, { timeout: OBSERVATION_HANG_GUARD_MS });
   const user = userEvent.setup();
   await user.type(screen.getByRole("textbox", { name: "Filter processes" }), "no-match");
   await user.click(screen.getByRole("button", { name: "Slovenčina" }));
