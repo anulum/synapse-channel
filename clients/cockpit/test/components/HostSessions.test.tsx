@@ -147,9 +147,10 @@ it("renders per-field evidence from real granted metadata", async () => {
   expect(screen.getByText("Context ID").nextElementSibling?.textContent).toContain("12345678-1234-1234-1234-123456789abc (observed)");
   expect(screen.getByRole("button", { name: "Copy context ID" })).toBeTruthy();
   grant(true, true, false);
-  await waitFor(() => expect(screen.queryByRole("button", { name: "Copy context ID" })).toBeNull(),
-    { timeout: 5000 });
-  expect(screen.getByText("Context ID").nextElementSibling?.textContent).toBe("not granted (not_requested)");
+  // The copy button also goes away when an observation expires, so wait for the new grant's own text.
+  await waitFor(() => expect(screen.getByText("Context ID").nextElementSibling?.textContent)
+    .toBe("not granted (not_requested)"), { timeout: 5000 });
+  expect(screen.queryByRole("button", { name: "Copy context ID" })).toBeNull();
 });
 
 it.each(SUPPORTED_LOCALES)("renders the real feed in %s with translated controls", async (locale) => {
