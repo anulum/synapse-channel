@@ -15,6 +15,7 @@ import time
 from collections.abc import Callable
 from typing import Any
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.core.hub import SynapseHub
 
@@ -28,7 +29,7 @@ def free_port() -> int:
     return port
 
 
-async def _await_listening(port: int, timeout: float = 3.0) -> None:
+async def _await_listening(port: int, timeout: float = HANG_GUARD_SECONDS) -> None:
     """Block until ``port`` accepts a TCP connection or the timeout elapses."""
     loop = asyncio.get_event_loop()
     deadline = loop.time() + timeout
@@ -45,7 +46,7 @@ async def _await_listening(port: int, timeout: float = 3.0) -> None:
     raise TimeoutError(f"hub did not start listening on {port}")
 
 
-async def _http_get(port: int, path: str, timeout: float = 3.0) -> tuple[int, str]:
+async def _http_get(port: int, path: str, timeout: float = HANG_GUARD_SECONDS) -> tuple[int, str]:
     """Send one HTTP/1.1 GET to the hub port and return ``(status, body)``."""
     reader, writer = await asyncio.open_connection("localhost", port)
     writer.write(f"GET {path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n".encode())
@@ -69,7 +70,7 @@ class Recorder:
         self.messages.append(data)
 
     async def wait_for(
-        self, predicate: Callable[[dict[str, Any]], bool], timeout: float = 3.0
+        self, predicate: Callable[[dict[str, Any]], bool], timeout: float = HANG_GUARD_SECONDS
     ) -> dict[str, Any]:
         loop = asyncio.get_event_loop()
         deadline = loop.time() + timeout

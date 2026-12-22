@@ -69,9 +69,9 @@ def _approval_frame(sender: str, idem_key: str, **extra: Any) -> dict[str, Any]:
 async def _bind(websocket: Any, name: str) -> None:
     """Bind the socket to ``name`` and consume both registration frames."""
     await send_json(websocket, type="heartbeat", sender=name, target="System", payload="online")
-    welcome = await read_json(websocket, timeout=5.0)
+    welcome = await read_json(websocket)
     assert welcome.get("type") == MessageType.WELCOME
-    joined = await read_json(websocket, timeout=5.0)
+    joined = await read_json(websocket)
     assert (joined.get("type"), joined.get("event"), joined.get("agent")) == (
         MessageType.PRESENCE_UPDATE,
         "joined",
@@ -95,11 +95,11 @@ async def test_forged_author_and_replay_are_attributed_to_the_bound_sender(
                 await _bind(websocket, "P/mallory")
                 forged = _approval_frame("P/mallory", "k1", author="P/reviewer")
                 await send_json(websocket, **forged)
-                first = await read_json(websocket, timeout=5.0)
+                first = await read_json(websocket)
                 await send_json(websocket, **forged)
-                replayed = await read_json(websocket, timeout=5.0)
+                replayed = await read_json(websocket)
                 await send_json(websocket, **_approval_frame("P/mallory", "k2"))
-                resent = await read_json(websocket, timeout=5.0)
+                resent = await read_json(websocket)
                 extra = await collect_available(websocket, 0.05)
         report = build_approval_report(tuple(store.read_all()))
     finally:
@@ -136,7 +136,7 @@ async def test_a_bound_socket_cannot_decide_under_another_seat_name(tmp_path: Pa
             async with connect(uri) as websocket:
                 await _bind(websocket, "P/mallory")
                 await send_json(websocket, **_approval_frame("P/reviewer", "k1"))
-                conflict = await read_json(websocket, timeout=5.0)
+                conflict = await read_json(websocket)
                 with pytest.raises(ConnectionClosedError) as closed:
                     await read_json(websocket, timeout=5.0)
         report = build_approval_report(tuple(store.read_all()))

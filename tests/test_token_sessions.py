@@ -86,7 +86,7 @@ def _expired_rows(journal: EventStore) -> list[dict[str, Any]]:
     ]
 
 
-async def _until(condition: Any, seconds: float = 8.0) -> None:
+async def _until(condition: Any, seconds: float = HANG_GUARD_SECONDS) -> None:
     deadline = time.monotonic() + seconds
     while not condition():
         assert time.monotonic() < deadline, "condition not reached in time"

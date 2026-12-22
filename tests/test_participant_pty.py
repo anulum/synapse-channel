@@ -25,6 +25,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import running_hub
 from synapse_channel import agent_tmux, agent_tmux_types
 from synapse_channel.agent_tmux_types import AgentTmuxConfig
@@ -148,7 +149,9 @@ class _Harness:
         return subprocess.CompletedProcess(list(args), returncode=0, stdout="", stderr="")
 
 
-async def _wait_until(predicate: Callable[[], bool], *, timeout: float = 1.0) -> None:
+async def _wait_until(
+    predicate: Callable[[], bool], *, timeout: float = HANG_GUARD_SECONDS
+) -> None:
     loop = asyncio.get_running_loop()
     deadline = loop.time() + timeout
     while not predicate():

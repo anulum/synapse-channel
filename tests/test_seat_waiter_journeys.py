@@ -27,6 +27,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from synapse_channel.agent_tmux import start_session
 from synapse_channel.agent_tmux_types import AgentTmuxConfig
@@ -128,7 +129,7 @@ WAITER_WORDS = ("synapse-wait", "seat-hold", "registered", "waiter", "connected"
 pane by design, so the word "Synapse" alone proves nothing."""
 
 
-async def _until(check: Callable[[], bool], within: float = 20.0) -> None:
+async def _until(check: Callable[[], bool], within: float = HANG_GUARD_SECONDS) -> None:
     deadline = time.monotonic() + within
     while not check():
         assert time.monotonic() < deadline, "the condition did not hold in time"

@@ -123,7 +123,6 @@ async def test_golden_path_journal_names_one_claim(tmp_path: Path) -> None:
                 "true",
                 uri=hub.uri,
                 cwd=repo,
-                timeout=20,
             )
             assert refused.returncode == 1, refused.output
             assert _REFUSAL in refused.output
@@ -154,7 +153,6 @@ async def test_golden_path_journal_names_one_claim(tmp_path: Path) -> None:
             "observed check passed",
             "--receipt-json",
             uri=hub.uri,
-            timeout=20,
         )
         assert receipt.ok(), receipt.output
         printed = json.loads(receipt.stdout)

@@ -31,6 +31,7 @@ import pytest
 
 from cli_processes_helpers import _hub_ns
 from cli_processes_hub_helpers import _close_runner
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from synapse_channel import cli, cli_processes
 from synapse_channel.core import merkle
@@ -65,7 +66,7 @@ async def _write_chats(uri: str, count: int) -> None:
         await close_agents(writer)
 
 
-async def _until(condition: Callable[[], bool], timeout: float = 5.0) -> None:
+async def _until(condition: Callable[[], bool], timeout: float = HANG_GUARD_SECONDS) -> None:
     deadline = asyncio.get_running_loop().time() + timeout
     while not condition():
         assert asyncio.get_running_loop().time() < deadline, "condition not met in time"

@@ -19,6 +19,7 @@ from pathlib import Path
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.core.at_rest_format import WRAPPED_KEY_SCHEMA
 from synapse_channel.core.at_rest_keys import generate_wrapped_key_file
 from synapse_channel.core.at_rest_tpm2 import (
@@ -92,7 +93,7 @@ def _free_adjacent_tcp_ports() -> tuple[int, int]:
     raise RuntimeError("could not find an adjacent free TCP port pair for swtpm")
 
 
-def _wait_for_port(host: str, port: int, *, timeout: float = 10.0) -> None:
+def _wait_for_port(host: str, port: int, *, timeout: float = HANG_GUARD_SECONDS) -> None:
     """Block until ``host:port`` accepts a connection, or raise once ``timeout`` elapses."""
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:

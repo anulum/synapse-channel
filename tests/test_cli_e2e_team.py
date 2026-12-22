@@ -19,13 +19,14 @@ import time
 from pathlib import Path
 
 from cli_e2e_helpers import isolated_team, run_cli
+from hang_guard import HANG_GUARD_SECONDS
 
 
-def _board_shows(hub_uri: str, marker: str, *, timeout: float = 8.0) -> bool:
+def _board_shows(hub_uri: str, marker: str, *, timeout: float = HANG_GUARD_SECONDS) -> bool:
     """Poll the launched hub's board until a line containing ``marker`` appears."""
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
-        board = run_cli("board", uri=hub_uri, timeout=5.0)
+        board = run_cli("board", uri=hub_uri)
         if board.ok() and marker in board.stdout:
             return True
         time.sleep(0.2)

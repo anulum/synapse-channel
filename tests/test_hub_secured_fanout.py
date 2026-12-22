@@ -30,6 +30,7 @@ import pytest
 from websockets.asyncio.client import ClientConnection, connect
 from websockets.exceptions import ConnectionClosed
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import collect_available, read_json, read_until_type, running_hub, send_json
 from synapse_channel.core.auth import TokenAuthenticator
 from synapse_channel.core.hub import SynapseHub
@@ -57,7 +58,7 @@ def _close_code(exc: ConnectionClosed) -> int | None:
     return None
 
 
-async def _until(predicate: Callable[[], bool], *, timeout: float = 5.0) -> None:
+async def _until(predicate: Callable[[], bool], *, timeout: float = HANG_GUARD_SECONDS) -> None:
     """Wait until ``predicate`` holds on the hub's own state."""
     loop = asyncio.get_running_loop()
     deadline = loop.time() + timeout

@@ -20,6 +20,7 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from websockets.exceptions import ConnectionClosedOK
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import Recorder, running_hub
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.core.frame_signature_gate import KEY_UNTRUSTED, FrameSignatureGate
@@ -56,7 +57,7 @@ SELF_ENROLLER_ROLES = {
 }
 
 
-async def _until(condition: Callable[[], bool], seconds: float = 10.0) -> None:
+async def _until(condition: Callable[[], bool], seconds: float = HANG_GUARD_SECONDS) -> None:
     deadline = time.monotonic() + seconds
     while not condition():
         assert time.monotonic() < deadline, "condition not reached in time"
@@ -179,7 +180,7 @@ async def test_a_listening_connection_is_closed_once_its_key_expires(tmp_path: P
         try:
             assert await agent.wait_until_ready(timeout=5.0)
             # It sends nothing more; the periodic re-check alone must close it.
-            await _until(lambda: agent.last_close_code is not None, seconds=15.0)
+            await _until(lambda: agent.last_close_code is not None)
         finally:
             agent.running = False
             task.cancel()
@@ -312,7 +313,7 @@ async def test_the_recheck_loop_runs_until_cancelled() -> None:
         await asyncio.sleep(0.05)
         assert sent.closed == []
         now[0] = 151.0
-        await _until(lambda: bool(sent.closed), seconds=5.0)
+        await _until(lambda: bool(sent.closed))
     finally:
         loop.cancel()
         with contextlib.suppress(asyncio.CancelledError):
@@ -364,7 +365,7 @@ async def test_the_recheck_loop_survives_a_failed_recheck() -> None:
     sessions.record(socket, "P/a", "k", "bundle")
     loop = asyncio.create_task(gate.recheck_loop(interval=0.01))
     try:
-        await _until(lambda: bool(sent.closed), seconds=5.0)
+        await _until(lambda: bool(sent.closed))
         assert not loop.done()
     finally:
         loop.cancel()
@@ -408,7 +409,7 @@ async def test_the_periodic_recheck_of_a_vanished_connection_keeps_the_hub_servi
         async with _connected(OPERATOR, uri, machines.kwargs("operator")) as (operator, inbox):
             hub.frame_signing.record(object(), "PROJ/ghost", "retired-key", "bundle")
             # Only the serving loop's own re-check removes the record.
-            await _until(lambda: len(hub.frame_signing) == 1, seconds=15.0)
+            await _until(lambda: len(hub.frame_signing) == 1)
             inbox.messages.clear()
             await operator.send_message("who_request", target="System")
             await inbox.wait_for(lambda m: m.get("type") == "who_snapshot")

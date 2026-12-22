@@ -16,6 +16,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import running_hub
 from synapse_channel.cli_identity import _identity_reclaim
 from synapse_channel.cli_messaging_send import _send
@@ -79,7 +80,9 @@ async def _stop(agent: SynapseAgent, task: asyncio.Task[None]) -> None:
         await task
 
 
-async def _await_offline(hub: SynapseHub, name: str, *, timeout: float = 3.0) -> None:
+async def _await_offline(
+    hub: SynapseHub, name: str, *, timeout: float = HANG_GUARD_SECONDS
+) -> None:
     """Wait until ``name`` leaves the live client registry."""
     loop = asyncio.get_running_loop()
     deadline = loop.time() + timeout
@@ -90,7 +93,7 @@ async def _await_offline(hub: SynapseHub, name: str, *, timeout: float = 3.0) ->
     raise TimeoutError(f"{name} stayed online")
 
 
-async def _await_online(hub: SynapseHub, name: str, *, timeout: float = 3.0) -> None:
+async def _await_online(hub: SynapseHub, name: str, *, timeout: float = HANG_GUARD_SECONDS) -> None:
     """Wait until ``name`` enters the live client registry."""
     loop = asyncio.get_running_loop()
     deadline = loop.time() + timeout
@@ -101,7 +104,9 @@ async def _await_online(hub: SynapseHub, name: str, *, timeout: float = 3.0) -> 
     raise TimeoutError(f"{name} stayed offline")
 
 
-async def _await_reaction(hub: SynapseHub, name: str, *, timeout: float = 3.0) -> float:
+async def _await_reaction(
+    hub: SynapseHub, name: str, *, timeout: float = HANG_GUARD_SECONDS
+) -> float:
     """Return ``name``'s first recorded reaction after registration."""
     loop = asyncio.get_running_loop()
     deadline = loop.time() + timeout

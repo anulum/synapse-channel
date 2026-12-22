@@ -240,7 +240,7 @@ async def test_failed_journal_write_is_reported_and_nothing_is_claimed(tmp_path:
                 await read_until_type(websocket, "welcome")
                 writer.execute("BEGIN IMMEDIATE")
                 await websocket.send(json.dumps(_frame()))
-                refused = await read_until_type(websocket, "native_message_rejected", timeout=30.0)
+                refused = await read_until_type(websocket, "native_message_rejected")
                 writer.rollback()
     finally:
         writer.close()

@@ -704,7 +704,6 @@ def test_the_command_refuses_a_stopped_tmux_server(server: Server) -> None:
             "label",
             f"--tmux-bin={server.tmux_bin}",
             env={"TMUX": f"{socket_path},{pid},0", "TMUX_PANE": pane},
-            timeout=25,
         )
     finally:
         os.kill(server_pid, signal.SIGCONT)

@@ -932,9 +932,7 @@ def test_a_real_pane_agent_is_recorded_and_its_end_noticed(
     assert Path(socket_path).parent.name.startswith("ledger-tmux-")
     os.kill(int(pid), signal.SIGSTOP)
     try:
-        stopped = run_cli(
-            "ledger", "snapshot", "--tmux-bin", private_tmux, env=environment, timeout=20
-        )
+        stopped = run_cli("ledger", "snapshot", "--tmux-bin", private_tmux, env=environment)
     finally:
         os.kill(int(pid), signal.SIGCONT)
     assert stopped.returncode == 3, stopped.output

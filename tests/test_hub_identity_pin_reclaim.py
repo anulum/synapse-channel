@@ -83,7 +83,7 @@ async def _stop(agent: SynapseAgent, task: asyncio.Task[None]) -> None:
 
 
 async def _await_registry(
-    hub: SynapseHub, name: str, *, online: bool, timeout: float = 3.0
+    hub: SynapseHub, name: str, *, online: bool, timeout: float = HANG_GUARD_SECONDS
 ) -> None:
     """Wait until ``name`` has the requested live-registry state."""
     loop = asyncio.get_running_loop()
@@ -96,7 +96,7 @@ async def _await_registry(
 
 
 async def _await_result(
-    replies: list[dict[str, Any]], previous: int, *, timeout: float = 3.0
+    replies: list[dict[str, Any]], previous: int, *, timeout: float = HANG_GUARD_SECONDS
 ) -> dict[str, Any]:
     """Return the next typed reclaim result appended after ``previous``."""
     loop = asyncio.get_running_loop()

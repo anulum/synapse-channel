@@ -103,7 +103,9 @@ def _running_server(
             thread.join(timeout=2.0)
 
 
-def _get_agent_card(port: int, *, timeout: float = 2.0) -> tuple[int, dict[str, Any]]:
+def _get_agent_card(
+    port: int, *, timeout: float = HANG_GUARD_SECONDS
+) -> tuple[int, dict[str, Any]]:
     sock = socket.create_connection(("127.0.0.1", port), timeout=timeout)
     try:
         sock.sendall(
@@ -159,7 +161,7 @@ def _parse_http_response(raw: bytes) -> tuple[int, dict[str, Any]]:
 def _await_capacity_free(
     port: int,
     *,
-    timeout: float = 5.0,
+    timeout: float = HANG_GUARD_SECONDS,
     probe: Callable[[int], tuple[int, dict[str, Any]]] | None = None,
 ) -> tuple[int, dict[str, Any]]:
     """Poll the agent card until the admission slot is released, or ``timeout``.
@@ -175,7 +177,7 @@ def _await_capacity_free(
     deadline = time.monotonic() + timeout
     while True:
         if probe is None:
-            status, body = _get_agent_card(port, timeout=2.0)
+            status, body = _get_agent_card(port)
         else:
             status, body = probe(port)
         if status == int(HTTPStatus.OK) or time.monotonic() >= deadline:
@@ -203,7 +205,9 @@ class _HoldOpenAgent(RecordingAgent):
         await super().chat(payload, target=target, metadata=metadata)
 
 
-def _post_message_send(port: int, *, timeout: float = 2.0) -> tuple[int, dict[str, Any]]:
+def _post_message_send(
+    port: int, *, timeout: float = HANG_GUARD_SECONDS
+) -> tuple[int, dict[str, Any]]:
     body = json.dumps(
         {
             "message": {
@@ -258,7 +262,7 @@ def test_concurrent_capacity_refuses_with_503_and_releases() -> None:
 
         def hold_request() -> None:
             try:
-                status, body = _post_message_send(port, timeout=5.0)
+                status, body = _post_message_send(port)
                 holder_status["status"] = status
                 holder_status["body"] = body
             except BaseException as exc:  # pragma: no cover - diagnostic
@@ -270,7 +274,7 @@ def test_concurrent_capacity_refuses_with_503_and_releases() -> None:
             "first request never entered the agent"
         )
 
-        refused_status, refused_body = _get_agent_card(port, timeout=2.0)
+        refused_status, refused_body = _get_agent_card(port)
         assert refused_status == int(HTTPStatus.SERVICE_UNAVAILABLE)
         assert refused_body.get("title") == "Service Unavailable"
         error = refused_body.get("error") or {}
@@ -287,7 +291,7 @@ def test_concurrent_capacity_refuses_with_503_and_releases() -> None:
         # in the server thread's ``finally``, after the holder's client already saw
         # its 200, so allow a bounded release lag instead of racing a single probe
         # (the race surfaced as a transient 503 on loaded macOS CI runners).
-        free_status, free_body = _await_capacity_free(port, timeout=5.0)
+        free_status, free_body = _await_capacity_free(port)
         assert free_status == int(HTTPStatus.OK)
         assert free_body.get("name") == "SYNAPSE CHANNEL"
 
@@ -347,7 +351,7 @@ def test_a_capacity_refusal_reaches_the_client_whole_and_ends_without_a_reset() 
     ) as (_server, port):
         outcome: list[tuple[int, dict[str, Any]]] = []
         holder = threading.Thread(
-            target=lambda: outcome.append(_post_message_send(port, timeout=5.0)), daemon=True
+            target=lambda: outcome.append(_post_message_send(port)), daemon=True
         )
         holder.start()
         assert agent.entered.wait(timeout=HANG_GUARD_SECONDS), (
@@ -443,7 +447,7 @@ def test_a_capacity_refusal_to_a_client_that_already_reset_closes_the_connection
     ) as (server, port):
         outcome: list[tuple[int, dict[str, Any]]] = []
         holder = threading.Thread(
-            target=lambda: outcome.append(_post_message_send(port, timeout=5.0)), daemon=True
+            target=lambda: outcome.append(_post_message_send(port)), daemon=True
         )
         holder.start()
         assert agent.entered.wait(timeout=HANG_GUARD_SECONDS), (
@@ -475,7 +479,7 @@ def test_a_capacity_refusal_to_a_client_that_already_reset_closes_the_connection
         waiting = server.lingering_closer.pending
         agent.release.set()
         holder.join(timeout=HANG_GUARD_SECONDS)
-        free_status, _ = _await_capacity_free(port, timeout=5.0)
+        free_status, _ = _await_capacity_free(port)
 
     assert closed
     assert waiting == 0
@@ -496,7 +500,7 @@ def test_await_capacity_free_tolerates_a_lagging_slot_release() -> None:
     def probe(_port: int) -> tuple[int, dict[str, Any]]:
         return next(responses)
 
-    status, body = _await_capacity_free(0, timeout=5.0, probe=probe)
+    status, body = _await_capacity_free(0, timeout=HANG_GUARD_SECONDS, probe=probe)
 
     assert status == int(HTTPStatus.OK)
     assert body.get("name") == "SYNAPSE CHANNEL"
@@ -536,7 +540,7 @@ def test_incomplete_slow_body_times_out_without_long_sleep() -> None:
             )
             started = time.monotonic()
             sock.sendall(headers)
-            raw = _recv_http(sock, timeout=2.0)
+            raw = _recv_http(sock, timeout=HANG_GUARD_SECONDS)
             elapsed = time.monotonic() - started
         finally:
             sock.close()

@@ -160,11 +160,11 @@ async def test_scoped_command_repeats_its_authorized_paths_on_renewal(
                 )
             )
             try:
-                await _await_condition(started.exists, command, 25.0)
+                await _await_condition(started.exists, command, HANG_GUARD_SECONDS)
                 await _await_condition(
                     lambda: sum(1 for row in journal.iter_events() if row.kind == "claim") >= 2,
                     command,
-                    20.0,
+                    HANG_GUARD_SECONDS,
                 )
             finally:
                 finish.touch()

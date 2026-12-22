@@ -17,6 +17,7 @@ from typing import Any, cast
 import pytest
 from websockets.asyncio.client import ClientConnection, connect
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import read_until_type, running_hub
 from synapse_channel.core.acl import MAILBOX, AclPolicy, AclRule
 from synapse_channel.core.handlers.dead_letter_escalation import escalate_dead_letter
@@ -36,7 +37,7 @@ async def _send(ws: ClientConnection, frame: dict[str, Any]) -> None:
 
 
 async def _collect_until_type(
-    ws: ClientConnection, msg_type: str, *, timeout: float = 3.0
+    ws: ClientConnection, msg_type: str, *, timeout: float = HANG_GUARD_SECONDS
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Drain frames until ``msg_type`` arrives, returning earlier frames and the target."""
     seen: list[dict[str, Any]] = []

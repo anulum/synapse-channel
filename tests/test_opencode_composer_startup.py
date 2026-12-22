@@ -30,7 +30,7 @@ from synapse_channel.opencode_composer_files import write_document
 from synapse_channel.opencode_composer_probe import profile_directory
 
 
-def _processes_working_in(directory: Path, *, timeout: float = 3.0) -> list[int]:
+def _processes_working_in(directory: Path, *, timeout: float = HANG_GUARD_SECONDS) -> list[int]:
     """Return processes whose working directory is ``directory``, once they had time to exit."""
     deadline = time.monotonic() + timeout
     while True:

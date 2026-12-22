@@ -239,7 +239,9 @@ def _child(tmp_path: Path) -> Executor:
     return execute
 
 
-async def _registered(hub: Any, name: str, *, present: bool = True, within: float = 10.0) -> None:
+async def _registered(
+    hub: Any, name: str, *, present: bool = True, within: float = HANG_GUARD_SECONDS
+) -> None:
     deadline = time.monotonic() + within
     while (name in hub.online_agents()) != present:
         assert time.monotonic() < deadline, f"{name} present={not present} after {within} s"

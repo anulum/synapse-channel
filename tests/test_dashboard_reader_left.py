@@ -19,6 +19,7 @@ from urllib.parse import urlsplit
 import pytest
 
 from dashboard_helpers import _feeds_server, _http_get
+from hang_guard import HANG_GUARD_SECONDS
 
 _BODY_BYTES = 32 * 1024 * 1024
 """Larger than any loopback socket buffer, so the write is still running when the reader resets."""
@@ -29,7 +30,7 @@ def _request_threads() -> list[threading.Thread]:
     return [thread for thread in threading.enumerate() if "process_request_thread" in thread.name]
 
 
-def _await_request_threads(deadline_seconds: float = 10.0) -> None:
+def _await_request_threads(deadline_seconds: float = HANG_GUARD_SECONDS) -> None:
     """Wait until every request thread has ended, so what they printed is complete."""
     deadline = time.monotonic() + deadline_seconds
     while _request_threads() and time.monotonic() < deadline:

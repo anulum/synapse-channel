@@ -785,7 +785,6 @@ def test_invalid_recovery_arguments_fail_before_connection(
         *arguments,
         uri="ws://127.0.0.1:1",
         cwd=tmp_path,
-        timeout=5,
     )
     assert result.returncode == 1, result.output
     assert "invalid release" in result.stdout

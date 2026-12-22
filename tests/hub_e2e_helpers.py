@@ -31,6 +31,7 @@ from cryptography.hazmat.primitives.asymmetric import ed25519
 from cryptography.x509.oid import NameOID
 from websockets.asyncio.connection import Connection
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.client.agent import SynapseAgent
 from synapse_channel.core.federation import FederationBundle, FederationPeer, ScopeGrant
 from synapse_channel.core.hub import SynapseHub
@@ -69,7 +70,7 @@ def free_port() -> int:
     raise RuntimeError("no loopback port is free on both IPv4 and IPv6")
 
 
-async def _await_listening(port: int, timeout: float = 3.0) -> None:
+async def _await_listening(port: int, timeout: float = HANG_GUARD_SECONDS) -> None:
     loop = asyncio.get_event_loop()
     deadline = loop.time() + timeout
     while loop.time() < deadline:
@@ -90,7 +91,7 @@ async def http_get(
     path: str,
     *,
     authorization: str | None = None,
-    timeout: float = 3.0,
+    timeout: float = HANG_GUARD_SECONDS,
     host: str = "localhost",
 ) -> tuple[int, dict[str, str], str]:
     port = int(uri.rsplit(":", 1)[1])
@@ -226,12 +227,11 @@ class Recorder:
         self.messages.append(data)
 
     async def wait_for(
-        self, predicate: Callable[[dict[str, Any]], bool], timeout: float = 10.0
+        self, predicate: Callable[[dict[str, Any]], bool], timeout: float = HANG_GUARD_SECONDS
     ) -> dict[str, Any]:
         # A wait returns as soon as the message is there; the bound only decides how
-        # long a missing message takes to fail. Loaded hosted runners have taken more
-        # than 3 s to deliver a hub reply, so the default is 10 s, and a test that
-        # proves a message stays absent passes its own short timeout.
+        # long a missing message takes to fail. A test that proves a message stays
+        # absent passes its own short timeout.
         loop = asyncio.get_event_loop()
         deadline = loop.time() + timeout
         with watch_stall("Recorder.wait_for"):
@@ -381,7 +381,7 @@ async def close_agents(*handles: AgentHandle) -> None:
         await handle.close()
 
 
-async def read_json(websocket: Connection, timeout: float = 3.0) -> dict[str, Any]:
+async def read_json(websocket: Connection, timeout: float = HANG_GUARD_SECONDS) -> dict[str, Any]:
     raw = await asyncio.wait_for(websocket.recv(), timeout=timeout)
     if isinstance(raw, bytes):
         raw = raw.decode("utf-8")
@@ -393,7 +393,11 @@ async def send_json(websocket: Connection, **payload: Any) -> None:
 
 
 async def read_until_type(
-    websocket: Connection, message_type: str, *, limit: int = 20, timeout: float = 3.0
+    websocket: Connection,
+    message_type: str,
+    *,
+    limit: int = 20,
+    timeout: float = HANG_GUARD_SECONDS,
 ) -> dict[str, Any]:
     for _ in range(limit):
         message = await read_json(websocket, timeout=timeout)
@@ -417,7 +421,7 @@ async def collect_available(websocket: Connection, duration: float = 0.15) -> li
 
 
 async def until_token_set_checked(
-    token_set: TokenSetAuthenticator, *, timeout: float = 10.0
+    token_set: TokenSetAuthenticator, *, timeout: float = HANG_GUARD_SECONDS
 ) -> None:
     """Wait until a serving hub's check has seen the token-set file as it is on disk now.
 

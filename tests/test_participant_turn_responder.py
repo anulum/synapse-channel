@@ -25,6 +25,7 @@ from typing import Any, cast
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import connect_agent, running_hub
 from synapse_channel.participants.envelope import (
     REQUEST_KIND,
@@ -143,7 +144,9 @@ class _Harness:
         return self.agent
 
 
-async def _wait_until(predicate: Callable[[], bool], *, timeout: float = 1.0) -> None:
+async def _wait_until(
+    predicate: Callable[[], bool], *, timeout: float = HANG_GUARD_SECONDS
+) -> None:
     loop = asyncio.get_running_loop()
     deadline = loop.time() + timeout
     while not predicate():
@@ -436,7 +439,7 @@ async def test_a_receiver_alias_takes_a_turn_only_through_the_hub() -> None:
         live_task = asyncio.create_task(live.serve(stop=stop))
         asker = None
         try:
-            await _wait_until(lambda: identity in hub.online_agents(), timeout=5.0)
+            await _wait_until(lambda: identity in hub.online_agents())
             asker = await connect_agent("asker", uri)
             await asker.agent.chat(_request_payload(), target=alias)
             await asker.recorder.wait_for(

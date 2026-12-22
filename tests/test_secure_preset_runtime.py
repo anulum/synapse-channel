@@ -26,6 +26,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from websockets.asyncio.client import connect as ws_connect
 
 from cli_processes_helpers import _hub_ns
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel import cli, cli_processes
 from synapse_channel.client import agent_lifecycle
 from synapse_channel.client.agent import SynapseAgent
@@ -360,7 +361,7 @@ def _write_identity_trust_for(
     return path
 
 
-async def _wait_listening(port: int, timeout: float = 15.0) -> None:
+async def _wait_listening(port: int, timeout: float = HANG_GUARD_SECONDS) -> None:
     """Wait until the hub's TLS socket accepts TCP connections."""
     deadline = asyncio.get_running_loop().time() + timeout
     while asyncio.get_running_loop().time() < deadline:
@@ -376,7 +377,9 @@ async def _wait_listening(port: int, timeout: float = 15.0) -> None:
     raise TimeoutError(f"hub never listened on port {port}")
 
 
-async def _wait_for_stored_chat(db_path: Path, needle: str, timeout: float = 10.0) -> bool:
+async def _wait_for_stored_chat(
+    db_path: Path, needle: str, timeout: float = HANG_GUARD_SECONDS
+) -> bool:
     """Poll the durable store until a chat event carrying ``needle`` is journaled."""
     deadline = asyncio.get_running_loop().time() + timeout
     while asyncio.get_running_loop().time() < deadline:

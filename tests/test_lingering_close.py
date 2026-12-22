@@ -39,7 +39,7 @@ def _pair() -> tuple[socket.socket, socket.socket]:
     return served, client
 
 
-def _until(condition: Callable[[], bool], seconds: float = 5.0) -> bool:
+def _until(condition: Callable[[], bool], seconds: float = HANG_GUARD_SECONDS) -> bool:
     deadline = time.monotonic() + seconds
     while time.monotonic() < deadline:
         if condition():

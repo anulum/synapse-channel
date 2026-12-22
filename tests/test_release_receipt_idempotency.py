@@ -93,7 +93,7 @@ async def test_journal_contention_returns_an_error_then_allows_the_same_key(tmp_
             writer.execute("BEGIN IMMEDIATE")
             try:
                 await send_json(socket, **frame)
-                error = await read_until_type(socket, MessageType.ERROR, timeout=30)
+                error = await read_until_type(socket, MessageType.ERROR)
             finally:
                 writer.rollback()
             assert error["error_code"] == "release_receipt_unavailable"

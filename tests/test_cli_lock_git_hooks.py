@@ -156,7 +156,7 @@ async def test_bounded_wait_follows_the_real_condition() -> None:
             return False
         return True
 
-    await wait_until(ready, 1)
+    await wait_until(ready, HANG_GUARD_SECONDS)
 
 
 @pytest.mark.asyncio
@@ -721,7 +721,7 @@ async def test_cancellation_stops_descendant_after_group_leader_exits(
             async def stopped() -> bool:
                 return await process_state(descendant_pid) in ("", "Z")
 
-            await wait_until(stopped, 5)
+            await wait_until(stopped, HANG_GUARD_SECONDS)
             assert "tree-mutex" not in hub.state.claims
             waited, status = os.waitpid(descendant_pid, os.WNOHANG)
             assert waited == descendant_pid

@@ -17,6 +17,7 @@ from typing import Any
 
 from websockets.asyncio.server import ServerConnection, serve
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import free_port
 from synapse_channel.client.agent import SynapseAgent
 
@@ -25,7 +26,7 @@ async def wait_for_recorded_count(
     messages: list[dict[str, Any]],
     count: int,
     *,
-    timeout: float = 2.0,
+    timeout: float = HANG_GUARD_SECONDS,
 ) -> list[dict[str, Any]]:
     """Wait until the recording endpoint has received ``count`` messages."""
     loop = asyncio.get_running_loop()

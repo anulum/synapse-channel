@@ -53,5 +53,5 @@ def test_env_uri_pointing_at_a_dead_hub_fails(tmp_path: Path) -> None:
     for hub selection, not silently ignored in favour of the loopback default.
     """
     dead = f"ws://localhost:{free_port()}"
-    health = run_cli("health", env={"SYNAPSE_URI": dead}, timeout=15)
+    health = run_cli("health", env={"SYNAPSE_URI": dead})
     assert health.returncode == 1, health.output

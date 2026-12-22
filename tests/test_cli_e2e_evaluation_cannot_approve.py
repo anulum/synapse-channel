@@ -23,6 +23,7 @@ from pathlib import Path
 from typing import Any
 
 from cli_e2e_helpers import isolated_hub, run_cli
+from hang_guard import HANG_GUARD_SECONDS
 
 _NAMESPACE = "LAB"
 _COMMAND = "python -m pytest tests/test_cli_e2e_durable_handoff_restart.py"
@@ -34,12 +35,12 @@ def _sha256(payload: bytes) -> str:
     return hashlib.sha256(payload).hexdigest()
 
 
-def _until(predicate: Any, *args: str, timeout: float = 8.0) -> dict[str, Any]:
+def _until(predicate: Any, *args: str, timeout: float = HANG_GUARD_SECONDS) -> dict[str, Any]:
     """Poll one JSON command until ``predicate`` accepts its object."""
     deadline = time.monotonic() + timeout
     last: dict[str, Any] | None = None
     while time.monotonic() < deadline:
-        result = run_cli(*args, timeout=20)
+        result = run_cli(*args)
         if result.ok():
             loaded = json.loads(result.stdout)
             if isinstance(loaded, dict):
@@ -79,7 +80,6 @@ def test_observation_cannot_approve_a_different_subject(tmp_path: Path) -> None:
                 "--namespace",
                 _NAMESPACE,
                 *writer,
-                timeout=20,
             )
             assert declared.ok(), declared.output
 
@@ -102,7 +102,6 @@ def test_observation_cannot_approve_a_different_subject(tmp_path: Path) -> None:
             "--sequence",
             "1",
             *reviewer,
-            timeout=20,
         )
         assert observed.ok(), observed.output
 
@@ -118,7 +117,6 @@ def test_observation_cannot_approve_a_different_subject(tmp_path: Path) -> None:
             "LAB/approver",
             "--uri",
             hub.uri,
-            timeout=20,
         )
         assert cited.returncode == 0, cited.output
         report = _until(
@@ -165,7 +163,6 @@ def test_observation_cannot_approve_a_different_subject(tmp_path: Path) -> None:
             "--sequence",
             "1",
             *reviewer,
-            timeout=20,
         )
         assert reviewed.ok(), reviewed.output
         _until(
@@ -187,7 +184,6 @@ def test_observation_cannot_approve_a_different_subject(tmp_path: Path) -> None:
             "LAB/approver",
             "--uri",
             hub.uri,
-            timeout=20,
         )
         assert decided.returncode == 0, decided.output
         approved = _until(

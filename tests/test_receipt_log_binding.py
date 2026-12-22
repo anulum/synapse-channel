@@ -21,6 +21,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import connect_agent, running_hub
 from synapse_channel import cli, federation_api
 from synapse_channel.core.auth import TokenAuthenticator
@@ -99,7 +100,7 @@ def _run_cli(argv: list[str], capsys: pytest.CaptureFixture[str]) -> tuple[int, 
     return code, captured.out, captured.err
 
 
-async def _until_departed(hub: SynapseHub, name: str, *, limit: float = 10.0) -> None:
+async def _until_departed(hub: SynapseHub, name: str, *, limit: float = HANG_GUARD_SECONDS) -> None:
     """Return once the hub holds no live socket for ``name``; fail after ``limit`` seconds."""
     deadline = asyncio.get_running_loop().time() + limit
     while name in hub.agent_sockets:

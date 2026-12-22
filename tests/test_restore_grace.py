@@ -391,7 +391,7 @@ def _hub_process(tmp_path: Path) -> Iterator[tuple[subprocess.Popen[bytes], str]
         stderr=subprocess.DEVNULL,
     )
     try:
-        _await_listening(port, timeout=30.0)  # a loaded host starts a hub slowly
+        _await_listening(port)  # a loaded host starts a hub slowly
         yield proc, f"ws://127.0.0.1:{port}"
     finally:
         with contextlib.suppress(ProcessLookupError):

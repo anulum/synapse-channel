@@ -343,7 +343,7 @@ def _stop_group(proc: subprocess.Popen[str]) -> None:
 
 def http_get(
     url: str,
-    timeout: float = 5.0,
+    timeout: float = HANG_GUARD_SECONDS,
     *,
     headers: dict[str, str] | None = None,
 ) -> tuple[int, str]:
@@ -541,8 +541,8 @@ def _await_http_ready(
     On the ready path this returns before the deadline and behaviour is unchanged.
     """
     deadline = time.monotonic() + ready_timeout
-    while time.monotonic() < deadline:
-        status, _ = http_get(url, timeout=1.0, headers=headers)
+    while (left := deadline - time.monotonic()) > 0:
+        status, _ = http_get(url, timeout=left, headers=headers)
         if status == 200:
             return
         if proc.poll() is not None:

@@ -40,7 +40,7 @@ from synapse_channel.machine_identity import ensure_machine_identity, machine_id
 NAME = "PROJ/proof"
 
 
-async def _until(condition: Callable[[], bool], seconds: float = 5.0) -> None:
+async def _until(condition: Callable[[], bool], seconds: float = HANG_GUARD_SECONDS) -> None:
     deadline = time.monotonic() + seconds
     while not condition():
         assert time.monotonic() < deadline, "condition not reached in time"

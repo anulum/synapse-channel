@@ -21,6 +21,7 @@ import time
 from pathlib import Path
 
 from cli_e2e_helpers import isolated_hub, isolated_worker, run_cli
+from hang_guard import HANG_GUARD_SECONDS
 
 _RULE_ACK = "message received via Synapse"
 
@@ -37,7 +38,9 @@ def _chat_events(db_path: Path) -> list[dict[str, object]]:
     return events
 
 
-def _await_worker_replies(db_path: Path, sender: str, *, timeout: float = 8.0) -> list[str]:
+def _await_worker_replies(
+    db_path: Path, sender: str, *, timeout: float = HANG_GUARD_SECONDS
+) -> list[str]:
     """Poll the durable log until ``sender`` has spoken, returning its chat texts."""
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:

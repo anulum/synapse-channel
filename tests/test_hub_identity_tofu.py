@@ -41,7 +41,7 @@ IDENTITY_CLOSE = 4013
 
 
 async def _run_until_closed_or_ready(
-    agent: SynapseAgent, *, timeout: float = 3.0
+    agent: SynapseAgent, *, timeout: float = HANG_GUARD_SECONDS
 ) -> asyncio.Task[None]:
     """Start the agent and wait until it is ready or the hub closed it."""
     task = asyncio.create_task(agent.connect())
@@ -54,7 +54,9 @@ async def _run_until_closed_or_ready(
     return task
 
 
-async def _await_refused(agent: SynapseAgent, *, timeout: float = 3.0) -> tuple[int | None, str]:
+async def _await_refused(
+    agent: SynapseAgent, *, timeout: float = HANG_GUARD_SECONDS
+) -> tuple[int | None, str]:
     """Wait for the hub to close the agent's socket; return code and reason."""
     loop = asyncio.get_event_loop()
     deadline = loop.time() + timeout
@@ -63,7 +65,7 @@ async def _await_refused(agent: SynapseAgent, *, timeout: float = 3.0) -> tuple[
     return agent.last_close_code, agent.last_close_reason
 
 
-async def _await_bound(hub: SynapseHub, name: str, *, timeout: float = 3.0) -> None:
+async def _await_bound(hub: SynapseHub, name: str, *, timeout: float = HANG_GUARD_SECONDS) -> None:
     """Poll the live registry until ``name`` is bound."""
     loop = asyncio.get_event_loop()
     deadline = loop.time() + timeout
@@ -74,7 +76,9 @@ async def _await_bound(hub: SynapseHub, name: str, *, timeout: float = 3.0) -> N
     raise TimeoutError(f"{name} did not bind on the hub")
 
 
-async def _await_unbound(hub: SynapseHub, name: str, *, timeout: float = 3.0) -> None:
+async def _await_unbound(
+    hub: SynapseHub, name: str, *, timeout: float = HANG_GUARD_SECONDS
+) -> None:
     """Poll the live registry until ``name`` is no longer bound."""
     loop = asyncio.get_event_loop()
     deadline = loop.time() + timeout

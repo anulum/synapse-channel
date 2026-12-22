@@ -32,8 +32,13 @@ def _run_while_blocked(
     fn: Callable[[], _T],
     peers: list[threading.Thread],
     *,
-    timeout: float = 1.5,
+    timeout: float = HANG_GUARD_SECONDS / 2,
 ) -> _T:
+    """Return what ``fn`` gives in a thread of its own while a delivery is held.
+
+    The held delivery gives up after the whole guard. Half of it ends earlier, so a
+    lock that is held across the delivery is still held when this wait gives up.
+    """
     result: list[_T] = []
     errors: list[BaseException] = []
 

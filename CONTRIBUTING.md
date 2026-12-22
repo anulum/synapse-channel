@@ -562,8 +562,10 @@ installed authority, migration exclusion or recovery custody.
   wait has to expire. `python -m tools.check_test_time_limits` counts the fixed
   limits that are left and compares them with `tools/test_time_limits.toml`; a
   new one fails, and a repair lowers the ceiling in the same commit. This holds
-  for a loop with its own `deadline = time.monotonic() + …` too. Add
-  `--list process`, `--list wait` or `--list loop` to see them. The tests of all
+  for a loop with its own `deadline = time.monotonic() + …` too, and for a
+  number that a waiting function of the tests has as its default or gets from a
+  test. Add `--list process`, `--list wait`, `--list loop` or `--list helper` to
+  see them. The tests of all
   clients take `HANG_GUARD_MS` or `onThisHost(…)` from
   `clients/cockpit/test/hostTime.ts` for the same reason; `--list client` names
   the exceptions. The editor's integration tests are compiled on their own and

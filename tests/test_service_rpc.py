@@ -85,7 +85,7 @@ class Seat:
 
     async def read(self, kind: str) -> dict[str, Any]:
         """Read a private service response."""
-        return await read_until_type(self.ws, "service." + kind, timeout=7)
+        return await read_until_type(self.ws, "service." + kind)
 
     async def expect(self, code: str) -> None:
         """Check the refusal code."""

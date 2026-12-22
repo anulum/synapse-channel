@@ -91,7 +91,7 @@ async def test_restarted_hub_names_successor_claim_and_paths(tmp_path: Path) -> 
         database = hub.db_path
 
     with isolated_hub(tmp_path) as restarted:
-        state = run_cli("state", "--name", "COLD", uri=restarted.uri, timeout=20)
+        state = run_cli("state", "--name", "COLD", uri=restarted.uri)
     assert state.ok(), state.output
     assert f"{_TASK} " in state.stdout
     assert "owner=BETA" in state.stdout
@@ -103,7 +103,6 @@ async def test_restarted_hub_names_successor_claim_and_paths(tmp_path: Path) -> 
         str(database),
         f"task {_TASK} timeline",
         "--json",
-        timeout=20,
     )
     assert queried.ok(), queried.output
     records = json.loads(queried.stdout)["records"]

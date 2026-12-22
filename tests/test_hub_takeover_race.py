@@ -77,7 +77,7 @@ raise SystemExit(asyncio.run(main()))
 """
 
 
-async def _await_bound(hub: SynapseHub, name: str, *, timeout: float = 3.0) -> Any:
+async def _await_bound(hub: SynapseHub, name: str, *, timeout: float = HANG_GUARD_SECONDS) -> Any:
     """Poll the live registry until ``name`` is bound; return its socket.
 
     Parameters
@@ -104,7 +104,9 @@ async def _await_bound(hub: SynapseHub, name: str, *, timeout: float = 3.0) -> A
     raise TimeoutError(f"{name} did not bind on the hub")
 
 
-async def _await_unbound_socket(hub: SynapseHub, *, clients: int, timeout: float = 3.0) -> Any:
+async def _await_unbound_socket(
+    hub: SynapseHub, *, clients: int, timeout: float = HANG_GUARD_SECONDS
+) -> Any:
     """Poll until ``clients`` sockets are connected; return the nameless one.
 
     Parameters
@@ -136,7 +138,7 @@ async def _await_unbound_socket(hub: SynapseHub, *, clients: int, timeout: float
     raise TimeoutError("the unbound socket did not appear on the hub")
 
 
-async def _await_files(paths: tuple[Path, ...], *, timeout: float = 3.0) -> None:
+async def _await_files(paths: tuple[Path, ...], *, timeout: float = HANG_GUARD_SECONDS) -> None:
     """Wait until every child process has reached its on-disk start barrier."""
     loop = asyncio.get_event_loop()
     deadline = loop.time() + timeout
@@ -160,7 +162,7 @@ async def _await_process_race(
     processes: tuple[asyncio.subprocess.Process, ...],
     survivor_paths: tuple[Path, ...],
     *,
-    timeout: float = 4.0,
+    timeout: float = HANG_GUARD_SECONDS,
 ) -> None:
     """Wait for one superseded child and one still-connected survivor."""
     loop = asyncio.get_event_loop()
@@ -415,7 +417,7 @@ async def test_two_os_processes_racing_one_name_leave_one_live_owner(tmp_path: P
             # interpreters can exceed the generic three-second in-process
             # polling window on a loaded runner.  This allowance ends before
             # the shared race gate opens; it doesn't relax takeover settling.
-            await _await_files(ready_paths, timeout=8.0)
+            await _await_files(ready_paths)
             gate.touch()
             process_pair = (processes[0], processes[1])
             await _await_process_race(hub, process_pair, survivor_paths)

@@ -15,6 +15,7 @@ from typing import Any
 
 from websockets.asyncio.client import connect
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import read_json, running_hub, send_json
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.hub_broadcast import HubBroadcaster
@@ -195,7 +196,9 @@ async def test_send_to_agent_reports_a_miss_for_a_name_that_never_bound() -> Non
     assert delivered is False
 
 
-async def _bound_server_socket(hub: SynapseHub, name: str, *, timeout: float = 3.0) -> Any:
+async def _bound_server_socket(
+    hub: SynapseHub, name: str, *, timeout: float = HANG_GUARD_SECONDS
+) -> Any:
     """Poll the live registry until ``name`` binds; return its server-side socket.
 
     Parameters
@@ -222,7 +225,9 @@ async def _bound_server_socket(hub: SynapseHub, name: str, *, timeout: float = 3
     raise TimeoutError(f"{name} did not bind on the hub")
 
 
-async def _await_unbound(hub: SynapseHub, name: str, *, timeout: float = 3.0) -> None:
+async def _await_unbound(
+    hub: SynapseHub, name: str, *, timeout: float = HANG_GUARD_SECONDS
+) -> None:
     """Poll the live registry until the hub has reaped ``name``'s binding.
 
     Parameters

@@ -31,7 +31,7 @@ async def _reply(sender: ClientConnection) -> dict[str, Any]:
     """Read the next delivery reply without skipping an unexpected success."""
     async with asyncio.timeout(10):
         while True:
-            frame = await read_json(sender, timeout=10)
+            frame = await read_json(sender)
             if frame["type"] in (MessageType.DELIVERY_STATUS, MessageType.DELIVERY_REFUSED):
                 return frame
 

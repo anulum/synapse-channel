@@ -16,6 +16,7 @@ from collections.abc import Mapping
 from pathlib import Path
 
 from cli_e2e_helpers import CliResult, free_port, git_repo, isolated_hub, run_cli
+from hang_guard import HANG_GUARD_SECONDS
 
 # Subprocess CLI journeys may chdir into a temp git repo; keep the package importable
 # via an absolute PYTHONPATH so relative ``src`` never resolves against the temp cwd.
@@ -33,7 +34,7 @@ _CLI_ENV: dict[str, str] = {**os.environ, "PYTHONPATH": _PYTHONPATH}
 def _run(
     *args: str,
     uri: str | None = None,
-    timeout: float = 20.0,
+    timeout: float = HANG_GUARD_SECONDS,
     stdin: str | None = None,
     cwd: Path | None = None,
     env: Mapping[str, str] | None = None,

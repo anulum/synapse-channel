@@ -121,7 +121,7 @@ def processes_in_sessions(sessions: PaneSessions, proc: Path = PROC) -> list[int
 
 
 def stop_private_tmux_server(
-    base: Sequence[str], *, timeout: float = 5.0, proc: Path = PROC
+    base: Sequence[str], *, timeout: float = HANG_GUARD_SECONDS, proc: Path = PROC
 ) -> None:
     """Kill the tmux server ``base`` names, every program left in its panes, and its socket.
 

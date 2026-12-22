@@ -18,6 +18,7 @@ import asyncio
 from collections.abc import Awaitable, Callable
 from typing import Any
 
+from hang_guard import HANG_GUARD_SECONDS
 from synapse_channel.participants.envelope import (
     TurnRequest,
     build_turn_result,
@@ -118,7 +119,9 @@ class _Harness:
         return self.agent
 
 
-async def _wait_until(predicate: Callable[[], bool], *, timeout: float = 1.0) -> None:
+async def _wait_until(
+    predicate: Callable[[], bool], *, timeout: float = HANG_GUARD_SECONDS
+) -> None:
     loop = asyncio.get_running_loop()
     deadline = loop.time() + timeout
     while not predicate():

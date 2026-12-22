@@ -82,7 +82,7 @@ async def test_service_key_recheck_closes_a_real_idle_connection() -> None:
             hub._identity_gate.replace_trust_bundle(_bundle(revoked=True))
             async with running_services(hub) as stop:
                 refusal = await asyncio.wait_for(
-                    read_until_type(websocket, "error", timeout=15), HANG_GUARD_SECONDS
+                    read_until_type(websocket, "error"), HANG_GUARD_SECONDS
                 )
                 assert refusal["verification_result"] == KEY_UNTRUSTED
                 await asyncio.wait_for(websocket.wait_closed(), HANG_GUARD_SECONDS)

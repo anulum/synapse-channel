@@ -20,6 +20,7 @@ import pytest
 
 from e2e.opencode_editors import jetbrains_client, jetbrains_x11_driver
 from e2e.opencode_editors.jetbrains_lifecycle import JetBrainsLifecycleGuard
+from hang_guard import HANG_GUARD_SECONDS
 
 
 def test_selector_lifecycle_is_not_owned_by_the_client_orchestrator() -> None:
@@ -408,6 +409,8 @@ def test_agent_session_wait_returns_once_the_ide_and_the_agent_report_ready(
     """The real trace and log signals end the wait, after the cardinality gates."""
     events: list[str] = []
     trace_lines = [_SESSION_NEW, _SESSION_ANSWER]
-    _wait_for_session(tmp_path, trace_lines, [_CHAT_CREATED, *_SESSION_LOG], events, 5.0)
+    _wait_for_session(
+        tmp_path, trace_lines, [_CHAT_CREATED, *_SESSION_LOG], events, HANG_GUARD_SECONDS
+    )
 
     assert events.index("at-most-one") < events.index("exactly-one")

@@ -18,19 +18,15 @@ import pytest
 
 from cli_e2e_helpers import run_cli
 from cli_query_reply_helpers import query_reply_proxy
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import running_hub
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.persistence import EventStore
 from synapse_channel.core.protocol import MessageType
 
-# A hang guard, not a measurement. The CLI process has already exited; the hub
-# drops the name when it finishes the closed socket. A loaded runner can still
-# be in that handler. A name that never leaves still fails the test.
-_SOCKET_RETIRE_SECONDS = 10.0
-
 
 async def _wait_until_the_socket_retires(
-    hub: SynapseHub, name: str, *, seconds: float = _SOCKET_RETIRE_SECONDS
+    hub: SynapseHub, name: str, *, seconds: float = HANG_GUARD_SECONDS
 ) -> None:
     """Wait until ``name`` has left the hub, and fail if it never does."""
     loop = asyncio.get_running_loop()

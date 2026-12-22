@@ -20,6 +20,7 @@ from tools.check_test_time_limits import (
     TimeLimitError,
     judge,
     limits_in,
+    limits_of,
     main,
     read_budget,
 )
@@ -171,6 +172,69 @@ def watches(seen, look, request, store):
     assert list(limits_in(_written(tmp_path, text))) == []
 
 
+HELPERS = """
+import asyncio
+import time
+
+SHORT = 4
+
+def until(check, *, seconds: float = 5.0):
+    deadline = time.monotonic() + seconds
+    while not check():
+        assert time.monotonic() < deadline
+
+async def answer(sock, /, kind, limit=20, timeout=SHORT):
+    return await asyncio.wait_for(sock.recv(limit), timeout)
+
+def positional(process, patience):
+    process.wait(patience)
+
+class Recorder:
+    def seen(self, thread, within=6):
+        thread.join(within)
+
+def sleeps(clock, seconds=7, count=8, long=60, poll=0.1):
+    clock.sleep(seconds)
+    clock.wait(timeout=long)
+    clock.wait(timeout=poll)
+    clock.wait(timeout=count + 1)
+
+def test_calls(check, sock, process, sleeper):
+    until(check, seconds=9)
+    until(check)
+    positional(process, 11)
+    answer(sock, "kind", 12, 13)
+    answer(sock, "kind", limit=14)
+    sleeps(process, 15)
+    sleeper.until(check, seconds=16)
+    assert not until(check, seconds=17)
+"""
+
+
+def test_a_limit_stated_for_a_waiting_function_of_the_tests_is_counted(tmp_path: Path) -> None:
+    """Its default and what a test hands to it count; a number that ends in no wait does not."""
+    found = [(limit.kind, limit.seconds) for limit in limits_in(_written(tmp_path, HELPERS))]
+    assert sorted(found) == [("helper", second) for second in (4.0, 5.0, 6.0, 9.0, 11.0, 13.0)]
+
+
+def test_a_limit_for_an_imported_waiting_function_is_counted_too(tmp_path: Path) -> None:
+    """The functions of a shared module are known by the name of the module."""
+    text = """
+from kit.waits import other, until, until as soon
+
+def test_calls(check):
+    until(check, seconds=3)
+    soon(check, seconds=4)
+    other(check, seconds=5)
+"""
+    path = _written(tmp_path, text, "[ceilings]\nhelper = 3\n")
+    (path.parent / "kit").mkdir()
+    (path.parent / "kit" / "waits.py").write_text(HELPERS, encoding="utf-8")
+    assert list(limits_in(path)) == []
+    counted = [limit.seconds for limit in limits_of(tmp_path) if limit.path == path]
+    assert counted == [3.0, 4.0]
+
+
 def test_a_handler_that_follows_the_wait_or_catches_something_else_excuses_nothing(
     tmp_path: Path,
 ) -> None:
@@ -210,7 +274,7 @@ def test_the_ceiling_must_equal_the_count_in_both_directions() -> None:
     [
         ("[ceilings", "cannot read"),
         ("[other]\n", "no [ceilings] table"),
-        ("[ceilings]\nsleep = 1\n", "'sleep' is not one of process, wait, loop, client"),
+        ("[ceilings]\nsleep = 1\n", "'sleep' is not one of process, wait, loop, helper, client"),
         ("[ceilings]\nwait = 0\n", "wait must have a positive integer ceiling"),
         ("[ceilings]\nwait = true\n", "wait must have a positive integer ceiling"),
     ],

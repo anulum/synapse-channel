@@ -25,6 +25,7 @@ from typing import Any
 from websockets.asyncio.client import connect
 from websockets.exceptions import ConnectionClosed
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import read_json, read_until_type, running_hub, send_json
 from synapse_channel.core.hub import SynapseHub
 
@@ -46,7 +47,9 @@ async def _register(websocket: Any, name: str, **fields: Any) -> None:
     await send_json(websocket, sender=name, type="heartbeat", **fields)
 
 
-async def _drain_expecting_close(websocket: Any, *, code: int, timeout: float = 3.0) -> str:
+async def _drain_expecting_close(
+    websocket: Any, *, code: int, timeout: float = HANG_GUARD_SECONDS
+) -> str:
     """Read a socket until the hub closes it; assert the close code, return the reason."""
     try:
         while True:
@@ -58,7 +61,7 @@ async def _drain_expecting_close(websocket: Any, *, code: int, timeout: float = 
         return str(received.reason or "")
 
 
-async def _await_bound(hub: SynapseHub, name: str, *, timeout: float = 3.0) -> Any:
+async def _await_bound(hub: SynapseHub, name: str, *, timeout: float = HANG_GUARD_SECONDS) -> Any:
     """Poll the live registry until ``name`` is bound; return its socket."""
     loop = asyncio.get_event_loop()
     deadline = loop.time() + timeout
@@ -70,7 +73,9 @@ async def _await_bound(hub: SynapseHub, name: str, *, timeout: float = 3.0) -> A
     raise TimeoutError(f"{name} did not bind on the hub")
 
 
-async def _await_unbound(hub: SynapseHub, name: str, *, timeout: float = 3.0) -> None:
+async def _await_unbound(
+    hub: SynapseHub, name: str, *, timeout: float = HANG_GUARD_SECONDS
+) -> None:
     """Poll the live registry until ``name`` is no longer bound."""
     loop = asyncio.get_event_loop()
     deadline = loop.time() + timeout
@@ -167,7 +172,7 @@ async def test_the_owner_re_takes_its_name_with_the_lease_after_a_reconnect() ->
                 )
                 seen: list[str] = []
                 while True:
-                    frame = await read_json(second_life, timeout=3.0)
+                    frame = await read_json(second_life)
                     seen.append(str(frame.get("type")))
                     if frame.get("type") == "chat":
                         assert frame["payload"] == "welcome-back"
@@ -294,7 +299,7 @@ async def test_the_grant_frame_reaches_only_the_owner_socket() -> None:
                 )
                 seen: list[str] = []
                 while True:
-                    frame = await read_json(observer, timeout=3.0)
+                    frame = await read_json(observer)
                     seen.append(str(frame.get("type")))
                     if frame.get("type") == "chat" and frame.get("payload") == "fence":
                         break

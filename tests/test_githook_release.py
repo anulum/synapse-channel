@@ -23,6 +23,7 @@ from websockets.asyncio.server import ServerConnection, serve
 
 from claim_outcome_helpers import ClaimProxy, claim_proxy
 from cli_e2e_helpers import git_repo, git_run
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, free_port, running_hub
 from synapse_channel import cli_git
 from synapse_channel.cli_locking import _lock
@@ -106,7 +107,9 @@ def test_release_overlap_does_not_trust_historical_object_identity() -> None:
     )
 
 
-async def _wait_until(predicate: Callable[[], bool], *, timeout: float = 3.0) -> None:
+async def _wait_until(
+    predicate: Callable[[], bool], *, timeout: float = HANG_GUARD_SECONDS
+) -> None:
     loop = asyncio.get_event_loop()
     deadline = loop.time() + timeout
     while loop.time() < deadline:

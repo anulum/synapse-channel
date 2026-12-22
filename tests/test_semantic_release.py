@@ -17,6 +17,7 @@ from typing import Any
 
 import pytest
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import close_agents, connect_agent, running_hub
 from synapse_channel.git.gitclaim import GitError
 from synapse_channel.git.githook import run_git_release
@@ -57,7 +58,9 @@ def _claim(
     }
 
 
-async def _wait_until(predicate: Callable[[], bool], *, timeout: float = 3.0) -> None:
+async def _wait_until(
+    predicate: Callable[[], bool], *, timeout: float = HANG_GUARD_SECONDS
+) -> None:
     """Wait until the isolated hub reflects one release."""
     loop = asyncio.get_event_loop()
     deadline = loop.time() + timeout

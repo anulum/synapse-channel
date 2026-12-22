@@ -646,7 +646,7 @@ async def test_a_hub_restart_keeps_the_seat_and_registers_again_without_takeover
         run = asyncio.create_task(supervise(holder, child, stop=stop, timing=FAST))
         observer = await connect_agent("OBSERVER", uri)
         try:
-            await _until(lambda: not holder.lost, timeout=10.0)
+            await _until(lambda: not holder.lost)
             assert child.returncode is None  # the agent never noticed
         finally:
             stop.set()
@@ -701,11 +701,11 @@ def test_a_holder_killed_outright_takes_its_agent_with_it(tmp_path: Path) -> Non
                 ),
             )
             try:
-                await _until(pid_file.exists, timeout=15.0)
+                await _until(pid_file.exists)
                 agent = int(pid_file.read_text())
                 holder.kill()
                 await holder.wait()
-                await _until(lambda: not _alive(agent), timeout=5.0)
+                await _until(lambda: not _alive(agent))
             finally:
                 if holder.returncode is None:
                     holder.kill()
@@ -807,7 +807,7 @@ def _alive(pid: int) -> bool:
     return stat_line.rsplit(")", 1)[1].split()[0] != "Z"
 
 
-async def _until(predicate: Any, timeout: float = 10.0) -> None:
+async def _until(predicate: Any, timeout: float = HANG_GUARD_SECONDS) -> None:
     deadline = time.monotonic() + timeout
     while not predicate():
         if time.monotonic() > deadline:
@@ -1277,7 +1277,7 @@ async def test_a_hub_restart_leaves_the_token_file_until_the_holder_ends(tmp_pat
             )
         )
         try:
-            await _until(pid_file.exists, timeout=15.0)
+            await _until(pid_file.exists)
             assert own.is_file()
             assert not task.done()
         except BaseException:

@@ -49,7 +49,7 @@ async def wait_started(started: Path, operation: asyncio.Task[_Result]) -> None:
 
 
 def locked_command(
-    uri: str, root: Path, *, timeout: float = 50, connection_timeout: float = 1
+    uri: str, root: Path, *, timeout: float = HANG_GUARD_SECONDS, connection_timeout: float = 1
 ) -> CliResult:
     return run_cli(
         "lock",

@@ -27,6 +27,7 @@ from __future__ import annotations
 import asyncio
 import os
 
+from hang_guard import HANG_GUARD_SECONDS
 from hub_e2e_helpers import connect_agent, running_hub
 from synapse_channel.core.hub import SynapseHub
 from synapse_channel.core.wake_capability import WAKE_PASSIVE
@@ -78,7 +79,7 @@ async def test_waiter_liveness_bookkeeping_stays_bounded_under_connect_churn() -
             peak_sockets = max(peak_sockets, len(hub.agent_sockets))
             await handle.close()
             # The hub must observe the closed socket and prune it before the next cycle.
-            assert await _settle_until_pruned(hub, name, timeout=3.0)
+            assert await _settle_until_pruned(hub, name, timeout=HANG_GUARD_SECONDS)
 
         # After the churn every disconnected identity is pruned: the live-socket and
         # last-reaction maps sit at baseline, never grown to the cycle count.

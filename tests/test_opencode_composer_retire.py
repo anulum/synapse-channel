@@ -64,7 +64,7 @@ def _detached_group(program: str) -> int:
     return int(started.stdout)
 
 
-def _gone(pid: int, timeout: float = 5.0) -> bool:
+def _gone(pid: int, timeout: float = HANG_GUARD_SECONDS) -> bool:
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         try:
@@ -91,7 +91,7 @@ def test_a_group_that_ignores_sighup_ends_on_sigterm(groups: list[int]) -> None:
     time.sleep(0.2)  # let the shell install its trap before the signal
     started = time.monotonic()
     end_process_groups([client], grace=2.0)
-    assert _gone(client, timeout=1.0)
+    assert _gone(client)
     assert time.monotonic() - started < 1.5
 
 

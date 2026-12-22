@@ -64,7 +64,7 @@ class NativeComposer:
         """Capture only the owned native pane."""
         return self.tmux("capture-pane", "-t", self.config.session, "-p", "-J")
 
-    def wait(self, predicate: Callable[[], bool], *, seconds: float = 30) -> None:
+    def wait(self, predicate: Callable[[], bool], *, seconds: float = HANG_GUARD_SECONDS) -> None:
         """Wait finitely for an actual native/provider observation."""
         deadline = time.monotonic() + seconds
         while not predicate():
@@ -295,7 +295,7 @@ def native_composer(
         _release_extracted_libraries(root)
 
 
-def finished_response(root: Path, *, timeout: float = 4.0) -> dict[str, object]:
+def finished_response(root: Path, *, timeout: float = HANG_GUARD_SECONDS) -> dict[str, object]:
     """Return the real callback's response to the current request after it exits.
 
     The callback replaces ``response.json`` atomically while this waits. The

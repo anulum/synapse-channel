@@ -140,7 +140,7 @@ def test_status_one_liner_exits_nonzero_when_the_hub_is_down() -> None:
     from cli_e2e_helpers import free_port
 
     dead = f"ws://localhost:{free_port()}"
-    status = run_cli("status", "--ready-timeout", "1", uri=dead, timeout=15)
+    status = run_cli("status", "--ready-timeout", "1", uri=dead)
     assert status.returncode == 1, status.output
     assert status.stdout.strip() == "synapse ○ offline"
 
@@ -198,5 +198,5 @@ def test_health_probe_fails_when_no_hub_answers() -> None:
     from cli_e2e_helpers import free_port
 
     dead = f"ws://localhost:{free_port()}"
-    health = run_cli("health", uri=dead, timeout=15)
+    health = run_cli("health", uri=dead)
     assert health.returncode == 1, health.output

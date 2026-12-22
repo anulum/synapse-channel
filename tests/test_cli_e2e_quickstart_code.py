@@ -41,7 +41,7 @@ _DEFAULT_URI = "ws://localhost:8876"
 
 
 def _event_query_until(
-    db_path: Path, query: str, *, required: tuple[str, ...], timeout: float = 5.0
+    db_path: Path, query: str, *, required: tuple[str, ...], timeout: float = HANG_GUARD_SECONDS
 ) -> str:
     """Poll an event-query until every required token appears in its output."""
     deadline = time.monotonic() + timeout
