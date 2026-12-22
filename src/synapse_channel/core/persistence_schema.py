@@ -11,6 +11,9 @@ from __future__ import annotations
 
 from typing import Any
 
+EVENT_KIND_INDEX = "events_kind_seq_ts_idx"
+"""Name of the index over every event's kind; a log of an older release lacks it."""
+
 
 def create_row_mac_index(connection: Any) -> None:
     """Index authenticated rows after the owner has installed the MAC column.
@@ -82,6 +85,19 @@ def create_event_schema(connection: Any) -> None:
         "kind TEXT NOT NULL, "
         "payload TEXT NOT NULL)"
     )
+
+
+def create_event_kind_index(connection: Any) -> None:
+    """Index events by kind so that a read of chosen kinds skips the rest of the log.
+
+    Parameters
+    ----------
+    connection : Any
+        The owner's existing DB-API connection. A log of an older release gets
+        the index at its next writable open, which reads the whole log once.
+        The timestamp column lets the log metrics be answered without a payload.
+    """
+    connection.execute(f"CREATE INDEX IF NOT EXISTS {EVENT_KIND_INDEX} ON events(kind, seq, ts)")
 
 
 def create_operation_schema(connection: Any) -> None:

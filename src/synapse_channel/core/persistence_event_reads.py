@@ -10,7 +10,7 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Generator, Iterable, Mapping
+from collections.abc import Generator, Iterable, Mapping, Sequence
 from typing import TYPE_CHECKING, Any
 
 from synapse_channel.core.event_row_recovery import (
@@ -18,12 +18,24 @@ from synapse_channel.core.event_row_recovery import (
     decode_event_row,
 )
 from synapse_channel.core.persistence_connection import StoreConnection
+from synapse_channel.core.persistence_schema import EVENT_KIND_INDEX
 
 if TYPE_CHECKING:
     from synapse_channel.core.persistence import (
         StoredEvent,
     )
 logger = logging.getLogger("synapse_channel.core.persistence")
+
+_MERGED_KINDS = 100
+"""Most kinds one statement merges; SQLite refuses a compound of more than 500 selects."""
+
+Condition = tuple[str, float]
+"""One SQL condition with its bound value."""
+
+
+def _where(conditions: Sequence[str]) -> str:
+    """Join conditions into a clause; no condition gives no clause."""
+    return f" WHERE {' AND '.join(conditions)}" if conditions else ""
 
 
 class EventReader:
@@ -35,6 +47,51 @@ class EventReader:
 
     def __init__(self, storage: StoreConnection) -> None:
         self.storage = storage
+
+    def _rows_in_order(
+        self,
+        conditions: Sequence[Condition],
+        kinds: Iterable[str] | None,
+        *,
+        newest_first: bool = False,
+        limit: int | None = None,
+    ) -> Any:
+        """Run one read of the log in sequence order. The caller holds the lock.
+
+        SQLite sorts the result of ``kind IN (…)`` when it uses the kind index:
+        it holds every payload before it returns the first row, for each page
+        again. One select per kind comes out of the index in order, and SQLite
+        merges the selects row by row. A log without the index is scanned once.
+        """
+        select = "SELECT seq, ts, kind, payload FROM events"
+        where = [text for text, _ in conditions]
+        values: list[Any] = [value for _, value in conditions]
+        params: list[Any] = list(values)
+        wanted = None if kinds is None else list(dict.fromkeys(str(kind) for kind in kinds))
+        if wanted is None:
+            sql = select + _where(where)
+        elif not wanted:
+            sql = select + _where(["0"])
+            params = []
+        elif len(wanted) <= _MERGED_KINDS and self._has_kind_index():
+            sql = " UNION ALL ".join([select + _where([*where, "kind = ?"])] * len(wanted))
+            params = [param for kind in wanted for param in (*values, kind)]
+        else:
+            marks = ",".join("?" * len(wanted))
+            sql = f"{select} NOT INDEXED" + _where([*where, f"kind IN ({marks})"])
+            params.extend(wanted)
+        sql += " ORDER BY seq DESC" if newest_first else " ORDER BY seq"
+        if limit is not None:
+            sql += " LIMIT ?"
+            params.append(max(0, int(limit)))
+        return self.storage.connection.execute(sql, params)
+
+    def _has_kind_index(self) -> bool:
+        """Return whether this log has the kind index; only a writable open adds it."""
+        found = self.storage.connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = ?", (EVENT_KIND_INDEX,)
+        ).fetchone()
+        return found is not None
 
     def iter_events(
         self,
@@ -73,26 +130,13 @@ class EventReader:
         StoredEvent
             Each matching event at or below the ceiling, by ascending sequence.
         """
-        sql = "SELECT seq, ts, kind, payload FROM events"
-        clauses: list[str] = []
-        params: list[Any] = []
+        conditions: list[Condition] = []
         if through_seq is not None:
-            clauses.append("seq <= ?")
-            params.append(int(through_seq))
+            conditions.append(("seq <= ?", int(through_seq)))
         if after_seq is not None:
-            clauses.append("seq > ?")
-            params.append(int(after_seq))
-        if kinds is not None:
-            kind_list = [str(k) for k in kinds]
-            if not kind_list:
-                return
-            clauses.append(f"kind IN ({','.join('?' for _ in kind_list)})")
-            params.extend(kind_list)
-        if clauses:
-            sql += " WHERE " + " AND ".join(clauses)
-        sql += " ORDER BY seq"
+            conditions.append(("seq > ?", int(after_seq)))
         with self.storage.lock:
-            cursor = self.storage.connection.execute(sql, params)
+            cursor = self._rows_in_order(conditions, kinds)
             try:
                 for row in cursor:
                     yield self.storage.decode_event(row, apply_row_quarantine)
@@ -129,20 +173,9 @@ class EventReader:
         list[StoredEvent]
             Matching events ordered by ascending sequence number.
         """
-        sql = "SELECT seq, ts, kind, payload FROM events WHERE seq > ?"
-        params: list[Any] = [int(after_seq)]
-        if kinds is not None:
-            kind_list = [str(k) for k in kinds]
-            if not kind_list:
-                return []
-            sql += f" AND kind IN ({','.join('?' for _ in kind_list)})"
-            params.extend(kind_list)
-        sql += " ORDER BY seq"
-        if limit is not None:
-            sql += " LIMIT ?"
-            params.append(max(0, int(limit)))
+        conditions: list[Condition] = [("seq > ?", int(after_seq))]
         with self.storage.lock:
-            rows = self.storage.connection.execute(sql, params).fetchall()
+            rows = self._rows_in_order(conditions, kinds, limit=limit).fetchall()
         return [self.storage.decode_event(row, True) for row in rows]
 
     def read_latest(
@@ -165,20 +198,8 @@ class EventReader:
             Matching events ordered by ascending sequence, so the last item
             is the newest.
         """
-        sql = "SELECT seq, ts, kind, payload FROM events"
-        params: list[Any] = []
-        if kinds is not None:
-            kind_list = [str(kind) for kind in kinds]
-            if not kind_list:
-                return []
-            sql += f" WHERE kind IN ({','.join('?' for _ in kind_list)})"
-            params.extend(kind_list)
-        sql += " ORDER BY seq DESC"
-        if limit is not None:
-            sql += " LIMIT ?"
-            params.append(max(0, int(limit)))
         with self.storage.lock:
-            rows = self.storage.connection.execute(sql, params).fetchall()
+            rows = self._rows_in_order([], kinds, newest_first=True, limit=limit).fetchall()
         newest_first = [self.storage.decode_event(row, True) for row in rows]
         newest_first.reverse()
         return newest_first
@@ -221,32 +242,17 @@ class EventReader:
         list[StoredEvent]
             Matching events ordered by ascending sequence number.
         """
-        sql = "SELECT seq, ts, kind, payload FROM events WHERE 1 = 1"
-        params: list[Any] = []
+        conditions: list[Condition] = []
         if min_seq is not None:
-            sql += " AND seq >= ?"
-            params.append(int(min_seq))
+            conditions.append(("seq >= ?", int(min_seq)))
         if max_seq is not None:
-            sql += " AND seq <= ?"
-            params.append(int(max_seq))
+            conditions.append(("seq <= ?", int(max_seq)))
         if since_ts is not None:
-            sql += " AND ts >= ?"
-            params.append(float(since_ts))
+            conditions.append(("ts >= ?", float(since_ts)))
         if until_ts is not None:
-            sql += " AND ts <= ?"
-            params.append(float(until_ts))
-        if kinds is not None:
-            kind_list = [str(k) for k in kinds]
-            if not kind_list:
-                return []
-            sql += f" AND kind IN ({','.join('?' for _ in kind_list)})"
-            params.extend(kind_list)
-        sql += " ORDER BY seq"
-        if limit is not None:
-            sql += " LIMIT ?"
-            params.append(max(0, int(limit)))
+            conditions.append(("ts <= ?", float(until_ts)))
         with self.storage.lock:
-            rows = self.storage.connection.execute(sql, params).fetchall()
+            rows = self._rows_in_order(conditions, kinds, limit=limit).fetchall()
         return [self.storage.decode_event(row, True) for row in rows]
 
     def corrupt_rows(self, *, through_seq: int | None = None) -> tuple[CorruptEventRow, ...]:

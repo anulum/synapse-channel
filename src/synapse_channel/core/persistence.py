@@ -75,6 +75,7 @@ from synapse_channel.core.persistence_receipts import ReceiptTable
 from synapse_channel.core.persistence_schema import (
     create_aef_schema,
     create_delivery_replay_index,
+    create_event_kind_index,
     create_event_schema,
     create_operation_schema,
     create_receipt_backfill_index,
@@ -240,6 +241,7 @@ class EventStore:
             create_operation_schema(self._conn)
             create_receipt_schema(self._conn)
             self._ensure_mac_column()
+            create_event_kind_index(self._conn)
             create_receipt_backfill_index(self._conn)
             backfill_through_seq = self._backfill_delivery_receipt_aggregates()
             self.storage.aef_kinds = frozenset(str(kind) for kind in aef_outbox_kinds)

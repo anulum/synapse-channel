@@ -839,6 +839,12 @@ opens do not contend for the SQLite write lock against an active writer, while
 any unprojected receipt written by an older release beyond the watermark is
 still projected on reopen without a table scan.
 
+The index `events_kind_seq_ts_idx` covers the kind of every event, so a read of
+chosen kinds skips the rest of the log. A log of an older release gets it the first
+time this release opens it for writing. That open reads the whole log once and
+takes longer: 0.8 seconds for 200,000 events on a server, and longer on a slow disk. The
+index does not raise the format, and it makes the file about 2 % larger.
+
 Releases from before the first one that records a format do not read it, so a
 downgrade below that release is not guarded. Across a raised format the only way
 back is a copy of the stopped log, with its siblings and keys as described above,
